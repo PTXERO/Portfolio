@@ -318,7 +318,10 @@
     { id: 'accountant', color: '#5fe08a', name: 'THE ACCOUNTANT', desc: 'Skims 8% of your cash every 4 seconds.' },
     { id: 'critic',     color: '#9d8cff', name: 'THE CRITIC',     desc: 'Only PERFECT pays in full.' },
   ];
-  const WAGERS = [0, 10000, 50000, 200000];   // side bet: clear the episode in round one
+  const WAGER_SHARES = [0.05, 0.15, 0.4];     // side bet stakes: this much of the player's prize money, rounded
+  const WAGER_MIN = 1000;                     // the smallest stake worth offering
+  // A stake for a given bank and share: rounded to two figures (5,500 / 16,000 / 440,000) so it reads cleanly.
+  const wagerStake = (bank, share) => { const x = bank * share; if (x < WAGER_MIN) return 0; const f = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / f) * f; };
   const WAGER_PAYS = 3;
   const WAGER_X = 5;            // a side bet wins on five times the target in round one
   const NET_CAP = 0.3;          // SAFETY NET keeps at most this share of the target, per level
@@ -1251,7 +1254,7 @@
     this.rand = keep;
     return out;
   };
-  P.setWager = function (stake) { this.nextWager = WAGERS.includes(stake) && !this.code && !this.endless && this.ep < this.episodes ? stake : 0; return this.nextWager; };
+  P.setWager = function (stake) { stake = Math.floor(+stake) || 0; this.nextWager = stake >= WAGER_MIN && !this.code && !this.endless && this.ep < this.episodes ? stake : 0; return this.nextWager; };
   P.gigTick = function (id) {
     if (!this.gig || this.gig.id !== id || this.gigDone || this.bonus) return;
     if (++this.gigN >= this.gig.n) { this.gigDone = true; this.emit({ t: 'gig', pay: GIG_PAY * this.ep }); }
@@ -1311,7 +1314,7 @@
   // Crate price: starts modest and climbs with every crate opened.
   const cratePrice = opened => 60000 + 10000 * opened;
 
-  const api = { WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGERS, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
+  const api = { WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadAir = api;
 })(typeof window !== 'undefined' ? window : globalThis);

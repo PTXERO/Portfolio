@@ -317,6 +317,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 .msw.on i{background:#c8f542;border-color:#150f24;}
 .msw.on i::after{left:22px;background:#150f24;}
 .mquit{width:100%;margin-top:14px;border:2px solid #ff5a7a;border-radius:6px;background:rgba(20,8,16,.7);color:#ff8aa0;font-family:var(--fdisp);font-size:17px;letter-spacing:.14em;padding:9px 6px 7px;cursor:pointer;}
+.mreset{width:100%;margin-top:14px;border:2px dashed #6a3040;border-radius:6px;background:transparent;color:#b06a78;font-family:var(--fmono);font-size:11px;letter-spacing:.16em;padding:9px 6px;cursor:pointer;}
+.mreset.arm{border-style:solid;border-color:#ff5a7a;background:#3a0a18;color:#fff;font-family:var(--fdisp);font-size:15px;letter-spacing:.06em;}
 .mfoot{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:16px;}
 .mfoot button{border:0;background:none;font-family:var(--fmono);font-size:10px;letter-spacing:.15em;color:#8a8aa0;cursor:pointer;padding:0;text-decoration:underline;}
 #ovShop,#ovKit{background:#1a1238;justify-content:flex-start;}
@@ -474,6 +476,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         <button class="msw" id="shareBtn" role="switch"><span>PLAY DATA<small>ANONYMOUS · HELPS BALANCE THE GAME</small></span><i></i></button>
       </div>
       <button class="mquit" id="quit" hidden>QUIT</button>
+      <button class="mreset" id="resetBtn" hidden>RESET PROGRESS</button>
       <div class="mfoot"><a class="sitelink" href="../">← PTXERO</a><button id="trackCopy" hidden>COPY RUN LOG</button></div>
       <textarea id="trackOut" readonly hidden aria-label="Run log"></textarea>
     </div>
@@ -486,7 +489,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795927577"></script>
+<script src="game.js?v=1795927793"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1223,11 +1226,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     const can = !G.code && !G.endless && G.ep < G.episodes;
     if (!can || pickStake > (stats.money || 0)) pickStake = 0;
     $('betBox').hidden = !can;
-    const k = v => v >= 1e6 ? '$' + v / 1e6 + 'M' : '$' + v / 1000 + 'K';
-    $('pickBet').innerHTML = D.WAGERS.map(w => {
-      const poor = w > (stats.money || 0);
-      return `<button data-bet="${w}" class="${pickStake === w ? 'on' : ''}" ${poor ? 'disabled' : ''}>${w ? `<b>${k(w)}</b><span>${poor ? "CAN'T AFFORD" : 'WINS ' + k(w * D.WAGER_PAYS)}</span>` : '<b>NO BET</b><span>&nbsp;</span>'}</button>`;
-    }).join('');
+    const k = v => v >= 1e6 ? '$' + +(v / 1e6).toFixed(2) + 'M' : '$' + +(v / 1000).toFixed(1) + 'K';
+    const bank = stats.money || 0;
+    const opts = [{ w: 0, pct: 0 }].concat(D.WAGER_SHARES.map(sh => ({ w: Math.min(bank, D.wagerStake(bank, sh)), pct: Math.round(sh * 100) })));
+    if (!opts.some(o => o.w === pickStake)) pickStake = 0;
+    $('pickBet').innerHTML = opts.map(o => o.pct === 0
+      ? `<button data-bet="0" class="${pickStake === 0 ? 'on' : ''}"><b>NO BET</b><span>&nbsp;</span></button>`
+      : o.w <= 0 ? `<button disabled><b>${o.pct}%</b><span>BANK TOO SMALL</span></button>`
+      : `<button data-bet="${o.w}" class="${pickStake === o.w ? 'on' : ''}"><b>${k(o.w)}</b><span>${o.pct}% · WINS ${k(o.w * D.WAGER_PAYS)}</span></button>`).join('');
   }
   $('pickBet').addEventListener('click', e => { const b = e.target.closest('[data-bet]'); if (b && !b.disabled) { pickStake = +b.dataset.bet; paintBet(); } });
   // After a booking (and anything backstage), either spend spins or go on air.
@@ -1821,6 +1827,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     trackSave(); const n = trackLoad().length;
     $('trackCopy').hidden = !n; $('trackCopy').textContent = 'COPY RUN LOG';
     $('pauseClose').textContent = live ? 'BACK TO THE SHOW' : 'CLOSE';
+    resetArm = 0; $('resetBtn').hidden = live; $('resetBtn').className = 'mreset'; $('resetBtn').textContent = 'RESET PROGRESS';
     $('miKit').src = iconURL('twin'); $('miLog').src = iconURL('m_log');
     $('mute').className = 'msw' + (stats.sound ? ' on' : ''); $('mute').setAttribute('aria-checked', stats.sound ? 'true' : 'false');
     $('trackOut').hidden = true;
@@ -1831,6 +1838,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     const txt = trackText(), ok = () => { $('trackCopy').textContent = 'COPIED'; };
     const manual = () => { $('trackOut').hidden = false; $('trackOut').value = txt; $('trackOut').focus(); $('trackOut').select(); $('trackCopy').textContent = 'SELECT ALL AND COPY'; };
     try { navigator.clipboard.writeText(txt).then(ok, manual); } catch (e) { manual(); }
+  };
+  // Reset progress: only from the title, and only after a second tap.
+  let resetArm = 0;
+  $('resetBtn').onclick = () => {
+    if (live) return;
+    if (!resetArm || performance.now() - resetArm > 5000) {
+      resetArm = performance.now(); $('resetBtn').className = 'mreset arm'; $('resetBtn').textContent = 'ERASE EVERYTHING? TAP AGAIN';
+      setTimeout(() => { if (resetArm && performance.now() - resetArm >= 4900) { resetArm = 0; $('resetBtn').className = 'mreset'; $('resetBtn').textContent = 'RESET PROGRESS'; } }, 5000);
+      return;
+    }
+    tele('buy', { what: 'reset', meta: teleMeta() });
+    // settings and the anonymous ID survive; everything earned goes
+    const keep = { sound: stats.sound, share: stats.share, pid: stats.pid, debug: stats.debug, v: stats.v };
+    try {
+      localStorage.setItem(KEY, JSON.stringify(keep));
+      localStorage.removeItem(RUN_KEY); localStorage.removeItem(TRACK_KEY);
+    } catch (e) {}
+    setTimeout(() => location.reload(), 250);
   };
   $('mute').onclick = () => { stats.sound = !stats.sound; save(); paintTrack(); if (stats.sound) { const was = live; live = true; sfx.chime(3); live = was; } };
   $('menuBtn').onclick = () => { paintTrack(); $('ovPause').hidden = false; pausedUI = true; };
@@ -3139,7 +3164,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795927577';
+  const BUILD = '1795927793';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
