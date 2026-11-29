@@ -175,7 +175,11 @@
 
   // Rare events. An episode carries at most one, and most carry none.
   const SPECIAL_CHANCE = 0.06;                   // per episode, from episode 2
-  const CAR_CHANCE = 0.02, JACKPOT_CHANCE = 0.008;   // per round
+  const CAR_CHANCE = 0.02, JACKPOT_CHANCE = 0.003;   // per round
+  const TOKEN_CHANCE = 0.2;     // per episode: a wheel token on the strip
+  const BOX_SPIN = 0.03;        // a mystery box holding a wheel spin
+  // The jackpot is a pot built from dead air: a small share of every pot lost to it, and of every show it cancels.
+  const JACKPOT_FEED = 0.02, JACKPOT_MIN = 1000;
   const EVENTS = [
     { id: 'rival', color: '#e8203a', name: 'RIVAL CONTESTANT', desc: 'Steals prizes. Beat them: +1 spin.' },
     { id: 'vote',  color: '#f5a542', name: 'AUDIENCE VOTE',    desc: 'The crowd pick pays double.' },
@@ -491,7 +495,7 @@
     if (this.forceSpecial !== undefined) { this.special = this.forceSpecial; this.forceSpecial = undefined; }   // for tests
     this.rounds = this.is('onetake') ? 1 : Math.max(2, 3 + this.lv('encore') - (this.is('high') ? 1 : 0) - (this.heat >= 6 ? 1 : 0) + this.epMods.rounds + (this.tr('intern') ? 1 : 0));
     this.roundsLeft = this.rounds;
-    this.tokenOut = this.rand() < 0.5;        // a wheel token only turns up in about half the episodes
+    this.tokenOut = this.rand() >= TOKEN_CHANCE;      // a wheel token turns up in about one episode in five, once
     this.gig = null; this.gigN = 0; this.gigDone = false;
     this.newFix = FIXTURES.find(f => this.fixEp(f) === this.ep) || null;
     // tonight's machinery: drawn from what has been introduced so far; a piece always runs on the night it is introduced
@@ -523,7 +527,7 @@
     this.voteKind = this.special === 'vote' ? (this.rand() < 0.5 ? 'cash' : 'hype') : null;
     this.rareLeft = [];
     if (this.ep >= 2 && this.rand() < CAR_CHANCE * (this.lv('vip') ? 3 : 1)) this.rareLeft.push('car');
-    if (!this.endless && this.rand() < JACKPOT_CHANCE * (this.lv('vip') ? 5 : 1)) this.rareLeft.push('jp');
+    if (!this.endless && this.rand() < JACKPOT_CHANCE * (this.lv('vip') ? 5 : 1) && this.jackpotLive) this.rareLeft.push('jp');      // only when there is a pot to win
     this.rivalT = 3.4;
     this.specialsLeft = (this.ep >= 4 ? 1 : 0) + (this.ep >= 2 && this.rand() < 0.6 ? 1 : 0) + (this.ep >= 8 && this.rand() < 0.5 ? 1 : 0);
     if (!this.is('waterfall')) {
@@ -774,7 +778,7 @@
       const r = this.rand();
       if (r < 0.4) { val = (100 + 20 * this.lv('budget')) * (this.is('turbo') ? 2 : 1); pot.cash += val; note = 'JACKPOT'; }
       else if (r < 0.65) { gain = 2; pot.hype += 2; note = 'HYPE'; }
-      else if (r < 0.73) { this.spins++; note = 'SPIN'; }
+      else if (r < 0.65 + BOX_SPIN) { this.spins++; note = 'SPIN'; }
       else if (this.ch('clover')) { val = 100; pot.cash += val; note = 'JACKPOT'; }
       else { this.toasters++; note = 'TOASTER'; }
     } else if (p.kind === 'bomb') {
@@ -1323,7 +1327,7 @@
   // Crate price: starts modest and climbs with every crate opened.
   const cratePrice = opened => 60000 + 10000 * opened;
 
-  const api = { FRONT_MAX, BACK_ROW, WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
+  const api = { TOKEN_CHANCE, BOX_SPIN, JACKPOT_CHANCE, JACKPOT_FEED, JACKPOT_MIN, CAR_CHANCE, FRONT_MAX, BACK_ROW, WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadAir = api;
 })(typeof window !== 'undefined' ? window : globalThis);

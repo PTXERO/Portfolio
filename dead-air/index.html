@@ -491,7 +491,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795928487"></script>
+<script src="game.js?v=1795929128"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -518,7 +518,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 
   // ── Saved stats ────────────────────────────────────────────────
   const KEY = 'deadair.stats';
-  let stats = { runs: 0, wins: 0, bestEp: 0, bestBank: 0, sound: true, who: 'rookie', money: 0, perks: {}, jackpot: 5000, unlocked: [], opened: 0, equip: {}, seen: {}, heat: 0, codes: {}, trophies: {}, gigs: 0 };
+  let stats = { runs: 0, wins: 0, bestEp: 0, bestBank: 0, sound: true, who: 'rookie', money: 0, perks: {}, jackpot: 0, unlocked: [], opened: 0, equip: {}, seen: {}, heat: 0, codes: {}, trophies: {}, gigs: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const has = id => stats.unlocked.indexOf(id) >= 0;
   // Logbook: a gimmick or headliner is discovered the first time you get it, and stays discovered.
@@ -922,8 +922,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         else if (ev.kind === 'bomb') { float(x, y - 22, 'FIREWORKS!', C.bomb, 20); }
         else if (ev.kind === 'car') { float(x, y - 22, '+' + ev.val, C.car, 26); big('A BRAND NEW CAR!', C.car, 52); sfx.cheer(true); excite = 1.6; }
         else if (ev.kind === 'jp') {
-          const won = stats.jackpot || 5000;
-          if (live) { stats.money = (stats.money || 0) + won; runMoney += won; stats.jackpot = 5000; save(); }
+          const won = stats.jackpot || 0;
+          if (live) { stats.money = (stats.money || 0) + won; runMoney += won; stats.jackpot = 0; stats.jackpotWon = (stats.jackpotWon || 0) + 1; save(); G.jackpotLive = false; tele('buy', { what: 'jackpot', price: -won, left: stats.money }); }
           float(x, y - 22, '+$' + fmt(won), C.gold, 28); big('JACKPOT! $' + fmt(won), C.gold, 50); sfx.cheer(true); excite = 1.6;
           for (let k = 0; k < 4; k++) confetti(rnd(80, 460), 200, 40, 60, 300);
         }
@@ -1054,7 +1054,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         break;
       }
       case 'bust':
-        if (live && ev.lost > 0) { stats.jackpot = (stats.jackpot || 5000) + Math.round(ev.lost * 0.1); save(); }   // busted pots feed the jackpot
+        if (live && ev.lost > 0) feedJackpot(ev.lost);       // a pot lost to dead air feeds the jackpot
         staticBurst(podX(ev.i), podY(ev.i) - 16, 40); shake = 14; flashA = 0.4; flashC = C.dead; glitch = 0.9; dark = 1; excite = 0;
         shout('DEAD AIR', C.dead, 90, 1.4); sfx.dead(); sfx.ooh();
         break;
@@ -1071,6 +1071,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         if (!ev.bust) { sfx.chime(4); if (ev.score >= G.target(G.ep) * 0.4) { sfx.cheer(true); excite = 1.5; confetti(W / 2, 200, 60, 240, 200); } }
         break;
     }
+  }
+
+  // The jackpot grows from dead air: a small share of each pot it takes, and of each show it cancels.
+  function feedJackpot(lost) {
+    const add = Math.round(lost * D.JACKPOT_FEED); if (add <= 0) return;
+    stats.jackpot = (stats.jackpot || 0) + add; save();
+    if (G) G.jackpotLive = stats.jackpot >= D.JACKPOT_MIN;
+    if (add >= 100) float(W - 70, 60, 'JACKPOT +$' + fmt(add), '#ff6bd6', 14);
   }
 
   // ── Flow ───────────────────────────────────────────────────────
@@ -1094,6 +1102,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     if (G.phase === 'cleared' || G.phase === 'won') onCleared();
     else if (G.phase === 'over') {
       stats.bestEp = Math.max(stats.bestEp, G.ep - 1); save();
+      feedJackpot(G.total);                              // a cancelled show feeds it too
       glitch = 1.2; dark = 1; sfx.dead();
       setTimeout(() => { if (G && live) showEnd(false); }, 1200);
     } else if (G.phase === 'ask') showAsk();
@@ -1352,6 +1361,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   }
   function beginEpisode() {
     saveRun('episode');
+    G.jackpotLive = (stats.jackpot || 0) >= D.JACKPOT_MIN;
     G.startEpisode();
     shownTotal = 0; tally = null;
     shout('EPISODE ' + G.ep, '#fff', 64, 1.1);
@@ -1747,7 +1757,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     tile('Dress', 'm_dress', looksHave + '/' + D.LOOKS.length + ' PIECES', false);
     tile('Log', 'm_log', D.GIMMICKS.filter(x => stats.seen[x.id]).length + '/' + D.GIMMICKS.length + ' · ★' + TROPHIES.filter(t => stats.trophies[t.id]).length + '/' + TROPHIES.length, false);
     $('dataNote').hidden = !TELEMETRY.url; $('dataNote').textContent = stats.share === false ? 'PLAY DATA SHARING IS OFF' : 'ANONYMOUS PLAY DATA HELPS BALANCE THE GAME · SWITCH IT OFF IN THE MENU';
-    $('walletPic').src = iconURL('m_coin'); $('jackpot').textContent = '$' + fmt(stats.jackpot || 5000);
+    $('walletPic').src = iconURL('m_coin'); $('jackpot').textContent = '$' + fmt(stats.jackpot || 0);
     $('heatInfo').textContent = heat ? D.HEAT.slice(0, heat).join(' ').toUpperCase() : '';
     const sv = savedRun();
     $('resume').hidden = !sv;
@@ -3181,7 +3191,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795928487';
+  const BUILD = '1795929128';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
