@@ -220,7 +220,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 .bets button:disabled span{color:#5a4a90;}
 .ov,#toast{zoom:var(--u,1);}
 #trackOut{width:100%;max-width:380px;height:90px;margin-top:8px;font-family:var(--fmono);font-size:9px;background:#0d0a1c;color:#b9b9c6;border:2px solid #4a3a90;border-radius:6px;padding:6px;}
-.datanote{font-family:var(--fmono);font-size:8px;letter-spacing:.1em;color:#6a5aa8;margin-top:8px;}
 .slbtn{margin-top:12px;width:100%;border:2px dashed #ff5a7a;border-radius:6px;background:rgba(20,8,16,.75);color:#ff8aa0;font-family:var(--fdisp);font-size:15px;letter-spacing:.08em;padding:9px 6px 7px;cursor:pointer;}
 .slbtn b{font-weight:400;color:#ffd24a;}
 .slbtn:disabled{opacity:.4;cursor:not-allowed;}
@@ -374,7 +373,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         <button class="tile" id="logBtn"><img alt="" id="tiLog"><b>LOGBOOK</b><span id="tsLog"></span></button>
       </div>
       <div class="stats" id="stats"></div>
-      <div class="datanote" id="dataNote" hidden></div>
     </div>
 
     <div class="ov low" id="ovLoad" hidden>
@@ -492,7 +490,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795930963"></script>
+<script src="game.js?v=1795931192"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1758,7 +1756,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     tile('Dump', 'm_vault', vaultLeft ? vaultHave + '/' + D.UNLOCKS.length + ' · $' + Math.round(cratePrice() / 1000) + 'K' : 'EMPTIED', vaultLeft > 0 && money0 >= cratePrice());
     tile('Dress', 'm_dress', looksHave + '/' + D.LOOKS.length + ' PIECES', false);
     tile('Log', 'm_log', D.GIMMICKS.filter(x => stats.seen[x.id]).length + '/' + D.GIMMICKS.length + ' · ★' + TROPHIES.filter(t => stats.trophies[t.id]).length + '/' + TROPHIES.length, false);
-    $('dataNote').hidden = !TELEMETRY.url; $('dataNote').textContent = stats.share === false ? 'PLAY DATA SHARING IS OFF' : 'ANONYMOUS PLAY DATA HELPS BALANCE THE GAME · SWITCH IT OFF IN THE MENU';
     $('walletPic').src = iconURL('m_coin'); $('jackpot').textContent = '$' + fmt(stats.jackpot || 0);
     $('heatInfo').textContent = heat ? D.HEAT.slice(0, heat).join(' ').toUpperCase() : '';
     const sv = savedRun();
@@ -3193,7 +3190,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795930963';
+  const BUILD = '1795931192';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
