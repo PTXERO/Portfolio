@@ -1215,8 +1215,10 @@
       const g = byId(GIMMICKS, id);
       if (this.lv(id) < this.capOf(g)) { this.gain(id); res.got.push(g); return; }
       // Already maxed: the wedge pays out some other gimmick instead.
-      const pool = GIMMICKS.filter(o => common(o) && this.open(o) && this.lv(o.id) < this.capOf(o));
-      res.maxed = g;
+      const open = o => common(o) && this.open(o) && this.lv(o.id) < this.capOf(o);
+      const mine = this.wheel.filter(x => x.type === 'g').map(x => byId(GIMMICKS, x.id)).filter(open);
+      const pool = mine.length ? mine : GIMMICKS.filter(open);
+      res.maxed = g; res.offWheel = !mine.length;
       if (pool.length) { const o = pool[this.pick(pool.length)]; this.gain(o.id); res.got.push(o); }
     };
     if (w.type === 'g') give(w.id);

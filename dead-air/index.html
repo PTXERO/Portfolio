@@ -227,6 +227,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 .slgrid button{border:2px solid #150f24;border-radius:6px;background:#241848;box-shadow:3px 3px 0 #150f24;padding:5px 2px 4px;cursor:pointer;line-height:1.05;}
 .slgrid button:active{background:#5a1830;}
 .slgrid img{width:36px;height:36px;display:block;margin:0 auto 2px;}
+.slgrid button{position:relative;}
+.slgrid button.full{border-color:#ffd24a;}
+.slgrid em{position:absolute;top:-6px;right:-4px;font-style:normal;font-family:var(--fmono);font-size:7px;letter-spacing:.06em;background:#ffd24a;color:#07070a;border:1.5px solid #150f24;border-radius:3px;padding:0 3px;}
 .slgrid span{display:block;font-family:var(--fmono);font-size:7.5px;letter-spacing:.04em;color:#d8d8e8;}
 .grid4{flex-wrap:wrap;}
 .grid4 .big-btn{flex:1 1 46%;}
@@ -463,7 +466,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795925820"></script>
+<script src="game.js?v=1795926465"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1153,7 +1156,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     $('sliceBtn').innerHTML = open ? 'BACK' : 'REMOVE A SLICE INSTEAD · <b>$' + fmt(cost) + '</b>';
     $('offerList').hidden = open; $('sliceList').hidden = !open;
     $('loadSub').innerHTML = open ? 'PICK A SLICE TO REMOVE · <b style="color:#ffd24a">$' + fmt(cost) + '</b>' : '<b style="color:#ffd24a">' + G.spins + ' SPIN' + (G.spins === 1 ? '' : 'S') + '</b> · ADD ONE TO THE WHEEL';
-    if (open) $('sliceList').innerHTML = G.wheel.map((w, i) => { const o = wedgeInfo(w); return '<button data-slice="' + i + '"><img alt="" src="' + iconURL(o.icon) + '"><span>' + o.name + '</span></button>'; }).join('');
+    if (open) $('sliceList').innerHTML = G.wheel.map((w, i) => { const o = wedgeInfo(w); const gm = w.type === 'g' && D.byId(D.GIMMICKS, w.id), full = gm && G.lv(w.id) >= G.capOf(gm); return '<button data-slice="' + i + '"' + (full ? ' class="full"' : '') + '><img alt="" src="' + iconURL(o.icon) + '"><span>' + o.name + '</span>' + (full ? '<em>MAXED</em>' : '') + '</button>'; }).join('');
   }
   $('sliceBtn').onclick = () => paintSlice(!sliceOpen);
   $('sliceList').addEventListener('click', e => {
@@ -1262,8 +1265,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       const g = res.got[0];
       shout(g.name + '!', g.color, 54, 1.6); sfx.fanfare(); sfx.cheer(true); excite = 1.6;
       for (let i = 0; i < 3; i++) confetti(rnd(100, 440), 250, 40, 60, 300);
-      $('result').innerHTML = res.got.map(g => `<b style="color:${g.color}">${g.name} · LEVEL ${G.lv(g.id)}</b><span>${g.d(G.lv(g.id))}</span>`).join('') +
-        '';
+      $('result').innerHTML = (res.maxed ? `<span style="color:#ffd24a">${res.maxed.name} IS MAXED · IT PAID OUT ${res.offWheel ? 'SOMETHING ELSE' : 'ANOTHER WEDGE'} INSTEAD</span>` : '') +
+        res.got.map(g => `<b style="color:${g.color}">${g.name} · LEVEL ${G.lv(g.id)}</b><span>${g.d(G.lv(g.id))}</span>`).join('');
     } else if (res.type === 'junk') {
       shout('A TOASTER.', '#8a8aa0', 54, 1.4); sfx.trombone(); excite = 0.2;
       $('result').innerHTML = `<b>A TOASTER</b><span>+$10 starting pot</span>`;
@@ -3115,7 +3118,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795925820';
+  const BUILD = '1795926465';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
