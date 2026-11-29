@@ -12,7 +12,7 @@
   const ROUND_TIME = 16;        // seconds of moving light per round
   // Act one asks for about three full sets of prizes across the episode (one cleared stage a round is worth
   // roughly 1,300-1,700 early on); from act two the targets assume the player has built something ridiculous.
-  const TARGETS = [4000, 4500, 5000, 5500, 6000, 8000, 10000, 14000, 20000, 28000, 42000, 62000, 90000, 130000, 200000];
+  const TARGETS = [2900, 3300, 3700, 4000, 4300, 6500, 10000, 14000, 20000, 28000, 42000, 62000, 90000, 130000, 200000];
 
   // Every gimmick is something you can see on the set. d(lv) = what it does at that level.
   const GIMMICKS = [
@@ -59,7 +59,7 @@
     { id: 'stoppage', tag: 'ST', color: '#7fe0ff', max: 4, name: 'STOPPAGE TIME',  d: l => `PERFECT: +${0.5 * l}s.` },
     { id: 'antenna',  tag: 'RE', color: '#d8d8e0', max: 4, name: 'RABBIT EARS',    d: l => `${10 * l}% to fix a TV next door.` },
     { id: 'lucky',    tag: 'LS', color: '#ff6bd6', max: 3, name: 'LUCKY SOCKS',    d: l => `${12 * l}% chance dead air is ignored.` },
-    { id: 'ovation',  tag: 'SO', color: '#f5a542', max: 4, name: 'STANDING OVATION', d: l => `Stage clear: +${2 + l} hype.` },
+    { id: 'ovation',  tag: 'SO', color: '#f5a542', max: 4, name: 'STANDING OVATION', d: l => `Stage clear: +${CLEAR_HYPE + l} hype.` },
     { id: 'thrift',   tag: 'BB', color: '#b98a4a', max: 4, name: 'BARGAIN BIN',    d: l => `$10 prizes +$${15 * l}.` },
     { id: 'rainy',    tag: 'RD', color: '#42d4f5', max: 4, name: 'RAINY DAY FUND', d: l => `Dead air still banks $${100 * l}.` },
 
@@ -176,6 +176,7 @@
   // Rare events. An episode carries at most one, and most carry none.
   const SPECIAL_CHANCE = 0.06;                   // per episode, from episode 2
   const CAR_CHANCE = 0.02, JACKPOT_CHANCE = 0.003;   // per round
+  const CLEAR_HYPE = 1;         // hype for clearing a stage (STANDING OVATION adds to it)
   const TOKEN_CHANCE = 0.2;     // per episode: a wheel token on the strip
   const BOX_SPIN = 0.03;        // a mystery box holding a wheel spin
   // The jackpot is a pot built from dead air: a small share of every pot lost to it, and of every show it cancels.
@@ -1206,7 +1207,7 @@
 
   // What clearing a stage pays (also a filled streak in THE WATERFALL).
   P.clearBonus = function () {
-    this.pot.hype += 2 + this.lv('ovation'); this.gigTick('clear');
+    this.pot.hype += CLEAR_HYPE + this.lv('ovation'); this.gigTick('clear');
     if (this.evo.cannon) for (let k = 0; k < 2; k++) this.later(0.5 + 0.18 * k, () => {
       const up = this.upList(); if (!up.length || this.phase === 'tally') return;
       const j = up[this.pick(up.length)]; this.emit({ t: 'cannon', i: j, left: k === 0 }); this.win(j, 'cannon', 1);
@@ -1327,7 +1328,7 @@
   // Crate price: starts modest and climbs with every crate opened.
   const cratePrice = opened => 60000 + 10000 * opened;
 
-  const api = { TOKEN_CHANCE, BOX_SPIN, JACKPOT_CHANCE, JACKPOT_FEED, JACKPOT_MIN, CAR_CHANCE, FRONT_MAX, BACK_ROW, WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
+  const api = { CLEAR_HYPE, TOKEN_CHANCE, BOX_SPIN, JACKPOT_CHANCE, JACKPOT_FEED, JACKPOT_MIN, CAR_CHANCE, FRONT_MAX, BACK_ROW, WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadAir = api;
 })(typeof window !== 'undefined' ? window : globalThis);
