@@ -169,6 +169,8 @@
     { id: 'match',     color: '#ff6bd6', spins: 1, from: 2, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Memorise it. Then it turns face down.' },
     { id: 'claw',      color: '#ff8a3a', spins: 1, from: 2, rare: 0.3,  name: 'THE CLAW',      desc: 'Prizes are piled up. Deeper pays more.' },
     { id: 'reels',     color: '#e8203a', spins: 1, from: 2, rare: 0.3,  name: 'THREE REELS',   desc: 'Prizes spin. Three the same is a jackpot.' },
+    { id: 'stack',     color: '#42d4f5', spins: 1, from: 2, rare: 0.3,  name: 'THE STACKER',   desc: 'Stop on the same spot. The tower pays more.' },
+    { id: 'plinko',    color: '#c8f542', spins: 0, from: 2, rare: 0.3,  name: 'PLINKO NIGHT',  desc: 'Your buzz drops a ball. It bounces.' },
     // Unlocked from the Money Dump.
     { id: 'reflect',  lock: true, color: '#d8d8e0', spins: 0, name: 'MIRROR IMAGE', desc: 'Right half mirrors left.' },
     { id: 'shrink',   lock: true, color: '#ff5a3c', spins: 1, name: 'SHRINKING STAGE', desc: 'The ends go dark.' },
@@ -404,7 +406,7 @@
   // THE WATERFALL has no rows, so it stays at one row's worth.
   P.stageSize = function () {
     const lv = this.lv('stage'), n = N + Math.min(4, lv) + (lv >= 5 ? BACK_ROW : 0) + (this.sets.stage ? 1 : 0);
-    return (this.is('waterfall') && !this.bonus) || this.is('ring') || this.is('claw') ? Math.min(n, FRONT_MAX) : n;
+    return (this.is('waterfall') && !this.bonus) || this.is('ring') || this.is('claw') || this.is('stack') || this.is('plinko') ? Math.min(n, FRONT_MAX) : n;
   };
   // A pilot season is short, so its machinery arrives an episode apart; it still gets everything if you play on.
   P.fixEp = function (f) { return this.episodes === PILOT ? f.pilot : f.ep; };
@@ -540,6 +542,12 @@
     this.rivalT = 3.4;
     this.specialsLeft = (this.ep >= 4 ? 1 : 0) + (this.ep >= 2 && this.rand() < 0.6 ? 1 : 0) + (this.ep >= 8 && this.rand() < 0.5 ? 1 : 0);
     this.piles = []; this.reelT = 1; this.line = [];
+    this.stackL = 0; this.stackA = 0; this.stackW = 3; this.plinkoAt = null; this.slots = null;
+    if (this.is('plinko')) {                        // PLINKO NIGHT: the podiums are slots, and some slots pay more
+      this.slots = this.strip.map(() => 1);
+      const at = this.shuffle(this.strip.map((_, k) => k));
+      [5, 3, 2, 2].forEach((m, k) => { if (k < at.length) this.slots[at[k]] = m; });
+    }
     if (this.is('claw')) this.clawDeal();
     else if (!this.is('waterfall')) {
       const order = this.shuffle(this.strip.slice());
@@ -613,6 +621,10 @@
     this.dress(this.strip.concat(under));
     this.shuffle(this.strip.map((_, i) => i)).slice(0, this.deadCount() + 1).forEach(i => this.piles[i].unshift({ kind: 'dead', val: 0, state: 'up', deep: 0 }));
   };
+  // THE STACKER: the light is a block. Stop it over the tower and the tower grows; whatever hangs over the edge is cut off.
+  P.stackSpan = function (c, w) { const a = Math.max(0, Math.min(this.n - w, c - Math.floor((w - 1) / 2))); return Array.from({ length: w }, (_, k) => a + k); };
+  P.stackNext = function () { const L = this.stackL + 1; return this.stackL > 0 ? Math.min(this.stackW, L >= 7 ? 1 : L >= 4 ? 2 : 3) : 3; };      // the tower narrows as it climbs
+  P.stackPay = function (L) { return 1 + 0.25 * Math.min(8, Math.max(0, L - 1)); };
   // Whatever was under a taken prize comes up.
   P.clawRise = function (i) {
     const pile = this.piles && this.piles[i], p = this.strip[i];
@@ -897,9 +909,31 @@
     if (this.phase !== 'sweep') return false;
     if (this.is('match') && !this.bonus && this.peekT > 0) return false;      // still looking
     if (this.is('ring')) this.dir = -(this.dir || 1);                           // every buzz turns the light round
+    if (this.is('plinko') && !this.bonus && this.plinkoAt == null) {
+      const pos0 = Math.min(this.n - 0.001, this.beams()[0]), c = Math.floor(pos0), frac0 = pos0 - c;
+      const tv = j => !!this.strip[j] && this.strip[j].kind === 'dead' && this.strip[j].state === 'up';
+      if (!tv(c)) {                                 // (drop it straight onto a TV and that is on you)
+        const sure = Math.abs(frac0 - 0.5) < this.perfectZone(), path = [c];
+        let at = c;
+        for (let r = 0; r < 3; r++) { const roll = this.rand(); at = Math.max(0, Math.min(this.n - 1, at + (sure ? 0 : roll < 0.25 ? -1 : roll < 0.75 ? 0 : 1))); path.push(at); }
+        let off = false;
+        if (tv(at)) {                               // a TV is a bumper: the ball hops to the podium next door
+          const side = this.rand() < 0.5 ? -1 : 1, ok = j => j >= 0 && j < this.n && !tv(j);
+          if (ok(at + side)) at += side; else if (ok(at - side)) at -= side; else off = true;
+          path.push(at);
+        }
+        this.phase = 'resolve';
+        this.emit({ t: 'drop', path, secs: 0.8, sure });
+        this.later(0.8, () => {
+          if (off) { this.buzzes++; this.streak = 0; this.emit({ t: 'whiff', i: at }); this.later(0.3, () => { this.phase = 'sweep'; }); return; }
+          this.plinkoAt = at + frac0; this.phase = 'sweep'; this.buzz(); this.plinkoAt = null;
+        });
+        return true;
+      }
+    }
     this.phase = 'resolve';
     this.buzzes++;
-    const beams = this.beams(), pos = Math.min(this.n - 0.001, beams[0]);
+    const beams = this.beams(), pos = this.plinkoAt != null ? this.plinkoAt : Math.min(this.n - 0.001, beams[0]);
     const i = Math.floor(pos), frac = pos - i, p = this.strip[i];
     const perfect = Math.abs(frac - 0.5) < this.perfectZone();
     this.emit({ t: 'buzz', i, perfect, hit: this.isUp(i) });
@@ -920,7 +954,7 @@
     }
     if (!this.isUp(i)) {
       this.streak = 0;
-      if (p.kind !== 'dead' && (this.lv('ghost') || this.wf() || this.is('claw'))) {
+      if (p.kind !== 'dead' && (this.lv('ghost') || this.wf() || this.is('claw') || this.is('plinko'))) {
         // GHOST LIGHT: a burnt-out podium is just an empty podium.
         this.emit({ t: 'whiff', i });
         this.later(0.35, () => { this.inBuzz = false; this.phase = 'sweep'; });
@@ -956,6 +990,18 @@
     this.streak = perfect ? this.streak + 1 : 0;
     const cross = this.fix('rogue') && Math.floor(Math.min(this.n - 0.001, this.fold(this.v))) === i;      // both lights on the same podium
     if (cross) this.emit({ t: 'cross', i });
+    // THE STACKER
+    let stackM = 1, stackCells = [];
+    if (this.is('stack')) {
+      const over = this.stackL > 0 ? this.stackSpan(i, this.stackNext()).filter(j => j >= this.stackA && j < this.stackA + this.stackW) : [];
+      const toppled = this.stackL > 0 && !over.length, was = this.stackL > 0 ? this.stackNext() : 3, fell = this.stackL;
+      if (over.length) { stackCells = over; this.stackL++; } else { stackCells = this.stackSpan(i, 3); this.stackL = 1; }
+      this.stackA = stackCells[0]; this.stackW = stackCells.length;
+      stackM = this.stackPay(this.stackL);
+      if (this.stackL % 5 === 0) this.pot.hype += 0.5;
+      this.emit({ t: 'stack', a: this.stackA, w: this.stackW, level: this.stackL, toppled, fell, cut: toppled ? 0 : was - this.stackW, bonus: this.stackL % 5 === 0 });
+    }
+    const slot = this.is('plinko') && this.slots && (kind === 'cash' || kind === 'gold') ? this.slots[i] || 1 : 1;
     // THE MATCH GAME: the same prize twice running is a pair
     const sym = kind + ':' + p.val, pair = this.is('match') && this.lastSym === sym;
     this.lastSym = pair ? null : sym;
@@ -970,7 +1016,7 @@
       this.emit({ t: 'line', i, n: this.line.length, face });
       if (this.line.length === 3) { this.pot.hype += 1; this.line = []; }
     }
-    this.win(i, 'main', reel * (pair ? 3 : 1) * (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
+    this.win(i, 'main', stackM * slot * reel * (pair ? 3 : 1) * (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
     if (perfect && this.lv('sparks')) this.pot.hype += 0.25 * this.lv('sparks');
     if (perfect && this.streak >= 2 && this.tr('quizchamp')) { this.pot.hype += 0.25; this.emit({ t: 'roll', i }); }
     if (perfect && this.lv('stoppage')) this.addTime(0.5 * this.lv('stoppage'));
@@ -980,6 +1026,7 @@
       this.emit({ t: 'echo', i, val: w.val, gain: w.gain });
     });
     this.lastWinMain = this.lastWin;
+    stackCells.forEach(j => { if (j !== i) add(0.07, () => this.win(j, 'stack', stackM)); });
     if (perfect && this.lv('midas')) add(0.1, () => {
       const cash = this.shuffle(this.upList().filter(j => this.strip[j].kind === 'cash')).slice(0, 2);
       cash.forEach(j => { this.strip[j].kind = 'gold'; this.emit({ t: 'midas', i: j }); });
@@ -1028,6 +1075,10 @@
       this.emit({ t: 'toss', i: j });
     });
     add(0.3, () => {
+      if (this.is('stack')) stackCells.forEach(j => {          // a fresh layer of prizes on top of the tower
+        const q = this.strip[j], vals = [10, 20, 20, 30];
+        if (q.kind !== 'dead' && q.state !== 'up') { q.kind = 'cash'; q.val = vals[this.pick(vals.length)]; q.state = 'up'; q.age = 0; this.emit({ t: 'layer', i: j }); }
+      });
       this.refillIfEmpty(true);
       if (this.is('shuffle')) { this.shuffle(this.strip); this.emit({ t: 'shuffled' }); }
       this.inBuzz = false; this.phase = 'sweep';

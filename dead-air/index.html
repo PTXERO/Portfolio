@@ -490,7 +490,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795963874"></script>
+<script src="game.js?v=1795964074"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -698,7 +698,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   let shake = 0, flashA = 0, flashC = '#fff', glitch = 0, excite = 0, time = 0, dark = 0;
   let callout = null, tally = null, shownTotal = 0, pausedUI = false, slam = 0, deskBump = 0, ballFlash = 0;
   const cannonFx = [0, 0], droneGo = [];
-  let shiftAnim = 0, slowFx = 0, coin = null, lastCombo = 0, lastTick = 0, waitBonus = false, rivalFx = 0, bossFx = 0, pickStake = 0, trapAnim = 0, blackFx = 0, wfMeterFx = 0, matchLook = 0, clawFx = 0, reelFx = 0, reelLine = [], reelJack = 0;
+  let shiftAnim = 0, slowFx = 0, coin = null, lastCombo = 0, lastTick = 0, waitBonus = false, rivalFx = 0, bossFx = 0, pickStake = 0, trapAnim = 0, blackFx = 0, wfMeterFx = 0, matchLook = 0, clawFx = 0, reelFx = 0, reelLine = [], reelJack = 0, plk = null, stackFx = 0, stackFall = null;
   let CONF = ['#c8f542', '#42d4f5', '#f542a8', '#f5a542', '#ffffff', '#ffd24a'];
   // Wardrobe: what the set and the people are wearing. Defaults, overridden by whatever is equipped.
   const LOOK0 = { wall: '#2a1c5c', ray: '#3a2880', floor: '#1d1444', curtain: '#d4244e', fold: '#9c1238', shirt: '#42d4f5', hair: '#6a3a1a', jacket: '#f542a8', buzzer: '#e8203a' };
@@ -965,6 +965,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         else { if (time - lastTick > 0.08) { lastTick = time; sfx.tick(640 + 120 * (ev.deep || 1)); } if (ev.deep > 1) rings.push({ x, y, r: 6, to: 30, life: 0.25, max: 0.25, color: '#ff8a3a', w: 3 }); }
         break;
       }
+      case 'drop': plk = { path: ev.path, secs: ev.secs, t: 0, sure: ev.sure }; sfx.tick(1000); if (ev.sure) float(podX(ev.path[0]), podY(ev.path[0]) - 150, 'STRAIGHT DOWN', '#c8f542', 14); break;
+      case 'layer': podFx[ev.i] = 0; break;
+      case 'stack': {
+        const cx = (podX(ev.a) + podX(ev.a + ev.w - 1)) / 2, cy = podY(ev.a) - 70 - Math.min(ev.level, 13) * 9;
+        stackFx = 1;
+        if (ev.toppled) { stackFall = { a: ev.a, w: ev.w, n: ev.fell, t: 0 }; if (ev.fell >= 3) { shout('TOPPLED!', '#f542a8', 50, 0.8); shake = Math.max(shake, 5); } tone(180, 0.18, 'sawtooth', 0.06); }
+        else if (ev.level > 1) { tone(300 + 45 * Math.min(ev.level, 14), 0.09, 'square', 0.06); if (ev.cut > 0) float(cx, cy - 12, 'TRIMMED', '#ff8aa0', 13); }
+        if (ev.bonus) { float(cx, cy - 28, '+0.5 HYPE', '#42d4f5', 17); sfx.chime(3); excite += 0.3; }
+        break;
+      }
       case 'reel': reelFx = 0.16; if (G.phase === 'sweep') sfx.tick(300); break;
       case 'line': {
         const x = podX(ev.i), y = podY(ev.i) - 16;
@@ -1087,7 +1097,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         for (let i = 0; i < N; i++) podFx[i] = -i * 0.03;
         if (ev.bonus) { shout('STAGE CLEARED! +' + (D.CLEAR_HYPE + G.lv('ovation')) + ' HYPE', '#fff', 44, 1.3); flashA = 0.3; flashC = '#fff'; confetti(W / 2, 300, 70, 220, 300); sfx.cheer(true); sfx.fanfare(); excite = 1.6; }
         break;
-      case 'round': reelLine = []; reelJack = 0; for (let i = 0; i < N; i++) podFx[i] = -0.1 - i * 0.04; dark = 0;
+      case 'round': reelLine = []; reelJack = 0; plk = null; stackFall = null; for (let i = 0; i < N; i++) podFx[i] = -0.1 - i * 0.04; dark = 0;
         if (G.voteKind && live) setTimeout(() => { if (G && G.voteKind) { shout('THE CROWD WANTS ' + G.voteKind.toUpperCase() + '!', '#f5a542', 46, 1.3); sfx.cheer(false); excite = 1; } }, G.roundsLeft === G.rounds ? 4200 : 300);
         break;
       case 'roundEnd':
@@ -2245,6 +2255,32 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       ctx.lineWidth = 2.5; ctx.strokeStyle = '#42f5b0'; ctx.globalAlpha = 0.55; ctx.setLineDash([10, 9]); ctx.lineDashOffset = -time * 30 * (G.dir || 1);
       ctx.beginPath(); ctx.ellipse(270, 432, 206, 84, 0, 0, TAU); ctx.stroke(); ctx.restore();
     }
+    const cellW = 496 / frontN(), brickY = (j, k) => podY(j) - 60 - Math.min(k, 13) * 9;
+    if (G.is('stack') && !G.bonus) {
+      const brick = (j, k, fill, a) => { ctx.globalAlpha = a; ctx.fillStyle = fill; ctx.strokeStyle = '#07070a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(podX(j) - cellW / 2 + 1.5, brickY(j, k) - 4, cellW - 3, 8, 2); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1; };
+      const L = G.stackL || 0;
+      for (let k = 0; k < Math.min(L, 14); k++) for (let j = G.stackA; j < G.stackA + G.stackW; j++) brick(j, k, k === L - 1 && stackFx > 0 ? '#fff' : k % 2 ? '#6a55c8' : '#42d4f5', 0.9);
+      if (stackFall) for (let k = 0; k < Math.min(stackFall.n, 14); k++) for (let j = stackFall.a; j < stackFall.a + stackFall.w; j++) {      // a toppled tower comes down
+        const f = stackFall.t / 0.7; ctx.save(); ctx.translate((j - stackFall.a - stackFall.w / 2 + 0.5) * f * 40 + (k % 2 ? 1 : -1) * f * 30, f * f * (160 + k * 14)); brick(j, k, '#f542a8', 1 - f); ctx.restore();
+      }
+      if (L > 0) {                                  // what the next layer pays
+        const cx = (podX(G.stackA) + podX(G.stackA + G.stackW - 1)) / 2, ty = brickY(G.stackA, L) - 20, pay = G.stackPay(L + 1);
+        font(11, 'mono'); ctx.textBaseline = 'middle'; ink(() => ctx.roundRect(cx - 19, ty - 7, 38, 14, 4), pay >= 3 ? '#e8203a' : '#42d4f5', 2); text('×' + pay, cx, ty + 0.5, pay >= 3 ? '#fff' : '#07070a', 'center');
+      }
+      if (G.phase === 'sweep') {                    // the block that rides the light
+        const cells = G.stackSpan(Math.floor(Math.min(N - 0.001, beams[0])), G.stackNext());
+        const lined = L > 0 && cells.some(j => j >= G.stackA && j < G.stackA + G.stackW);
+        cells.forEach(j => { if (lined) drawGlow(podX(j), brickY(j, L), 26, '#c8f542', 0.5); brick(j, L, lined ? '#c8f542' : '#fff4c2', 0.95); });
+      }
+    }
+    if (G.is('plinko') && !G.bonus) {               // three rows of pegs over the stage
+      for (let r = 0; r < 3; r++) for (let j = 0; j <= N; j++) {
+        const pos = j + (r % 2 ? 0.5 : 0); if (pos > N) continue;
+        const x = PX(pos), y = PY(pos) - 150 + r * 32;
+        ctx.fillStyle = '#07070a'; ctx.beginPath(); ctx.arc(x, y + 1.5, 4, 0, TAU); ctx.fill();
+        ctx.fillStyle = r === 1 ? '#c8f542' : '#b9a8ff'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, TAU); ctx.fill();
+      }
+    }
     for (const i of order) {
       const p = G.strip[i]; if (!p) continue;
       const x = podX(i), y = podY(i);
@@ -2268,6 +2304,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         ctx.fillStyle = '#ffd24a'; ctx.fillRect(x - 15, y + 10, 31, 7); ctx.fillStyle = '#150f24';
         for (let k = -2; k < 6; k++) { ctx.beginPath(); ctx.moveTo(x - 15 + k * 8, y + 17); ctx.lineTo(x - 11 + k * 8, y + 17); ctx.lineTo(x - 5 + k * 8, y + 10); ctx.lineTo(x - 9 + k * 8, y + 10); ctx.fill(); }
         ctx.restore(); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.strokeRect(x - 15, y + 10, 31, 7);
+      }
+      if (G.is('plinko') && !G.bonus && G.slots && G.slots[i] > 1) {
+        const m = G.slots[i]; font(11, 'mono'); ctx.textBaseline = 'middle';
+        ink(() => ctx.roundRect(x - 12, y + 24, 24, 15, 4), m >= 5 ? '#e8203a' : m >= 3 ? '#ffd24a' : '#c8f542', 2); text('×' + m, x, y + 32, m >= 5 ? '#fff' : '#07070a', 'center');
       }
       if (clawOn && G.piles && G.piles[i]) {        // what is waiting underneath, top of the pile first
         const pile = G.piles[i];
@@ -2360,6 +2400,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       ctx.beginPath(); ctx.moveTo(rx - 1.5, 124); ctx.lineTo(rx + 1.5, 124); ctx.lineTo(x + 3, y + 6); ctx.lineTo(x - 3, y + 6); ctx.fill();
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (plk) {
+      const m = plk.path.length - 1, f = Math.min(m - 0.0001, plk.t / plk.secs * m), k = Math.floor(f), ff = f - k;
+      const pos = plk.path[k] + (plk.path[k + 1] - plk.path[k]) * ff + 0.5, drop = Math.min(1, f / Math.min(m, 3));
+      const x = PX(pos), y = PY(pos) - 166 + drop * 138 - Math.sin(Math.PI * ff) * 9;
+      drawGlow(x, y, 22, plk.sure ? '#c8f542' : '#ffffff', 0.7);
+      ctx.fillStyle = '#07070a'; ctx.beginPath(); ctx.arc(x, y + 1.5, 7.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = plk.sure ? '#c8f542' : '#fff4c2'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 2, y - 2, 2, 0, TAU); ctx.fill();
+    }
     if (G.is('claw') && !G.bonus && beams.length) {
       const x = PX(beams[0]), top = PY(beams[0]) - 96, dropped = clawFx > 0 ? Math.sin(Math.PI * (1 - clawFx / 0.32)) * 44 : 0, cy = top + dropped, grip = clawFx > 0 ? 0.25 : 0.6 + 0.08 * Math.sin(time * 5);
       ctx.strokeStyle = '#8a8aa0'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, 124); ctx.lineTo(x, cy - 8); ctx.stroke();
@@ -3030,6 +3079,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       case 'f_match':   // two cards, one face up
         c.strokeStyle = '#150f24'; c.lineWidth = 2; c.save(); c.rotate(-0.18); box(-15, -14, 15, 24, 2, '#4a34a0'); c.strokeRect(-15, -14, 15, 24); word('?', 13, '#b9a8ff', -1); c.restore();
         c.save(); c.translate(7, 1); c.rotate(0.14); box(-8, -13, 16, 24, 2, '#fff4c2'); c.strokeRect(-8, -13, 16, 24); c.fillStyle = '#ff6bd6'; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.6 : 6, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * r, -1 + Math.sin(a) * r); } c.closePath(); c.fill(); c.restore(); break;
+      case 'f_stack':   // a tower of blocks, the top one sliding in
+        c.strokeStyle = '#150f24'; c.lineWidth = 1.6;
+        [[-12, 10, 24, '#42d4f5'], [-12, 2, 24, '#6a55c8'], [-8, -6, 16, '#42d4f5']].forEach(b => { box(b[0], b[1], b[2], 7, 1.5, b[3]); c.strokeRect(b[0], b[1], b[2], 7); });
+        box(-2, -15, 16, 7, 1.5, '#c8f542'); c.strokeRect(-2, -15, 16, 7); line([[-14, -12], [-6, -12]], '#c8f542', 2); break;
+      case 'f_plinko':  // a ball among pegs
+        for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - (r % 2); k++) circ(-12 + k * 8 + (r % 2) * 4, -12 + r * 8, 2.2, '#b9a8ff');
+        circ(2, -3, 4.6, '#fff4c2'); for (const dx of [-12, -4, 4, 12]) box(dx - 3, 11, 6, 6, 1, dx === 4 ? '#e8203a' : '#c8f542'); break;
       case 'f_claw':    // a claw over a prize
         line([[0, -18], [0, -11]], '#8a8aa0', 2.5); box(-6, -12, 12, 7, 2, '#ff8a3a'); c.strokeStyle = '#150f24'; c.lineWidth = 1.6; c.strokeRect(-6, -12, 12, 7);
         line([[-4, -5], [-12, 2], [-8, 9]], '#d8d8e8', 3); line([[4, -5], [12, 2], [8, 9]], '#d8d8e8', 3);
@@ -3217,7 +3273,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     for (let i = 0; i < N; i++) podFx[i] = Math.min(1, podFx[i] + dt);
     for (const [id, f] of badgeFx) { if (f > 1.3) badgeFx.delete(id); else badgeFx.set(id, f + dt); }
     cannonFx[0] = Math.max(0, cannonFx[0] - dt * 5); cannonFx[1] = Math.max(0, cannonFx[1] - dt * 5);
-    rivalFx = Math.max(0, rivalFx - dt * 2.5); bossFx = Math.max(0, bossFx - dt * 2.2); trapAnim = Math.max(0, trapAnim - dt * 5); blackFx = Math.max(0, blackFx - dt * 3); wfMeterFx = Math.max(0, wfMeterFx - dt * 2.2); clawFx = Math.max(0, clawFx - dt); reelFx = Math.max(0, reelFx - dt);
+    rivalFx = Math.max(0, rivalFx - dt * 2.5); bossFx = Math.max(0, bossFx - dt * 2.2); trapAnim = Math.max(0, trapAnim - dt * 5); blackFx = Math.max(0, blackFx - dt * 3); wfMeterFx = Math.max(0, wfMeterFx - dt * 2.2); clawFx = Math.max(0, clawFx - dt); reelFx = Math.max(0, reelFx - dt); stackFx = Math.max(0, stackFx - dt * 4);
+    if (stackFall) { stackFall.t += dt; if (stackFall.t > 0.7) stackFall = null; }
+    if (plk) { const m = plk.path.length - 1, a0 = Math.floor(plk.t / plk.secs * m); plk.t += dt; const a1 = Math.floor(plk.t / plk.secs * m); if (a1 > a0 && a1 < m) sfx.tick(700 + 140 * a1); if (plk.t >= plk.secs) plk = null; }
     if (reelJack > 0) { reelJack -= dt; if (reelJack <= 0) reelLine = []; }
     if (waitBonus && live && (G.phase === 'cleared' || G.phase === 'won')) { waitBonus = false; onCleared(); }
     if (!live && G.phase === 'ask') G.answer(false);
@@ -3286,7 +3344,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795963874';
+  const BUILD = '1795964074';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
