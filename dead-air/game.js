@@ -162,7 +162,11 @@
     { id: 'high',     color: '#ff6bd6', spins: 0, name: 'HIGH ROLLER',   desc: 'One fewer round. +2 hype.' },
     { id: 'goldnight',color: '#ffd24a', spins: 0, name: 'GOLD NIGHT',    desc: '+3 gold, +1 dead air.' },
     { id: 'censors',  color: '#f542a8', spins: 1, name: "CENSORS' NIGHT", desc: '+2 dead air, +1 bleep.' },
+    // Specials: rare one-night shows that change what the stage is. A special you have never played is booked far more often.
     { id: 'waterfall', color: '#42d4f5', spins: 1, from: 4, rare: 0.35, name: 'THE WATERFALL', desc: 'Prizes fall. Catch them at the line.' },
+    { id: 'auction',   color: '#ffd24a', spins: 0, from: 3, rare: 0.3,  name: 'AUCTION NIGHT', desc: 'Prizes grow. The best one gets sold.' },
+    { id: 'ring',      color: '#42f5b0', spins: 1, from: 3, rare: 0.3,  name: 'RING STAGE',    desc: 'A circle. Every buzz turns the light round.' },
+    { id: 'match',     color: '#ff6bd6', spins: 1, from: 3, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Memorise it. Then it turns face down.' },
     // Unlocked from the Money Dump.
     { id: 'reflect',  lock: true, color: '#d8d8e0', spins: 0, name: 'MIRROR IMAGE', desc: 'Right half mirrors left.' },
     { id: 'shrink',   lock: true, color: '#ff5a3c', spins: 1, name: 'SHRINKING STAGE', desc: 'The ends go dark.' },
@@ -347,6 +351,7 @@
   function Game(seed, who, perks, episodes, opts) {
     this.perks = perks || {};
     this.unlocked = new Set((opts && opts.unlocked) || []);   // Money Dump unlocks
+    this.premiere = new Set((opts && opts.premiere) || []);     // specials this player has never seen: booked much more often
     this.charm = (opts && opts.charm) || null;                  // the one lucky charm carried this run
     this.episodes = episodes === PILOT ? PILOT : EPISODES;
     this.elapsed = 0;           // seconds on air this run, kept by the UI
@@ -396,7 +401,7 @@
   // THE WATERFALL has no rows, so it stays at one row's worth.
   P.stageSize = function () {
     const lv = this.lv('stage'), n = N + Math.min(4, lv) + (lv >= 5 ? BACK_ROW : 0) + (this.sets.stage ? 1 : 0);
-    return this.is('waterfall') && !this.bonus ? Math.min(n, FRONT_MAX) : n;
+    return (this.is('waterfall') && !this.bonus) || this.is('ring') ? Math.min(n, FRONT_MAX) : n;
   };
   // A pilot season is short, so its machinery arrives an episode apart; it still gets everything if you play on.
   P.fixEp = function (f) { return this.episodes === PILOT ? f.pilot : f.ep; };
@@ -468,10 +473,10 @@
       nextFormat: this.nextFormat || null, earned: this.earned || [], elapsed: this.elapsed, total: this.total,
       unlocked: Array.from(this.unlocked), charm: this.charm, seed: this.seed, heat: this.heat, code: this.code,
       mods: this.mods, nextMods: this.nextMods, lane: this.lane, spinN: this.spinN, nextSpecial: this.nextSpecial || null, mapSalt: this.mapSalt || 0,
-      evo: this.evo, sets: this.sets, revived: !!this.revived, fixPrev: this.fixPrev || [], bossOrder: this.bossOrder, nextWager: this.nextWager };
+      evo: this.evo, sets: this.sets, premiere: Array.from(this.premiere), revived: !!this.revived, fixPrev: this.fixPrev || [], bossOrder: this.bossOrder, nextWager: this.nextWager };
   };
   Game.restore = function (o) {
-    const g = new Game(o.seed == null ? null : o.seed, o.who, o.perks, o.episodes, { unlocked: o.unlocked, charm: o.charm, heat: o.heat, code: o.code });
+    const g = new Game(o.seed == null ? null : o.seed, o.who, o.perks, o.episodes, { unlocked: o.unlocked, charm: o.charm, heat: o.heat, code: o.code, premiere: o.premiere });
     ['mods', 'nextMods', 'lane', 'spinN', 'nextSpecial', 'mapSalt', 'evo', 'sets', 'revived', 'fixPrev', 'bossOrder', 'nextWager'].forEach(k => { if (o[k] != null) g[k] = o[k]; });
     ['ep', 'levels', 'wheel', 'spins', 'toasters', 'best', 'banked', 'endless', 'nextFormat', 'earned', 'elapsed', 'total'].forEach(k => { g[k] = o[k]; });
     g.phase = o.stage === 'wheel' ? 'cleared' : 'ready';
@@ -506,7 +511,7 @@
       const prev = this.fixPrev || [];
       const rest = this.shuffle(seen.filter(id => (!this.newFix || id !== this.newFix.id) && prev.indexOf(id) < 0));
       this.fixOn = (this.newFix ? [this.newFix.id] : []).concat(rest).slice(0, n);
-      if (this.is('waterfall') || this.isFinale()) { this.fixOn = []; this.newFix = null; }      // the waterfall is its own machinery; a finale has its boss
+      if (this.format.rare || this.isFinale()) { this.fixOn = []; this.newFix = null; }      // the waterfall is its own machinery; a finale has its boss
       this.fixPrev = this.fixOn.slice();
     }
     this.newOd = this.ep > this.episodes && (this.ep - this.episodes) % 3 === 0 ? this.overdrive() : 0;
@@ -554,6 +559,7 @@
     // stage machinery for this round
     this.feat = -1; this.featT = 1.2; this.turnT = 2.6; this.blackT = 5; this.black = 0;
     this.traps = []; this.trapOn = 0; this.trapT = 3.2; this.trapHold = false;
+    this.aucT = 6; this.dir = 1; this.lastSym = null; this.peekT = 0;
     if (this.fix('trap')) {                         // one pair, plus one more per overdrive level (three pairs at most)
       const spots = this.shuffle(Array.from({ length: this.n }, (_, k) => k)).slice(0, 2 * Math.min(3, 1 + this.overdrive()));
       this.traps = spots;
@@ -563,6 +569,7 @@
     for (let i = 0; i < this.lv('drone'); i++) this.droneT.push(2 + i * 1.1);
     this.q = [];
     if (this.wf()) this.wfStart();
+    if (this.is('match')) this.matchDeal(3.5);
     this.phase = 'sweep';
     this.emit({ t: 'round' });
   };
@@ -571,7 +578,7 @@
   P.dress = function (list) {
     this.shuffle(list);
     const vals = [10, 10, 10, 20, 20, 20, 30, 30, 50, 50];
-    list.forEach(p => { p.kind = 'cash'; p.val = vals[this.pick(vals.length)]; p.state = 'up'; if (this.evo.gold && p.val === 50) p.kind = 'gold'; });
+    list.forEach(p => { p.kind = 'cash'; p.val = vals[this.pick(vals.length)]; p.state = 'up'; p.age = 0; if (this.evo.gold && p.val === 50) p.kind = 'gold'; });
     let k = 0;
     const take = (n, kind) => { for (let i = 0; i < n && k < list.length; i++) list[k++].kind = kind; };
     // Hype stars are not a given: about half of stages get one, and two is rare.
@@ -587,8 +594,10 @@
   // What a cash prize pays, including the PRIZE BUDGET top-up.
   P.cashVal = function (p) {
     return Math.round((p.val + (p.val === 10 ? 15 * this.lv('thrift') : 0) + 10 * this.lv('budget') + 5 * this.perk('budget') + (this.ch('penny') ? 5 : 0) + (this.tr('shopping') ? 5 : 0)) *
-      (this.is('turbo') ? 2 : 1) * (this.is('cashonly') ? 2 : 1) * (this.dealIs('fast') ? 1.5 : 1));
+      (this.is('turbo') ? 2 : 1) * (this.is('cashonly') ? 2 : 1) * (this.dealIs('fast') ? 1.5 : 1) * this.bid(p));
   };
+  // AUCTION NIGHT: a prize left on the stage is bid up, half its value again every second and a half, to four times.
+  P.bid = function (p) { return this.is('auction') && !this.bonus ? 1 + Math.min(3, Math.floor((p.age || 0) / 1.5) * 0.5) : 1; };
   P.isUp = function (i) { const p = this.strip[i]; return !!p && p.state === 'up' && p.kind !== 'dead' && !this.down(i); };
   P.upList = function () { const o = []; for (let i = 0; i < this.n; i++) if (this.isUp(i)) o.push(i); return o; };
   P.speed = function () {                                   // podiums per second
@@ -606,6 +615,7 @@
   // Where every spotlight is right now, main beam first.
   P.beams = function () {
     const n = this.lv('twin') + 1, out = [];
+    if (this.is('ring')) { for (let k = 0; k < n; k++) out.push((((this.u + k * this.n / n) % this.n) + this.n) % this.n); return out; }      // round and round
     for (let k = 0; k < n; k++) out.push(this.fold(this.u + k * 2 * this.n / n));
     return out;
   };
@@ -622,6 +632,11 @@
       if (due.length) { this.q = this.q.filter(a => a.at > this.t); due.sort((a, b) => a.at - b.at).forEach(a => a.fn()); }
     }
     if (this.phase !== 'sweep') return;
+    if (this.is('match') && !this.bonus && this.peekT > 0) {       // THE MATCH GAME: a few seconds to memorise, with everything stopped
+      this.peekT -= dt;
+      if (this.peekT <= 0) this.emit({ t: 'facedown' });
+      return;
+    }
     // The round clock only runs while the light is moving. Slow-mo does not slow it.
     this.clock -= dt;
     if (this.clock <= 0) {
@@ -633,6 +648,15 @@
     }
     const slow = this.slowT > 0 ? 0.35 : 1;
     if (this.wf()) this.wfStep(dt * slow);
+    if (this.is('auction') && !this.bonus) {
+      for (let j = 0; j < this.n; j++) { const q = this.strip[j]; if (q.state === 'up' && (q.kind === 'cash' || q.kind === 'gold')) { const b0 = this.bid(q); q.age = Math.min(9, (q.age || 0) + dt * slow); if (this.bid(q) > b0) this.emit({ t: 'bid', i: j }); } }
+      this.aucT -= dt * slow;
+      if (this.aucT <= 0) {                           // going, going, gone: the most bid-up prize is sold from under you
+        this.aucT = 4.5;
+        let best = -1; for (let j = 0; j < this.n; j++) { const q = this.strip[j]; if (q.state === 'up' && (q.kind === 'cash' || q.kind === 'gold') && (q.age || 0) >= 3 && (best < 0 || q.age > this.strip[best].age)) best = j; }
+        if (best >= 0 && this.upList().length > 1) { const q = this.strip[best]; this.emit({ t: 'sold', i: best, val: this.cashVal(q) * (q.kind === 'gold' ? 5 : 1) }); this.salvage(best); q.state = 'burnt'; q.age = 0; q.grace = this.t + GRACE; }
+      }
+    }
     if (this.slowT > 0) this.slowT -= dt;
     this.storm(dt * slow);
     if (this.boss && !this.bonus && (this.boss.id === 'censor' || this.boss.id === 'accountant')) {
@@ -721,7 +745,7 @@
         this.jitT -= dt * slow;
         if (this.jitT <= 0) { this.jitT = 0.7 + this.rand() * 1.6; this.u = 2 * this.n - (((this.u % (2 * this.n)) + 2 * this.n) % (2 * this.n)); }
       }
-      this.u += this.speed() * dt;
+      this.u += this.speed() * dt * (this.is('ring') ? this.dir || 1 : 1);
     }
     if (this.is('shrink')) {                        // SHRINKING STAGE: the ends go dark one by one
       this.shrinkT -= dt * slow;
@@ -750,6 +774,7 @@
 
   // Take a prize off a podium into the pot. Returns false if there was nothing to take.
   P.win = function (i, via, mult) {
+    if (this.is('ring') && !this.bonus) i = ((i % this.n) + this.n) % this.n;      // the ring has no ends: neighbours wrap
     if (!this.isUp(i)) return false;
     const p = this.strip[i], pot = this.pot;
     let val = 0, gain = 0, note = '';
@@ -810,7 +835,7 @@
     const stays = (money || p.kind === 'hype') && this.rand() < 0.15 * this.lv('recycle');   // REPEAT SHOWING
     let combo = false;
     if (this.inBuzz && via !== 'main' && this.lv('combo')) { pot.hype += 0.5; combo = true; }
-    p.state = stays ? 'up' : this.wf() ? 'gone' : 'burnt';
+    p.state = stays ? 'up' : this.wf() ? 'gone' : 'burnt'; p.age = 0;
     if (this.wf()) this.wfCatch();
     this.emit({ t: 'win', i, kind: p.kind, val, gain, via, mult, note, doubled, combo, stays, onScreen });
     return true;
@@ -823,12 +848,15 @@
     this.dress(this.strip.filter(p => !(p.kind === 'dead' && p.state === 'up')));
     this.tossLeft = this.lv('crowd') ? 3 : 0;       // a fresh stage, a fresh armful for the crowd
     if (bonus) this.clearBonus();
+    if (this.is('match') && !this.bonus) this.matchDeal(2.5);
     this.emit({ t: 'refill', bonus });
   };
 
   // Hit the buzzer: every light stops where it is.
   P.buzz = function () {
     if (this.phase !== 'sweep') return false;
+    if (this.is('match') && !this.bonus && this.peekT > 0) return false;      // still looking
+    if (this.is('ring')) this.dir = -(this.dir || 1);                           // every buzz turns the light round
     this.phase = 'resolve';
     this.buzzes++;
     const beams = this.beams(), pos = Math.min(this.n - 0.001, beams[0]);
@@ -888,7 +916,11 @@
     this.streak = perfect ? this.streak + 1 : 0;
     const cross = this.fix('rogue') && Math.floor(Math.min(this.n - 0.001, this.fold(this.v))) === i;      // both lights on the same podium
     if (cross) this.emit({ t: 'cross', i });
-    this.win(i, 'main', (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
+    // THE MATCH GAME: the same prize twice running is a pair
+    const sym = kind + ':' + p.val, pair = this.is('match') && this.lastSym === sym;
+    this.lastSym = pair ? null : sym;
+    if (pair) { this.pot.hype += 0.5; this.emit({ t: 'pair', i }); }
+    this.win(i, 'main', (pair ? 3 : 1) * (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
     if (perfect && this.lv('sparks')) this.pot.hype += 0.25 * this.lv('sparks');
     if (perfect && this.streak >= 2 && this.tr('quizchamp')) { this.pot.hype += 0.25; this.emit({ t: 'roll', i }); }
     if (perfect && this.lv('stoppage')) this.addTime(0.5 * this.lv('stoppage'));
@@ -1205,6 +1237,15 @@
   // Where a queued peg is, for drawing: 0 at the middle of the catch line, positive above it, in rows.
   P.wfY = function (r, i) { return r + 0.5 - (this.wfS.t - this.wfS.off[i]); };
 
+  // THE MATCH GAME: the cash on the stage comes in matching pairs, and you get a look before it turns over.
+  P.matchDeal = function (look) {
+    const cards = this.shuffle(this.strip.filter(q => q.state === 'up' && q.kind === 'cash')), vals = this.shuffle([10, 20, 30, 50, 100]);
+    for (let k = 0; k + 1 < cards.length; k += 2) { cards[k].val = cards[k + 1].val = vals[(k / 2) % vals.length]; }
+    if (cards.length % 2) cards[cards.length - 1].val = vals[0];
+    this.peekT = look; this.lastSym = null;
+    this.emit({ t: 'faceup', secs: look });
+  };
+
   // What clearing a stage pays (also a filled streak in THE WATERFALL).
   P.clearBonus = function () {
     this.pot.hype += CLEAR_HYPE + this.lv('ovation'); this.gigTick('clear');
@@ -1256,7 +1297,8 @@
     const keep = this.rand;
     if (this.seed != null) this.reseed('m' + ep); else this.rand = mulberry((this.mapSalt = this.mapSalt || (Math.random() * 1e9) | 0) + ep * 7919);
     const justDone = this.format ? this.format.id : '';
-    let formats = this.shuffle(FORMATS.filter(f => this.open(f) && f.id !== justDone && (!f.from || ep >= f.from) && (!f.rare || (this.rand() < f.rare && !FIXTURES.some(x => this.fixEp(x) === ep)))));
+    let formats = this.shuffle(FORMATS.filter(f => this.open(f) && f.id !== justDone && (!f.from || ep >= f.from) && (!f.rare || (this.rand() < (this.premiere.has(f.id) ? 0.85 : f.rare) && !FIXTURES.some(x => this.fixEp(x) === ep)))));
+    { let sp = 0; formats = formats.filter(f => !f.rare || sp++ < 1); }      // one special on a schedule at most
     if (ep <= ACT) {                               // act one's schedules carry at most one tough show
       let tough = 0;
       formats = formats.filter(f => !f.spins || tough++ < 1);
