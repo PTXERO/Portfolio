@@ -38,7 +38,7 @@ function playRound(g) {
     const hard = g.is('mystery') ? 1.5 : g.is('conveyor') ? 1.25 : 1;
     let hit = best + 0.5 + gauss(g) * ERR * hard * g.speed();
     if (g.is('strobe')) hit = g.rand() < 0.78 ? best + 0.2 + g.rand() * 0.6 : g.pick(N) + 0.5;
-    g.u = Math.max(0.001, Math.min(N - 0.001, hit));
+    g.setLight(Math.max(0.001, Math.min(N - 0.001, hit)));
     g.buzz();
   }
 }
