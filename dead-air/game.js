@@ -965,13 +965,14 @@
       if (q && q.kind === 'dead' && q.state === 'up' && this.rand() < 0.1 * this.lv('antenna')) { q.kind = 'cash'; q.val = 20; this.emit({ t: 'fixed', i: j }); }
     }
     this.lastWin = { val, gain };
+    const bidAt = this.bid(p);                        // AUCTION NIGHT: how far it had been bid up when it was taken
     const stays = (money || p.kind === 'hype') && this.rand() < 0.15 * this.lv('recycle');   // REPEAT SHOWING
     let combo = false;
     if (this.inBuzz && via !== 'main' && this.lv('combo')) { pot.hype += 0.5; combo = true; }
     p.state = stays ? 'up' : this.wf() ? 'gone' : 'burnt'; p.age = 0; p.open = false;
     if (this.wf()) this.wfCatch();
     const wonKind = p.kind;
-    this.emit({ t: 'win', i, kind: wonKind, val, gain, via, mult, note, doubled, combo, stays, onScreen });
+    this.emit({ t: 'win', i, kind: wonKind, val, gain, via, mult, note, doubled, combo, stays, onScreen, bid: bidAt });
     if (this.is('claw') && !this.bonus) this.clawRise(i);
     if (this.show('stack') && via !== 'main' && via !== 'stack' && this.onStage(i) && p.state !== 'up' && this.stackSpare > 0) {
       // THE STACKER: what a chain or a drone takes off the layer is replaced (up to eight times a drop), so a big kit still has something to hit
@@ -1027,7 +1028,7 @@
     }
     const p = this.strip[i];
     const perfect = Math.abs(frac - 0.5) < this.perfectZone();
-    this.emit({ t: 'buzz', i, perfect, hit: this.isUp(i) });
+    this.emit({ t: 'buzz', i, perfect, hit: this.isUp(i), off: frac - 0.5, kind: p ? p.kind : '', show: this.format ? this.format.id : '' });      // off: how far from the middle of its cell the light stopped
     if (perfect && this.isUp(i)) this.gigTick('perfect');
     if (this.bonus) { this.endBonus(this.isUp(i), i); return true; }
 

@@ -102,3 +102,11 @@ create policy "signed-in players can add events" on public.deadair_events for in
 --   select wedge_taken, count(*) from deadair_episodes where wedge_taken <> '' group by 1 order by 2 desc;
 -- Win rate by contestant:
 --   select contestant, count(*) as runs, round(100.0 * count(*) filter (where won = '1') / count(*)) as win_pct from deadair_runs group by 1 order by 2 desc;
+
+-- Special shows. An episode row carries data->>'rare' (1 for a special show) and data->>'shown' (how many times this
+-- player has now played that show, 1 = first time). Each round of a special carries an "sx" object with that show's own counts:
+--   match:   flips, pairs, mismatches, looks          claw:   rises, tvsUp
+--   reels:   stops, lines, reelPairs, jackpots, blanks, tvStops
+--   stack:   drops, cuts, cellsCut, top (highest layer), width (tower width at the end), toppedOut
+--   plinko:  balls, perfectDrops, nudges                auction: bidTakes, bidSum (sum of the multipliers taken), sold, soldValue
+-- e.g.  select e.data->>'fmt' as show, sum((r->'sx'->>'jackpots')::int) from public.deadair_events e, jsonb_array_elements(e.data->'rounds') r where e.kind = 'episode' group by 1;

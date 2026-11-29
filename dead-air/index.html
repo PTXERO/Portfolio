@@ -490,7 +490,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795967484"></script>
+<script src="game.js?v=1795983846"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -832,17 +832,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     tele('start', { who: G.who, heat: G.heat, code: G.code || '', of: G.episodes, charm: G.charm || '', wheel: G.wheel.map(w => w.id || w.type), kit: trackKit(), device: teleDevice(), meta: teleMeta() }, 0);
   }
   function trackKit() { const o = {}; Object.keys(G.levels).forEach(id => { o[id] = G.evo[id] ? G.levels[id] + '*' : G.levels[id]; }); return o; }
+  const sxAdd = (k, n) => { if (trkRd) trkRd.sx[k] = (trkRd.sx[k] || 0) + (n == null ? 1 : n); };
   function track(ev) {
     if (!trk) return;
     switch (ev.t) {
       case 'episode':
         trkEp = { ep: G.ep, fmt: G.format.id, sp: G.special || '', boss: G.boss ? G.boss.id : '', gig: G.gig ? G.gig.id : '', bet: G.wager || 0, tgt: G.target(G.ep), nRounds: G.rounds,
           n: G.n, tvs: G.deadCount(), clock: G.clockMax, speed: r1(G.speed()), kit: trackKit(), sets: Object.keys(G.sets), fix: G.fixtures().map(f => f.id), toasters: G.toasters, wheel: G.wheel.length,
-          at: Math.round(G.elapsed), menu: trkWall ? Math.round((Date.now() - trkWall) / 1000) : 0, rounds: [], total: 0, res: '', spins: [], offer: '', pick: '' };
+          at: Math.round(G.elapsed), menu: trkWall ? Math.round((Date.now() - trkWall) / 1000) : 0, rounds: [], total: 0, res: '', spins: [], offer: '', pick: '', rare: G.format.rare ? 1 : 0, shown: G.format.rare ? ((stats.shows || {})[G.format.id] || 0) : 0 };
         trk.eps.push(trkEp);
         break;
       case 'round':       // (an episode's first round is announced just before the episode itself)
-        trkRd = { bz: 0, pf: 0, miss: 0, bl: 0, sl: 0, clr: 0, lost: 0, gaps: [], t0: G.elapsed, last: G.elapsed, bonus: !!G.bonus, errs: [], misses: [], via: {}, hy: {}, how: 'bank', peak: 0, buzzes: [], first: 0 };
+        trkRd = { bz: 0, pf: 0, miss: 0, bl: 0, sl: 0, clr: 0, lost: 0, gaps: [], t0: G.elapsed, last: G.elapsed, bonus: !!G.bonus, errs: [], misses: [], via: {}, hy: {}, how: 'bank', peak: 0, buzzes: [], first: 0, sx: {} };
         break;
       case 'buzz':
         if (!trkRd) break;
@@ -851,13 +852,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         trkRd.gaps.push(r1(G.elapsed - trkRd.last)); trkRd.last = G.elapsed;
         {
           // how far from the middle of the podium the light stopped, as time: negative is early, positive late
-          const pos = Math.min(G.n - 0.001, G.beams()[0]), off = pos - Math.floor(pos) - 0.5, ms = Math.round(off / G.speed() * 1000);
+          const pos = Math.min(G.n - 0.001, G.beams()[0]), off = ev.off != null ? ev.off : pos - Math.floor(pos) - 0.5, ms = Math.round(off / G.speed() * 1000);      // (the engine says where the light was: on THREE REELS it has already moved to the next reel)
           const q0 = G.strip[ev.i] || {};
-          trkRd.buzzes.push([r1(G.elapsed - trkRd.t0), ms, ev.hit ? (ev.perfect ? 2 : 1) : 0, G.down(ev.i) ? 'trap' : q0.kind || '', r1(G.speed())]);
+          trkRd.buzzes.push([r1(G.elapsed - trkRd.t0), ms, ev.hit ? (ev.perfect ? 2 : 1) : 0, G.down(ev.i) ? 'trap' : ev.kind || q0.kind || '', r1(G.speed())]);      // (what was there when the buzzer went, not what has come up since)
           if (ev.hit) trkRd.errs.push(ms);
           else {
             const q = G.strip[ev.i] || {}, nb = d => G.isUp(ev.i + d) ? 1 : 0;
-            trkRd.misses.push({ n: trkRd.bz, at: r1(G.elapsed - trkRd.t0), on: q.kind === 'dead' ? 'tv' : 'empty', ms, edge: r1(0.5 - Math.abs(off)), l: nb(-1), r: nb(1),
+            trkRd.misses.push({ n: trkRd.bz, at: r1(G.elapsed - trkRd.t0), on: (ev.kind || q.kind) === 'dead' ? 'tv' : 'empty', ms, edge: r1(0.5 - Math.abs(off)), l: nb(-1), r: nb(1),
               spd: r1(G.speed()), slow: G.slowT > 0 ? 1 : 0, moved: G.elapsed - trkMoved < 0.4 ? 1 : 0, dark: G.n - G.upList().length, pot: G.score() });
           }
         }
@@ -867,8 +868,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         if (!trkRd) break;
         if (ev.val) trkRd.via[ev.via] = (trkRd.via[ev.via] || 0) + Math.round(ev.val);
         if (ev.gain && ev.kind !== 'jack') trkRd.hy[ev.via] = r1((trkRd.hy[ev.via] || 0) + ev.gain);
+        if (ev.bid > 1) { sxAdd('bidTakes'); sxAdd('bidSum', ev.bid); }
         trkRd.peak = Math.max(trkRd.peak, G.score());
         break;
+      // what the special shows add: counted per round under "sx"
+      case 'flip': sxAdd('flips'); break;
+      case 'pair': sxAdd('pairs'); break;
+      case 'mismatch': sxAdd('mismatches'); break;
+      case 'faceup': sxAdd('looks'); break;
+      case 'rise': sxAdd(ev.dead ? 'tvsUp' : 'rises'); break;
+      case 'line': sxAdd('stops'); if (!ev.face) sxAdd('blanks'); if (ev.face === 'tv') sxAdd('tvStops'); if (ev.mult === 2) sxAdd('reelPairs'); if (ev.mult === 5) sxAdd('jackpots'); if (ev.n === 3) sxAdd('lines'); break;
+      case 'stack': sxAdd('drops'); if (ev.cut.length) { sxAdd('cuts'); sxAdd('cellsCut', ev.cut.length); } if (trkRd) { trkRd.sx.top = Math.max(trkRd.sx.top || 0, ev.level); trkRd.sx.width = ev.w; } break;
+      case 'topped': sxAdd('toppedOut'); break;
+      case 'drop': sxAdd('balls'); if (ev.sure) sxAdd('perfectDrops'); break;
+      case 'nudge': sxAdd('nudges'); break;
+      case 'sold': sxAdd('sold'); sxAdd('soldValue', Math.round(ev.val || 0)); break;
       case 'shift': case 'shuffled': case 'jump': trkMoved = G.elapsed; break;
       case 'timeup': if (trkRd) trkRd.how = 'time'; break;
       case 'bust': if (trkRd) { trkRd.how = 'bust'; trkRd.lostPot = ev.lost; } break;
@@ -886,6 +900,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
           aim: trkRd.errs.length ? Math.round(trkRd.errs.reduce((a, b) => a + Math.abs(b), 0) / trkRd.errs.length) : 0,
           bias: trkRd.errs.length ? Math.round(trkRd.errs.reduce((a, b) => a + b, 0) / trkRd.errs.length) : 0,
           via: trkRd.via, hy: trkRd.hy, misses: trkRd.misses, first: trkRd.first, buzzes: trkRd.buzzes });
+        if (Object.keys(trkRd.sx).length) trkEp.rounds[trkEp.rounds.length - 1].sx = trkRd.sx;
         trkRd = null;
         break;
     }
@@ -3505,7 +3520,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795967484';
+  const BUILD = '1795983846';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
