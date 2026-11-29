@@ -4,6 +4,7 @@
 //  tools/dead_air_sim.js runs it headless to check the difficulty.
 // ─────────────────────────────────────────────────────────────────
 (function (root) {
+  const FRONT_MAX = 16, BACK_ROW = 8;       // the front row holds sixteen; a maxed BIGGER STAGE adds a back row
   const N = 12;                 // prize podiums on the strip to start with (BIGGER STAGE adds more)
   const EPISODES = 15;          // a full season: three acts of five episodes
   const PILOT = 5;              // the short game: act one only
@@ -31,7 +32,7 @@
     { id: 'hypeman',tag: 'HY', color: '#42d4f5', max: 5, name: 'HYPE MAN',        d: l => `Hype prizes give +${1 + l}.` },
     { id: 'net',    tag: 'SN', color: '#42f5b0', max: 3, name: 'SAFETY NET',      d: l => `Dead air keeps ${25 * l}%, up to ${30 * l}% of the target.` },
     { id: 'encore', tag: '+1', color: '#c8f542', max: 3, name: 'ENCORE',          d: l => `+${l} round${l > 1 ? 's' : ''}.` },
-    { id: 'stage',  tag: 'BS', color: '#6a55c8', max: 4, name: 'BIGGER STAGE',    d: l => `+${l} podium${l > 1 ? 's' : ''}.` },
+    { id: 'stage',  tag: 'BS', color: '#6a55c8', max: 5, name: 'BIGGER STAGE',    d: l => l >= 5 ? `+4 podiums and a back row of ${BACK_ROW}.` : `+${l} podium${l > 1 ? 's' : ''}.` },
     { id: 'clock',  tag: 'XT', color: '#ffd24a', max: 4, name: 'EXTENDED CUT',    d: l => `+${4 * l} seconds.` },
     { id: 'slowmo', tag: 'SL', color: '#7fe0ff', max: 3, name: 'DRAMATIC PAUSE',  d: l => `+${l} slow-mo.` },
 
@@ -386,6 +387,12 @@
   };
   P.lv = function (id) { return this.levels[id] || 0; };
   P.tr = function (id) { return this.who === id; };          // contestant trait
+  // How many podiums tonight. BIGGER STAGE adds one a level up to four, then its last level adds a back row.
+  // THE WATERFALL has no rows, so it stays at one row's worth.
+  P.stageSize = function () {
+    const lv = this.lv('stage'), n = N + Math.min(4, lv) + (lv >= 5 ? BACK_ROW : 0) + (this.sets.stage ? 1 : 0);
+    return this.is('waterfall') && !this.bonus ? Math.min(n, FRONT_MAX) : n;
+  };
   // A pilot season is short, so its machinery arrives an episode apart; it still gets everything if you play on.
   P.fixEp = function (f) { return this.episodes === PILOT ? f.pilot : f.ep; };
   // Machinery is booked per episode: tonight's set runs some of it, and tomorrow's may be different.
@@ -509,7 +516,7 @@
 
   P.startRound = function () {
     this.reseed('r' + this.ep + '.' + (this.rounds - this.roundsLeft));
-    this.n = N + this.lv('stage') + (this.sets.stage ? 1 : 0);
+    this.n = this.stageSize();
     this.strip = [];
     for (let i = 0; i < this.n; i++) this.strip.push({ kind: 'cash', val: 10, state: 'up' });
     this.jackOut = false;
@@ -1027,7 +1034,7 @@
   // Bonus round: one buzz at four wheel tokens among eight dead air. Nothing to lose.
   P.startBonus = function () {
     this.reseed('b' + this.ep);
-    this.n = N + this.lv('stage') + (this.sets.stage ? 1 : 0);
+    this.n = this.stageSize();
     this.strip = [];
     for (let i = 0; i < this.n; i++) this.strip.push({ kind: 'dead', val: 10, state: 'up' });
     this.shuffle(this.strip.slice()).slice(0, 4).forEach(p => { p.kind = 'spin'; });
@@ -1080,8 +1087,9 @@
   // Instead of taking an offer, pay prize money to take a slice off the wheel.
   // The price starts at 10,000 and rises in step with the episode targets.
   P.sliceCost = function (w) { return Math.max(10000, Math.round(10000 * this.target(Math.max(1, this.ep)) / TARGETS[0] / 500) * 500) * (w && w.type === 'dead' ? 3 : 1); };
+  P.sliceOk = function (w) { return !(w.type === 'g' && w.id === 'stage'); };      // BIGGER STAGE stays on every wheel
   P.takeSlice = function (i) {
-    if (this.phase !== 'load' || this.wheel.length <= 3 || !this.wheel[i]) return null;
+    if (this.phase !== 'load' || this.wheel.length <= 3 || !this.wheel[i] || !this.sliceOk(this.wheel[i])) return null;
     const w = this.wheel.splice(i, 1)[0];
     this.offers = null; this.phase = 'wheel';
     return w;
@@ -1314,7 +1322,7 @@
   // Crate price: starts modest and climbs with every crate opened.
   const cratePrice = opened => 60000 + 10000 * opened;
 
-  const api = { WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
+  const api = { FRONT_MAX, BACK_ROW, WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadAir = api;
 })(typeof window !== 'undefined' ? window : globalThis);

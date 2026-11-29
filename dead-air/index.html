@@ -489,7 +489,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795927793"></script>
+<script src="game.js?v=1795928139"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -504,9 +504,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   const C = { cash: '#f5a542', gold: '#ffd24a', hype: '#42d4f5', dead: '#f542a8', jack: '#ff6bd6', spin: '#c8f542', lime: '#c8f542', box: '#9d8cff', bomb: '#ff5a3c', x2: '#ffffff', restock: '#d9a55a', car: '#ff5a7a', jp: '#ffd24a', clockp: '#7fe0ff', bleepp: '#7fe0ff', superstar: '#ffd24a', coin: '#ffd24a', broom: '#d9a55a' };
 
   // Where things are on the stage. The prize strip is a shallow arc.
-  const PX = pos => 22 + pos * (496 / N);
+  // The row is one path the light travels: along the front row left to right, then (if there is one) along the
+  // back row right to left. Up to sixteen podiums sit at the front; any more stand behind, spread across the stage.
+  const frontN = () => Math.min(N, D.FRONT_MAX), backN = () => Math.max(0, N - D.FRONT_MAX);
+  const BACK_UP = 78;           // how far up the stage the back row stands
+  const PX = pos => { const F = frontN(); return pos <= F ? 22 + pos * (496 / F) : 518 - (pos - F) * (496 / backN()); };
   let stageDrop = 0;            // how far the row sits below its usual place (THE WATERFALL catches lower down)
-  const PY = pos => 424 + stageDrop - 50 * Math.sin(Math.PI * pos / N);
+  const PY = pos => { const F = frontN(); return pos <= F ? 424 + stageDrop - 50 * Math.sin(Math.PI * pos / F) : 424 + stageDrop - BACK_UP - 50 * Math.sin(Math.PI * (pos - F) / backN()); };
   const RIG = [270, 110, 430, 190];        // x of each spotlight on the lighting rig
   const DESK = { x: 270, y: 706 };
 
@@ -687,7 +691,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   let crateShow = null;         // a Money Dump crate being opened: takes over the whole stage
   let G = null;                 // the game on screen (a real run, or the attract-mode demo)
   let parts = [], bolts = [], rings = [], floats = [], flyers = [], rays = [], jets = [], tosses = [], shots = [], lasers = [];
-  const podFx = new Array(24).fill(1), badgeFx = new Map();
+  const podFx = new Array(40).fill(1), badgeFx = new Map();
   let shake = 0, flashA = 0, flashC = '#fff', glitch = 0, excite = 0, time = 0, dark = 0;
   let callout = null, tally = null, shownTotal = 0, pausedUI = false, slam = 0, deskBump = 0, ballFlash = 0;
   const cannonFx = [0, 0], droneGo = [];
@@ -1179,7 +1183,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     $('sliceBtn').innerHTML = open ? 'BACK' : 'REMOVE A SLICE INSTEAD · <b>$' + fmt(cost) + '</b>';
     $('offerList').hidden = open; $('sliceList').hidden = !open;
     $('loadSub').innerHTML = open ? 'PICK A SLICE TO REMOVE · <b style="color:#ffd24a">$' + fmt(cost) + '</b>' : '<b style="color:#ffd24a">' + G.spins + ' SPIN' + (G.spins === 1 ? '' : 'S') + '</b> · ADD ONE TO THE WHEEL';
-    if (open) $('sliceList').innerHTML = G.wheel.map((w, i) => { const o = wedgeInfo(w); const gm = w.type === 'g' && D.byId(D.GIMMICKS, w.id), full = gm && G.lv(w.id) >= G.capOf(gm), pr = G.sliceCost(w), poor = (stats.money || 0) < pr; return '<button data-slice="' + i + '"' + (full ? ' class="full"' : '') + (poor ? ' disabled style="opacity:.35"' : '') + '>' + (pr !== cost ? '<i>$' + fmt(pr) + '</i>' : '') + '<img alt="" src="' + iconURL(o.icon) + '"><span>' + o.name + '</span>' + (full ? '<em>MAXED</em>' : '') + '</button>'; }).join('');
+    if (open) $('sliceList').innerHTML = G.wheel.map((w, i) => { if (!G.sliceOk(w)) return ''; const o = wedgeInfo(w); const gm = w.type === 'g' && D.byId(D.GIMMICKS, w.id), full = gm && G.lv(w.id) >= G.capOf(gm), pr = G.sliceCost(w), poor = (stats.money || 0) < pr; return '<button data-slice="' + i + '"' + (full ? ' class="full"' : '') + (poor ? ' disabled style="opacity:.35"' : '') + '>' + (pr !== cost ? '<i>$' + fmt(pr) + '</i>' : '') + '<img alt="" src="' + iconURL(o.icon) + '"><span>' + o.name + '</span>' + (full ? '<em>MAXED</em>' : '') + '</button>'; }).join('');
   }
   $('sliceBtn').onclick = () => paintSlice(!sliceOpen);
   $('sliceList').addEventListener('click', e => {
@@ -2119,9 +2123,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   // ── THE WATERFALL: no podiums; pegs fall as pictures and are caught where they cross the line ──
   const WF_ROW = 33;
   const wfLineY = i => podY(i) - 14;
-  const wfPegY = (r, i) => wfLineY(i) - G.wfY(r, i) * WF_ROW * Math.min(1, 12 / N);
+  const wfPegY = (r, i) => wfLineY(i) - G.wfY(r, i) * WF_ROW * Math.min(1, 12 / frontN());
   function drawWaterfall() {
-    const w = G.wfS, K = Math.min(1, 12 / N), R = 14.5 * K, beams = G.beams(), TOP = 10.6;
+    const w = G.wfS, K = Math.min(1, 12 / frontN()), R = 14.5 * K, beams = G.beams(), TOP = 10.6;
     // the catch line: a bright band following the curve of the stage
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2172,7 +2176,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   function drawStrip() {
     if (G.wf && G.wf() && G.wfS) return drawWaterfall();
     const beams = G.beams(), hidden = G.is('mystery'), ghost = G.lv('ghost') > 0;
-    for (let i = 0; i < N; i++) {
+    const order = []; for (let k = N - 1; k >= frontN(); k--) order.push(k); for (let k = 0; k < frontN(); k++) order.push(k);
+    for (const i of order) {
       const p = G.strip[i]; if (!p) continue;
       const x = podX(i), y = podY(i);
       const danger = p.state === 'up' && p.kind === 'dead', burnt = p.state === 'burnt';
@@ -2181,7 +2186,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       const covered = (hidden || cut) && p.state === 'up' && !beams.some(b => Math.abs(b - i - 0.5) < 1.45) && G.phase !== 'tally';
       const isTrap = G.traps && G.traps.indexOf(i) >= 0, sunk = G.down(i) && G.phase !== 'tally';
       // pedestal (everything shrinks a little when BIGGER STAGE adds podiums)
-      const K = Math.min(1, 12 / N);
+      const K = Math.min(1, 12 / frontN());
       ctx.save(); ctx.translate(x, y); ctx.scale(K, K); ctx.translate(-x, -y);
       inkSeq = 2000 + i * 3;
       ink(() => { ctx.moveTo(x - 17, y); ctx.lineTo(x + 17, y); ctx.lineTo(x + 14, y + 52); ctx.lineTo(x - 14, y + 52); ctx.closePath(); }, '#3d2e86', 2.6);
@@ -2200,7 +2205,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       // prize (on CONVEYOR it slides in from the podium it just left)
       const f = podFx[i];
       if (p.state === 'gone' || f < 0) continue;
-      const sp = i + 0.5 - shiftAnim, px = PX(sp), py = PY(Math.max(0, Math.min(N, sp)));
+      const sp0 = i + 0.5 - shiftAnim, sp = i >= frontN() ? Math.max(frontN() + 0.001, sp0) : Math.max(0, Math.min(frontN(), sp0)), px = PX(sp), py = PY(sp);
       const pop = f < 0.25 ? 1 + (1 - f / 0.25) * 0.5 : 1;
       const bob = p.state === 'up' && !danger ? Math.sin(time * 3 + i) * 2 : 0;
       ctx.save(); ctx.translate(px, py); ctx.scale(K, K); ctx.translate(-px, -py);
@@ -2250,7 +2255,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       ctx.globalAlpha = a * 1.4; ctx.fillStyle = col;
       ctx.beginPath(); ctx.ellipse(x, y + 8, 25, 8, 0, 0, TAU); ctx.fill();
       if (k === 0) {            // the hot core: stop with this on the middle of a podium for PERFECT
-        const z = G.perfectZone() * (496 / N);
+        const z = G.perfectZone() * (496 / (pos <= frontN() ? frontN() : backN()));
         ctx.globalAlpha = 0.9 * (1 - dark); ctx.fillStyle = '#fff';
         ctx.beginPath(); ctx.moveTo(rx - 1, 124); ctx.lineTo(rx + 1, 124); ctx.lineTo(x + 2.5, y + 6); ctx.lineTo(x - 2.5, y + 6); ctx.fill();
         ctx.globalAlpha = 0.35 * (1 - dark) * (stopped ? 1 : 0.6);
@@ -3164,7 +3169,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795927793';
+  const BUILD = '1795928139';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
