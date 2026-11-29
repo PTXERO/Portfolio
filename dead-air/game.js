@@ -167,6 +167,8 @@
     { id: 'auction',   color: '#ffd24a', spins: 0, from: 2, rare: 0.3,  name: 'AUCTION NIGHT', desc: 'Prizes grow. The best one gets sold.' },
     { id: 'ring',      color: '#42f5b0', spins: 1, from: 2, rare: 0.3,  name: 'RING STAGE',    desc: 'A circle. Every buzz turns the light round.' },
     { id: 'match',     color: '#ff6bd6', spins: 1, from: 2, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Memorise it. Then it turns face down.' },
+    { id: 'claw',      color: '#ff8a3a', spins: 1, from: 2, rare: 0.3,  name: 'THE CLAW',      desc: 'Prizes are piled up. Deeper pays more.' },
+    { id: 'reels',     color: '#e8203a', spins: 1, from: 2, rare: 0.3,  name: 'THREE REELS',   desc: 'Prizes spin. Three the same is a jackpot.' },
     // Unlocked from the Money Dump.
     { id: 'reflect',  lock: true, color: '#d8d8e0', spins: 0, name: 'MIRROR IMAGE', desc: 'Right half mirrors left.' },
     { id: 'shrink',   lock: true, color: '#ff5a3c', spins: 1, name: 'SHRINKING STAGE', desc: 'The ends go dark.' },
@@ -318,6 +320,7 @@
     { id: 'zig',   rows: ['##........##', '.##......##.', '..##.XX.##..', '...##..##...', '....####....', '...##..##...', '..##.**.##..', '.##......##.'] },
     { id: 'wave',  rows: ['#..#..#..#..', '.#..#..#..#.', '..#..X..#..#', '#..#..#..#..', '.#..#..#..#.', '..#..#..X..#'] },
   ];
+  const REEL = [10, 20, 30, 50];
   const GRACE = 0.5;            // seconds a podium stays safe after something other than you takes its prize
   const WF_PERIOD = 2.4;        // seconds a peg spends crossing the catch line
   const WF_STREAK = 8;          // catches in a row (nothing falling past) that count as clearing a stage
@@ -401,7 +404,7 @@
   // THE WATERFALL has no rows, so it stays at one row's worth.
   P.stageSize = function () {
     const lv = this.lv('stage'), n = N + Math.min(4, lv) + (lv >= 5 ? BACK_ROW : 0) + (this.sets.stage ? 1 : 0);
-    return (this.is('waterfall') && !this.bonus) || this.is('ring') ? Math.min(n, FRONT_MAX) : n;
+    return (this.is('waterfall') && !this.bonus) || this.is('ring') || this.is('claw') ? Math.min(n, FRONT_MAX) : n;
   };
   // A pilot season is short, so its machinery arrives an episode apart; it still gets everything if you play on.
   P.fixEp = function (f) { return this.episodes === PILOT ? f.pilot : f.ep; };
@@ -536,13 +539,15 @@
     if (!this.endless && this.rand() < JACKPOT_CHANCE * (this.lv('vip') ? 5 : 1) && this.jackpotLive) this.rareLeft.push('jp');      // only when there is a pot to win
     this.rivalT = 3.4;
     this.specialsLeft = (this.ep >= 4 ? 1 : 0) + (this.ep >= 2 && this.rand() < 0.6 ? 1 : 0) + (this.ep >= 8 && this.rand() < 0.5 ? 1 : 0);
-    if (!this.is('waterfall')) {
+    this.piles = []; this.reelT = 1; this.line = [];
+    if (this.is('claw')) this.clawDeal();
+    else if (!this.is('waterfall')) {
       const order = this.shuffle(this.strip.slice());
       for (let i = 0; i < this.deadCount(); i++) order[i].kind = 'dead';
       this.dress(order.slice(this.deadCount()));
     }
     if (this.is('reflect')) for (let i = 0; i < Math.floor(this.n / 2); i++) this.strip[this.n - 1 - i] = Object.assign({}, this.strip[i]);   // MIRROR IMAGE
-    const tvs = this.strip.filter(q => q.kind === 'dead').length;
+    const tvs = this.strip.filter(q => q.kind === 'dead').length + this.piles.filter(c => c.length && c[0].kind === 'dead').length;
     const first = this.roundsLeft === this.rounds;
     this.pot = { cash: (this.toasters >= 5 ? 50 : 10) * this.toasters + (this.ch('fanmail') ? 20 : 0) + Math.min(400 * this.lv('residual'), Math.floor(this.prevScore * 0.05 * this.lv('residual'))),
       hype: 1 + 0.5 * this.perk('warm') + this.mods.hype + (this.sets.crowd ? 1 : 0) + (this.tr('diva') ? 1 : 0) + (this.ch('lozenge') ? 0.5 : 0) + (this.dealIs('tvs') ? 2 : 0) + (this.is('high') ? 2 : 0) + (this.lv('static') ? tvs : 0), xm: 1, next2: false };
@@ -594,8 +599,30 @@
   // What a cash prize pays, including the PRIZE BUDGET top-up.
   P.cashVal = function (p) {
     return Math.round((p.val + (p.val === 10 ? 15 * this.lv('thrift') : 0) + 10 * this.lv('budget') + 5 * this.perk('budget') + (this.ch('penny') ? 5 : 0) + (this.tr('shopping') ? 5 : 0)) *
-      (this.is('turbo') ? 2 : 1) * (this.is('cashonly') ? 2 : 1) * (this.dealIs('fast') ? 1.5 : 1) * this.bid(p));
+      (this.is('turbo') ? 2 : 1) * (this.is('cashonly') ? 2 : 1) * (this.dealIs('fast') ? 1.5 : 1) * this.bid(p) * (this.is('claw') && p.deep > 1 ? p.deep : 1));
   };
+  // THE CLAW: every podium is a pile. You only ever see and take the top of it; what is underneath pays more
+  // (x2 one down, x3 two down), and some piles have a dead TV at the bottom.
+  P.clawDeal = function () {
+    const under = [];
+    this.piles = this.strip.map(() => []);
+    this.strip.forEach((p, i) => {
+      const d = this.pick(3); p.deep = 1;
+      for (let k = 0; k < d; k++) { const q = { kind: 'cash', val: 10, state: 'up', deep: d - k + 1 }; this.piles[i].push(q); under.push(q); }
+    });
+    this.dress(this.strip.concat(under));
+    this.shuffle(this.strip.map((_, i) => i)).slice(0, this.deadCount() + 1).forEach(i => this.piles[i].unshift({ kind: 'dead', val: 0, state: 'up', deep: 0 }));
+  };
+  // Whatever was under a taken prize comes up.
+  P.clawRise = function (i) {
+    const pile = this.piles && this.piles[i], p = this.strip[i];
+    if (!pile || !pile.length || !p || p.state === 'up') return false;
+    const q = pile.pop();
+    p.kind = q.kind; p.val = q.val; p.deep = q.deep; p.state = 'up'; p.age = 0;
+    this.emit({ t: 'rise', i, dead: q.kind === 'dead', deep: q.deep });
+    return true;
+  };
+  P.clawSettle = function () { if (this.is('claw') && !this.bonus) for (let i = 0; i < this.n; i++) this.clawRise(i); };
   // AUCTION NIGHT: a prize left on the stage is bid up, half its value again every second and a half, to four times.
   P.bid = function (p) { return this.is('auction') && !this.bonus ? 1 + Math.min(3, Math.floor((p.age || 0) / 1.5) * 0.5) : 1; };
   P.isUp = function (i) { const p = this.strip[i]; return !!p && p.state === 'up' && p.kind !== 'dead' && !this.down(i); };
@@ -648,6 +675,15 @@
     }
     const slow = this.slowT > 0 ? 0.35 : 1;
     if (this.wf()) this.wfStep(dt * slow);
+    this.clawSettle();
+    if (this.is('reels') && !this.bonus) {            // THREE REELS: every cash prize ticks round 10, 20, 30, 50
+      this.reelT -= dt * slow;
+      if (this.reelT <= 0) {
+        this.reelT = 1;
+        for (let j = 0; j < this.n; j++) { const q = this.strip[j], k = REEL.indexOf(q.val); if (q.state === 'up' && q.kind === 'cash' && k >= 0) q.val = REEL[(k + 1) % REEL.length]; }
+        this.emit({ t: 'reel' });
+      }
+    }
     if (this.is('auction') && !this.bonus) {
       for (let j = 0; j < this.n; j++) { const q = this.strip[j]; if (q.state === 'up' && (q.kind === 'cash' || q.kind === 'gold')) { const b0 = this.bid(q); q.age = Math.min(9, (q.age || 0) + dt * slow); if (this.bid(q) > b0) this.emit({ t: 'bid', i: j }); } }
       this.aucT -= dt * slow;
@@ -837,15 +873,19 @@
     if (this.inBuzz && via !== 'main' && this.lv('combo')) { pot.hype += 0.5; combo = true; }
     p.state = stays ? 'up' : this.wf() ? 'gone' : 'burnt'; p.age = 0;
     if (this.wf()) this.wfCatch();
-    this.emit({ t: 'win', i, kind: p.kind, val, gain, via, mult, note, doubled, combo, stays, onScreen });
+    const wonKind = p.kind;
+    this.emit({ t: 'win', i, kind: wonKind, val, gain, via, mult, note, doubled, combo, stays, onScreen });
+    if (this.is('claw') && !this.bonus) this.clawRise(i);
     return true;
   };
 
   // Nothing left to win: the stage is re-dressed (dead air stays where it is).
   P.refillIfEmpty = function (bonus) {
     if (this.wf()) return;                          // THE WATERFALL refills itself
+    const claw = this.is('claw') && !this.bonus;
+    if (claw) this.clawSettle();
     if (this.upList().length) return;
-    this.dress(this.strip.filter(p => !(p.kind === 'dead' && p.state === 'up')));
+    if (claw) this.clawDeal(); else this.dress(this.strip.filter(p => !(p.kind === 'dead' && p.state === 'up')));
     this.tossLeft = this.lv('crowd') ? 3 : 0;       // a fresh stage, a fresh armful for the crowd
     if (bonus) this.clearBonus();
     if (this.is('match') && !this.bonus) this.matchDeal(2.5);
@@ -880,7 +920,7 @@
     }
     if (!this.isUp(i)) {
       this.streak = 0;
-      if (p.kind !== 'dead' && (this.lv('ghost') || this.wf())) {
+      if (p.kind !== 'dead' && (this.lv('ghost') || this.wf() || this.is('claw'))) {
         // GHOST LIGHT: a burnt-out podium is just an empty podium.
         this.emit({ t: 'whiff', i });
         this.later(0.35, () => { this.inBuzz = false; this.phase = 'sweep'; });
@@ -920,7 +960,17 @@
     const sym = kind + ':' + p.val, pair = this.is('match') && this.lastSym === sym;
     this.lastSym = pair ? null : sym;
     if (pair) { this.pot.hype += 0.5; this.emit({ t: 'pair', i }); }
-    this.win(i, 'main', (pair ? 3 : 1) * (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
+    // THREE REELS: the same prize on buzzes running. Two pays double, three is the jackpot.
+    let reel = 1;
+    if (this.is('reels') && (kind === 'cash' || kind === 'gold')) {
+      const face = kind === 'gold' ? 'gold' : p.val;
+      if (this.line.length && this.line[0] !== face) this.line = [];
+      this.line.push(face);
+      reel = this.line.length === 3 ? 5 : this.line.length === 2 ? 2 : 1;
+      this.emit({ t: 'line', i, n: this.line.length, face });
+      if (this.line.length === 3) { this.pot.hype += 1; this.line = []; }
+    }
+    this.win(i, 'main', reel * (pair ? 3 : 1) * (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
     if (perfect && this.lv('sparks')) this.pot.hype += 0.25 * this.lv('sparks');
     if (perfect && this.streak >= 2 && this.tr('quizchamp')) { this.pot.hype += 0.25; this.emit({ t: 'roll', i }); }
     if (perfect && this.lv('stoppage')) this.addTime(0.5 * this.lv('stoppage'));
