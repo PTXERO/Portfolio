@@ -18,7 +18,7 @@ function playRound(g) {
   while (g.phase === 'sweep' || g.phase === 'resolve') {
     if (g.phase === 'resolve') { g.step(DT); continue; }
     const up = g.upList(), need = g.target(g.ep) - g.total, pot = g.score();
-    const N = g.n, dark = N - up.length, last = g.roundsLeft === 1;
+    const N = g.n, dark = g.is('waterfall') ? 0 : N - up.length, last = g.roundsLeft === 1;      // the waterfall's line is always sparse; that is not danger
     if (g.clock <= 0) { if (!g.bank()) g.endRound(g.score(), false); continue; }
     // Bank when the target is covered (unless measuring potential), or when almost nothing safe is left.
     const covered = !POTENTIAL && pot >= need;

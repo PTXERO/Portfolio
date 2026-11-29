@@ -161,6 +161,7 @@
     { id: 'high',     color: '#ff6bd6', spins: 0, name: 'HIGH ROLLER',   desc: 'One fewer round. +2 hype.' },
     { id: 'goldnight',color: '#ffd24a', spins: 0, name: 'GOLD NIGHT',    desc: '+3 gold, +1 dead air.' },
     { id: 'censors',  color: '#f542a8', spins: 1, name: "CENSORS' NIGHT", desc: '+2 dead air, +1 bleep.' },
+    { id: 'waterfall', color: '#42d4f5', spins: 1, from: 4, rare: 0.35, name: 'THE WATERFALL', desc: 'Prizes fall. Catch them at the line.' },
     // Unlocked from the Money Dump.
     { id: 'reflect',  lock: true, color: '#d8d8e0', spins: 0, name: 'MIRROR IMAGE', desc: 'Right half mirrors left.' },
     { id: 'shrink',   lock: true, color: '#ff5a3c', spins: 1, name: 'SHRINKING STAGE', desc: 'The ends go dark.' },
@@ -290,6 +291,26 @@
   // Overshoot milestones: clear the episode by this many times its target and each one pays a spin.
   const MILESTONES = [5, 10, 25];
 
+  // THE WATERFALL: prizes fall down the screen as pictures. Each picture is twelve columns wide and read top to
+  // bottom as drawn here; its bottom row reaches the catch line first.
+  //   # a prize   X a dead air TV   * a hype star   $ gold   . nothing
+  const WF_PICS = [
+    { id: 'smile', rows: ['..########..', '.#........#.', '#..X....X..#', '#..........#', '#.#......#.#', '#..######..#', '.#........#.', '..########..'] },
+    { id: 'heart', rows: ['..##....##..', '.####..####.', '.##########.', '.####$$####.', '..########..', '...######...', '....####....', '.....XX.....'] },
+    { id: 'win',   rows: ['#...#.#.#..#', '#...#.#.##.#', '#.#.#.#.#.##', '##.##.#.#..#', '#...#.#.#..#', '.....X......'] },
+    { id: 'cash',  rows: ['.$$..$$..$$.', '$.....$..$..', '.$$..$$..$$.', '..$....$...$', '.$$..$$..$$.', '..X......X..'] },
+    { id: 'star',  rows: ['.....**.....', '.....##.....', '############', '.##########.', '..########..', '..###..###..', '.##..XX..##.', '.#........#.'] },
+    { id: 'crown', rows: ['#....##....#', '##..####..##', '###.####.###', '############', '#$#$#XX#$#$#', '############'] },
+    { id: 'tv',    rows: ['...#....#...', '....#..#....', '.##########.', '.#XXXXXX#*#.', '.#XXXXXX#.#.', '.#XXXXXX#*#.', '.##########.', '..#......#..'] },
+    { id: 'arrow', rows: ['.....##.....', '....####....', '...######...', '..########..', '.##.####.##.', '....####....', '....#XX#....', '....####....'] },
+    { id: 'lol',   rows: ['#....###.#..', '#....#.#.#..', '#....#X#.#..', '#....#.#.#..', '###..###.###'] },
+    { id: 'gem',   rows: ['...######...', '..#$$$$$$#..', '.#$#....#$#.', '..#$#..#$#..', '...#$##$#...', '....#XX#....', '.....##.....'] },
+    { id: 'zig',   rows: ['##........##', '.##......##.', '..##.XX.##..', '...##..##...', '....####....', '...##..##...', '..##.**.##..', '.##......##.'] },
+    { id: 'wave',  rows: ['#..#..#..#..', '.#..#..#..#.', '..#..X..#..#', '#..#..#..#..', '.#..#..#..#.', '..#..#..X..#'] },
+  ];
+  const WF_PERIOD = 2.4;        // seconds a peg spends crossing the catch line
+  const WF_STREAK = 8;          // catches in a row (nothing falling past) that count as clearing a stage
+
   // Act finales: the network sends someone down to the studio floor.
   const BOSSES = [
     { id: 'censor',     color: '#e8203a', name: 'THE CENSOR',     desc: 'The dead air moves.' },
@@ -415,7 +436,7 @@
     if (this.stormT > 0) return;
     this.stormT = this.stormEvery();
     const up = this.upList();
-    if (up.length > 1) { const i = up[this.pick(up.length)]; this.salvage(i); this.strip[i].state = 'burnt'; this.emit({ t: 'storm', i }); }
+    if (up.length > 1) { const i = up[this.pick(up.length)]; this.salvage(i); this.strip[i].state = this.wf() ? 'gone' : 'burnt'; this.emit({ t: 'storm', i }); }
   };
   P.dealIs = function (id) { return !!this.deal && this.deal.id === id; };
   P.act = function () { return Math.ceil(Math.max(1, this.ep) / ACT); };
@@ -466,10 +487,11 @@
       const prev = this.fixPrev || [];
       const rest = this.shuffle(seen.filter(id => (!this.newFix || id !== this.newFix.id) && prev.indexOf(id) < 0));
       this.fixOn = (this.newFix ? [this.newFix.id] : []).concat(rest).slice(0, n);
+      if (this.is('waterfall')) { this.fixOn = []; this.newFix = null; }      // the waterfall is tonight's machinery
       this.fixPrev = this.fixOn.slice();
     }
     this.newOd = this.ep > this.episodes && (this.ep - this.episodes) % 3 === 0 ? this.overdrive() : 0;
-    if (this.ep >= 2 && !this.endless && this.rand() < 0.35) { const gold = this.lv('gold') || this.sets.money || this.evo.gold || this.is('goldnight') || this.ch('tooth');
+    if (this.ep >= 2 && !this.endless && this.rand() < 0.35) { const gold = this.lv('gold') || this.sets.money || this.evo.gold || this.is('goldnight') || this.is('waterfall') || this.ch('tooth');
       const pool = GIGS.filter(q => !(q.id === 'hype' && this.is('cashonly')) && !(q.id === 'gold' && !gold)); this.gig = pool[this.pick(pool.length)]; }
     this.boss = this.isFinale() ? byId(BOSSES, this.bossOrder[(this.act() - 1) % this.bossOrder.length]) : null;
     this.wager = this.nextWager || 0; this.nextWager = 0; this.wagerResult = null;
@@ -490,9 +512,11 @@
     if (!this.endless && this.rand() < JACKPOT_CHANCE * (this.lv('vip') ? 5 : 1)) this.rareLeft.push('jp');
     this.rivalT = 3.4;
     this.specialsLeft = (this.ep >= 4 ? 1 : 0) + (this.ep >= 2 && this.rand() < 0.6 ? 1 : 0) + (this.ep >= 8 && this.rand() < 0.5 ? 1 : 0);
-    const order = this.shuffle(this.strip.slice());
-    for (let i = 0; i < this.deadCount(); i++) order[i].kind = 'dead';
-    this.dress(order.slice(this.deadCount()));
+    if (!this.is('waterfall')) {
+      const order = this.shuffle(this.strip.slice());
+      for (let i = 0; i < this.deadCount(); i++) order[i].kind = 'dead';
+      this.dress(order.slice(this.deadCount()));
+    }
     if (this.is('reflect')) for (let i = 0; i < Math.floor(this.n / 2); i++) this.strip[this.n - 1 - i] = Object.assign({}, this.strip[i]);   // MIRROR IMAGE
     const tvs = this.strip.filter(q => q.kind === 'dead').length;
     const first = this.roundsLeft === this.rounds;
@@ -500,7 +524,7 @@
       hype: 1 + 0.5 * this.perk('warm') + this.mods.hype + (this.sets.crowd ? 1 : 0) + (this.tr('diva') ? 1 : 0) + (this.ch('lozenge') ? 0.5 : 0) + (this.dealIs('tvs') ? 2 : 0) + (this.is('high') ? 2 : 0) + (this.lv('static') ? tvs : 0), xm: 1, next2: false };
     this.buzzes = 0; this.bleeps = this.lv('bleep') + (this.sets.safety ? 1 : 0) + (this.tr('excensor') ? 2 : 0) + this.perk('censor') + this.mods.bleep + (this.is('censors') ? 1 : 0) + (this.ch('pass') && this.ep <= ACT ? 1 : 0);
     this.slowLeft = this.tr('excensor') ? 0 : 1 + this.lv('slowmo') + this.mods.slow + (this.ch('battery') ? 1 : 0); this.slowT = 0;
-    this.clockMax = Math.max(6, (this.is('onetake') ? 40 : ROUND_TIME) + 4 * this.lv('clock') + (this.sets.timing ? 3 : 0) + this.perk('time') - (this.dealIs('time') ? 5 : 0) +
+    this.clockMax = Math.max(6, (this.is('onetake') ? 40 : ROUND_TIME) + (this.is('waterfall') ? 8 : 0) + 4 * this.lv('clock') + (this.sets.timing ? 3 : 0) + this.perk('time') - (this.dealIs('time') ? 5 : 0) +
       (this.ch('watch') ? 2 : 0) + (this.ch('script') && first ? 4 : 0) + (this.lv('telethon') ? 8 : 0) +
       this.epMods.clock - (this.tr('diva') ? 4 : 0) - (this.heat >= 2 ? 2 : 0) - (this.heat >= 9 ? 2 : 0));
     this.clock = this.clockMax; this.timeAdded = 0; this.shrinkT = 4; this.shrinkSide = 0; this.jitT = 1.2;
@@ -519,6 +543,7 @@
     this.droneT = [];
     for (let i = 0; i < this.lv('drone'); i++) this.droneT.push(2 + i * 1.1);
     this.q = [];
+    if (this.wf()) this.wfStart();
     this.phase = 'sweep';
     this.emit({ t: 'round' });
   };
@@ -588,6 +613,7 @@
       return;
     }
     const slow = this.slowT > 0 ? 0.35 : 1;
+    if (this.wf()) this.wfStep(dt * slow);
     if (this.slowT > 0) this.slowT -= dt;
     this.storm(dt * slow);
     if (this.boss && !this.bonus && (this.boss.id === 'censor' || this.boss.id === 'accountant')) {
@@ -595,6 +621,12 @@
       if (this.bossT <= 0) {
         if (this.boss.id === 'censor') {              // a dead air TV swaps places with a prize
           this.bossT = 3;
+          if (this.wf()) {                              // in THE WATERFALL he swaps two pegs in the row about to land
+            const w = this.wfS, r = Math.floor(w.t) + 1, row = w.rows[r], tv = [], pz = [];
+            if (row) row.forEach((c, j) => { if (c && c.kind === 'dead') tv.push(j); else if (c) pz.push(j); });
+            if (tv.length && pz.length) { const a = tv[this.pick(tv.length)], b = pz[this.pick(pz.length)]; const t2 = row[a]; row[a] = row[b]; row[b] = t2; this.emit({ t: 'wfswap', r, a, b }); }
+            return;
+          }
           const tvs = [], up = this.upList();
           this.strip.forEach((q, j) => { if (q.kind === 'dead' && q.state === 'up') tvs.push(j); });
           if (tvs.length && up.length > 1) {
@@ -736,7 +768,8 @@
       this.later(0.12, () => { this.emit({ t: 'boom', i }); this.win(i - 1, 'bomb', 1); this.win(i + 1, 'bomb', 1); });
     } else if (p.kind === 'restock') {
       const vals = [20, 20, 30, 50];
-      this.strip.forEach((q, j) => {
+      if (this.wf()) this.wfDrop(6, 1);
+      else this.strip.forEach((q, j) => {
         if (q.state === 'up' || j === i) return;
         q.kind = 'cash'; q.val = vals[this.pick(vals.length)]; q.state = 'up';
         this.emit({ t: 'toss', i: j });
@@ -758,21 +791,19 @@
     const stays = (money || p.kind === 'hype') && this.rand() < 0.15 * this.lv('recycle');   // REPEAT SHOWING
     let combo = false;
     if (this.inBuzz && via !== 'main' && this.lv('combo')) { pot.hype += 0.5; combo = true; }
-    p.state = stays ? 'up' : 'burnt';
+    p.state = stays ? 'up' : this.wf() ? 'gone' : 'burnt';
+    if (this.wf()) this.wfCatch();
     this.emit({ t: 'win', i, kind: p.kind, val, gain, via, mult, note, doubled, combo, stays, onScreen });
     return true;
   };
 
   // Nothing left to win: the stage is re-dressed (dead air stays where it is).
   P.refillIfEmpty = function (bonus) {
+    if (this.wf()) return;                          // THE WATERFALL refills itself
     if (this.upList().length) return;
     this.dress(this.strip.filter(p => !(p.kind === 'dead' && p.state === 'up')));
     this.tossLeft = this.lv('crowd') ? 3 : 0;       // a fresh stage, a fresh armful for the crowd
-    if (bonus) { this.pot.hype += 2 + this.lv('ovation'); this.gigTick('clear'); }
-    if (bonus && this.evo.cannon) for (let k = 0; k < 2; k++) this.later(0.5 + 0.18 * k, () => {
-      const up = this.upList(); if (!up.length || this.phase === 'tally') return;
-      const j = up[this.pick(up.length)]; this.emit({ t: 'cannon', i: j, left: k === 0 }); this.win(j, 'cannon', 1);
-    });
+    if (bonus) this.clearBonus();
     this.emit({ t: 'refill', bonus });
   };
 
@@ -797,7 +828,7 @@
     }
     if (!this.isUp(i)) {
       this.streak = 0;
-      if (p.kind !== 'dead' && this.lv('ghost')) {
+      if (p.kind !== 'dead' && (this.lv('ghost') || this.wf())) {
         // GHOST LIGHT: a burnt-out podium is just an empty podium.
         this.emit({ t: 'whiff', i });
         this.later(0.35, () => { this.inBuzz = false; this.phase = 'sweep'; });
@@ -880,6 +911,7 @@
     // CROWD PLEASER: one extra prize after a buzz, up to three per stage. Because the
     // supply is fixed, the stage always runs out and refills; the crowd can never stall a round.
     if (this.lv('crowd')) add(0.14, () => {
+      if (this.wf()) { if (this.tossLeft > 0) { this.tossLeft--; this.wfDrop(1, this.lv('crowd')); } return; }
       if (this.tossLeft <= 0 || !this.upList().length) return;     // out of prizes to throw, or that buzz just cleared the stage
       const dark = []; this.strip.forEach((q, j) => { if (q.state !== 'up') dark.push(j); });
       if (!dark.length) return;
@@ -1042,6 +1074,121 @@
     this.offers = null; this.phase = 'wheel';
     return w;
   };
+  // ── THE WATERFALL ───────────────────────────────────────────────
+  P.wf = function () { return this.is('waterfall') && !this.bonus; };
+  // What one drawn character becomes when it joins the falling queue.
+  P.wfCell = function (ch) {
+    if (ch === '.') return null;
+    const c = { kind: 'cash', val: 10, state: 'up' };
+    const vals = [10, 10, 20, 20, 20, 30, 30, 50, 50];
+    c.val = vals[this.pick(vals.length)];
+    if (ch === 'X') c.kind = 'dead';
+    else if (ch === '*') c.kind = this.is('cashonly') ? 'cash' : 'hype';
+    else if (ch === '$') c.kind = 'gold';
+    else {
+      const r = this.rand(), extraTv = 0.07 + 0.03 * Math.max(0, this.deadCount() - 2), gold = 0.03 * (this.lv('gold') + (this.sets.money ? 1 : 0) + (this.ch('tooth') ? 1 : 0)) + (this.evo.gold && c.val === 50 ? 1 : 0);
+      if (r < extraTv) c.kind = 'dead';                                    // later episodes hide more TVs in the picture
+      else if (r < extraTv + gold) c.kind = 'gold';
+      else if (r < extraTv + gold + 0.05) c.kind = 'hype';
+      else if (r < extraTv + gold + 0.08 && !this.tokenOut) { c.kind = 'spin'; this.tokenOut = true; }
+      else if (r < extraTv + gold + 0.11 && this.lv('jack') && !this.jackOut) { c.kind = 'jack'; this.jackOut = true; }
+      else if (r < extraTv + gold + 0.13 && this.rareLeft && this.rareLeft.length) c.kind = this.rareLeft.pop();
+      else if (r < extraTv + gold + 0.16 && this.specialsLeft > 0) { const pool = SPECIALS.filter(k => k !== 'restock').concat(XPRIZES.map(x => x.id).filter(id => this.unlocked.has(id))); c.kind = pool[this.pick(pool.length)]; this.specialsLeft--; }
+    }
+    return c;
+  };
+  // Keep a few pictures queued above the line.
+  P.wfSupply = function () {
+    const w = this.wfS;
+    while (w.rows.length - w.base < 18) {
+      let pic = WF_PICS[this.pick(WF_PICS.length)];
+      if (pic.id === w.last) pic = WF_PICS[(WF_PICS.indexOf(pic) + 1) % WF_PICS.length];
+      w.last = pic.id;
+      const pad = Math.floor((this.n - 12) / 2);
+      for (let k = pic.rows.length - 1; k >= 0; k--) {
+        const row = new Array(this.n).fill(null);
+        for (let c = 0; c < 12 && c + pad < this.n; c++) row[c + pad] = this.wfCell(pic.rows[k][c]);
+        w.rows.push(row);
+      }
+      w.rows.push(new Array(this.n).fill(null));                           // a breath between pictures
+      w.pics.push({ id: pic.id, at: w.rows.length - 1 - pic.rows.length, h: pic.rows.length });
+    }
+  };
+  P.wfStart = function () {
+    // The cascade: each column runs a little behind its neighbour, in one of a few shapes.
+    const shape = this.pick(3), off = [];
+    for (let i = 0; i < this.n; i++) {
+      const x = i / (this.n - 1);
+      off.push(shape === 0 ? 0.55 * x : shape === 1 ? 0.55 * (1 - x) : 0.5 * Math.abs(2 * x - 1));
+    }
+    this.wfS = { rows: [], base: 0, off, t: 0.999, row: new Array(this.n).fill(-1), last: '', pics: [], streak: 0, fell: 0, caught: 0 };
+    this.strip = [];
+    for (let i = 0; i < this.n; i++) this.strip.push({ kind: 'cash', val: 0, state: 'gone', gap: true });
+    this.wfSupply();
+    this.wfStep(0);
+  };
+  // Move the cascade on; a column whose peg leaves the line gets the next one.
+  P.wfStep = function (dt) {
+    const w = this.wfS;
+    w.t += dt / WF_PERIOD;
+    for (let i = 0; i < this.n; i++) {
+      const r = Math.floor(w.t - w.off[i]);
+      if (r === w.row[i]) continue;
+      const old = this.strip[i];
+      if (w.row[i] >= 0 && old && !old.gap && old.state === 'up' && old.kind !== 'dead') {      // a prize fell past
+        old.state = 'fell'; w.fell++;
+        if (w.streak > 0) this.emit({ t: 'streakLost', n: w.streak });
+        w.streak = 0;
+        this.emit({ t: 'fall', i, kind: old.kind });
+      }
+      w.row[i] = r;
+      {
+        const nx = w.rows[r + 1] && w.rows[r + 1][i];
+        if (nx && nx.state === 'up' && (nx.kind === 'cash' || nx.kind === 'gold') && this.rand() < Math.min(0.65, 0.03 * this.buzzes)) {
+          nx.kind = 'dead'; this.emit({ t: 'wfbad', r: r + 1, i });
+        }
+      }
+      const row = r >= 0 ? w.rows[r] : null, cell = row ? row[i] : null;
+      this.strip[i] = cell || { kind: 'cash', val: 0, state: 'gone', gap: true };
+      if (this.feat === i) this.feat = -1;
+    }
+    w.base = Math.max(0, Math.floor(w.t - 1) - 1);
+    this.wfSupply();
+  };
+  // A catch: enough in a row with nothing falling past counts as clearing a stage.
+  P.wfCatch = function () {
+    const w = this.wfS;
+    w.caught++;
+    if (++w.streak >= WF_STREAK) {
+      w.streak = 0;
+      this.tossLeft = this.lv('crowd') ? 3 : 0;
+      this.clearBonus();
+      this.emit({ t: 'streak' });
+    }
+  };
+  // Drop extra prizes into the gaps of the rows just above the line (CROWD PLEASER, restock crates).
+  P.wfDrop = function (count, mult) {
+    const w = this.wfS, spots = [], vals = [20, 20, 30, 50, 50];
+    for (let i = 0; i < this.n; i++) for (let k = 1; k <= 2; k++) { const r = w.row[i] + k; if (r >= 0 && w.rows[r] && !w.rows[r][i]) spots.push([r, i]); }
+    this.shuffle(spots);
+    for (let k = 0; k < count && k < spots.length; k++) {
+      const r = spots[k][0], i = spots[k][1];
+      w.rows[r][i] = { kind: 'cash', val: vals[this.pick(vals.length)] * (mult || 1), state: 'up', tossed: true };
+      this.emit({ t: 'wfdrop', r, i });
+    }
+  };
+  // Where a queued peg is, for drawing: 0 at the middle of the catch line, positive above it, in rows.
+  P.wfY = function (r, i) { return r + 0.5 - (this.wfS.t - this.wfS.off[i]); };
+
+  // What clearing a stage pays (also a filled streak in THE WATERFALL).
+  P.clearBonus = function () {
+    this.pot.hype += 2 + this.lv('ovation'); this.gigTick('clear');
+    if (this.evo.cannon) for (let k = 0; k < 2; k++) this.later(0.5 + 0.18 * k, () => {
+      const up = this.upList(); if (!up.length || this.phase === 'tally') return;
+      const j = up[this.pick(up.length)]; this.emit({ t: 'cannon', i: j, left: k === 0 }); this.win(j, 'cannon', 1);
+    });
+  };
+
   P.addWedge = function (w) {
     const k = this.wheel.findIndex(x => x.type === 'junk');
     if (k >= 0 && this.wheel.filter(x => x.type === 'junk').length > 1) { this.wheel[k] = w; return k; }
@@ -1077,7 +1224,7 @@
   P.bookings = function (ep) {
     const keep = this.rand;
     if (this.seed != null) this.reseed('m' + ep); else this.rand = mulberry((this.mapSalt = this.mapSalt || (Math.random() * 1e9) | 0) + ep * 7919);
-    let formats = this.shuffle(FORMATS.filter(f => this.open(f)));
+    let formats = this.shuffle(FORMATS.filter(f => this.open(f) && (!f.from || ep >= f.from) && (!f.rare || (this.rand() < f.rare && !FIXTURES.some(x => this.fixEp(x) === ep)))));
     if (ep <= 3) {                                 // the first few schedules carry at most one tough show
       let tough = 0;
       formats = formats.filter(f => !f.spins || tough++ < 1);
@@ -1149,7 +1296,7 @@
   // Crate price: starts modest and climbs with every crate opened.
   const cratePrice = opened => 60000 + 10000 * opened;
 
-  const api = { MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGERS, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
+  const api = { WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGERS, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadAir = api;
 })(typeof window !== 'undefined' ? window : globalThis);
