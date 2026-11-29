@@ -1033,6 +1033,15 @@
   };
 
   // A new wedge takes the place of a toaster while there is more than one, otherwise the wheel grows.
+  // Instead of taking an offer, pay prize money to take a slice off the wheel.
+  // The price starts at 10,000 and rises in step with the episode targets.
+  P.sliceCost = function () { return Math.max(10000, Math.round(10000 * this.target(Math.max(1, this.ep)) / TARGETS[0] / 500) * 500); };
+  P.takeSlice = function (i) {
+    if (this.phase !== 'load' || this.wheel.length <= 3 || !this.wheel[i]) return null;
+    const w = this.wheel.splice(i, 1)[0];
+    this.offers = null; this.phase = 'wheel';
+    return w;
+  };
   P.addWedge = function (w) {
     const k = this.wheel.findIndex(x => x.type === 'junk');
     if (k >= 0 && this.wheel.filter(x => x.type === 'junk').length > 1) { this.wheel[k] = w; return k; }

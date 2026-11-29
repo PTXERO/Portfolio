@@ -220,6 +220,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 #trackOut{width:100%;max-width:380px;height:90px;margin-top:8px;font-family:var(--fmono);font-size:9px;background:#0d0a1c;color:#b9b9c6;border:2px solid #4a3a90;border-radius:6px;padding:6px;}
 #trackBtn.on{border-color:#ffd24a;color:#ffd24a;}
 .datanote{font-family:var(--fmono);font-size:8px;letter-spacing:.1em;color:#6a5aa8;margin-top:8px;}
+.slbtn{margin-top:12px;width:100%;border:2px dashed #ff5a7a;border-radius:6px;background:rgba(20,8,16,.75);color:#ff8aa0;font-family:var(--fdisp);font-size:15px;letter-spacing:.08em;padding:9px 6px 7px;cursor:pointer;}
+.slbtn b{font-weight:400;color:#ffd24a;}
+.slbtn:disabled{opacity:.4;cursor:not-allowed;}
+.slgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;}
+.slgrid button{border:2px solid #150f24;border-radius:6px;background:#241848;box-shadow:3px 3px 0 #150f24;padding:5px 2px 4px;cursor:pointer;line-height:1.05;}
+.slgrid button:active{background:#5a1830;}
+.slgrid img{width:36px;height:36px;display:block;margin:0 auto 2px;}
+.slgrid span{display:block;font-family:var(--fmono);font-size:7.5px;letter-spacing:.04em;color:#d8d8e8;}
 .grid4{flex-wrap:wrap;}
 .grid4 .big-btn{flex:1 1 46%;}
 .opts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px;}
@@ -346,6 +354,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       <h1>LOAD THE WHEEL</h1>
       <p class="sub" id="loadSub"></p>
       <div class="cards" id="offerList"></div>
+      <div class="slgrid" id="sliceList" hidden></div>
+      <button class="slbtn" id="sliceBtn"></button>
     </div>
 
     <div class="ov low" id="ovPick" hidden>
@@ -453,7 +463,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795888495"></script>
+<script src="game.js?v=1795913686"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1111,9 +1121,36 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         <img alt="" src="${iconURL(o.type === 'g' ? d.id : d.id === 'gold' ? 'goldwedge' : d.id)}"><span class="k">${d.rare ? 'HEADLINER' : o.type === 'g' ? 'NEW WEDGE' : 'WHEEL UPGRADE'}</span>
         <b>${d.name}</b><p>${o.type === 'g' ? d.d(Math.min(d.max, lv + 1)) : d.desc}</p></button>`;
     }).join('');
+    paintSlice(false);
     $('ovLoad').hidden = false; $('result').hidden = true;
     syncPads();
   }
+  // Pay to take a slice off the wheel instead of adding one.
+  const wedgeInfo = w => w.type === 'g' ? { icon: w.id, name: D.byId(D.GIMMICKS, w.id).name } : w.type === 'junk' ? { icon: 'junk', name: 'TOASTER' } : w.type === 'dead' ? { icon: 'dead', name: 'DEAD AIR' } : { icon: 'goldwedge', name: 'GOLD WEDGE' };
+  let sliceOpen = false;
+  function paintSlice(open) {
+    sliceOpen = open;
+    const cost = G.sliceCost(), ok = !G.code && G.wheel.length > 3, afford = (stats.money || 0) >= cost;
+    $('sliceBtn').hidden = !ok; $('sliceBtn').disabled = !open && !afford;
+    $('sliceBtn').innerHTML = open ? 'BACK' : 'REMOVE A SLICE INSTEAD · <b>$' + fmt(cost) + '</b>';
+    $('offerList').hidden = open; $('sliceList').hidden = !open;
+    $('loadSub').innerHTML = open ? 'PICK A SLICE TO REMOVE · <b style="color:#ffd24a">$' + fmt(cost) + '</b>' : '<b style="color:#ffd24a">' + G.spins + ' SPIN' + (G.spins === 1 ? '' : 'S') + '</b> · ADD ONE TO THE WHEEL';
+    if (open) $('sliceList').innerHTML = G.wheel.map((w, i) => { const o = wedgeInfo(w); return '<button data-slice="' + i + '"><img alt="" src="' + iconURL(o.icon) + '"><span>' + o.name + '</span></button>'; }).join('');
+  }
+  $('sliceBtn').onclick = () => paintSlice(!sliceOpen);
+  $('sliceList').addEventListener('click', e => {
+    const b = e.target.closest('[data-slice]'); if (!b) return;
+    const cost = G.sliceCost(); if ((stats.money || 0) < cost) return;
+    const w = G.takeSlice(+b.dataset.slice); if (!w) return;
+    const o = wedgeInfo(w);
+    stats.money -= cost; save();
+    tele('buy', { what: 'slice', id: w.id || w.type, price: cost, left: stats.money, ep: G.ep });
+    if (trkEp) { trkEp.offer = 'slice:' + (w.id || w.type); trkEp.sliceCost = cost; trkEp.offerSecs = trkEp._tOffer ? r1((Date.now() - trkEp._tOffer) / 1000) : 0; trkEp._tWheel = Date.now(); trackSave(); }
+    $('ovLoad').hidden = true;
+    sfx.thump(); shout(o.name + ' REMOVED', '#ff8aa0', 44, 1.2);
+    $('result').innerHTML = '<b style="color:#ff8aa0">' + o.name + ' REMOVED</b><span>-' + fmt(cost) + ' PRIZE MONEY</span>';
+    syncPads();
+  });
   $('offerList').addEventListener('click', e => {
     const b = e.target.closest('[data-offer]'); if (!b) return;
     const r = G.takeOffer(+b.dataset.offer); if (!r) return;
@@ -3001,7 +3038,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795888495';
+  const BUILD = '1795913686';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
