@@ -1100,7 +1100,7 @@
   // Keep a few pictures queued above the line.
   P.wfSupply = function () {
     const w = this.wfS;
-    while (w.rows.length - w.base < 18) {
+    while (w.rows.length - w.base < 22) {
       let pic = WF_PICS[this.pick(WF_PICS.length)];
       if (pic.id === w.last) pic = WF_PICS[(WF_PICS.indexOf(pic) + 1) % WF_PICS.length];
       w.last = pic.id;
