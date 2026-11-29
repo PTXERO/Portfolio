@@ -230,6 +230,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 .slgrid button{position:relative;}
 .slgrid button.full{border-color:#ffd24a;}
 .slgrid em{position:absolute;top:-6px;right:-4px;font-style:normal;font-family:var(--fmono);font-size:7px;letter-spacing:.06em;background:#ffd24a;color:#07070a;border:1.5px solid #150f24;border-radius:3px;padding:0 3px;}
+.slgrid i{position:absolute;left:0;right:0;bottom:-7px;font-style:normal;font-family:var(--fmono);font-size:7.5px;color:#ffd24a;background:#150f24;border-radius:3px;}
 .slgrid span{display:block;font-family:var(--fmono);font-size:7.5px;letter-spacing:.04em;color:#d8d8e8;}
 .grid4{flex-wrap:wrap;}
 .grid4 .big-btn{flex:1 1 46%;}
@@ -366,7 +367,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       <p class="sub" id="pickSub"></p>
       <div class="cards three" id="pickList"></div>
       <div class="betbox" id="betBox">
-        <div class="bethead"><b>SIDE BET</b><span>CLEAR IT IN ROUND 1</span></div>
+        <div class="bethead"><b>SIDE BET</b><span>×5 THE TARGET IN ROUND 1</span></div>
         <div class="bets" id="pickBet"></div>
       </div>
     </div>
@@ -466,7 +467,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795926465"></script>
+<script src="game.js?v=1795927284"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1052,7 +1053,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     if (G.best > stats.bestBank) stats.bestBank = G.best;
     if (G.best >= 100000) trophy('bank100k'); if (G.best >= 1000000) trophy('bank1m');
     if (G.last && G.last.score > 0 && !G.endless) {      // endless is for glory: no prize money
-      const pay = Math.round(G.last.score * (1 + 0.2 * (stats.perks.agent || 0)) * (1 + D.HEAT_PAY * G.heat) * (G.tr('intern') ? 0.5 : 1) * (G.lv('charity') ? 1.5 : 1) * (G.ch('agent') ? 1.15 : 1));
+      const pay = Math.round(G.prizeMoney(G.last.score) * (1 + 0.2 * (stats.perks.agent || 0)) * (1 + D.HEAT_PAY * G.heat) * (G.tr('intern') ? 0.5 : 1) * (G.lv('charity') ? 1.5 : 1) * (G.ch('agent') ? 1.15 : 1));
       stats.money = (stats.money || 0) + pay; runMoney += pay;
     }
     if (G.wagerResult) {
@@ -1156,12 +1157,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     $('sliceBtn').innerHTML = open ? 'BACK' : 'REMOVE A SLICE INSTEAD · <b>$' + fmt(cost) + '</b>';
     $('offerList').hidden = open; $('sliceList').hidden = !open;
     $('loadSub').innerHTML = open ? 'PICK A SLICE TO REMOVE · <b style="color:#ffd24a">$' + fmt(cost) + '</b>' : '<b style="color:#ffd24a">' + G.spins + ' SPIN' + (G.spins === 1 ? '' : 'S') + '</b> · ADD ONE TO THE WHEEL';
-    if (open) $('sliceList').innerHTML = G.wheel.map((w, i) => { const o = wedgeInfo(w); const gm = w.type === 'g' && D.byId(D.GIMMICKS, w.id), full = gm && G.lv(w.id) >= G.capOf(gm); return '<button data-slice="' + i + '"' + (full ? ' class="full"' : '') + '><img alt="" src="' + iconURL(o.icon) + '"><span>' + o.name + '</span>' + (full ? '<em>MAXED</em>' : '') + '</button>'; }).join('');
+    if (open) $('sliceList').innerHTML = G.wheel.map((w, i) => { const o = wedgeInfo(w); const gm = w.type === 'g' && D.byId(D.GIMMICKS, w.id), full = gm && G.lv(w.id) >= G.capOf(gm), pr = G.sliceCost(w), poor = (stats.money || 0) < pr; return '<button data-slice="' + i + '"' + (full ? ' class="full"' : '') + (poor ? ' disabled style="opacity:.35"' : '') + '>' + (pr !== cost ? '<i>$' + fmt(pr) + '</i>' : '') + '<img alt="" src="' + iconURL(o.icon) + '"><span>' + o.name + '</span>' + (full ? '<em>MAXED</em>' : '') + '</button>'; }).join('');
   }
   $('sliceBtn').onclick = () => paintSlice(!sliceOpen);
   $('sliceList').addEventListener('click', e => {
     const b = e.target.closest('[data-slice]'); if (!b) return;
-    const cost = G.sliceCost(); if ((stats.money || 0) < cost) return;
+    const cost = G.sliceCost(G.wheel[+b.dataset.slice]); if ((stats.money || 0) < cost) return;
     const w = G.takeSlice(+b.dataset.slice); if (!w) return;
     const o = wedgeInfo(w);
     stats.money -= cost; save();
@@ -3118,7 +3119,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795926465';
+  const BUILD = '1795927284';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;

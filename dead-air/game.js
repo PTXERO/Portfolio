@@ -29,7 +29,7 @@
     { id: 'budget', tag: '$$', color: '#5fe08a', max: 5, name: 'PRIZE BUDGET',    d: l => `Prizes +$${10 * l}.` },
     { id: 'jack',   tag: 'JK', color: '#ff6bd6', max: 4, name: 'DIAMOND PODIUM',  d: l => `A diamond: pot x${1.5 + 0.5 * l}, once a round.` },
     { id: 'hypeman',tag: 'HY', color: '#42d4f5', max: 5, name: 'HYPE MAN',        d: l => `Hype prizes give +${1 + l}.` },
-    { id: 'net',    tag: 'SN', color: '#42f5b0', max: 3, name: 'SAFETY NET',      d: l => `Dead air keeps ${Math.min(100, 25 * l)}%.` },
+    { id: 'net',    tag: 'SN', color: '#42f5b0', max: 3, name: 'SAFETY NET',      d: l => `Dead air keeps ${25 * l}%, up to ${30 * l}% of the target.` },
     { id: 'encore', tag: '+1', color: '#c8f542', max: 3, name: 'ENCORE',          d: l => `+${l} round${l > 1 ? 's' : ''}.` },
     { id: 'stage',  tag: 'BS', color: '#6a55c8', max: 4, name: 'BIGGER STAGE',    d: l => `+${l} podium${l > 1 ? 's' : ''}.` },
     { id: 'clock',  tag: 'XT', color: '#ffd24a', max: 4, name: 'EXTENDED CUT',    d: l => `+${4 * l} seconds.` },
@@ -319,7 +319,10 @@
     { id: 'critic',     color: '#9d8cff', name: 'THE CRITIC',     desc: 'Only PERFECT pays in full.' },
   ];
   const WAGERS = [0, 10000, 50000, 200000];   // side bet: clear the episode in round one
-  const WAGER_PAYS = 3;         // what a won bet returns, stake included (round-one clears are rare)
+  const WAGER_PAYS = 3;
+  const WAGER_X = 5;            // a side bet wins on five times the target in round one
+  const NET_CAP = 0.3;          // SAFETY NET keeps at most this share of the target, per level
+  const PAY_FULL = 2, PAY_BEYOND = 0.2;     // prize money: full up to twice the target, then a fifth         // what a won bet returns, stake included (round-one clears are rare)
 
   function mulberry(seed) {
     let a = seed >>> 0;
@@ -857,7 +860,7 @@
           this.later(0.9, () => { this.inBuzz = false; this.phase = 'sweep'; });
           return true;
         }
-        const kept = Math.floor(this.score() * Math.min(1, 0.25 * this.lv('net'))) + 100 * this.lv('rainy');
+        const kept = Math.min(Math.floor(this.score() * 0.25 * this.lv('net')), Math.round(NET_CAP * this.lv('net') * this.target(this.ep))) + 100 * this.lv('rainy');
         this.emit({ t: 'bust', i, kept, lost: Math.max(0, this.score() - kept) });
         this.later(0.2, () => this.endRound(kept, true));
       }
@@ -982,7 +985,7 @@
       if (this.ch('headshot') && this.ep === 1) this.earned.push(['SIGNED HEADSHOT', 1]);
       if (this.isFinale() && this.ep < this.episodes) this.earned.push(['ACT ' + this.act() + ' WRAPPED', 1]);
       this.earned.forEach(e => { this.spins += e[1]; });
-      if (this.wager) this.wagerResult = { stake: this.wager, won: this.roundsLeft === this.rounds - 1 };
+      if (this.wager) this.wagerResult = { stake: this.wager, won: this.roundsLeft === this.rounds - 1 && this.total >= WAGER_X * tgt };
       if (this.isFinale()) {                       // the network books a headliner: given, not chosen
         const pool = GIMMICKS.filter(g => g.rare && this.open(g) && !this.lv(g.id));
         if (pool.length) { this.booked = pool[this.pick(pool.length)]; this.gain(this.booked.id); }
@@ -1073,7 +1076,7 @@
   // A new wedge takes the place of a toaster while there is more than one, otherwise the wheel grows.
   // Instead of taking an offer, pay prize money to take a slice off the wheel.
   // The price starts at 10,000 and rises in step with the episode targets.
-  P.sliceCost = function () { return Math.max(10000, Math.round(10000 * this.target(Math.max(1, this.ep)) / TARGETS[0] / 500) * 500); };
+  P.sliceCost = function (w) { return Math.max(10000, Math.round(10000 * this.target(Math.max(1, this.ep)) / TARGETS[0] / 500) * 500) * (w && w.type === 'dead' ? 3 : 1); };
   P.takeSlice = function (i) {
     if (this.phase !== 'load' || this.wheel.length <= 3 || !this.wheel[i]) return null;
     const w = this.wheel.splice(i, 1)[0];
@@ -1195,6 +1198,10 @@
     });
   };
 
+  P.prizeMoney = function (score) {
+    const full = PAY_FULL * this.target(this.ep);
+    return score <= full ? score : Math.round(full + PAY_BEYOND * (score - full));
+  };
   P.addWedge = function (w) {
     const k = this.wheel.findIndex(x => x.type === 'junk');
     if (k >= 0 && this.wheel.filter(x => x.type === 'junk').length > 1) { this.wheel[k] = w; return k; }
@@ -1304,7 +1311,7 @@
   // Crate price: starts modest and climbs with every crate opened.
   const cratePrice = opened => 60000 + 10000 * opened;
 
-  const api = { WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGERS, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
+  const api = { WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGERS, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadAir = api;
 })(typeof window !== 'undefined' ? window : globalThis);
