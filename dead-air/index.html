@@ -492,7 +492,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795929988"></script>
+<script src="game.js?v=1795930963"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1442,8 +1442,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   function paintDump() {
     const left = D.UNLOCKS.filter(u => !has(u.id)).length, price = cratePrice();
     $('dumpSub').innerHTML = `<b style="color:#ffd24a">$${fmt(stats.money || 0)}</b> · ${D.UNLOCKS.length - left}/${D.UNLOCKS.length}`;
-    $('dumpOpen').textContent = left ? 'OPEN A CRATE · $' + fmt(price) : 'EVERYTHING UNLOCKED';
-    $('dumpOpen').disabled = !left || (stats.money || 0) < price || dumpBusy;
+    const avail = D.UNLOCKS.filter(u => !has(u.id) && (u.cat !== 'contestant' || stats.wins >= 1)).length;      // contestants stay in the vault until a season is won
+    $('dumpOpen').textContent = avail ? 'OPEN A CRATE · $' + fmt(price) : left ? 'WIN A SEASON FOR THE REST' : 'EVERYTHING UNLOCKED';
+    $('dumpOpen').disabled = !avail || (stats.money || 0) < price || dumpBusy;
     $('dumpOpen').style.filter = $('dumpOpen').disabled ? 'grayscale(1) brightness(.5)' : '';
     $('dumpList').innerHTML = CATS.map(([cat, label]) => {
       const items = D.UNLOCKS.filter(u => u.cat === cat);
@@ -1475,7 +1476,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     paintDump(); describe(u);
   };
   function openCrate() {
-    const left = D.UNLOCKS.filter(u => !has(u.id)), price = cratePrice();
+    const left = D.UNLOCKS.filter(u => !has(u.id) && (u.cat !== 'contestant' || stats.wins >= 1)), price = cratePrice();
     if (dumpBusy || !left.length || (stats.money || 0) < price) return;
     // Roll a tier first (commons most often), then anything still locked in it.
     const tiers = { common: 60, rare: 30, legendary: 10 }, avail = Object.keys(tiers).filter(t => left.some(u => u.tier === t));
@@ -3192,7 +3193,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795929988';
+  const BUILD = '1795930963';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
