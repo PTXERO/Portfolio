@@ -283,10 +283,10 @@
   // Stage machinery: as the season goes on the set itself gains moving parts, and they stay.
   const FIXTURES = [
     { id: 'screen', ep: 3,  pilot: 2,  color: '#ffd24a', name: 'THE BIG SCREEN',  desc: 'The prize on screen pays x3.' },
-    { id: 'trap',   ep: 5,  pilot: 3,  color: '#ff9a2e', name: 'TRAPDOORS',       desc: 'Two podiums take turns dropping out of sight.' },
+    { id: 'trap',   ep: 4,  pilot: 3,  color: '#ff9a2e', name: 'TRAPDOORS',       desc: 'Two podiums take turns dropping out of sight.' },
     { id: 'turn',   ep: 8,  pilot: 4,  color: '#42d4f5', name: 'THE TURNTABLE',   desc: 'The whole stage turns.' },
-    { id: 'rogue',  ep: 11, pilot: 5, color: '#f542a8', name: 'THE ROGUE LIGHT', desc: 'Buzz where the two lights cross: x3.' },
-    { id: 'black',  ep: 13, pilot: 6, color: '#9d8cff', name: 'POWER CUTS',      desc: 'The house lights keep cutting out.' },
+    { id: 'rogue',  ep: 11, pilot: 6, color: '#f542a8', name: 'THE ROGUE LIGHT', desc: 'Buzz where the two lights cross: x3.' },
+    { id: 'black',  ep: 13, pilot: 7, color: '#9d8cff', name: 'POWER CUTS',      desc: 'The house lights keep cutting out.' },
   ];
 
   // Overshoot milestones: clear the episode by this many times its target and each one pays a spin.
@@ -501,7 +501,7 @@
       const prev = this.fixPrev || [];
       const rest = this.shuffle(seen.filter(id => (!this.newFix || id !== this.newFix.id) && prev.indexOf(id) < 0));
       this.fixOn = (this.newFix ? [this.newFix.id] : []).concat(rest).slice(0, n);
-      if (this.is('waterfall')) { this.fixOn = []; this.newFix = null; }      // the waterfall is tonight's machinery
+      if (this.is('waterfall') || this.isFinale()) { this.fixOn = []; this.newFix = null; }      // the waterfall is its own machinery; a finale has its boss
       this.fixPrev = this.fixOn.slice();
     }
     this.newOd = this.ep > this.episodes && (this.ep - this.episodes) % 3 === 0 ? this.overdrive() : 0;
@@ -1250,8 +1250,9 @@
   P.bookings = function (ep) {
     const keep = this.rand;
     if (this.seed != null) this.reseed('m' + ep); else this.rand = mulberry((this.mapSalt = this.mapSalt || (Math.random() * 1e9) | 0) + ep * 7919);
-    let formats = this.shuffle(FORMATS.filter(f => this.open(f) && (!f.from || ep >= f.from) && (!f.rare || (this.rand() < f.rare && !FIXTURES.some(x => this.fixEp(x) === ep)))));
-    if (ep <= 3) {                                 // the first few schedules carry at most one tough show
+    const justDone = this.format ? this.format.id : '';
+    let formats = this.shuffle(FORMATS.filter(f => this.open(f) && f.id !== justDone && (!f.from || ep >= f.from) && (!f.rare || (this.rand() < f.rare && !FIXTURES.some(x => this.fixEp(x) === ep)))));
+    if (ep <= ACT) {                               // act one's schedules carry at most one tough show
       let tough = 0;
       formats = formats.filter(f => !f.spins || tough++ < 1);
     }

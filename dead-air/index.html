@@ -106,6 +106,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 .big-btn.alt{border-color:var(--acc);box-shadow:5px 5px 0 #150f24;}
 .pad button{border:3px solid #150f24;}
 #buzz{box-shadow:0 6px 0 #150f24;}#bank{box-shadow:0 6px 0 #150f24;}
+#bank.short{background:#5a1830;color:#ffb0c0;}
+#bank.short small{color:#ff8aa0;opacity:1;}
 #bank.clr,#bank.x2{background:#ffd24a;animation:bankGo .5s ease-in-out infinite alternate;}
 #bank.x2{background:#fff;}
 #bank.clr small,#bank.x2 small{color:#07070a;font-weight:700;opacity:1;}
@@ -489,7 +491,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795928296"></script>
+<script src="game.js?v=1795928487"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1794,8 +1796,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   const clockText = sec => { sec = Math.floor(sec || 0); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   let wantBank = false;       // BANK pressed while a buzz is still playing out: bank as soon as it settles
+  let bankArm = 0;
   function doBank() {
     if (!live || !G || pausedUI || tally) return;
+    // The last round, and not enough in the pot: banking now would end the show. Ask once.
+    if (G.phase === 'sweep' && G.buzzes > 0 && !G.bonus && G.roundsLeft === 1 && G.total + G.score() < G.target(G.ep) && !(bankArm && time - bankArm < 2.5)) {
+      bankArm = time; $('bankSub').textContent = 'ENDS THE SHOW · AGAIN?';
+      shout('NOT ENOUGH YET', '#ff5a7a', 44, 1.0); tone(160, 0.25, 'square', 0.06);
+      return;
+    }
+    bankArm = 0;
     if (G.phase === 'sweep') { if (G.bank()) sfx.chime(2); }
     else if (G.phase === 'resolve' && G.buzzes > 0) wantBank = true;
   }
@@ -3088,11 +3098,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       // BANK says so when banking right now would clear the episode, or double the target
       const need = G.target(G.ep) - G.total, pot = G.phase === 'sweep' || G.phase === 'resolve' ? G.score() : 0, canBank = G.buzzes > 0 && !G.bonus && !(G.lv('allin') && G.clock > 0);
       const mile = D.MILESTONES.filter(m => G.total + pot >= m * G.target(G.ep)).pop() || 0;      // the biggest milestone banking now would reach
-      const st = !canBank || pot <= 0 ? '' : mile ? 'm' + mile : pot >= need ? 'clr' : '';
-      const bk = $('bank'), lbl = mile && st ? '×' + mile + ' · +' + D.MILESTONES.filter(m => m <= mile).length + ' SPIN' + (mile > D.MILESTONES[0] ? 'S' : '') : st === 'clr' ? 'CLEARS IT!' : 'KEEP · B';
+      const short = canBank && G.roundsLeft === 1 && pot < need && G.phase === 'sweep';
+      const st = short ? 'short' : !canBank || pot <= 0 ? '' : mile ? 'm' + mile : pot >= need ? 'clr' : '';
+      const bk = $('bank'), lbl = st === 'short' ? 'SHORT BY ' + fmt(need - pot) : mile && st ? '×' + mile + ' · +' + D.MILESTONES.filter(m => m <= mile).length + ' SPIN' + (mile > D.MILESTONES[0] ? 'S' : '') : st === 'clr' ? 'CLEARS IT!' : 'KEEP · B';
+      if (st === 'short' && $('bankSub').textContent !== lbl && !(bankArm && time - bankArm < 2.5)) $('bankSub').textContent = lbl;      // the shortfall counts down as the pot grows
       if (bk.dataset.st !== st) {
-        bk.dataset.st = st; bk.className = st === 'clr' ? 'clr' : st ? 'x2' : ''; $('bankSub').textContent = lbl;
-        if (st && live) { sfx.chime(st === 'clr' ? 3 : 5); if (st !== 'clr') { shout('TARGET ×' + mile + '!', '#fff', 46, 0.9); excite = Math.max(excite, 1.2); } }
+        bk.dataset.st = st; bk.className = st === 'short' ? 'short' : st === 'clr' ? 'clr' : st ? 'x2' : ''; $('bankSub').textContent = lbl;
+        if (st && st !== 'short' && live) { sfx.chime(st === 'clr' ? 3 : 5); if (st !== 'clr') { shout('TARGET ×' + mile + '!', '#fff', 46, 0.9); excite = Math.max(excite, 1.2); } }
       }
     }
     if (live && G.phase !== 'wheel') { const sl = $('slow'), can = G.phase === 'sweep' && G.slowLeft > 0 && !(G.slowT > 0); if (sl.disabled === can) sl.disabled = !can; const t = '×' + (G.slowLeft || 0) + ' · S'; if ($('slowSub').textContent !== t) $('slowSub').textContent = t; }
@@ -3169,7 +3181,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795928296';
+  const BUILD = '1795928487';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
