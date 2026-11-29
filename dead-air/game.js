@@ -163,10 +163,10 @@
     { id: 'goldnight',color: '#ffd24a', spins: 0, name: 'GOLD NIGHT',    desc: '+3 gold, +1 dead air.' },
     { id: 'censors',  color: '#f542a8', spins: 1, name: "CENSORS' NIGHT", desc: '+2 dead air, +1 bleep.' },
     // Specials: rare one-night shows that change what the stage is. A special you have never played is booked far more often.
-    { id: 'waterfall', color: '#42d4f5', spins: 1, from: 4, rare: 0.35, name: 'THE WATERFALL', desc: 'Prizes fall. Catch them at the line.' },
-    { id: 'auction',   color: '#ffd24a', spins: 0, from: 3, rare: 0.3,  name: 'AUCTION NIGHT', desc: 'Prizes grow. The best one gets sold.' },
-    { id: 'ring',      color: '#42f5b0', spins: 1, from: 3, rare: 0.3,  name: 'RING STAGE',    desc: 'A circle. Every buzz turns the light round.' },
-    { id: 'match',     color: '#ff6bd6', spins: 1, from: 3, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Memorise it. Then it turns face down.' },
+    { id: 'waterfall', color: '#42d4f5', spins: 1, from: 2, rare: 0.35, name: 'THE WATERFALL', desc: 'Prizes fall. Catch them at the line.' },
+    { id: 'auction',   color: '#ffd24a', spins: 0, from: 2, rare: 0.3,  name: 'AUCTION NIGHT', desc: 'Prizes grow. The best one gets sold.' },
+    { id: 'ring',      color: '#42f5b0', spins: 1, from: 2, rare: 0.3,  name: 'RING STAGE',    desc: 'A circle. Every buzz turns the light round.' },
+    { id: 'match',     color: '#ff6bd6', spins: 1, from: 2, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Memorise it. Then it turns face down.' },
     // Unlocked from the Money Dump.
     { id: 'reflect',  lock: true, color: '#d8d8e0', spins: 0, name: 'MIRROR IMAGE', desc: 'Right half mirrors left.' },
     { id: 'shrink',   lock: true, color: '#ff5a3c', spins: 1, name: 'SHRINKING STAGE', desc: 'The ends go dark.' },
