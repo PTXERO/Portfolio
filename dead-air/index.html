@@ -218,7 +218,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 .bets button:disabled span{color:#5a4a90;}
 .ov,#toast{zoom:var(--u,1);}
 #trackOut{width:100%;max-width:380px;height:90px;margin-top:8px;font-family:var(--fmono);font-size:9px;background:#0d0a1c;color:#b9b9c6;border:2px solid #4a3a90;border-radius:6px;padding:6px;}
-#trackBtn.on{border-color:#ffd24a;color:#ffd24a;}
 .datanote{font-family:var(--fmono);font-size:8px;letter-spacing:.1em;color:#6a5aa8;margin-top:8px;}
 .slbtn{margin-top:12px;width:100%;border:2px dashed #ff5a7a;border-radius:6px;background:rgba(20,8,16,.75);color:#ff8aa0;font-family:var(--fdisp);font-size:15px;letter-spacing:.08em;padding:9px 6px 7px;cursor:pointer;}
 .slbtn b{font-weight:400;color:#ffd24a;}
@@ -300,7 +299,26 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 #menuBtn{position:absolute;left:.4%;top:14.4%;width:7.2cqw;height:7.2cqw;border-radius:50%;border:2px solid #150f24;background:#ffd24a;color:#150f24;
   font-family:var(--fdisp);font-size:5cqw;line-height:1;padding:0;cursor:pointer;z-index:5;box-shadow:2px 2px 0 #150f24;display:flex;align-items:center;justify-content:center;}
 #ovPause{background:rgba(10,6,24,.96);z-index:6;}
-.sitelink{font-family:var(--fmono);font-size:10px;letter-spacing:.15em;color:#8a8aa0;text-decoration:none;margin-top:18px;}
+.sitelink{font-family:var(--fmono);font-size:10px;letter-spacing:.15em;color:#8a8aa0;text-decoration:none;}
+#ovPause h1{margin-bottom:12px;}
+#ovPause>*{max-width:380px;}
+.mrow{display:flex;gap:8px;width:100%;margin-top:10px;}
+.mtile{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid #150f24;border-radius:6px;background:#241848;box-shadow:4px 4px 0 #150f24;padding:8px 6px;cursor:pointer;}
+.mtile:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #150f24;}
+.mtile img{width:38px;height:38px;}
+.mtile b{font-family:var(--fdisp);font-weight:400;font-size:17px;letter-spacing:.06em;color:#c8f542;}
+.mset{width:100%;margin-top:10px;border:2px solid #150f24;border-radius:6px;background:#1a1238;box-shadow:4px 4px 0 #150f24;overflow:hidden;}
+.msw{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-bottom:2px solid #150f24;background:transparent;padding:10px 12px;cursor:pointer;text-align:left;}
+.msw:last-child{border-bottom:0;}
+.msw span{font-family:var(--fdisp);font-size:17px;letter-spacing:.06em;color:#fff;line-height:1.15;}
+.msw small{display:block;font-family:var(--fmono);font-size:8px;letter-spacing:.1em;color:#8a8aa0;margin-top:1px;}
+.msw i{flex:none;position:relative;width:44px;height:24px;border-radius:12px;background:#0d0a1c;border:2px solid #4a3a90;transition:background .15s;}
+.msw i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#5a4a90;transition:left .15s,background .15s;}
+.msw.on i{background:#c8f542;border-color:#150f24;}
+.msw.on i::after{left:22px;background:#150f24;}
+.mquit{width:100%;margin-top:14px;border:2px solid #ff5a7a;border-radius:6px;background:rgba(20,8,16,.7);color:#ff8aa0;font-family:var(--fdisp);font-size:17px;letter-spacing:.14em;padding:9px 6px 7px;cursor:pointer;}
+.mfoot{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:16px;}
+.mfoot button{border:0;background:none;font-family:var(--fmono);font-size:10px;letter-spacing:.15em;color:#8a8aa0;cursor:pointer;padding:0;text-decoration:underline;}
 #ovShop,#ovKit{background:#1a1238;justify-content:flex-start;}
 .money{font-family:var(--fdisp);font-size:22px;letter-spacing:.06em;color:#ffd24a;margin:10px 0 0;}
 .money small{font-family:var(--fmono);font-size:9px;letter-spacing:.14em;color:#8a8aa0;display:block;}
@@ -446,17 +464,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 
     <div class="ov" id="ovPause" hidden>
       <h1>MENU</h1>
-      <div style="height:14px"></div>
       <button class="big-btn" id="pauseClose">BACK TO THE SHOW</button>
-      <button class="big-btn alt" id="kitBtn" hidden>GIMMICKS</button>
-      <button class="big-btn alt" id="logBtn2">LOGBOOK</button>
-      <button class="big-btn alt" id="mute">SOUND ON</button>
-      <button class="big-btn alt" id="shareBtn">PLAY DATA ON</button>
-      <button class="big-btn alt" id="trackBtn">RUN TRACKER OFF</button>
-      <button class="big-btn alt" id="trackCopy" hidden>COPY RUN LOG</button>
+      <div class="mrow">
+        <button class="mtile" id="kitBtn" hidden><img alt="" id="miKit"><b>GIMMICKS</b></button>
+        <button class="mtile" id="logBtn2"><img alt="" id="miLog"><b>LOGBOOK</b></button>
+      </div>
+      <div class="mset">
+        <button class="msw" id="mute" role="switch"><span>SOUND</span><i></i></button>
+        <button class="msw" id="shareBtn" role="switch"><span>PLAY DATA<small>ANONYMOUS · HELPS BALANCE THE GAME</small></span><i></i></button>
+      </div>
+      <button class="mquit" id="quit" hidden>QUIT</button>
+      <div class="mfoot"><a class="sitelink" href="../">← PTXERO</a><button id="trackCopy" hidden>COPY RUN LOG</button></div>
       <textarea id="trackOut" readonly hidden aria-label="Run log"></textarea>
-      <button class="big-btn alt" id="quit" hidden>QUIT</button>
-      <a class="sitelink" href="../">← PTXERO</a>
     </div>
 
     <div class="ov" id="ovKit" hidden>
@@ -467,7 +486,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795927284"></script>
+<script src="game.js?v=1795927577"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1800,19 +1819,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   };
   function paintTrack() {
     trackSave(); const n = trackLoad().length;
-    $('trackBtn').textContent = 'RUN TRACKER ' + (stats.debug ? 'ON' : 'OFF'); $('trackBtn').className = 'big-btn alt' + (stats.debug ? ' on' : '');
-    $('trackCopy').hidden = !n; $('trackCopy').textContent = 'COPY RUN LOG · ' + n + ' RUN' + (n === 1 ? '' : 'S');
+    $('trackCopy').hidden = !n; $('trackCopy').textContent = 'COPY RUN LOG';
+    $('pauseClose').textContent = live ? 'BACK TO THE SHOW' : 'CLOSE';
+    $('miKit').src = iconURL('twin'); $('miLog').src = iconURL('m_log');
+    $('mute').className = 'msw' + (stats.sound ? ' on' : ''); $('mute').setAttribute('aria-checked', stats.sound ? 'true' : 'false');
     $('trackOut').hidden = true;
-    $('shareBtn').hidden = !TELEMETRY.url; $('shareBtn').textContent = 'PLAY DATA ' + (stats.share === false ? 'OFF' : 'ON'); $('shareBtn').className = 'big-btn alt' + (stats.share === false ? '' : ' on');
+    $('shareBtn').hidden = !TELEMETRY.url; $('shareBtn').className = 'msw' + (stats.share === false ? '' : ' on'); $('shareBtn').setAttribute('aria-checked', stats.share === false ? 'false' : 'true');
   }
-  $('trackBtn').onclick = () => { stats.debug = !stats.debug; save(); paintTrack(); };
   $('shareBtn').onclick = () => { stats.share = stats.share === false; save(); paintTrack(); paintTitle(); };
   $('trackCopy').onclick = () => {
-    const txt = trackText(), ok = () => { $('trackCopy').textContent = 'COPIED · PASTE IT TO CLAUDE'; };
+    const txt = trackText(), ok = () => { $('trackCopy').textContent = 'COPIED'; };
     const manual = () => { $('trackOut').hidden = false; $('trackOut').value = txt; $('trackOut').focus(); $('trackOut').select(); $('trackCopy').textContent = 'SELECT ALL AND COPY'; };
     try { navigator.clipboard.writeText(txt).then(ok, manual); } catch (e) { manual(); }
   };
-  $('mute').onclick = () => { stats.sound = !stats.sound; save(); $('mute').textContent = stats.sound ? 'SOUND ON' : 'SOUND OFF'; };
+  $('mute').onclick = () => { stats.sound = !stats.sound; save(); paintTrack(); if (stats.sound) { const was = live; live = true; sfx.chime(3); live = was; } };
   $('menuBtn').onclick = () => { paintTrack(); $('ovPause').hidden = false; pausedUI = true; };
   $('pauseClose').onclick = () => { $('ovPause').hidden = true; pausedUI = false; };
   $('kitBtn').onclick = () => {
@@ -3104,7 +3124,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     if (crt) ctx.drawImage(crt, 0, 0, W, H);
   }
 
-  $('mute').textContent = stats.sound ? 'SOUND ON' : 'SOUND OFF';
+  $('mute').className = 'msw' + (stats.sound ? ' on' : '');
   if (!Array.isArray(stats.unlocked)) stats.unlocked = [];
   if (!stats.equip) stats.equip = {};
   if (!stats.seen) stats.seen = {};
@@ -3119,7 +3139,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795927284';
+  const BUILD = '1795927577';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
