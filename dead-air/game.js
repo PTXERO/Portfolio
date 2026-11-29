@@ -1298,6 +1298,7 @@
     if (this.seed != null) this.reseed('m' + ep); else this.rand = mulberry((this.mapSalt = this.mapSalt || (Math.random() * 1e9) | 0) + ep * 7919);
     const justDone = this.format ? this.format.id : '';
     let formats = this.shuffle(FORMATS.filter(f => this.open(f) && f.id !== justDone && (!f.from || ep >= f.from) && (!f.rare || (this.rand() < (this.premiere.has(f.id) ? 0.85 : f.rare) && !FIXTURES.some(x => this.fixEp(x) === ep)))));
+    formats.sort((x, y) => (this.premiere.has(y.id) ? 1 : 0) - (this.premiere.has(x.id) ? 1 : 0));      // a premiere goes to the front of the queue
     { let sp = 0; formats = formats.filter(f => !f.rare || sp++ < 1); }      // one special on a schedule at most
     if (ep <= ACT) {                               // act one's schedules carry at most one tough show
       let tough = 0;
