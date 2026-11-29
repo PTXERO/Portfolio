@@ -545,7 +545,7 @@
     this.rivalT = 3.4;
     this.specialsLeft = (this.ep >= 4 ? 1 : 0) + (this.ep >= 2 && this.rand() < 0.6 ? 1 : 0) + (this.ep >= 8 && this.rand() < 0.5 ? 1 : 0);
     this.piles = []; this.reelT = 1; this.line = [];
-    this.stackL = 0; this.stackW = Math.min(3, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2); this.tower = [];
+    this.stackL = 0; this.stackW = Math.min(3, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2); this.tower = []; this.stackSpare = 8; this.stackCash0 = 0;
     this.plinkoAt = null; this.ball = null; this.openAt = -1; this.reelOn = 0; this.reelStop = [false, false, false]; this.reelM = 1;
     this.reelU = this.is('reels') ? [0, 1, 2].map(() => this.rand() * this.n / 3) : [0, 0, 0];
     if (this.is('stack')) { this.strip.forEach(q => { q.state = 'gone'; }); this.stackLayer(); }
@@ -657,12 +657,13 @@
   P.stackCut = function (over) {
     const cutCells = [];
     for (let j = this.stackA; j < this.stackA + this.stackW; j++) if (over.indexOf(j) < 0) { cutCells.push(j); this.strip[j].state = 'gone'; }
-    this.tower.push({ a: this.stackA, w: this.stackW });
+    this.tower.push({ a: this.stackA, w: this.stackW, paid: 0 }); this.stackCash0 = this.pot.cash; this.stackSpare = 8;
     this.stackA = over[0]; this.stackW = over.length;
     this.emit({ t: 'stack', a: this.stackA, w: this.stackW, level: this.stackL + 1, cut: cutCells });
   };
   // ...and once the prizes are paid, the next layer is laid on top. Ten layers tops the tower out: that is a stage clear.
   P.stackLand = function () {
+    const done = this.tower[this.tower.length - 1]; if (done) done.paid = Math.max(0, Math.round(this.pot.cash - this.stackCash0));
     this.stackL++;
     if (this.stackL >= STACK_TOP) {
       this.stackL = 0; this.tower = []; this.stackW = Math.min(3, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2);
@@ -689,7 +690,7 @@
     const same = face && face !== 'tv' ? this.line.filter(f => f === face).length : 0;
     this.line.push(face);
     const mult = same === 2 ? 5 : same === 1 ? 2 : 1;
-    if (same === 2) this.pot.hype += 1;
+    if (same === 2) { this.pot.hype += 1; this.gigTick('clear'); }      // (the reels never empty, so a jackpot stands in for a cleared stage)
     this.emit({ t: 'line', i, r, n: this.line.length, face, kind: q.kind, val: q.val, mult });
     if (this.line.length >= 3) { this.reelOn = 0; this.later(0.26, () => {
       this.reelStop = [false, false, false]; this.line = [];
@@ -972,6 +973,12 @@
     const wonKind = p.kind;
     this.emit({ t: 'win', i, kind: wonKind, val, gain, via, mult, note, doubled, combo, stays, onScreen });
     if (this.is('claw') && !this.bonus) this.clawRise(i);
+    if (this.show('stack') && via !== 'main' && via !== 'stack' && this.onStage(i) && p.state !== 'up' && this.stackSpare > 0) {
+      // THE STACKER: what a chain or a drone takes off the layer is replaced (up to eight times a drop), so a big kit still has something to hit
+      const vals = [10, 20, 20, 30]; this.stackSpare--;
+      p.kind = 'cash'; p.val = vals[this.pick(vals.length)]; p.state = 'up'; p.age = 0;
+      this.emit({ t: 'layer', a: i, w: 1, level: 0 });
+    }
     return true;
   };
 

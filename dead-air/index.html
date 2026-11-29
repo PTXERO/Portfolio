@@ -490,7 +490,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795966124"></script>
+<script src="game.js?v=1795967484"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -522,7 +522,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   const SHOW = {
     match: { x: pos => { const C = N / 3, row = Math.min(2, Math.floor(pos / C)), f = pos - row * C; return 270 + ((row % 2 ? C - f : f) - C / 2) * (444 / C); },      // three rows, there and back like a snake
              y: pos => 250 + Math.min(2, Math.floor(pos / (N / 3))) * 78 + 18 },
-    claw:  { x: pos => 22 + pos * (496 / N), y: pos => 470 - (clawH(cell(pos)) - 0.5) * 30 + 18 },
+    claw:  { x: pos => 22 + pos * (496 / N), y: pos => 472 - (clawH(cell(pos)) - 0.5) * 33 + 18 },
     reels: { x: pos => REEL_X(Math.min(2, Math.floor(pos / (N / 3)))), y: pos => REEL_Y + Math.max(-1.45, Math.min(1.45, reelOff(pos))) * REEL_H + 18 },
     stack: { x: pos => 60 + pos * (420 / N), y: () => stackTop() + 15 + 18 },
     plinko: { x: pos => 22 + pos * (496 / N), y: () => 466 },
@@ -2296,22 +2296,22 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 
   // THE CLAW: a glass pit of piles.
   function drawClaw() {
-    const cw = 496 / N, K = Math.min(1, cw / 41), lh = 30, main = cell(G.beams()[0]);
-    ctx.fillStyle = 'rgba(13,10,28,.78)'; ctx.beginPath(); ctx.roundRect(14, 306, 512, 172, 8); ctx.fill();
+    const cw = 496 / N, K = Math.min(1, cw / 41), lh = 33, main = cell(G.beams()[0]);
+    ctx.fillStyle = 'rgba(13,10,28,.78)'; ctx.beginPath(); ctx.roundRect(14, 300, 512, 180, 8); ctx.fill();
     ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
     ctx.strokeStyle = 'rgba(106,85,200,.35)'; ctx.lineWidth = 1.5;
     for (let i = 1; i < N; i++) { ctx.beginPath(); ctx.moveTo(22 + i * cw, 322); ctx.lineTo(22 + i * cw, 474); ctx.stroke(); }
     for (let i = 0; i < N; i++) {
       const top = G.strip[i], pile = (G.piles && G.piles[i]) || [], x = podX(i);
       let k = 0;
-      for (const q of pile) { drawPrize(q.kind, G.cashVal(q), x, 470 - (k + 0.5) * lh, 0.74 * K, 0.78); k++; }
+      for (const q of pile) { drawPrize(q.kind, G.cashVal(q), x, 472 - (k + 0.5) * lh, 0.92 * K, 0.8); k++; }
       if (top && top.state === 'up' && podFx[i] >= 0) {
-        const f = podFx[i], pop = f < 0.25 ? 1 + (1 - f / 0.25) * 0.4 : 1, ty = 470 - (k + 0.5) * lh;
-        if (i === main && G.phase === 'sweep') { ctx.strokeStyle = top.kind === 'dead' ? '#e8203a' : '#c8f542'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x - cw / 2 + 2, ty - lh / 2 + 1, cw - 4, lh - 2, 5); ctx.stroke(); }      // only the top comes out
-        drawPrize(top.kind, G.cashVal(top), x, ty, 0.84 * K * pop, 1);
+        const f = podFx[i], pop = f < 0.25 ? 1 + (1 - f / 0.25) * 0.4 : 1, ty = 472 - (k + 0.5) * lh;
+        if (i === main && G.phase === 'sweep') { const hot = inZone() && top.kind !== 'dead'; if (hot) drawGlow(x, ty, 34, '#ffffff', 0.55); ctx.strokeStyle = top.kind === 'dead' ? '#e8203a' : hot ? '#ffffff' : '#c8f542'; ctx.lineWidth = hot ? 4 : 2.5; ctx.beginPath(); ctx.roundRect(x - cw / 2 + 2, ty - lh / 2 + 1, cw - 4, lh - 2, 5); ctx.stroke(); }      // only the top comes out
+        drawPrize(top.kind, G.cashVal(top), x, ty, 0.98 * K * pop, 1);
       }
     }
-    ctx.strokeStyle = '#8f7fe6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(16, 307); ctx.lineTo(524, 307); ctx.stroke();      // the rim of the glass
+    ctx.strokeStyle = '#8f7fe6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(16, 301); ctx.lineTo(524, 301); ctx.stroke();      // the rim of the glass
     ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.beginPath(); ctx.moveTo(30, 312); ctx.lineTo(120, 312); ctx.lineTo(70, 472); ctx.lineTo(20, 472); ctx.fill();
   }
 
@@ -2370,6 +2370,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       const t = T[skip + k], y = 462 - (k + 1) * lh;
       ink(() => ctx.roundRect(x0 + t.a * cw + 1, y + 1, t.w * cw - 2, lh - 2, 3), tint(payAt(skip + k + 1)), 2.2);
       ctx.fillStyle = 'rgba(7,7,10,.18)'; ctx.fillRect(x0 + t.a * cw + 3, y + lh - 8, t.w * cw - 6, 5);
+      if (t.paid > 0) { const lab = '$' + fmt(t.paid); font(15); const room = t.w * cw - 8, lw = ctx.measureText(lab).width; if (lw > room) font(15 * room / lw); ctx.textBaseline = 'middle'; text(lab, x0 + (t.a + t.w / 2) * cw, y + lh / 2 + 1, '#150f24', 'center'); }      // what that layer paid
     }
     // the layer the prizes are on
     const fx = x0 + G.stackA * cw, fw = G.stackW * cw, pay = G.stackPay();
@@ -2390,6 +2391,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       ctx.setLineDash([]); ctx.globalAlpha = 1;
       if (hit === G.stackW) drawGlow(bx + fw / 2, by + lh / 2, 40 + fw / 2, '#c8f542', 0.4);
       ink(() => ctx.roundRect(bx + 1, by + 1, fw - 2, lh - 2, 3), col, 2.6);
+      if (hit && inZone()) { const mx = x0 + G.beams()[0] * cw; ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(mx, by + 5); ctx.lineTo(mx + 9, by + lh / 2); ctx.lineTo(mx, by + lh - 5); ctx.lineTo(mx - 9, by + lh / 2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       ctx.strokeStyle = '#8a8aa0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx + fw / 2, 124); ctx.lineTo(bx + fw / 2, by); ctx.stroke();
     }
     for (const f of stackFall) {                    // the overhang, cut off and falling
@@ -2427,7 +2429,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     // the rail and the dropper
     ctx.fillStyle = '#5a5a7a'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.rect(22, 150, 496, 6); ctx.fill(); ctx.stroke();
     const dx = b ? PX(b.c + 0.5) : PX(G.beams()[0]);
-    ink(() => { ctx.moveTo(dx - 13, 152); ctx.lineTo(dx + 13, 152); ctx.lineTo(dx + 7, 170); ctx.lineTo(dx - 7, 170); ctx.closePath(); }, '#ffd24a', 2.2);
+    ink(() => { ctx.moveTo(dx - 13, 152); ctx.lineTo(dx + 13, 152); ctx.lineTo(dx + 7, 170); ctx.lineTo(dx - 7, 170); ctx.closePath(); }, !b && inZone() ? '#c8f542' : '#ffd24a', 2.2);
+    if (!b && inZone()) drawGlow(dx, 164, 30, '#c8f542', 0.6);
     const ball = (x, y, hot) => { drawGlow(x, y, 20, hot ? '#c8f542' : '#fff', 0.6); ink(() => ctx.arc(x, y, 7, 0, TAU), hot ? '#c8f542' : '#fff4c2', 2); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 2, y - 2.5, 2, 0, TAU); ctx.fill(); };
     if (!b) {
       if (live && G.phase === 'sweep') { ball(dx, 176, false); ctx.strokeStyle = 'rgba(255,244,194,.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(dx, 186); ctx.lineTo(dx, PEG_Y(0) - 8); ctx.stroke(); ctx.setLineDash([]); }
@@ -2444,6 +2447,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       if (b.nudges > 0) { const w2 = 94, tx = Math.max(60, Math.min(480, bx)); font(10, 'mono'); ctx.textBaseline = 'middle'; ink(() => ctx.roundRect(tx - w2 / 2, by - 40, w2, 16, 4), '#c8f542', 2); text('BUZZ = NUDGE', tx, by - 31.5, '#07070a', 'center'); }
     }
   }
+  const inZone = () => { const pos = G.beams()[0]; return G.phase === 'sweep' && Math.abs(pos - Math.floor(pos) - 0.5) < G.perfectZone(); };      // the main light is on the middle of its cell: a buzz now is PERFECT
   const SHOWDRAW = { match: drawMatch, claw: drawClaw, reels: drawReels, stack: drawStacker, plinko: drawPlinko };
 
   function drawStrip() {
@@ -3501,7 +3505,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795966124';
+  const BUILD = '1795967484';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
