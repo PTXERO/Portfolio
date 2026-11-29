@@ -489,7 +489,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1795928139"></script>
+<script src="game.js?v=1795928296"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -3051,7 +3051,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     if (!G) return;
     time += dt;
     N = G.n || D.N;
-    stageDrop = G.wf && G.wf() && G.wfS ? 136 : 0;
+    stageDrop = G.wf && G.wf() && G.wfS ? 136 : N > D.FRONT_MAX ? 104 : 0;      // two rows of podiums stand lower too, with the front row down by the curtain ties
     if (crateShow) { drawCrateShow(dt); return; }
     if (live) G.elapsed = (G.elapsed || 0) + dt;
     if (trk && live && (G.phase === 'sweep' || G.phase === 'resolve')) { trkF.n++; trkF.t += rawDt; if (rawDt > 0.034) trkF.slow++; }
@@ -3169,7 +3169,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1795928139';
+  const BUILD = '1795928296';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
