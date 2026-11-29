@@ -308,6 +308,7 @@
     { id: 'zig',   rows: ['##........##', '.##......##.', '..##.XX.##..', '...##..##...', '....####....', '...##..##...', '..##.**.##..', '.##......##.'] },
     { id: 'wave',  rows: ['#..#..#..#..', '.#..#..#..#.', '..#..X..#..#', '#..#..#..#..', '.#..#..#..#.', '..#..#..X..#'] },
   ];
+  const GRACE = 0.5;            // seconds a podium stays safe after something other than you takes its prize
   const WF_PERIOD = 2.4;        // seconds a peg spends crossing the catch line
   const WF_STREAK = 8;          // catches in a row (nothing falling past) that count as clearing a stage
 
@@ -436,7 +437,7 @@
     if (this.stormT > 0) return;
     this.stormT = this.stormEvery();
     const up = this.upList();
-    if (up.length > 1) { const i = up[this.pick(up.length)]; this.salvage(i); this.strip[i].state = this.wf() ? 'gone' : 'burnt'; this.emit({ t: 'storm', i }); }
+    if (up.length > 1) { const i = up[this.pick(up.length)]; this.salvage(i); this.strip[i].state = this.wf() ? 'gone' : 'burnt'; this.strip[i].grace = this.t + GRACE; this.emit({ t: 'storm', i }); }
   };
   P.dealIs = function (id) { return !!this.deal && this.deal.id === id; };
   P.act = function () { return Math.ceil(Math.max(1, this.ep) / ACT); };
@@ -684,7 +685,7 @@
       if (this.rivalT <= 0) {
         this.rivalT = 3.4;
         const up = this.upList();
-        if (up.length > 1) { const i = up[this.pick(up.length)]; this.rivalScore += this.strip[i].kind === 'cash' ? this.cashVal(this.strip[i]) : 50; this.salvage(i); this.strip[i].state = 'burnt'; this.emit({ t: 'rival', i }); }
+        if (up.length > 1) { const i = up[this.pick(up.length)]; this.rivalScore += this.strip[i].kind === 'cash' ? this.cashVal(this.strip[i]) : 50; this.salvage(i); this.strip[i].state = 'burnt'; this.strip[i].grace = this.t + GRACE; this.emit({ t: 'rival', i }); }
       }
     }
     if (this.is('strobe')) {
@@ -724,7 +725,7 @@
       if (this.droneT[k] <= 0) {
         this.droneT[k] = this.evo.drone ? 1.6 : 3.2;
         const open = this.upList().filter(i => this.evo.drone || this.strip[i].kind === 'cash' || this.strip[i].kind === 'gold');
-        if (open.length) { const i = open[this.pick(open.length)]; this.emit({ t: 'zap', k, i }); this.win(i, 'drone', 1); this.refillIfEmpty(false); }
+        if (open.length) { const i = open[this.pick(open.length)]; this.emit({ t: 'zap', k, i }); const q = this.strip[i]; this.win(i, 'drone', 1); if (q.state !== 'up') q.grace = this.t + GRACE; this.refillIfEmpty(false); }
       }
     }
   };
@@ -823,6 +824,11 @@
     if (this.down(i)) {                             // the podium is under the stage: nothing happens
       this.streak = 0;
       this.emit({ t: 'whiff', i, trap: true });
+      this.later(0.3, () => { this.inBuzz = false; this.phase = 'sweep'; });
+      return true;
+    }
+    if (!this.isUp(i) && p.kind !== 'dead' && p.grace > this.t) {      // it was taken a moment ago: no harm done
+      this.emit({ t: 'whiff', i, grace: true });
       this.later(0.3, () => { this.inBuzz = false; this.phase = 'sweep'; });
       return true;
     }
