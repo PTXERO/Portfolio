@@ -175,7 +175,7 @@
     { id: 'ring',      color: '#42f5b0', spins: 1, from: 2, rare: 0.3,  name: 'RING STAGE',    desc: 'A circle. Every buzz turns the light round.' },
     { id: 'match',     color: '#ff6bd6', spins: 1, from: 2, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Cards, face down. Tap to find the pairs.' },
     { id: 'claw',      color: '#ff8a3a', spins: 1, from: 2, rare: 0.3,  name: 'THE CLAW',      desc: 'A pit of piles. Only the top comes out.' },
-    { id: 'reels',     color: '#e8203a', spins: 1, from: 2, rare: 0.3,  name: 'THREE REELS',   desc: 'Three reels. Each buzz stops one.' },
+    { id: 'reels',     color: '#e8203a', spins: 1, from: 2, rare: 0.3,  name: 'THREE REELS',   desc: 'Three reels. Each buzz stops one. Match the line.' },
     { id: 'stack',     color: '#42d4f5', spins: 1, from: 2, rare: 0.3,  name: 'THE STACKER',   desc: 'Drop the block on the tower. Height pays.' },
     { id: 'plinko',    color: '#c8f542', spins: 0, from: 2, rare: 0.3,  name: 'PLINKO NIGHT',  desc: 'Drop the ball. Buzz again to nudge it.' },
     // Unlocked from the Money Dump.
@@ -701,13 +701,15 @@
     const same = face && face !== 'tv' ? this.line.filter(f => f === face).length : 0;
     this.line.push(face);
     const mult = same === 2 ? 5 : same === 1 ? 2 : 1;
-    if (same === 2) { this.pot.hype += 1; this.gigTick('clear'); }      // (the reels never empty, so a jackpot stands in for a cleared stage)
+    if (same === 2) { this.clearBonus(); this.tossLeft = this.lv('crowd') ? 3 : 0; }      // the reels never empty, so a jackpot is their cleared stage: ovation, cannons and a fresh armful for the crowd
     this.emit({ t: 'line', i, r, n: this.line.length, face, kind: q.kind, val: q.val, mult });
     if (this.line.length >= 3) { this.reelOn = 0; this.later(0.26, () => {
       this.reelStop = [false, false, false]; this.line = [];
       const vals = [10, 20, 20, 30, 50], blanks = this.strip.filter(c => c.state !== 'up' && c.kind !== 'dead');      // a new spin fills the gaps, so the reels never run thin
       blanks.forEach(c => { c.kind = 'cash'; c.val = vals[this.pick(vals.length)]; c.state = 'up'; c.age = 0; });
-      if (blanks.length && this.rand() < 0.12) blanks[this.pick(blanks.length)].kind = 'hype';
+      if (!this.is('cashonly')) blanks.forEach(c => { if (this.rand() < 0.05) c.kind = 'hype'; });      // about as much hype per prize as a fresh stage gets
+      const golds = this.lv('gold') + (this.sets.money ? 1 : 0) + (this.ch('tooth') ? 1 : 0);      // GOLD RUSH keeps turning up on new spins
+      blanks.forEach(c => { if (c.kind === 'cash' && (this.rand() < 0.07 * golds || (this.evo.gold && c.val === 50))) c.kind = 'gold'; });
       this.emit({ t: 'respin' });
     }); }
     else this.reelOn = r + 1;
@@ -740,6 +742,10 @@
   P.clawSettle = function () { if (this.is('claw') && !this.bonus) for (let i = 0; i < this.n; i++) this.clawRise(i); };
   // AUCTION NIGHT: a prize left on the stage is bid up, half its value again every second and a half, to four times.
   P.bid = function (p) { return this.is('auction') && !this.bonus ? 1 + Math.min(3, Math.floor((p.age || 0) / 1.5) * 0.5) : 1; };
+  // What a gimmick can aim at. On THREE REELS that is what shows in the three windows (the pay line and a row either side),
+  // so nothing is won out of sight; if the windows are bare it falls back to the whole strip.
+  P.inSight = function (j) { if (!this.show('reels')) return true; const m = this.n / 3, r = Math.floor(j / m), c = Math.floor(Math.min(m - 0.001, this.reelU[r])) + r * m; return j === c || j === this.nb(c, -1) || j === this.nb(c, 1); };
+  P.targets = function () { const up = this.upList(); if (!this.show('reels')) return up; const vis = up.filter(j => this.inSight(j)); return vis.length ? vis : up; };
   P.isUp = function (i) { const p = this.strip[i]; return !!p && p.state === 'up' && p.kind !== 'dead' && !this.down(i); };
   P.upList = function () { const o = []; for (let i = 0; i < this.n; i++) if (this.isUp(i)) o.push(i); return o; };
   P.speed = function () {                                   // podiums per second
@@ -759,7 +765,10 @@
   P.beams = function () {
     const n = this.lv('twin') + 1, out = [];
     if (this.show('match')) return [Math.max(0.001, Math.min(this.n - 0.001, this.u))];      // no lights here: the cursor is the one place a flip lands
-    if (this.show('reels')) { const m = this.n / 3; for (let k = 0; k < Math.min(n, 3); k++) { const r = (this.reelOn + k) % 3; out.push(r * m + Math.min(m - 0.001, this.reelU[r])); } return out; }      // one light per reel, on its pay line
+    if (this.show('reels')) {                      // TWIN SPOTS are extra pay lines: the row above, the row below, then the next reel's line
+      const m = this.n / 3, r = this.reelOn, main = r * m + Math.min(m - 0.001, this.reelU[r]), c = Math.floor(main), f = main - c, r2 = (r + 1) % 3;
+      return [main, this.nb(c, -1) + f, this.nb(c, 1) + f, r2 * m + Math.min(m - 0.001, this.reelU[r2])].slice(0, n);
+    }
     if (this.is('ring')) { for (let k = 0; k < n; k++) out.push((((this.u + k * this.n / n) % this.n) + this.n) % this.n); return out; }      // round and round
     for (let k = 0; k < n; k++) out.push(this.fold(this.u + k * 2 * this.n / n));
     return out;
@@ -913,7 +922,7 @@
       this.droneT[k] -= dt;
       if (this.droneT[k] <= 0) {
         this.droneT[k] = this.evo.drone ? 1.6 : 3.2;
-        const open = this.upList().filter(i => this.evo.drone || this.strip[i].kind === 'cash' || this.strip[i].kind === 'gold');
+        const open = this.targets().filter(i => this.evo.drone || this.strip[i].kind === 'cash' || this.strip[i].kind === 'gold');
         if (open.length) { const i = open[this.pick(open.length)]; this.emit({ t: 'zap', k, i }); const q = this.strip[i]; this.win(i, 'drone', 1); if (q.state !== 'up') q.grace = this.t + GRACE; this.refillIfEmpty(false); }
       }
     }
@@ -925,6 +934,7 @@
     if (!this.isUp(i)) return false;
     const p = this.strip[i], pot = this.pot;
     let val = 0, gain = 0, note = '';
+    if (this.show('reels') && via !== 'main') mult *= this.reelM || 1;      // THREE REELS: whatever the gimmicks win on a stop is paid at that stop's line (a pair x2, three of a kind x5)
     const doubled = pot.next2 && (p.kind === 'cash' || p.kind === 'gold' || p.kind === 'hype');
     if (doubled) { mult *= 2; pot.next2 = false; }
     const voted = this.voteKind === 'cash' ? (p.kind === 'cash' || p.kind === 'gold') : this.voteKind === 'hype' && p.kind === 'hype';
@@ -936,8 +946,13 @@
     if (onScreen) { mult *= 3; this.feat = -1; this.featT = 0.8; }
     if (money && via !== 'main' && this.sets.fx) mult *= 1.5;
     if (money && via !== 'main' && this.tr('nerd')) mult *= 1.25;
-    if (money && (i === 0 || i === this.n - 1)) mult *= 1 + this.lv('edges');
-    if (money && (i === Math.floor((this.n - 1) / 2) || i === Math.ceil((this.n - 1) / 2))) mult *= 1 + this.lv('center');
+    if (this.show('reels')) {                      // STAGE WINGS are the outer reels, CENTRE STAGE the middle one (smaller, because they come up far more often)
+      const reel = Math.floor(i / (this.n / 3));
+      if (money) mult *= reel === 1 ? 1 + 0.5 * this.lv('center') : 1 + 0.25 * this.lv('edges');
+    } else {
+      if (money && (i === 0 || i === this.n - 1)) mult *= 1 + this.lv('edges');
+      if (money && (i === Math.floor((this.n - 1) / 2) || i === Math.ceil((this.n - 1) / 2))) mult *= 1 + this.lv('center');
+    }
     if (p.kind === 'cash') { val = this.cashVal(p) * mult; pot.cash += val; }
     else if (p.kind === 'gold') { val = this.cashVal(p) * (this.lv('auction') ? 8 : 5) * mult; pot.cash += val; }
     else if (p.kind === 'hype') { gain = (1 + this.lv('hypeman')) * mult; pot.hype += gain; }
@@ -1142,7 +1157,7 @@
     if (pair) add(0.08, () => this.win(mate, 'pair', 2));
     if (over) over.forEach(j => { if (j !== i) add(0.07, () => this.win(j, 'stack', 1)); });
     if (perfect && this.lv('midas')) add(0.1, () => {
-      const cash = this.shuffle(this.upList().filter(j => this.strip[j].kind === 'cash')).slice(0, 2);
+      const cash = this.shuffle(this.targets().filter(j => this.strip[j].kind === 'cash')).slice(0, 2);
       cash.forEach(j => { this.strip[j].kind = 'gold'; this.emit({ t: 'midas', i: j }); });
     });
 
@@ -1155,12 +1170,12 @@
       add(0.09, () => { const a = this.nb(i, -d), b = this.nb(i, d); this.emit({ t: 'pyro', a, b }); this.win(a, 'pyro', 1); this.win(b, 'pyro', 1); });
     }
     for (let k = 0; k < this.lv('mirror') + (perfect && this.sets.lights ? 1 : 0); k++) {
-      add(0.1, () => { const up = this.upList(); if (!up.length) return; const j = up[this.pick(up.length)]; this.emit({ t: 'ray', i: j }); this.win(j, 'mirror', 1); });
+      add(0.1, () => { const up = this.targets(); if (!up.length) return; const j = up[this.pick(up.length)]; this.emit({ t: 'ray', i: j }); this.win(j, 'mirror', 1); });
     }
     if (this.lv('wire')) {
       let from = i;
       for (let k = 0; k < this.lv('wire'); k++) add(0.08, () => {
-        const same = this.upList().filter(j => this.evo.wire || this.strip[j].kind === kind).sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+        const same = this.targets().filter(j => this.evo.wire || this.strip[j].kind === kind).sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
         if (!same.length) return;
         this.emit({ t: 'bolt', a: from, b: same[0] }); this.win(same[0], 'wire', 1); from = same[0];
       });
@@ -1170,7 +1185,7 @@
       (this.evo.laser ? [first, !first] : [first]).forEach(fromLeft => {
         add(0.15, () => this.emit({ t: 'laser', fromLeft, n: this.lv('laser') + 1 }));
         for (let k = 0; k <= this.lv('laser'); k++) add(0.09, () => {
-          const up = this.upList(); if (!up.length) return;
+          const up = this.targets(); if (!up.length) return;
           this.win(fromLeft ? up[0] : up[up.length - 1], 'laser', 1);
         });
       });
@@ -1206,7 +1221,7 @@
     let at = 0;
     for (let k = 0; k < this.lv('cannon'); k++) {
       at += 0.16;
-      this.later(at, () => { const up = this.upList(); if (!up.length) return; const j = up[this.pick(up.length)]; this.emit({ t: 'cannon', i: j, left: k % 2 === 0 }); this.win(j, 'cannon', 1); });
+      this.later(at, () => { const up = this.targets(); if (!up.length) return; const j = up[this.pick(up.length)]; this.emit({ t: 'cannon', i: j, left: k % 2 === 0 }); this.win(j, 'cannon', 1); });
     }
     if (this.lv('double')) {
       at += 0.3;
@@ -1495,7 +1510,7 @@
   P.clearBonus = function () {
     this.pot.hype += CLEAR_HYPE + this.lv('ovation'); this.gigTick('clear');
     if (this.evo.cannon) for (let k = 0; k < 2; k++) this.later(0.5 + 0.18 * k, () => {
-      const up = this.upList(); if (!up.length || this.phase === 'tally') return;
+      const up = this.targets(); if (!up.length || this.phase === 'tally') return;
       const j = up[this.pick(up.length)]; this.emit({ t: 'cannon', i: j, left: k === 0 }); this.win(j, 'cannon', 1);
     });
   };
