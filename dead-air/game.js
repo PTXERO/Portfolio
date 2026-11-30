@@ -14,8 +14,9 @@
   // roughly 1,300-1,700 early on); from act two the targets assume the player has built something ridiculous.
   // What the slower special nights pay, so a night on one is worth about what a night on the classic stage is.
   // claw: cash by how deep in its pile it was · pair, pairHype: a matched pair on THE MATCH GAME · plinko: cash in a PLINKO NIGHT bin
+  // plinkoNudges, plinkoPer, plinkoTVs: nudges per ball, seconds per row of pegs, and how many fewer TVs sit in the bins
   // stackFrom, stackHype: hype for every layer of THE STACKER from this height up
-  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 3, pairHype: 0.25, plinko: 1.3, stackFrom: 3, stackHype: 0.25 };
+  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 3, pairHype: 0.25, plinko: 1.5, plinkoNudges: 3, plinkoPer: 0.26, plinkoTVs: 1, stackFrom: 3, stackHype: 0.25 };
   // Set from recorded play (128 episodes): one good round used to cover a whole target, so an episode was over in a round.
   // These ask for about two good rounds early on and keep pace with what builds are worth later.
   const TARGETS = [5000, 6000, 7000, 8000, 9000, 13000, 20000, 30000, 45000, 65000, 100000, 160000, 250000, 380000, 500000];
@@ -497,7 +498,7 @@
   P.is = function (id) { return !!this.format && this.format.id === id; };
   P.show = function (id) { return !!this.format && this.format.id === id && !this.bonus && !this.plain; };      // a special show is off for its bonus round, whose plain row stays up until the next round
   P.deadCount = function () {
-    return Math.max(1, Math.min(8, 1 + Math.ceil(this.ep / 3) + (this.is('goldnight') ? 1 : 0) + (this.is('censors') ? 2 : 0) + (this.dealIs('tvs') ? 2 : 0) + (this.heat >= 3 ? 1 : 0) + (this.heat >= 10 ? 1 : 0)) - (this.ch('foil') ? 1 : 0) - (this.tr('magician') ? 1 : 0));
+    return Math.max(0, Math.max(1, Math.min(8, 1 + Math.ceil(this.ep / 3) + (this.is('goldnight') ? 1 : 0) + (this.is('censors') ? 2 : 0) + (this.dealIs('tvs') ? 2 : 0) + (this.heat >= 3 ? 1 : 0) + (this.heat >= 10 ? 1 : 0)) - (this.ch('foil') ? 1 : 0) - (this.tr('magician') ? 1 : 0) - (this.show('plinko') ? SHOW_PAY.plinkoTVs : 0));      // (never below none)
   };
 
   // ── Episode / round ─────────────────────────────────────────────
@@ -1017,11 +1018,11 @@
       const bounce = () => { const d = []; for (let r = 0; r < PEGS; r++) d.push(this.rand() < 0.5 ? -1 : 1); return d; };
       const dirs = bounce();
       const more = this.beams().slice(1).map(u => { const q = Math.min(this.n - 0.001, u), mc = Math.floor(q); return { c: mc, dirs: bounce(), frac: q - mc }; });
-      this.ball = { c, dirs, row: 0, t0: this.t, per: 0.26, nudges: 2 + (sure ? 1 : 0), frac: frac0, more };      // a PERFECT drop earns a third nudge
+      this.ball = { c, dirs, row: 0, t0: this.t, per: SHOW_PAY.plinkoPer, nudges: SHOW_PAY.plinkoNudges + (sure ? 1 : 0), frac: frac0, more };      // a PERFECT drop earns a third nudge
       this.phase = 'resolve';
       this.emit({ t: 'drop', c, sure, n: 1 + more.length });
-      for (let k = 1; k <= PEGS; k++) this.later(k * 0.26, () => { if (this.ball) { this.ball.row = k; this.emit({ t: 'peg', k }); } });
-      this.later((PEGS + 1) * 0.26, () => {
+      for (let k = 1; k <= PEGS; k++) this.later(k * SHOW_PAY.plinkoPer, () => { if (this.ball) { this.ball.row = k; this.emit({ t: 'peg', k }); } });
+      this.later((PEGS + 1) * SHOW_PAY.plinkoPer, () => {
         const b = this.ball; if (!b) return;
         const at = this.plinkoPath()[PEGS], more = (b.more || []).map(m => this.plinkoPath(m)[PEGS] + m.frac); this.ball = null;
         if (this.phase !== 'resolve') return;
