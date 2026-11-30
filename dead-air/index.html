@@ -497,7 +497,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1796005959"></script>
+<script src="game.js?v=1796006177"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -555,7 +555,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 
   // ── Sound ──────────────────────────────────────────────────────
   // The mixing desk. Every number that shapes the sound is in MIX (levels and timings), FX (one line per effect) and GEARS (the music).
-  const MIX = { master: 0.9, music: 0.22, sfx: 1, duck: 0.45, swap: 0.08, hold: 0.25, look: 0.3, step: 0.1, bar: 1.6, tape: 0.5, deadAir: 1.5 };
+  const MIX = { master: 0.9, music: 0.22, sfx: 1, duck: 0.45, swap: 0.4, hold: 0.1, look: 0.3, step: 0.1, bar: 1.6, tape: 0.5, deadAir: 1.5 };
   let ac = null, live = false, desk = null;
   const musicOn = () => !!stats.sound && stats.music !== false;
   function mkDesk() {
@@ -655,7 +655,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   const onStageGear = g => g !== 'lobby' && g !== 'wheel';
   const TOUR = ['lobby', 'wheel', 'act1', 'act2', 'act3', 'bonus', 'waterfall', 'auction', 'ring', 'match', 'claw', 'reels', 'stack', 'plinko'];
   const GEAR_NAME = { lobby: 'LOBBY', wheel: 'WHEEL', act1: 'ACT I', act2: 'ACT II', act3: 'ACT III', bonus: 'BONUS', waterfall: 'WATERFALL', auction: 'AUCTION', ring: 'RING', match: 'MATCH', claw: 'CLAW', reels: 'REELS', stack: 'STACKER', plinko: 'PLINKO' };
-  const M = { raw: {}, buf: {}, state: {}, failed: {}, cur: null, prev: null, dead: 0, want: null, since: 0, last: {}, log: [] };
+  const M = { raw: {}, buf: {}, state: {}, failed: {}, cur: null, prev: null, dead: 0, xUntil: 0, want: null, since: 0, last: {}, log: [] };
   const mlog = (what, g, at) => { M.log.push({ what, g, at: +at.toFixed(3) }); if (M.log.length > 60) M.log.shift(); };
   function loadGear(g) {
     if (!GEARS[g] || M.state[g]) { if (M.state[g] === 'raw' && ac) decodeGear(g); return; }
@@ -685,6 +685,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   function pickSec(g) { const s = GEARS[g]; let k = s[0];
     if (M.force) { k = s[(s.indexOf(M.last[g]) + 1) % s.length]; M.last[g] = k; return k; }      // the jukebox plays a gear's sections in order
     if (M.last[g] && s.length > 1) do k = s[(Math.random() * s.length) | 0]; while (k === M.last[g]); M.last[g] = k; return k; }
+  // Equal-power fade, in or out, so the level doesn't dip in the middle of a cross-fade.
+  function crossFade(v, at, d, inn) {
+    const c = new Float32Array(16); for (let i = 0; i < 16; i++) c[i] = inn ? Math.sin(i / 15 * Math.PI / 2) : Math.cos(i / 15 * Math.PI / 2);
+    try { v.gn.gain.cancelScheduledValues(at); v.gn.gain.setValueCurveAtTime(c, at, d); } catch (e) { try { v.gn.gain.setValueAtTime(inn ? 0 : 1, at); v.gn.gain.linearRampToValueAtTime(inn ? 1 : 0, at + d); } catch (e2) {} }
+    if (!inn) { try { v.src.stop(at + d + 0.05); } catch (e) {} mlog('fade', v.g + '.' + v.sec, at); }
+  }
   function fadeVoice(v, at, d) { try { v.gn.gain.setValueAtTime(1, at); v.gn.gain.linearRampToValueAtTime(0, at + d); v.src.stop(at + d + 0.05); } catch (e) {} mlog('fade', v.g + '.' + v.sec, at); }
   // Which gear the show wants right now, read straight from what is on screen.
   function wantGear() {
@@ -704,23 +710,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     const now = ac.currentTime;
     if (M.force && M.force.tour && M.cur && M.cur.g === M.force.g && M.cur.t0 <= now) {      // the tour: when a gear's last section is nearly over, line up the next gear
       const secs = GEARS[M.cur.g], left = M.cur.end - now;
-      if (M.cur.sec === secs[secs.length - 1]) { const nx = TOUR[(TOUR.indexOf(M.cur.g) + 1) % TOUR.length]; loadGear(nx); if (left <= 1.2 && gearReady(nx)) { M.force.g = nx; M.last[nx] = null; M.jukeText = ''; } }
+      if (M.cur.sec === secs[secs.length - 1]) { const nx = TOUR[(TOUR.indexOf(M.cur.g) + 1) % TOUR.length]; loadGear(nx); if (left <= 0.45 && gearReady(nx)) { M.force.g = nx; M.last[nx] = null; M.jukeText = ''; } }
     }
     const raw = musicOn() ? wantGear() : null;
     if (raw !== M.want) { M.want = raw; M.since = now; }
     const stable = now - M.since >= MIX.hold, want = M.want, cur = M.cur;
     if (want) loadGear(want);
-    if (cur && stable && want && want !== cur.g && gearReady(want)) {
-      let n = Math.max(0, Math.ceil((now + 0.04 - cur.t0) / MIX.bar)), tb = cur.t0 + n * MIX.bar;
-      const entrance = onStageGear(want) && !onStageGear(cur.g);
-      if (entrance) {                          // going on air: a snare roll into the first bar of the show's own section
-        if (gearReady('sting')) { while (tb - now < 0.86) { n++; tb += MIX.bar; } const r = M.buf.sting.onair, s = ac.createBufferSource(); s.buffer = r.buf; s.connect(desk.music); s.start(Math.max(now, tb - MIX.bar), r.off + Math.max(0, now - (tb - MIX.bar))); mlog('roll', 'onair', tb - MIX.bar); }
-        fadeVoice(cur, tb, MIX.swap); M.prev = cur; M.cur = voice(want, pickSec(want), tb, 0);
-      } else if (tb - now <= MIX.look) {       // any other change: swap on the bar line, at the same place in the eight bars
-        const keep = !M.force && /^act/.test(want) && /^act/.test(cur.g) ? cur.sec : null, sec = keep || pickSec(want), at = tb >= cur.end - 0.001 ? 0 : ((n % 8) + 8) % 8 * MIX.bar;
-        fadeVoice(cur, tb, MIX.swap); M.prev = cur; M.cur = voice(want, sec, tb, Math.min(at, (M.buf[want][sec].bars - 1) * MIX.bar));
-        if (keep) M.last[want] = keep;
-      }
+    if (cur && stable && want && want !== cur.g && gearReady(want) && now >= M.xUntil) {
+      // A change of scene: cross-fade straight away. The new gear comes in at the same beat of the same bar, so the two line up while they overlap.
+      const at = now + 0.03, keep = !M.force && /^act/.test(want) && /^act/.test(cur.g) ? cur.sec : null, sec = keep || pickSec(want), len = M.buf[want][sec].bars * MIX.bar;
+      const pos = (((at - cur.t0) % len) + len) % len;
+      if (cur.t0 > at) { try { cur.src.stop(0); } catch (e) {} if (M.prev) crossFade(M.prev, at, MIX.swap, false); }      // the next section was lined up but hasn't started: drop it, fade the one that is sounding
+      else crossFade(cur, at, MIX.swap, false);
+      const v = voice(want, sec, at, pos); crossFade(v, at, MIX.swap, true);
+      M.prev = cur.t0 > at ? M.prev : cur; M.cur = v; M.xUntil = at + MIX.swap; if (keep) M.last[want] = keep;
     } else if (cur && cur.end - now <= MIX.look) {      // the section is ending: the next one starts exactly where it stops, and its tail rings over
       if (gearReady(cur.g)) { M.prev = cur; M.cur = voice(cur.g, pickSec(cur.g), cur.end, 0); }
       else if (now > cur.end + 1.2) M.cur = null;
@@ -3735,7 +3738,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1796005959';
+  const BUILD = '1796006177';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
