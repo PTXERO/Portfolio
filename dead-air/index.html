@@ -359,7 +359,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       </div>
       <div class="dots" id="whoDots"></div>
       <div class="setup">
-        <button id="modeBtn"><small>SEASON</small><b id="modeTxt"></b></button>
+        <button id="modeBtn"><small>LENGTH</small><b id="modeTxt"></b></button>
         <button id="heatBtn"><small>HEAT</small><b id="heatTxt"></b></button>
         <button id="codeBtn"><small>CHALLENGE</small><b id="codeTxt"></b></button>
       </div>
@@ -491,7 +491,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1796010823"></script>
+<script src="game.js?v=1796013699"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1366,7 +1366,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 
   function onCleared() {
     stats.bestEp = Math.max(stats.bestEp, G.ep);
-    if (G.phase === 'won') { stats.wins++; if (!G.code) stats.heatBest = Math.max(stats.heatBest, G.heat); if (G.episodes === D.EPISODES) { stats.lastTime = Math.round(G.elapsed); stats.bestTime = Math.min(stats.bestTime || 1e9, stats.lastTime); } }
+    if (G.phase === 'won') { stats.wins++; if (G.episodes === D.PILOT) stats.minis = (stats.minis || 0) + 1;      // five episodes is a mini-series; only fifteen is a season
+      if (!G.code) stats.heatBest = Math.max(stats.heatBest, G.heat); if (G.episodes === D.EPISODES) { stats.lastTime = Math.round(G.elapsed); stats.bestTime = Math.min(stats.bestTime || 1e9, stats.lastTime); } }
     save();
     if (G.boss) trophy('b_' + G.boss.id);
     if (G.endless && G.ep >= 20) trophy('ep20');
@@ -1375,7 +1376,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       if (G.episodes === D.EPISODES && G.elapsed < 900) trophy('fast');
       if (G.code && /^D\d{8}$/.test(G.code)) trophy('daily');
     }
-    shout(G.phase === 'won' ? 'SEASON WRAPPED!' : 'EPISODE CLEARED!', C.lime, 60, 1.6);
+    shout(G.phase === 'won' ? (G.episodes === D.PILOT ? 'MINI-SERIES WRAPPED!' : 'SEASON WRAPPED!') : 'EPISODE CLEARED!', C.lime, 60, 1.6);
     for (let i = 0; i < 4; i++) confetti(rnd(60, 480), 160, 45, 60, 260);
     const won = G.phase === 'won';
     sfx.cheer(true); if (!(won && wonSting())) sfx.fanfare(); excite = 1.6;
@@ -1593,7 +1594,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     logRun(won); trackEnd(won);
     const kit = Object.values(G.levels).reduce((a, b) => a + b, 0);
     $('ovEnd').innerHTML = won
-      ? `<h1>SEASON WRAPPED</h1>${buildRow()}
+      ? `<h1>${G.episodes === D.PILOT ? 'MINI-SERIES WRAPPED' : 'SEASON WRAPPED'}</h1>${buildRow()}
          <div class="rows"><div class="row"><span>BIGGEST BANK</span><b>${fmt(G.best)}</b></div><div class="row"><span>GIMMICK LEVELS</span><b>${kit}</b></div><div class="row"><span>RUN TIME</span><b>${clockText(G.elapsed)}</b></div>${codeResult(true)}<div class="row"><span>PRIZE MONEY BANKED</span><b style="color:#ffd24a">+$${fmt(runMoney)}</b></div></div>
          <button class="big-btn" id="endA">PLAY ON FOR FUN</button><button class="big-btn alt" id="endB">FINISH</button>`
       : `<h1 class="bad">CANCELLED</h1><p class="sub">EPISODE ${G.ep} · ${fmt(G.total)} / ${fmt(G.target(G.ep))}</p>${buildRow()}
@@ -2014,11 +2015,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     const sv = savedRun();
     $('resume').hidden = !sv;
     if (sv) $('resume').textContent = 'RESUME · EPISODE ' + (sv.stage === 'wheel' ? sv.ep + ' WHEEL' : sv.ep + 1) + ' · ' + clockText(sv.elapsed);
-    $('start').textContent = sv ? 'NEW SEASON' : 'GO ON AIR';
-    $('modeTxt').textContent = stats.mode === D.PILOT ? 'PILOT · 5' : 'FULL · 15';
+    $('start').textContent = sv ? (stats.mode === D.PILOT ? 'NEW MINI-SERIES' : 'NEW SEASON') : 'GO ON AIR';
+    $('modeTxt').textContent = stats.mode === D.PILOT ? 'MINI-SERIES · 5' : 'SEASON · 15';
     $('money').textContent = '$' + fmt(stats.money || 0);
     $('stats').innerHTML = stats.runs
-      ? `<div><b>${stats.runs}</b>RUNS</div><div><b>${stats.wins}</b>SEASONS WON</div><div><b>${stats.bestEp}</b>EPISODES CLEARED</div>${stats.bestTime ? `<div><b>${clockText(stats.bestTime)}</b>FASTEST SEASON</div>` : ''}<div><b>${fmt(stats.bestBank)}</b>BEST BANK</div>` : '';
+      ? `<div><b>${stats.runs}</b>RUNS</div><div><b>${stats.wins - (stats.minis || 0)}</b>SEASONS WON</div>${stats.minis ? `<div><b>${stats.minis}</b>MINI-SERIES WON</div>` : ''}<div><b>${stats.bestEp}</b>EPISODES CLEARED</div>${stats.bestTime ? `<div><b>${clockText(stats.bestTime)}</b>FASTEST SEASON</div>` : ''}<div><b>${fmt(stats.bestBank)}</b>BEST BANK</div>` : '';
     const cast = whoList(), c = D.byId(D.CONTESTANTS, stats.whoView) || D.byId(D.CONTESTANTS, stats.who) || cast[0], ok = whoOpen(c);
     if (!whoOpen(D.byId(D.CONTESTANTS, stats.who) || { lock: true })) stats.who = 'rookie';
     if (ok) stats.who = c.id;
@@ -3703,7 +3704,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1796010823';
+  const BUILD = '1796013699';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
