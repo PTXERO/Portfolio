@@ -16,7 +16,9 @@
   // claw: cash by how deep in its pile it was · pair, pairHype: a matched pair on THE MATCH GAME · plinko: cash in a PLINKO NIGHT bin
   // stackFrom, stackHype: hype for every layer of THE STACKER from this height up
   const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 3, pairHype: 0.25, plinko: 1.3, stackFrom: 3, stackHype: 0.25 };
-  const TARGETS = [2900, 3300, 3700, 4000, 4300, 6500, 10000, 14000, 20000, 28000, 42000, 62000, 90000, 130000, 200000];
+  // Set from recorded play (128 episodes): one good round used to cover a whole target, so an episode was over in a round.
+  // These ask for about two good rounds early on and keep pace with what builds are worth later.
+  const TARGETS = [5000, 6000, 7000, 8000, 9000, 13000, 20000, 30000, 45000, 65000, 100000, 160000, 250000, 380000, 500000];
 
   // Every gimmick is something you can see on the set. d(lv) = what it does at that level.
   const GIMMICKS = [
