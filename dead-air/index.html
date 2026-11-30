@@ -497,7 +497,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1796006177"></script>
+<script src="game.js?v=1796006265"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -710,7 +710,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     const now = ac.currentTime;
     if (M.force && M.force.tour && M.cur && M.cur.g === M.force.g && M.cur.t0 <= now) {      // the tour: when a gear's last section is nearly over, line up the next gear
       const secs = GEARS[M.cur.g], left = M.cur.end - now;
-      if (M.cur.sec === secs[secs.length - 1]) { const nx = TOUR[(TOUR.indexOf(M.cur.g) + 1) % TOUR.length]; loadGear(nx); if (left <= 0.45 && gearReady(nx)) { M.force.g = nx; M.last[nx] = null; M.jukeText = ''; } }
+      if (M.cur.sec === secs[secs.length - 1]) { const nx = TOUR[(TOUR.indexOf(M.cur.g) + 1) % TOUR.length]; loadGear(nx); if (left <= MIX.look && gearReady(nx)) { M.prev = M.cur; M.force.g = nx; M.last[nx] = null; M.jukeText = ''; M.cur = voice(nx, pickSec(nx), M.cur.end, 0); M.want = nx; } }      // handed over exactly where the section stops
     }
     const raw = musicOn() ? wantGear() : null;
     if (raw !== M.want) { M.want = raw; M.since = now; }
@@ -3738,7 +3738,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1796006177';
+  const BUILD = '1796006265';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
