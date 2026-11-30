@@ -12,6 +12,9 @@
   const ROUND_TIME = 16;        // seconds of moving light per round
   // Act one asks for about three full sets of prizes across the episode (one cleared stage a round is worth
   // roughly 1,300-1,700 early on); from act two the targets assume the player has built something ridiculous.
+  // What the slower special nights pay, so a night on one is worth about what a night on the classic stage is.
+  // claw: cash by how deep in its pile it was · pair, pairHype: a matched pair on THE MATCH GAME · plinko: cash in a PLINKO NIGHT bin
+  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 3, pairHype: 0.25, plinko: 1.3 };
   const TARGETS = [2900, 3300, 3700, 4000, 4300, 6500, 10000, 14000, 20000, 28000, 42000, 62000, 90000, 130000, 200000];
 
   // Every gimmick is something you can see on the set. d(lv) = what it does at that level.
@@ -609,30 +612,32 @@
   // What a cash prize pays, including the PRIZE BUDGET top-up.
   P.cashVal = function (p) {
     return Math.round((p.val + (p.val === 10 ? 15 * this.lv('thrift') : 0) + 10 * this.lv('budget') + 5 * this.perk('budget') + (this.ch('penny') ? 5 : 0) + (this.tr('shopping') ? 5 : 0)) *
-      (this.is('turbo') ? 2 : 1) * (this.is('cashonly') ? 2 : 1) * (this.dealIs('fast') ? 1.5 : 1) * this.bid(p) * (this.show('stack') ? this.stackPay() : 1));
+      (this.is('turbo') ? 2 : 1) * (this.is('cashonly') ? 2 : 1) * (this.dealIs('fast') ? 1.5 : 1) * this.bid(p) * (this.show('stack') ? this.stackPay() : 1) * this.clawPay(p) * (this.show('plinko') ? SHOW_PAY.plinko : 1));
   };
   // THE CLAW: a pit of piles. Only the top of a pile can be taken; the good prizes are buried, and so are TVs.
   P.clawDeal = function () {
     const cols = this.strip.map(p => [p]), all = this.strip.slice();
     cols.forEach(c => { const d = this.pick(4); for (let k = 0; k < d; k++) { const q = { kind: 'cash', val: 10, state: 'up' }; c.push(q); all.push(q); } });
     this.dress(all.slice());
-    const rank = q => q.kind === 'cash' ? q.val : q.kind === 'gold' ? 200 : q.kind === 'hype' ? 300 : 400;
+    const rank = q => q.kind === 'cash' ? q.val : q.kind === 'hype' ? 15 : q.kind === 'gold' ? 200 : 400;      // hype sits just under the small change, so it comes up early enough to matter
     const tvAt = this.shuffle(cols.map((_, i) => i)).slice(0, Math.min(cols.length - 2, this.deadCount() + 2));
     this.piles = cols.map((c, i) => {
       const items = c.map(q => ({ kind: q.kind, val: q.val })).sort((a, b) => rank(a) - rank(b));      // cheap on top
       if (tvAt.indexOf(i) >= 0) items.splice(1 + this.pick(items.length), 0, { kind: 'dead', val: 0 });   // a TV somewhere underneath
       const top = items.shift(), p = this.strip[i];
-      p.kind = top.kind; p.val = top.val; p.state = 'up'; p.age = 0;
+      p.kind = top.kind; p.val = top.val; p.state = 'up'; p.age = 0; p.deep = 0;
       return items.reverse().map(q => ({ kind: q.kind, val: q.val, state: 'up' }));                        // the last one is the next to come up
     });
   };
+  // Digging pays: cash from further down a pile is worth more.
+  P.clawPay = function (p) { return this.show('claw') ? SHOW_PAY.claw[Math.min(SHOW_PAY.claw.length - 1, p.deep || 0)] : 1; };
   // Whatever was under a taken prize comes up.
   P.clawRise = function (i) {
     const pile = this.piles && this.piles[i], p = this.strip[i];
     if (!pile || !pile.length || !p || p.state === 'up') return false;
     const q = pile.pop();
-    p.kind = q.kind; p.val = q.val; p.state = 'up'; p.age = 0;
-    this.emit({ t: 'rise', i, dead: q.kind === 'dead' });
+    p.kind = q.kind; p.val = q.val; p.state = 'up'; p.age = 0; p.deep = (p.deep || 0) + 1;
+    this.emit({ t: 'rise', i, dead: q.kind === 'dead', deep: p.deep });
     return true;
   };
 
@@ -1103,7 +1108,7 @@
         this.later(0.7, () => { qa.open = false; p.open = false; });
         back(); return true;
       }
-      if (twin) { mate = this.openAt; this.openAt = -1; this.strip[mate].open = false; p.open = false; this.emit({ t: 'pair', i, mate }); }
+      if (twin) { mate = this.openAt; this.openAt = -1; this.strip[mate].open = false; p.open = false; this.pot.hype += SHOW_PAY.pairHype; this.emit({ t: 'pair', i, mate, hype: SHOW_PAY.pairHype }); }
     }
     let at = 0;
     const add = (dt, fn) => { at += dt; this.later(at, fn); };
@@ -1112,7 +1117,7 @@
     const cross = this.fix('rogue') && Math.floor(Math.min(this.n - 0.001, this.fold(this.v))) === i;      // both lights on the same podium
     if (cross) this.emit({ t: 'cross', i });
     const pair = mate >= 0, reel = this.reelM;
-    this.win(i, 'main', reel * (pair ? 2 : 1) * (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
+    this.win(i, 'main', reel * (pair ? SHOW_PAY.pair : 1) * (cross ? 3 : 1) * (perfect ? (this.lv('streak') ? 1 + this.streak : 2) * (this.tr('stunt') ? 1.25 : this.tr('excritic') ? 1.5 : 1) : (this.boss && this.boss.id === 'critic') || this.tr('excritic') ? 0.5 : 1) * (this.buzzes === 1 ? 1 + this.lv('opener') : 1));
     if (perfect && this.lv('sparks')) this.pot.hype += 0.25 * this.lv('sparks');
     if (perfect && this.streak >= 2 && this.tr('quizchamp')) { this.pot.hype += 0.25; this.emit({ t: 'roll', i }); }
     if (perfect && this.lv('stoppage')) this.addTime(0.5 * this.lv('stoppage'));
@@ -1567,7 +1572,7 @@
   // Crate price: starts modest and climbs with every crate opened.
   const cratePrice = opened => 60000 + 10000 * opened;
 
-  const api = { CLEAR_HYPE, TOKEN_CHANCE, BOX_SPIN, JACKPOT_CHANCE, JACKPOT_FEED, JACKPOT_MIN, CAR_CHANCE, FRONT_MAX, BACK_ROW, WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
+  const api = { SHOW_PAY, CLEAR_HYPE, TOKEN_CHANCE, BOX_SPIN, JACKPOT_CHANCE, JACKPOT_FEED, JACKPOT_MIN, CAR_CHANCE, FRONT_MAX, BACK_ROW, WAGER_X, NET_CAP, PAY_FULL, PAY_BEYOND, WF_PICS, WF_PERIOD, WF_STREAK, MILESTONES, FIXTURES, WAGER_PAYS, SETS, GIGS, GIG_PAY, EVOS, BOSSES, WAGER_SHARES, WAGER_MIN, wagerStake, UNLOCKS, CHARMS, LOOKS, LOOK_PRICE, XPRIZES, HEAT, HEAT_PAY, BACKSTAGE, cratePrice, Game, N, EPISODES, PILOT, ACT, TARGETS, GIMMICKS, WHEEL_UPS, CONTESTANTS, FORMATS, PERKS, EVENTS, byId };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DeadAir = api;
 })(typeof window !== 'undefined' ? window : globalThis);

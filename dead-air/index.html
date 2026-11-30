@@ -1214,7 +1214,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       case 'mismatch': podFx[ev.b] = 0; missFx = { a: ev.a, b: ev.b, t: 0.7 }; tone(210, 0.14, 'sawtooth', 0.05, 0.12); float(podX(ev.b), podY(ev.b) - 56, 'NO MATCH', '#ff8aa0', 14); break;
       case 'faceup': matchLook = ev.secs; shout('MEMORISE!', '#ff6bd6', 58, Math.min(1.6, ev.secs - 0.6)); for (let i = 0; i < N; i++) podFx[i] = -i * 0.03; sfx.chime(3); break;
       case 'facedown': for (let i = 0; i < N; i++) podFx[i] = 0; sfx.tick(500); sfx.tick(380); shout('FACE DOWN', '#b9a8ff', 44, 0.8); break;
-      case 'pair': { const x = podX(ev.i), y = podY(ev.i) - 16; podFx[ev.i] = 0; shout('A PAIR! ×2', '#ff6bd6', 56, 1.0); confetti(x, y, 22, 10, 420); confetti(podX(ev.mate), podY(ev.mate) - 16, 22, 10, 420); rings.push({ x, y, r: 10, to: 64, life: 0.4, max: 0.4, color: '#ff6bd6', w: 6 }); sfx.fanfare(); excite += 0.4; break; }
+      case 'pair': { const x = podX(ev.i), y = podY(ev.i) - 16; podFx[ev.i] = 0; shout('A PAIR! ×' + D.SHOW_PAY.pair, '#ff6bd6', 56, 1.0); if (ev.hype) float(x, y - 44, '+' + ev.hype + ' HYPE', C.hype, 17); confetti(x, y, 22, 10, 420); confetti(podX(ev.mate), podY(ev.mate) - 16, 22, 10, 420); rings.push({ x, y, r: 10, to: 64, life: 0.4, max: 0.4, color: '#ff6bd6', w: 6 }); sfx.fanfare(); excite += 0.4; break; }
       case 'fall': {                                  // a prize went past the line
         const x = podX(ev.i), y = wfLineY(ev.i) + 46;
         spark(x, y, '#7fb8d8', 7, 150, 0.45, 3, 500); float(x, y - 6, 'MISSED', '#ff5a7a', 13); tone(180, 0.12, 'sine', 0.04, 0, 90);
@@ -2529,7 +2529,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     for (let i = 0; i < N; i++) {
       const top = G.strip[i], pile = (G.piles && G.piles[i]) || [], x = podX(i);
       let k = 0;
-      for (const q of pile) { drawPrize(q.kind, G.cashVal(q), x, 472 - (k + 0.5) * lh, 0.92 * K, 0.8); k++; }
+      for (const q of pile) { drawPrize(q.kind, G.cashVal({ kind: q.kind, val: q.val, age: 0, deep: (top.deep || 0) + pile.length - k }), x, 472 - (k + 0.5) * lh, 0.92 * K, 0.8); k++; }      // shown at what it will pay once it is dug out
       if (top && top.state === 'up' && podFx[i] >= 0) {
         const f = podFx[i], pop = f < 0.25 ? 1 + (1 - f / 0.25) * 0.4 : 1, ty = 472 - (k + 0.5) * lh;
         if (i === main && G.phase === 'sweep') { const hot = inZone() && top.kind !== 'dead'; if (hot) drawGlow(x, ty, 34, '#ffffff', 0.55); ctx.strokeStyle = top.kind === 'dead' ? '#e8203a' : hot ? '#ffffff' : '#c8f542'; ctx.lineWidth = hot ? 4 : 2.5; ctx.beginPath(); ctx.roundRect(x - cw / 2 + 2, ty - lh / 2 + 1, cw - 4, lh - 2, 5); ctx.stroke(); }      // only the top comes out
