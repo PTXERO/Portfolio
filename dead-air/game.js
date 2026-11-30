@@ -16,7 +16,7 @@
   // claw: cash by how deep in its pile it was · pair, pairHype: a matched pair on THE MATCH GAME · plinko: cash in a PLINKO NIGHT bin
   // plinkoNudges, plinkoPer, plinkoTVs: nudges per ball, seconds per row of pegs, and how many fewer TVs sit in the bins
   // stackFrom, stackHype: hype for every layer of THE STACKER from this height up
-  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 3, pairHype: 0.25, plinko: 1.5, plinkoNudges: 3, plinkoPer: 0.26, plinkoTVs: 1, stackFrom: 3, stackHype: 0.25 };
+  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 2.5, pairHype: 0, plinko: 1.5, plinkoNudges: 3, plinkoPer: 0.26, plinkoTVs: 1, stackFrom: 3, stackHype: 0.25 };
   // Set from recorded play (128 episodes): one good round used to cover a whole target, so an episode was over in a round.
   // These ask for about two good rounds early on and keep pace with what builds are worth later.
   const TARGETS = [5000, 6000, 7000, 8000, 9000, 13000, 20000, 30000, 45000, 65000, 100000, 160000, 250000, 380000, 500000];
@@ -173,7 +173,7 @@
     { id: 'waterfall', color: '#42d4f5', spins: 1, from: 2, rare: 0.35, name: 'THE WATERFALL', desc: 'Prizes fall. Catch them at the line.' },
     { id: 'auction',   color: '#ffd24a', spins: 0, from: 2, rare: 0.3,  name: 'AUCTION NIGHT', desc: 'Prizes grow. The best one gets sold.' },
     { id: 'ring',      color: '#42f5b0', spins: 1, from: 2, rare: 0.3,  name: 'RING STAGE',    desc: 'A circle. Every buzz turns the light round.' },
-    { id: 'match',     color: '#ff6bd6', spins: 1, from: 2, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Cards, face down. Find the pairs.' },
+    { id: 'match',     color: '#ff6bd6', spins: 1, from: 2, rare: 0.3,  name: 'THE MATCH GAME', desc: 'Cards, face down. Tap to find the pairs.' },
     { id: 'claw',      color: '#ff8a3a', spins: 1, from: 2, rare: 0.3,  name: 'THE CLAW',      desc: 'A pit of piles. Only the top comes out.' },
     { id: 'reels',     color: '#e8203a', spins: 1, from: 2, rare: 0.3,  name: 'THREE REELS',   desc: 'Three reels. Each buzz stops one.' },
     { id: 'stack',     color: '#42d4f5', spins: 1, from: 2, rare: 0.3,  name: 'THE STACKER',   desc: 'Drop the block on the tower. Height pays.' },
@@ -413,7 +413,8 @@
   // THE WATERFALL has no rows, so it stays at one row's worth.
   P.stageSize = function () {
     const lv = this.lv('stage'), n = N + Math.min(4, lv) + (lv >= 5 ? BACK_ROW : 0) + (this.sets.stage ? 1 : 0);
-    if (this.show('match') || this.show('reels')) return 3 * (6 + (lv >= 3 ? 1 : 0));      // three rows of cards; three reels
+    if (this.show('match')) return 3 * (4 + (lv >= 3 ? 1 : 0));                             // three rows of cards: few enough to hold in your head
+    if (this.show('reels')) return 3 * (6 + (lv >= 3 ? 1 : 0));                             // three reels
     return this.show('waterfall') || this.is('ring') || this.show('claw') || this.show('stack') || this.show('plinko') ? Math.min(n, FRONT_MAX) : n;
   };
   // A pilot season is short, so its machinery arrives an episode apart; it still gets everything if you play on.
@@ -591,7 +592,7 @@
     for (let i = 0; i < this.lv('drone'); i++) this.droneT.push(2 + i * 1.1);
     this.q = [];
     if (this.wf()) this.wfStart();
-    if (this.is('match')) this.matchDeal(3.5);
+    if (this.is('match')) { this.matchSafe = 1 + this.lv('ghost'); this.matchDeal(4); }      // one TV warning a round; GHOST LIGHT adds another
     this.phase = 'sweep';
     this.emit({ t: 'round' });
   };
@@ -747,6 +748,7 @@
   };
   // Slow-motion: a couple of seconds of a much slower light. A few uses per round.
   P.slowmo = function () {
+    if (this.show('match')) return this.matchLookAgain();
     if (this.phase !== 'sweep' || this.slowLeft <= 0 || this.slowT > 0) return false;
     this.slowLeft--; this.slowT = this.tr('guard') ? 4.8 : 2.4;
     this.emit({ t: 'slow' });
@@ -756,6 +758,7 @@
   // Where every spotlight is right now, main beam first.
   P.beams = function () {
     const n = this.lv('twin') + 1, out = [];
+    if (this.show('match')) return [Math.max(0.001, Math.min(this.n - 0.001, this.u))];      // no lights here: the cursor is the one place a flip lands
     if (this.show('reels')) { const m = this.n / 3; for (let k = 0; k < Math.min(n, 3); k++) { const r = (this.reelOn + k) % 3; out.push(r * m + Math.min(m - 0.001, this.reelU[r])); } return out; }      // one light per reel, on its pay line
     if (this.is('ring')) { for (let k = 0; k < n; k++) out.push((((this.u + k * this.n / n) % this.n) + this.n) % this.n); return out; }      // round and round
     for (let k = 0; k < n; k++) out.push(this.fold(this.u + k * 2 * this.n / n));
@@ -1003,7 +1006,7 @@
     if (claw) this.clawDeal(); else this.dress(this.strip.filter(p => !(p.kind === 'dead' && p.state === 'up')));
     this.tossLeft = this.lv('crowd') ? 3 : 0;       // a fresh stage, a fresh armful for the crowd
     if (bonus) this.clearBonus();
-    if (this.is('match') && !this.bonus) this.matchDeal(2.5);
+    if (this.is('match') && !this.bonus) this.matchDeal(3);
     this.emit({ t: 'refill', bonus });
   };
 
@@ -1012,6 +1015,7 @@
     if (this.ball && this.phase === 'resolve') return this.nudge();      // PLINKO: the ball is falling
     if (this.phase !== 'sweep') return false;
     if (this.is('match') && !this.bonus && this.peekT > 0) return false;      // still looking
+    if (this.show('match') && !this.flipping) return this.flip(Math.floor(Math.max(0, Math.min(this.n - 0.001, this.u))));
     if (this.is('ring')) this.dir = -(this.dir || 1);                           // every buzz turns the light round
     if (this.show('plinko') && this.plinkoAt == null) {
       const pos0 = Math.min(this.n - 0.001, this.beams()[0]), c = Math.floor(pos0), frac0 = pos0 - c, sure = Math.abs(frac0 - 0.5) < this.perfectZone();
@@ -1041,7 +1045,9 @@
       if (over.length) { const c = i, ups = over.filter(j => this.isUp(j)); i = (ups.length ? ups : over).slice().sort((a, b) => Math.abs(a - c) - Math.abs(b - c))[0]; }
     }
     const p = this.strip[i];
-    const perfect = Math.abs(frac - 0.5) < this.perfectZone();
+    // THE MATCH GAME has no timing to judge: PERFECT there is a clean pair, found with no wrong card since the last one.
+    const pairing = this.show('match') && this.openAt >= 0 && this.openAt !== i && this.isUp(this.openAt) && this.isUp(i) && this.strip[this.openAt].kind === p.kind && this.strip[this.openAt].val === p.val;
+    const perfect = this.show('match') ? pairing && this.matchClean : Math.abs(frac - 0.5) < this.perfectZone();
     this.emit({ t: 'buzz', i, perfect, hit: this.isUp(i), off: frac - 0.5, kind: p ? p.kind : '', show: this.format ? this.format.id : '' });      // off: how far from the middle of its cell the light stopped
     if (perfect && this.isUp(i)) this.gigTick('perfect');
     if (this.bonus) { this.endBonus(this.isUp(i), i); return true; }
@@ -1109,11 +1115,12 @@
       if (twin && this.openAt === i) { this.emit({ t: 'whiff', i, same: true }); back(); return true; }
       if (twin && sym(this.strip[this.openAt]) !== sym(p)) {
         const a = this.openAt, qa = this.strip[a]; this.openAt = -1; p.open = true;
+        this.matchClean = false; this.streak = 0;
         this.emit({ t: 'mismatch', a, b: i });
-        this.later(0.7, () => { qa.open = false; p.open = false; });
+        this.later(0.9, () => { qa.open = false; p.open = false; });
         back(); return true;
       }
-      if (twin) { mate = this.openAt; this.openAt = -1; this.strip[mate].open = false; p.open = false; this.pot.hype += SHOW_PAY.pairHype; this.emit({ t: 'pair', i, mate, hype: SHOW_PAY.pairHype }); }
+      if (twin) { mate = this.openAt; this.openAt = -1; this.strip[mate].open = false; p.open = false; this.pot.hype += SHOW_PAY.pairHype; this.emit({ t: 'pair', i, mate, hype: SHOW_PAY.pairHype, clean: this.matchClean }); this.matchClean = true; this.matchGlint(); }
     }
     let at = 0;
     const add = (dt, fn) => { at += dt; this.later(at, fn); };
@@ -1447,9 +1454,41 @@
     const lone = k => k === 'spin' || k === 'jack' || k === 'car' || k === 'jp';
     const cards = this.shuffle(this.strip.filter(q => q.state === 'up' && q.kind !== 'dead' && !lone(q.kind)));
     for (let k = 0; k + 1 < cards.length; k += 2) { cards[k + 1].kind = cards[k].kind; cards[k + 1].val = cards[k].val; }      // every card gets a twin
-    this.strip.forEach(q => { q.open = false; });
-    this.openAt = -1; this.peekT = look;
+    this.strip.forEach(q => { q.open = false; q.known = false; });
+    // The look is longer when the light would have been slower (so everything that changes its speed counts here too),
+    // FOLLOW SPOT adds half a second a level and STEADY CAM a whole one.
+    look = look * Math.max(0.6, Math.min(1.5, 3.84 / this.speed())) + 0.5 * this.lv('wide') + (this.lv('steady') ? 1 : 0);
+    this.openAt = -1; this.peekT = look; this.matchClean = true;
     this.emit({ t: 'faceup', secs: look });
+  };
+  // Turn a card over. An empty place does nothing at all; the first TV of a round is only a warning.
+  P.flip = function (i) {
+    if (!this.show('match') || this.phase !== 'sweep' || this.peekT > 0) return false;
+    const p = this.strip[i];
+    if (!p || p.state !== 'up' || p.open || p.known) return false;
+    this.u = i + 0.5;
+    if (p.kind === 'dead' && this.matchSafe > 0) {
+      this.matchSafe--; p.known = true; this.matchClean = false; this.streak = 0;
+      if (this.openAt >= 0 && this.strip[this.openAt]) this.strip[this.openAt].open = false;
+      this.openAt = -1;
+      this.emit({ t: 'static', i, left: this.matchSafe });
+      return true;
+    }
+    this.flipping = true; const ok = this.buzz(); this.flipping = false;
+    return ok;
+  };
+  // TWIN SPOTS: after a pair, a card for each extra light shows its face for a moment (twice as long with FLOODLIGHTS).
+  P.matchGlint = function () {
+    const n = this.lv('twin'); if (!n) return;
+    const pool = this.shuffle(this.strip.map((q, j) => j).filter(j => this.strip[j].state === 'up' && !this.strip[j].open && !this.strip[j].known && j !== this.openAt));
+    const cards = pool.slice(0, n); if (cards.length) this.emit({ t: 'glint', cards, secs: this.evo.twin ? 2 : 1 });
+  };
+  // DRAMATIC PAUSE on the match game: every card turns face up again for a moment.
+  P.matchLookAgain = function () {
+    if (!this.show('match') || this.phase !== 'sweep' || this.peekT > 0 || this.slowLeft <= 0) return false;
+    this.slowLeft--; this.peekT = 1.6;
+    this.emit({ t: 'faceup', secs: 1.6, again: true });
+    return true;
   };
 
   // What clearing a stage pays (also a filled streak in THE WATERFALL).

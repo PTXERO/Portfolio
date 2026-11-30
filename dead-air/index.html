@@ -491,7 +491,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1796013699"></script>
+<script src="game.js?v=1796055478"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -886,7 +886,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   let shake = 0, flashA = 0, flashC = '#fff', glitch = 0, excite = 0, time = 0, dark = 0;
   let callout = null, tally = null, shownTotal = 0, pausedUI = false, slam = 0, deskBump = 0, ballFlash = 0;
   const cannonFx = [0, 0], droneGo = [];
-  let shiftAnim = 0, slowFx = 0, coin = null, lastCombo = 0, lastTick = 0, waitBonus = false, rivalFx = 0, bossFx = 0, pickStake = 0, trapAnim = 0, blackFx = 0, wfMeterFx = 0, matchLook = 0, clawFx = 0, reelLine = [], reelHold = [null, null, null], reelJack = 0, stackFx = 0, stackFall = [], missFx = null, soldAt = {}, nudgeFx = 0;
+  let shiftAnim = 0, slowFx = 0, coin = null, lastCombo = 0, lastTick = 0, waitBonus = false, rivalFx = 0, bossFx = 0, pickStake = 0, trapAnim = 0, blackFx = 0, wfMeterFx = 0, matchLook = 0, matchCur = 0, matchKb = false, glintT = {}, clawFx = 0, reelLine = [], reelHold = [null, null, null], reelJack = 0, stackFx = 0, stackFall = [], missFx = null, soldAt = {}, nudgeFx = 0;
   let CONF = ['#c8f542', '#42d4f5', '#f542a8', '#f5a542', '#ffffff', '#ffd24a'];
   // Wardrobe: what the set and the people are wearing. Defaults, overridden by whatever is equipped.
   const LOOK0 = { wall: '#2a1c5c', ray: '#3a2880', floor: '#1d1444', curtain: '#d4244e', fold: '#9c1238', shirt: '#42d4f5', hair: '#6a3a1a', jacket: '#f542a8', buzzer: '#e8203a' };
@@ -1198,7 +1198,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       case 'nudge': nudgeFx = 1; tone(880, 0.06, 'square', 0.06); tone(1180, 0.06, 'square', 0.05, 0.05); break;
       case 'flip': podFx[ev.i] = 0; sfx.tick(820); break;
       case 'mismatch': podFx[ev.b] = 0; missFx = { a: ev.a, b: ev.b, t: 0.7 }; tone(210, 0.14, 'sawtooth', 0.05, 0.12); float(podX(ev.b), podY(ev.b) - 56, 'NO MATCH', '#ff8aa0', 14); break;
-      case 'faceup': matchLook = ev.secs; shout('MEMORISE!', '#ff6bd6', 58, Math.min(1.6, ev.secs - 0.6)); for (let i = 0; i < N; i++) podFx[i] = -i * 0.03; sfx.chime(3); break;
+      case 'static': { const x = podX(ev.i), y = podY(ev.i) - 18; podFx[ev.i] = 0; staticBurst(x, y, 22); shake = Math.max(shake, 6); shout(ev.left ? 'A TV! ' + ev.left + ' WARNING' + (ev.left > 1 ? 'S' : '') + ' LEFT' : 'A TV! LAST WARNING', C.dead, 40, 1.1); noise(0.3, 0.16, 2600, 0.4); sxAdd('tvWarnings'); break; }
+      case 'glint': ev.cards.forEach(j => { glintT[j] = time + ev.secs; podFx[j] = 0; }); sfx.tick(1100); break;
+      case 'faceup': matchLook = ev.secs; glintT = {}; shout(ev.again ? 'LOOK!' : 'MEMORISE!', '#ff6bd6', 58, Math.min(1.6, ev.secs - 0.6)); for (let i = 0; i < N; i++) podFx[i] = -i * 0.03; sfx.chime(3); break;
       case 'facedown': for (let i = 0; i < N; i++) podFx[i] = 0; sfx.tick(500); sfx.tick(380); shout('FACE DOWN', '#b9a8ff', 44, 0.8); break;
       case 'stackhype': float(W / 2, 250, '+' + ev.gain + ' HYPE', C.hype, 17); break;
       case 'pair': { const x = podX(ev.i), y = podY(ev.i) - 16; podFx[ev.i] = 0; shout('A PAIR! ×' + D.SHOW_PAY.pair, '#ff6bd6', 56, 1.0); if (ev.hype) float(x, y - 44, '+' + ev.hype + ' HYPE', C.hype, 17); confetti(x, y, 22, 10, 420); confetti(podX(ev.mate), podY(ev.mate) - 16, 22, 10, 420); rings.push({ x, y, r: 10, to: 64, life: 0.4, max: 0.4, color: '#ff6bd6', w: 6 }); sfx.fanfare(); excite += 0.4; break; }
@@ -1313,7 +1315,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         for (let i = 0; i < N; i++) podFx[i] = -i * 0.03;
         if (ev.bonus) { shout('STAGE CLEARED! +' + (D.CLEAR_HYPE + G.lv('ovation')) + ' HYPE', '#fff', 44, 1.3); flashA = 0.3; flashC = '#fff'; confetti(W / 2, 300, 70, 220, 300); sfx.cheer(true); sfx.fanfare(); excite = 1.6; }
         break;
-      case 'round': reelLine = []; reelHold = [null, null, null]; reelJack = 0; stackFall = []; missFx = null; soldAt = {}; for (let i = 0; i < N; i++) podFx[i] = -0.1 - i * 0.04; dark = 0;
+      case 'round': glintT = {}; matchCur = 0; reelLine = []; reelHold = [null, null, null]; reelJack = 0; stackFall = []; missFx = null; soldAt = {}; for (let i = 0; i < N; i++) podFx[i] = -0.1 - i * 0.04; dark = 0;
         if (G.voteKind && live) setTimeout(() => { if (G && G.voteKind) { shout('THE CROWD WANTS ' + G.voteKind.toUpperCase() + '!', '#f5a542', 46, 1.3); sfx.cheer(false); excite = 1; } }, G.roundsLeft === G.rounds ? 4200 : 300);
         break;
       case 'roundEnd':
@@ -2037,6 +2039,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   function doBuzz() {
     if (!live || !G || pausedUI) return;
     if (tally) { tally.t = Math.max(tally.t, 9); return; }
+    if (mode() === 'match') { if (G.phase === 'sweep') G.flip(matchCur); return; }      // THE MATCH GAME: the button turns over the card the cursor is on
     if (G.phase === 'sweep' || G.ball) G.buzz();      // (on PLINKO NIGHT a buzz while the ball falls is a nudge)
   }
   let runMoney = 0;            // prize money earned this run
@@ -2072,7 +2075,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     if (G.phase === 'sweep') { if (G.bank()) sfx.chime(2); }
     else if (G.phase === 'resolve' && G.buzzes > 0) wantBank = true;
   }
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); if (crateShow) { tapCrateShow(); return; } if (G && G.phase === 'wheel') return; doBuzz(); });
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); if (crateShow) { tapCrateShow(); return; } if (G && G.phase === 'wheel') return;
+    if (live && G && !pausedUI && !tally && mode() === 'match') {      // tap a card to turn it over; a tap anywhere else does nothing
+      const r = cv.getBoundingClientRect(), i = matchAt((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
+      if (i >= 0) { matchCur = i; matchKb = false; if (G.phase === 'sweep') G.flip(i); }
+      return;
+    }
+    doBuzz();
+  });
   $('buzz').addEventListener('pointerdown', e => { e.preventDefault(); doBuzz(); });
   $('bank').addEventListener('pointerdown', e => { e.preventDefault(); doBank(); });
   function doSlow() { if (live && G && !pausedUI && !tally) G.slowmo(); }
@@ -2086,6 +2097,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     if (k === ' ' || k === 'enter') { if (e.target.tagName === 'BUTTON' && e.target.id !== 'buzz' && e.target.id !== 'bank') return; e.preventDefault(); doBuzz(); }
     else if (k === 'b') doBank();
     else if (k === 's') doSlow();
+    else if (mode() === 'match' && k.indexOf('arrow') === 0) {      // arrow keys walk the cursor to the nearest card that way
+      e.preventDefault(); matchKb = true;
+      const dx = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0, dy = k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0, x0 = podX(matchCur), y0 = podY(matchCur);
+      let best = -1, bd = 1e9;
+      for (let i = 0; i < N; i++) { const ax = (podX(i) - x0) * dx + (podY(i) - y0) * dy, off = Math.abs((podX(i) - x0) * dy) + Math.abs((podY(i) - y0) * dx); if (ax > 4 && ax + off * 3 < bd) { bd = ax + off * 3; best = i; } }
+      if (best >= 0) matchCur = best;
+    }
   });
 
   $('start').onclick = () => { const c = D.byId(D.CONTESTANTS, stats.whoView); if (c && !whoOpen(c)) return; newRun(); };
@@ -2461,7 +2479,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 
   // THE MATCH GAME: three rows of cards.
   function drawMatch() {
-    const C = N / 3, cw = Math.min(58, 444 / C - 10), ch = 66, look = G.peekT > 0 || G.phase === 'tally';
+    const C = N / 3, cw = Math.min(74, 444 / C - 12), ch = 66, look = G.peekT > 0 || G.phase === 'tally';
     for (let i = 0; i < N; i++) {
       const p = G.strip[i]; if (!p) continue;
       const x = podX(i), y = podY(i) - 18, f = podFx[i];
@@ -2470,7 +2488,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         continue;
       }
       if (f < 0) continue;
-      const up = look || p.open, tv = p.kind === 'dead', red = missFx && (missFx.a === i || missFx.b === i);
+      const up = look || p.open || p.known || (glintT[i] || 0) > time, tv = p.kind === 'dead', red = missFx && (missFx.a === i || missFx.b === i);
       const sq = f < 0.2 ? Math.max(0.06, Math.abs(Math.cos(Math.PI * f / 0.2))) : 1;      // the flip
       ctx.save(); ctx.translate(x, y + (up ? 0 : Math.sin(time * 2 + i) * 1.2)); ctx.scale(sq, 1);
       if (i === G.openAt) drawGlow(0, 0, 52, '#c8f542', 0.5 + 0.2 * Math.sin(time * 8));
@@ -2482,7 +2500,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       }
       ctx.restore();
       if (up && sq > 0.5) drawPrize(p.kind, G.cashVal(p), x, y + (tv ? 3 : 0), Math.min(1, cw / 52), 1);
+      if (matchKb && i === matchCur && !look) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.roundRect(x - cw / 2 - 5, y - ch / 2 - 5, cw + 10, ch + 10, 9); ctx.stroke(); ctx.setLineDash([]); }      // the keyboard's cursor
     }
+  }
+  // Which card is under a point on the stage (THE MATCH GAME is played by tapping the cards).
+  function matchAt(x, y) {
+    const C = N / 3, cw = Math.min(74, 444 / C - 12), ch = 66;
+    for (let i = 0; i < N; i++) if (Math.abs(x - podX(i)) <= cw / 2 + 6 && Math.abs(y - (podY(i) - 18)) <= ch / 2 + 6) return i;
+    return -1;
   }
 
   // THE CLAW: a glass pit of piles.
@@ -2736,7 +2761,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   // ── Drawing: lights and gimmicks on the set ────────────────────
   function drawBeams() {
     const beams = G.beams(), stopped = G.phase !== 'sweep', md = mode();
-    if (md === 'reels') return;                     // the reels are the lights
+    if (md === 'reels' || md === 'match') return;   // the reels are the lights; the match game has none
     ctx.globalCompositeOperation = 'lighter';
     beams.forEach((pos, k) => {
       if (md === 'plinko' || (k === 0 && (md === 'claw' || md === 'stack'))) return;      // the claw, the block and the droppers stand in for the lights
@@ -3627,10 +3652,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         if (st && st !== 'short' && live) { sfx.chime(st === 'clr' ? 3 : 5); if (st !== 'clr') { shout('TARGET ×' + mile + '!', '#fff', 46, 0.9); excite = Math.max(excite, 1.2); } }
       }
     }
-    if (live && G.phase !== 'wheel') { const sl = $('slow'), can = G.phase === 'sweep' && G.slowLeft > 0 && !(G.slowT > 0); if (sl.disabled === can) sl.disabled = !can; const t = '×' + (G.slowLeft || 0) + ' · S'; if ($('slowSub').textContent !== t) $('slowSub').textContent = t; }
+    if (live && G.phase !== 'wheel') { const sl = $('slow'), can = G.phase === 'sweep' && G.slowLeft > 0 && !(G.slowT > 0); if (sl.disabled === can) sl.disabled = !can; const t = '×' + (G.slowLeft || 0) + ' · S'; if ($('slowSub').textContent !== t) $('slowSub').textContent = t; const nm = mode() === 'match' ? 'LOOK' : 'SLOW'; if (sl.firstChild.nodeValue !== nm) sl.firstChild.nodeValue = nm; }
     if (wantBank && G.phase !== 'resolve') { wantBank = false; if (live && G.phase === 'sweep' && G.bank()) sfx.chime(2); }
     if (live && G.phase !== 'wheel') { const b = $('bank'); const can = (G.phase === 'sweep' || G.phase === 'resolve') && G.buzzes > 0 && !wantBank && !G.lv('allin'); if (b.disabled === can) b.disabled = !can; const bz = $('buzz'), cb = G.phase === 'sweep' || !!tally || !!G.ball; if (bz.disabled === cb) bz.disabled = !cb;
-      const sub = bz.querySelector('small'), want = G.ball ? 'NUDGE · SPACE' : mode() === 'plinko' ? 'DROP · SPACE' : 'STOP · SPACE'; if (sub && sub.textContent !== want) sub.textContent = want; }
+      const sub = bz.querySelector('small'), want = G.ball ? 'NUDGE · SPACE' : mode() === 'plinko' ? 'DROP · SPACE' : mode() === 'match' ? 'FLIP · SPACE' : 'STOP · SPACE'; if (sub && sub.textContent !== want) sub.textContent = want; }
     for (let i = 0; i < N; i++) podFx[i] = Math.min(1, podFx[i] + dt);
     for (const [id, f] of badgeFx) { if (f > 1.3) badgeFx.delete(id); else badgeFx.set(id, f + dt); }
     cannonFx[0] = Math.max(0, cannonFx[0] - dt * 5); cannonFx[1] = Math.max(0, cannonFx[1] - dt * 5);
@@ -3704,7 +3729,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1796013699';
+  const BUILD = '1796055478';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
