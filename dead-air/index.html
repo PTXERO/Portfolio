@@ -497,7 +497,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1796007890"></script>
+<script src="game.js?v=1796008209"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1214,6 +1214,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       case 'mismatch': podFx[ev.b] = 0; missFx = { a: ev.a, b: ev.b, t: 0.7 }; tone(210, 0.14, 'sawtooth', 0.05, 0.12); float(podX(ev.b), podY(ev.b) - 56, 'NO MATCH', '#ff8aa0', 14); break;
       case 'faceup': matchLook = ev.secs; shout('MEMORISE!', '#ff6bd6', 58, Math.min(1.6, ev.secs - 0.6)); for (let i = 0; i < N; i++) podFx[i] = -i * 0.03; sfx.chime(3); break;
       case 'facedown': for (let i = 0; i < N; i++) podFx[i] = 0; sfx.tick(500); sfx.tick(380); shout('FACE DOWN', '#b9a8ff', 44, 0.8); break;
+      case 'stackhype': float(W / 2, 250, '+' + ev.gain + ' HYPE', C.hype, 17); break;
       case 'pair': { const x = podX(ev.i), y = podY(ev.i) - 16; podFx[ev.i] = 0; shout('A PAIR! ×' + D.SHOW_PAY.pair, '#ff6bd6', 56, 1.0); if (ev.hype) float(x, y - 44, '+' + ev.hype + ' HYPE', C.hype, 17); confetti(x, y, 22, 10, 420); confetti(podX(ev.mate), podY(ev.mate) - 16, 22, 10, 420); rings.push({ x, y, r: 10, to: 64, life: 0.4, max: 0.4, color: '#ff6bd6', w: 6 }); sfx.fanfare(); excite += 0.4; break; }
       case 'fall': {                                  // a prize went past the line
         const x = podX(ev.i), y = wfLineY(ev.i) + 46;
@@ -3738,7 +3739,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1796007890';
+  const BUILD = '1796008209';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;

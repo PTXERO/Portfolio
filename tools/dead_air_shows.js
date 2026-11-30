@@ -62,8 +62,7 @@ function playEpisode(g, fmt) {
   for (let k = 0; k < 40; k++) {
     if (!playRound(g)) return 'stall';
     g.events.length = 0;
-    for (let t = 0; t < 4 && g.phase === 'tally'; t++) g.next();      // (a second chance or a bonus round can take another step)
-    if (g.phase === 'ask') g.answer(rnd() < 0.5);
+    for (let t = 0; t < 6 && (g.phase === 'tally' || g.phase === 'ask'); t++) { if (g.phase === 'tally') g.next(); else g.answer(rnd() < 0.5); }      // (taking the host's offer sits a round out, which is another tally)
     if (g.phase === 'cleared' || g.phase === 'won') return 'clear';
     if (g.phase === 'over') return 'over';
     if (g.phase !== 'sweep' && g.phase !== 'resolve') return 'phase:' + g.phase;

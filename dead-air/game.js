@@ -14,7 +14,8 @@
   // roughly 1,300-1,700 early on); from act two the targets assume the player has built something ridiculous.
   // What the slower special nights pay, so a night on one is worth about what a night on the classic stage is.
   // claw: cash by how deep in its pile it was · pair, pairHype: a matched pair on THE MATCH GAME · plinko: cash in a PLINKO NIGHT bin
-  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 3, pairHype: 0.25, plinko: 1.3 };
+  // stackFrom, stackHype: hype for every layer of THE STACKER from this height up
+  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 3, pairHype: 0.25, plinko: 1.3, stackFrom: 3, stackHype: 0.25 };
   const TARGETS = [2900, 3300, 3700, 4000, 4300, 6500, 10000, 14000, 20000, 28000, 42000, 62000, 90000, 130000, 200000];
 
   // Every gimmick is something you can see on the set. d(lv) = what it does at that level.
@@ -670,6 +671,7 @@
   P.stackLand = function () {
     const done = this.tower[this.tower.length - 1]; if (done) done.paid = Math.max(0, Math.round(this.pot.cash - this.stackCash0));
     this.stackL++;
+    if (this.stackL >= SHOW_PAY.stackFrom && SHOW_PAY.stackHype) { this.pot.hype += SHOW_PAY.stackHype; this.emit({ t: 'stackhype', gain: SHOW_PAY.stackHype, level: this.stackL }); }      // a tall tower winds the crowd up
     if (this.stackL >= STACK_TOP) {
       this.stackL = 0; this.tower = []; this.stackW = Math.min(3, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2);
       this.clearBonus(); this.emit({ t: 'topped' }); this.emit({ t: 'refill', bonus: true });
