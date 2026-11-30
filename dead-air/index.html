@@ -317,11 +317,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
 .msw i{flex:none;position:relative;width:44px;height:24px;border-radius:12px;background:#0d0a1c;border:2px solid #4a3a90;transition:background .15s;}
 .msw i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#5a4a90;transition:left .15s,background .15s;}
 .msw.on i{background:#c8f542;border-color:#150f24;}
-.mjuke{display:flex;flex-wrap:wrap;gap:5px;width:100%;margin-top:10px;}
-.mjuke b{flex:1 0 100%;font-family:var(--fmono);font-weight:400;font-size:9px;letter-spacing:.16em;color:#8a8aa0;}
-.mjuke button{font-family:var(--fmono);font-size:10px;letter-spacing:.06em;color:#b9b0e6;background:#1a1238;border:2px solid #4a3a90;border-radius:4px;padding:6px 7px;cursor:pointer;}
-.mjuke button.on{background:#c8f542;border-color:#150f24;color:#150f24;}
-.mjuke button.alt{border-color:#f542a8;color:#fff;}
 .msw.on i::after{left:22px;background:#150f24;}
 .mquit{width:100%;margin-top:14px;border:2px solid #ff5a7a;border-radius:6px;background:rgba(20,8,16,.7);color:#ff8aa0;font-family:var(--fdisp);font-size:17px;letter-spacing:.14em;padding:9px 6px 7px;cursor:pointer;}
 .mreset{width:100%;margin-top:14px;border:2px dashed #6a3040;border-radius:6px;background:transparent;color:#b06a78;font-family:var(--fmono);font-size:11px;letter-spacing:.16em;padding:9px 6px;cursor:pointer;}
@@ -482,7 +477,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
         <button class="msw" id="musicBtn" role="switch"><span>MUSIC</span><i></i></button>
         <button class="msw" id="shareBtn" role="switch"><span>PLAY DATA<small>ANONYMOUS · HELPS BALANCE THE GAME</small></span><i></i></button>
       </div>
-      <div class="mjuke" id="juke" aria-label="Jukebox"></div>
       <button class="mquit" id="quit" hidden>QUIT</button>
       <button class="mreset" id="resetBtn" hidden>RESET PROGRESS</button>
       <div class="mfoot"><a class="sitelink" href="../">← PTXERO</a><button id="trackCopy" hidden>COPY RUN LOG</button></div>
@@ -497,7 +491,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1796009059"></script>
+<script src="game.js?v=1796009132"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -653,8 +647,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   const GEARS = { lobby: ['a', 'b'], wheel: ['a', 'b'], act1: ['a', 'b', 'c'], act2: ['a', 'b', 'c'], act3: ['a', 'b', 'c'], bonus: ['a'],
     waterfall: ['a', 'b'], auction: ['a', 'b'], ring: ['a', 'b'], match: ['a', 'b'], claw: ['a', 'b'], reels: ['a', 'b'], stack: ['a', 'b'], plinko: ['a', 'b'], sting: ['onair', 'won'] };
   const onStageGear = g => g !== 'lobby' && g !== 'wheel';
-  const TOUR = ['lobby', 'wheel', 'act1', 'act2', 'act3', 'bonus', 'waterfall', 'auction', 'ring', 'match', 'claw', 'reels', 'stack', 'plinko'];
-  const GEAR_NAME = { lobby: 'LOBBY', wheel: 'WHEEL', act1: 'ACT I', act2: 'ACT II', act3: 'ACT III', bonus: 'BONUS', waterfall: 'WATERFALL', auction: 'AUCTION', ring: 'RING', match: 'MATCH', claw: 'CLAW', reels: 'REELS', stack: 'STACKER', plinko: 'PLINKO' };
   const M = { raw: {}, buf: {}, state: {}, failed: {}, cur: null, prev: null, dead: 0, xUntil: 0, want: null, since: 0, last: {}, log: [] };
   const mlog = (what, g, at) => { M.log.push({ what, g, at: +at.toFixed(3) }); if (M.log.length > 60) M.log.shift(); };
   function loadGear(g) {
@@ -683,8 +675,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     return { g, sec, src, gn, t0: at - off, end: at - off + b.bars * MIX.bar };
   }
   function pickSec(g) { const s = GEARS[g]; let k = s[0];
-    if (M.force) { k = s[(s.indexOf(M.last[g]) + 1) % s.length]; M.last[g] = k; return k; }      // the jukebox plays a gear's sections in order
-    if (M.last[g] && s.length > 1) do k = s[(Math.random() * s.length) | 0]; while (k === M.last[g]); M.last[g] = k; return k; }
+ if (M.last[g] && s.length > 1) do k = s[(Math.random() * s.length) | 0]; while (k === M.last[g]); M.last[g] = k; return k; }
   // Equal-power fade, in or out, so the level doesn't dip in the middle of a cross-fade.
   function crossFade(v, at, d, inn) {
     const c = new Float32Array(16); for (let i = 0; i < 16; i++) c[i] = inn ? Math.sin(i / 15 * Math.PI / 2) : Math.cos(i / 15 * Math.PI / 2);
@@ -694,7 +685,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   function fadeVoice(v, at, d) { try { v.gn.gain.setValueAtTime(1, at); v.gn.gain.linearRampToValueAtTime(0, at + d); v.src.stop(at + d + 0.05); } catch (e) {} mlog('fade', v.g + '.' + v.sec, at); }
   // Which gear the show wants right now, read straight from what is on screen.
   function wantGear() {
-    if (M.force) return M.force.g;
     if (!G || !live) return 'lobby';
     const up = id => !$(id).hidden;
     if (up('ovEnd')) return 'lobby';
@@ -708,17 +698,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   function musicTick() {
     if (!ac || !desk || !desk.music || ac.state !== 'running') return;
     const now = ac.currentTime;
-    if (M.force && M.force.tour && M.cur && M.cur.g === M.force.g && M.cur.t0 <= now) {      // the tour: when a gear's last section is nearly over, line up the next gear
-      const secs = GEARS[M.cur.g], left = M.cur.end - now;
-      if (M.cur.sec === secs[secs.length - 1]) { const nx = TOUR[(TOUR.indexOf(M.cur.g) + 1) % TOUR.length]; loadGear(nx); if (left <= MIX.look && gearReady(nx)) { M.prev = M.cur; M.force.g = nx; M.last[nx] = null; M.jukeText = ''; M.cur = voice(nx, pickSec(nx), M.cur.end, 0); M.want = nx; } }      // handed over exactly where the section stops
-    }
     const raw = musicOn() ? wantGear() : null;
     if (raw !== M.want) { M.want = raw; M.since = now; }
     const stable = now - M.since >= MIX.hold, want = M.want, cur = M.cur;
     if (want) loadGear(want);
     if (cur && stable && want && want !== cur.g && gearReady(want) && now >= M.xUntil) {
       // A change of scene: cross-fade straight away. The new gear comes in at the same beat of the same bar, so the two line up while they overlap.
-      const at = now + 0.03, keep = !M.force && /^act/.test(want) && /^act/.test(cur.g) ? cur.sec : null, sec = keep || pickSec(want), len = M.buf[want][sec].bars * MIX.bar;
+      const at = now + 0.03, keep = /^act/.test(want) && /^act/.test(cur.g) ? cur.sec : null, sec = keep || pickSec(want), len = M.buf[want][sec].bars * MIX.bar;
       const pos = (((at - cur.t0) % len) + len) % len;
       if (cur.t0 > at) { try { cur.src.stop(0); } catch (e) {} if (M.prev) crossFade(M.prev, at, MIX.swap, false); }      // the next section was lined up but hasn't started: drop it, fade the one that is sounding
       else crossFade(cur, at, MIX.swap, false);
@@ -1650,7 +1636,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   // A challenge code is hashed into a seed. Coded seasons use a standard kit so two people get the same show.
   function codeSeed(code) { let h = 2166136261; for (const ch of code) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h || 1; }
   function newRun(code) {
-    M.force = null;
     live = true; resetFx();
     code = typeof code === 'string' && code ? code : null;
     G = code
@@ -1671,7 +1656,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
     syncPads();
   }
   function toTitle() {
-    M.force = null;
     ['ovEnd', 'ovLoad', 'ovKit', 'ovPick', 'ovCard', 'ovDress', 'ovCode'].forEach(id => { $(id).hidden = true; });
     $('quit').hidden = true; $('kitBtn').hidden = true; pausedUI = false;
     if (trk && !trk.end) { trk.end = { quit: 1, ep: G ? G.ep : 0, t: G ? Math.round(G.elapsed) : 0 }; trackSave(); teleEpisode(trkEp); tele('end', Object.assign({ who: G ? G.who : '', wall: Math.round((Date.now() - trk.id) / 1000) }, trk.end), G ? G.ep : 0); }
@@ -2149,26 +2133,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       localStorage.removeItem(RUN_KEY); localStorage.removeItem(TRACK_KEY);
     } catch (e) {}
     setTimeout(() => location.reload(), 250);
-  };
-  // The jukebox: hear any gear on demand, or tour them all. AUTO hands the music back to the show.
-  function paintJuke() {
-    const f = M.force, now = M.cur ? GEAR_NAME[M.cur.g] + ' · ' + M.cur.sec.toUpperCase() : 'SILENT';
-    const text = (f ? (f.tour ? 'tour' : f.g) : 'auto') + now + musicOn();
-    if (text === M.jukeText) return; M.jukeText = text;
-    $('juke').innerHTML = '<b>JUKEBOX · NOW PLAYING: ' + now + '</b>' +
-      '<button data-j="auto" class="' + (f ? '' : 'on') + '">AUTO</button><button data-j="tour" class="' + (f && f.tour ? 'on' : '') + '">PLAY ALL</button>' +
-      TOUR.map(g => '<button data-j="' + g + '" class="' + (f && !f.tour && f.g === g ? 'on' : '') + '">' + GEAR_NAME[g] + '</button>').join('') +
-      '<button data-j="dead" class="alt">DEAD AIR</button><button data-j="won" class="alt">SEASON WON</button>';
-  }
-  $('juke').onclick = e => {
-    const j = e.target && e.target.getAttribute && e.target.getAttribute('data-j'); if (!j) return;
-    wake();
-    if (j === 'auto') M.force = null;
-    else if (j === 'tour') { M.force = { g: TOUR[0], tour: true }; TOUR.forEach(g => { M.last[g] = null; }); }
-    else if (j === 'dead') deadAir();
-    else if (j === 'won') { loadGear('sting'); wonSting(); }
-    else { M.force = { g: j }; M.last[j] = null; }
-    M.since = -9; M.jukeText = ''; paintJuke();
   };
   $('musicBtn').onclick = () => { stats.music = stats.music === false; save(); paintTrack(); wake(); };
   $('mute').onclick = () => { stats.sound = !stats.sound; save(); paintTrack(); wake(); if (stats.sound) { const was = live; live = true; sfx.chime(3); live = was; } };
@@ -3611,7 +3575,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   let prev = performance.now(), acc = 0, demoT = 1;
   function frame(now) {
     requestAnimationFrame(frame);
-    musicTick(); if (!$('ovPause').hidden) paintJuke();
+    musicTick();
     const rawDt = (now - prev) / 1000, dt = Math.min(0.05, rawDt); prev = now;
     if (!G) return;
     time += dt;
@@ -3739,7 +3703,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1796009059';
+  const BUILD = '1796009132';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;
