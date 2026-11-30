@@ -1090,7 +1090,7 @@
     }
     if (!this.isUp(i)) {
       this.streak = 0;
-      if (p.kind !== 'dead' && (this.lv('ghost') || this.wf() || this.show('claw') || this.show('plinko') || this.show('reels'))) {
+      if (p.kind !== 'dead' && (this.lv('ghost') || this.wf() || this.show('claw') || this.show('plinko') || this.show('reels') || this.show('ring'))) {      // (on the RING STAGE the light comes straight back over what you just took, so an empty podium is only a miss)
         // GHOST LIGHT: a burnt-out podium is just an empty podium.
         this.emit({ t: 'whiff', i });
         this.later(0.35, () => { this.inBuzz = false; this.phase = 'sweep'; });
