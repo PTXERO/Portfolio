@@ -498,7 +498,7 @@
   P.is = function (id) { return !!this.format && this.format.id === id; };
   P.show = function (id) { return !!this.format && this.format.id === id && !this.bonus && !this.plain; };      // a special show is off for its bonus round, whose plain row stays up until the next round
   P.deadCount = function () {
-    return Math.max(0, Math.max(1, Math.min(8, 1 + Math.ceil(this.ep / 3) + (this.is('goldnight') ? 1 : 0) + (this.is('censors') ? 2 : 0) + (this.dealIs('tvs') ? 2 : 0) + (this.heat >= 3 ? 1 : 0) + (this.heat >= 10 ? 1 : 0)) - (this.ch('foil') ? 1 : 0) - (this.tr('magician') ? 1 : 0) - (this.show('plinko') ? SHOW_PAY.plinkoTVs : 0));      // (never below none)
+    return Math.max(0, Math.max(1, Math.min(8, 1 + Math.ceil(this.ep / 3) + (this.is('goldnight') ? 1 : 0) + (this.is('censors') ? 2 : 0) + (this.dealIs('tvs') ? 2 : 0) + (this.heat >= 3 ? 1 : 0) + (this.heat >= 10 ? 1 : 0)) - (this.ch('foil') ? 1 : 0) - (this.tr('magician') ? 1 : 0) - (this.show('plinko') ? SHOW_PAY.plinkoTVs : 0)));      // (never below none)
   };
 
   // ── Episode / round ─────────────────────────────────────────────
