@@ -546,7 +546,7 @@
     this.specialsLeft = (this.ep >= 4 ? 1 : 0) + (this.ep >= 2 && this.rand() < 0.6 ? 1 : 0) + (this.ep >= 8 && this.rand() < 0.5 ? 1 : 0);
     this.piles = []; this.reelT = 1; this.line = [];
     this.stackL = 0; this.stackW = Math.min(3, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2); this.tower = []; this.stackSpare = 8; this.stackCash0 = 0;
-    this.plinkoAt = null; this.ball = null; this.openAt = -1; this.reelOn = 0; this.reelStop = [false, false, false]; this.reelM = 1;
+    this.plinkoAt = null; this.plinkoMore = null; this.ball = null; this.openAt = -1; this.reelOn = 0; this.reelStop = [false, false, false]; this.reelM = 1;
     this.reelU = this.is('reels') ? [0, 1, 2].map(() => this.rand() * this.n / 3) : [0, 0, 0];
     if (this.is('stack')) { this.strip.forEach(q => { q.state = 'gone'; }); this.stackLayer(); }
     else     if (this.is('claw')) this.clawDeal();
@@ -713,15 +713,16 @@
 
   // PLINKO NIGHT: a buzz lets the ball go from under the light. It bounces left or right off six rows of pegs
   // into a bin, and what is in the bin is what you get. While it falls, a buzz turns its next bounce the other way.
-  P.plinkoPath = function () {
-    const b = this.ball, out = [b.c]; let x = b.c;
+  // TWIN SPOTS on Plinko Night are more droppers: every extra light lets go of a ball of its own (ball.more).
+  P.plinkoPath = function (b) {
+    b = b || this.ball; const out = [b.c]; let x = b.c;
     for (let r = 0; r < PEGS; r++) { let nx = x + b.dirs[r] * 0.5; if (nx < 0 || nx > this.n - 1) nx = x - b.dirs[r] * 0.5; x = nx; out.push(x); }
     return out;
   };
   P.nudge = function () {
     const b = this.ball;
     if (!b || b.nudges <= 0 || b.row >= PEGS) return false;
-    b.dirs[b.row] *= -1; b.nudges--;
+    b.dirs[b.row] *= -1; b.nudges--; (b.more || []).forEach(m => { m.dirs[b.row] *= -1; });      // a nudge turns every ball
     this.emit({ t: 'nudge', left: b.nudges });
     return true;
   };
@@ -1004,22 +1005,25 @@
     if (this.is('ring')) this.dir = -(this.dir || 1);                           // every buzz turns the light round
     if (this.show('plinko') && this.plinkoAt == null) {
       const pos0 = Math.min(this.n - 0.001, this.beams()[0]), c = Math.floor(pos0), frac0 = pos0 - c, sure = Math.abs(frac0 - 0.5) < this.perfectZone();
-      const dirs = []; for (let r = 0; r < PEGS; r++) dirs.push(this.rand() < 0.5 ? -1 : 1);
-      this.ball = { c, dirs, row: 0, t0: this.t, per: 0.26, nudges: 2 + (sure ? 1 : 0), frac: frac0 };      // a PERFECT drop earns a third nudge
+      const bounce = () => { const d = []; for (let r = 0; r < PEGS; r++) d.push(this.rand() < 0.5 ? -1 : 1); return d; };
+      const dirs = bounce();
+      const more = this.beams().slice(1).map(u => { const q = Math.min(this.n - 0.001, u), mc = Math.floor(q); return { c: mc, dirs: bounce(), frac: q - mc }; });
+      this.ball = { c, dirs, row: 0, t0: this.t, per: 0.26, nudges: 2 + (sure ? 1 : 0), frac: frac0, more };      // a PERFECT drop earns a third nudge
       this.phase = 'resolve';
-      this.emit({ t: 'drop', c, sure });
+      this.emit({ t: 'drop', c, sure, n: 1 + more.length });
       for (let k = 1; k <= PEGS; k++) this.later(k * 0.26, () => { if (this.ball) { this.ball.row = k; this.emit({ t: 'peg', k }); } });
       this.later((PEGS + 1) * 0.26, () => {
         const b = this.ball; if (!b) return;
-        const at = this.plinkoPath()[PEGS]; this.ball = null;
+        const at = this.plinkoPath()[PEGS], more = (b.more || []).map(m => this.plinkoPath(m)[PEGS] + m.frac); this.ball = null;
         if (this.phase !== 'resolve') return;
-        this.plinkoAt = at + b.frac; this.phase = 'sweep'; this.buzz(); this.plinkoAt = null;
+        this.plinkoAt = at + b.frac; this.plinkoMore = more; this.phase = 'sweep'; this.buzz(); this.plinkoAt = null; this.plinkoMore = null;
       });
       return true;
     }
     this.phase = 'resolve';
     this.buzzes++;
-    const beams = this.beams(), pos = this.plinkoAt != null ? this.plinkoAt : Math.min(this.n - 0.001, beams[0]);
+    const beams = this.plinkoAt != null ? [this.plinkoAt].concat(this.plinkoMore || []) : this.beams();      // on Plinko Night the lights are where the balls came down
+    const pos = this.plinkoAt != null ? this.plinkoAt : Math.min(this.n - 0.001, beams[0]);
     let i = Math.floor(pos); const frac = pos - i;
     let over = null;                                // THE STACKER: the cells of the tower the block came down on
     if (this.show('stack')) {
