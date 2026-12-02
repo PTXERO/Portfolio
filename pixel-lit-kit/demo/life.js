@@ -13,10 +13,17 @@ const query = new URLSearchParams(location.search), manual = query.get('manual')
 const TAU = Math.PI * 2;
 
 // A texel is a whole number of device pixels, so the upscale stays crisp.
-const room = canvas.parentElement.clientWidth || 360, dpr = Math.max(1, Math.round(devicePixelRatio || 1));
-const css = Math.max(1, Math.round((room < 560 ? 1.34 : 2) * dpr)) / dpr;
-const width = Math.floor(room / css / 2) * 2, height = Math.round(Math.min(width * (room < 560 ? 0.92 : 0.6), 320) / 2) * 2;
-canvas.style.width = `${width * css}px`; canvas.style.height = `${height * css}px`;
+// The view fills its column: aim for about 400 texels across on a desktop, fewer on a phone.
+const dpr = devicePixelRatio || 1, column = () => canvas.parentElement.clientWidth || 360;
+const tall = (room) => Math.max(160, room < 560 ? innerHeight * 0.55 : innerHeight - (canvas.getBoundingClientRect().top + scrollY) - 44);
+const room = column(), k0 = Math.max(1, Math.round(room * dpr / (room < 560 ? 270 : 400)));
+const width = Math.floor(room * dpr / k0 / 2) * 2, height = Math.max(120, Math.floor(Math.min(width * (room < 560 ? 0.92 : 0.62), tall(room) * dpr / k0) / 2) * 2);
+let css = k0 / dpr;
+const size = () => {
+  const r = column(), ratio = devicePixelRatio || 1, k = Math.max(1, Math.floor(Math.min(r / width, tall(r) / height) * ratio + 0.02));
+  css = Math.min(k / ratio, r / width); canvas.style.width = `${width * css}px`; canvas.style.height = `${height * css}px`;
+};
+size(); addEventListener('resize', size);
 const stage = createStage({ canvas, width, height, texel: 1 / 24 });
 stage.focus.set(0, 0.8, 0);
 const cycle = createDayCycle(stage);

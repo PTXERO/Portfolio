@@ -50,6 +50,8 @@
 .life .check{display:flex;gap:6px;align-items:center;font-size:13px;min-height:32px}
 .life .check input{accent-color:var(--accent,#ff9a3d);width:18px;height:18px}
 @media (min-width:900px){
-  .life{grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:28px}
-  .life .view{top:16px}
+  .life{grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28px}
+  .life .view{top:8px}
+  .life #panel{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow-y:auto;overscroll-behavior:contain;padding-right:8px;scrollbar-width:thin;scrollbar-color:var(--line,#263039) transparent}
+  .life .chronicle{max-height:none;overflow:visible}
 }
