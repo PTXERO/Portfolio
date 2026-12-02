@@ -13,15 +13,26 @@ const query = new URLSearchParams(location.search), manual = query.get('manual')
 const TAU = Math.PI * 2;
 
 // A texel is a whole number of device pixels, so the upscale stays crisp.
-// The view fills its column: aim for about 400 texels across on a desktop, fewer on a phone.
-const dpr = devicePixelRatio || 1, column = () => canvas.parentElement.clientWidth || 360;
-const tall = (room) => Math.max(160, room < 560 ? innerHeight * 0.55 : innerHeight - (canvas.getBoundingClientRect().top + scrollY) - 44);
-const room = column(), k0 = Math.max(1, Math.round(room * dpr / (room < 560 ? 270 : 400)));
-const width = Math.floor(room * dpr / k0 / 2) * 2, height = Math.max(120, Math.floor(Math.min(width * (room < 560 ? 0.92 : 0.62), tall(room) * dpr / k0) / 2) * 2);
+// On a desktop the scene covers the whole window (the buffer is sized for the screen, so
+// maximising or going fullscreen needs no rebuild); on a phone it sits above the panel.
+const dpr = devicePixelRatio || 1, desktop = matchMedia('(min-width:900px)'), wide = desktop.matches;
+desktop.addEventListener('change', () => location.reload());
+const column = () => canvas.parentElement.clientWidth || 360;
+const tall = () => Math.max(160, innerHeight * 0.55);
+const spanW = wide ? Math.max(innerWidth, screen.width || 0) : column(), spanH = Math.max(innerHeight, screen.height || 0);
+const k0 = Math.max(1, Math.round(spanW * dpr / (wide ? 480 : 270)));
+const width = wide ? Math.ceil(spanW * dpr / k0 / 2) * 2 : Math.floor(spanW * dpr / k0 / 2) * 2;
+const height = wide ? Math.ceil(spanH * dpr / k0 / 2) * 2 : Math.max(120, Math.floor(Math.min(width * 0.92, tall() * dpr / k0) / 2) * 2);
 let css = k0 / dpr;
 const size = () => {
-  const r = column(), ratio = devicePixelRatio || 1, k = Math.max(1, Math.floor(Math.min(r / width, tall(r) / height) * ratio + 0.02));
-  css = Math.min(k / ratio, r / width); canvas.style.width = `${width * css}px`; canvas.style.height = `${height * css}px`;
+  const ratio = devicePixelRatio || 1, snap = (v) => Math.round(v * ratio) / ratio;
+  if (wide) {
+    css = Math.max(1, Math.ceil(Math.max(innerWidth / width, innerHeight / height) * ratio - 0.02)) / ratio;
+    canvas.style.left = `${snap((innerWidth - width * css) / 2)}px`; canvas.style.top = `${snap((innerHeight - height * css) / 2)}px`;
+  } else {
+    const r = column(); css = Math.min(Math.max(1, Math.floor(Math.min(r / width, tall() / height) * ratio + 0.02)) / ratio, r / width);
+  }
+  canvas.style.width = `${width * css}px`; canvas.style.height = `${height * css}px`;
 };
 size(); addEventListener('resize', size);
 const stage = createStage({ canvas, width, height, texel: 1 / 24 });
@@ -263,16 +274,25 @@ function paint(force = false) {
 }
 card.addEventListener('click', (e) => { const id = e.target.dataset?.id; if (id !== undefined) select(sim.people[+id]); });
 
+// Desktop: hide the panel or go fullscreen.
+{
+  const hide = h('button', { type: 'button', textContent: 'Hide panel' }), full = h('button', { type: 'button', textContent: 'Fullscreen' });
+  hide.onclick = () => { hide.textContent = document.body.classList.toggle('life-bare') ? 'Show panel' : 'Hide panel'; };
+  full.onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => { status.textContent = 'Fullscreen is not allowed here. Try F11.'; }); };
+  document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+  canvas.parentElement.append(h('div', { className: 'tools' }, hide, full));
+}
+
 // Drag to look around; tap someone to follow them.
 canvas.addEventListener('pointerdown', (e) => { state.pan = { x: e.clientX, y: e.clientY, fx: stage.focus.x, fz: stage.focus.z, moved: false }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
   const pan = state.pan; if (!pan) return;
-  const dx = (e.clientX - pan.x) / css * stage.texel, dy = (e.clientY - pan.y) / css * stage.texel / stage.back.y;
-  if (Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 6) { pan.moved = true; state.follow = false; panel.querySelector('.check input').checked = false; }
-  if (pan.moved) { stage.focus.x = pan.fx - stage.right.x * dx + ground2.x * dy; stage.focus.z = pan.fz - stage.right.z * dx + ground2.z * dy; }
+  if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4) { pan.moved = true; state.follow = false; panel.querySelector('.check input').checked = false; canvas.style.cursor = 'grabbing'; }
+  // The ground you grabbed stays under the pointer.
+  if (pan.moved) { const from = stage.groundAt(pan.x, pan.y), to = stage.groundAt(e.clientX, e.clientY); stage.focus.x = pan.fx + from.x - to.x; stage.focus.z = pan.fz + from.z - to.z; }
 });
 canvas.addEventListener('pointerup', (e) => {
-  const pan = state.pan; state.pan = null; if (!pan || pan.moved) return;
+  const pan = state.pan; state.pan = null; canvas.style.cursor = ''; if (!pan || pan.moved) return;
   const at = stage.groundAt(e.clientX, e.clientY), hit = sim.boxes.ray(at.clone().addScaledVector(stage.back, 30), stage.back.clone().negate(), { kinds: ['body'] });
   const person = hit?.box.data?.needs ? hit.box.data : sim.people.map((p) => [p, Math.hypot(p.x - at.x, p.z - at.z - 0)]).filter(([, d]) => d < 1.1).sort((a, b) => a[1] - b[1])[0]?.[0];
   if (person) select(person);

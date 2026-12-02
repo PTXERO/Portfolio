@@ -49,9 +49,17 @@
 .life .actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
 .life .check{display:flex;gap:6px;align-items:center;font-size:13px;min-height:32px}
 .life .check input{accent-color:var(--accent,#ff9a3d);width:18px;height:18px}
+.life .tools{display:none}
 @media (min-width:900px){
-  .life{grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:28px}
-  .life .view{top:8px}
-  .life #panel{position:sticky;top:8px;max-height:calc(100vh - 110px);overflow-y:auto;overscroll-behavior:contain;padding-right:8px;scrollbar-width:thin;scrollbar-color:var(--line,#263039) transparent}
+  .life{display:block}
+  .life .view{position:fixed;inset:0;z-index:0;padding:0;overflow:hidden;display:block}
+  .life canvas{position:absolute;border-radius:0}
+  .life .hint{position:fixed;left:16px;bottom:56px;z-index:3;color:#d5dde0;text-shadow:0 1px 2px #000,0 0 6px #000}
+  .life .tools{display:flex;gap:6px;position:fixed;left:16px;bottom:12px;z-index:3}
+  .life .tools button{background:rgba(11,14,18,.8)}
+  .life #panel{position:fixed;top:8px;right:8px;bottom:8px;width:376px;box-sizing:border-box;z-index:3;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;background:rgba(11,14,18,.84);backdrop-filter:blur(6px);border:1px solid var(--line,#263039);border-radius:10px;scrollbar-width:thin;scrollbar-color:var(--line,#263039) transparent}
+  .life-bare #panel{display:none}
   .life .chronicle{max-height:none;overflow:visible}
+  .kitnav,h1,p.lede{position:relative;z-index:3;text-shadow:0 1px 2px #000,0 0 8px #000;max-width:calc(100vw - 440px)}
+  p.lede{color:#c3cdd1 !important}
 }
