@@ -21,13 +21,17 @@ const column = () => canvas.parentElement.clientWidth || 360;
 const tall = () => Math.max(160, innerHeight * 0.55);
 const spanW = wide ? Math.max(innerWidth, screen.width || 0) : column(), spanH = Math.max(innerHeight, screen.height || 0);
 const k0 = Math.max(1, Math.round(spanW * dpr / (wide ? 480 : 270)));
-const width = wide ? Math.ceil(spanW * dpr / k0 / 2) * 2 : Math.floor(spanW * dpr / k0 / 2) * 2;
-const height = wide ? Math.ceil(spanH * dpr / k0 / 2) * 2 : Math.max(120, Math.floor(Math.min(width * 0.92, tall() * dpr / k0) / 2) * 2);
+// Zooming changes how many device pixels a texel covers, so the art stays pixel-perfect.
+// The buffer is sized for the widest zoom.
+const kMin = wide ? Math.max(1, Math.min(k0 - 1, Math.ceil(k0 / 2))) : k0, kMax = k0 + 5;
+let zoom = k0;
+const width = wide ? Math.ceil(spanW * dpr / kMin / 2) * 2 : Math.floor(spanW * dpr / k0 / 2) * 2;
+const height = wide ? Math.ceil(spanH * dpr / kMin / 2) * 2 : Math.max(120, Math.floor(Math.min(width * 0.92, tall() * dpr / k0) / 2) * 2);
 let css = k0 / dpr;
 const size = () => {
   const ratio = devicePixelRatio || 1, snap = (v) => Math.round(v * ratio) / ratio;
   if (wide) {
-    css = Math.max(1, Math.ceil(Math.max(innerWidth / width, innerHeight / height) * ratio - 0.02)) / ratio;
+    zoom = Math.max(zoom, Math.ceil(Math.max(innerWidth / width, innerHeight / height) * ratio - 0.02), 1); css = zoom / ratio;
     canvas.style.left = `${snap((innerWidth - width * css) / 2)}px`; canvas.style.top = `${snap((innerHeight - height * css) / 2)}px`;
   } else {
     const r = column(); css = Math.min(Math.max(1, Math.floor(Math.min(r / width, tall() / height) * ratio + 0.02)) / ratio, r / width);
@@ -170,7 +174,8 @@ function frame(time) {
   const who = state.selected;
   if (who && state.follow && !state.pan) { target.set(who.x, 0.8, who.z); stage.focus.lerp(target, 1 - Math.exp(-dt * 3)); }
   const far = Math.hypot(stage.focus.x, stage.focus.z); if (far > 17) { stage.focus.x *= 17 / far; stage.focus.z *= 17 / far; }
-  const seen = (s, margin = 4) => { const dx = s.position.x - stage.focus.x, dz = s.position.z - stage.focus.z, a = dx * stage.right.x + dz * stage.right.z, b = dx * ground2.x + dz * ground2.z; return Math.abs(a) < width * stage.texel / 2 + margin && Math.abs(b) < height * stage.texel / 2 / stage.back.y + margin + 3; };
+  const shownW = wide ? Math.min(width, innerWidth / css) : width, shownH = wide ? Math.min(height, innerHeight / css) : height;
+  const seen = (s, margin = 4) => { const dx = s.position.x - stage.focus.x, dz = s.position.z - stage.focus.z, a = dx * stage.right.x + dz * stage.right.z, b = dx * ground2.x + dz * ground2.z; return Math.abs(a) < shownW * stage.texel / 2 + margin && Math.abs(b) < shownH * stage.texel / 2 / stage.back.y + margin + 3; };
   for (const s of sprites) s.object.visible = seen(s);
 
   bubbleCount = 0;
@@ -274,13 +279,32 @@ function paint(force = false) {
 }
 card.addEventListener('click', (e) => { const id = e.target.dataset?.id; if (id !== undefined) select(sim.people[+id]); });
 
+// Wheel, +/- keys or the buttons zoom, keeping the ground under the pointer where it is.
+function zoomBy(step, x = innerWidth / 2, y = innerHeight / 2) {
+  if (!wide) return;
+  const was = zoom, from = stage.groundAt(x, y);
+  zoom = Math.max(kMin, Math.min(kMax, zoom + step)); size();
+  if (zoom === was) return;
+  if (state.follow && state.selected) return;                     // following someone: zoom on them
+  const to = stage.groundAt(x, y); stage.focus.x += from.x - to.x; stage.focus.z += from.z - to.z;
+}
+let wheel = 0;
+canvas.addEventListener('wheel', (e) => {
+  if (!wide) return; e.preventDefault();
+  wheel += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  while (Math.abs(wheel) >= 60) { const dir = Math.sign(wheel); wheel -= dir * 60; zoomBy(-dir, e.clientX, e.clientY); }
+}, { passive: false });
+addEventListener('keydown', (e) => { if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey) return; if (e.key === '+' || e.key === '=') zoomBy(1); else if (e.key === '-') zoomBy(-1); });
+
 // Desktop: hide the panel or go fullscreen.
 {
   const hide = h('button', { type: 'button', textContent: 'Hide panel' }), full = h('button', { type: 'button', textContent: 'Fullscreen' });
   hide.onclick = () => { hide.textContent = document.body.classList.toggle('life-bare') ? 'Show panel' : 'Hide panel'; };
   full.onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => { status.textContent = 'Fullscreen is not allowed here. Try F11.'; }); };
   document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
-  canvas.parentElement.append(h('div', { className: 'tools' }, hide, full));
+  const out = h('button', { type: 'button', textContent: '−', ariaLabel: 'Zoom out' }), into = h('button', { type: 'button', textContent: '+', ariaLabel: 'Zoom in' });
+  out.onclick = () => zoomBy(-1); into.onclick = () => zoomBy(1);
+  canvas.parentElement.append(h('div', { className: 'tools' }, out, into, hide, full));
 }
 
 // Drag to look around; tap someone to follow them.
