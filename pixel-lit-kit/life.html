@@ -10,7 +10,7 @@
   body{margin:0 auto;max-width:1180px;padding:16px}
   h1{font-size:16px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 4px} h1 span{color:#ff9a3d} p.lede{margin:0 0 12px;color:#7d8b92;max-width:62ch}
 </style>
-<script src="./demo/diagnose.js"></script>
+<script src="./demo/diagnose.js?b=4"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
@@ -21,6 +21,9 @@
   <div class="view"><canvas id="stage" data-fluid="1"></canvas><p class="hint" id="status">Loading…</p></div>
   <div id="panel"></div>
 </div>
-<script type="module" src="./demo/life.js"></script>
+<script type="module">
+  try { await import('./demo/life.js?b=4'); document.getElementById('status').textContent = 'Drag to look around. Tap a person to follow them.'; }
+  catch (error) { window.kitFail(error); }
+</script>
 </body>
 </html>
