@@ -81,10 +81,12 @@ export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caste
       if (!caster) return;
       caster.visible = mesh.visible;
       caster.position.copy(u.uOrigin.value);
-      caster.rotation.y = this.heading;
+      caster.rotation.y = (sheet.spin ?? 0) + this.heading;
       if (casterPose) casterPose(caster, u.uTile.value.x / sheet.frames);
     },
   };
+  // Remove the sprite and its caster from the stage. The sheet is yours to dispose.
+  sprite.dispose = () => { stage.untrack(sprite); mesh.removeFromParent(); mesh.material.dispose(); caster?.removeFromParent(); };
   stage.track(sprite);
   return sprite;
 }

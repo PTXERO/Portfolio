@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Lit Kit: character workshop</title>
+<link rel="stylesheet" href="./demo/characters.css">
+<style>
+  html{background:#0b0c10;color:#e8e9ef;font:15px/1.5 system-ui,sans-serif}
+  body{margin:0 auto;max-width:1180px;padding:16px}
+  h1{font-size:20px;margin:0 0 4px} p.lede{margin:0 0 12px;color:#8a8fa3}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<h1>Character workshop</h1>
+<p class="lede">Every part is its own slot. Swap it, recolour it, or take it off.</p>
+<div class="workshop">
+  <div class="view"><canvas id="stage" data-fluid="1"></canvas><p class="hint">Drag to turn</p></div>
+  <div id="controls"></div>
+</div>
+<script type="module" src="./demo/characters.js"></script>
+</body>
+</html>

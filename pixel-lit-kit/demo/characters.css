@@ -1,0 +1,35 @@
+/* Character workshop layout. Colours come from custom properties so a host
+   page can theme it; the fallbacks are the kit's dark look. */
+.workshop{display:grid;gap:16px;align-items:start}
+.workshop .view{position:sticky;top:0;z-index:2;background:var(--page,#0b0c10);padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.workshop canvas{image-rendering:pixelated;display:block;border-radius:6px;touch-action:pan-y;cursor:grab;background:#10151a}
+.workshop .hint{margin:0;font-size:12px;color:var(--muted,#8a8fa3)}
+.workshop .group{border-top:1px solid var(--line,#262a36);padding:12px 0 4px}
+.workshop h2{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#8a8fa3)}
+.workshop .chips,.workshop .actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+.workshop button,.workshop select{font:inherit;color:var(--ink,#e8e9ef);background:var(--field,#181b24);border:1px solid var(--line,#262a36);border-radius:6px;min-height:36px;padding:0 12px}
+.workshop button{cursor:pointer}
+.workshop button:hover{border-color:var(--accent,#c8f542)}
+.workshop button[aria-pressed=true],.workshop button.primary{background:var(--accent,#c8f542);border-color:var(--accent,#c8f542);color:var(--on-accent,#0b0c10);font-weight:600}
+.workshop :focus-visible{outline:2px solid var(--accent,#c8f542);outline-offset:2px}
+.workshop .segmented{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:10px}
+.workshop .segmented button{padding:0 4px}
+.workshop .row{display:grid;grid-template-columns:5.5rem minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:8px}
+.workshop .row .name{font-size:14px}
+.workshop .row.off .name{color:var(--muted,#8a8fa3)}
+.workshop .row select{width:100%}
+.workshop input[type=range]{width:100%;accent-color:var(--accent,#c8f542);min-width:0}
+.workshop input[type=color]{width:40px;height:36px;padding:2px;border:1px solid var(--line,#262a36);border-radius:6px;background:var(--field,#181b24)}
+.workshop input[type=color]:disabled{opacity:.3}
+.workshop .swatch-gap{width:40px}
+.workshop .remove{width:36px;padding:0;color:var(--muted,#8a8fa3)}
+.workshop .row.off .remove{visibility:hidden}
+.workshop .value{font-variant-numeric:tabular-nums;font-size:13px;min-width:3.2em;text-align:right}
+.workshop .check{display:flex;gap:6px;align-items:center;font-size:14px;min-height:36px}
+.workshop .check input{accent-color:var(--accent,#c8f542);width:18px;height:18px}
+.workshop .note{margin:0 0 10px;font-size:14px;color:var(--muted,#8a8fa3)}
+.workshop textarea{width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#e8e9ef);background:var(--field,#181b24);border:1px solid var(--line,#262a36);border-radius:6px;padding:8px;resize:vertical}
+@media (min-width:900px){
+  .workshop{grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:28px}
+  .workshop .view{top:16px}
+}

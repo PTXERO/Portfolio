@@ -182,6 +182,7 @@ export function createStage({
     renderer, scene, casters, camera, uniforms, post, focus, width, height, texel, right, up, back,
     // Sprites register here so their casters follow them.
     track(sprite) { sprites.push(sprite); },
+    untrack(sprite) { const i = sprites.indexOf(sprite); if (i >= 0) sprites.splice(i, 1); },
     // Point light i (0..5): position [x,y,z], linear colour [r,g,b], range in world units. range 0 turns it off.
     setLight(i, position, color, range) {
       uniforms.uPointPos.value[i].set(...position);

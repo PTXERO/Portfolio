@@ -84,6 +84,33 @@ stage.render(performance.now() / 1000);
 - `sprite.face(angle)` snaps the drawn image to the nearest sheet row, but the caster and `sprite.heading` keep the true angle, so attach carried lights to `sprite.heading` and they glide instead of jumping.
 - `demo/main.js` is the full worked example.
 
+## Characters
+
+`src/character.js` builds people from parts. Open `characters.html` for the
+workshop: pick a variation, then swap, recolour or take off any part.
+
+```js
+import { createCharacter, PRESETS, randomSpec, SLOTS, CLIPS } from './src/index.js';
+
+const spec = PRESETS.Knight;                    // or randomSpec(), or your own
+const model = createCharacter(spec), shadow = createCharacter(spec);
+const sheet = bakeSprite(stage, model.object, { cell: 96, directions: 16, frames: 8, pose: model.pose('walk') });
+const knight = createSprite(stage, sheet, { caster: shadow.object, casterPose: shadow.pose('walk') });
+```
+
+- A spec is plain JSON: `{ build: { height, bulk, head }, skin, slots: { hat: { v: 'pointed', c: '#252a36' }, ... } }`. Anything left out takes a default.
+- Eighteen slots (`SLOTS`): head, torso, arms, legs, eyes, hair, beard, hat, top, bottom, shoes, gloves, belt, cloak, scarf, back, right hand, left hand. Every slot, body parts included, accepts `'none'`.
+- Five clips (`CLIPS`): idle, walk, run, wave, cheer. Each loops exactly. Limbs follow the clip; everything else follows through on its own joint: capes and scarves trail harder the faster the clip, hat tips and plumes bob, lanterns swing, flames flicker, eyes blink.
+- Held lamps, torches and wands stay upright whatever the arm does, and a staff stays planted on the ground. Each is listed in `character.lights` as `{ anchor, color, range }`; read the anchor's world position on the caster copy and pass it to `stage.setLight` (see `demo/characters.js`).
+- To add a part, add a builder to `PARTS[slot]` and its name to that slot's `options`.
+
+    node test/characters.cjs
+
+runs twelve checks: every option of every slot shows and can be removed,
+removing everything leaves an empty sheet, each slot takes its own colour,
+every clip loops, every mesh of every part moves in the walk, cloth trails
+with speed, lamps hang upright, and a staff stays planted.
+
 ## Validate
 
     node test/validate.cjs

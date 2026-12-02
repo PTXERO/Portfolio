@@ -90,7 +90,7 @@ export function bakeSprite(stage, object, {
 
   return {
     albedo: target.textures[0], surface: target.textures[1], target,
-    cell, directions, frames, span, anchor,
+    cell, directions, frames, span, anchor, spin,
     // Row for a world heading (radians about Y, 0 = the model's own +Z).
     row(heading) { return ((Math.round(heading / (Math.PI * 2) * directions) % directions) + directions) % directions; },
     dispose() { target.dispose(); },
