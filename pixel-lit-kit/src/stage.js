@@ -71,6 +71,7 @@ export function createStage({
     uSunSoft: { value: 0.09 },      // sun's apparent size: bigger = softer shadows
     uPointSoft: { value: 0.03 },    // lamp size, likewise
     uShadows: { value: 1 },
+    uOwnLight: { value: -1 },
   };
 
   // --- main target and post -------------------------------------------------
@@ -110,12 +111,13 @@ export function createStage({
             float m=smoothstep(.45,.8,bank)*(1.0-smoothstep(.2,2.2,w.y))*uMist;
             c=mix(c,uMistColor,floor(m*6.0+.5)/6.0);
           }
-          // Lamps bloom into the air around them, in dithered rings.
+          // Lamps bloom into the air around them in flat rings. No dither:
+          // a stipple over a dark hat reads as grime, not glow.
           if(uHalo>0.0)for(int i=0;i<KIT_POINTS;i++){
             if(uPointRange[i]<=0.0)continue;
             vec4 q=uViewProj*vec4(uPointPos[i],1.0);
             float r=length((vUv-(q.xy/q.w*.5+.5))*uResolution)/(uPointRange[i]*5.0);
-            c+=uPointColor[i]*floor(exp(-r*r*3.0)*6.0+dither)/6.0*.07*uHalo;
+            c+=uPointColor[i]*floor(exp(-r*r*2.2)*4.0)/4.0*.06*uHalo;
           }
           c*=uExposure;
           // Vignette in four ordered-dither bands.

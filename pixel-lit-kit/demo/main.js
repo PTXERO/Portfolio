@@ -44,7 +44,7 @@ stage.scene.add(ground.object);
 // Bake each model once; every sprite below is lit live from these sheets.
 const wanderer = makeWanderer(P), fireModel = makeFire(P);
 const sheets = {
-  wanderer: bakeSprite(stage, wanderer.object, { cell: 64, directions: 8, frames: 8, pose: wanderer.pose }),
+  wanderer: bakeSprite(stage, wanderer.object, { cell: 64, directions: 16, frames: 8, pose: wanderer.pose }),
   fire: bakeSprite(stage, fireModel.object, { cell: 64, directions: 1, frames: 8, pose: fireModel.pose }),
   stones: [1, 2, 3].map((s) => bakeSprite(stage, makeStone(P, s).object, { cell: 96, directions: 4 })),
   trees: [1, 2].map((s) => bakeSprite(stage, makeTree(P, s).object, { cell: 144, directions: 4 })),
@@ -65,7 +65,7 @@ for (let i = 0; i < 7; i++) {
 const walkers = P.cloaks.map((tint, i) => {
   const model = makeWanderer(P);
   return {
-    sprite: add(sheets.wanderer, 0, 0, { tint, caster: model.object, casterPose: model.pose }),
+    sprite: add(sheets.wanderer, 0, 0, { tint, caster: model.object, casterPose: model.pose, ownLight: i + 1 }),
     radius: 2.9 + i * 0.75, speed: (i % 2 ? -1 : 1) * (0.9 - i * 0.1), phase: i * 1.7,
   };
 });

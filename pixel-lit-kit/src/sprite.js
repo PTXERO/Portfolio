@@ -41,13 +41,17 @@ const quad = new THREE.PlaneGeometry(1, 1);
 //   never drawn to the screen; it stands where the sprite stands, in the same
 //   pose, and is what the lights see when they cast shadows.
 //   casterPose: the same pose(object, t) function given to bakeSprite.
-export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caster = null, casterPose = null } = {}) {
+//   ownLight: index of a point light this sprite carries (a lantern). That
+//   light is not blocked by its holder, so the holder is lit by it cleanly,
+//   while the holder's body still throws that light's shadow on everything else.
+export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caster = null, casterPose = null, ownLight = -1 } = {}) {
   const u = {
     ...stage.uniforms,
     uAlbedo: { value: sheet.albedo }, uSurface: { value: sheet.surface },
     uOrigin: { value: new THREE.Vector3() }, uSpan: { value: sheet.span }, uAnchor: { value: sheet.anchor },
     uGrid: { value: new THREE.Vector2(sheet.frames, sheet.directions) }, uTile: { value: new THREE.Vector2() },
     uTint: { value: new THREE.Color(tint) }, uGlow: { value: glow },
+    uOwnLight: { value: ownLight },
   };
   const mesh = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG }));
   mesh.frustumCulled = false;
@@ -57,15 +61,21 @@ export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caste
     caster.traverse((m) => { if (m.isMesh && m.userData.kind === 'glow') m.visible = false; });
     stage.casters.add(caster);
   }
+  // The drawn image snaps to the sheet's nearest direction; the true heading
+  // drives the caster and anything attached to it, so lights and shadows turn
+  // smoothly instead of jumping a whole step at a time.
+  let heading = null;
   const sprite = {
     object: mesh, mesh, caster, uniforms: u, sheet,
     position: u.uOrigin.value, tint: u.uTint.value,
     // heading in radians about Y; frame as a column index (wraps).
-    face(heading) { u.uTile.value.y = sheet.row(heading); return this; },
+    face(angle) { heading = angle; u.uTile.value.y = sheet.row(angle); return this; },
     frame(index) { u.uTile.value.x = ((Math.floor(index) % sheet.frames) + sheet.frames) % sheet.frames; return this; },
-    row(index) { u.uTile.value.y = index % sheet.directions; return this; },
-    // The heading the sprite is actually drawn at (headings snap to the sheet's rows).
-    get heading() { return u.uTile.value.y / sheet.directions * Math.PI * 2; },
+    row(index) { heading = null; u.uTile.value.y = index % sheet.directions; return this; },
+    // The true heading: the last angle given to face(), or the row's angle.
+    get heading() { return heading ?? u.uTile.value.y / sheet.directions * Math.PI * 2; },
+    // The heading the image is drawn at, snapped to the sheet's rows.
+    get drawnHeading() { return u.uTile.value.y / sheet.directions * Math.PI * 2; },
     sync() {
       if (!caster) return;
       caster.visible = mesh.visible;

@@ -40,6 +40,9 @@ uniform samplerCube uPointShadow[KIT_POINTS];
 uniform sampler2D uSunShadow;uniform mat4 uSunShadowMat;
 uniform float uSunDepth,uSunSpan,uSunSoft,uPointSoft,uShadows;
 uniform float uTexel,uTime,uRim;
+// Index of a light this surface carries itself (a held lantern): that light
+// passes through its holder instead of being blocked by it. -1 for none.
+uniform float uOwnLight;
 uniform mat4 uViewProj;
 const vec2 KIT_DISK[8]=vec2[8](vec2(-.61,.27),vec2(.19,.71),vec2(.78,.11),vec2(.34,-.52),vec2(-.29,-.83),vec2(-.87,-.33),vec2(-.12,.08),vec2(.61,.66));
 float kitDepth(vec3 p){vec4 c=uViewProj*vec4(p,1.0);return clamp(c.z/c.w*.5+.5,0.0,1.0);}
@@ -103,7 +106,7 @@ vec3 kitShade(vec3 albedo,vec3 n,vec3 p,float metal,float sunVis,vec2 rnd){
     // Wrapped, so ground lit from a low lamp does not fall straight to black.
     float wrap=max(dot(n,l)*.65+.35,0.0);
     if(wrap*att<.004)continue;
-    float vis=kitPointVis(i,p,n,rnd);
+    float vis=float(i)==uOwnLight?1.0:kitPointVis(i,p,n,rnd);
     rad+=albedo*wrap*uPointColor[i]*att*vis;
     rad+=uPointColor[i]*pow(max(dot(n,normalize(v+l)),0.0),28.0)*metal*att*vis;
   }

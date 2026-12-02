@@ -80,16 +80,19 @@ stage.render(performance.now() / 1000);
 - `createDayCycle(stage).set(hour)` drives the sun; or set `stage.uniforms` yourself (`uSunDir`, `uSunColor`, `uSkyColor`, `uGroundColor`, `uRim`).
 - `stage.setLight(i, position, color, range)` places up to six shadow-casting point lights.
 - Shadow softness: `uSunSoft` and `uPointSoft`. Meshes of kind `glow` never cast shadows.
+- A sprite that carries a light (a lantern) takes `ownLight: i`: that light passes through its holder but the holder still shadows everything else from it.
+- `sprite.face(angle)` snaps the drawn image to the nearest sheet row, but the caster and `sprite.heading` keep the true angle, so attach carried lights to `sprite.heading` and they glide instead of jumping.
 - `demo/main.js` is the full worked example.
 
 ## Validate
 
     node test/validate.cjs
 
-Loads the demo in headless Chromium (needs Playwright) and runs fourteen
+Loads the demo in headless Chromium (needs Playwright) and runs sixteen
 checks, including: the sheet holds normals and depth, the hour relights the
 scene with no re-bake, the sun, the fire and a lantern each cast their own
-shadows, shadows fade as their light fades, wind moves the grass, and a camera
+shadows, shadows fade as their light fades, a held lantern passes through its holder,
+carried lights move smoothly, wind moves the grass, and a camera
 pan is pixel-identical after shifting.
 
 ## Limits

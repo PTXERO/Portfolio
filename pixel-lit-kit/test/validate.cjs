@@ -90,6 +90,22 @@ server.listen(0, async () => {
       const lit = only(keep); on.value = 0; const flat = only(keep); on.value = 1;
       check(`${name} casts shadows`, darker(flat, lit) > 800, `${darker(flat, lit)} px shadowed by the ${name} alone`);
     }
+    // A held lantern passes through its holder (no self-shadow) but its
+    // holder still shadows everything else from it.
+    const holder = walkers[0].sprite.uniforms.uOwnLight;
+    const pass = only((i) => i === 1); holder.value = -1; const blocked = only((i) => i === 1); holder.value = 1;
+    check('held lantern passes through its holder', darker(pass, blocked) > 20,
+      `${darker(pass, blocked)} holder px would self-shadow without it; lantern still shadows the ground (check above)`);
+
+    // Lights carried by walkers glide: over a sixtieth of a second no lantern
+    // jumps, even as its sprite changes facing row.
+    let jump = 0;
+    for (let k = 0; k < 600; k++) {
+      d.frame(3 + k / 60); const before = stage.uniforms.uPointPos.value.slice(1, 5).map((v) => v.clone());
+      d.frame(3 + (k + 1) / 60);
+      stage.uniforms.uPointPos.value.slice(1, 5).forEach((v, i) => { jump = Math.max(jump, v.distanceTo(before[i])); });
+    }
+    check('carried lights move smoothly', jump < 0.05, `largest lantern step per frame ${jump.toFixed(3)} world units over 10 s`);
     const fireLit = only(() => true), noFire = only((i) => i !== 0);
     check('point light reaches sprites and grass', diff(fireLit, noFire) > W * H * 0.05, `${diff(fireLit, noFire)} px lit by the fire`);
     hour(15);
