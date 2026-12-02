@@ -73,16 +73,24 @@ float kitSunVis(vec3 p,vec3 n,vec2 rnd){
   return vis/8.0;
 }
 float kitCube(int i,vec3 d){${cubeChain}return 1.0;}
-// How much of point light i reaches p. Softer the farther from the lamp.
+// How much of point light i reaches p. The lamp is a small glowing ball, not
+// a point: first find how far the blockers are, then blur by how much of the
+// ball they hide, so shadows are sharp at contact and widen with distance.
 float kitPointVis(int i,vec3 p,vec3 n,vec2 rnd){
   if(uShadows<.5)return 1.0;
   vec3 d=p+n*.05-uPointPos[i];float len=length(d),ref=(len-.07)/uPointRange[i];
   vec3 a=normalize(cross(d,vec3(.31,.9,.29))),b=normalize(cross(d,a));
-  float t=rnd.y*6.2832;vec2 o=vec2(cos(t),sin(t))*uPointSoft*len;
-  float vis=step(ref,kitCube(i,d));
-  vis+=step(ref,kitCube(i,d+a*o.x+b*o.y))+step(ref,kitCube(i,d-a*o.x-b*o.y));
-  vis+=step(ref,kitCube(i,d+a*o.y-b*o.x))+step(ref,kitCube(i,d-a*o.y+b*o.x));
-  return vis/5.0;
+  float t=rnd.y*6.2832,ct=cos(t),st=sin(t);mat2 rot=mat2(ct,st,-st,ct);
+  float search=min(len*.35,.7),blk=0.0,hits=0.0;
+  for(int k=0;k<8;k++){
+    vec2 o=rot*KIT_DISK[k]*search;float z=kitCube(i,d+a*o.x+b*o.y);
+    if(z<ref){blk+=z;hits+=1.0;}
+  }
+  if(hits<.5)return 1.0;
+  blk/=hits;
+  float spread=clamp(uPointSoft*(ref-blk)/max(blk,.02),.012,len*.6),vis=0.0;
+  for(int k=0;k<8;k++){vec2 o=rot*KIT_DISK[k]*spread;vis+=step(ref,kitCube(i,d+a*o.x+b*o.y));}
+  return vis/8.0;
 }
 // albedo and result are linear. metal: 0 or 1. sunVis from kitSunVis.
 // A shadow here is never painted on: it is simply a light that did not arrive,

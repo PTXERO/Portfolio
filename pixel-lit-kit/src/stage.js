@@ -69,7 +69,7 @@ export function createStage({
     uSunShadow: { value: sunDepth }, uSunShadowMat: { value: new THREE.Matrix4() },
     uSunDepth: { value: SUN_FAR - 0.1 }, uSunSpan: { value: sunShadowSpan },
     uSunSoft: { value: 0.09 },      // sun's apparent size: bigger = softer shadows
-    uPointSoft: { value: 0.03 },    // lamp size, likewise
+    uPointSoft: { value: 0.09 },    // lamp radius in world units: bigger = softer lamp shadows
     uShadows: { value: 1 },
     uOwnLight: { value: -1 },
   };
@@ -167,7 +167,12 @@ export function createStage({
       const cube = cubes[i].camera;
       cube.position.copy(uniforms.uPointPos.value[i]);
       if (cube.children[0].far !== range) for (const face of cube.children) { face.far = range; face.updateProjectionMatrix(); }
+      // A carried light passes through its holder: hide the holder while this
+      // light looks for blockers. The holder still blocks every other light.
+      const holders = sprites.filter((sp) => sp.caster && sp.caster.visible && sp.uniforms.uOwnLight.value === i);
+      for (const sp of holders) sp.caster.visible = false;
       cube.update(renderer, casters);
+      for (const sp of holders) sp.caster.visible = true;
     }
     renderer.setRenderTarget(null);
   }

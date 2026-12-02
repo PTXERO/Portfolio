@@ -32,8 +32,8 @@ Keys `1` `2` `3` switch day, dusk and night. Three.js is vendored in
    "caster") is drawn every frame into a depth map for the sun and a distance
    cube for each point light. Every pixel of every sprite and blade of grass
    asks each light's map whether that light reaches it, so each light casts
-   its own shadows, as dark as that light is bright. Sun shadows are crisp at
-   the contact point and soften with distance, in a stippled penumbra.
+   its own shadows, as dark as that light is bright. Sun and lamp shadows are
+   crisp at the contact point and soften with distance, in a stippled penumbra.
 5. **Day cycle** (`src/sky.js`). An hour of the day sets the sun or moon
    direction and colour, sky fill, mist, exposure and lamp bloom. Near the
    horizon the direct light fades, and its shadows fade with it.
@@ -80,7 +80,7 @@ stage.render(performance.now() / 1000);
 - `createDayCycle(stage).set(hour)` drives the sun; or set `stage.uniforms` yourself (`uSunDir`, `uSunColor`, `uSkyColor`, `uGroundColor`, `uRim`).
 - `stage.setLight(i, position, color, range)` places up to six shadow-casting point lights.
 - Shadow softness: `uSunSoft` and `uPointSoft`. Meshes of kind `glow` never cast shadows.
-- A sprite that carries a light (a lantern) takes `ownLight: i`: that light passes through its holder but the holder still shadows everything else from it.
+- A sprite that carries a light (a lantern) takes `ownLight: i`: that light passes straight through its holder, so a lamp held close to the body does not throw a giant wedge of shadow. The holder still casts shadows from every other light.
 - `sprite.face(angle)` snaps the drawn image to the nearest sheet row, but the caster and `sprite.heading` keep the true angle, so attach carried lights to `sprite.heading` and they glide instead of jumping.
 - `demo/main.js` is the full worked example.
 
@@ -91,7 +91,7 @@ stage.render(performance.now() / 1000);
 Loads the demo in headless Chromium (needs Playwright) and runs sixteen
 checks, including: the sheet holds normals and depth, the hour relights the
 scene with no re-bake, the sun, the fire and a lantern each cast their own
-shadows, shadows fade as their light fades, a held lantern passes through its holder,
+shadows, shadows fade as their light fades, a held lantern casts no shadow of its holder,
 carried lights move smoothly, wind moves the grass, and a camera
 pan is pixel-identical after shifting.
 

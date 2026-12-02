@@ -42,8 +42,9 @@ const quad = new THREE.PlaneGeometry(1, 1);
 //   pose, and is what the lights see when they cast shadows.
 //   casterPose: the same pose(object, t) function given to bakeSprite.
 //   ownLight: index of a point light this sprite carries (a lantern). That
-//   light is not blocked by its holder, so the holder is lit by it cleanly,
-//   while the holder's body still throws that light's shadow on everything else.
+//   light passes straight through its holder: the holder neither shadows
+//   itself nor throws a shadow from it. The holder still blocks every other
+//   light, so it casts shadows on others from the fire, the sun and their lamps.
 export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caster = null, casterPose = null, ownLight = -1 } = {}) {
   const u = {
     ...stage.uniforms,

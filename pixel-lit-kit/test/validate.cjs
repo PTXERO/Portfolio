@@ -90,12 +90,23 @@ server.listen(0, async () => {
       const lit = only(keep); on.value = 0; const flat = only(keep); on.value = 1;
       check(`${name} casts shadows`, darker(flat, lit) > 800, `${darker(flat, lit)} px shadowed by the ${name} alone`);
     }
-    // A held lantern passes through its holder (no self-shadow) but its
-    // holder still shadows everything else from it.
-    const holder = walkers[0].sprite.uniforms.uOwnLight;
-    const pass = only((i) => i === 1); holder.value = -1; const blocked = only((i) => i === 1); holder.value = 1;
-    check('held lantern passes through its holder', darker(pass, blocked) > 20,
-      `${darker(pass, blocked)} holder px would self-shadow without it; lantern still shadows the ground (check above)`);
+    // A held lantern passes straight through its holder: hiding the holder's
+    // caster changes nothing in that lantern's light alone. The holder still
+    // blocks the fire.
+    const holder = walkers[0].sprite;
+    const isolate = (keep, hide) => {
+      d.frame(3);
+      for (let i = 0; i < lights.length; i++) if (!keep(i)) lights[i] = 0;
+      stage.uniforms.uSunColor.value.setRGB(0, 0, 0);          // no moon either
+      const sync = holder.sync;
+      if (hide) holder.sync = function () { sync.call(this); this.caster.visible = false; };
+      stage.render(3); holder.sync = sync;
+      return stage.readPixels();
+    };
+    const own = isolate((i) => i === 1, false), ownNoHolder = isolate((i) => i === 1, true);
+    const fireWith = isolate((i) => i === 0, false), fireNoHolder = isolate((i) => i === 0, true);
+    check('held lantern casts no shadow of its holder', diff(own, ownNoHolder) === 0 && diff(fireWith, fireNoHolder) > 100,
+      `${diff(own, ownNoHolder)} px change in its own light without the holder; ${diff(fireWith, fireNoHolder)} px of the holder's fire shadow`);
 
     // Lights carried by walkers glide: over a sixtieth of a second no lantern
     // jumps, even as its sprite changes facing row.
