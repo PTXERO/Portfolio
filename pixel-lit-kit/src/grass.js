@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { UTIL, LIGHT } from './glsl.js';
+
+const FRAG = /* glsl */ `${UTIL}${LIGHT}
+uniform sampler2D uMask;uniform vec4 uBounds;
+uniform vec3 uBlade[4],uFlower[6],uSoil;
+uniform float uFlowerCount,uWind;uniform vec2 uWindDir;
+uniform vec4 uPress[4];
+varying vec3 vWorld;
+const int MAXH=6;
+// Where on the ground (y=0) the centre of a screen-lattice cell lies.
+vec2 groundOf(vec2 cell){
+  float h=(cell.x+.5)*uTexel,v=(cell.y+.5)*uTexel,det=uRight.x*uUp.z-uRight.z*uUp.x;
+  return vec2((h*uUp.z-uRight.z*v)/det,(uRight.x*v-uUp.x*h)/det);
+}
+vec4 maskAt(vec2 g){return texture2D(uMask,(g-uBounds.xy)/uBounds.zw);}
+float gustAt(vec2 g){return kitNoise(g*.16-uWindDir*uTime*.7)*.75+kitNoise(g*.5-uWindDir*uTime*1.3)*.25;}
+float pressAt(vec2 g){
+  float f=0.0;
+  for(int i=0;i<4;i++)f=max(f,uPress[i].w*(1.0-smoothstep(uPress[i].z*.4,uPress[i].z,distance(g,uPress[i].xy))));
+  return f;
+}
+void main(){
+  // The grass is not geometry. Each screen pixel asks: is there a blade,
+  // rooted at or below me, tall enough and leaning the right way to cover me?
+  vec2 cell=floor(vec2(dot(vWorld,uRight),dot(vWorld,uUp))/uTexel);
+  vec4 blade=vec4(-1.0);vec2 root=vec2(0.0);float rows=0.0,row=0.0,lean=0.0,gust=0.0;bool flower=false;
+  // Roots lower on screen are nearer the lens: test those first.
+  for(int k=MAXH;k>=0&&blade.x<0.0;k--){
+    for(int du=-2;du<=2;du++){
+      ivec2 c=ivec2(cell)-ivec2(du,k);
+      vec4 h=kitHash(c);vec2 g=groundOf(vec2(c));vec4 m=maskAt(g);
+      if(h.x>=m.r*.92)continue;
+      float tall=2.0+floor(h.y*float(MAXH-2)*(.35+.65*m.r)+.5);
+      bool bloom=h.w>1.0-.16*m.g;
+      if(bloom)tall+=1.0;
+      float height=max(1.0,floor(tall*(1.0-.75*pressAt(g))+.5));
+      if(float(k)>=height)continue;
+      float gu=gustAt(g),bend=clamp(uWind*gu*(1.0+1.4*h.z)*tall/float(MAXH),-2.0,2.0);
+      float t=float(k)/max(1.0,height-1.0);
+      if(floor(bend*t*t+.5)!=float(du))continue;
+      blade=h;root=g;rows=height;row=float(k);lean=bend;gust=gu;flower=bloom;break;
+    }
+  }
+  if(blade.x<0.0){
+    // Bare soil between the blades.
+    vec2 g=groundOf(cell);
+    vec3 soil=uSoil*(.82+.36*kitHash(ivec2(cell)).x);
+    gl_FragDepth=gl_FragCoord.z;
+    gl_FragColor=vec4(kitShade(soil,vec3(0.0,1.0,0.0),vec3(g.x,0.0,g.y),0.0,1.0),1.0);
+    return;
+  }
+  float t=row/max(1.0,rows-1.0);
+  // Tufts: neighbouring blades share a tone from a smooth field, then each
+  // blade climbs one step toward its tip.
+  float tuft=kitNoise(root*.8)*.65+kitNoise(root*2.3+5.1)*.35;
+  int tone=int(clamp(floor(tuft*2.7+blade.z*.5),0.0,2.0))+(t>.6?1:0);
+  vec3 albedo=uBlade[tone];
+  if(flower&&row>=rows-1.0){
+    // Flower colours gather in drifts; a third of them stray.
+    float pick=blade.y>.33?kitNoise(root*.28+vec2(11.0,3.0)):blade.z;
+    albedo=uFlower[int(clamp(floor(pick*uFlowerCount),0.0,uFlowerCount-1.0))];
+  }
+  float flat_=pressAt(root);
+  albedo*=1.0-.3*flat_;
+  // A gust lightens the tips in whole bands, so it reads as a travelling
+  // stripe instead of every pixel drifting in colour.
+  albedo*=1.0+.22*(floor(gust*3.0+.5)/3.0-.4)*t*min(1.0,uWind);
+  vec3 p=vec3(root.x,(row+1.0)*uTexel/uUp.y,root.y);
+  vec3 n=normalize(vec3(0.0,1.0,0.0)+uRight*lean*.2+vec3(blade.z-.5,0.0,blade.y-.5)*.3);
+  gl_FragDepth=kitDepth(p);
+  gl_FragColor=vec4(kitShade(albedo,n,p,0.0,1.0),1.0);
+}`;
+
+// A flat ground plane at y=0 that draws grass, flowers and soil procedurally.
+//   mask: texture over the plane. R = grass density, G = flower density.
+//   press: up to four [x, z, radius, strength] discs that flatten the grass
+//   (feet, wheels, a landed object). Update ground.press[i] each frame.
+export function createGround(stage, {
+  size = 40, mask, blades, flowers, soil = '#3a2f2a', wind = 1, windDir = [0.8, 0.6],
+} = {}) {
+  const colors = (list, n) => Array.from({ length: n }, (_, i) => new THREE.Color(list[Math.min(i, list.length - 1)]));
+  const press = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0));
+  const uniforms = {
+    ...stage.uniforms,
+    uMask: { value: mask }, uBounds: { value: new THREE.Vector4(-size / 2, -size / 2, size, size) },
+    uBlade: { value: colors(blades, 4) }, uFlower: { value: colors(flowers, 6) },
+    uFlowerCount: { value: Math.min(6, flowers.length) }, uSoil: { value: new THREE.Color(soil) },
+    uWind: { value: wind }, uWindDir: { value: new THREE.Vector2(...windDir).normalize() },
+    uPress: { value: press },
+  };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({
+    uniforms, fragmentShader: FRAG,
+    vertexShader: 'uniform mat4 uViewProj;varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=uViewProj*vec4(vWorld,1.0);}',
+  }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.frustumCulled = false;
+  return { object: mesh, uniforms, press };
+}
+
+// Paint a mask with the 2D canvas API. draw(ctx, toPx) gets a context whose
+// red channel is grass and green channel is flowers; toPx maps world x/z to
+// canvas pixels.
+export function paintMask(size, resolution, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = resolution;
+  const ctx = canvas.getContext('2d');
+  ctx.globalCompositeOperation = 'source-over';
+  draw(ctx, (x, z) => [(x / size + 0.5) * resolution, (z / size + 0.5) * resolution], resolution / size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = false;
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
