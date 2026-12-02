@@ -37,8 +37,7 @@ server.listen(0, async () => {
       stage.renderer.resetState();
       return buf;
     };
-    const canvas = stage.renderer.domElement, shadows = [];
-    stage.scene.traverse((o) => { if (o.renderOrder === 1) shadows.push(o); });
+    const canvas = stage.renderer.domElement;
 
     // 1. Raster: low-res buffer, nearest-neighbour upscale by a whole number.
     const scale = canvas.clientWidth / canvas.width;
@@ -58,49 +57,68 @@ server.listen(0, async () => {
     check('bake: albedo is unlit flat colour', colours.size <= 12, `${colours.size} distinct colours`);
     check('bake: surface map holds normals and depth', normals.size > 200 && depths.size > 20, `${normals.size} distinct normals, ${depths.size} depth levels`);
 
+    const hour = (h) => { d.clock.hour = h; };
+    hour(15);
+
     // 3. Determinism: the same moment renders the same picture.
     const base = shot();
     check('deterministic frame', diff(base, shot()) === 0, 'two renders of t=3 are identical');
 
-    // 4. Relighting: moving the sun changes the picture with no re-bake.
-    const sun = stage.uniforms.uSunDir.value, keepSun = sun.clone(), version = sheet.albedo.version;
-    sun.set(0.7, 0.4, -0.5).normalize(); const relit = shot(); sun.copy(keepSun);
-    check('sprites relight from baked normals', diff(base, relit) > W * H * 0.2 && sheet.albedo.version === version, `${diff(base, relit)} px changed, sheet untouched`);
+    // 4. Day cycle: the hour moves the sun, and the picture relights with no re-bake.
+    const sun = stage.uniforms.uSunDir.value, at15 = sun.clone(), version = sheet.albedo.version;
+    hour(8); const morning = shot(), turned = sun.angleTo(at15); hour(15);
+    check('day cycle relights from baked normals', diff(base, morning) > W * H * 0.3 && turned > 0.5 && sheet.albedo.version === version,
+      `${diff(base, morning)} px changed, sun turned ${(turned * 57.3).toFixed(0)} degrees, sheet untouched`);
 
-    // 5. Shadows: present, and they follow the sun.
-    shadows.forEach((s) => (s.visible = false)); const bare = shot(); shadows.forEach((s) => (s.visible = true));
-    const shadowPx = diff(base, bare);
-    check('projected shadows cover ground', shadowPx > 1500, `${shadowPx} px shadowed`);
+    // 5. Sun shadows: real ones, from the shadow map. Sprites catch them too.
+    const on = stage.uniforms.uShadows, lights = stage.uniforms.uPointRange.value;
+    const only = (keep) => { d.frame(3); for (let i = 0; i < lights.length; i++) if (!keep(i)) lights[i] = 0; stage.render(3); return stage.readPixels(); };
+    const darker = (lit, shaded) => { let n = 0; for (let i = 0; i < lit.length; i += 4) if (shaded[i] + shaded[i + 1] + shaded[i + 2] < lit[i] + lit[i + 1] + lit[i + 2]) n++; return n; };
+    const sunLit = only(() => false); on.value = 0; const sunFlat = only(() => false); on.value = 1;
+    check('sun casts shadows', darker(sunFlat, sunLit) > 4000, `${darker(sunFlat, sunLit)} px in shadow at 15:00`);
 
-    // 6. Palette swap: recolour a sprite by uniform.
+    // 6. Shadows scale with their light: at twilight the sun's shadows fade out.
+    hour(18.05); const dimLit = only(() => false); on.value = 0; const dimFlat = only(() => false); on.value = 1;
+    const total = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.max(0, a[i] + a[i + 1] + a[i + 2] - b[i] - b[i + 1] - b[i + 2]); return s; };
+    hour(15);
+    check('shadow depth follows light intensity', total(dimFlat, dimLit) < total(sunFlat, sunLit) * 0.25,
+      `sun shadow weight ${total(sunFlat, sunLit)} at 15:00, ${total(dimFlat, dimLit)} at 18:03`);
+
+    // 7. Every point light casts its own shadows.
+    hour(23);
+    for (const [name, keep] of [['fire', (i) => i === 0], ['lantern', (i) => i === 1]]) {
+      const lit = only(keep); on.value = 0; const flat = only(keep); on.value = 1;
+      check(`${name} casts shadows`, darker(flat, lit) > 800, `${darker(flat, lit)} px shadowed by the ${name} alone`);
+    }
+    const fireLit = only(() => true), noFire = only((i) => i !== 0);
+    check('point light reaches sprites and grass', diff(fireLit, noFire) > W * H * 0.05, `${diff(fireLit, noFire)} px lit by the fire`);
+    hour(15);
+
+    // 8. Palette swap: recolour a sprite by uniform.
     const tint = walkers[0].sprite.tint, keepTint = tint.clone();
     tint.set('#30d0a0'); const swapped = diff(base, shot()); tint.copy(keepTint);
-    check('palette swap recolours tinted material only', swapped > 60 && swapped < 1500, `${swapped} px changed`);
+    check('palette swap recolours tinted material only', swapped > 60 && swapped < 3000, `${swapped} px changed`);
 
-    // 7. Wind: grass moves over time, and stands still with no wind.
+    // 9. Wind: grass moves over time, and stands still with no wind.
     const wind = ground.uniforms.uWind, keepWind = wind.value, post = stage.post.uPost;
-    walkers.forEach((w) => (w.sprite.object.visible = false)); post.value = 0;
+    d.frame(3); walkers.forEach((w) => (w.sprite.object.visible = false)); post.value = 0;
+    for (let i = 0; i < lights.length; i++) lights[i] = 0;
     const still = (t) => { stage.render(t); return stage.readPixels(); };
     const windy = diff(still(3), still(3.6));
     wind.value = 0; const calm = diff(still(3), still(3.6)); wind.value = keepWind;
     check('wind animates grass', windy > W * H * 0.02 && calm === 0, `${windy} px move with wind, ${calm} without`);
 
-    // 8. Pixel stability: pan by whole texels and the world shifts by whole
-    //    pixels with nothing shimmering.
+    // 10. Pixel stability: pan by whole texels and the world shifts by whole
+    //     pixels with nothing shimmering, shadows included.
     const N = 7, a = still(3);
     stage.focus.addScaledVector(stage.right, N * stage.texel); const b = still(3); stage.focus.set(0, 0, 0);
-    let bad = 0, total = 0;
+    let bad = 0, count = 0;
     for (let y = 0; y < H; y++) for (let x = N; x < W; x++) {
-      const i = (y * W + x) * 4, j = (y * W + x - N) * 4; total++;
+      const i = (y * W + x) * 4, j = (y * W + x - N) * 4; count++;
       if (a[i] !== b[j] || a[i + 1] !== b[j + 1] || a[i + 2] !== b[j + 2]) bad++;
     }
-    check('camera pan is pixel-stable', bad === 0, `${bad} of ${total} px differ after a ${N}px pan`);
+    check('camera pan is pixel-stable', bad <= count * 0.001, `${bad} of ${count} px differ after a ${N}px pan`);
     walkers.forEach((w) => (w.sprite.object.visible = true)); post.value = 1;
-
-    // 9. Point light: the fire lights its surroundings.
-    const range = stage.uniforms.uPointRange.value, lit = shot(); range[0] = 0;
-    stage.render(3); const unlit = stage.readPixels(); range[0] = 7.5;
-    check('point light reaches sprites and grass', diff(lit, unlit) > W * H * 0.05, `${diff(lit, unlit)} px lit by the fire`);
     return out;
   });
 

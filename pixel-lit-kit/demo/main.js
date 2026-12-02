@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, paintMask, shadowLook } from '../src/index.js';
+import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle } from '../src/index.js';
 import { makeWanderer, makeStone, makeTree, makeFire } from './models.js';
 
 // The whole picture is drawn from this handful of colours.
@@ -12,12 +12,8 @@ const P = {
   cloaks: ['#c9453d', '#e2a232', '#4b80c2', '#8b60b2'],
 };
 
-// Sun, sky fill and extras per time of day.
-const MODES = {
-  day: { sun: [-0.55, 0.72, 0.3], sunColor: [1.05, 0.98, 0.86], sky: [0.4, 0.48, 0.6], ground: [0.16, 0.15, 0.12], rim: 0.45, shadow: 0.42, mist: 0.2, mistColor: [0.8, 0.86, 0.9], fire: 0.6 },
-  dusk: { sun: [-0.8, 0.28, -0.45], sunColor: [1.25, 0.62, 0.3], sky: [0.3, 0.26, 0.4], ground: [0.12, 0.09, 0.1], rim: 1.1, shadow: 0.5, mist: 0.45, mistColor: [0.85, 0.6, 0.55], fire: 2.2 },
-  night: { sun: [0.45, 0.7, 0.4], sunColor: [0.16, 0.22, 0.38], sky: [0.07, 0.09, 0.17], ground: [0.03, 0.03, 0.05], rim: 0.6, shadow: 0.35, mist: 0.5, mistColor: [0.28, 0.34, 0.5], fire: 4.5 },
-};
+// Named times of day, as hours on the clock.
+const MODES = { day: 12.5, dusk: 17.3, night: 23 };
 
 const canvas = document.getElementById('stage');
 const stage = createStage({ canvas, width: 480, height: 270, texel: 1 / 32 });
@@ -54,54 +50,72 @@ const sheets = {
   trees: [1, 2].map((s) => bakeSprite(stage, makeTree(P, s).object, { cell: 144, directions: 4 })),
 };
 
+// Each sprite gets its own copy of the model as a shadow caster.
 const add = (sheet, x, z, options) => {
   const s = createSprite(stage, sheet, options); s.position.set(x, 0, z); stage.scene.add(s.object); return s;
 };
-const fire = add(sheets.fire, 0, 0, { shadow: false, glow: 1.8 });
+const fireCaster = makeFire(P);
+const fire = add(sheets.fire, 0, 0, { glow: 1.8, caster: fireCaster.object, casterPose: fireCaster.pose });
 for (let i = 0; i < 7; i++) {
   const a = i / 7 * Math.PI * 2 + 0.3;
-  add(sheets.stones[i % 3], Math.cos(a) * 5.2, Math.sin(a) * 5.2).row(i);
+  add(sheets.stones[i % 3], Math.cos(a) * 5.2, Math.sin(a) * 5.2, { caster: makeStone(P, i % 3 + 1).object }).row(i);
 }
 [[-7.5, -3, 0], [6.5, -6.5, 1], [-3.5, 7.2, 1], [8.5, 3.5, 0], [-9, 4.5, 1], [1.5, -9, 0]]
-  .forEach(([x, z, k], i) => add(sheets.trees[k], x, z).row(i));
-const walkers = P.cloaks.map((tint, i) => ({
-  sprite: add(sheets.wanderer, 0, 0, { tint }), radius: 2.9 + i * 0.75, speed: (i % 2 ? -1 : 1) * (0.9 - i * 0.1), phase: i * 1.7,
-}));
+  .forEach(([x, z, k], i) => add(sheets.trees[k], x, z, { caster: makeTree(P, k + 1).object }).row(i));
+const walkers = P.cloaks.map((tint, i) => {
+  const model = makeWanderer(P);
+  return {
+    sprite: add(sheets.wanderer, 0, 0, { tint, caster: model.object, casterPose: model.pose }),
+    radius: 2.9 + i * 0.75, speed: (i % 2 ? -1 : 1) * (0.9 - i * 0.1), phase: i * 1.7,
+  };
+});
 
-let mode = 'dusk';
-function applyMode(name) {
-  const m = MODES[name], u = stage.uniforms; mode = name;
-  u.uSunDir.value.set(...m.sun).normalize(); u.uSunColor.value.setRGB(...m.sunColor);
-  u.uSkyColor.value.setRGB(...m.sky); u.uGroundColor.value.setRGB(...m.ground); u.uRim.value = m.rim;
-  shadowLook.uOpacity.value = m.shadow; stage.post.uMist.value = m.mist; stage.post.uMistColor.value.setRGB(...m.mistColor);
-}
+// The clock. One full day takes two and a half minutes while playing.
+const cycle = createDayCycle(stage);
+const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
+const clock = { hour: MODES[query.get('mode')] ?? 16.4, playing: !manual, hoursPerSecond: 24 / 150 };
+function applyMode(name) { clock.hour = MODES[name]; }
 
+const LAMP = [0.44, 1.6, 0.12];        // where a wanderer's lantern hangs, in model space
+let last = null;
 function frame(time) {
-  const u = stage.uniforms;
+  if (clock.playing && last !== null) clock.hour = (clock.hour + Math.max(0, time - last) * clock.hoursPerSecond) % 24;
+  last = time;
+  const sky = cycle.set(clock.hour), dark = 1 - sky.daylight;
   walkers.forEach((w, i) => {
     const a = w.phase + time * w.speed / w.radius, dir = Math.sign(w.speed);
     const x = Math.cos(a) * w.radius, z = Math.sin(a) * w.radius;
     w.sprite.position.set(x, 0, z);
     w.sprite.face(Math.atan2(-Math.sin(a) * dir, Math.cos(a) * dir)).frame(time * Math.abs(w.speed) * 9 + i * 3);
     ground.press[i].set(x, z, 0.55, 1);
+    // Every lantern is a real light that casts its own shadows.
+    const h = w.sprite.heading, c = Math.cos(h), s = Math.sin(h), k = 0.25 + 0.75 * dark;
+    stage.setLight(i + 1, [x + LAMP[0] * c + LAMP[2] * s, LAMP[1], z - LAMP[0] * s + LAMP[2] * c], [1.5 * k, 1.05 * k, 0.5 * k], 4.2);
   });
   fire.frame(time * 10);
-  // The fire is a real light: grass, stones and cloaks all take its colour.
-  const flicker = 0.85 + 0.15 * Math.sin(time * 13) * Math.sin(time * 7.3);
-  u.uPointPos.value[0].set(0, 0.9, 0);
-  u.uPointColor.value[0].setRGB(1.0, 0.5, 0.18).multiplyScalar(MODES[mode].fire * flicker);
-  u.uPointRange.value[0] = 7.5;
+  const flicker = (0.85 + 0.15 * Math.sin(time * 13) * Math.sin(time * 7.3)) * (0.8 + 2.4 * dark);
+  stage.setLight(0, [0.05 * Math.sin(time * 9), 0.75, 0.05 * Math.cos(time * 7)], [1.3 * flicker, 0.62 * flicker, 0.2 * flicker], 9);
   stage.render(time);
 }
 
-applyMode(new URLSearchParams(location.search).get('mode') || 'dusk');
-addEventListener('keydown', (e) => {
-  if (e.key === '1') applyMode('day'); if (e.key === '2') applyMode('dusk'); if (e.key === '3') applyMode('night');
-});
+// Optional page controls: wired up if the page has them.
+const el = (id) => document.getElementById(id);
+const label = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
+el('hour')?.addEventListener('input', (e) => { clock.hour = +e.target.value; });
+el('play')?.addEventListener('click', (e) => { clock.playing = !clock.playing; e.currentTarget.textContent = clock.playing ? 'Pause' : 'Play'; });
+el('wind')?.addEventListener('input', (e) => { ground.uniforms.uWind.value = +e.target.value; });
+el('shadows')?.addEventListener('change', (e) => { stage.uniforms.uShadows.value = e.target.checked ? 1 : 0; });
+el('post')?.addEventListener('change', (e) => { stage.post.uPost.value = e.target.checked ? 1 : 0; });
+document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => applyMode(b.dataset.mode)));
+addEventListener('keydown', (e) => { const m = { 1: 'day', 2: 'dusk', 3: 'night' }[e.key]; if (m) applyMode(m); });
+function showClock() {
+  if (el('clock')) el('clock').textContent = label(clock.hour);
+  if (el('hour') && document.activeElement !== el('hour')) el('hour').value = clock.hour;
+}
 
 // Hooks for the validation script (test/validate.cjs) and for tinkering.
-window.demo = { stage, ground, sheets, walkers, frame, applyMode, MODES, shadowLook };
-if (new URLSearchParams(location.search).get('manual') !== '1') {
-  const loop = (ms) => { frame(ms / 1000); requestAnimationFrame(loop); };
+window.demo = { stage, ground, sheets, walkers, frame, applyMode, MODES, clock, cycle };
+if (!manual) {
+  const loop = (ms) => { frame(ms / 1000); showClock(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 } else frame(0);

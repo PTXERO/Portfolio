@@ -46,8 +46,9 @@ void main(){
     // Bare soil between the blades.
     vec2 g=groundOf(cell);
     vec3 soil=uSoil*(.82+.36*kitHash(ivec2(cell)).x);
+    vec3 sp=vec3(g.x,0.0,g.y),up=vec3(0.0,1.0,0.0);vec2 rnd=kitHash(ivec2(cell)).xy;
     gl_FragDepth=gl_FragCoord.z;
-    gl_FragColor=vec4(kitShade(soil,vec3(0.0,1.0,0.0),vec3(g.x,0.0,g.y),0.0,1.0),1.0);
+    gl_FragColor=vec4(kitShade(soil,up,sp,0.0,kitSunVis(sp,up,rnd),rnd),1.0);
     return;
   }
   float t=row/max(1.0,rows-1.0);
@@ -68,8 +69,13 @@ void main(){
   albedo*=1.0+.22*(floor(gust*3.0+.5)/3.0-.4)*t*min(1.0,uWind);
   vec3 p=vec3(root.x,(row+1.0)*uTexel/uUp.y,root.y);
   vec3 n=normalize(vec3(0.0,1.0,0.0)+uRight*lean*.2+vec3(blade.z-.5,0.0,blade.y-.5)*.3);
+  vec2 rnd=kitHash(ivec2(cell)).xy;
+  float sun=kitSunVis(p,vec3(0.0,1.0,0.0),rnd);
+  vec3 rad=kitShade(albedo,n,p,0.0,sun,rnd);
+  // A low sun shines through the blades: tips glow when lit from the side.
+  rad+=albedo*uSunColor*sun*(1.0-uSunDir.y)*t*t*.22;
   gl_FragDepth=kitDepth(p);
-  gl_FragColor=vec4(kitShade(albedo,n,p,0.0,1.0),1.0);
+  gl_FragColor=vec4(rad,1.0);
 }`;
 
 // A flat ground plane at y=0 that draws grass, flowers and soil procedurally.

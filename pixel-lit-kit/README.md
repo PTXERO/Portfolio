@@ -25,21 +25,30 @@ Keys `1` `2` `3` switch day, dusk and night. Three.js is vendored in
    (RG normal, B material kind, A depth).
 3. **Lit sprites** (`src/sprite.js`). Each sprite is a camera-facing card. Its
    shader rebuilds the normal and world position of every pixel and shades it:
-   sky/ground fill, sun, rim, up to four point lights, a soft highlight knee.
+   sky/ground fill, sun, rim, up to six point lights, a soft highlight knee.
    Material kinds give metal highlights, glow, and palette-swap tinting.
-4. **Projected shadows** (`src/sprite.js`). The sprite's silhouette is slid
-   along the sun ray onto the ground.
-5. **Grass** (`src/grass.js`). No geometry: each screen pixel hashes the
+4. **Real shadows** (`src/stage.js`, `src/glsl.js`). A shadow is never painted
+   on; it is a light that did not arrive. A hidden copy of each model (its
+   "caster") is drawn every frame into a depth map for the sun and a distance
+   cube for each point light. Every pixel of every sprite and blade of grass
+   asks each light's map whether that light reaches it, so each light casts
+   its own shadows, as dark as that light is bright. Sun shadows are crisp at
+   the contact point and soften with distance, in a stippled penumbra.
+5. **Day cycle** (`src/sky.js`). An hour of the day sets the sun or moon
+   direction and colour, sky fill, mist, exposure and lamp bloom. Near the
+   horizon the direct light fades, and its shadows fade with it.
+6. **Grass** (`src/grass.js`). No geometry: each screen pixel hashes the
    lattice cells below it to find a blade that covers it. Blades have height,
-   tone, wind lean, flower heads, and flatten under "press" discs.
-6. **Post** (`src/stage.js`). Stepped ground mist and a Bayer-dithered
-   vignette.
+   tone, wind lean, flower heads, flatten under "press" discs, and glow when a
+   low sun shines through them.
+7. **Post** (`src/stage.js`). Stepped ground mist, dithered lamp halos and a
+   Bayer-dithered vignette.
 
 ## Use it
 
 ```js
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, paintMask } from './src/index.js';
+import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle } from './src/index.js';
 
 const stage = createStage({ canvas, width: 480, height: 270, texel: 1 / 32 });
 
@@ -47,36 +56,45 @@ const mask = paintMask(40, 256, (ctx) => { ctx.fillStyle = 'rgb(220,30,0)'; ctx.
 const ground = createGround(stage, { size: 40, mask, blades: ['#1d3a36', '#2c5942', '#4c7d44', '#8aab4e'], flowers: ['#f3e7c4', '#d9583a'] });
 stage.scene.add(ground.object);
 
-const model = new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-model.position.y = 0.5;
-model.userData.kind = 'tint';                       // 'matte' | 'tint' | 'metal' | 'glow'
-const group = new THREE.Group().add(model);
-const sheet = bakeSprite(stage, group, { cell: 64, directions: 8, frames: 1 });
+const makeBall = () => {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  mesh.position.y = 0.5;
+  mesh.userData.kind = 'tint';                      // 'matte' | 'tint' | 'metal' | 'glow'
+  return new THREE.Group().add(mesh);
+};
+const sheet = bakeSprite(stage, makeBall(), { cell: 64, directions: 8, frames: 1 });
 
-const ball = createSprite(stage, sheet, { tint: '#c9453d' });
+// The sprite is what you see; the caster is what the lights see.
+const ball = createSprite(stage, sheet, { tint: '#c9453d', caster: makeBall() });
 ball.position.set(1, 0, 2);
 stage.scene.add(ball.object);
 
+const day = createDayCycle(stage);
+day.set(17.5);                                             // half past five
+stage.setLight(0, [0, 1, 0], [1.5, 0.9, 0.4], 6);          // a lamp: position, colour, range
 stage.render(performance.now() / 1000);
 ```
 
 - Model origin is the ground contact point; keep the model inside `cell * texel` world units.
 - Animate by passing `pose(object, t)` to `bakeSprite`; pick a column with `sprite.frame(i)` and a row with `sprite.face(heading)`.
-- Lighting lives in `stage.uniforms` (`uSunDir`, `uSunColor`, `uSkyColor`, `uGroundColor`, `uRim`, `uPointPos/Color/Range`).
+- `createDayCycle(stage).set(hour)` drives the sun; or set `stage.uniforms` yourself (`uSunDir`, `uSunColor`, `uSkyColor`, `uGroundColor`, `uRim`).
+- `stage.setLight(i, position, color, range)` places up to six shadow-casting point lights.
+- Shadow softness: `uSunSoft` and `uPointSoft`. Meshes of kind `glow` never cast shadows.
 - `demo/main.js` is the full worked example.
 
 ## Validate
 
     node test/validate.cjs
 
-Loads the demo in headless Chromium (needs Playwright) and checks eleven
-things, including: the sheet holds normals and depth, moving the sun relights
-sprites with no re-bake, shadows and the point light land, wind moves the
-grass, and a camera pan is pixel-identical after shifting.
+Loads the demo in headless Chromium (needs Playwright) and runs fourteen
+checks, including: the sheet holds normals and depth, the hour relights the
+scene with no re-bake, the sun, the fire and a lantern each cast their own
+shadows, shadows fade as their light fades, wind moves the grass, and a camera
+pan is pixel-identical after shifting.
 
 ## Limits
 
 - Ground is a flat plane at y = 0.
-- Sprites do not receive shadows from each other, and point lights cast none.
-- Shadows treat each sprite as an upright card turned to the sun.
+- Grass receives shadows but does not cast them.
+- Each point light redraws the casters six times a frame; six lights is the cap.
 - Sheets are baked at load; there is no export to PNG yet.

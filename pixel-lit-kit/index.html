@@ -8,13 +8,24 @@
   html,body{margin:0;height:100%;background:#07070a;color:#8a8aa0;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
   body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden}
   canvas{image-rendering:pixelated;display:block}
-  kbd{color:#c8f542}
+  .bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center}
+  button{font:inherit;color:#07070a;background:#c8f542;border:0;padding:4px 12px;cursor:pointer}
+  input{accent-color:#c8f542}
+  #clock{color:#c8f542;min-width:5ch}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div><kbd>1</kbd> day &nbsp; <kbd>2</kbd> dusk &nbsp; <kbd>3</kbd> night</div>
+<div class="bar">
+  <button id="play">Pause</button>
+  <span id="clock">--:--</span>
+  <input id="hour" type="range" min="0" max="23.99" step="0.01" aria-label="Hour of day">
+  <button data-mode="day">Day</button><button data-mode="dusk">Dusk</button><button data-mode="night">Night</button>
+  <label>Wind <input id="wind" type="range" min="0" max="2.5" step="0.1" value="1"></label>
+  <label><input id="shadows" type="checkbox" checked> Shadows</label>
+  <label><input id="post" type="checkbox" checked> Mist</label>
+</div>
 <script type="module" src="./demo/main.js"></script>
 </body>
 </html>

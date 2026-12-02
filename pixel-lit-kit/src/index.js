@@ -1,5 +1,6 @@
 export { createStage } from './stage.js';
 export { bakeSprite, KIND } from './bake.js';
-export { createSprite, shadowLook } from './sprite.js';
+export { createSprite } from './sprite.js';
+export { createDayCycle } from './sky.js';
 export { createGround, paintMask } from './grass.js';
-export { UTIL, LIGHT } from './glsl.js';
+export { UTIL, LIGHT, MAX_POINTS } from './glsl.js';

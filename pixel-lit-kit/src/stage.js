@@ -1,12 +1,18 @@
 import * as THREE from 'three';
-import { UTIL } from './glsl.js';
+import { UTIL, MAX_POINTS } from './glsl.js';
 
 // A stage is a low-resolution orthographic render: one world "texel" is one
 // screen pixel, the camera only ever moves by whole texels, and the canvas is
 // upscaled with nearest-neighbour. That is the whole pixel-art trick; the
 // lighting on top of it is ordinary 3D shading.
+//
+// Shadows are real: the 3D models behind the sprites ("casters") are drawn
+// into a depth map for the sun and a distance cube for every point light,
+// each frame. Sprites and grass then ask those maps whether each light
+// reaches each pixel.
 export function createStage({
   canvas, width = 480, height = 270, texel = 1 / 32, pitch = 35, yaw = 45,
+  sunShadowSize = 2048, sunShadowSpan = 28, pointShadowSize = 256,
 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
   renderer.setPixelRatio(1);
@@ -24,7 +30,30 @@ export function createStage({
   const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
 
-  const vec3s = () => [0, 1, 2, 3].map(() => new THREE.Vector3());
+  // --- shadow casters -------------------------------------------------------
+  const casters = new THREE.Scene();
+  casters.background = new THREE.Color(1, 1, 1);          // "nothing in the way"
+  const sunDepth = new THREE.DepthTexture(sunShadowSize, sunShadowSize);
+  const sunTarget = new THREE.WebGLRenderTarget(sunShadowSize, sunShadowSize, {
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: sunDepth,
+  });
+  const SUN_FAR = 120, half = sunShadowSpan / 2;
+  const sunCamera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, SUN_FAR);
+  const depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const distance = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uLight: { value: new THREE.Vector3() }, uRange: { value: 1 } },
+    vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: 'uniform vec3 uLight;uniform float uRange;varying vec3 vW;void main(){gl_FragColor=vec4(length(vW-uLight)/uRange);}',
+  });
+  const cubes = Array.from({ length: MAX_POINTS }, () => {
+    const target = new THREE.WebGLCubeRenderTarget(pointShadowSize, {
+      type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+    });
+    return { target, camera: new THREE.CubeCamera(0.05, 10, target) };
+  });
+
+  const many = (make) => Array.from({ length: MAX_POINTS }, make);
   const uniforms = {
     uRight: { value: right }, uUp: { value: up }, uBack: { value: back },
     uTexel: { value: texel }, uTime: { value: 0 }, uRim: { value: 0.5 },
@@ -33,22 +62,28 @@ export function createStage({
     uSunColor: { value: new THREE.Color(1, 0.95, 0.85) },
     uSkyColor: { value: new THREE.Color(0.4, 0.48, 0.6) },
     uGroundColor: { value: new THREE.Color(0.16, 0.14, 0.12) },
-    uPointPos: { value: vec3s() }, uPointColor: { value: [0, 1, 2, 3].map(() => new THREE.Color(0, 0, 0)) },
-    uPointRange: { value: [0, 0, 0, 0] },
+    uPointPos: { value: many(() => new THREE.Vector3()) },
+    uPointColor: { value: many(() => new THREE.Color(0, 0, 0)) },
+    uPointRange: { value: many(() => 0) },
+    uPointShadow: { value: cubes.map((c) => c.target.texture) },
+    uSunShadow: { value: sunDepth }, uSunShadowMat: { value: new THREE.Matrix4() },
+    uSunDepth: { value: SUN_FAR - 0.1 }, uSunSpan: { value: sunShadowSpan },
+    uSunSoft: { value: 0.09 },      // sun's apparent size: bigger = softer shadows
+    uPointSoft: { value: 0.03 },    // lamp size, likewise
+    uShadows: { value: 1 },
   };
 
+  // --- main target and post -------------------------------------------------
   const depthTexture = new THREE.DepthTexture(width, height);
-  depthTexture.format = THREE.DepthStencilFormat;
-  depthTexture.type = THREE.UnsignedInt248Type;
   const target = new THREE.WebGLRenderTarget(width, height, {
-    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
-    type: THREE.HalfFloatType, depthTexture, stencilBuffer: true,
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType, depthTexture,
   });
-
   const post = {
     tColor: { value: target.texture }, tDepth: { value: depthTexture },
-    uInvViewProj: { value: new THREE.Matrix4() }, uTime: uniforms.uTime,
-    uPost: { value: 1 }, uMist: { value: 0.35 }, uVignette: { value: 0.5 },
+    uInvViewProj: { value: new THREE.Matrix4() }, uViewProj: uniforms.uViewProj, uTime: uniforms.uTime,
+    uPointPos: uniforms.uPointPos, uPointColor: uniforms.uPointColor, uPointRange: uniforms.uPointRange,
+    uResolution: { value: new THREE.Vector2(width, height) },
+    uPost: { value: 1 }, uMist: { value: 0.35 }, uVignette: { value: 0.5 }, uExposure: { value: 1 }, uHalo: { value: 0 },
     uMistColor: { value: new THREE.Color(0.75, 0.8, 0.85) },
   };
   const postScene = new THREE.Scene();
@@ -57,13 +92,16 @@ export function createStage({
     uniforms: post, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: /* glsl */ `
-      uniform sampler2D tColor,tDepth;uniform mat4 uInvViewProj;
-      uniform float uTime,uPost,uMist,uVignette;uniform vec3 uMistColor;varying vec2 vUv;
+      #define KIT_POINTS ${MAX_POINTS}
+      uniform sampler2D tColor,tDepth;uniform mat4 uInvViewProj,uViewProj;uniform vec2 uResolution;
+      uniform vec3 uPointPos[KIT_POINTS],uPointColor[KIT_POINTS];uniform float uPointRange[KIT_POINTS];
+      uniform float uTime,uPost,uMist,uVignette,uExposure,uHalo;uniform vec3 uMistColor;varying vec2 vUv;
       ${UTIL}
       void main(){
         ivec2 px=ivec2(gl_FragCoord.xy);
         vec3 c=texelFetch(tColor,px,0).rgb;float d=texelFetch(tDepth,px,0).r;
         if(uPost>.5){
+          float dither=kitBayer(px);
           if(d<1.0){
             // Drifting mist banks that hug the ground, in flat steps: a smooth
             // gradient would betray the pixel grid.
@@ -72,9 +110,17 @@ export function createStage({
             float m=smoothstep(.45,.8,bank)*(1.0-smoothstep(.2,2.2,w.y))*uMist;
             c=mix(c,uMistColor,floor(m*6.0+.5)/6.0);
           }
+          // Lamps bloom into the air around them, in dithered rings.
+          if(uHalo>0.0)for(int i=0;i<KIT_POINTS;i++){
+            if(uPointRange[i]<=0.0)continue;
+            vec4 q=uViewProj*vec4(uPointPos[i],1.0);
+            float r=length((vUv-(q.xy/q.w*.5+.5))*uResolution)/(uPointRange[i]*5.0);
+            c+=uPointColor[i]*floor(exp(-r*r*3.0)*6.0+dither)/6.0*.07*uHalo;
+          }
+          c*=uExposure;
           // Vignette in four ordered-dither bands.
           float v=smoothstep(.45,.95,length((vUv-.5)*vec2(1.0,.8))*1.5)*uVignette;
-          c*=1.0-floor(v*4.0+kitBayer(px))/4.0*.6;
+          c*=1.0-floor(v*4.0+dither)/4.0*.6;
         }
         gl_FragColor=vec4(pow(max(c,0.0),vec3(1.0/2.2)),1.0);
       }`,
@@ -82,7 +128,8 @@ export function createStage({
   postMesh.frustumCulled = false;
   postScene.add(postMesh);
 
-  const focus = new THREE.Vector3();
+  const focus = new THREE.Vector3(), sprites = [];
+  const lr = new THREE.Vector3(), lu = new THREE.Vector3(), ld = new THREE.Vector3(), centre = new THREE.Vector3();
   function place() {
     camera.position.copy(focus).addScaledVector(back, 60);
     // Whole texels only, so nothing shimmers as the camera travels.
@@ -93,13 +140,51 @@ export function createStage({
     uniforms.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     post.uInvViewProj.value.copy(uniforms.uViewProj.value).invert();
   }
+  function castShadows() {
+    for (const s of sprites) s.sync();
+    // Sun: an orthographic depth map over the area round the camera, moved in
+    // whole shadow texels so its edges do not crawl when the camera pans.
+    sunCamera.position.copy(uniforms.uSunDir.value); sunCamera.up.set(0, 1, 0); sunCamera.lookAt(0, 0, 0);
+    sunCamera.updateMatrixWorld(true);
+    lr.setFromMatrixColumn(sunCamera.matrixWorld, 0); lu.setFromMatrixColumn(sunCamera.matrixWorld, 1); ld.setFromMatrixColumn(sunCamera.matrixWorld, 2);
+    const g = sunShadowSpan / sunShadowSize, snap = (v) => Math.round(v / g) * g;
+    centre.set(0, 0, 0).addScaledVector(lr, snap(focus.dot(lr))).addScaledVector(lu, snap(focus.dot(lu))).addScaledVector(ld, snap(focus.dot(ld)));
+    sunCamera.position.copy(centre).addScaledVector(ld, SUN_FAR / 2);
+    sunCamera.updateMatrixWorld(true);
+    uniforms.uSunShadowMat.value.multiplyMatrices(sunCamera.projectionMatrix, sunCamera.matrixWorldInverse);
+    casters.overrideMaterial = depthOnly;
+    renderer.setRenderTarget(sunTarget);
+    renderer.render(casters, sunCamera);
+    // Point lights: distance to the nearest caster in every direction.
+    casters.overrideMaterial = distance;
+    for (let i = 0; i < MAX_POINTS; i++) {
+      const range = uniforms.uPointRange.value[i], c = uniforms.uPointColor.value[i];
+      if (range <= 0 || c.r + c.g + c.b <= 0) continue;
+      distance.uniforms.uLight.value.copy(uniforms.uPointPos.value[i]);
+      distance.uniforms.uRange.value = range;
+      const cube = cubes[i].camera;
+      cube.position.copy(uniforms.uPointPos.value[i]);
+      if (cube.children[0].far !== range) for (const face of cube.children) { face.far = range; face.updateProjectionMatrix(); }
+      cube.update(renderer, casters);
+    }
+    renderer.setRenderTarget(null);
+  }
   place();
 
   return {
-    renderer, scene, camera, uniforms, post, focus, width, height, texel, right, up, back,
+    renderer, scene, casters, camera, uniforms, post, focus, width, height, texel, right, up, back,
+    // Sprites register here so their casters follow them.
+    track(sprite) { sprites.push(sprite); },
+    // Point light i (0..5): position [x,y,z], linear colour [r,g,b], range in world units. range 0 turns it off.
+    setLight(i, position, color, range) {
+      uniforms.uPointPos.value[i].set(...position);
+      uniforms.uPointColor.value[i].setRGB(...color);
+      uniforms.uPointRange.value[i] = range;
+    },
     render(time = 0) {
       uniforms.uTime.value = time;
       place();
+      if (uniforms.uShadows.value > 0.5) castShadows();
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
