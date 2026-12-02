@@ -113,7 +113,7 @@ with speed, lamps hang upright, and a staff stays planted.
 
 ## Hitboxes
 
-`src/hitbox.js` gives entities collision shapes. Every shape is a capsule (a
+`src/collide.js` gives entities collision shapes. Every shape is a capsule (a
 segment with a radius): a sphere is a capsule with no length, an upright one
 stands in for a cylinder.
 

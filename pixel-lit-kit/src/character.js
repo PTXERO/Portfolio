@@ -544,7 +544,7 @@ export function createCharacter(input) {
     pose: (clip = 'idle') => (_, t) => applyPose(R, clip, t),
     // [{ anchor: Object3D, color: [r,g,b], range }] for every lamp, flame or glow the character carries.
     lights: R.lights,
-    // [{ name, kind, anchor, a, b, radius }] capsules that follow the joints; see src/hitbox.js.
+    // [{ name, kind, anchor, a, b, radius }] capsules that follow the joints; see src/collide.js.
     hitboxes,
     dispose() { R.root.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); },
   };
