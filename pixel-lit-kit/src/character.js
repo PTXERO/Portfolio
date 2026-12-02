@@ -97,7 +97,7 @@ function makeRig(build) {
     return { hip, knee, ankle, side };
   };
   return {
-    root, d, J, joints, anim: [], hold: {}, upright: [], lights: [], eyes: null, stride: 1,
+    root, d, J, joints, anim: [], hold: {}, upright: [], lights: [], items: [], boxes: [], eyes: null, stride: 1,
     j: { hips, chest, neck, head, crown, back, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) },
     reset() { for (const { g, rest } of joints) { g.rotation.set(0, 0, 0); g.position.copy(rest); g.scale.set(1, 1, 1); } },
   };
@@ -131,6 +131,7 @@ function held(R, side, pose, { upright = false, ground = null } = {}) {
   const arm = side < 0 ? R.j.armR : R.j.armL, item = R.J(arm.hand, 0, -0.04, 0);
   R.hold[side < 0 ? 'R' : 'L'] = pose;
   if (upright) R.upright.push({ item, ground });
+  R.items.push({ item, kind: side < 0 ? 'hit' : 'item', name: side < 0 ? 'right' : 'left' });
   return item;
 }
 
@@ -368,6 +369,7 @@ const PARTS = {
     shield(R, c) {
       R.hold.L = { sh: -0.3, el: -1.25, keep: 0.25 };
       const e = R.j.armL.elbow, y = -R.d.armF * 0.6;
+      R.boxes.push({ name: 'shield', kind: 'block', anchor: e, a: [0.08, y, 0], b: [0.08, y, 0], radius: 0.27 });
       put(e, mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 12).rotateZ(Math.PI / 2), c), 0.08, y, 0); put(e, mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.025, 12).rotateZ(Math.PI / 2), FIXED.steel, 'metal'), 0.07, y, 0); put(e, mesh(ball(0.065), FIXED.steel, 'metal'), 0.1, y, 0);
     },
     lantern(R, c) {
@@ -448,6 +450,43 @@ function applyPose(R, clip, t) {
   }
 }
 
+// Hitboxes for whatever parts the character actually has. Each is a capsule
+// in the space of one joint, so it follows the animation: a 'body' capsule
+// for blocking movement, 'hurt' capsules on the head, torso and limbs, a
+// 'hit' capsule along anything in the right hand, an 'item' capsule for the
+// left, and a 'block' disc for a shield.
+const bounds = new THREE.Box3(), part = new THREE.Box3(), inverse = new THREE.Matrix4(), local = new THREE.Matrix4();
+function describeHitboxes(R, spec) {
+  const has = (id) => spec.slots[id].v !== 'none', d = R.d, j = R.j, out = [];
+  const neckY = d.legLen + 0.04 + d.torsoH, top = has('head') ? neckY + 0.03 + d.cy + d.hr : has('torso') ? neckY : d.legLen;
+  const bottom = has('legs') ? 0 : has('torso') ? d.legLen - 0.1 : neckY + 0.03 + d.cy - d.hr;
+  if (has('head') || has('torso') || has('legs')) {
+    const radius = Math.min(has('torso') ? d.sx + 0.05 : has('legs') ? 0.1 * d.W + d.legR + 0.03 : d.hr, Math.max(0.05, (top - bottom) / 2));
+    out.push({ name: 'body', kind: 'body', anchor: R.root, a: [0, bottom + radius, 0], b: [0, Math.max(bottom + radius, top - radius), 0], radius });
+  }
+  if (has('head')) out.push({ name: 'head', kind: 'hurt', anchor: j.head, a: [0, d.cy, 0], b: [0, d.cy, 0], radius: d.hr * 1.05 });
+  if (has('torso')) out.push({ name: 'torso', kind: 'hurt', anchor: j.chest, a: [0, 0.04, 0], b: [0, d.torsoH - d.tr * 0.9, 0], radius: d.tr * 1.05 });
+  if (has('arms')) for (const [side, arm] of [['left', j.armL], ['right', j.armR]]) {
+    out.push({ name: `${side} upper arm`, kind: 'hurt', anchor: arm.shoulder, a: [0, 0, 0], b: [0, -d.armU, 0], radius: d.armR * 1.25 });
+    out.push({ name: `${side} forearm`, kind: 'hurt', anchor: arm.elbow, a: [0, 0, 0], b: [0, -d.armF - 0.03, 0], radius: d.armR * 1.2 });
+  }
+  if (has('legs')) for (const [side, leg] of [['left', j.legL], ['right', j.legR]]) {
+    out.push({ name: `${side} thigh`, kind: 'hurt', anchor: leg.hip, a: [0, 0, 0], b: [0, -d.thigh, 0], radius: d.legR * 1.2 });
+    out.push({ name: `${side} shin`, kind: 'hurt', anchor: leg.knee, a: [0, 0, 0], b: [0, -d.shin, 0], radius: d.legR * 1.1 });
+  }
+  // Held things: a capsule along the item's long (Y) axis, measured from its meshes.
+  R.root.updateWorldMatrix(true, true);
+  for (const { item, kind, name } of R.items) {
+    bounds.makeEmpty(); inverse.copy(item.matrixWorld).invert();
+    item.traverse((m) => { if (!m.isMesh) return; m.geometry.computeBoundingBox(); bounds.union(part.copy(m.geometry.boundingBox).applyMatrix4(local.multiplyMatrices(inverse, m.matrixWorld))); });
+    if (bounds.isEmpty()) continue;
+    const cx = (bounds.min.x + bounds.max.x) / 2, cz = (bounds.min.z + bounds.max.z) / 2;
+    const radius = Math.min(0.2, Math.max(0.05, Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2), (bounds.max.y - bounds.min.y) / 2);
+    out.push({ name: `${name} hand: ${spec.slots[name].v}`, kind, anchor: item, a: [cx, bounds.min.y + radius, cz], b: [cx, bounds.max.y - radius, cz], radius });
+  }
+  return out.concat(R.boxes);
+}
+
 // Build a character from a spec. Returns the model, a pose function per clip
 // (in the shape bakeSprite and createSprite want), and its light anchors.
 export function createCharacter(input) {
@@ -457,11 +496,14 @@ export function createCharacter(input) {
     if (build) build(R, slot.color === false ? spec.skin : c);
   }
   applyPose(R, 'idle', 0);
+  const hitboxes = describeHitboxes(R, spec);
   return {
     object: R.root, spec, rig: R, clips: CLIPS,
     pose: (clip = 'idle') => (_, t) => applyPose(R, clip, t),
     // [{ anchor: Object3D, color: [r,g,b], range }] for every lamp, flame or glow the character carries.
     lights: R.lights,
+    // [{ name, kind, anchor, a, b, radius }] capsules that follow the joints; see src/hitbox.js.
+    hitboxes,
     dispose() { R.root.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); },
   };
 }

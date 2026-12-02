@@ -29,6 +29,10 @@
 .workshop .check input{accent-color:var(--accent,#c8f542);width:18px;height:18px}
 .workshop .note{margin:0 0 10px;font-size:14px;color:var(--muted,#8a8fa3)}
 .workshop textarea{width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#e8e9ef);background:var(--field,#181b24);border:1px solid var(--line,#262a36);border-radius:6px;padding:8px;resize:vertical}
+.workshop .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px}
+.workshop .key{display:inline-flex;align-items:center;gap:6px}
+.workshop .key i{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid var(--line,#262a36)}
+.workshop .readout{color:var(--ink,#e8e9ef);min-height:3em}
 @media (min-width:900px){
   .workshop{grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:28px}
   .workshop .view{top:16px}

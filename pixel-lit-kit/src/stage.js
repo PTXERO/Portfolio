@@ -182,6 +182,12 @@ export function createStage({
     renderer, scene, casters, camera, uniforms, post, focus, width, height, texel, right, up, back,
     // Sprites register here so their casters follow them.
     track(sprite) { sprites.push(sprite); },
+    // The point on the ground (y = 0) under a place on the page, e.g. a pointer event's clientX/clientY.
+    groundAt(clientX, clientY) {
+      const box = renderer.domElement.getBoundingClientRect();
+      const p = new THREE.Vector3((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2, 0).unproject(camera);
+      return p.addScaledVector(back, -p.y / back.y);
+    },
     untrack(sprite) { const i = sprites.indexOf(sprite); if (i >= 0) sprites.splice(i, 1); },
     // Point light i (0..5): position [x,y,z], linear colour [r,g,b], range in world units. range 0 turns it off.
     setLight(i, position, color, range) {

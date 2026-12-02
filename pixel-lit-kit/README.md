@@ -111,6 +111,40 @@ removing everything leaves an empty sheet, each slot takes its own colour,
 every clip loops, every mesh of every part moves in the walk, cloth trails
 with speed, lamps hang upright, and a staff stays planted.
 
+## Hitboxes
+
+`src/hitbox.js` gives entities collision shapes. Every shape is a capsule (a
+segment with a radius): a sphere is a capsule with no length, an upright one
+stands in for a cylinder.
+
+```js
+import { createHitboxes } from './src/index.js';
+
+const world = createHitboxes(stage);
+world.add({ owner: rock, kind: 'body', a: [0, 0.5, 0], b: [0, 1.0, 0], radius: 0.6, fixed: true });
+world.attach(knight, shadow);                 // a character's whole set; pass its caster copy
+
+// each frame, after moving things:
+world.update();                               // follow owners and animated joints
+if (world.resolve()) world.update();          // push solid bodies apart along the ground
+for (const c of world.contacts()) {           // { type, a, b, depth, normal, point }
+  if (c.type === 'hit') console.log(c.a.name, 'touched', c.b.name);
+}
+world.draw(true);                             // outlines, touching boxes in white
+```
+
+- Kinds: `body` blocks movement, `hurt` can be struck, `hit` strikes, `block` stops a strike, `item` is anything else carried. `contacts()` reports `solid` (two bodies), `hit` and `block` pairs; boxes of one owner never meet each other.
+- An owner is anything with a `position` (a sprite). `fixed: true` owners are never pushed; two free owners share the push.
+- Ends `a` and `b` are relative to the owner's position and heading, or to `anchor` (any Object3D, such as a joint) so the box follows animation.
+- `createCharacter(spec).hitboxes` describes a character's set: one body capsule, hurt capsules on the head, torso, arms and legs, a hit capsule along whatever the right hand holds, an item capsule for the left, a block disc for a shield. Remove a part and its boxes go with it.
+- `world.ray(origin, direction)` and `world.near(point, radius)` pick boxes; `stage.groundAt(clientX, clientY)` turns a pointer position into a ground point.
+- Every pair is tested each frame (no broad phase), which is fine for tens of entities, not thousands.
+
+    node test/hitboxes.cjs
+
+runs twelve checks on the capsule maths, pushing and sliding, strike and shield
+contacts, ray picks, and boxes following a character's animated joints.
+
 ## Validate
 
     node test/validate.cjs
