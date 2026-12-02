@@ -49,7 +49,7 @@ export const SLOTS = [
   { id: 'right', group: 'Gear', label: 'Right hand', options: ['none', 'staff', 'sword', 'torch', 'axe', 'wand'] },
   { id: 'left', group: 'Gear', label: 'Left hand', options: ['none', 'shield', 'lantern', 'book', 'basket'] },
 ];
-export const CLIPS = ['idle', 'walk', 'run', 'wave', 'cheer'];
+export const CLIPS = ['idle', 'walk', 'run', 'wave', 'cheer', 'talk', 'work', 'sit', 'sleep'];
 
 export const DEFAULT_SPEC = {
   build: { height: 1, bulk: 1, head: 1 },
@@ -257,7 +257,7 @@ const PARTS = {
       const { tr, depth, armR: r, armU, armF, legLen } = R.d; PARTS.top.vest(R, c);
       const skirt = R.J(R.j.hips, 0, 0.08, 0); put(skirt, mesh(tube(tr * 0.95 + 0.03, tr * 1.75 + 0.06, legLen * 0.9, 12), shade(c, 0.9))).scale.z = depth + 0.2;
       R.stride = 0.42;
-      R.anim.push((phi, k, harm) => { skirt.rotation.x = Math.sin(harm * phi - 0.4) * 0.05 * k; skirt.rotation.z = Math.sin(phi - 0.4) * 0.05 * k; skirt.scale.set(1 + 0.05 * k, 1, 1 + 0.12 * k + 0.05 * k * Math.sin(harm * phi)); });
+      R.anim.push((phi, k, harm) => { skirt.rotation.x = R.clip === 'sit' ? -1.3 : Math.sin(harm * phi - 0.4) * 0.05 * k; skirt.rotation.z = Math.sin(phi - 0.4) * 0.05 * k; skirt.scale.set(1 + 0.05 * k, 1, 1 + 0.12 * k + 0.05 * k * Math.sin(harm * phi)); });
       for (const a of [R.j.armL, R.j.armR]) { put(a.shoulder, mesh(ball(r * 1.2 + 0.02), c)); put(a.shoulder, mesh(tube(r + 0.02, r + 0.03, armU), c)); put(a.elbow, mesh(tube(r + 0.03, r + 0.07, armF * 0.95), shade(c, 0.9))); }
     },
     armor(R, c) {
@@ -278,7 +278,7 @@ const PARTS = {
       put(s, mesh(tube(tr * 0.92 + 0.03, tr * 1.6 + 0.03, thigh * 1.05, 12), c)).scale.z = depth + 0.12;
       put(s, mesh(tube(tr * 1.6 + 0.035, tr * 1.6 + 0.035, 0.04, 12), shade(c, 0.7)), 0, -thigh * 1.0, 0).scale.z = depth + 0.12;
       R.stride = Math.min(R.stride, 0.8);
-      R.anim.push((phi, k, harm) => { s.rotation.x = Math.sin(harm * phi - 0.5) * 0.07 * k; s.scale.set(1 + 0.08 * k, 1, 1 + 0.08 * k + 0.05 * k * Math.sin(harm * phi)); });
+      R.anim.push((phi, k, harm) => { s.rotation.x = R.clip === 'sit' ? -1.3 : Math.sin(harm * phi - 0.5) * 0.07 * k; s.scale.set(1 + 0.08 * k, 1, 1 + 0.08 * k + 0.05 * k * Math.sin(harm * phi)); });
     },
   },
   shoes: {
@@ -304,7 +304,7 @@ const PARTS = {
       const m = put(j, mesh(new THREE.LatheGeometry(pts, 10, Math.PI * 0.5, Math.PI), c)); m.material.side = THREE.DoubleSide; m.scale.z = 0.8;
       put(R.j.chest, mesh(tube(tr * 0.75, tr * 1.0, 0.08, 10), shade(c, 0.8)), 0, torsoH + 0.04, 0);
       put(R.j.chest, mesh(ball(0.035), FIXED.gold, 'metal'), 0, torsoH - 0.02, tr * 0.74);
-      R.anim.push((phi, k, harm) => { j.rotation.x = 0.03 + 0.42 * k + Math.sin(harm * phi - 0.9) * 0.13 * k + Math.sin(phi + 0.5) * 0.03; j.rotation.z = Math.sin(phi - 0.4) * 0.05 * k; });
+      R.anim.push((phi, k, harm) => { j.rotation.x = (R.clip === 'sit' ? 0.5 : R.clip === 'sleep' ? -0.05 : 0.03) + 0.42 * k + Math.sin(harm * phi - 0.9) * 0.13 * k + Math.sin(phi + 0.5) * 0.03; j.rotation.z = Math.sin(phi - 0.4) * 0.05 * k; });
     },
     poncho(R, c) {
       const { tr, torsoH } = R.d, j = R.J(R.j.chest, 0, torsoH + 0.03, 0);
@@ -395,8 +395,8 @@ const PARTS = {
 // the loop closes exactly.
 const quat = new THREE.Quaternion(), vec = new THREE.Vector3();
 function applyPose(R, clip, t) {
-  const phi = t * TAU, s = Math.sin, c = Math.cos, { hips, chest, head, armL, armR, legL, legR } = R.j;
-  R.reset();
+  const phi = t * TAU, s = Math.sin, c = Math.cos, { hips, chest, head, armL, armR, legL, legR } = R.j, d = R.d;
+  R.reset(); R.clip = clip;
   let k = 0.12, harm = 1, free = null;       // k: how hard things trail; harm: bounces per loop; free: an arm the clip owns
   if (clip === 'walk' || clip === 'run') {
     const run = clip === 'run', A = (run ? 0.95 : 0.55) * R.stride, B = (run ? 1.5 : 0.95) * R.stride, C = run ? 1.0 : 0.5, lean = run ? 0.3 : 0.06;
@@ -416,6 +416,41 @@ function applyPose(R, clip, t) {
     for (const leg of [legL, legR]) { leg.hip.rotation.x = -bend; leg.knee.rotation.x = 2 * bend; leg.ankle.rotation.x = -bend; }
     for (const arm of [armL, armR]) { arm.shoulder.rotation.z = arm.side * (0.15 + 2.5 * raise); arm.elbow.rotation.z = arm.side * 0.25 * raise; }
     head.rotation.x = -0.25 * up; chest.rotation.x = 0.12 * crouch; free = 'both';
+  } else if (clip === 'sit') {
+    // On the ground, legs out in front, hands in the lap.
+    const b = s(phi);
+    hips.position.y = d.legR + 0.07; hips.rotation.x = -0.12; chest.rotation.x = 0.22 + 0.02 * b; chest.scale.set(1, 1 + 0.02 * b, 1 + 0.03 * b);
+    for (const leg of [legL, legR]) { leg.hip.rotation.x = -1.42; leg.hip.rotation.z = leg.side * 0.12; leg.knee.rotation.x = 0.18; leg.ankle.rotation.x = -0.3; }
+    for (const arm of [armL, armR]) { arm.shoulder.rotation.x = -0.45; arm.shoulder.rotation.z = arm.side * 0.1; arm.elbow.rotation.x = -0.75; }
+    head.rotation.x = 0.05 + 0.04 * b; head.rotation.y = s(phi) * 0.25; k = 0.05;
+    if (R.eyes) R.eyes.scale.y = t > 0.55 && t < 0.68 ? 0.15 : 1;
+  } else if (clip === 'sleep') {
+    // Flat on the back, breathing slowly, eyes shut.
+    const b = s(phi);
+    hips.rotation.x = -Math.PI / 2 + 0.04; hips.position.y = d.tr * d.depth + 0.05; hips.position.z = d.legLen * 0.45;
+    chest.scale.set(1, 1, 1 + 0.07 * (0.5 + 0.5 * b)); chest.rotation.x = 0.03 * b;
+    for (const arm of [armL, armR]) { arm.shoulder.rotation.z = arm.side * 0.22; arm.elbow.rotation.x = -0.2 - 0.03 * b; }
+    legL.hip.rotation.z = 0.1; legR.hip.rotation.z = -0.1; legL.hip.rotation.x = -0.05; legR.hip.rotation.x = 0.03;
+    head.rotation.x = 0.15; head.rotation.z = 0.2 + 0.03 * b; k = 0;
+    if (R.eyes) R.eyes.scale.y = 0.12;
+  } else if (clip === 'work') {
+    if (R.hold.R) {
+      // A tool in hand: raise it and bring it down.
+      const lift = 0.5 + 0.5 * c(phi), drop = Math.max(0, s(phi + 0.6));
+      armR.shoulder.rotation.x = -0.7 - 1.9 * lift; armR.elbow.rotation.x = -0.25 - 0.6 * lift; armR.shoulder.rotation.z = -0.1;
+      armL.shoulder.rotation.x = -0.3 - 0.3 * lift; armL.elbow.rotation.x = -0.5;
+      chest.rotation.x = 0.28 - 0.3 * lift; chest.rotation.y = 0.25 * lift; hips.position.y -= 0.03 * drop;
+      for (const leg of [legL, legR]) { leg.hip.rotation.x = -0.12 + leg.side * 0.2; leg.knee.rotation.x = 0.2; leg.ankle.rotation.x = -0.08 - leg.side * 0.2; }
+      head.rotation.x = 0.1 - 0.2 * lift; free = 'R'; k = 0.5; harm = 1;
+    } else {
+      // Empty hands: stoop and gather.
+      const reach = 0.5 + 0.5 * s(phi), bend = 0.55 + 0.35 * reach;
+      hips.position.y -= 0.1 + 0.12 * reach; chest.rotation.x = bend; head.rotation.x = -0.3;
+      for (const leg of [legL, legR]) { leg.hip.rotation.x = -0.5 - 0.3 * reach; leg.knee.rotation.x = 1.0 + 0.6 * reach; leg.ankle.rotation.x = -0.5 - 0.3 * reach; }
+      armL.shoulder.rotation.x = -0.9 - 0.5 * s(phi); armR.shoulder.rotation.x = -0.9 + 0.5 * s(phi);
+      for (const arm of [armL, armR]) arm.elbow.rotation.x = -0.25;
+      k = 0.3;
+    }
   } else {
     const b = s(phi);
     chest.scale.set(1 + 0.012 * b, 1 + 0.02 * b, 1 + 0.03 * b); hips.position.x = b * 0.012;
@@ -427,6 +462,13 @@ function applyPose(R, clip, t) {
       const arm = R.hold.R && !R.hold.L ? armL : armR; free = arm === armL ? 'L' : 'R';
       arm.shoulder.rotation.z = arm.side * 2.5; arm.elbow.rotation.z = arm.side * (0.35 + s(2 * phi) * 0.45); arm.elbow.rotation.x = 0;
       head.rotation.y = 0; head.rotation.z = arm.side * -0.08; k = 0.2;
+    }
+    if (clip === 'talk') {
+      // Nod along and talk with the hands.
+      const beat = s(2 * phi);
+      head.rotation.y = 0.06 * b; head.rotation.x = 0.1 * beat; chest.rotation.y = 0.08 * b;
+      armR.shoulder.rotation.x = -0.45 - 0.2 * beat; armR.elbow.rotation.x = -1.25 + 0.45 * beat; armR.shoulder.rotation.z = -0.2;
+      armL.shoulder.rotation.x = -0.15 + 0.1 * beat; armL.elbow.rotation.x = -0.6 - 0.3 * beat; k = 0.2;
     }
     if (R.eyes) R.eyes.scale.y = t > 0.55 && t < 0.68 ? 0.15 : 1;       // blink
   }

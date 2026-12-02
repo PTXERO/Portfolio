@@ -145,6 +145,31 @@ world.draw(true);                             // outlines, touching boxes in whi
 runs twelve checks on the capsule maths, pushing and sliding, strike and shield
 contacts, ray picks, and boxes following a character's animated joints.
 
+## Emberwick: a living world
+
+Open `life.html`. Ten people, six sheep and one fire share a camp. Nobody
+follows a script: every few moments each person scores what matters to them
+now and goes and does it.
+
+- **Individuals.** Each has four needs (fed, rested, warm, company), a temperament (sociable, diligent, brave, early bird or night owl), a calling, a home tent, an opinion of every other person, and a short memory. Tap anyone to follow them and read what they are doing and why.
+- **A shared economy.** The woodcutter fills the woodpile, the fire eats it, and whoever notices it burning low feeds it. The forager fills the pantry, everyone empties it. The pile, the pantry and the flames visibly grow and shrink. Let them run out and the camp goes cold and hungry.
+- **Lives that cross.** People seek each other out to talk; talks go well or badly and friendships form or sour. Gossip spreads grudges. The child brings flowers to favourites and scatters the sheep. The elder tells a story when enough people sit by the fire. A full pantry becomes a feast.
+- **Trouble.** The rogue raids the pantry when the camp sleeps; if anyone sees, they remember, and the guard gives chase. At dusk a sheep sometimes slips away and the shepherd goes looking by lantern.
+- **A chronicle** records what happens, in words.
+
+`demo/life/sim.js` is the whole simulation and draws nothing; tasks are
+generator functions, so each reads top to bottom like the thing being done.
+It is seeded: the same seed replays the same history (`life.html?seed=3` for
+another). `demo/life.js` draws it with the kit: one sheet per person holding
+every clip, hitboxes for bodies, carried lamps as real lights.
+
+    node test/life.cjs
+
+runs twelve checks over six simulated days: everyone sleeps and eats, nobody
+gets stuck, the economy turns over, people spend their days differently,
+relationships move, the chronicle fills, the flock keeps its hours, and a
+seed replays exactly.
+
 ## Validate
 
     node test/validate.cjs
@@ -162,3 +187,7 @@ pan is pixel-identical after shifting.
 - Grass receives shadows but does not cast them.
 - Each point light redraws the casters six times a frame; six lights is the cap.
 - Sheets are baked at load; there is no export to PNG yet.
+
+## Snapshots
+
+- `bc14e8d`: characters, workshop and hitboxes, before the living world was added. `git checkout bc14e8d` to return to it.

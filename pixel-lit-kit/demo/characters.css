@@ -12,7 +12,7 @@
 .workshop button:hover{border-color:var(--accent,#c8f542)}
 .workshop button[aria-pressed=true],.workshop button.primary{background:var(--accent,#c8f542);border-color:var(--accent,#c8f542);color:var(--on-accent,#0b0c10);font-weight:600}
 .workshop :focus-visible{outline:2px solid var(--accent,#c8f542);outline-offset:2px}
-.workshop .segmented{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:10px}
+.workshop .segmented{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:4px;margin-bottom:10px}
 .workshop .segmented button{padding:0 4px}
 .workshop .row{display:grid;grid-template-columns:5.5rem minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:8px}
 .workshop .row .name{font-size:14px}

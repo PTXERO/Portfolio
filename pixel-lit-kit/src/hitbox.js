@@ -123,10 +123,10 @@ export function createHitboxes(stage = null) {
           const x = boxes[i], y = boxes[j];
           if (!x.live || !y.live || x.owner === y.owner || meeting(x, y) !== 'solid' || (x.fixed && y.fixed)) continue;
           const reach = x.radius + y.radius; if (closestSegments(x.a, x.b, y.a, y.b) >= reach * reach) continue;
-          let nx = pb.x - pa.x, nz = pb.z - pa.z, flat = Math.hypot(nx, nz);
+          let nx = pb.x - pa.x, nz = pb.z - pa.z, flat = Math.sqrt(nx * nx + nz * nz);
           if (flat < 1e-6) { nx = 1; nz = 0; flat = 0; } else { nx /= flat; nz /= flat; }
           // Overlap measured along the ground, so bodies slide rather than climb.
-          const gap = Math.sqrt(Math.max(0, reach * reach - (pb.y - pa.y) ** 2)) - flat; if (gap <= 0) continue;
+          const gap = Math.sqrt(Math.max(0, reach * reach - (pb.y - pa.y) * (pb.y - pa.y))) - flat; if (gap <= 0) continue;
           const sx = x.fixed ? 0 : y.fixed ? 1 : 0.5, sy = y.fixed ? 0 : x.fixed ? 1 : 0.5;
           shift(x.owner, -nx * gap * sx, -nz * gap * sx); shift(y.owner, nx * gap * sy, nz * gap * sy);
           any = true; moved++;
@@ -152,7 +152,7 @@ export function createHitboxes(stage = null) {
     },
     // Every box within `radius` of a point.
     near(point, radius = 0, kinds = null) {
-      return boxes.filter((x) => x.live && (!kinds || kinds.includes(x.kind)) && closestSegments(point, point, x.a, x.b) < (radius + x.radius) ** 2);
+      return boxes.filter((x) => x.live && (!kinds || kinds.includes(x.kind)) && closestSegments(point, point, x.a, x.b) < (radius + x.radius) * (radius + x.radius));
     },
 
     debug: null,

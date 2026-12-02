@@ -37,7 +37,7 @@ const state = {
   hour: +(query.get('hour') ?? 17.2), turn: !manual, lineup: true, heading: toCamera - 0.5,
   boxes: query.get('boxes') !== '0', target: null, contacts: [],
 };
-const SECONDS = { idle: 1.8, walk: 0.85, run: 0.55, wave: 1.2, cheer: 0.95 };
+const SECONDS = { idle: 1.8, walk: 0.85, run: 0.55, wave: 1.2, cheer: 0.95, talk: 1.4, work: 1.0, sit: 2.4, sleep: 3.2 };
 
 // --- the variations, baked once, standing behind ---------------------------
 const lineup = Object.entries(PRESETS).map(([name, spec], i) => {

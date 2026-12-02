@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Lit Kit: Emberwick</title>
+<link rel="stylesheet" href="./demo/life.css">
+<style>
+  html{background:#0b0e12;color:#d5dde0;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+  body{margin:0 auto;max-width:1180px;padding:16px}
+  h1{font-size:16px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 4px} h1 span{color:#ff9a3d} p.lede{margin:0 0 12px;color:#7d8b92;max-width:62ch}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<h1>Ember<span>wick</span></h1>
+<p class="lede">Ten people, six sheep and one fire. Nobody is scripted: each one weighs hunger, sleep, cold, company and their work, and decides.</p>
+<div class="life">
+  <div class="view"><canvas id="stage" data-fluid="1"></canvas><p class="hint" id="status">Loading…</p></div>
+  <div id="panel"></div>
+</div>
+<script type="module" src="./demo/life.js"></script>
+</body>
+</html>

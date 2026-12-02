@@ -1,0 +1,55 @@
+/* Emberwick page. Colours come from custom properties so a host page can
+   theme it; the fallbacks are the kit's dark look. */
+.life{display:grid;gap:14px;align-items:start}
+.life .view{position:sticky;top:0;z-index:2;background:var(--page,#0b0e12);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.life canvas{image-rendering:pixelated;display:block;border-radius:6px;touch-action:none;cursor:grab;background:#10151a}
+.life .hint{margin:0;font-size:12px;color:var(--muted,#7d8b92);min-height:1.4em}
+.life section{border-top:1px solid var(--line,#263039);padding:12px 0 4px}
+.life section.top{border-top:0;padding-top:0;display:grid;gap:10px}
+.life h2,.life h3{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#7d8b92)}
+.life h3{margin-top:12px;font-size:11px}
+.life .when{display:flex;align-items:baseline;gap:10px}
+.life .day{color:var(--muted,#7d8b92)}
+.life .clock{font-size:26px;font-variant-numeric:tabular-nums;color:var(--accent,#ff9a3d);line-height:1}
+.life button{font:inherit;color:var(--ink,#d5dde0);background:var(--field,#141a20);border:1px solid var(--line,#263039);border-radius:6px;min-height:36px;padding:0 12px;cursor:pointer}
+.life button:hover{border-color:var(--accent,#ff9a3d)}
+.life button[aria-pressed=true]{background:var(--accent,#ff9a3d);border-color:var(--accent,#ff9a3d);color:var(--on-accent,#0b0e12);font-weight:600}
+.life :focus-visible{outline:2px solid var(--accent,#ff9a3d);outline-offset:2px}
+.life .segmented{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.life .segmented button{padding:0 4px}
+.life .stocks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.life .stock span,.life .need span{font-size:12px;color:var(--muted,#7d8b92)}
+.life .stock b,.life .need b{display:block;height:6px;border-radius:3px;background:var(--line,#263039);overflow:hidden;margin-top:3px}
+.life .stock i,.life .need i{display:block;height:100%;background:var(--accent,#ff9a3d);border-radius:3px;transition:width .4s}
+.life i.low{background:var(--bad,#e5484d)}
+.life .roster{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.life .roster button{display:inline-flex;align-items:center;gap:6px;padding:0 10px}
+.life .roster button.asleep{opacity:.55}
+.life .roster i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.life .card{background:var(--field,#141a20);border:1px solid var(--line,#263039);border-radius:8px;padding:12px 14px;min-height:8em}
+.life .card header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.life .card header div{display:flex;flex-direction:column}
+.life .card strong{font-size:18px}
+.life .card header span{font-size:12px;color:var(--muted,#7d8b92)}
+.life .card header i{width:14px;height:14px;border-radius:50%;flex:none}
+.life .card p{margin:8px 0 0}
+.life .about{color:var(--muted,#7d8b92);font-size:13px}
+.life blockquote{margin:6px 0 10px;padding:8px 10px;border-left:2px solid var(--accent,#ff9a3d);background:var(--page,#0b0e12);border-radius:0 6px 6px 0;font-style:italic}
+.life .needs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 14px}
+.life .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.life ul,.life ol{list-style:none;margin:0;padding:0}
+.life .cols li{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-bottom:4px;font-size:13px}
+.life .cols li span{color:var(--muted,#7d8b92);font-size:12px}
+.life .cols button{min-height:28px;padding:0 8px}
+.life .memory li,.life .chronicle li{font-size:13px;margin-bottom:6px;line-height:1.4}
+.life time{color:var(--muted,#7d8b92);font-size:11px;font-variant-numeric:tabular-nums;margin-right:4px}
+.life .chronicle{max-height:22em;overflow:auto}
+.life .chronicle li.link{cursor:pointer}
+.life .chronicle li.link:hover{color:var(--accent,#ff9a3d)}
+.life .actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.life .check{display:flex;gap:6px;align-items:center;font-size:13px;min-height:32px}
+.life .check input{accent-color:var(--accent,#ff9a3d);width:18px;height:18px}
+@media (min-width:900px){
+  .life{grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:28px}
+  .life .view{top:16px}
+}
