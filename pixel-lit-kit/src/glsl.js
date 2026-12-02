@@ -29,7 +29,10 @@ vec3 kitOctDecode(vec2 e){
 
 // GLSL ES 3.0 only lets sampler arrays be indexed by constants, so the cube
 // lookup is spelled out one light at a time.
-const cubeChain = Array.from({ length: MAX_POINTS }, (_, i) => `if(i==${i})return texture(uPointShadow[${i}],d).r;`).join('');
+// Shadow maps are read with textureLod: an explicit level needs no screen-space
+// gradients, which some GPU drivers (Direct3D above all) cannot take inside
+// loops and branches, and otherwise compile very slowly or not at all.
+const cubeChain = Array.from({ length: MAX_POINTS }, (_, i) => `if(i==${i})return textureLod(uPointShadow[${i}],d,0.0).r;`).join('');
 
 export const LIGHT = /* glsl */ `
 #define KIT_POINTS ${MAX_POINTS}
@@ -64,12 +67,12 @@ float kitSunVis(vec3 p,vec3 n,vec2 rnd){
   float a=rnd.x*6.2832,ca=cos(a),sa=sin(a);mat2 rot=mat2(ca,sa,-sa,ca);
   float bias=.05/uSunDepth,reach=.4/uSunSpan,sum=0.0,count=0.0;
   for(int i=0;i<8;i++){
-    float d=texture(uSunShadow,s.xy+rot*KIT_DISK[i]*reach).r;
+    float d=textureLod(uSunShadow,s.xy+rot*KIT_DISK[i]*reach,0.0).r;
     if(d<s.z-bias){sum+=d;count+=1.0;}
   }
   if(count<.5)return 1.0;
   float gap=(s.z-sum/count)*uSunDepth,radius=clamp(gap*uSunSoft,.015,.4)/uSunSpan,vis=0.0;
-  for(int i=0;i<8;i++)vis+=step(s.z-bias,texture(uSunShadow,s.xy+rot*KIT_DISK[i]*radius).r);
+  for(int i=0;i<8;i++)vis+=step(s.z-bias,textureLod(uSunShadow,s.xy+rot*KIT_DISK[i]*radius,0.0).r);
   return vis/8.0;
 }
 float kitCube(int i,vec3 d){${cubeChain}return 1.0;}

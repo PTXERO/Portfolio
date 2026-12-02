@@ -13,7 +13,7 @@ vec2 groundOf(vec2 cell){
   float h=(cell.x+.5)*uTexel,v=(cell.y+.5)*uTexel,det=uRight.x*uUp.z-uRight.z*uUp.x;
   return vec2((h*uUp.z-uRight.z*v)/det,(uRight.x*v-uUp.x*h)/det);
 }
-vec4 maskAt(vec2 g){return texture2D(uMask,(g-uBounds.xy)/uBounds.zw);}
+vec4 maskAt(vec2 g){return textureLod(uMask,(g-uBounds.xy)/uBounds.zw,0.0);}
 float gustAt(vec2 g){return kitNoise(g*.16-uWindDir*uTime*.7)*.75+kitNoise(g*.5-uWindDir*uTime*1.3)*.25;}
 float pressAt(vec2 g){
   float f=0.0;

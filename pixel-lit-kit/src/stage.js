@@ -206,7 +206,8 @@ export function createStage({
     },
     // Integer upscale to fit the window.
     fit() {
-      const s = Math.max(1, Math.floor(Math.min(innerWidth / width, innerHeight / height)));
+      // A whole-number upscale where there is room; on a screen narrower than the buffer, shrink to fit.
+      const room = Math.min(innerWidth / width, innerHeight / height), s = room >= 1 ? Math.floor(room) : room;
       canvas.style.width = width * s + 'px';
       canvas.style.height = height * s + 'px';
     },
