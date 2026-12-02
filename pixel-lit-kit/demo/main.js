@@ -21,8 +21,8 @@ const MODES = {
 
 const canvas = document.getElementById('stage');
 const stage = createStage({ canvas, width: 480, height: 270, texel: 1 / 32 });
-stage.fit();
-addEventListener('resize', () => stage.fit());
+// A canvas marked data-fluid is sized by the page's own CSS instead.
+if (!canvas.dataset.fluid) { stage.fit(); addEventListener('resize', () => stage.fit()); }
 
 // Ground: dense grass, a trodden clearing round the fire, a path out, and
 // flower drifts.
