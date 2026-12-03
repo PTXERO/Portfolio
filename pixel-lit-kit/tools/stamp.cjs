@@ -11,5 +11,5 @@ const scripts = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e
 for (const file of [...scripts(path.join(root, 'src')), ...scripts(path.join(root, 'demo'))]) {
   edit(file, (s) => s.replace(/(\bfrom\s+')(\.{1,2}\/[^'?]+\.js)(\?b=\d+)?'/g, `$1$2?b=${build}'`).replace(/kit build \d+/g, `kit build ${build}`));
 }
-for (const name of fs.readdirSync(root)) if (name.endsWith('.html')) edit(path.join(root, name), (s) => s.replace(/\?b=\d+/g, `?b=${build}`));
+for (const name of fs.readdirSync(root)) if (name.endsWith('.html')) edit(path.join(root, name), (s) => s.replace(/(\.\/(?:demo|src)\/[^"'?]+\.(?:js|css))(\?b=\d+)?/g, `$1?b=${build}`));
 console.log(`build ${build}: ${changed.length} files stamped`);
