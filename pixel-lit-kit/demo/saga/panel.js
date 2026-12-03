@@ -1,10 +1,10 @@
 // Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
 // people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
-import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=16';
-import { BUILD } from './build.js?b=16';
-import { NAME } from './town.js?b=16';
-import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=16';
-import { MOTIVE, STAGE } from './legends.js?b=16';
+import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=17';
+import { BUILD } from './build.js?b=17';
+import { NAME } from './town.js?b=17';
+import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=17';
+import { MOTIVE, STAGE } from './legends.js?b=17';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -83,7 +83,11 @@ export function createPanel(ctx) {
   const skipBar = h('b', {}), skipText = h('span', {});
   const skipping = h('div', { className: 'skipping', hidden: true }, skipText, h('div', { className: 'meter' }, skipBar), skipStop);
   const skips = h('div', { className: 'skip' }, h('span', { textContent: 'Let time pass' }), skipBtn('1 h', 1, 'One hour'), skipBtn('To dawn', toDawn, 'Until the sun next comes up'), skipBtn('1 day', 24, 'A day and a night'), skipBtn('1 week', 168, 'Seven days'), skipBtn('Season', 24 * 365 / 4, 'A quarter of a year'), skipBtn('Year', 24 * 365, 'A whole year. This takes a while.'));
-  const top = h('section', { className: 'top' }, h('div', { className: 'when' }, sigil, clock, pause, rateBtn), h('p', { className: 'facts' }, date, sky, sunTimes, pop), skipping, h('div', { className: 'time' }, speeds, skips));
+  // Your own clock: let time pass until the valley's hour (and, if asked, its day of the year) is yours, then go on at 1x.
+  const syncBtn = (label, date, title) => { const b = h('button', { type: 'button', textContent: label, title }); b.onclick = () => ctx.syncClock(date); return b; };
+  const syncTime = syncBtn('Time', false, 'Let time pass until the valley\'s clock reads what yours does (less than a day), then run in real time'), syncDate = syncBtn('Time + date', true, 'Let time pass until the valley\'s clock and its day of the year are yours (up to a year: the 20th of March is the first day of spring), then run in real time');
+  const syncNote = h('span', { className: 'note' }), syncs = h('div', { className: 'skip sync' }, h('span', { textContent: 'Your clock' }), syncTime, syncDate, syncNote);
+  const top = h('section', { className: 'top' }, h('div', { className: 'when' }, sigil, clock, pause, rateBtn), h('p', { className: 'facts' }, date, sky, sunTimes, pop), skipping, h('div', { className: 'time' }, speeds, skips, syncs));
   // Tabs. On a phone, the tab that is already open shuts the sheet.
   const tabs = h('div', { className: 'tabs', role: 'tablist' }, ...TABS.map(([k, label]) => { const b = h('button', { type: 'button', role: 'tab' }, ico(k), h('span', { textContent: label })); b.dataset.tab = k; b.onclick = () => (phone.matches && ui.sheet && ui.tab === k ? setSheet(0) : show(k)); return b; }));
   // The sheet: a handle to drag it by, the name of what it holds, and the thing itself.
@@ -109,8 +113,8 @@ export function createPanel(ctx) {
   function free() {
     let x0 = 0, y0 = 0, x1 = innerWidth, y1 = innerHeight;
     const boxes = [el, top, dock].map((e) => e.getBoundingClientRect()).filter((r) => r.width >= 1 && r.height >= 1), corners = [];
-    // a board down one side: most of the window's height, but not most of its width
-    const rest = boxes.filter((r) => { if (r.height < innerHeight * 0.6 || r.width >= innerWidth * 0.9) return true; if (r.left + r.right > innerWidth) x1 = Math.min(x1, r.left); else x0 = Math.max(x0, r.right); return false; });
+    // a board down one side: (nearly) all of the window's height, but not most of its width
+    const rest = boxes.filter((r) => { if (r.height < innerHeight * 0.85 || r.width >= innerWidth * 0.9) return true; if (r.left + r.right > innerWidth) x1 = Math.min(x1, r.left); else x0 = Math.max(x0, r.right); return false; });
     // a band along the top or the bottom: it reaches across (nearly) all the width the boards leave
     for (const r of rest) { if (r.left <= x0 + 1 && r.right >= x0 + (x1 - x0) * 0.9) { if (r.top + r.bottom < innerHeight) y0 = Math.max(y0, r.bottom); else y1 = Math.min(y1, r.top); } else corners.push(r); }
     let under = y0; for (const r of corners) if (r.top < innerHeight * 0.25 && r.right > x0 + 1 && r.left < x1 - 1) under = Math.max(under, r.bottom);
@@ -150,7 +154,7 @@ export function createPanel(ctx) {
       for (let i = 0; i < N * N; i++) {
         const kind = L.kind[i]; let r, g, b;
         if (kind === WATER) [r, g, b] = [34, 78, 110]; else if (kind === SHALLOW) [r, g, b] = [62, 122, 140]; else if (kind === SAND) [r, g, b] = [176, 152, 106]; else if (kind === ROCK) [r, g, b] = [112, 110, 116];
-        else { const f = L.fert[i] / 255; [r, g, b] = winter ? [150 + f * 30, 160 + f * 30, 165 + f * 20] : [70 - f * 20, 112 + f * 30, 60]; if (tree[i]) [r, g, b] = winter ? [70, 92, 84] : [34, 74, 44]; if (L.burnt[i] > 40) [r, g, b] = [40, 36, 34]; if (trodden(L, N, i) > 45) [r, g, b] = [134, 108, 76]; if (L.occ[i] < -1) [r, g, b] = [150, 126, 64]; if (L.occ[i] > 0) [r, g, b] = [200, 180, 150]; }
+        else { const f = L.fert[i] / 255; [r, g, b] = winter ? [150 + f * 30, 160 + f * 30, 165 + f * 20] : [70 - f * 20, 112 + f * 30, 60]; if (tree[i]) [r, g, b] = winter ? [70, 92, 84] : [34, 74, 44]; if (L.burnt[i] > 40) [r, g, b] = [40, 36, 34]; if (L.road?.[i]) [r, g, b] = L.road[i] > 1 ? [150, 150, 156] : [172, 160, 138]; else if (trodden(L, N, i) > 90) [r, g, b] = [134, 108, 76]; if (L.occ[i] < -1) [r, g, b] = [150, 126, 64]; if (L.occ[i] > 0) [r, g, b] = [200, 180, 150]; }
         d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
       }
       base.getContext('2d').putImageData(img, 0, 0);
@@ -359,8 +363,13 @@ export function createPanel(ctx) {
     set(rateBtn, rate ? `${rate}×` : 'paused');
     [...ticks.children].forEach((b, i) => b.classList.toggle('on', i === at));
     rateText.textContent = !rate ? `Paused (was ${shown}×)` : rate === 1 ? '1× · real time: a day takes a day' : `${rate}× · a day takes ${span(86400 / rate)}, a year ${span(86400 * 365 / rate)}`;
-    const k = state.skip; skipping.hidden = !k; skips.hidden = !!k;
-    if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))); skipBar.style.width = `${(f * 100).toFixed(1)}%`; skipText.textContent = `${k.away ? 'While you were away: ' : 'Letting '}${span((k.until - k.from) / 1000)}${k.away ? '' : ' pass'}… ${Math.round(f * 100)}%`; }
+    const k = state.skip; skipping.hidden = !k; skips.hidden = !!k; syncs.hidden = !!k;
+    if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))); skipBar.style.width = `${(f * 100).toFixed(1)}%`; skipText.textContent = `${k.away ? 'While you were away: ' : 'Letting '}${span((k.until - k.from) / 1000)}${k.away ? '' : k.sync ? ` pass, to your ${k.sync === 'date' ? 'time and date' : 'time'}` : ' pass'}… ${Math.round(f * 100)}%`; }
+    else {
+      const w = ctx.stepWith(), y = ctx.yours(), se = Math.min(3, Math.floor(y.doy / (365 / 4)));
+      syncTime.classList.toggle('on', !!w); syncDate.classList.toggle('on', w === 'date');
+      set(syncNote, w === 'date' ? 'in step with your time and date' : w === 'time' ? 'in step with your time' : `yours: ${hhmm(y.ms / 3600000)}, ${SEASONS[se]} ${y.doy - Math.floor(se * 365 / 4) + 1}`);
+    }
     for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab && (ui.sheet > 0 || !phone.matches)));
     if (el.dataset.sheet !== String(ui.sheet)) { el.dataset.sheet = ui.sheet; hide.textContent = ui.sheet ? 'Hide panel' : 'Show panel'; }
     set(sheetName, TABS.find((t) => t[0] === ui.tab)[1]); cancel.hidden = !state.tool; if (state.tool) set(cancel, `Cancel ${(TOOLS.find((t) => t[0] === state.tool) || [0, 'power'])[1].toLowerCase()}`);

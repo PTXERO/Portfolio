@@ -1,8 +1,8 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, SHALLOW, GRASS, TRAIL } from './world.js?b=16';
-import { DAY, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=16';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, lifeOf, firmOf, SHALLOW, GRASS, TRAIL } from './world.js?b=17';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=17';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -63,11 +63,35 @@ export function installWild(C) {
   // --- the living land, once a day ---------------------------------------------------
   function ecology() {
     const cal = calendar(), doy = cal.doy, W = S.weather, growing = W.base > 5 && doy >= 15 && doy <= 235, moist = W.rained || W.dry < 6 ? 1 : 0.4;
-    if (growing) for (const t of S.trees) { t.age += t.stump ? 0.022 : 0.0076; if (t.stump && t.age >= 1.5) { t.stump = 0; t.cop = 1; C.treeRev++; } else if (t.cop && t.age < 12) t.age += 0.012; }
-    // A grown tree now and then seeds a sapling nearby; a few trees cross a size threshold and change how they look.
-    if (growing && S.trees.length < 2600) for (let i = 0, n = S.trees.length; i < n; i++) { const t = S.trees[i]; if (t.age < 30 || !chance(S, 0.0004)) continue; const x = t.x + between(S, -3.5, 3.5), z = t.z + between(S, -3.5, 3.5), j = T.idx(x, z); if (!T.inside(x, z) || L.kind[j] !== GRASS || L.occ[j] !== 0 || L.wear[j] > 50 || S.trees.some((o) => Math.abs(o.x - x) < 1.1 && Math.abs(o.z - z) < 1.1)) continue; S.trees.push({ id: S.next++, x, z, kind: t.kind, age: 0.5 }); }
+    // Trees: every one grows, and every one may die: a sapling browsed off by deer or dried out in a drought, a grown
+    // tree thrown by a gale, an old one of its years. The dead stand bare for a few years and then come down. An oak
+    // stump sends up new shoots; a pine stump only rots.
+    const drought = W.dry >= 21, gale = W.kind === 'storm'; let deerN = 0, lost = false; for (const a of S.animals) if (a.type === 'deer' && !a.gone) deerN++;
+    const browse = 0.6 + deerN / 30, windfall = (t, n) => { for (const v of S.villages) if (Math.abs(t.x - v.x) < 46 && Math.abs(t.z - v.z) < 46) v.deadwood = Math.min(20, (v.deadwood ?? 8) + n); };
+    for (const t of S.trees) {
+      if (t.dead) { if (S.t - t.dead > t.fall * YEAR) { t.gone = true; lost = true; windfall(t, 3); } continue; }
+      if (t.stump) {
+        if (t.kind && !t.rot) { if (growing) { t.age += 0.022; if (t.age >= 1.5) { t.stump = 0; t.cop = 1; C.treeRev++; } } }
+        else if (S.t - t.stump > 4 * YEAR) { t.gone = true; lost = true; }
+        continue;
+      }
+      if (growing) { t.age += 0.0076; if (t.cop && t.age < 12) t.age += 0.012; }
+      const old = t.age / (t.span || lifeOf(t).span); let p = t.age < 10 ? 0.00012 * browse * (drought ? 4 : 1) : 0.00003 + (gale && t.age >= 30 ? 0.002 : 0);
+      if (old > 0.8) p += 0.0006 * ((old - 0.8) / 0.2) ** 2;
+      if (chance(S, p)) { if (t.age < 10) t.gone = true; else { t.dead = S.t; t.fall = t.kind ? between(S, 2, 6) : between(S, 1, 3); t.cop = 0; } lost = true; }
+    }
+    if (lost) { S.trees = S.trees.filter((t) => !t.gone); C.treeRev++; }
+    // A grown tree now and then seeds a sapling nearby.
+    if (growing && S.trees.length < 2600) for (let i = 0, n = S.trees.length; i < n; i++) { const t = S.trees[i]; if (t.age < 30 || t.dead || !chance(S, 0.0004)) continue; const x = t.x + between(S, -3.5, 3.5), z = t.z + between(S, -3.5, 3.5), j = T.idx(x, z); if (!T.inside(x, z) || L.kind[j] !== GRASS || L.occ[j] !== 0 || L.wear[j] > 50 || S.trees.some((o) => Math.abs(o.x - x) < 1.1 && Math.abs(o.z - z) < 1.1)) continue; S.trees.push(lifeOf({ id: S.next++, x, z, kind: t.kind, age: 0.5 })); }
+    // Bushes: a young one bears nothing for two years; an old one dies back; birds carry the seed of the rest.
+    if (S.bushRoom == null) S.bushRoom = Math.ceil(S.nodes.filter((n) => n.type === 'bush').length * 1.3) + 4;
+    { let bushes = 0, gone = false;
+      for (const n of S.nodes) { if (n.type !== 'bush') continue; bushes++; const age = (S.t - n.born) / YEAR, span = 14 + (Math.imul(n.id, 0x85ebca6b) >>> 9) % 16; if (chance(S, age > span ? 0.01 : drought && age < 2 ? 0.004 : 0.00003)) { n.gone = true; gone = true; } }
+      if (gone) { S.nodes = S.nodes.filter((n) => !n.gone); C.treeRev++; }
+      if (doy >= 150 && doy <= 240 && bushes < S.bushRoom) for (let i = 0, k = S.nodes.length; i < k; i++) { const n = S.nodes[i]; if (n.type !== 'bush' || n.n < 2 || !chance(S, 0.002)) continue; const x = Math.floor(n.x + between(S, -9, 9)) + 0.5, z = Math.floor(n.z + between(S, -9, 9)) + 0.5, j = T.idx(x, z); if (!T.inside(x, z) || L.kind[j] !== GRASS || L.occ[j] !== 0 || L.wear[j] > 30 || S.nodes.some((o) => Math.abs(o.x - x) < 1.6 && Math.abs(o.z - z) < 1.6) || S.trees.some((o) => Math.abs(o.x - x) < 0.9 && Math.abs(o.z - z) < 0.9)) continue; S.nodes.push({ id: S.next++, type: 'bush', x, z, n: 0, max: 6 + Math.floor(rnd(S) * 3), born: S.t }); C.treeRev++; break; }
+    }
     for (const n of S.nodes) {
-      if (n.type === 'bush') n.n = doy >= 70 && doy <= 215 ? Math.min(n.max, n.n + 0.5 * moist) : Math.max(0, n.n - 0.8);
+      if (n.type === 'bush') n.n = doy >= 70 && doy <= 215 && S.t - n.born > 2 * YEAR ? Math.min(n.max, n.n + 0.5 * moist) : Math.max(0, n.n - 0.8);
       else if (n.type === 'reed' && doy >= 20 && doy <= 200 && n.n < n.max) { const was = Math.floor(n.n); n.n = Math.min(n.max, n.n + 0.05); if (!was && n.n >= 1) C.treeRev++; }
     }
     for (const b of S.buildings) {
@@ -84,14 +108,17 @@ export function installWild(C) {
       } else if (b.stage === 'stubble' && doy >= 330) { b.stage = 'fallow'; b.sown = 0; b.reaped = 0; b.next = 0; C.treeRev++; }
       if (b.sheaves > 0 && W.rained) b.sheaves = Math.max(0, b.sheaves - 0.05 * b.sheaves);
     }
-    // Paths fade where nobody walks. What people can feel underfoot (and so choose to walk on) is the day's reading of the footprints.
-    if (cal.day % 2 === 0) { const M = TRAIL * N; for (let j = 0; j < M * M; j++) { const w = L.trail[j]; if (w) { L.trail[j] = w - 1; if ((w >> 4) !== ((w - 1) >> 4)) C.dirty.add(((((j / M) | 0) / TRAIL) | 0) * N + (((j % M) / TRAIL) | 0)); } } }
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x; L.wear[i] = trodden(L, N, i); if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
-    T.flush();
-    if (doy === 70) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 44) for (const d of deer) if (chance(S, 0.35)) spawn('deer', d.x, d.z, { hx: d.hx, hz: d.hz }); }
-    // Deer drift in from beyond the hills while the woods have room for them.
-    if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 26) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
-    if (doy === 40) for (const pk of S.packs) if (S.animals.filter((a) => a.pack === pk.id && !a.gone).length < 5 && pk.hunger < 3) spawn('wolf', pk.x, pk.z, { pack: pk.id, raid: false });
+    // Grass comes back where nobody walks: through the growing season, faster for rain, and not at all in the cold.
+    // (A path walked a couple of times a day holds its own; one left alone is gone by the end of a summer.) What is
+    // laid with stone stays. What people can feel underfoot, and so choose to walk on, is the day's reading of it.
+    const regrow = growing ? (moist === 1 ? 2 : 1) : 0;
+    if (regrow) { const M = TRAIL * N; for (let j = 0; j < M * M; j++) { const w = L.trail[j]; if (w && !L.paved[j]) { const to = w > regrow ? w - regrow : 0; L.trail[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(((((j / M) | 0) / TRAIL) | 0) * N + (((j % M) / TRAIL) | 0)); } } }
+    // (The ways people know are thought out again only when some stretch has become plainly firmer or softer.)
+    let moved = false;
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, was = L.wear[i], now = trodden(L, N, i); L.wear[i] = now; if (was !== now && Math.floor(firmOf(was) * 5) !== Math.floor(firmOf(now) * 5)) moved = true; if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
+    if (moved) T.flush();
+    // Deer drift in from beyond the hills while the woods have room for them: the valley is a small part of their range.
+    if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 14) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
     const stale = S.items.filter((it) => it.type === 'carcass' && S.t - it.t > (W.base < 3 ? 6 : 2) * DAY); if (stale.length) { S.items = S.items.filter((it) => !stale.includes(it)); C.treeRev++; }
     if (doy === 274) S.winterEv = emit('season', `Winter closed in on year ${cal.year}.`, { w: 1 });
     C.treeRev++;
@@ -99,8 +126,18 @@ export function installWild(C) {
 
   // --- animals: each keeps its own time, like the people ------------------------------
   const PACE = { sheep: 0.6, deer: 0.8, wolf: 1.2 }, RUN = { sheep: 3, deer: 6, wolf: 5 };
-  function spawn(type, x, z, o = {}) { const a = { id: S.next++, type, x, z, heading: 0, act: 'idle', leg: null, wake: 0, wseq: 0, hp: 1, ...o }; S.animals.push(a); aniById.set(a.id, a); C.wakeAnimal(a, S.ms + 500 + Math.floor(rnd(S) * 90000)); return a; }
-  function spawnPack(x, z, n) { const pk = { id: S.next++, x, z, hunger: 0, mode: 'roam', target: 0, ev: 0 }; S.packs.push(pk); for (let i = 0; i < n; i++) spawn('wolf', x + between(S, -2, 2), z + between(S, -2, 2), { pack: pk.id, raid: false }); return pk; }
+  // Every animal has a sex and a day it was born. One that walks in out of the wild is taken to be grown.
+  const ageOf = (a) => (S.t - a.born) / YEAR;
+  function spawn(type, x, z, o = {}) { const a = { id: S.next++, type, x, z, heading: 0, act: 'idle', leg: null, wake: 0, wseq: 0, hp: 1, born: S.t - between(S, 1.5, 5) * YEAR, sex: chance(S, type === 'wolf' ? 0.5 : 0.7) ? 'f' : 'm', ...o }; S.animals.push(a); aniById.set(a.id, a); C.wakeAnimal(a, S.ms + 500 + Math.floor(rnd(S) * 90000)); return a; }
+  function spawnPack(x, z, n) { const pk = { id: S.next++, x, z, hunger: 0, mode: 'roam', target: 0, ev: 0 }; S.packs.push(pk); for (let i = 0; i < n; i++) spawn('wolf', x + between(S, -2, 2), z + between(S, -2, 2), { pack: pk.id, raid: false, ...(i < 2 ? { sex: i ? 'm' : 'f' } : {}) }); return pk; }
+  const young = (mum, o = {}) => { C.locate(mum); return spawn(mum.type, mum.x + between(S, -0.4, 0.4), mum.z + between(S, -0.4, 0.4), { born: S.t, sex: chance(S, 0.5) ? 'f' : 'm', mum: mum.id, ...o }); };
+  // A young one keeps by its mother until it is weaned. True if that settled what it does next.
+  function heel(a, months) {
+    const mum = a.mum && aniById.get(a.mum); if (!mum || mum.gone || ageOf(a) * 12 >= months) return false;
+    C.locate(mum); const d = dist(a.x, a.z, mum.x, mum.z);
+    if (d > 1.3 && amble(a, mum.x + between(S, -0.7, 0.7), mum.z + between(S, -0.7, 0.7), d > 5)) return true;
+    rest(a, mum.act === 'graze' && ageOf(a) * 12 > 1 ? 'graze' : 'idle', 15, 70); return true;
+  }
   function amble(a, x, z, run = false) {
     x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3); const d = dist(a.x, a.z, x, z); if (d < 0.3) return false;
     if (a.type !== 'wolf' && (!T.open(x, z) || !T.open((a.x + x) / 2, (a.z + z) / 2) || T.kindAt(x, z) === SHALLOW)) return false;
@@ -112,25 +149,27 @@ export function installWild(C) {
     for (const turn of [0, 0.6, -0.6, 1.3, -1.3, 2.4]) { const cs = Math.cos(turn), sn = Math.sin(turn), r = between(S, 9, 13); if (amble(a, a.x + (dx * cs - dz * sn) * r, a.z + (dx * sn + dz * cs) * r, true)) return true; }
     rest(a, 'idle', 5, 20); return false;
   }
-  Object.assign(C, { spawn, spawnPack, flee });
+  Object.assign(C, { spawn, spawnPack, flee, ageOf });
   // Somebody has just walked a stretch: any deer close by bolt.
   C.passing = (p) => { for (const a of S.animals) if (a.type === 'deer' && !a.gone && a.act !== 'run') { C.locate(a); if (Math.abs(a.x - p.x) < 6 && Math.abs(a.z - p.z) < 6) flee(a, p.x, p.z); } };
   function sheep(a) {
     const v = village(a.v);
     if (a.held > S.t) return rest(a, 'idle', 60, 120);
+    if (heel(a, 4)) return;
     const c = C.sun(), pen = v && C.built(v, 'pen')[0], cx = v ? v.px : a.x, cz = v ? v.pz : a.z;
     if (v && (c.dark || S.weather.kind === 'storm')) { const tx = pen ? pen.x + 0.8 + (a.id % 3) * 0.9 : v.x + 2 + (a.id % 3), tz = pen ? pen.z + 0.8 + (a.id % 2) : v.z + 3 + (a.id % 2) * 0.8; if (dist(a.x, a.z, tx, tz) > 0.6 && amble(a, tx, tz)) return; return rest(a, 'idle', 1200, 2400); }
     if (a.act !== 'graze' && chance(S, 0.7)) return rest(a, 'graze', 60, 420);
     if (!amble(a, cx + between(S, -5, 5), cz + 2 + between(S, -1, 6))) rest(a, 'idle', 30, 90);
   }
   function deer(a) {
+    if (heel(a, 8)) return;
     if (a.act !== 'graze' && chance(S, 0.65)) return rest(a, 'graze', 90, 600);
     if (!amble(a, a.hx + between(S, -7, 7), a.hz + between(S, -7, 7))) rest(a, 'idle', 30, 120);
   }
   function wolf(a) {
     const pk = S.packs.find((x) => x.id === a.pack); if (!pk) { a.gone = true; C.sweep = true; return; }
     const c = C.sun();
-    if (pk.mode !== 'raid') { a.raid = false; if (a.act !== 'idle' && chance(S, 0.55)) return rest(a, 'idle', 120, 900); if (!amble(a, pk.x + between(S, -7, 7), pk.z + between(S, -7, 7))) rest(a, 'idle', 60, 300); return; }
+    if (pk.mode !== 'raid' || ageOf(a) < 0.7) { a.raid = false; if (a.act !== 'idle' && chance(S, 0.55)) return rest(a, 'idle', 120, 900); if (!amble(a, pk.x + between(S, -7, 7), pk.z + between(S, -7, 7))) rest(a, 'idle', 60, 300); return; }
     const v = village(pk.target); a.raid = true;
     if (!v || !v.pop || !c.dark || a.hp < 0.5) {                           // slink home
       const d = dist(a.x, a.z, pk.x, pk.z);
@@ -146,7 +185,7 @@ export function installWild(C) {
     const fold = ewe && C.built(v, 'pen').some((b) => ewe.x >= b.x && ewe.x <= b.x + b.w && ewe.z >= b.z && ewe.z <= b.z + b.d);
     if (ewe && dist(ewe.x, ewe.z, a.x, a.z) < 1.8 && chance(S, (guards ? 0.08 : 0.25) * (fold ? 0.12 : 1))) {
       ewe.gone = true; C.sweep = true; pk.hunger = 0; pk.took = (pk.took || 0) + 1; v.attacks++; v.alert = S.t + 12 * DAY; side();
-      v.lastAttack = emit('attack', `Wolves took a ewe from ${v.name} in the night.`, { v: v.id, x: ewe.x, z: ewe.z, because: [pk.ev], w: 3 });
+      v.lastAttack = emit('attack', `Wolves took ${ageOf(ewe) < 0.75 ? 'a lamb' : ewe.sex === 'm' ? 'a ram' : 'a ewe'} from ${v.name} in the night.`, { v: v.id, x: ewe.x, z: ewe.z, because: [pk.ev], w: 3 });
       for (const p of C.adults(v)) { gripe(p, 'wolves', 0.5 + (1 - p.g.nerve) * 0.5, v.lastAttack); if (p.skill.herd > 3) gripe(p, 'sheep', 0.6, v.lastAttack); }
       pk.mode = 'roam'; pk.took = 0;
     } else if (prey && dist(prey.x, prey.z, a.x, a.z) < 1.8 && prey.task?.k !== 'fight' && chance(S, 0.15)) {
@@ -158,13 +197,66 @@ export function installWild(C) {
     if (d > 1.2) { const r = Math.min(1, 7 / d); if (amble(a, a.x + (goal.x - a.x) * r + between(S, -0.6, 0.6), a.z + (goal.z - a.z) * r + between(S, -0.6, 0.6), true)) return; }
     rest(a, 'idle', 3, 6);
   }
+  // Once a day: who is born, who is got with young, who dies. Deer rut in the autumn and drop their fawns as spring
+  // turns to summer; a wolf pack's one pair has a litter in mid spring; ewes go to the ram in autumn and lamb as the
+  // year begins. The young and the old die first, and winter takes most of them.
+  function animalsDaily() {
+    const cal = calendar(), doy = cal.doy, winter = cal.season === 3, hard = S.weather.base < -2;
+    const die = (a, carrion) => { C.locate(a); a.leg = null; a.gone = true; C.sweep = true; if (carrion) { S.items.push({ id: S.next++, type: 'carcass', x: a.x, z: a.z, stage: 0, n: 0, v: 0, t: S.t, wild: 1 }); C.treeRev++; } };
+    const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone), room = 40, stag = deer.some((a) => a.sex === 'm' && ageOf(a) >= 1.4);
+    for (const a of deer) {
+      const age = ageOf(a);
+      if (a.due && S.t >= a.due) { a.due = 0; for (let i = age >= 3 && chance(S, 0.2) ? 2 : 1; i > 0; i--) young(a, { hx: a.hx, hz: a.hz }); }
+      if (doy >= 205 && doy <= 235 && a.sex === 'f' && age >= 1.4 && !a.due && stag && chance(S, 0.12 * clamp(1.7 - deer.length / room))) a.due = S.t + between(S, 200, 214) * DAY;
+      const mum = a.mum && aniById.get(a.mum); let p = age < 1 ? 0.0009 : age < 9 ? 0.0002 : 0.0002 + (age - 9) * 0.0009;
+      if (winter) p *= hard ? 3.5 : 2; if (deer.length > room) p *= 1 + 3 * (deer.length - room) / room; if (age < 0.35 && !(mum && !mum.gone)) p *= 10;
+      if (age > 16 || chance(S, p)) die(a, age >= 0.5);
+    }
+    for (const pk of S.packs) {
+      const all = S.animals.filter((a) => a.pack === pk.id && !a.gone), grown = all.filter((a) => ageOf(a) >= 1.8);
+      if (doy === 28 + pk.id % 14 && pk.hunger < 3 && all.length < 8 && grown.some((a) => a.sex === 'f') && grown.some((a) => a.sex === 'm')) for (let i = 2 + Math.floor(rnd(S) * 3); i > 0; i--) spawn('wolf', pk.x + between(S, -1, 1), pk.z + between(S, -1, 1), { pack: pk.id, raid: false, born: S.t, sex: chance(S, 0.5) ? 'f' : 'm' });
+      for (const a of all) {
+        const age = ageOf(a), p = age < 1 ? 0.0012 * (pk.hunger >= 3 ? 3 : 1) : age < 7 ? 0.0003 : 0.0003 + (age - 7) * 0.0012;
+        if (age > 13 || chance(S, p)) die(a, false);
+        else if (doy >= 300 && doy <= 330 && age >= 1.5 && age < 3.5 && grown.length > 5 && chance(S, 0.05)) die(a, false);      // a young wolf leaves to find a range of its own
+      }
+    }
+    for (const v of S.villages) {
+      const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone);
+      // A village that has lost its flock, or nearly, buys from the drovers who come through in spring and at the back end, if it has corn or cloth to pay with.
+      if ((doy === 20 || doy === 200) && v.pop >= 6 && flock.length < 3 && S.t - v.founded > 60 * DAY) {
+        const st = v.stock; let got = 0, paid = '';
+        for (let i = flock.length; i < 3; i++) { if (st.grain - 60 >= v.pop * 40) { st.grain -= 60; paid = 'corn'; } else if (st.cloth >= 2) { st.cloth -= 2; paid = paid || 'cloth'; } else break; flock.push(spawn('sheep', v.px + between(S, -1, 1), v.pz + between(S, -1, 1), { v: v.id, sex: flock.some((a) => a.sex === 'm') ? 'f' : 'm', born: S.t - between(S, 1.5, 3) * YEAR, shorn: true })); got++; }
+        if (got) emit('trade', `${v.name} bought ${got === 1 ? 'a sheep' : `${got} sheep`} from a drover, for ${paid}.`, { v: v.id, w: 1 });
+      }
+      if (!flock.length) continue;
+      const ram = flock.some((a) => a.sex === 'm' && ageOf(a) >= 0.6); let carrying = flock.filter((a) => a.due).length;
+      if (doy === 214 && !ram && v.pop > 0) { spawn('sheep', v.px, v.pz, { v: v.id, sex: 'm', born: S.t - 2 * YEAR }); v.stock.cloth = Math.max(0, v.stock.cloth - 2); emit('trade', `${v.name} bartered with a drover for a ram: the flock had none.`, { v: v.id, w: 1 }); }
+      for (const a of flock) {
+        const age = ageOf(a);
+        if (a.due && S.t >= a.due) { a.due = 0; for (let i = age >= 2.5 && chance(S, 0.3) ? 2 : 1; i > 0; i--) young(a, { v: v.id, shorn: true }); if (v.lambed !== cal.year && v.pop > 0) { v.lambed = cal.year; emit('lamb', `The first lamb of the year was born at ${v.name}.`, { v: v.id, x: a.x, z: a.z, w: 1 }); } }
+        if (doy >= 215 && doy <= 245 && a.sex === 'f' && age >= 1.4 && !a.due && (ram || doy > 214) && flock.length + carrying < 15 && chance(S, 0.15)) { a.due = S.t + between(S, 144, 152) * DAY; carrying++; }
+        let p = age < 0.5 ? 0.0004 : age < 8 ? 0.00008 : 0.00008 + (age - 8) * 0.001; if (winter && !v.has.pen) p *= 2.5;
+        if (age > 14 || chance(S, p)) die(a, false);
+      }
+      // Martinmas: what the village will not carry through the winter is killed and salted: the spare ram lambs, then the oldest ewes.
+      if (doy === 236 && v.pop > 0) {
+        const live = flock.filter((a) => !a.gone).sort((a, b) => a.born - b.born || a.id - b.id), keepRam = best(live.filter((a) => a.sex === 'm' && ageOf(a) >= 0.6), (a) => -Math.abs(ageOf(a) - 3)); let n = 0, meat = 0;
+        const kill = (a) => { a.leg = null; a.gone = true; C.sweep = true; n++; meat += ageOf(a) < 1 ? 9 : 16; };
+        for (const a of live) if (a.sex === 'm' && a !== keepRam && ageOf(a) >= 0.5) kill(a);
+        for (const a of live) if (!a.gone && a.sex === 'f' && (ageOf(a) > 8 || live.length - n > 12)) kill(a);
+        if (n) { v.stock.meat += meat; emit('cull', `${v.name} killed ${n === 1 ? 'a sheep' : `${n} sheep`} for the winter's meat.`, { v: v.id, w: 1 }); }
+      }
+    }
+  }
   C.animalWakes = (a) => { if (a.leg) { a.x = a.leg[3]; a.z = a.leg[4]; a.leg = null; } if (a.type === 'sheep') sheep(a); else if (a.type === 'deer') deer(a); else wolf(a); };
   function packsDaily() {
     const winter = calendar().season === 3;
     for (const pk of S.packs) {
       const wolves = S.animals.filter((a) => a.pack === pk.id && !a.gone); if (!wolves.length) { pk.dead = true; continue; }
       pk.hunger += winter ? 0.3 : 0.12;
-      const prey = S.animals.find((a) => a.type === 'deer' && !a.gone && dist(a.x, a.z, pk.x, pk.z) < 20); if (prey && pk.hunger > 1.5 && pk.mode === 'roam' && chance(S, winter ? 0.2 : 0.6)) { prey.gone = true; C.sweep = true; pk.hunger = 0; }
+      const carrion = pk.hunger > 1 && S.items.find((it) => it.type === 'carcass' && it.wild && dist(it.x, it.z, pk.x, pk.z) < 25); if (carrion) { S.items.splice(S.items.indexOf(carrion), 1); pk.hunger = Math.max(0, pk.hunger - 2); C.treeRev++; }
+      const prey = best(S.animals.filter((a) => a.type === 'deer' && !a.gone && dist(a.x, a.z, pk.x, pk.z) < 20), (a) => (ageOf(a) < 1 || ageOf(a) > 9 ? 1 : 0) + rnd(S) * 0.5);       // the young and the old are the ones they catch if (prey && pk.hunger > 1.5 && pk.mode === 'roam' && chance(S, winter ? 0.2 : 0.6)) { prey.gone = true; C.sweep = true; pk.hunger = 0; }
       if (pk.hunger >= 4 && pk.mode === 'roam') { const v = best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, pk.x, pk.z) < 80), (u) => -dist(u.x, u.z, pk.x, pk.z)); if (v) { pk.mode = 'stalk'; pk.target = v.id; pk.took = 0; if (!(S.t - pk.said < 45 * DAY)) { pk.said = S.t; pk.ev = emit('wolves', `Hunger drove the wolf pack down toward ${v.name}.`, { v: v.id, x: pk.x, z: pk.z, because: [winter ? S.winterEv : 0, pk.sent], w: 2 }); } } }
     }
     S.packs = S.packs.filter((p) => !p.dead);
@@ -260,10 +352,12 @@ export function installWild(C) {
     for (const b of S.bodies) if (S.t - b.t > 3 * DAY) { b.rot = true; emit('unburied', `${C.anyone(b.id)?.name ?? 'Someone'} was never buried.`, { v: b.v, w: 2 }); for (const p of S.people) if (p.village === b.v) think(p, 'unburied', -0.1, 10 * DAY); }
     if (S.bodies.some((b) => b.rot)) { S.bodies = S.bodies.filter((b) => !b.rot); C.treeRev++; }
     if (S.cart && S.t > S.cart.until) { S.cart = null; C.treeRev++; }
+    // A torch burns six hours, or less in a storm; a lantern lasts the night. Daylight puts out whatever is left.
+    for (const l of S.lamps) if (l.lit && ((!c.dark && c.h > c.up + 0.4 && c.h < c.down - 1) || (!l.kind && (S.t - l.lit > 6 || (S.weather.kind === 'storm' && chance(S, 0.5)))))) { l.lit = 0; C.treeRev++; }
     if (C.flash.length > 400) C.flash.splice(0, C.flash.length - 100);
   };
   C.daily = () => {
-    weatherDaily(); ecology(); packsDaily();
+    weatherDaily(); ecology(); animalsDaily(); packsDaily();
     for (const v of S.villages) C.townDaily(v);
     C.storyteller(); C.rumoursDaily(); C.legendsDaily(); C.prune();
     S.hist.push([calendar().day, S.people.length, ...S.villages.map((v) => v.pop)]); if (S.hist.length > 1500) S.hist = S.hist.filter((h, i) => i % 2 === 1 || i > 750);

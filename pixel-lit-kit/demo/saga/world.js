@@ -15,6 +15,15 @@ export function trodden(L, N, i) {
 // Footprints from an older world, kept on a coarser grid, carried over to this one. Each worn cell becomes the fine cell
 // at its middle, and neighbours that were both worn are joined, so that a trodden line stays a line and does not turn
 // into a row of squares.
+// How firm the ground is underfoot: nought on grass nobody walks, one where a path is beaten bare. It takes many
+// feet: the first dozen passes leave nothing anyone would call a path.
+export const firmOf = (wear) => (wear <= 16 ? 0 : wear >= 200 ? 1 : (wear - 16) / 184);
+// How much faster than over rough grass somebody walks: up to a fifth on a beaten path (most of that is lost when it
+// is mud), a quarter on gravel, three tenths on cobbles, wet or dry.
+export const paceOn = (L, i, mud = false) => { const r = L.road[i]; return r === 2 ? 1.3 : r === 1 ? 1.25 : 1 + 0.2 * firmOf(L.wear[i]) * (mud ? 0.35 : 1); };
+// How long a tree may live, settled by its number: a pine a century or so, an oak two or three. (A tree's age counts
+// growing seasons at five to three: thirty is a grown tree of eighteen years.)
+export function lifeOf(t) { const h = Math.imul(t.id, 0x85ebca6b) >>> 0, u = ((h >>> 7) & 1023) / 1023; t.span = Math.round(t.kind ? 330 + u * 200 : 170 + u * 120); return t; }
 export function retrail(old, N) {
   const M = TRAIL * N, out = new Uint8Array(M * M), K = old ? Math.round(Math.sqrt(old.length) / N) : 0, m = N * K, s = TRAIL / K;
   if (!K || K === TRAIL) return K ? old : out;
@@ -112,7 +121,14 @@ export function tiles(S) {
   const open = (x, z) => inside(x, z) && L.kind[idx(x, z)] !== WATER && L.occ[idx(x, z)] <= 0;
   // Some ground is simply nicer to walk on (firm, dry, level). It is fixed per patch, so routes meander around the same soft spots.
   const rough = (i) => { const h = Math.imul((((i / N) | 0) >> 2) * 131 + ((i % N) >> 2) + 7, 2246822519) >>> 0, h2 = Math.imul(i + 3, 3266489917) >>> 0; return 0.8 + ((h >>> 9) & 255) / 255 * 0.5 + ((h2 >>> 11) & 255) / 255 * 0.12; };
-  const cost = (i) => { const k = L.kind[i]; return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (1 - 0.6 * L.wear[i] / 255); };
+  // What a step on a tile costs somebody choosing a way: the time it takes, and less again where there is a path to
+  // follow (nobody wades through long grass beside a road).
+  // (Worked out for every tile at once, and again only when the ground has changed: see flush.)
+  let costs = null;
+  const price = (i) => { const k = L.kind[i], r = L.road[i], f = r ? 0 : firmOf(L.wear[i]); return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (r === 2 ? 0.29 : r === 1 ? 0.36 : (1 - 0.45 * f) / (1 + 0.2 * f)); };
+  const cost = (i) => { if (!costs) { costs = new Float32Array(N * N); for (let j = 0; j < N * N; j++) costs[j] = price(j); } return costs[i]; };
+  // What a straight walk costs: the same sum, along the line.
+  function lineCost(ax, az, bx, bz) { const d = dist(ax, az, bx, bz), n = Math.max(1, Math.ceil(d * 2)); let c = 0; for (let q = 0; q < n; q++) { const f = (q + 0.5) / n, x = ax + (bx - ax) * f, z = az + (bz - az) * f; c += inside(x, z) ? cost(idx(x, z)) : 1; } return c * d / n; }
   // Is the straight line walkable (no water, no walls)?
   function clear(ax, az, bx, bz) {
     const d = dist(ax, az, bx, bz), n = Math.ceil(d * 2);
@@ -140,7 +156,7 @@ export function tiles(S) {
         const j = nz * N + nx, ng = g[i] + cost(j) * (dx && dz ? 1.414 : 1);
         if (stamp[j] === gen && ng >= g[j]) continue;
         g[j] = ng; stamp[j] = gen; from[j] = i;
-        const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.5);
+        const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
       }
     }
     r = null;
@@ -148,6 +164,7 @@ export function tiles(S) {
       const out = []; let i = goal, ddx = 0, ddz = 0, first = true, left = N * N;
       while (from[i] >= 0 && left-- > 0) { const p = from[i], ex = (p % N) - (i % N), ez = ((p / N) | 0) - ((i / N) | 0); if (first || ex !== ddx || ez !== ddz) { out.push(i); ddx = ex; ddz = ez; first = false; } i = p; }
       r = from[i] < 0 ? out.reverse() : null;                             // a trail that never gets back to the start is no route
+      if (r) r.cost = g[goal];
     }
     if (routes.size > 30000) routes.clear();
     routes.set(key, r); return r;
@@ -156,7 +173,9 @@ export function tiles(S) {
   const keep = (a) => (a < 0.05 ? 0.05 : a > N - 0.05 ? N - 0.05 : a);
   function path(ax, az, bx, bz) {
     bx = keep(bx); bz = keep(bz);
-    if (clear(ax, az, bx, bz) && dist(ax, az, bx, bz) < 14) return [bx, bz];
+    // A short walk over open ground goes straight there, unless a path that leads the same way is worth the bend.
+    const straight = clear(ax, az, bx, bz) && dist(ax, az, bx, bz) < 14;
+    if (straight && dist(ax, az, bx, bz) < 5) return [bx, bz];
     const start = idx(keep(ax), keep(az)); let goal = idx(bx, bz); const exact = open(bx, bz);
     if (!exact) {                                                         // aim beside a blocked target
       let found = -1;
@@ -164,20 +183,24 @@ export function tiles(S) {
       if (found < 0) return [bx, bz]; goal = found;
     }
     const r = start === goal ? [] : route(start, goal); if (!r) return [bx, bz];
+    if (straight && (!r.length || lineCost(ax, az, bx, bz) <= 1.15 * r.cost)) return [bx, bz];
     const n = r.length, pts = new Array(n * 2);
     for (let k = 0; k < n; k++) { pts[k * 2] = r[k] % N + 0.5; pts[k * 2 + 1] = ((r[k] / N) | 0) + 0.5; }
     if (exact && n) { pts[n * 2 - 2] = bx; pts[n * 2 - 1] = bz; } else if (exact) return [bx, bz];
     // Cut corners where the way is open and let each turning point sit off-centre, so routes bend like footpaths, not like a grid.
     const smooth = []; let cx = ax, cz = az;
     for (let k = 0; k < n;) {
-      let j = k; for (let q = Math.min(n - 1, k + 5); q > k; q--) if (dist(cx, cz, pts[q * 2], pts[q * 2 + 1]) < 9 && clear(cx, cz, pts[q * 2], pts[q * 2 + 1])) { j = q; break; }
+      // (a corner is cut only where the short way is not much worse going than the way round: a path is followed round its bends)
+      let j = k, round = 0, px = cx, pz = cz;
+      const upto = Math.min(n - 1, k + 5), legs = []; for (let q = k; q <= upto; q++) { round += lineCost(px, pz, pts[q * 2], pts[q * 2 + 1]); legs.push(round); px = pts[q * 2]; pz = pts[q * 2 + 1]; }
+      for (let q = upto; q > k; q--) if (dist(cx, cz, pts[q * 2], pts[q * 2 + 1]) < 9 && clear(cx, cz, pts[q * 2], pts[q * 2 + 1]) && lineCost(cx, cz, pts[q * 2], pts[q * 2 + 1]) <= 1.12 * legs[q - k]) { j = q; break; }
       let x = pts[j * 2], z = pts[j * 2 + 1];
       if (j < n - 1) { const h = Math.imul(idx(x, z) + 1, 2654435761) >>> 0; x += ((h & 255) / 255 - 0.5) * 0.6; z += (((h >>> 8) & 255) / 255 - 0.5) * 0.6; }
       smooth.push(x, z); cx = x; cz = z; k = j + 1;
     }
     return smooth;
   }
-  const flush = () => routes.clear();
+  const flush = () => { routes.clear(); costs = null; };
   // The nearest tile to (cx, cz) that passes the test, searching outward in rings.
   function near(cx, cz, maxR, test, minR = 0) {
     cx = Math.floor(cx); cz = Math.floor(cz);
@@ -191,7 +214,7 @@ export function tiles(S) {
     }
     return null;
   }
-  return { N, inside, idx, kindAt, open, clear, path, near, flush };
+  return { N, inside, idx, kindAt, open, clear, path, near, flush, cost, lineCost };
 }
 
 // --- names -----------------------------------------------------------------------

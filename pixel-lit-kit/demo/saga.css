@@ -101,6 +101,8 @@ body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothin
 .saga .speed .rate{display:block;min-height:20px;margin-top:2px;color:var(--straw)}
 .saga .skip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}
 .saga .skip span{color:var(--straw);margin-right:2px}
+.saga .skip button.on{color:var(--ember)}
+.saga .skip .note{flex-basis:100%;margin:0;min-height:18px}
 .saga .skipping{display:flex;gap:8px;align-items:center;margin-top:8px}
 .saga .meter{position:relative;flex:1;height:8px;background:var(--soot);box-shadow:0 2px 0 var(--grain)}
 .saga .meter b{display:block;height:100%;width:0;background:var(--ember)}
@@ -332,5 +334,6 @@ body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothin
   .saga .grip i{display:none}
   .saga .tools{flex-direction:row;right:auto;left:max(10px,env(safe-area-inset-left,0px));bottom:10px}
   .saga #status{right:calc(var(--cover-r) + 10px);bottom:60px}
+  .saga .skip .note{flex-basis:auto;min-height:0}
 }
 @media (prefers-reduced-motion:reduce){.saga .fire.live{animation:none}.saga #status.said{animation:none}}

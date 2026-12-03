@@ -2,17 +2,17 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=16';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=16';
-import { WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=16';
-import { BUILD, needBy } from './saga/build.js?b=16';
-import { PILE, pileAt } from './saga/work.js?b=16';
-import { NAME } from './saga/town.js?b=16';
-import { ACTS, equip } from './saga/acts.js?b=16';
-import * as P from './saga/props.js?b=16';
-import * as G from './saga/stages.js?b=16';
-import { createPanel } from './saga/panel.js?b=16';
-import { createKeeper } from './saga/keep.js?b=16';
+import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=17';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=17';
+import { firmOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=17';
+import { BUILD, needBy } from './saga/build.js?b=17';
+import { PILE, pileAt } from './saga/work.js?b=17';
+import { NAME } from './saga/town.js?b=17';
+import { ACTS, equip } from './saga/acts.js?b=17';
+import * as P from './saga/props.js?b=17';
+import * as G from './saga/stages.js?b=17';
+import { createPanel } from './saga/panel.js?b=17';
+import { createKeeper } from './saga/keep.js?b=17';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -63,13 +63,13 @@ const village = (id) => S.villages.find((u) => u.id === id);
 // made from them. The softening is the kit's own arithmetic and not the canvas's blur: iPhones have no such blur, and
 // there every tile and every footprint showed as a square.
 const MR = 8, BAND = 8, BLOCK = 4;                 // map pixels to a tile; tile rows softened in one go; tiles along a block of repainting
-const PATH = [104, 82, 56], TROD = 2.6;            // the colour of trodden earth; how strongly footprints tell
+const PATH = [104, 82, 56], GRAVEL = [126, 117, 100], COBBLE = [88, 90, 100];      // trodden earth, gravel, cobbles
 let ground, maps = null, paintedAll = -1;
 function makeMaps() {
   const P = N * MR, M = N * TRAIL, most = P * BAND * MR, nb = Math.ceil(N / BLOCK);
   const map = () => { const t = new THREE.DataTexture(new Uint8ClampedArray(P * P * 4), P, P); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
-  return { P, M, nb, mask: map(), tint: map(), look: new Float32Array(N * N * 3), soil: new Float32Array(N * N * 4), worn: new Float32Array(M * M),
-    tiles: softener(N, MR, 0.375), cells: softener(M, MR / TRAIL, 0.75), a: new Float32Array(most * 3), b: new Float32Array(most * 4), f: new Float32Array(most),
+  return { P, M, nb, mask: map(), tint: map(), look: new Float32Array(N * N * 3), soil: new Float32Array(N * N * 4), worn: new Float32Array(M * M), stone: new Float32Array(M * M), laid: false,
+    tiles: softener(N, MR, 0.375), cells: softener(M, MR / TRAIL, 0.75), a: new Float32Array(most * 3), b: new Float32Array(most * 4), f: new Float32Array(most), g: new Float32Array(most),
     blocks: new Uint8Array(nb * nb) };
 }
 const hash = (i) => { let h = Math.imul(i, 374761393) ^ 668265263; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -81,7 +81,7 @@ const bedsTilled = (b) => (b.prog >= 1 ? b.w * b.d : b.step >= 1 ? Math.floor(fr
 function soilAt(i, x, z) { const b = fieldById.get(-L.occ[i]); if (!b) return false; return (z - b.z) * b.w + (x - b.x) < bedsCut(b); }
 // What one tile is: how thick its grass and flowers, whether it is water, what colour its bare earth; and its footprints.
 function paintTile(i) {
-  const x = i % N, z = (i / N) | 0, k = L.kind[i], occ = L.occ[i], burnt = L.burnt[i], fert = L.fert[i], soil = occ < -1 && soilAt(i, x, z), { look, soil: earth, worn, M } = maps;
+  const x = i % N, z = (i / N) | 0, k = L.kind[i], occ = L.occ[i], burnt = L.burnt[i], fert = L.fert[i], soil = occ < -1 && soilAt(i, x, z), { look, soil: earth, worn, stone, M } = maps;
   let r = 0, g = 0, b = 0, tr = 0, tg = 0, tb = 0, ta = 0;
   if (k === WATER) { b = 255; tr = 30; tg = 74; tb = 104; ta = 1; } else if (k === SHALLOW) { b = 255; tr = 58; tg = 118; tb = 136; ta = 1; }
   else if (k === SAND) { r = 14; tr = 176; tg = 152; tb = 106; ta = 1; } else if (k === ROCK) { r = 26; tr = 112; tg = 110; tb = 116; ta = 1; }
@@ -92,27 +92,33 @@ function paintTile(i) {
   }
   look[i * 3] = r; look[i * 3 + 1] = g; look[i * 3 + 2] = b;
   earth[i * 4] = tr * ta; earth[i * 4 + 1] = tg * ta; earth[i * 4 + 2] = tb * ta; earth[i * 4 + 3] = ta;
-  // footprints tell on open grass, and the first few leave no mark
+  // Footprints tell on open grass, slowly: the first dozen passes leave no mark, thirty a faint line of bent grass, a
+  // hundred a bare path (0 to 100 here). Where stone has been laid, which kind.
   const open = k === GRASS && occ <= 0 && burnt <= 30 && !soil;
-  for (let q = 0; q < TRAIL; q++) for (let n = 0, j = (z * TRAIL + q) * M + x * TRAIL; n < TRAIL; n++, j++) worn[j] = open ? Math.max(0, L.trail[j] - 12) : 0;
+  for (let q = 0; q < TRAIL; q++) for (let n = 0, j = (z * TRAIL + q) * M + x * TRAIL; n < TRAIL; n++, j++) { worn[j] = open ? 100 * firmOf(L.trail[j]) ** 0.8 : 0; const lv = open ? L.paved[j] : 0; stone[j] = lv; if (lv) maps.laid = true; }
 }
 // Work out the maps over a rectangle of tiles: the tiles softened into one another, and the footprints laid over them
 // as a smooth ribbon (a line of trodden cells, straight or slanting, comes out as one even path).
 function soften(x0, z0, x1, z1) {
-  const { P, M, mask, tint, look, soil, worn, tiles, cells, a, b, f } = maps, md = mask.image.data, td = tint.image.data, ax = x0 * MR, bx = x1 * MR, w = bx - ax, far = cells.reach + 1;
+  const { P, M, mask, tint, look, soil, worn, stone, tiles, cells, a, b, f, g: gv } = maps, md = mask.image.data, td = tint.image.data, ax = x0 * MR, bx = x1 * MR, w = bx - ax, far = cells.reach + 1;
   for (let zt = z0; zt < z1; zt += BAND) {
     const ze = Math.min(z1, zt + BAND), az = zt * MR, bz = ze * MR, h = bz - az;
     tiles(look, 3, ax, az, bx, bz, a); tiles(soil, 4, ax, az, bx, bz, b);
     let trod = false;                                                          // is any footprint in reach of these pixels?
     for (let cz = Math.max(0, zt * TRAIL - far), ce = Math.min(M, ze * TRAIL + far); cz < ce && !trod; cz++) for (let j = cz * M + Math.max(0, x0 * TRAIL - far), e = cz * M + Math.min(M, x1 * TRAIL + far); j < e; j++) if (worn[j] > 0) { trod = true; break; }
-    if (trod) cells(worn, 1, ax, az, bx, bz, f);
+    if (trod) { cells(worn, 1, ax, az, bx, bz, f); if (maps.laid) cells(stone, 1, ax, az, bx, bz, gv); }
     for (let z = 0, i = 0; z < h; z++) for (let x = 0, o = ((az + z) * P + ax) * 4; x < w; x++, i++, o += 4) {
-      const r = a[i * 3], g = a[i * 3 + 1], wet = a[i * 3 + 2], F = trod ? f[i] * TROD : 0; let sr = b[i * 4], sg = b[i * 4 + 1], sb = b[i * 4 + 2], sa = b[i * 4 + 3];
+      const r = a[i * 3], g = a[i * 3 + 1], wet = a[i * 3 + 2], F = trod ? f[i] : 0; let sr = b[i * 4], sg = b[i * 4 + 1], sb = b[i * 4 + 2], sa = b[i * 4 + 3];
       if (F > 0.5) {
-        // trodden: the grass thins to nothing, no flowers, and the earth shows the colour of a path
-        const p = Math.min(1, F / 80) * (1 - wet / 255), q = 1 - p;
-        md[o] = Math.max(Math.min(r, 8), r - 2.2 * F); md[o + 1] = g * (1 - clamp((F - 20) / 30));
-        sr = PATH[0] * p + sr * q; sg = PATH[1] * p + sg * q; sb = PATH[2] * p + sb * q; sa = p + sa * q;
+        // trodden: the grass thins to nothing, no flowers, and the earth shows the colour of a path; or of the stone laid on it
+        const p = Math.min(1, F / 70) * (1 - wet / 255), q = 1 - p, G = maps.laid ? gv[i] : 0; let pr = PATH[0], pg = PATH[1], pb = PATH[2];
+        if (G > 0.02) {
+          // gravel is speckled pebble by pebble; cobbles are set in courses, each stone a little lighter or darker than the next
+          const px = ax + x, pz = az + z, k1 = Math.min(1, G), k2 = clamp(G - 1), row = pz >> 1, n1 = hash(pz * 8191 + px) - 0.5, n2 = hash(row * 4099 + ((px + (row & 1) * 2) >> 2)) - 0.5, tone = 1 + (n1 * 0.34 * (1 - k2) + (n2 * 0.3 + n1 * 0.08) * k2) * k1;
+          pr = (PATH[0] + (GRAVEL[0] - PATH[0]) * k1 + (COBBLE[0] - GRAVEL[0]) * k2) * tone; pg = (PATH[1] + (GRAVEL[1] - PATH[1]) * k1 + (COBBLE[1] - GRAVEL[1]) * k2) * tone; pb = (PATH[2] + (GRAVEL[2] - PATH[2]) * k1 + (COBBLE[2] - GRAVEL[2]) * k2) * tone;
+        }
+        md[o] = Math.max(Math.min(r, 8) * (1 - Math.min(1, G)), r - 3.2 * F); md[o + 1] = g * (1 - clamp((F - 10) / 25));       // (a weed or two in a dirt path; none in stone)
+        sr = pr * p + sr * q; sg = pg * p + sg * q; sb = pb * p + sb * q; sa = p + sa * q;
       } else { md[o] = r; md[o + 1] = g; }
       md[o + 2] = wet; md[o + 3] = 255;
       if (sa > 0.002) { td[o] = sr / sa; td[o + 1] = sg / sa; td[o + 2] = sb / sa; td[o + 3] = sa * 255; } else td[o] = td[o + 1] = td[o + 2] = td[o + 3] = 0;
@@ -197,7 +203,7 @@ const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++
 const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
 
 // Things that stand still: made when they come into view, dropped when they leave or change.
-const statics = new Map(), falling = [], hidden = new Map(); let stamp = 0, woods = [];
+const statics = new Map(), falling = [], hidden = new Map(), lampsShown = []; let stamp = 0, woods = [];
 function syncStatics(inView) {
   stamp++; const season = sim.calendar().season;
   const keep = (key, make, update) => { let e = statics.get(key); if (!e) { e = { sprites: make() }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
@@ -209,8 +215,8 @@ function syncStatics(inView) {
     const e = keep(`t${t.id}:${sz}`, () => {
       const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
       s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
-    }, (s) => s[0].frame(season));
-    if (sz && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
+    }, (s) => s[0].frame(t.dead ? 4 : season));
+    if (sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
   }
   for (const n of S.nodes) {
     if (!inView(n.x, n.z, 3)) continue;
@@ -250,12 +256,13 @@ function syncStatics(inView) {
   }
   for (const it of S.items) {
     if (!inView(it.x, it.z, 4)) continue;
-    if (it.type === 'trunk') { const kind = it.kind ? 'oak' : 'pine'; keep(`i${it.id}`, () => [prop(`trunk${kind}${it.size}${it.kind ? season : ''}`, () => G.makeTrunk(kind, it.size, season), it.x, it.z, 4).face(it.dir > 0 ? Math.PI / 2 : -Math.PI / 2)], (s) => { s[0].off = hidden.has(`${it.x.toFixed(2)},${it.z.toFixed(2)}`); s[0].frame(it.stage < 2 ? it.stage : it.n > it.n0 * 0.67 ? 2 : it.n > it.n0 * 0.34 ? 3 : 4); }); }
+    if (it.type === 'trunk') { const kind = it.kind ? 'oak' : 'pine', sn = it.bare ? 3 : season; keep(`i${it.id}`, () => [prop(`trunk${kind}${it.size}${it.kind ? sn : ''}`, () => G.makeTrunk(kind, it.size, sn), it.x, it.z, 4).face(it.dir > 0 ? Math.PI / 2 : -Math.PI / 2)], (s) => { s[0].off = hidden.has(`${it.x.toFixed(2)},${it.z.toFixed(2)}`); s[0].frame(it.stage < 2 ? it.stage : it.n > it.n0 * 0.67 ? 2 : it.n > it.n0 * 0.34 ? 3 : 4); }); }
     else if (it.type === 'carcass') keep(`i${it.id}`, () => [prop('carcass', G.makeCarcass, it.x, it.z, 4).row(it.id % 4)], (s) => s[0].frame(it.stage ? 1 : 0));
   }
   for (const d of S.bodies) if (!d.held && inView(d.x, d.z, 2)) keep(`d${d.id}`, () => [prop('body', G.makeBody, d.x, d.z, 4).row(d.id % 4)]);
   for (const g of S.graves) if (inView(g.x, g.z, 2)) keep(`g${g.id}`, () => [prop(`grave${g.var}`, () => P.makeGrave(g.var), g.x + 0.5, g.z + 0.5)]);
   for (const f of S.fires) if (inView(f.x, f.z, 3)) keep(`f${f.x},${f.z}`, () => [place(sheet('flame', P.makeFlame, 1), f.x + 0.5, f.z + 0.5, { glow: 2.2 })]);
+  lampsShown.length = 0; for (const l of S.lamps) if (inView(l.x, l.z, 3)) lampsShown.push([l, keep(`l${l.id}:${l.kind}`, () => [prop(`lamp${l.kind}`, () => P.makeLamp(l.kind), l.x, l.z, 4, { glow: 2.1 }).row(l.id % 4)]).sprites[0]]);
   if (S.cart && inView(S.cart.x, S.cart.z, 3)) keep('cart', () => [prop('cart', P.makeCart, S.cart.x, S.cart.z, 8).face(0.8)]);
   for (const [k, e] of statics) if (e.stamp !== stamp) { for (const s of e.sprites) kill(s); statics.delete(k); e.gone = true; }
   woods = woods.filter((e) => !e.gone);
@@ -327,6 +334,9 @@ function animOf(p, e, now) {
 }
 const beasts = new Map();
 const BEAST = { sheep: () => P.makeSheep(), deer: () => P.makeDeer(), wolf: () => P.makeWolf() };
+// The young are small: a lamb, a fawn or a cub is half its mother's size at first, three quarters by three months, grown by nine.
+const SCALE = [0.5, 0.74, 1], sizeOf = (a) => { const y = (S.t - a.born) / YEAR; return y < 0.25 ? 0 : y < 0.75 ? 1 : 2; };
+const beastSheet = (a, k) => sheet(k === 2 ? a.type : `${a.type}:${k}`, () => { const m = BEAST[a.type](); m.object.scale.setScalar(SCALE[k]); return m; }, 8);
 
 // --- emotes -----------------------------------------------------------------------
 const GLYPHS = {
@@ -383,13 +393,55 @@ window.saga = { stage, state };
 // --- time ---------------------------------------------------------------------------
 // One second of the world is one second of yours, times the speed chosen. To cross a night or a season without
 // watching it, time can be let pass: the world runs as fast as the machine will go until the moment asked for.
-function setRate(rate) { tally(); state.rate = rate; if (rate) state.was = rate; unkept = true; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
-function pass(hours) { const was = state.skip; state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS) } : null; if (was?.away) welcome(was); panel?.update(true); }
-// Run on toward the moment being let pass to, for at most `budget` milliseconds of this machine's time.
-function leap(budget) {
-  const k = state.skip, t0 = performance.now();
-  while (S.ms < k.until && performance.now() - t0 < budget) sim.stepMs(Math.min(k.until - S.ms, 900000));
-  if (S.ms >= k.until) { state.skip = null; resync = true; if (k.away) welcome(k); panel?.update(true); }
+function setRate(rate) { tally(); state.rate = rate; if (rate !== 1) state.held = null; if (rate) state.was = rate; unkept = true; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
+// A skip somebody is watching plays as a time-lapse: long enough to see the light swing round and the day's work
+// get done, never a wait. (An hour or two takes two seconds, a day four, a week six; a season or a year goes as fast
+// as the machine will.) When it ends, or is stopped, the page says what went by and what time it has become.
+const paceOf = (ms) => (ms <= 2 * MS ? 2 : ms <= 30 * MS ? 4 : ms <= 8 * 24 * MS ? 6 : 0);
+const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+const went = (ms) => { const m = Math.round(ms / 60000), t = m === 60 ? 'an hour' : m === 1440 ? 'a day' : m === 10080 ? 'a week' : lapse(ms); return t.charAt(0).toUpperCase() + t.slice(1); };
+function pass(hours, o = {}) {
+  const was = state.skip; if (hours > 0 && !o.sync) state.held = null;
+  state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS), began: last, secs: paceOf(hours * MS), ...o } : null;
+  if (was) ended(was, true); panel?.update(true);
+}
+function ended(k, stopped = false) {
+  if (k.away) return welcome(k);
+  const span = S.ms - k.from, now = `It is ${hhmm(S.t % 24)} on ${sim.calendar().label}.`;
+  if (k.sync && !stopped) return inStep(k.sync);
+  if (span >= 60000) say(`${went(span)} went by. ${now}`); else if (stopped) say(now);
+}
+// Run on toward the moment being let pass to, for at most `budget` milliseconds of this machine's time; when somebody
+// is watching, no further than the time-lapse has got to.
+function leap(budget, watched = false) {
+  const k = state.skip, t0 = performance.now(); let goal = k.until;
+  if (watched && k.secs) goal = Math.min(goal, k.from + Math.round((k.until - k.from) * clamp((last - k.began) / (k.secs * 1000))));
+  while (S.ms < goal && performance.now() - t0 < budget) sim.stepMs(Math.min(goal - S.ms, 900000));
+  if (S.ms >= k.until) { state.skip = null; resync = true; ended(k); panel?.update(true); }
+}
+// Your own clock. The valley's year begins at the spring equinox, so its first day is the 20th of March; its days
+// are as long as yours. To bring the two together the valley lets time pass until its hour (and, if asked, its day
+// of the year) is yours, and then goes on at one second to the second. It cannot be set like a watch: everything in
+// it has to live through the time between.
+const DAYMS = 24 * MS, YEARMS = YEAR * MS;
+function yours(d = new Date()) {
+  const y = d.getFullYear(), eq = new Date(y, 2, 20), from = d >= eq ? eq : new Date(y - 1, 2, 20);
+  const doy = Math.min(364, Math.round((new Date(y, d.getMonth(), d.getDate()) - from) / 86400000));
+  return { doy, ms: d.getHours() * MS + d.getMinutes() * 60000 + d.getSeconds() * 1000 + d.getMilliseconds() };
+}
+// How far the valley is behind your clock: by the hour alone, or by the day of the year as well.
+function behind(date = false, d = new Date()) { const r = yours(d), span = date ? YEARMS : DAYMS; return (((date ? r.doy * DAYMS + r.ms : r.ms) - S.ms % span) % span + span) % span; }
+const stepWith = () => { if (state.held && !state.skip && state.rate === 1) return state.held; const off = (date) => { const b = behind(date); return Math.min(b, (date ? YEARMS : DAYMS) - b); }; return state.rate !== 1 || state.skip || off(false) > 90000 ? null : off(true) <= 90000 ? 'date' : 'time'; };
+function syncClock(date = false) {
+  const gap = behind(date); if (state.skip) pass(0);
+  if (gap < 1000) return inStep(date ? 'date' : 'time');
+  snapshot(`Before keeping your time: ${sim.calendar().label}, ${hhmm(S.t % 24)}`);
+  pass(gap / MS, { sync: date ? 'date' : 'time' });
+}
+// The skip took a little of your time too: make that up, and go on at your pace.
+function inStep(kind) {
+  const gap = behind(kind === 'date'); if (gap < 2 * MS) sim.stepMs(gap);
+  setRate(1); state.held = kind; unkept = true; say(`The valley keeps your ${kind === 'date' ? 'time and date' : 'time'} now: it is ${hhmm(S.t % 24)} on ${sim.calendar().label}.`);
 }
 
 // --- kept, and going on unwatched ------------------------------------------------------
@@ -420,7 +472,7 @@ function keep() {
   if (!keeper || !started) return Promise.resolve(false);
   const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
   unkept = false; keptAt = Date.now(); keptMs = S.ms;
-  return keeper.write({ v: 1, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
+  return keeper.write({ v: 1, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
 }
 function setAway(on) { tally(); state.away = !!on; if (!on) owed = 0; unkept = true; try { localStorage.setItem('emberwick-away', on ? '1' : '0'); } catch { /* private window */ } panel?.update(true); }
 if (keeper) {
@@ -435,7 +487,6 @@ if (keeper) {
 }
 // Markers to return to: where the watcher came in, the moment before each thing they did, each midnight, each new year.
 // The ten newest are kept, and six new years.
-const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 function snapshot(label, yearly = false) {
   state.snaps.push({ label, data: sim.save(), pop: S.people.length, yearly });
   let days = 0, years = 0; for (let i = state.snaps.length - 1; i >= 0; i--) { const s = state.snaps[i]; if (s.yearly ? ++years > 6 : ++days > 10) state.snaps.splice(i, 1); }
@@ -465,7 +516,10 @@ function frame(now) {
       else { snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; panel?.update(true); }
     }
   }
-  if (state.skip) leap(22);
+  // A valley that keeps your time follows your clock itself, not a count of frames, so it cannot fall behind it
+  // however slowly the frames come. If it finds itself far from your clock (it was told to wait), it lets go.
+  if (state.held && !state.skip && state.rate === 1) { const span = state.held === 'date' ? YEARMS : DAYMS, gap = behind(state.held === 'date'); if (gap <= 600000) lived = gap; else if (span - gap <= 600000) lived = 0; else { state.held = null; panel?.update(true); } }
+  if (state.skip) leap(22, true);
   else if (state.rate > 0) sim.stepMs(Math.round(lived * state.rate));
   // How fast things move on screen: true to life at 1x, a little brisker as time speeds up, never a blur.
   const rate = state.skip ? 1e6 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
@@ -562,10 +616,11 @@ function frame(now) {
   // animals
   const alive = new Set();
   for (const a of S.animals) {
-    if (a.gone) continue; alive.add(a.id); sim.pos(a, at); let s = beasts.get(a.id);
-    if (!s) { if (!inRect(wx(at[0]), wx(at[1]), 3)) continue; const sh = sheet(a.type, BEAST[a.type], 8); s = place(sh, at[0], at[1], { caster: shadow(sh) }); s.ax = at[0]; s.az = at[1]; s.walk = (a.id % 7) / 7; beasts.set(a.id, s); }
+    if (a.gone) continue; alive.add(a.id); sim.pos(a, at); let s = beasts.get(a.id); const k = sizeOf(a);
+    if (s && s.size !== k) { kill(s); beasts.delete(a.id); s = null; }                                 // it has grown
+    if (!s) { if (!inRect(wx(at[0]), wx(at[1]), 3)) continue; const sh = beastSheet(a, k); s = place(sh, at[0], at[1], { caster: shadow(sh) }); s.size = k; s.ax = at[0]; s.az = at[1]; s.walk = (a.id % 7) / 7; beasts.set(a.id, s); }
     const d = Math.hypot(at[0] - s.ax, at[1] - s.az), moving = !!a.leg, run = a.act === 'run'; s.ax = at[0]; s.az = at[1];
-    if (moving && tempo) s.walk += Math.min(d / (run ? 1.6 : 0.75), dt * (run ? 4 : 2.4));
+    if (moving && tempo) s.walk += Math.min(d / ((run ? 1.6 : 0.75) * SCALE[k]), dt * (run ? 4 : 2.4) / SCALE[k]);
     const [from, n] = moving ? [0, 4] : a.act === 'graze' ? [4, 2] : [6, 1];
     s.position.set(wx(at[0]), 0, wx(at[1])); s.face(a.heading).frame(from + (moving ? Math.floor(s.walk * n) % n : Math.floor(time * 0.8 * (tempo ? 1 : 0) + a.id) % n));
   }
@@ -577,7 +632,13 @@ function frame(now) {
   for (const v of S.villages) { if (!v.pop || !(v.fuel > 0)) continue; const burn = Math.min(1, v.fuel / 3) * (0.85 + 0.15 * Math.sin(time * 13 + v.id) * Math.sin(time * 7.3)) * (0.7 + 2.4 * dark); lights.push([wx(v.x + 0.5), 0.75, wx(v.z + 0.5), 1.3 * burn, 0.62 * burn, 0.2 * burn, 9]); }
   for (const f of S.fires) { const k = (1 + 1.6 * dark) * (0.8 + 0.2 * Math.sin(time * 11 + f.x)); lights.push([wx(f.x + 0.5), 1, wx(f.z + 0.5), 1.5 * k, 0.6 * k, 0.16 * k, 7]); }
   if (dark > 0.05) for (const b of S.buildings) if ((b.kind === 'tower' || b.kind === 'smithy' || b.kind === 'shrine' || b.kind === 'oven') && b.prog >= 1) lights.push([wx(b.x + b.w / 2), b.kind === 'tower' ? 3.4 : 1, wx(b.z + b.d / 2 + (b.kind === 'tower' ? 0 : 0.8)), 1.1 * dark, 0.55 * dark, 0.2 * dark, 6]);
-  lights.sort((a, b) => (a[0] - stage.focus.x) ** 2 + (a[2] - stage.focus.z) ** 2 - (b[0] - stage.focus.x) ** 2 - (b[2] - stage.focus.z) ** 2);
+  // lamps by the paths: a torch gutters, a lantern burns steady
+  for (const [l, sp] of lampsShown) sp.frame(l.lit ? 1 + Math.floor(time * (l.kind ? 3 : 9) + l.id * 1.7) % 3 : 0);
+  for (const l of S.lamps) { if (!l.lit) continue; const k = (0.45 + 0.75 * dark) * (l.kind ? 1.15 + 0.04 * Math.sin(time * 5 + l.id) : 0.82 + 0.18 * Math.sin(time * 12 + l.id * 2.3) * Math.sin(time * 7.7 + l.id)); lights.push([wx(l.x), l.kind ? 1.5 : 1.95, wx(l.z + 0.12), 1.25 * k, 0.66 * k, 0.26 * k, l.kind ? 7.5 : 6]); }
+  // Six lights can shine at once: the six nearest the middle of the view, each fading out before it would give way to a nearer one.
+  const far = (l) => Math.hypot(l[0] - stage.focus.x, l[2] - stage.focus.z);
+  lights.sort((a, b) => far(a) - far(b));
+  if (lights.length > 6) { const edge = far(lights[6]); for (let i = 0; i < 6; i++) { const l = lights[i], k = clamp((edge - far(l)) / (0.25 * edge + 0.5)); l[3] *= k; l[4] *= k; l[5] *= k; } }
   let slot = 0; for (; slot < Math.min(6, lights.length); slot++) { const l = lights[slot]; stage.setLight(slot, [l[0], l[1], l[2]], [l[3], l[4], l[5]], l[6]); }
   for (; slot < 6; slot++) stage.setLight(slot, [0, -50, 0], [0, 0, 0], 1);
   shownFolk.sort((a, b) => (wx(a.x) - stage.focus.x) ** 2 + (wx(a.z) - stage.focus.z) ** 2 - (wx(b.x) - stage.focus.x) ** 2 - (wx(b.z) - stage.focus.z) ** 2);
@@ -600,7 +661,7 @@ const loop = (now) => { frame(now); requestAnimationFrame(loop); };
 
 // --- input ---------------------------------------------------------------------------
 const coarse = matchMedia('(pointer: coarse)').matches;
-const HINT = `Drag to look around, ${coarse ? 'pinch' : 'scroll'} to zoom. Tap a person to read their mind, a building to hear why it is there.`;
+const HINT = `Drag to look around, ${coarse ? 'pinch' : 'scroll'} to zoom. Tap a person to read their mind; tap a building, an animal, a tree or a path to hear about it.`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 function focusOn(x, z) { state.follow = false; stage.focus.set(wx(x), 0.8, wx(z)); }
 function select(id, follow = true) {
@@ -622,6 +683,35 @@ function describe(b) {
   if (owner) t += ` ${owner.name} chose the spot${b.why ? `: ${b.why}` : ''}.`;
   if (home.length) t += ` Home to ${home.map((p) => p.name).join(', ')}.`;
   return t;
+}
+// What a touch on something that is neither a person nor a building says: an animal's sex and age and whether she is
+// carrying, a tree's kind and years, a lamp, the path underfoot.
+const years = (y) => { const m = Math.round(y * 12); return y < 1 / 12 ? 'newborn' : y < 1 ? `${m} month${m === 1 ? '' : 's'} old` : `${Math.floor(y)} year${Math.floor(y) === 1 ? '' : 's'} old`; };
+function tell(x, z) {
+  let a = null, bd = 1.0; for (const o of S.animals) { if (o.gone) continue; sim.pos(o, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.2); if (d < bd) { bd = d; a = o; } }
+  if (a) {
+    const y = (S.t - a.born) / YEAR, f = a.sex === 'f', small = y < 0.75, v = a.v && village(a.v), due = a.due ? Math.max(1, Math.round((a.due - S.t) / 24)) : 0;
+    const name = a.type === 'sheep' ? (small ? `A ${f ? 'ewe' : 'ram'} lamb` : f ? 'A ewe' : 'A ram') : a.type === 'deer' ? (small ? `A ${f ? 'doe' : 'buck'} fawn` : f ? 'A doe' : 'A stag') : small ? `A wolf cub, ${f ? 'female' : 'male'}` : f ? 'A she-wolf' : 'A dog wolf';
+    return `${name}, ${years(y)}${due ? `, ${a.type === 'sheep' ? 'in lamb' : 'carrying a fawn'}, due in ${due > 13 ? `${Math.round(due / 7)} weeks` : `${due} day${due === 1 ? '' : 's'}`}` : ''}${small && a.mum && S.animals.some((m) => m.id === a.mum && !m.gone) ? ', keeping by its mother' : ''}${a.type === 'sheep' && y >= 0.8 ? (a.shorn ? ', shorn this year' : ', in full fleece') : ''}${v ? `. One of ${v.name}'s flock` : ''}.`;
+  }
+  const l = S.lamps.find((q) => Math.hypot(q.x - x, q.z - z - 0.3) < 0.8);
+  if (l) { const by = sim.person(l.by); return `${l.kind ? 'An iron lantern' : 'A torch on a post'} beside the path${by ? `, set there by ${by.name}` : ''}. ${l.lit ? (l.kind ? 'It will burn till morning.' : 'It is lit: a torch lasts about six hours.') : 'Somebody lights it at dusk with a brand from the fire.'}`; }
+  let t = null; bd = 0.9; for (const o of S.trees) { const d = Math.hypot(o.x - x, o.z - z - 0.25); if (d < bd) { bd = d; t = o; } }
+  if (t) {
+    const oak = !!t.kind, kind = oak ? 'oak' : 'pine', an = oak ? 'An' : 'A', yrs = Math.max(1, Math.round(t.age * 0.6));       // a tree's age counts growing seasons at five to three
+    if (t.stump) return oak && !t.rot ? 'An oak stump. It will send up new shoots.' : `${an} ${kind} stump, rotting where it stands.`;
+    if (t.dead) return `A dead ${kind}, still standing. It will come down in a few years, if nobody fells it for firewood first.`;
+    return `${an} ${kind}${t.age < 10 ? ' sapling' : ''}, about ${yrs} year${yrs === 1 ? '' : 's'} old${t.cop ? ', grown again from a cut stump' : ''}${t.age / t.span > 0.8 ? ', and near the end of its time' : t.age >= 30 ? ', old enough to seed' : ''}.`;
+  }
+  const n = S.nodes.find((q) => q.type === 'bush' && Math.hypot(q.x - x, q.z - z - 0.2) < 0.8);
+  if (n) { const y = (S.t - n.born) / YEAR; return y < 2 ? `A young bush, ${years(y)}: it will not bear for another ${Math.max(1, Math.round((2 - y) * 12))} months.` : `A berry bush, ${years(y)}: ${n.n >= 2 ? `${Math.floor(n.n)} handfuls of berries on it` : 'nothing on it now'}.`; }
+  if (x >= 0 && z >= 0 && x < N && z < N) {
+    const i = Math.floor(z) * N + Math.floor(x), r = L.road[i], w = L.wear[i];
+    if (r) return r > 1 ? 'A cobbled road: dressed stone, firm in any weather. People walk three tenths faster on it than over grass, and choose it when they can.' : 'A gravelled path: a quarter faster than walking over grass, and no mud when it rains.';
+    if (L.kind[i] === GRASS && w >= 200) return 'A path beaten bare by feet: a fifth faster than the grass beside it, except when rain turns it to mud.';
+    if (L.kind[i] === GRASS && w > 40) return 'A line worn in the grass. If people keep walking it, it will become a path; if they stop, the grass will have it back by the end of a summer.';
+  }
+  return null;
 }
 // One finger, or the mouse, drags the land about. Two fingers pinch it nearer or further, and carry it along with them.
 const fingers = new Map(), clampK = (z) => Math.max(kMin(), Math.min(kMax, z));
@@ -677,6 +767,7 @@ canvas.addEventListener('pointerup', (e) => {
   const g = S.graves.find((q) => Math.abs(q.x + 0.5 - x) < 0.8 && Math.abs(q.z + 0.5 - z) < 0.9); if (g) return select(g.who, false);
   const b = S.buildings.find((q) => x >= q.x && x < q.x + q.w && z >= q.z - 0.5 && z < q.z + q.d);
   if (b) return say(describe(b));
+  const told = tell(x, z); if (told) return say(told);
   const pl = sim.placeAt(x, z, 2); say(pl ? pl.name : HINT);
 });
 canvas.addEventListener('pointercancel', (e) => { if (!lift(e)) state.pan = null; });
@@ -717,6 +808,7 @@ const v0 = S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2);
 if (kept) {
   // as it was left: the speed (or the pause), the place being looked at and how near, and whoever was being followed
   if (!query.has('rate')) { state.rate = SPEEDS.includes(kept.rate) ? kept.rate : 0; state.was = SPEEDS.includes(kept.was) ? kept.was : state.rate || 1; }
+  if (state.rate === 1 && (kept.held === 'time' || kept.held === 'date')) state.held = kept.held;
   const view = kept.view || {};
   if (Number.isFinite(view.x) && Number.isFinite(view.z)) stage.focus.set(view.x, 0.8, view.z);
   if (view.zoom > 0) { zoom = clampK(Math.round(view.zoom)); layout(true); }
@@ -727,10 +819,10 @@ say('Carving the trees…'); await next();
 for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1));
 say('Waking the people…'); await next();
 for (const p of S.people) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
-panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; } });
+panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; } });
 if (kept) panel.fold();                                                             // no title page for somebody coming back
 layout();
-Object.assign(window.saga, { frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
+Object.assign(window.saga, { tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 say(HINT);
 // From here on the world is kept. Whatever time has gone by since it was last put away is counted on the first frame.
 seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); started = true;

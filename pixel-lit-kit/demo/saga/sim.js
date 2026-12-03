@@ -4,15 +4,15 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, givenName, houseName, GRASS, SHALLOW, ROCK, TRAIL } from './world.js?b=16';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=16';
-import { installLore } from './lore.js?b=16';
-import { installLegends } from './legends.js?b=16';
-import { installTown } from './town.js?b=16';
-import { installWork } from './work.js?b=16';
-import { installWild } from './wild.js?b=16';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SHALLOW, ROCK, TRAIL } from './world.js?b=17';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=17';
+import { installLore } from './lore.js?b=17';
+import { installLegends } from './legends.js?b=17';
+import { installTown } from './town.js?b=17';
+import { installWork } from './work.js?b=17';
+import { installWild } from './wild.js?b=17';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=16';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=17';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -34,18 +34,27 @@ const unpack = (text) => JSON.parse(text, (k, v) => {
   return a;
 });
 
+// A world kept by an older build is given what newer ones have: roads to lay, lamps to set, and for every animal a
+// sex and a day it was born (worked out from its number, so the same world always gets the same answer).
+function grownUp(S) {
+  const N = S.N; if (!S.land.road) S.land.road = new Uint8Array(N * N); if (!S.land.paved) S.land.paved = new Uint8Array(TRAIL * TRAIL * N * N); if (!S.lamps) S.lamps = [];
+  for (const a of S.animals) if (a.born == null) { const h = Math.imul(a.id, 0x9e3779b1) >>> 0; a.born = S.t - (1.2 + (h >>> 8) % 1000 / 1000 * (a.type === 'sheep' ? 5 : a.type === 'deer' ? 7 : 4)) * YEAR; a.sex = a.type === 'wolf' ? ((h >>> 3) & 1 ? 'f' : 'm') : (h >>> 3) % 3 ? 'f' : 'm'; }
+  for (const t of S.trees) if (t.span == null) lifeOf(t);
+  for (const n of S.nodes) if (n.type === 'bush' && n.born == null) n.born = S.t - (3 + (Math.imul(n.id, 0x9e3779b1) >>> 12) % 1000 / 1000 * 10) * YEAR;
+}
 export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const fresh = !state;
   let S;
-  if (state) { S = typeof state === 'string' ? unpack(state) : state; if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); }
+  if (state) { S = typeof state === 'string' ? unpack(state) : state; if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
   else {
     const g = generate(seed, N);
     S = { version: 3, seed, rng: (seed * 7919 + 13) | 0, ms: 6 * MS, t: 6, N, next: 1, seq: 0, hourAt: 7 * MS, fireAt: 0,
-      land: { kind: g.kind, fert: g.fert, wear: g.wear, occ: g.occ, burnt: g.burnt, trail: new Uint8Array(TRAIL * TRAIL * N * N) }, sites: g.sites.slice(0, 60),
-      trees: [], nodes: [], items: [], animals: [], packs: [], people: [], dead: {}, bodies: [], villages: [], buildings: [], graves: [], fires: [], events: [], tales: [], places: [], rumours: [], hist: [],
+      land: { kind: g.kind, fert: g.fert, wear: g.wear, occ: g.occ, burnt: g.burnt, trail: new Uint8Array(TRAIL * TRAIL * N * N), road: new Uint8Array(N * N), paved: new Uint8Array(TRAIL * TRAIL * N * N) }, sites: g.sites.slice(0, 60),
+      trees: [], nodes: [], items: [], animals: [], packs: [], lamps: [], people: [], dead: {}, bodies: [], villages: [], buildings: [], graves: [], fires: [], events: [], tales: [], places: [], rumours: [], hist: [],
       weather: { kind: 'clear', dry: 0, temp: 5, base: 5, dev: 0, cold: 0, settled: 0 }, tension: 0, lastInc: 0, gods: 0 };
-    for (const t of g.trees) S.trees.push({ id: S.next++, ...t });
+    for (const t of g.trees) S.trees.push(lifeOf({ id: S.next++, ...t }));
     for (const n of g.nodes) S.nodes.push({ id: S.next++, ...n });
+    grownUp(S);
   }
   const T = tiles(S), L = S.land;
   const byId = new Map(); for (const p of S.people) byId.set(p.id, p);
@@ -130,19 +139,19 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   function locate(o) { const g = o.leg; if (g) { const f = clamp((S.ms - g[2]) / (g[5] - g[2])); o.x = g[0] + (g[3] - g[0]) * f; o.z = g[1] + (g[4] - g[1]) * f; } return o; }
   // Feet wear the ground exactly where they fall.
   function tread(x0, z0, x1, z1) {
-    const d = dist(x0, z0, x1, z1), n = Math.max(1, Math.ceil(d * TRAIL / 0.9)), M = TRAIL * N; let was = -1;
+    const d = dist(x0, z0, x1, z1), n = Math.max(1, Math.ceil(d * TRAIL / 0.9)), M = TRAIL * N, step = S.weather.kind === 'clear' ? 2 : 3; let was = -1;      // one pass bends the grass; wet ground cuts up faster
     for (let k = 0; k <= n; k++) {
       const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (!T.inside(x, z)) continue;
       const i = T.idx(x, z); if (L.kind[i] !== GRASS) continue;
       const j = Math.floor(z * TRAIL) * M + Math.floor(x * TRAIL); if (j === was) continue; was = j;
-      const w = L.trail[j]; if (w < 250) { L.trail[j] = w + 5; if ((w >> 4) !== ((w + 5) >> 4)) C.dirty.add(i); }
+      const w = L.trail[j]; if (w < 250) { const to = Math.min(250, w + step); L.trail[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(i); }
     }
   }
   function halt(o) { const g = o.leg; if (!g) return; locate(o); tread(g[0], g[1], o.x, o.z); o.leg = null; }
   function startLeg(p, x1, z1, mode) {
     const dx = x1 - p.x, dz = z1 - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < 1e-4) return false;
-    const v = speed(p, mode), n = Math.max(1, Math.ceil(d / 0.5)); let secs = 0;
-    for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = p.x + dx * f, z = p.z + dz * f, i = T.inside(x, z) ? T.idx(x, z) : -1, kd = i < 0 ? GRASS : L.kind[i]; secs += d / n / (v * (kd === SHALLOW ? 0.45 : kd === ROCK ? 0.8 : 1 + 0.1 * (i < 0 ? 0 : L.wear[i]) / 255)); }
+    const v = speed(p, mode), n = Math.max(1, Math.ceil(d / 0.5)), mud = S.weather.kind !== 'clear' || !!S.weather.wet; let secs = 0;
+    for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = p.x + dx * f, z = p.z + dz * f, i = T.inside(x, z) ? T.idx(x, z) : -1, kd = i < 0 ? GRASS : L.kind[i]; secs += d / n / (v * (kd === SHALLOW ? 0.45 : kd === ROCK ? 0.8 : i < 0 ? 1 : paceOn(L, i, mud))); }
     p.heading = Math.atan2(dx, dz); p.leg = [p.x, p.z, S.ms, x1, z1, S.ms + Math.max(1, Math.round(secs * 1000))]; p.act = mode === 'run' ? 'run' : mode === 'sneak' ? 'sneak' : 'walk'; wake(p, 0, p.leg[5]); return true;
   }
   Object.assign(C, { locate, halt, tread });

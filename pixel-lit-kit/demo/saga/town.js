@@ -1,9 +1,9 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, SHALLOW, SAND, GRASS } from './world.js?b=16';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=16';
-import { BUILD } from './build.js?b=16';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, TRAIL } from './world.js?b=17';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=17';
+import { BUILD } from './build.js?b=17';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -14,14 +14,14 @@ const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9
 // How much each thing about a piece of ground matters, for each kind of building, to this particular person.
 const WEIGH = {
   tent: (p) => ({ fire: 1.6, kin: 0.6 * (0.5 + p.g.warm), dry: 0.6, open: 0.5 }),
-  hut: (p) => ({ fire: 0.9 * (0.4 + p.g.warm), water: 0.5, kin: 1.3 * (0.3 + p.g.warm), foe: 1.0, dry: 0.7, lean: 0.25 + 0.06 * p.skill.farm, path: 0.4, open: 0.4, edge: 0.9 * (1 - p.g.warm) * (1 - p.g.zest) }),
+  hut: (p) => ({ fire: 0.9 * (0.4 + p.g.warm), water: 0.5, kin: 1.3 * (0.3 + p.g.warm), foe: 1.0, dry: 0.7, lean: 0.25 + 0.06 * p.skill.farm, path: 1.0, open: 0.4, edge: 0.9 * (1 - p.g.warm) * (1 - p.g.zest) }),
   field: () => ({ soil: 2.6, water: 0.7, fire: 0.6, open: 1.2, own: 0.5 }),
   pen: () => ({ soil: 0.7, own: 1.0, fire: 0.4, water: 0.4, open: 0.7 }),
-  well: () => ({ homes: 1.5, water: 0.7, dry: 0.8, fire: 0.6 }),
-  oven: () => ({ fire: 1.0, store: 0.9, homes: 0.5 }),
-  store: () => ({ fire: 1.0, homes: 0.8, dry: 1.2, path: 0.6 }),
-  smithy: () => ({ away: 1.1, path: 0.6, fire: 0.5, open: 0.4 }),
-  loom: () => ({ pen: 0.8, homes: 0.6, fire: 0.5, own: 0.5 }),
+  well: () => ({ homes: 1.5, water: 0.7, dry: 0.8, fire: 0.6, path: 0.6 }),
+  oven: () => ({ fire: 1.0, store: 0.9, homes: 0.5, path: 0.5 }),
+  store: () => ({ fire: 1.0, homes: 0.8, dry: 1.2, path: 1.1 }),
+  smithy: () => ({ away: 1.1, path: 1.0, fire: 0.5, open: 0.4 }),
+  loom: () => ({ pen: 0.8, homes: 0.6, fire: 0.5, own: 0.5, path: 0.7 }),
   shrine: () => ({ graves: 1.3, place: 0.9, edge: 0.5, open: 0.3 }),
   tower: () => ({ wolf: 1.6, edge: 0.9, open: 0.8 }),
   monument: () => ({ fire: 1.0, path: 1.0, homes: 0.5, place: 0.5 }),
@@ -94,7 +94,7 @@ export function installTown(C) {
       if (W.kin != null) { const [d, who] = near(liked, cx, cz); f.kin = who ? 1 - clamp(d / 18) : 0; f.kinWho = who; }
       if (W.foe != null) { const [d, who] = near(foes, cx, cz); f.foe = who ? clamp(d / 18) : 0.5; f.foeWho = who; }
       if (W.soil != null || W.lean != null) { let s = 0; for (let b = 0; b < c.d; b++) for (let a = 0; a < c.w; a++) s += L.fert[(z + b) * N + x + a]; f.soil = s / (c.w * c.d * 255); f.lean = 1 - f.soil; }
-      if (W.path != null) { let m = 0; for (let b = -2; b < c.d + 2; b++) for (let a = -2; a < c.w + 2; a++) { const j = (z + b) * N + x + a; if (j >= 0 && j < N * N && L.wear[j] > m) m = L.wear[j]; } f.path = m / 255; }
+      if (W.path != null) { let m = 0; for (let b = -2; b < c.d + 2; b++) for (let a = -2; a < c.w + 2; a++) { const j = (z + b) * N + x + a; if (j < 0 || j >= N * N) continue; const k = L.road[j] ? 1 : firmOf(L.wear[j]); if (k > m) m = k; } f.path = m; }
       if (W.open != null) { let n = 0; for (let b = -2; b < c.d + 2; b++) for (let a = -2; a < c.w + 2; a++) { const j = (z + b) * N + x + a; if (j >= 0 && j < N * N) n += tr[j]; } f.open = 1 - clamp(n / 6); }
       f.homes = 1 - clamp(dist(cx, cz, mx, mz) / 14); f.own = own ? 1 - clamp(dist(cx, cz, own.x + 1, own.z + 1) / 14) : 0.5; f.store = 1 - clamp(dist(cx, cz, v.sx, v.sz) / 12); f.pen = 1 - clamp(dist(cx, cz, v.px, v.pz) / 14);
       if (W.away != null) { let bd = 30; for (const h of hs) bd = Math.min(bd, dist(h.x + 1, h.z + 1, cx, cz)); f.away = clamp(bd / 12); }
@@ -108,6 +108,7 @@ export function installTown(C) {
     for (let dz = -maxR; dz <= maxR; dz++) for (let dx = -maxR; dx <= maxR; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dz)) < minR) continue; const x = v.x + dx, z = v.z + dz; if (!fits(kind, x, z)) continue;
       feat(x, z, x + c.w / 2, z + c.d / 2, f); let s = rnd(S) * 0.06; for (const k of keys) { s += W[k] * f[k]; mean[k] += f[k]; } count++;
+      { let on = 0; for (let b = 0; b < c.d; b++) for (let a = 0; a < c.w; a++) { const j = (z + b) * N + x + a; if (L.road[j] || L.wear[j] > 60) on++; } s -= 3 * on / (c.w * c.d); }      // beside the path, never across it
       if (s > ts) { ts = s; top = [x, z]; Object.assign(tf, f); }
     }
     if (!top) return null;
@@ -143,7 +144,7 @@ export function installTown(C) {
     for (const h of heads) h.gripe.tent = 2;
     for (const p of folk.filter((q) => q.age >= ADULT).sort((a, b) => b.skill.farm - a.skill.farm || a.id - b.id).slice(0, 3)) p.gripe.seed = 1.3;
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: head.id, why: 'where the party stopped' }); head.proj = hearth.id;
-    for (let i = 0; i < 4; i++) C.spawn('sheep', v.px + between(S, -2, 2), v.pz + between(S, -2, 2), { v: v.id });
+    for (let i = 0; i < 4; i++) C.spawn('sheep', v.px + between(S, -2, 2), v.pz + between(S, -2, 2), { v: v.id, sex: i ? 'f' : 'm' });          // three ewes and a ram
     // Deer in the woods, and one wolf pack well away from the first fire.
     const groves = S.trees.filter((t, i) => i % 23 === 0 && dist(t.x, t.z, v.x, v.z) > 18).slice(0, 7); S.groves = groves.map((g) => [g.x, g.z]);
     for (const g of groves) for (let i = 0; i < 3; i++) C.spawn('deer', g.x + between(S, -2, 2), g.z + between(S, -2, 2), { hx: g.x, hz: g.z });
@@ -293,6 +294,100 @@ export function installTown(C) {
   };
 
   // --- the village, once a day: what has changed that people will notice ---------------
+  // --- streets -----------------------------------------------------------------------
+  // A path that is walked bare and goes on being walked is worth laying: with gravel, once the village has built a
+  // storehouse on stone footings and a well or an oven besides, and so knows the work; with cobbles, once it has a smithy's tools to dress them. Roads grow out
+  // from the fire in one piece, gravel everywhere before cobbles anywhere. And once people have houses to walk home
+  // to, lights are set beside the busiest paths: torches at first, iron lanterns when there is a smith to make them.
+  const roadCraft = (v) => (v.has.smithy && v.stock.tools >= 1 ? 2 : (v.has.store && (v.has.well || v.has.oven)) || v.has.smithy ? 1 : 0);
+  // How hard feet have worn a tile where no stone lies yet (stone is bare whether anyone walks on it or not).
+  const footworn = (i) => { const M = TRAIL * N, row = ((i / N) | 0) * TRAIL * M + (i % N) * TRAIL; let m = 0; for (let b = 0; b < TRAIL; b++) for (let a = 0, j = row + b * M; a < TRAIL; a++, j++) if (!L.paved[j] && L.trail[j] > m) m = L.trail[j]; return m; };
+  // Stone for roads is stone not kept for walls: none is laid unless plenty is still in the ground within reach.
+  const rockLeft = (v) => S.nodes.reduce((n, o) => n + (o.type === 'rock' && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 ? o.n : 0), 0);
+  // The ways that matter to a village: from its fire to each of its doors, and towards the next village. Stone is
+  // laid only along these, so a road is a ribbon between places and the worn ground about the fire stays a green.
+  // (Kept with the village and thought out again every few days, or when something new is finished.)
+  function waysOf(v) {
+    const done = S.buildings.filter((b) => b.v === v.id && b.prog >= 1 && BUILD[b.kind].block && b.kind !== 'hearth');
+    if (v.ways && v.waysN === done.length && S.t - v.waysAt < 5 * DAY) return v.ways;
+    const set = new Set(), fx = v.x + 0.5, fz = v.z + 0.5;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (T.inside(v.x + a, v.z + b)) set.add((v.z + b) * N + v.x + a);
+    const to = (bx, bz) => {
+      const pts = T.path(fx, fz, bx, bz); let px = fx, pz = fz;
+      for (let k = 0; k < pts.length; k += 2) {
+        const d = dist(px, pz, pts[k], pts[k + 1]), n = Math.max(1, Math.ceil(d * 3));
+        for (let q = 1; q <= n; q++) { const x = px + (pts[k] - px) * q / n, z = pz + (pts[k + 1] - pz) * q / n; if (T.inside(x, z) && dist(x, z, fx, fz) <= 30) set.add(T.idx(x, z)); }
+        px = pts[k]; pz = pts[k + 1];
+      }
+    };
+    for (const b of done) to(b.x + b.w / 2, b.z + b.d + 0.5);
+    for (const u of S.villages) if (u !== v && u.pop > 0) to(u.x + 0.5, u.z + 1.5);
+    v.ways = [...set]; v.waysN = done.length; v.waysAt = S.t; return v.ways;
+  }
+  function streets(v) {
+    v.pave = null; v.lampAt = null; if (v.pop < 4) return;
+    const craft = roadCraft(v), R = 30;
+    const day = Math.floor(S.t / DAY); if (v.laid?.[0] !== day) v.laid = [day, 0];
+    if (craft && rockLeft(v) > 120 && v.laid[1] < 1 + Math.floor(v.pop / 10)) {       // an hour or two a day is what can be spared for it
+      let top = null, bs = -1e9; const posts = new Set(S.lamps.map((l) => Math.floor(l.z) * N + Math.floor(l.x)));   // no stone where a post stands
+      for (const i of waysOf(v)) {
+        const x = i % N, z = (i / N) | 0, dx = x - v.x, dz = z - v.z, r = L.road[i];
+        if (L.kind[i] !== GRASS || L.occ[i] > 0 || r >= craft || posts.has(i) || (!r && (L.wear[i] < 200 || footworn(i) < 200))) continue;
+        let joined = Math.abs(dx) <= 2 && Math.abs(dz) <= 2; for (let b = -1; b <= 1 && !joined; b++) for (let a = -1; a <= 1; a++) if (T.inside(x + a, z + b) && L.road[(z + b) * N + x + a] > r) { joined = true; break; }
+        const s = -Math.hypot(dx, dz) + (joined ? 14 : 0) - r * 100; if (s > bs) { bs = s; top = { x, z, level: r + 1 }; }
+      }
+      v.pave = top;
+    }
+    if (!(v.has.hut >= 2) || !v.firsts.road1 || S.t - (v.lampDay || 0) < 6 * DAY) return;
+    const mine = S.lamps.filter((l) => l.v === v.id), kind = v.has.smithy ? 1 : 0, old = kind ? mine.find((l) => l.kind < kind) : null;
+    if (old) { v.lampAt = { id: old.id, x: old.x, z: old.z, kind }; return; }
+    if (mine.length >= Math.min(14, Math.floor(v.pop / 2))) return;
+    const doors = S.buildings.filter((b) => b.v === v.id && b.prog >= 1 && BUILD[b.kind].block && b.kind !== 'hearth').map((b) => [b.x + b.w / 2, b.z + b.d + 0.5]);
+    let top = null, bs = -1e9;
+    for (let dz = -22; dz <= 22; dz++) for (let dx = -22; dx <= 22; dx++) {
+      const x = v.x + dx, z = v.z + dz; if (!T.inside(x, z)) continue; const i = z * N + x;
+      if (L.kind[i] !== GRASS || L.occ[i] > 0 || !L.road[i] || Math.hypot(dx, dz) < 2.5) continue;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + a, nz = z + b; if (!T.inside(nx, nz)) continue; const j = nz * N + nx;
+        if (L.kind[j] !== GRASS || L.occ[j] !== 0 || L.road[j] || L.wear[j] > 60) continue;
+        const lx = nx + 0.5 - a * 0.28, lz = nz + 0.5 - b * 0.28;
+        if (S.lamps.some((l) => dist(l.x, l.z, lx, lz) < 6.5) || S.trees.some((t) => Math.abs(t.x - lx) < 0.8 && Math.abs(t.z - lz) < 0.8)) continue;
+        let near = 30; for (const d of doors) near = Math.min(near, dist(d[0], d[1], lx, lz));
+        const s = -near * 0.6 - Math.hypot(dx, dz) * 0.15 + (L.road[i] ? 2 : firmOf(L.wear[i])) + (b > 0 ? 0.3 : 0); if (s > bs) { bs = s; top = { x: lx, z: lz, kind, tile: j }; }
+      }
+    }
+    v.lampAt = top;
+  }
+  // Stone goes down on one tile of path: on the worn line itself and a little to each side (a cobbled street is wider
+  // than a gravelled path). What is laid stays bare and firm whether or not anyone walks it.
+  function layRoad(v, x, z, level, p) {
+    const M = TRAIL * N, lay = (tx, tz) => {
+      const i = tz * N + tx, reach = level, src = [];
+      for (let b = 0; b < TRAIL; b++) for (let a = 0; a < TRAIL; a++) { const j = (tz * TRAIL + b) * M + tx * TRAIL + a; if (L.trail[j] >= 60 || L.paved[j]) src.push(j); }
+      if (!src.length) for (let b = 1; b < 3; b++) for (let a = 1; a < 3; a++) src.push((tz * TRAIL + b) * M + tx * TRAIL + a);
+      for (const j of src) { const cx = j % M, cz = (j / M) | 0; for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) {
+        const qx = cx + a, qz = cz + b; if (qx < 0 || qz < 0 || qx >= M || qz >= M || a * a + b * b > reach * reach + 1) continue;
+        const t = ((qz / TRAIL) | 0) * N + ((qx / TRAIL) | 0); if (L.kind[t] !== GRASS || L.occ[t] !== 0) continue;
+        const q = qz * M + qx; if (L.paved[q] < level) L.paved[q] = level; L.trail[q] = 250; C.dirty.add(t);
+      } }
+      L.road[i] = level; L.wear[i] = 250; C.dirty.add(i);
+    };
+    lay(x, z);
+    T.flush(); const day = Math.floor(S.t / DAY); v.laid = [day, (v.laid?.[0] === day ? v.laid[1] : 0) + 1];
+    const key = 'road' + level; if (!v.firsts[key]) v.firsts[key] = emit('road', level > 1 ? `${nm(p)} set the first cobbles in the road at ${v.name}: dressed stone, now that there is a smith.` : `${nm(p)} laid gravel on the path by the fire at ${v.name}: the first made road.`, { who: [p.id], v: v.id, x, z, w: 2 });
+    streets(v);
+  }
+  // A light by the path: a torch on a post, or a lantern hung in place of one.
+  function setLamp(v, at, p) {
+    const was = at.id && S.lamps.find((l) => l.id === at.id);
+    if (was) { was.kind = at.kind; was.lit = 0; }
+    else { if (S.lamps.some((l) => dist(l.x, l.z, at.x, at.z) < 3)) return false; v.lampDay = S.t; S.lamps.push({ id: S.next++, v: v.id, x: at.x, z: at.z, kind: at.kind, lit: 0, by: p.id, t: S.t }); if (L.occ[at.tile] === 0) L.occ[at.tile] = -1; }
+    C.treeRev++;
+    const key = 'lamp' + at.kind; if (!v.firsts[key]) v.firsts[key] = emit('lamp', at.kind ? `${nm(p)} hung the first iron lantern by the road at ${v.name}.` : `${nm(p)} set a torch on a post beside the path at ${v.name}, so the way home could be found after dark.`, { who: [p.id], v: v.id, x: at.x, z: at.z, w: 2 });
+    streets(v);
+  }
+  Object.assign(C, { streets, layRoad, setLamp });
+
   function townDaily(v) {
     v.pop = C.members(v).length; if (!v.pop) return;
     const st = v.stock, cal = calendar(), days = foodDays(v), se = cal.season, W = S.weather;
@@ -329,9 +424,16 @@ export function installTown(C) {
     if (W.dry >= 18 && C.believes(v, 'feast-rain') && !v.gather && days > 10 && S.droughtFeast !== S.cond?.drought) { const at = cal.day * DAY + 17; S.droughtFeast = S.cond?.drought; v.gather = { kind: 'feast', at, until: at + 4, say: 'Feasting to call the rain.', ev: emit('feast', `${v.name} feasts tonight to call the rain, as they believe they must.`, { v: v.id, because: [S.cond?.drought], w: 2 }) }; }
     // coats to those without, sheep in spring, and whether it is time for some to leave
     for (const p of C.members(v)) if (p.age >= WALKS && p.coat <= 0 && st.coats >= 1 && (se >= 2 || W.base < 8)) { st.coats--; p.coat = 1; p.lk++; note(p, 'A new coat, and not before time.'); }
-    if (cal.doy === 5) for (let i = 0; i < Math.min(Math.ceil(flock.length / 2), 14 - flock.length); i++) C.spawn('sheep', v.px, v.pz, { v: v.id });
-    if (cal.doy === 40) for (const a of flock) a.shorn = false;
-    if (v.cond.famine && days < 1 && flock.length) { flock[0].gone = true; C.sweep = true; st.meat += 40; emit('slaughter', `${v.name} killed a ewe for the pot.`, { v: v.id, because: [v.cond.famine], w: 1 }); }
+    if (cal.doy === 40) for (const a of flock) a.shorn = C.ageOf(a) < 0.8;                 // this year's lambs keep their wool
+    // Hunger: one of the flock for the pot. A spare ram first, then the oldest; a ewe in lamb or with a lamb at her
+    // heel last of all, and never a lamb of a few weeks, which would feed nobody.
+    const meaty = v.cond.famine && days < 1 ? flock.filter((a) => C.ageOf(a) >= 0.3) : [];
+    if (meaty.length) {
+      const rams = meaty.filter((a) => a.sex === 'm' && C.ageOf(a) >= 1).length, nursing = new Set(flock.filter((a) => a.mum && C.ageOf(a) < 0.33).map((a) => a.mum));
+      const a = best(meaty, (x) => (x.sex === 'm' && (rams > 1 || C.ageOf(x) < 1) ? 20 : 0) + (x.due ? -20 : 0) + (nursing.has(x.id) ? -12 : 0) + C.ageOf(x)), y = C.ageOf(a);
+      a.gone = true; C.sweep = true; st.meat += y < 1 ? 15 : 40; emit('slaughter', `${v.name} killed ${y < 1 ? 'a lamb' : a.sex === 'm' ? 'a ram' : 'a ewe'} for the pot.`, { v: v.id, because: [v.cond.famine], w: 1 });
+    }
+    streets(v);
     if (cal.day % 30 === v.id % 30) found(v, over);
     thefts(v, days);
     for (const k in v.rel) v.rel[k] += (0.12 - v.rel[k]) * 0.0015;

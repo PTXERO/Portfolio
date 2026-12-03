@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../life/props.js?b=16';
-import { makeFire, makeStone } from '../models.js?b=16';
-import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../foliage.js?b=16';
+import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../life/props.js?b=17';
+import { makeFire, makeStone } from '../models.js?b=17';
+import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../foliage.js?b=17';
 
 // Props, buildings, plants and animals for Emberwick Saga. Same rules as every
 // model in the kit: plain geometry, flat colours, a `kind` per mesh.
@@ -230,13 +230,16 @@ export function makeCrop() {
 // Leaves and needles are of kind 'tint', so a sprite's tint colours them and leaves the bark (and the snow) alone:
 // no two trees of a wood need be the same green.
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+// Five frames: spring, summer, autumn, winter, and standing dead.
 export function makeTree(kind = 'pine', size = 2, seed = 1) {
   const pine = kind === 'pine', root = new THREE.Group(), key = seed * 7 + size * 31 + (pine ? 3 : 11), H = [0.9, 2.2, 4.2][size] * (0.93 + rand(key + 97)() * 0.14);
   let frames;
   if (pine) {
     const plan = growConifer(key, H, size);
-    root.add(timber(createHeap(), plan.wood, P.bark).seen(), timber(spire(createHeap(), plan), plan.wood, P.bark).cast());
-    frames = SEASONS.map((_, s) => put(root, boughs(createHeap(), plan, P.pine, { tip: s === 0 ? P.pineSpring : s === 2 ? P.pine[3] : P.pine[4], snow: s === 3 ? P.snow : null }).seen(s === 3 ? 'matte' : 'tint')));
+    const shade = timber(spire(createHeap(), plan), plan.wood, P.bark).cast();
+    root.add(timber(createHeap(), plan.wood, P.bark).seen());
+    frames = SEASONS.map((_, s) => { const frame = put(root, new THREE.Group()); frame.add(boughs(createHeap(), plan, P.pine, { tip: s === 0 ? P.pineSpring : s === 2 ? P.pine[3] : P.pine[4], snow: s === 3 ? P.snow : null }).seen(s === 3 ? 'matte' : 'tint'), s ? shade.clone() : shade); return frame; });
+    frames.push(put(root, timber(createHeap(), plan.wood, P.bark).cast()));                // dead: the bare pole, and no more shadow than a pole throws
   } else {
     const plan = growBroadleaf(key, H, size), { clumps, low, high, centre } = plan, tuft = [0.1, 0.15, 0.17][size], turn = Math.floor(rand(key + 5)() * 3), A = P.oak.autumn;
     const plates = timber(crownShade(createHeap(), plan), plan.wood, P.bark).cast();
@@ -253,6 +256,8 @@ export function makeTree(kind = 'pine', size = 2, seed = 1) {
       }
       return frame;
     });
+    // dead: the limbs and the stouter twigs, bare in every season
+    { const heap = createHeap(), frame = put(root, new THREE.Group()), left = plan.twigs.filter((t, i) => i % 5 < 3); timber(heap, left, P.bark); frame.add(heap.seen(), timber(createHeap(), plan.wood.concat(left.filter((t) => t[4] > 3)), P.bark).cast()); frames.push(frame); }
   }
   return states(root, frames);
 }
@@ -337,6 +342,26 @@ export function makeFlame() {
   const pose = (_, t) => { const a = t * TAU; for (const [m, h, i] of tongues) { const k = 1 + 0.22 * Math.sin(a + i * 1.9) + 0.1 * Math.sin(a * 2 + i); m.scale.set(1 + 0.12 * Math.cos(a * 2 + i), k, 1 + 0.12 * Math.sin(a * 2 + i * 0.7)); m.position.y = h * k / 2; m.rotation.y = a * (i % 2 ? 1 : -1); m.rotation.z = 0.12 * Math.sin(a + i * 2.3); } };
   pose(null, 0);
   return { object: root, frames: 6, pose };
+}
+// A light beside a path. Frame 0 is unlit; frames 1 to 3 are lit, the flame never twice the same.
+// kind 0: a torch, a head of pitch and rag bound to a post. kind 1: an iron lantern hung from an arm on a taller post.
+export function makeLamp(kind = 0) {
+  const root = new THREE.Group(), frames = [0, 1, 2, 3].map(() => put(root, new THREE.Group()));
+  for (let i = 0; i < 3; i++) put(root, part(lump(0.1, 0, 0.3, i + 3), i % 2 ? P.stone : P.stoneDark), Math.cos(i * 2.1) * 0.12, 0.05, Math.sin(i * 2.1) * 0.12);
+  if (!kind) {
+    put(root, cyl(0.035, 0.05, 1.5, P.timberDark, 6), 0, 0.75, 0); put(root, cyl(0.07, 0.05, 0.2, '#33271f', 6), 0, 1.58, 0); put(root, cyl(0.055, 0.055, 0.05, '#8a6a3c', 6), 0, 1.47, 0);
+    put(frames[0], cyl(0.06, 0.07, 0.04, '#17151a', 6), 0, 1.7, 0);
+    for (let f = 1; f < 4; f++) { const k = [1, 1.25, 0.85][f - 1], lean = [0.05, -0.08, 0.1][f - 1];
+      for (const [r, h, c, dx] of [[0.085, 0.34 * k, '#ff5a1e', lean], [0.06, 0.25 * k, P.ember, -lean * 0.6], [0.035, 0.16 * k, P.flame, lean * 0.3]]) { const m = put(frames[f], part(new THREE.ConeGeometry(r, h, 6), c, 'glow'), dx * 0.5, 1.68 + h / 2, 0); m.rotation.z = -dx; } }
+  } else {
+    put(root, cyl(0.04, 0.055, 2.05, P.timberDark, 6), 0, 1.025, 0); put(root, box(0.4, 0.04, 0.04, P.iron, 'metal'), 0.18, 2.0, 0); put(root, box(0.03, 0.2, 0.03, P.iron, 'metal'), 0.02, 1.88, 0).rotation.z = -0.7;
+    put(root, cyl(0.012, 0.012, 0.1, P.iron, 4, 'metal'), 0.32, 1.94, 0);
+    put(root, part(new THREE.ConeGeometry(0.11, 0.08, 4), P.iron, 'metal'), 0.32, 1.88, 0).rotation.y = Math.PI / 4; put(root, box(0.14, 0.02, 0.14, P.iron, 'metal'), 0.32, 1.64, 0);
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) put(root, box(0.016, 0.2, 0.016, P.iron, 'metal'), 0.32 + a * 0.062, 1.74, b * 0.062);
+    put(frames[0], box(0.1, 0.17, 0.1, '#2b2a33'), 0.32, 1.74, 0);
+    for (let f = 1; f < 4; f++) { put(frames[f], box(0.11, 0.18, 0.11, '#ffd27a', 'glow'), 0.32, 1.74, 0); put(frames[f], box(0.05, [0.1, 0.12, 0.09][f - 1], 0.05, '#fff3c4', 'glow'), 0.32, 1.72, 0); }
+  }
+  return states(root, frames);
 }
 // A village's banner pole. Four frames of the flag waving.
 export function makeBanner(color = '#c9453d') {

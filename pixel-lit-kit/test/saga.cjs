@@ -6,7 +6,7 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
   const { createSim, SPEEDS, MS, DAY, YEAR, ADULT, WALKS } = await import(at('sim.js'));
   const { BUILD, hoursOf } = await import(at('build.js'));
   const { MOTIVE, STAGE } = await import(at('legends.js'));
-  const { tiles, retrail, trodden, TRAIL } = await import(at('world.js'));
+  const { tiles, retrail, trodden, firmOf, paceOn, TRAIL } = await import(at('world.js'));
   // The names of the actions that have an animation, read from the source (the module itself needs three and a browser).
   const actsSrc = fs.readFileSync(path.join(__dirname, '../demo/saga/acts.js'), 'utf8'), table = actsSrc.slice(actsSrc.indexOf('export const ACTS'), actsSrc.indexOf('};', actsSrc.indexOf('export const ACTS')));
   const ACTS = [...table.matchAll(/(\w+): \[\d/g)].map((m) => m[1]);
@@ -158,6 +158,68 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
     const m1 = createSim({ state: JSON.stringify(old) }), m2 = createSim({ state: JSON.stringify(old) }), mt = m1.S.tales[0]; m1.stepMs(20 * DAYMS); m2.stepMs(20 * DAYMS);
     check('an old save comes back with its tales in the heads of its people', m1.S.version === 3 && !!mt && m1.S.tales.every((x) => x.vers && x.told && !x.by) && m1.S.people.some((p) => p.lore[mt.id]) && m1.taleText(mt, 1).includes('white stag') && m1.save() === m2.save(),
       mt ? `“${m1.taleText(mt, m1.held(mt, m1.S.villages[0]).ver ?? 0)}”` : 'no tale survived');
+  }
+  // --- paths that live -------------------------------------------------------------------------
+  {
+    // open grass well away from anybody: a block of 12 by 12 tiles with nothing on it and nothing trodden
+    const p = createSim({ seed: 7 }), PS = p.S, L = PS.land, N = PS.N, M = TRAIL * N, T = p.C.T, v = PS.villages[0]; let at0 = null;
+    for (let z = 4; z < N - 16 && !at0; z++) for (let x = 4; x < N - 16; x++) { if (Math.hypot(x - v.x, z - v.z) < 34) continue; let ok = true; for (let b = 0; b < 12 && ok; b++) for (let a = 0; a < 12; a++) { const i = (z + b) * N + x + a; if (L.kind[i] !== 3 || L.occ[i] !== 0 || L.wear[i]) { ok = false; break; } } if (ok) { at0 = [x, z]; break; } }
+    const [x0, z0] = at0 || [0, 0], row = z0 + 2, tile = row * N + x0 + 4, read = () => { for (let i = 0; i < N * N; i++) L.wear[i] = trodden(L, N, i); T.flush(); };
+    const walk = (n) => { for (let k = 0; k < n; k++) p.C.tread(x0 + 1.5, row + 0.5, x0 + 9.5, row + 0.5); read(); };
+    walk(8); const few = L.wear[tile], firmFew = firmOf(few), paceFew = paceOn(L, tile);
+    walk(22); const some = L.wear[tile], firmSome = firmOf(some);
+    walk(90); const many = L.wear[tile], dry = paceOn(L, tile), mud = paceOn(L, tile, true);
+    check('a path takes many walks: eight leave no mark, thirty a faint line, a hundred and twenty a bare path', !!at0 && few === 16 && firmFew === 0 && paceFew === 1 && firmSome > 0.1 && firmSome < 0.4 && many >= 200 && firmOf(many) === 1,
+      `trodden ${few}, ${some}, ${many} of 250 after 8, 30 and 120 passes: ${Math.round(firmFew * 100)}%, ${Math.round(firmSome * 100)}%, ${Math.round(firmOf(many) * 100)}% of a path`);
+    check('a beaten path is a fifth faster than grass, less in mud', Math.abs(dry - 1.2) < 1e-9 && mud > 1.05 && mud < 1.1, `x${dry.toFixed(2)} dry, x${mud.toFixed(2)} wet`);
+    // a second path at right angles to the first makes an L: somebody going from one end to the other follows it round the corner
+    for (let k = 0; k < 120; k++) p.C.tread(x0 + 9.5, row + 0.5, x0 + 9.5, row + 8.5); read();
+    const bend = T.path(x0 + 1.5, row + 0.5, x0 + 9.5, row + 8.5), near = (px, pz) => { let d = 99; for (let k = 0; k < bend.length; k += 2) d = Math.min(d, Math.hypot(bend[k] - px, bend[k + 1] - pz)); return d; };
+    const round = T.lineCost(x0 + 1.5, row + 0.5, x0 + 9.5, row + 0.5) + T.lineCost(x0 + 9.5, row + 0.5, x0 + 9.5, row + 8.5), across = T.lineCost(x0 + 1.5, row + 0.5, x0 + 9.5, row + 8.5);
+    check('people follow a path round its bend rather than cut across the grass', bend.length >= 4 && near(x0 + 9.5, row + 0.5) < 1.6 && round < across, `the way found turns ${near(x0 + 9.5, row + 0.5).toFixed(1)} m from the corner; round by the path costs ${round.toFixed(1)}, straight across ${across.toFixed(1)}`);
+    // stone laid on it stays; the rest goes back to grass over a summer if nobody walks it
+    p.C.layRoad(v, x0 + 4, row, 1, PS.people[0]); const laid = []; for (let j = 0; j < M * M; j++) if (L.paved[j]) laid.push(j);
+    const wide = new Set(laid.map((j) => (j / M) | 0)).size, bare = (row * TRAIL + 2) * M + (x0 + 7) * TRAIL + 1, was = L.trail[bare];
+    p.stepMs(100 * DAYMS);
+    check('grass takes back a path nobody walks; laid stone stays', was >= 200 && L.trail[bare] < was - 80 && laid.length >= 8 && wide >= 3 && laid.every((j) => L.trail[j] === 250 && L.paved[j] === 1) && L.road[tile] === 1 && paceOn(L, tile, true) === 1.25,
+      `a bare path fell from ${was} to ${L.trail[bare]} in 100 days; ${laid.length} cells of gravel, ${wide * 25} cm across, still firm`);
+  }
+  {
+    // the first year's world: stone on the busiest paths once the village builds in stone, then lights beside them
+    const L = S.land, N = S.N, M = TRAIL * N, v = S.villages[0]; let gravel = 0, bad = 0; for (let i = 0; i < N * N; i++) if (L.road[i]) { gravel++; if (L.kind[i] !== 3 || L.occ[i] > 0) bad++; }
+    const road = S.events.find((e) => e.type === 'road'), lamp = S.events.find((e) => e.type === 'lamp'), stone = S.buildings.find((b) => b.v === v.id && (b.kind === 'store' || b.kind === 'well' || b.kind === 'oven') && b.prog >= 1);
+    check('gravel is laid on the worn paths once the village builds in stone, a little each day', gravel > 40 && gravel < 400 && bad === 0 && !!road && !!stone && road.t > stone.t && L.paved.some((c) => c === 1), `${gravel} tiles gravelled by day 280; first on day ${road ? Math.floor(road.t / 24) : '-'}: ${road?.text}`);
+    const beside = S.lamps.every((l) => !L.road[Math.floor(l.z) * N + Math.floor(l.x)] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => L.road[(Math.floor(l.z) + b) * N + Math.floor(l.x) + a]));
+    const apart = S.lamps.every((l) => S.lamps.every((o) => o === l || Math.hypot(o.x - l.x, o.z - l.z) >= 6));
+    const k = w.fork(); k.stepMs(Math.round((24 - k.S.t % 24 + 21.5) % 24 * HOUR)); const night = k.S.lamps.filter((l) => l.lit).length, evening = k.sun().dark; k.stepMs(15 * HOUR); const noon = k.S.lamps.filter((l) => l.lit).length;
+    check('lights are set beside the roads, lit at dusk by somebody with a brand from the fire, and out by day', S.lamps.length >= 1 && S.lamps.length <= 14 && beside && apart && !!lamp && lamp.t > road.t && evening && night >= 1 && noon === 0, `${S.lamps.length} torches by day 280, ${night} alight at half past nine at night, ${noon} at noon`);
+    // houses stand beside the paths, never across them
+    const huts = S.buildings.filter((b) => b.kind === 'hut' && b.prog >= 1); let on = 0, by = 0;
+    for (const b of huts) { let near = false; for (let dz = -2; dz < b.d + 2; dz++) for (let dx = -2; dx < b.w + 2; dx++) { const i = (b.z + dz) * N + b.x + dx, inside = dx >= 0 && dz >= 0 && dx < b.w && dz < b.d; if (inside) { if (L.road[i]) on++; } else if (L.road[i] || L.wear[i] >= 200) near = true; } if (near) by++; }
+    check('houses stand beside the paths, not on them', huts.length >= 2 && on === 0 && by >= huts.length - 1, `${by} of ${huts.length} huts within two tiles of a beaten path or a road`);
+  }
+  // --- lives ------------------------------------------------------------------------------------
+  {
+    const q = createSim({ seed: 7 }), QS = q.S, C = q.C, age = (a) => (QS.t - a.born) / YEAR;
+    const all = QS.animals.every((a) => (a.sex === 'f' || a.sex === 'm') && age(a) > 1 && age(a) < 6), flock = QS.animals.filter((a) => a.type === 'sheep');
+    const ewe = flock.find((a) => a.sex === 'f'), doe = QS.animals.find((a) => a.type === 'deer' && a.sex === 'f'), elder = QS.animals.find((a) => a.type === 'deer' && a !== doe);
+    ewe.due = QS.t + 30; doe.due = QS.t + 30; elder.born = QS.t - 17 * YEAR; const had = QS.animals.length;
+    const snag = QS.trees.find((t) => t.age >= 30 && t.kind === 1), pine = QS.trees.find((t) => t.age >= 30 && t.kind === 0), oak = QS.trees.find((t) => t.age >= 30 && t.kind === 1 && t !== snag);
+    snag.dead = QS.t - 9 * YEAR; snag.fall = 3; pine.stump = QS.t - 5 * YEAR; pine.age = 0; oak.stump = QS.t; oak.age = 1.49; oak.rot = 0; const trees = QS.trees.length;
+    q.stepMs(3 * DAYMS);
+    const lamb = QS.animals.find((a) => a.mum === ewe.id), fawn = QS.animals.find((a) => a.mum === doe.id), lp = lamb && q.pos(lamb).slice(), ep = q.pos(ewe).slice();
+    check('every animal has a sex and an age; a ewe in lamb lambs and a doe drops her fawn, and the young keep by their mothers', all && flock.filter((a) => a.sex === 'm').length === 1 && !!lamb && !!fawn && age(lamb) < 0.01 && lamb.v === ewe.v && lamb.shorn === true && !ewe.due && Math.hypot(lp[0] - ep[0], lp[1] - ep[1]) < 6,
+      lamb ? `a ${lamb.sex === 'f' ? 'ewe' : 'ram'} lamb ${Math.round(age(lamb) * 365)} days old, ${Math.hypot(lp[0] - ep[0], lp[1] - ep[1]).toFixed(1)} m from its mother` : 'no lamb');
+    check('the old die of their years', (elder.gone || !QS.animals.includes(elder)) && QS.animals.length >= had, `a deer of seventeen was gone within three days`);
+    check('a dead tree stands for years and then comes down; a pine stump rots away', !QS.trees.includes(snag) && !QS.trees.includes(pine) && QS.trees.includes(oak) && QS.trees.every((t) => t.span > 100) && QS.trees.length <= trees - 2, `${trees - QS.trees.length} trees gone in three days`);
+    // spring: the oak stool sprouts
+    q.stepMs(40 * DAYMS);
+    check('an oak stump sends up new shoots', QS.trees.includes(oak) ? !oak.stump && oak.cop === 1 : false, QS.trees.includes(oak) ? `stump ${oak.stump}, coppice ${oak.cop}` : 'the oak is gone');
+    // a world kept before any of this: no roads, lamps, sexes, birthdays or lifespans in it
+    const old = JSON.parse(w.save()); delete old.land.road; delete old.land.paved; delete old.lamps; for (const a of old.animals) { delete a.born; delete a.sex; } for (const t of old.trees) delete t.span; for (const n of old.nodes) delete n.born;
+    const o1 = createSim({ state: JSON.stringify(old) }), o2 = createSim({ state: JSON.stringify(old) }), OS = o1.S, fine = OS.land.road.length === OS.N ** 2 && OS.land.paved.length === (TRAIL * OS.N) ** 2 && Array.isArray(OS.lamps) && OS.animals.every((a) => a.born < OS.t && (a.sex === 'f' || a.sex === 'm')) && OS.trees.every((t) => t.span > 100) && OS.nodes.every((n) => n.type !== 'bush' || n.born < OS.t);
+    o1.stepMs(20 * DAYMS); o2.stepMs(20 * DAYMS);
+    check('a world kept by an older build is given roads to lay, and its animals ages and sexes, the same way every time', fine && o1.save() === o2.save(), `${OS.animals.length} animals, ${OS.trees.length} trees`);
   }
   console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);
 })();
