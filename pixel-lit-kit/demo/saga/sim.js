@@ -302,6 +302,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   return {
     S, C, step, summary, calendar, nm, moodOf, home,
     get dirty() { return C.dirty; }, get flash() { return C.flash; },
+    get alpha() { return Math.min(1, Math.max(0, owed / TICK)); },      // how far the view is between two ticks
     save: () => pack(S),
     fork: () => createSim({ state: structuredClone(S) }),
     person: C.anyone, village, why: C.why, taleText: C.taleText, placeAt: C.placeAt,

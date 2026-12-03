@@ -205,10 +205,18 @@ window.saga = { stage, state };
 // --- frame --------------------------------------------------------------------------
 let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, panel = null;
 const target = new THREE.Vector3(), world = new THREE.Vector3(), tmp = new THREE.Color();
+// The world moves in fixed ticks; the picture glides between them. Returns the tiles covered this frame.
+let alpha = 0;
+function glide(m, x, z, dt) {
+  if (m.n === undefined || Math.hypot(x - m.cx, z - m.cz) > 5) { m.px = m.cx = m.rx = x; m.pz = m.cz = m.rz = z; m.n = S.n; m.walk = 0; }
+  if (m.n !== S.n) { m.n = S.n; m.px = m.rx; m.pz = m.rz; m.cx = x; m.cz = z; }
+  const nx = m.px + (m.cx - m.px) * alpha, nz = m.pz + (m.cz - m.pz) * alpha, d = Math.hypot(nx - m.rx, nz - m.rz);
+  m.rx = nx; m.rz = nz; m.walk += Math.min(d, dt * 3.2); return m;
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt; frames++;
   if (state.rate > 0) sim.step(Math.min(1.6, dt * state.rate / 10));
-  if (S !== sim.S) { S = sim.S; L = S.land; }
+  if (S !== sim.S) { S = sim.S; L = S.land; } alpha = state.rate > 0 ? sim.alpha : 1;
   const cal = sim.calendar(), hour = cal.hour, W = S.weather;
   // light, season and weather
   const c = cycle.set(hour), dark = 1 - c.daylight, wet = W.kind === 'rain' || W.kind === 'storm' ? 1 : 0, snowing = W.kind === 'snow' ? 1 : 0;
@@ -239,9 +247,9 @@ function frame(now) {
     if (shown && (!e || e.lk !== p.lk) && !queue.includes(p.id)) queue.push(p.id);
     if (!e) continue; e.sprite.object.visible = shown; if (!shown) continue; e.used = now;
     const [from, n] = START[p.clip] ?? START.idle; e.t += dt * (0.6 + Math.min(3, state.rate) * 0.4);
-    e.sprite.position.set(wx(p.x), 0, wx(p.z)); e.sprite.face(p.heading).frame(from + (p.clip === 'walk' ? Math.floor(p.moved / 1.4 * n) % n : Math.floor(e.t / LOOP[p.clip] * n) % n)); e.sprite.uniforms.uOwnLight.value = -1;
+    const g = glide(e, p.x, p.z, dt); e.sprite.position.set(wx(g.rx), 0, wx(g.rz)); e.sprite.face(p.heading).frame(from + (p.clip === 'walk' ? Math.floor(g.walk / 1.4 * n) % n : Math.floor(e.t / LOOP[p.clip] * n) % n)); e.sprite.uniforms.uOwnLight.value = -1;
     const em = emotes.get(p.id), icon = em && em[1] > time ? em[0] : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.carry ? ({ wood: 'wood', stone: 'stone', ore: 'stone' }[p.carry[0]] || 'food') : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
-    if (icon) bubble(icon, wx(p.x), (p.clip === 'sleep' ? 0.9 : p.clip === 'sit' ? 1.5 : 2.2) * (p.age < ADULT ? 0.75 : 1), wx(p.z));
+    if (icon) bubble(icon, wx(g.rx), (p.clip === 'sleep' ? 0.9 : p.clip === 'sit' ? 1.5 : 2.2) * (p.age < ADULT ? 0.75 : 1), wx(g.rz));
   }
   for (const id of folk.keys()) if (!living.has(id)) dropPerson(id);
   for (let i = 0; i < (queue.length > 6 ? 2 : 1) && queue.length; i++) { const p = S.people.find((q) => q.id === queue.shift()); if (p) bakePerson(p); }
@@ -252,7 +260,7 @@ function frame(now) {
     alive.add(a.id); let s = beasts.get(a.id);
     if (!s) { const sh = sheet(a.type, BEAST[a.type], 48, 8); s = place(sh, a.x, a.z, { caster: shadow(sh) }); beasts.set(a.id, s); }
     const [from, n] = a.clip === 'walk' ? [0, 4] : a.clip === 'graze' ? [4, 2] : [6, 1];
-    s.position.set(wx(a.x), 0, wx(a.z)); s.face(a.heading).frame(from + (a.clip === 'walk' ? Math.floor(a.moved / 0.7 * n) % n : Math.floor(time * 1.2 + a.id) % n));
+    const g = glide(s.glide || (s.glide = {}), a.x, a.z, dt); s.position.set(wx(g.rx), 0, wx(g.rz)); s.face(a.heading).frame(from + (a.clip === 'walk' ? Math.floor(g.walk / 0.7 * n) % n : Math.floor(time * 1.2 + a.id) % n));
   }
   for (const [id, s] of beasts) if (!alive.has(id)) { kill(s); beasts.delete(id); }
   for (; bubbleCount < bubbles.length; bubbleCount++) bubbles[bubbleCount].visible = false;
@@ -268,7 +276,7 @@ function frame(now) {
   for (; slot < 6; slot++) stage.setLight(slot, [0, -50, 0], [0, 0, 0], 1);
   const feet = S.people.filter((p) => folk.get(p.id)?.sprite.object.visible).sort((a, b) => (wx(a.x) - stage.focus.x) ** 2 + (wx(a.z) - stage.focus.z) ** 2 - (wx(b.x) - stage.focus.x) ** 2 - (wx(b.z) - stage.focus.z) ** 2);
   ground.press.forEach((d, i) => { const p = feet[i]; if (p) d.set(wx(p.x), wx(p.z), 0.5, snow > 0.3 ? 0 : 1); else d.set(0, 0, 1, 0); });
-  ring.visible = !!who && !who.inside; if (who) ring.position.set(wx(who.x), 0, wx(who.z));
+  ring.visible = !!who && !who.inside; if (who) { const g = folk.get(who.id); ring.position.set(wx(g?.rx ?? who.x), 0, wx(g?.rz ?? who.z)); }
   // rain and snow
   drops.visible = rainAmt > 0.03; drops.material.opacity = Math.min(1, rainAmt) * (snowing ? 0.9 : 0.55);
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
