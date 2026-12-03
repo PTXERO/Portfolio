@@ -512,7 +512,8 @@ export function installTown(C) {
       else if (b.stage === 'ripe' && se === 3) { b.stage = 'stubble'; if (b.left > 20) emit('waste', `Grain was left to rot in the field at ${v.name}: too few hands at harvest.`, { v: v.id, w: 2 }); b.left = 0; }
       else if (b.stage === 'stubble' && se === 0) b.stage = 'fallow';
     }
-    if (cal.day % 2 === 0) for (let i = 0; i < N * N; i++) { const w = L.wear[i]; if (w) { L.wear[i] = w - 1; if ((w >> 5) !== ((w - 1) >> 5)) C.dirty.add(i); } if (L.burnt[i]) { L.burnt[i] -= 4; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
+    if (cal.day % 2 === 0) for (let j = 0, M = 2 * N; j < M * M; j++) { const w = L.trail[j]; if (w) { L.trail[j] = w - 1; if ((w >> 4) !== ((w - 1) >> 4)) C.dirty.add((((j / M) | 0) >> 1) * N + ((j % M) >> 1)); } }
+    if (cal.day % 2 === 0) for (let i = 0; i < N * N; i++) { const w = L.wear[i]; if (w) L.wear[i] = w - 1; if (L.burnt[i]) { L.burnt[i] -= 4; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
     if (se === 0 && cal.dos === 2) { const deer = S.animals.filter((a) => a.type === 'deer'); if (deer.length < 44) for (const d of deer) if (chance(S, 0.35)) S.animals.push({ id: S.next++, type: 'deer', x: d.x, z: d.z, tx: d.x, tz: d.z, hx: d.hx, hz: d.hz, heading: 0, clip: 'idle', moved: 0, hp: 1 }); for (const pk of S.packs) if (S.animals.filter((a) => a.pack === pk.id).length < 5 && pk.hunger < 3) S.animals.push({ id: S.next++, type: 'wolf', pack: pk.id, x: pk.x, z: pk.z, tx: pk.x, tz: pk.z, heading: 0, clip: 'idle', moved: 0, hp: 1, raid: false }); }
     C.treeRev++;
     // season turns

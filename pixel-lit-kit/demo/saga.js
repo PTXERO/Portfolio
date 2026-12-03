@@ -50,13 +50,18 @@ function paintTile(i, mc, tc) {
   if (k === WATER) { b = 255; tint = 'rgba(30,74,104,1)'; } else if (k === SHALLOW) { b = 255; tint = 'rgba(58,118,136,1)'; }
   else if (k === SAND) { r = 14; tint = 'rgba(176,152,106,1)'; } else if (k === ROCK) { r = 26; tint = 'rgba(112,110,116,1)'; }
   else {
-    r = Math.max(8, 140 + fert * 0.42 - wear * 0.9); g = hash(i * 7 + (x >> 2) * 31 + (z >> 2) * 17) < 0.3 ? 40 + fert * 0.75 : 18;
+    r = Math.max(8, 140 + fert * 0.42); g = hash(i * 7 + (x >> 2) * 31 + (z >> 2) * 17) < 0.3 ? 40 + fert * 0.75 : 18;
     if (occ > 0) { r = 18; tint = 'rgba(86,70,54,.85)'; } else if (fieldAt(i)) { r = 0; g = 0; tint = 'rgba(70,50,34,1)'; }
-    else if (wear > 36) tint = `rgba(104,82,56,${Math.min(1, wear / 150).toFixed(2)})`;
     if (burnt > 30) { r *= 1 - burnt / 255; g = 0; tint = `rgba(28,25,24,${(burnt / 255).toFixed(2)})`; }
   }
   mc.fillStyle = `rgb(${r | 0},${g | 0},${b})`; mc.fillRect(x * MR, z * MR, MR, MR);
   tc.clearRect(x * TR, z * TR, TR, TR); if (tint) { tc.fillStyle = tint; tc.fillRect(x * TR, z * TR, TR, TR); }
+  // footpaths: drawn where feet actually fell, on a grid twice as fine as the tiles
+  if (k === GRASS && occ <= 0 && burnt <= 30 && !(occ < -1 && fieldAt(i))) for (let q = 0; q < 4; q++) {
+    const sx = q & 1, sz = q >> 1, w = L.trail[(z * 2 + sz) * 2 * N + x * 2 + sx]; if (w < 20) continue;
+    mc.fillStyle = `rgb(${Math.max(8, 140 + fert * 0.42 - w * 2.2) | 0},${w > 40 ? 0 : g | 0},0)`; mc.fillRect(x * MR + sx * MR / 2, z * MR + sz * MR / 2, MR / 2, MR / 2);
+    if (w > 22) { tc.fillStyle = `rgba(104,82,56,${Math.min(1, w / 80).toFixed(2)})`; tc.fillRect(x * TR + sx * TR / 2, z * TR + sz * TR / 2, TR / 2, TR / 2); }
+  }
 }
 // Soften a region of the source map into the texture the shader reads.
 function soften(src, out, px, x0, z0, x1, z1, blur) {

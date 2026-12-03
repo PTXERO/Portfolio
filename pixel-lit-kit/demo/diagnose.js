@@ -1,7 +1,7 @@
 // Says what is happening, on the page, instead of leaving a blank picture.
 // Loaded as a plain script before the demo so it also catches loading errors.
 (function () {
-  var VERSION = 'kit build 10', shown = false, started = Date.now();
+  var VERSION = 'kit build 11', shown = false, started = Date.now();
   var FILES = ['vendor/three.module.min.js', 'src/index.js', 'src/glsl.js', 'src/stage.js', 'src/bake.js', 'src/sprite.js', 'src/sky.js', 'src/grass.js', 'src/character.js', 'src/collide.js', 'demo/models.js', 'demo/main.js', 'demo/characters.js', 'demo/life.js', 'demo/life/sim.js', 'demo/life/props.js', 'demo/saga.js', 'demo/saga/sim.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga/lore.js', 'demo/saga/props.js', 'demo/saga/panel.js'];
   var running = function () { return window.demo || window.workshop || window.life || window.saga || window.kitBusy; };
   function line(text) { var el = document.getElementById('status'); if (el) { el.style.color = '#c8cdd8'; el.textContent = text; } }

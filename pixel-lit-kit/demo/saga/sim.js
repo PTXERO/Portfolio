@@ -28,6 +28,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     for (const n of g.nodes) S.nodes.push({ id: S.next++, ...n });
   }
   const T = tiles(S), L = S.land;
+  if (!L.trail) { L.trail = new Uint8Array(4 * N * N); for (let i = 0; i < 4 * N * N; i++) L.trail[i] = L.wear[(((i / (2 * N)) | 0) >> 1) * N + ((i % (2 * N)) >> 1)]; }      // footprints, at twice the tile grid
   const byId = new Map(); for (const p of S.people) byId.set(p.id, p);
   const C = { S, T, inc: {}, FX: {}, dirty: new Set(), flash: [] };
   C.living = (id) => byId.get(id) || null;
@@ -65,15 +66,22 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
 
   // --- moving ---------------------------------------------------------------------
   const speed = (p) => 22 * (p.age < ADULT ? 0.8 : p.age > ELDER ? 0.72 : 1) * (p.marks.includes('leg') || p.marks.includes('foot') ? 0.62 : 1) * (p.carry ? 0.88 : 1) * (p.sick ? 0.7 : 1);
+  // Feet wear the ground exactly where they fall: per tile for route costs, and on a finer grid for the look of the paths.
+  function tread(p, x, z) {
+    if (!T.inside(x, z)) return; const i = T.idx(x, z); if (L.kind[i] !== GRASS) return;
+    if (i !== p.lt) { p.lt = i; if (L.wear[i] < 252) L.wear[i] += 3; }
+    const j = Math.floor(z * 2) * 2 * N + Math.floor(x * 2);
+    if (j !== p.ls) { p.ls = j; const w = L.trail[j]; if (w < 249) { L.trail[j] = w + 6; if ((w >> 4) !== ((w + 6) >> 4)) C.dirty.add(i); } }
+  }
   function move(p, dt) {
     const path = p.path; let i = T.idx(p.x, p.z), budget = speed(p) * dt * (L.kind[i] === SHALLOW ? 0.45 : 1 + 0.3 * L.wear[i] / 255);
     while (budget > 0 && p.pi < path.length) {
       const dx = path[p.pi] - p.x, dz = path[p.pi + 1] - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d > 1e-6) p.heading = Math.atan2(dx, dz);
+      const x0 = p.x, z0 = p.z, m = Math.min(d, budget);
       if (d <= budget) { p.x = path[p.pi]; p.z = path[p.pi + 1]; p.pi += 2; budget -= d; p.moved += d; } else { p.x += dx / d * budget; p.z += dz / d * budget; p.moved += budget; budget = 0; }
+      for (let k = 1, n = Math.ceil(m / 0.4); k <= n; k++) tread(p, x0 + (p.x - x0) * k / n, z0 + (p.z - z0) * k / n);
     }
-    i = T.idx(p.x, p.z);
-    if (i !== p.lt && T.inside(p.x, p.z)) { p.lt = i; if (L.kind[i] === GRASS && L.wear[i] < 252) { const w = L.wear[i]; L.wear[i] = w + 3; if ((w >> 5) !== ((w + 3) >> 5)) C.dirty.add(i); } }
     if (p.pi >= path.length) p.path = null;
   }
 

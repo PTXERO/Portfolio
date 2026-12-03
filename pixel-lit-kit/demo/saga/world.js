@@ -82,7 +82,9 @@ export function tiles(S) {
   const idx = (x, z) => Math.floor(z) * N + Math.floor(x);
   const kindAt = (x, z) => (inside(x, z) ? L.kind[idx(x, z)] : WATER);
   const open = (x, z) => inside(x, z) && L.kind[idx(x, z)] !== WATER && L.occ[idx(x, z)] <= 0;
-  const cost = (i) => { const k = L.kind[i]; return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * (1 - 0.5 * L.wear[i] / 255); };
+  // Some ground is simply nicer to walk on (firm, dry, level). It is fixed per patch, so routes meander around the same soft spots.
+  const rough = (i) => { const h = Math.imul((((i / N) | 0) >> 2) * 131 + ((i % N) >> 2) + 7, 2246822519) >>> 0, h2 = Math.imul(i + 3, 3266489917) >>> 0; return 0.8 + ((h >>> 9) & 255) / 255 * 0.5 + ((h2 >>> 11) & 255) / 255 * 0.12; };
+  const cost = (i) => { const k = L.kind[i]; return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (1 - 0.6 * L.wear[i] / 255); };
   // Is the straight line walkable (no water, no walls)?
   function clear(ax, az, bx, bz) {
     const d = dist(ax, az, bx, bz), n = Math.ceil(d * 2);
@@ -123,7 +125,15 @@ export function tiles(S) {
       if (first || ex !== ddx || ez !== ddz) { out.push(first && open(bx, bz) ? pz : z, first && open(bx, bz) ? px : x); ddx = ex; ddz = ez; first = false; }
       i = p;
     }
-    return out.reverse();
+    // Cut corners where the way is open and let each turning point sit off-centre, so routes bend like footpaths, not like a grid.
+    const pts = out.reverse(), n = pts.length / 2, smooth = []; let cx = ax, cz = az;
+    for (let k = 0; k < n;) {
+      let j = k; for (let q = Math.min(n - 1, k + 5); q > k; q--) if (dist(cx, cz, pts[q * 2], pts[q * 2 + 1]) < 9 && clear(cx, cz, pts[q * 2], pts[q * 2 + 1])) { j = q; break; }
+      let x = pts[j * 2], z = pts[j * 2 + 1];
+      if (j < n - 1) { const h = Math.imul(idx(x, z) + 1, 2654435761) >>> 0; x += ((h & 255) / 255 - 0.5) * 0.6; z += (((h >>> 8) & 255) / 255 - 0.5) * 0.6; }
+      smooth.push(x, z); cx = x; cz = z; k = j + 1;
+    }
+    return smooth;
   }
   // The nearest tile to (cx, cz) that passes the test, searching outward in rings.
   function near(cx, cz, maxR, test, minR = 0) {
