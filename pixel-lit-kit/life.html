@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pixel Lit Kit: Emberwick</title>
-<link rel="stylesheet" href="./demo/life.css?b=8">
+<link rel="stylesheet" href="./demo/life.css?b=9">
 <style>
   html{background:#0b0e12;color:#d5dde0;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
   body{margin:0 auto;max-width:1900px;padding:8px 16px}
   h1{font-size:16px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 4px} h1 span{color:#ff9a3d} p.lede{margin:0 0 8px;color:#7d8b92}
 </style>
-<script src="./demo/diagnose.js?b=8"></script>
+<script src="./demo/diagnose.js?b=9"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<nav class="kitnav" style="display:flex;gap:14px;flex-wrap:wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0 0 10px"><a href="./index.html" style="color:#ff9a3d">Campfire</a><a href="./characters.html" style="color:#ff9a3d">Character workshop</a><a href="./life.html" style="color:#ff9a3d">Emberwick</a></nav>
+<nav class="kitnav" style="display:flex;gap:14px;flex-wrap:wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0 0 10px"><a href="./index.html" style="color:#ff9a3d">Campfire</a><a href="./characters.html" style="color:#ff9a3d">Character workshop</a><a href="./life.html" style="color:#ff9a3d">Emberwick</a><a href="./saga.html" style="color:#ff9a3d">Saga</a></nav>
 <h1>Ember<span>wick</span></h1>
 <p class="lede">Ten people, six sheep and one fire. Nobody is scripted: each one weighs hunger, sleep, cold, company and their work, and decides.</p>
 <div class="life">
@@ -22,7 +22,7 @@
   <div id="panel"></div>
 </div>
 <script type="module">
-  try { await import('./demo/life.js?b=8'); document.getElementById('status').textContent = 'Drag to look around, scroll to zoom. Tap a person to follow them.'; }
+  try { await import('./demo/life.js?b=9'); document.getElementById('status').textContent = 'Drag to look around, scroll to zoom. Tap a person to follow them.'; }
   catch (error) { window.kitFail(error); }
 </script>
 </body>

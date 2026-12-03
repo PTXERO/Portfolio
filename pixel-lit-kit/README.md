@@ -170,6 +170,26 @@ gets stuck, the economy turns over, people spend their days differently,
 relationships move, the chronicle fills, the flock keeps its hours, and a
 seed replays exactly.
 
+## Emberwick Saga: a world that writes its own history
+
+`saga.html` is a much larger simulation built on the same kit. Eleven people light a fire in a generated valley and everything after that is theirs: nothing is scripted.
+
+- **The land** (`demo/saga/world.js`): a seeded valley with a river, lakes, rock, forests and soil of varying richness. Trees grow, seed and burn; crops depend on soil, rain and frost; feet wear paths into the grass; four seasons, drought, storms and snow.
+- **The people** (`demo/saga/sim.js`): born, raised, aged and buried. Looks and temperament are inherited from both parents. Each has needs, skills, wounds that scar, memories with causes, and opinions of everyone they know. Every choice is scored, and the panel shows what they weighed.
+- **The village** (`demo/saga/town.js`): a council decides what to build and says why. Grain becomes bread, ore becomes tools, wool becomes winter coats. When a village is crowded, a family leads people out to found another; villages then trade, send gifts, hold grudges and raid.
+- **The story** (`demo/saga/lore.js`): every event records what caused it, so any event can be traced back. Notable deeds become tales. Each village keeps its own version, which drifts with each telling until someone carves it in stone. Omens become beliefs, tales become customs and taboos, rumours accuse the wrong person, and places are named after what happened there.
+- **You** (`demo/saga/panel.js`): you are the weather, not the ruler. Send rain, lightning, wolves, a stranger, a good year or a falling star and watch what they make of it.
+
+Three things that are rare in games of this kind:
+
+1. **True foresight.** The world is fully deterministic and can be copied, so "Foresee the year ahead" runs a secret copy forward and shows what *will* happen. Act, foresee again, and it lists which future events you created and which you erased.
+2. **Truth versus telling.** The Legends tab shows each tale as it happened next to how each village now tells it, with a log of who changed it.
+3. **Why, all the way down.** Click any chronicle entry for its chain of causes; click any person for the options they weighed.
+
+You can also turn back to the start of any earlier year, save and load, download a world, or start a new one from a seed. `?seed=12&skip=72` opens world 12 six years in (skip is in days; a year is 12 days).
+
+The core has no dependency on the browser: `node test/saga.cjs` checks determinism, save and load, forking, and that worlds grow.
+
 ## Validate
 
     node test/validate.cjs

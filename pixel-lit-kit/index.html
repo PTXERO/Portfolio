@@ -13,11 +13,11 @@
   input{accent-color:#c8f542}
   #clock{color:#c8f542;min-width:5ch}
 </style>
-<script src="./demo/diagnose.js?b=8"></script>
+<script src="./demo/diagnose.js?b=9"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<nav class="kitnav" style="display:flex;gap:14px;flex-wrap:wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0 0 10px"><a href="./index.html" style="color:#ff9a3d">Campfire</a><a href="./characters.html" style="color:#ff9a3d">Character workshop</a><a href="./life.html" style="color:#ff9a3d">Emberwick</a></nav>
+<nav class="kitnav" style="display:flex;gap:14px;flex-wrap:wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0 0 10px"><a href="./index.html" style="color:#ff9a3d">Campfire</a><a href="./characters.html" style="color:#ff9a3d">Character workshop</a><a href="./life.html" style="color:#ff9a3d">Emberwick</a><a href="./saga.html" style="color:#ff9a3d">Saga</a></nav>
 <canvas id="stage"></canvas>
 <p id="status" style="margin:0"></p>
 <div class="bar">
@@ -30,7 +30,7 @@
   <label><input id="post" type="checkbox" checked> Mist</label>
 </div>
 <script type="module">
-  try { await import('./demo/main.js?b=8');  }
+  try { await import('./demo/main.js?b=9');  }
   catch (error) { window.kitFail(error); }
 </script>
 </body>

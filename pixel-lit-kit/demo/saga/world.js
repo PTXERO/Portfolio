@@ -1,0 +1,154 @@
+// Emberwick Saga: the land. Terrain generation, tiles, path finding and names.
+// Pure data and functions with no rendering, so the whole world can be saved,
+// copied and run headless. All randomness comes from the state's own seed.
+
+export const WATER = 0, SHALLOW = 1, SAND = 2, GRASS = 3, ROCK = 4;
+
+// --- randomness: one integer of state, kept in S.rng -----------------------------
+export function rnd(S) {
+  S.rng = (S.rng + 0x6D2B79F5) | 0;
+  let t = Math.imul(S.rng ^ (S.rng >>> 15), 1 | S.rng);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export const pick = (S, list) => list[Math.floor(rnd(S) * list.length)];
+export const chance = (S, p) => rnd(S) < p;
+export const between = (S, a, b) => a + rnd(S) * (b - a);
+// The best item by score; ties go to the first. Never sorts, so it is deterministic.
+export function best(list, score) { let b = null, bs = -Infinity; for (const x of list) { const s = score(x); if (s > bs) { bs = s; b = x; } } return b; }
+export const dist = (ax, az, bx, bz) => Math.sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
+export const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+
+// --- value noise -----------------------------------------------------------------
+const hash2 = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function noise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x, y, s) => noise(x, y, s) * 0.5 + noise(x * 2.1, y * 2.1, s + 7) * 0.3 + noise(x * 4.3, y * 4.3, s + 13) * 0.2;
+
+// --- generation ------------------------------------------------------------------
+// Returns the land layers plus where the trees, bushes, rocks and herds start.
+export function generate(seed, N = 120) {
+  const kind = new Uint8Array(N * N), fert = new Uint8Array(N * N), wear = new Uint8Array(N * N), occ = new Int32Array(N * N), burnt = new Uint8Array(N * N);
+  const S = { rng: seed | 0 };
+  const phase = rnd(S) * 6.28, swing = 0.12 + rnd(S) * 0.1, drift = (rnd(S) - 0.5) * 0.3;
+  const riverX = (z) => N * (0.5 + drift * (z / N - 0.5)) + Math.sin(z / 19 + phase) * N * swing + (noise(z / 9, 3.3, seed) - 0.5) * 8;
+  const height = (x, z) => fbm(x / 38, z / 38, seed);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const i = z * N + x, h = height(x, z), r = Math.abs(x - riverX(z)), ford = noise(z / 7, 9.1, seed + 3) > 0.7;
+    let k = GRASS;
+    if (h < 0.3) k = WATER; else if (h < 0.325) k = SHALLOW; else if (h < 0.35) k = SAND;
+    if (r < 1.1) k = ford || k === SHALLOW ? SHALLOW : WATER; else if (r < 2.1 && k === GRASS) k = SHALLOW; else if (r < 3 && k === GRASS && hash2(x, z, seed) < 0.5) k = SAND;
+    if (k === GRASS && h > 0.6 && fbm(x / 9, z / 9, seed + 21) > 0.56) k = ROCK;
+    kind[i] = k;
+    const wet = clamp(1 - Math.min(r, 14) / 14) * 0.5 + clamp((0.5 - h) * 3) * 0.4;
+    fert[i] = k === GRASS ? Math.round(255 * clamp(0.25 + 0.5 * fbm(x / 16, z / 16, seed + 5) + wet * 0.5)) : 0;
+  }
+  const trees = [], nodes = [];
+  const at = (x, z) => (x < 0 || z < 0 || x >= N || z >= N ? WATER : kind[z * N + x]);
+  for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+    const k = at(x, z), f = fbm(x / 13, z / 13, seed + 31), u = hash2(x, z, seed + 41);
+    if (k === GRASS) {
+      const dense = clamp((f - 0.47) * 5);
+      if (u < dense * 0.42) trees.push({ x: x + 0.2 + hash2(x, z, 1) * 0.6, z: z + 0.2 + hash2(x, z, 2) * 0.6, kind: height(x, z) > 0.52 ? 0 : 1, age: 2 + hash2(x, z, 3) * 30 });
+      else if (f > 0.4 && f < 0.5 && u > 0.965) nodes.push({ type: 'bush', x: x + 0.5, z: z + 0.5, n: 6, max: 8 });
+    } else if (k === ROCK) {
+      if (u > 0.9) nodes.push({ type: 'rock', x: x + 0.5, z: z + 0.5, n: 30 + Math.floor(u * 400) % 20 });
+      else if (u < 0.035) nodes.push({ type: 'ore', x: x + 0.5, z: z + 0.5, n: 14 + Math.floor(u * 900) % 12 });
+    }
+  }
+  // Where the first people stop: good soil, near water, wood and stone, not at the map's edge.
+  const count = (cx, cz, r, test) => { let n = 0; for (let z = cz - r; z <= cz + r; z += 2) for (let x = cx - r; x <= cx + r; x += 2) if (test(x, z)) n++; return n; };
+  const sites = [];
+  for (let z = 14; z < N - 14; z += 3) for (let x = 14; x < N - 14; x += 3) {
+    if (count(x, z, 5, (a, b) => at(a, b) !== GRASS) > 2) continue;
+    const water = count(x, z, 11, (a, b) => at(a, b) <= SHALLOW), stone = count(x, z, 22, (a, b) => at(a, b) === ROCK), f = fert[z * N + x] / 255;
+    const wood = trees.reduce((n, t) => n + (Math.abs(t.x - x) < 14 && Math.abs(t.z - z) < 14 ? 1 : 0), 0), near = trees.reduce((n, t) => n + (Math.abs(t.x - x) < 5 && Math.abs(t.z - z) < 5 ? 1 : 0), 0);
+    if (!water || wood < 12) continue;
+    const centre = 1 - dist(x, z, N / 2, N / 2) / N;
+    sites.push({ x, z, score: f * 2 + Math.min(water, 12) / 12 + Math.min(wood, 60) / 60 + Math.min(stone, 10) / 14 + centre - near * 0.08 });
+  }
+  if (!sites.length) sites.push({ x: N >> 1, z: N >> 1, score: 0 });
+  sites.sort((a, b) => b.score - a.score || a.x - b.x || a.z - b.z);
+  return { N, kind, fert, wear, occ, burnt, trees, nodes, sites };
+}
+
+// --- tiles -----------------------------------------------------------------------
+export function tiles(S) {
+  const N = S.N, L = S.land;
+  const inside = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
+  const idx = (x, z) => Math.floor(z) * N + Math.floor(x);
+  const kindAt = (x, z) => (inside(x, z) ? L.kind[idx(x, z)] : WATER);
+  const open = (x, z) => inside(x, z) && L.kind[idx(x, z)] !== WATER && L.occ[idx(x, z)] <= 0;
+  const cost = (i) => { const k = L.kind[i]; return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * (1 - 0.5 * L.wear[i] / 255); };
+  // Is the straight line walkable (no water, no walls)?
+  function clear(ax, az, bx, bz) {
+    const d = dist(ax, az, bx, bz), n = Math.ceil(d * 2);
+    for (let s = 1; s < n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; if (!open(x, z) || L.kind[idx(x, z)] === SHALLOW) return false; }
+    return true;
+  }
+  // A* over the tile grid. Worn paths are cheaper, so traffic gathers into roads.
+  const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N), heap = []; let gen = 0;
+  const push = (i, f) => { let n = heap.length; heap.push([f, i]); while (n > 0) { const p = (n - 1) >> 1; if (heap[p][0] <= heap[n][0]) break; [heap[p], heap[n]] = [heap[n], heap[p]]; n = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { let a = n * 2 + 1, b = a + 1, m = n; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
+  function path(ax, az, bx, bz) {
+    if (clear(ax, az, bx, bz) && dist(ax, az, bx, bz) < 14) return [bx, bz];
+    const start = idx(ax, az); let goal = idx(bx, bz);
+    if (!open(bx, bz)) {                                                  // aim beside a blocked target
+      let found = -1;
+      for (let r = 1; r < 5 && found < 0; r++) for (let dz = -r; dz <= r && found < 0; dz++) for (let dx = -r; dx <= r; dx++) if (open(bx + dx, bz + dz)) { found = idx(bx + dx, bz + dz); break; }
+      if (found < 0) return [bx, bz]; goal = found;
+    }
+    const gx = goal % N, gz = (goal / N) | 0; gen++; heap.length = 0;
+    g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
+    let seen = 0, hit = false;
+    while (heap.length && seen++ < 9000) {
+      const [, i] = pop(); if (i === goal) { hit = true; break; }
+      const x = i % N, z = (i / N) | 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue; const nx = x + dx, nz = z + dz; if (!open(nx, nz)) continue;
+        if (dx && dz && (!open(x + dx, z) || !open(x, z + dz))) continue;
+        const j = nz * N + nx, ng = g[i] + cost(j) * (dx && dz ? 1.414 : 1);
+        if (stamp[j] === gen && ng >= g[j]) continue;
+        g[j] = ng; stamp[j] = gen; from[j] = i;
+        const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.5);
+      }
+    }
+    if (!hit) return [bx, bz];
+    const out = []; let i = goal, px = bx, pz = bz, ddx = 0, ddz = 0, first = true;
+    while (from[i] >= 0) {
+      const x = i % N + 0.5, z = ((i / N) | 0) + 0.5, p = from[i], ex = (p % N) - (i % N), ez = ((p / N) | 0) - ((i / N) | 0);
+      if (first || ex !== ddx || ez !== ddz) { out.push(first && open(bx, bz) ? pz : z, first && open(bx, bz) ? px : x); ddx = ex; ddz = ez; first = false; }
+      i = p;
+    }
+    return out.reverse();
+  }
+  // The nearest tile to (cx, cz) that passes the test, searching outward in rings.
+  function near(cx, cz, maxR, test, minR = 0) {
+    cx = Math.floor(cx); cz = Math.floor(cz);
+    for (let r = minR; r <= maxR; r++) {
+      let found = null, bd = 1e9;
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const x = cx + dx, z = cz + dz; if (!inside(x, z) || !test(x, z)) continue;
+        const d = dx * dx + dz * dz; if (d < bd) { bd = d; found = [x, z]; }
+      }
+      if (found) return found;
+    }
+    return null;
+  }
+  return { N, inside, idx, kindAt, open, clear, path, near };
+}
+
+// --- names -----------------------------------------------------------------------
+const GIVEN_A = ['A', 'Bra', 'Ce', 'Da', 'E', 'Fe', 'Ga', 'Ha', 'I', 'Jo', 'Ka', 'Li', 'Mae', 'No', 'O', 'Pe', 'Ro', 'So', 'Ta', 'U', 'Ve', 'Wre', 'Y', 'Ze', 'Bri', 'Co', 'Du', 'Fa', 'Gwe', 'He', 'Ke', 'Lo', 'Mi', 'Ne', 'Pi', 'Ru', 'Si', 'To', 'Ty', 'Ael', 'Ei', 'Oa'];
+const GIVEN_B = ['ric', 'dric', 'ra', 'la', 'rel', 'bin', 'wen', 've', 'ry', 'na', 'len', 'rin', 'da', 'mund', 'sa', 'ren', 'ka', 'vin', 'lia', 'gar', 'nna', 'wyn', 'ris', 'bel', 'ston', 'ya', 'mer', 'lin', 'dor', 'tha', 'sel', 'ran'];
+const HOUSE_A = ['Ash', 'Oak', 'Stone', 'Reed', 'Black', 'Hazel', 'Wold', 'Marsh', 'Thorn', 'Elder', 'Fern', 'Hollow', 'Bright', 'Grey', 'Barley', 'Wren'];
+const HOUSE_B = ['wood', 'brook', 'field', 'by', 'croft', 'wick', 'ford', 'hale', 'low', 'mere', 'well', 'bank', 'ridge', 'moor'];
+const TOWN_A = ['Ember', 'Fox', 'Alder', 'Cold', 'Honey', 'Mill', 'Raven', 'Sun', 'Winter', 'Dun', 'Whit', 'Long', 'Otter', 'Thistle', 'Marl', 'Hart'];
+const TOWN_B = ['wick', 'stead', 'ham', 'ford', 'holt', 'combe', 'rest', 'by', 'den', 'thorpe', 'mouth', 'well'];
+export function givenName(S, taken) { for (let i = 0; i < 40; i++) { const n = pick(S, GIVEN_A) + pick(S, GIVEN_B); if (!taken.has(n)) return n; } return pick(S, GIVEN_A) + pick(S, GIVEN_B) + pick(S, ['a', 'o', 'e']); }
+export const houseName = (S) => pick(S, HOUSE_A) + pick(S, HOUSE_B);
+export const townName = (S, first) => (first ? 'Emberwick' : pick(S, TOWN_A) + pick(S, TOWN_B));
+export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];

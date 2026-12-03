@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Lit Kit: Emberwick Saga</title>
+<link rel="stylesheet" href="./demo/saga.css?b=9">
+<style>
+  html{background:#0b0e12;color:#d5dde0;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+  body{margin:0 auto;max-width:1900px;padding:8px 16px}
+  h1{font-size:16px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 4px} h1 span{color:#ff9a3d} p.lede{margin:0 0 8px;color:#7d8b92}
+</style>
+<script src="./demo/diagnose.js?b=9"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<nav class="kitnav" style="display:flex;gap:14px;flex-wrap:wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0 0 10px"><a href="./index.html" style="color:#ff9a3d">Campfire</a><a href="./characters.html" style="color:#ff9a3d">Character workshop</a><a href="./life.html" style="color:#ff9a3d">Emberwick</a><a href="./saga.html" style="color:#ff9a3d">Saga</a></nav>
+<h1>Emberwick <span>Saga</span></h1>
+<p class="lede">A valley, a fire, and eleven people. They are born, grow, build, quarrel, bury their dead and tell stories about it, which change in the telling. You are the weather.</p>
+<div class="saga">
+  <div class="view"><canvas id="stage" data-fluid="1"></canvas><p class="hint" id="status">Loading…</p></div>
+  <div id="panel"></div>
+</div>
+<script type="module">
+  try { await import('./demo/saga.js?b=9'); }
+  catch (error) { window.kitFail(error); }
+</script>
+</body>
+</html>

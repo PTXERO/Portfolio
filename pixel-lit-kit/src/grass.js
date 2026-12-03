@@ -4,7 +4,7 @@ import { UTIL, LIGHT } from './glsl.js';
 const FRAG = /* glsl */ `${UTIL}${LIGHT}
 uniform sampler2D uMask;uniform vec4 uBounds;
 uniform vec3 uBlade[4],uFlower[6],uSoil;
-uniform float uFlowerCount,uWind;uniform vec2 uWindDir;
+uniform float uFlowerCount,uWind,uSnow,uHasTint;uniform vec2 uWindDir;uniform sampler2D uTint;
 uniform vec4 uPress[4];
 varying vec3 vWorld;
 const int MAXH=6;
@@ -47,6 +47,17 @@ void main(){
     vec2 g=groundOf(cell);
     vec3 soil=uSoil*(.82+.36*kitHash(ivec2(cell)).x);
     vec3 sp=vec3(g.x,0.0,g.y),up=vec3(0.0,1.0,0.0);vec2 rnd=kitHash(ivec2(cell)).xy;
+    if(uHasTint>.5){
+      // An optional terrain map: rgb replaces the soil colour, mask.b marks water.
+      vec4 tn=textureLod(uTint,(g-uBounds.xy)/uBounds.zw,0.0);float wet=maskAt(g).b;
+      soil=mix(soil,tn.rgb*(.86+.28*rnd.x),tn.a);
+      if(wet>.5){
+        float rip=kitNoise(g*vec2(1.1,2.3)+vec2(uTime*.22,uTime*.31))*.6+kitNoise(g*3.7-vec2(uTime*.4,0.0))*.4;
+        soil=tn.rgb*(.8+.4*floor(rip*4.0)/4.0);
+        if(rip>.78&&rnd.y>.6)soil+=uSunColor*.35+uSkyColor*.25;
+        soil=mix(soil,vec3(.74,.8,.86),uSnow*.55*step(.45,kitNoise(g*.9)));
+      }else soil=mix(soil,vec3(.8,.84,.9),uSnow*step(.3-uSnow*.25,kitNoise(g*1.9)*.6+rnd.x*.4));
+    }
     gl_FragDepth=gl_FragCoord.z;
     gl_FragColor=vec4(kitShade(soil,up,sp,0.0,kitSunVis(sp,up,rnd),rnd),1.0);
     return;
@@ -67,6 +78,7 @@ void main(){
   // A gust lightens the tips in whole bands, so it reads as a travelling
   // stripe instead of every pixel drifting in colour.
   albedo*=1.0+.22*(floor(gust*3.0+.5)/3.0-.4)*t*min(1.0,uWind);
+  albedo=mix(albedo,vec3(.82,.86,.92),uSnow*step(1.0-uSnow*.9,blade.x*1.1+t*.35));
   vec3 p=vec3(root.x,(row+1.0)*uTexel/uUp.y,root.y);
   vec3 n=normalize(vec3(0.0,1.0,0.0)+uRight*lean*.2+vec3(blade.z-.5,0.0,blade.y-.5)*.3);
   vec2 rnd=kitHash(ivec2(cell)).xy;
@@ -79,11 +91,13 @@ void main(){
 }`;
 
 // A flat ground plane at y=0 that draws grass, flowers and soil procedurally.
-//   mask: texture over the plane. R = grass density, G = flower density.
+//   mask: texture over the plane. R = grass density, G = flower density, B = water.
+//   tint: optional texture over the plane; rgb replaces the soil colour by its alpha
+//   (sand, rock, tilled earth, worn paths). uniforms.uSnow (0..1) whitens it all.
 //   press: up to four [x, z, radius, strength] discs that flatten the grass
 //   (feet, wheels, a landed object). Update ground.press[i] each frame.
 export function createGround(stage, {
-  size = 40, mask, blades, flowers, soil = '#3a2f2a', wind = 1, windDir = [0.8, 0.6],
+  size = 40, mask, tint = null, blades, flowers, soil = '#3a2f2a', wind = 1, windDir = [0.8, 0.6],
 } = {}) {
   const colors = (list, n) => Array.from({ length: n }, (_, i) => new THREE.Color(list[Math.min(i, list.length - 1)]));
   const press = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0));
@@ -93,7 +107,7 @@ export function createGround(stage, {
     uBlade: { value: colors(blades, 4) }, uFlower: { value: colors(flowers, 6) },
     uFlowerCount: { value: Math.min(6, flowers.length) }, uSoil: { value: new THREE.Color(soil) },
     uWind: { value: wind }, uWindDir: { value: new THREE.Vector2(...windDir).normalize() },
-    uPress: { value: press },
+    uPress: { value: press }, uTint: { value: tint || mask }, uHasTint: { value: tint ? 1 : 0 }, uSnow: { value: 0 },
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({
     uniforms, fragmentShader: FRAG,
