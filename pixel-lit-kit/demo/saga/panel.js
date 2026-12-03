@@ -166,7 +166,7 @@ export function createPanel(ctx) {
       if (v.changed) out += `<p class="note">Since your last vision you changed the future: ${v.changed.fresh.size} new thing${v.changed.fresh.size === 1 ? '' : 's'} will happen (marked), and ${v.changed.gone.length} will no longer happen.</p>${v.changed.gone.length ? `<ol class="chron">${v.changed.gone.map((t) => `<li class="ev gone"><span>${esc(t)}</span></li>`).join('')}</ol>` : ''}`;
       out += '</div>';
     }
-    out += `<h3>Turn back time</h3><p class="hint">Return to an earlier dawn and let it run again. It will go the same way unless you act.</p><div class="fam-row">${state.snaps.map((s, i) => `<button data-snap="${i}">${esc(s.label)} · ${s.pop}</button>`).join('') || '<span class="hint">A marker is kept at each dawn and each new year.</span>'}</div>`;
+    out += `<h3>Turn back time</h3><p class="hint">Return to an earlier moment and let it run again. It will go the same way unless you act. A marker is kept from when you arrived, before each thing you do, and at each midnight and new year.</p><div class="fam-row">${state.snaps.map((s, i) => `<button data-snap="${i}">${esc(s.label)} · ${s.pop}</button>`).join('') || '<span class="hint">No markers yet.</span>'}</div>`;
     out += `<h3>Worlds</h3><div class="row"><button data-act="save">Save</button><button data-act="load">Load</button><button data-act="export">Download</button></div><div class="row"><label>Seed <input type="number" class="seed" value="${st.seed}" min="1" max="99999"></label><button data-act="new">New world</button></div><p class="hint">World ${st.seed} · ${st.events.length} events remembered · ${st.gods} acts of god.</p>`;
     return out;
   }

@@ -23,6 +23,34 @@ void main(){
   oSurface=vec4(oct(n),uKind,clamp(.5+vD/uSpan,0.0,1.0));       // normal, material, depth
 }`;
 
+// A sheet needs a depth buffer only while it is being drawn. So every sheet is drawn in one scratch target that
+// has one (it grows to the largest sheet asked for), and is then copied, pixel for pixel, into a target of its own
+// that has none. A sheet kept for the life of the page costs two textures and nothing else.
+const COPY_VERT = /* glsl */ `precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.0,1.0);}`;
+const COPY_FRAG = /* glsl */ `precision highp float;uniform sampler2D uA,uB;
+layout(location=0)out vec4 oAlbedo;layout(location=1)out vec4 oSurface;
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);oAlbedo=texelFetch(uA,p,0);oSurface=texelFetch(uB,p,0);}`;
+const scratches = new WeakMap();
+function scratchFor(renderer, width, height) {
+  let s = scratches.get(renderer);
+  if (!s) {
+    const material = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader: COPY_VERT, fragmentShader: COPY_FRAG, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      uniforms: { uA: { value: null }, uB: { value: null } },
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material); quad.frustumCulled = false;
+    s = { target: null, material, scene: new THREE.Scene().add(quad), camera: new THREE.Camera() };
+    scratches.set(renderer, s);
+  }
+  if (!s.target || s.target.width < width || s.target.height < height) {
+    const w = Math.max(width, s.target ? s.target.width : 0), h = Math.max(height, s.target ? s.target.height : 0);
+    if (s.target) s.target.dispose();
+    s.target = new THREE.WebGLRenderTarget(w, h, { count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+    s.material.uniforms.uA.value = s.target.textures[0]; s.material.uniforms.uB.value = s.target.textures[1];
+  }
+  return s;
+}
+
 // Render a 3D object into a sprite sheet: `frames` columns by `directions`
 // rows of `cell`-pixel tiles, as two textures.
 //   albedo  : flat colour (no lighting at all), alpha = coverage
@@ -41,8 +69,9 @@ export function bakeSprite(stage, object, {
 } = {}) {
   const { renderer, texel } = stage;
   const span = cell * texel, dist = 20;
-  const target = new THREE.WebGLRenderTarget(frames * cell, directions * cell, {
-    count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true,
+  const width = frames * cell, height = directions * cell, scratch = scratchFor(renderer, width, height), draw = scratch.target;
+  const target = new THREE.WebGLRenderTarget(width, height, {
+    count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false,
   });
   const camera = new THREE.OrthographicCamera(-span / 2, span / 2, span * (1 - anchor), -span * anchor, 0.1, dist * 2);
   camera.quaternion.copy(stage.camera.quaternion);
@@ -73,19 +102,21 @@ export function bakeSprite(stage, object, {
   const keep = { auto: renderer.autoClear, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
   renderer.autoClear = false;
   renderer.setClearColor(0x000000, 0);
-  renderer.setRenderTarget(target);
+  draw.scissorTest = false; draw.viewport.set(0, 0, draw.width, draw.height);
+  renderer.setRenderTarget(draw);
   renderer.clear();
-  target.scissorTest = true;
+  draw.scissorTest = true;
   for (let d = 0; d < directions; d++) for (let f = 0; f < frames; f++) {
     object.rotation.y = spin + (d / directions) * Math.PI * 2;
     if (pose) { pose(object, f / frames); object.traverse(swap); }
-    target.viewport.set(f * cell, d * cell, cell, cell);
-    target.scissor.set(f * cell, d * cell, cell, cell);
-    renderer.setRenderTarget(target);
+    draw.viewport.set(f * cell, d * cell, cell, cell);
+    draw.scissor.set(f * cell, d * cell, cell, cell);
+    renderer.setRenderTarget(draw);
     renderer.render(scene, camera);
   }
-  target.scissorTest = false;
-  target.viewport.set(0, 0, target.width, target.height);
+  draw.scissorTest = false;
+  renderer.setRenderTarget(target);                              // and out of the scratch, into its own two textures
+  renderer.render(scratch.scene, scratch.camera);
   renderer.setRenderTarget(null);
   renderer.autoClear = keep.auto;
   renderer.setClearColor(keep.color, keep.alpha);

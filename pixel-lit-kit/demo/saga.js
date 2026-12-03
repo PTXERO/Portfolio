@@ -209,10 +209,10 @@ function syncStatics(inView) {
 // A tree has just been cut through: the standing tree tips over where it stood, and only then is the trunk on the ground.
 function fell(f) {
   for (const [k, e] of statics) {
-    if (!k.startsWith(`t${f.fell}:`) || k.endsWith(':s')) continue; statics.delete(k); e.gone = true; e.sprites[0].fade(0);
+    if (!k.startsWith(`t${f.fell}:`) || k.endsWith(':s')) continue; statics.delete(k); e.gone = true;
     if (state.rate > 20 || state.skip) { for (const s of e.sprites) kill(s); return; }
     const key = `${(f.x + f.dir * 1.25).toFixed(2)},${(f.z + 0.05).toFixed(2)}`;
-    hidden.set(key, 1); falling.push({ s: e.sprites[0], t: 0, to: Math.atan2(-stage.right.x * f.dir, stage.up.x * f.dir), key }); return;
+    hidden.set(key, 1); falling.push({ s: e.sprites[0], t: 0, thin: e.fade || 0, to: Math.atan2(-stage.right.x * f.dir, stage.up.x * f.dir), key }); return;
   }
 }
 
@@ -332,7 +332,9 @@ window.saga = { stage, state };
 // watching it, time can be let pass: the world runs as fast as the machine will go until the moment asked for.
 function setRate(rate) { state.rate = rate; if (rate) state.was = rate; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
 function pass(hours) { state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS) } : null; panel?.update(true); }
-// Markers to return to: the last ten dawns and the last six new years.
+// Markers to return to: where the watcher came in, the moment before each thing they did, each midnight, each new year.
+// The ten newest are kept, and six new years.
+const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 function snapshot(label, yearly = false) {
   state.snaps.push({ label, data: sim.save(), pop: S.people.length, yearly });
   let days = 0, years = 0; for (let i = state.snaps.length - 1; i >= 0; i--) { const s = state.snaps[i]; if (s.yearly ? ++years > 6 : ++days > 10) state.snaps.splice(i, 1); }
@@ -375,6 +377,7 @@ function frame(now) {
   if (S.events.length) lastEvent = S.events[S.events.length - 1].id;
   for (let i = falling.length - 1; i >= 0; i--) {
     const f = falling[i]; f.t += adv; const k = Math.min(1, f.t / FALL);
+    f.s.fade(f.thin * Math.max(0, 1 - f.t / 0.3));                                           // if it had been thinned to show the cutter, it comes back whole as it goes
     f.s.roll(f.to * (k < 0.92 ? (k / 0.92) ** 2.4 : 1 - 0.035 * Math.sin((k - 0.92) / 0.08 * Math.PI)));        // slow, then all at once, then a bounce
     if (k >= 1 || fast) { kill(f.s); hidden.delete(f.key); falling.splice(i, 1); resync = true; }
   }
@@ -424,6 +427,7 @@ function frame(now) {
   // a tree standing between you and somebody thins to a lattice, so that nobody works unseen
   const sinP = stage.back.y, cosP = Math.sqrt(1 - sinP * sinP);
   for (const w of woods) {
+    if (w.gone) continue;
     const [tx, tz, r, H] = w.tree; let hide = 0;
     for (const e of shownFolk) { const dx = tx - wx(e.x), dz = tz - wx(e.z), b = dx * ground2.x + dz * ground2.z; if (b <= 0.05 || b * sinP > H * cosP) continue; if (Math.abs(dx * stage.right.x + dz * stage.right.z) < r + 0.35 && b * sinP + 1.5 > 0.3 * H * cosP) { hide = 0.75; break; } }
     w.fadeTo = hide; if (w.fade !== hide) { w.fade += (hide - w.fade) * Math.min(1, dt * 7); if (Math.abs(w.fade - hide) < 0.02) w.fade = hide; w.sprites[0].fade(w.fade); }
@@ -471,11 +475,11 @@ function frame(now) {
 
   repaint();
   stage.render(time);
-  // each dawn, and each new year, leave a marker to come back to
+  // each midnight, and each new year, leave a marker to come back to; and one where the watcher came in
   if (cal.day !== state.lastDay) {
     state.lastDay = cal.day; const yearly = cal.year !== state.lastYear; state.lastYear = cal.year;
     if (yearly || now - snapAt > 2500) { snapAt = now; snapshot(yearly ? `Year ${cal.year} begins` : cal.label, yearly); }
-  }
+  } else if (!state.snaps.length) snapshot(`${cal.label}, ${hhmm(S.t % 24)}`);
   if (panel && frames % (state.skip ? 6 : 12) === 0) panel.update();
   if (!manual) requestAnimationFrame(frame);
 }
@@ -514,7 +518,7 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
-  if (state.tool) { const ev = sim.god(state.tool, x, z); panel?.acted(state.tool, ev); setTool(null); return; }
+  if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); panel?.acted(state.tool, ev); setTool(null); return; }
   let bestP = null, bd = 1.3; for (const p of S.people) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < bd) { bd = d; bestP = p; } }
   if (bestP) return select(bestP.id);
   const g = S.graves.find((q) => Math.abs(q.x + 0.5 - x) < 0.8 && Math.abs(q.z + 0.5 - z) < 0.9); if (g) return select(g.who, false);
