@@ -95,7 +95,10 @@ export function installLore(C) {
       if (S.t - r.t > 20 * DAY && (!thief || chance(S, 0.04 + 0.1 * (thief?.g.honest ?? 0)))) {
         r.open = false;
         const gone = !C.living(r.about) || blamed.village !== r.v;
-        emit('truth', `The truth came out in ${v.name}: it was ${thief ? thief.name : 'another'} who stole, not ${blamed.name}${gone ? ', who was already gone' : ''}.`, { who: [r.about, r.truth], v: r.v, because: [r.say, r.ev], w: 3, tale: { kind: 'wronged', tone: 'sorrow', hero: r.about, x: thief ? thief.name : 'another' } });
+        // Wronged a second time, it is still the one tale about them, and it grows by one.
+        const had = S.tales.some((t) => t.kind === 'wronged' && t.truth.hero === r.about && !t.lost);
+        const e = emit('truth', `The truth came out in ${v.name}: it was ${thief ? thief.name : 'another'} who stole, not ${blamed.name}${gone ? ', who was already gone' : ''}.`, { who: [r.about, r.truth], v: r.v, because: [r.say, r.ev], w: 3, tale: had ? null : { kind: 'wronged', tone: 'sorrow', hero: r.about, x: thief ? thief.name : 'another' } });
+        if (had) C.again('wronged', r.about, e);
         if (!gone) for (const q of C.adults(v)) { if (q.id !== r.about) C.like(q, blamed, 0.3); if (thief && q.id !== thief.id) C.like(q, thief, -0.3); }
         if (thief) { thief.thief = true; C.think(thief, 'shamed', -0.2, 6 * DAY); }
       }

@@ -336,7 +336,9 @@ export function installWork(C) {
   FX.gift = (p, uid) => {
     const v = village(p.village), u = village(uid); if (!p.carry || !u) return; const n = p.carry[1]; u.stock.bread += n; p.carry = null;
     C.rel(v, u, 0.3); C.rel(u, v, 0.35); p.renown += 1;
-    if (!C.again('gift', p.id, 0, YEAR / 4)) emit('gift', `${nm(p)} carried food from ${v.name} to starving ${u.name}.`, { who: [p.id], v: v.id, because: [u.cond.famine], w: 4, tale: { kind: 'gift', tone: 'glory', hero: p.id, n: 1, x: u.name, also: [u.id] } });
+    // The first to carry food over is the one the tale is about. Whoever carries after them in the same hungry season was there, and the chronicle says so, but it stays one tale.
+    const more = C.again('gift', p.id, 0, YEAR / 4), part = more ? null : C.joined('gift', v.id, u.name, p, YEAR / 4);
+    if (!more) emit('gift', `${nm(p)} carried food from ${v.name} to starving ${u.name}.`, { who: [p.id], v: v.id, because: [u.cond.famine], w: part ? 2 : 4, ...(part ? { d: { tale: part.id } } : { tale: { kind: 'gift', tone: 'glory', hero: p.id, n: 1, x: u.name, also: [u.id] } }) });
     for (const q of C.members(u)) think(q, 'gift', 0.12, 12 * DAY);
     C.feudCheck(v, u);
   };

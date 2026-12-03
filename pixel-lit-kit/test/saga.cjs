@@ -90,7 +90,8 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
 
   // --- legends: a tale lives in the heads of those who carry it ---------------------------------
   {
-    const told = [...tellings.values()], long = told.filter((r) => r.t1 - r.t0 >= 3 / 60), heard = told.reduce((n, r) => n + r.ears, 0) / Math.max(1, told.length);
+    // A telling counts as long when it was seen going on for three minutes or more, looking once a minute.
+    const told = [...tellings.values()], long = told.filter((r) => r.t1 - r.t0 >= 2.9 / 60), heard = told.reduce((n, r) => n + r.ears, 0) / Math.max(1, told.length);
     check('a tale is told by somebody, to listeners, for a reason, and it takes its time', told.length >= 5 && long.length >= told.length * 0.8 && told.every((r) => r.acts.has('tell') && r.why && r.said.startsWith('“') && r.hour >= 16) && heard >= 2,
       `${told.length} tellings in thirty days, ${(told.reduce((n, r) => n + r.t1 - r.t0, 0) / Math.max(1, told.length) * 60).toFixed(1)} min and ${heard.toFixed(1)} sitting to listen on average`);
     const tales = new Map(S.tales.map((x) => [x.id, x])); let bad = '', carried = 0, ways = 0;
