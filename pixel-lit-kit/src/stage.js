@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, MAX_POINTS } from './glsl.js?b=17';
+import { UTIL, MAX_POINTS } from './glsl.js?b=18';
 
 // A stage is a low-resolution orthographic render: one world "texel" is one
 // screen pixel, the camera only ever moves by whole texels, and the canvas is
@@ -183,6 +183,7 @@ export function createStage({
     renderer.setRenderTarget(null);
   }
   place();
+  let scratch = null;                                                          // patch()'s copy of a rectangle
 
   return {
     renderer, scene, casters, camera, uniforms, post, focus, texel, right, up, back,
@@ -190,14 +191,20 @@ export function createStage({
     // Send one rectangle of a data texture's pixels to the graphics card, for a map that changes a little at a time
     // (texture.needsUpdate sends all of it). Before the texture has first been drawn there is nothing to patch, and
     // the whole of it is sent when it is.
+    // The rectangle is copied out into a buffer of its own and sent as it is. (Pointing the upload into the middle of
+    // the whole picture with UNPACK_ROW_LENGTH and the SKIP settings is shorter, but iPhone Safari's WebGL2 does not
+    // send what that asks for, and the ground stops changing there until the page is loaded again.)
     patch(texture, x, y, w, h) {
       const gl = renderer.getContext(), held = renderer.properties.get(texture).__webglTexture, image = texture.image;
       if (!held || w <= 0 || h <= 0) { if (!held) texture.needsUpdate = true; return; }
+      x = Math.max(0, x | 0); y = Math.max(0, y | 0); w = Math.min(image.width - x, w | 0); h = Math.min(image.height - y, h | 0); if (w <= 0 || h <= 0) return;
+      const need = w * h * 4; if (!scratch || scratch.length < need) scratch = new Uint8Array(Math.max(need, (scratch?.length || 0) * 2));
+      const rect = scratch.subarray(0, need), src = image.data, line = w * 4;
+      for (let r = 0; r < h; r++) { const from = ((y + r) * image.width + x) * 4; rect.set(src.subarray(from, from + line), r * line); }
       renderer.state.bindTexture(gl.TEXTURE_2D, held);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, image.width); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, image.data);
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rect);
     },
     // A new size for the picture, in texels. The world, its lights and its shadows stay as they are; only how
     // much of it fits in the frame changes. Even numbers keep the middle of the picture on a texel boundary.

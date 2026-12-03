@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, createCharacter, completeSpec, PRESETS } from '../src/index.js?b=17';
-import { createSim, PLACES } from './life/sim.js?b=17';
-import { PALETTE, makeTent, makeWoodpile, makePantry, makeBush, makeShrine, makeDummy, makeSheep, SHEEP_CLIPS } from './life/props.js?b=17';
-import { makeStone, makeTree, makeFire } from './models.js?b=17';
+import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, createCharacter, completeSpec, PRESETS } from '../src/index.js?b=18';
+import { createSim, PLACES } from './life/sim.js?b=18';
+import { PALETTE, makeTent, makeWoodpile, makePantry, makeBush, makeShrine, makeDummy, makeSheep, SHEEP_CLIPS } from './life/props.js?b=18';
+import { makeStone, makeTree, makeFire } from './models.js?b=18';
 
 // Emberwick, drawn. The simulation (life/sim.js) knows nothing about
 // pictures; this file gives every person a sprite, keeps the camera and the

@@ -2,17 +2,17 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=17';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=17';
-import { firmOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=17';
-import { BUILD, needBy } from './saga/build.js?b=17';
-import { PILE, pileAt } from './saga/work.js?b=17';
-import { NAME } from './saga/town.js?b=17';
-import { ACTS, equip } from './saga/acts.js?b=17';
-import * as P from './saga/props.js?b=17';
-import * as G from './saga/stages.js?b=17';
-import { createPanel } from './saga/panel.js?b=17';
-import { createKeeper } from './saga/keep.js?b=17';
+import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=18';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=18';
+import { firmOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=18';
+import { BUILD, needBy } from './saga/build.js?b=18';
+import { PILE, pileAt } from './saga/work.js?b=18';
+import { NAME } from './saga/town.js?b=18';
+import { ACTS, equip } from './saga/acts.js?b=18';
+import * as P from './saga/props.js?b=18';
+import * as G from './saga/stages.js?b=18';
+import { createPanel } from './saga/panel.js?b=18';
+import { createKeeper } from './saga/keep.js?b=18';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
