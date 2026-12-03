@@ -52,8 +52,10 @@ export function generate(seed, N = 120) {
     const k = at(x, z), f = fbm(x / 13, z / 13, seed + 31), u = hash2(x, z, seed + 41);
     if (k === GRASS) {
       const dense = clamp((f - 0.47) * 5);
-      if (u < dense * 0.42) trees.push({ x: x + 0.2 + hash2(x, z, 1) * 0.6, z: z + 0.2 + hash2(x, z, 2) * 0.6, kind: height(x, z) > 0.52 ? 0 : 1, age: 2 + hash2(x, z, 3) * 30 });
+      if (u < dense * 0.42) trees.push({ x: x + 0.2 + hash2(x, z, 1) * 0.6, z: z + 0.2 + hash2(x, z, 2) * 0.6, kind: height(x, z) > 0.52 ? 0 : 1, age: 3 + hash2(x, z, 3) * 45 });
       else if (f > 0.4 && f < 0.5 && u > 0.965) nodes.push({ type: 'bush', x: x + 0.5, z: z + 0.5, n: 6, max: 8 });
+    } else if ((k === SAND || k === SHALLOW) && u > 0.72 && (at(x + 1, z) <= SHALLOW || at(x - 1, z) <= SHALLOW || at(x, z + 1) <= SHALLOW || at(x, z - 1) <= SHALLOW) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, z + b) >= SAND)) {
+      nodes.push({ type: 'reed', x: x + 0.5, z: z + 0.5, n: 6, max: 6 });
     } else if (k === ROCK) {
       if (u > 0.9) nodes.push({ type: 'rock', x: x + 0.5, z: z + 0.5, n: 30 + Math.floor(u * 400) % 20 });
       else if (u < 0.035) nodes.push({ type: 'ore', x: x + 0.5, z: z + 0.5, n: 14 + Math.floor(u * 900) % 12 });
@@ -68,7 +70,7 @@ export function generate(seed, N = 120) {
     const wood = trees.reduce((n, t) => n + (Math.abs(t.x - x) < 14 && Math.abs(t.z - z) < 14 ? 1 : 0), 0), near = trees.reduce((n, t) => n + (Math.abs(t.x - x) < 5 && Math.abs(t.z - z) < 5 ? 1 : 0), 0);
     if (!water || wood < 12) continue;
     const centre = 1 - dist(x, z, N / 2, N / 2) / N;
-    sites.push({ x, z, score: f * 2 + Math.min(water, 12) / 12 + Math.min(wood, 60) / 60 + Math.min(stone, 10) / 14 + centre - near * 0.08 });
+    sites.push({ x, z, score: f * 2 + Math.min(water, 12) / 12 + Math.min(wood, 60) / 60 + Math.min(stone, 10) / 14 + centre - near * 0.08, soil: f, water: Math.min(water, 12) / 12, wood: Math.min(wood, 60) / 60, stone: Math.min(stone, 10) / 10 });
   }
   if (!sites.length) sites.push({ x: N >> 1, z: N >> 1, score: 0 });
   sites.sort((a, b) => b.score - a.score || a.x - b.x || a.z - b.z);
@@ -95,14 +97,10 @@ export function tiles(S) {
   const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N), heap = []; let gen = 0;
   const push = (i, f) => { let n = heap.length; heap.push([f, i]); while (n > 0) { const p = (n - 1) >> 1; if (heap[p][0] <= heap[n][0]) break; [heap[p], heap[n]] = [heap[n], heap[p]]; n = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { let a = n * 2 + 1, b = a + 1, m = n; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
-  function path(ax, az, bx, bz) {
-    if (clear(ax, az, bx, bz) && dist(ax, az, bx, bz) < 14) return [bx, bz];
-    const start = idx(ax, az); let goal = idx(bx, bz);
-    if (!open(bx, bz)) {                                                  // aim beside a blocked target
-      let found = -1;
-      for (let r = 1; r < 5 && found < 0; r++) for (let dz = -r; dz <= r && found < 0; dz++) for (let dx = -r; dx <= r; dx++) if (open(bx + dx, bz + dz)) { found = idx(bx + dx, bz + dz); break; }
-      if (found < 0) return [bx, bz]; goal = found;
-    }
+  // The tile-level route between two tiles is remembered until the ground changes (flush): most walks repeat.
+  const routes = new Map();
+  function route(start, goal) {
+    const key = start * N * N + goal; let r = routes.get(key); if (r !== undefined) return r;
     const gx = goal % N, gz = (goal / N) | 0; gen++; heap.length = 0;
     g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
     let seen = 0, hit = false;
@@ -118,15 +116,29 @@ export function tiles(S) {
         const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.5);
       }
     }
-    if (!hit) return [bx, bz];
-    const out = []; let i = goal, px = bx, pz = bz, ddx = 0, ddz = 0, first = true;
-    while (from[i] >= 0) {
-      const x = i % N + 0.5, z = ((i / N) | 0) + 0.5, p = from[i], ex = (p % N) - (i % N), ez = ((p / N) | 0) - ((i / N) | 0);
-      if (first || ex !== ddx || ez !== ddz) { out.push(first && open(bx, bz) ? pz : z, first && open(bx, bz) ? px : x); ddx = ex; ddz = ez; first = false; }
-      i = p;
+    r = null;
+    if (hit) {                                                            // the tiles where the route turns, from the start to the goal
+      const out = []; let i = goal, ddx = 0, ddz = 0, first = true;
+      while (from[i] >= 0) { const p = from[i], ex = (p % N) - (i % N), ez = ((p / N) | 0) - ((i / N) | 0); if (first || ex !== ddx || ez !== ddz) { out.push(i); ddx = ex; ddz = ez; first = false; } i = p; }
+      r = out.reverse();
     }
+    if (routes.size > 30000) routes.clear();
+    routes.set(key, r); return r;
+  }
+  function path(ax, az, bx, bz) {
+    if (clear(ax, az, bx, bz) && dist(ax, az, bx, bz) < 14) return [bx, bz];
+    const start = idx(ax, az); let goal = idx(bx, bz); const exact = open(bx, bz);
+    if (!exact) {                                                         // aim beside a blocked target
+      let found = -1;
+      for (let r = 1; r < 5 && found < 0; r++) for (let dz = -r; dz <= r && found < 0; dz++) for (let dx = -r; dx <= r; dx++) if (open(bx + dx, bz + dz)) { found = idx(bx + dx, bz + dz); break; }
+      if (found < 0) return [bx, bz]; goal = found;
+    }
+    const r = start === goal ? [] : route(start, goal); if (!r) return [bx, bz];
+    const n = r.length, pts = new Array(n * 2);
+    for (let k = 0; k < n; k++) { pts[k * 2] = r[k] % N + 0.5; pts[k * 2 + 1] = ((r[k] / N) | 0) + 0.5; }
+    if (exact && n) { pts[n * 2 - 2] = bx; pts[n * 2 - 1] = bz; } else if (exact) return [bx, bz];
     // Cut corners where the way is open and let each turning point sit off-centre, so routes bend like footpaths, not like a grid.
-    const pts = out.reverse(), n = pts.length / 2, smooth = []; let cx = ax, cz = az;
+    const smooth = []; let cx = ax, cz = az;
     for (let k = 0; k < n;) {
       let j = k; for (let q = Math.min(n - 1, k + 5); q > k; q--) if (dist(cx, cz, pts[q * 2], pts[q * 2 + 1]) < 9 && clear(cx, cz, pts[q * 2], pts[q * 2 + 1])) { j = q; break; }
       let x = pts[j * 2], z = pts[j * 2 + 1];
@@ -135,6 +147,7 @@ export function tiles(S) {
     }
     return smooth;
   }
+  const flush = () => routes.clear();
   // The nearest tile to (cx, cz) that passes the test, searching outward in rings.
   function near(cx, cz, maxR, test, minR = 0) {
     cx = Math.floor(cx); cz = Math.floor(cz);
@@ -148,7 +161,7 @@ export function tiles(S) {
     }
     return null;
   }
-  return { N, inside, idx, kindAt, open, clear, path, near };
+  return { N, inside, idx, kindAt, open, clear, path, near, flush };
 }
 
 // --- names -----------------------------------------------------------------------

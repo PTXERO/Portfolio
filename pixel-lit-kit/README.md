@@ -82,6 +82,9 @@ stage.render(performance.now() / 1000);
 - Shadow softness: `uSunSoft` and `uPointSoft`. Meshes of kind `glow` never cast shadows.
 - A sprite that carries a light (a lantern) takes `ownLight: i`: that light passes straight through its holder, so a lamp held close to the body does not throw a giant wedge of shadow. The holder still casts shadows from every other light.
 - `sprite.face(angle)` snaps the drawn image to the nearest sheet row, but the caster and `sprite.heading` keep the true angle, so attach carried lights to `sprite.heading` and they glide instead of jumping.
+- One model, many sheets: bake each set of poses separately and swap with `sprite.use(sheet, casterPose)`, which keeps the sprite's place and heading. A model that is already standing in the world as a shadow caster can be baked where it stands (it is baked as if at the origin and put back); pass `spin`, its resting rotation about Y.
+- `bakeSprite` takes `anchor`, how far up the cell the model's origin sits (an eighth by default). A wide thing on the ground reaches well below its own middle on the screen, so give it a higher anchor instead of a bigger cell.
+- `sprite.fade(amount)` lets what is behind show through (0 solid, 1 gone) as a dither fixed to the world's pixel grid, so two faded things in a row share their holes. `sprite.roll(angle)` tips the card over about its foot: a tree coming down. The shadow follows neither.
 - `demo/main.js` is the full worked example.
 
 ## Characters
@@ -170,25 +173,31 @@ gets stuck, the economy turns over, people spend their days differently,
 relationships move, the chronicle fills, the flock keeps its hours, and a
 seed replays exactly.
 
-## Emberwick Saga: a world that writes its own history
+## Emberwick Saga: a world that keeps real time
 
 `saga.html` is a much larger simulation built on the same kit. Eleven people light a fire in a generated valley and everything after that is theirs: nothing is scripted.
 
-- **The land** (`demo/saga/world.js`): a seeded valley with a river, lakes, rock, forests and soil of varying richness. Trees grow, seed and burn; crops depend on soil, rain and frost; feet wear paths into the grass; four seasons, drought, storms and snow.
-- **The people** (`demo/saga/sim.js`): born, raised, aged and buried. Looks and temperament are inherited from both parents. Each has needs, skills, wounds that scar, memories with causes, and opinions of everyone they know. Every choice is scored, and the panel shows what they weighed.
-- **The village** (`demo/saga/town.js`): a council decides what to build and says why. Grain becomes bread, ore becomes tools, wool becomes winter coats. When a village is crowded, a family leads people out to found another; villages then trade, send gifts, hold grudges and raid.
-- **The story** (`demo/saga/lore.js`): every event records what caused it, so any event can be traced back. Notable deeds become tales. Each village keeps its own version, which drifts with each telling until someone carves it in stone. Omens become beliefs, tales become customs and taboos, rumours accuse the wrong person, and places are named after what happened there.
+**One to one.** A second in the valley is a second. A day is 24 hours and a year is 365 days; the sun rises and sets when it would at that time of year (about sixteen hours of daylight at midsummer, under eight at midwinter). People walk at walking pace, a tree takes a quarter of an hour to fell, a hut takes days, wheat sown in spring is reaped in late summer, and a child takes nine months to arrive. Nothing ticks: every person and animal knows when they will next finish something and the world jumps from one such moment to the next, so a quiet night costs nothing and the same world comes out however it is stepped.
+
+- **Speed.** The slider locks onto 1, 2, 4, 5, 10, 20, 50, 100, 200, 500 and 1000×. Even at 1000× a day takes 86 seconds and a year almost nine hours, so "Let time pass" lives through an hour, the night, a day, a week, a season or a year without drawing it. `?rate=20` opens at a speed.
+- **Every action is drawn** (`demo/saga/acts.js`): 41 animations layered on the character rig. Felling, limbing and sawing a tree, digging, sowing, reaping, binding sheaves, threshing, weaving wattle, daubing, thatching, cooking, eating, fishing, creeping up on a deer, carrying each kind of load, rocking a baby, stooping in at a door. The tool is in the hands only while it is in use, feet keep time with the ground covered, and trees come down.
+- **Every building goes up in steps** (`demo/saga/build.js`, `demo/saga/stages.js`): 13 kinds, 52 steps. A step needs its materials carried to the site first, takes its hours of somebody's labour, has its own work animation, and shows in the building: stakes and string, post holes, posts, wattle, daub, rafters, thatch, the door hung.
+- **Every choice is somebody's** (`demo/saga/sim.js`, `demo/saga/work.js`, `demo/saga/town.js`): there is no village mind. Each person weighs what they could do and the panel shows what they chose, what else they considered and why, and a running stream of what is going through their mind. A building exists because one person grew tired of something, walked out, weighed the ground and marked a spot; click it to see who, and their reasons.
+- **The land** (`demo/saga/world.js`, `demo/saga/wild.js`): a seeded valley with a river, lakes, rock, forests and soil of varying richness. Weather by the hour, seasons by the day of the year, fire, growth, deer, sheep and wolves that each keep their own time.
+- **The story** (`demo/saga/lore.js`): every event records what caused it, so any event can be traced back. Notable deeds become tales. Each village keeps its own version, which drifts with each telling until someone carves it in stone.
 - **You** (`demo/saga/panel.js`): you are the weather, not the ruler. Send rain, lightning, wolves, a stranger, a good year or a falling star and watch what they make of it.
 
 Three things that are rare in games of this kind:
 
-1. **True foresight.** The world is fully deterministic and can be copied, so "Foresee the year ahead" runs a secret copy forward and shows what *will* happen. Act, foresee again, and it lists which future events you created and which you erased.
+1. **True foresight.** The world is fully deterministic and can be copied, so "A day ahead" (or a week, a season, a year) runs a secret copy forward and shows what *will* happen. Act, foresee again, and it lists which future events you created and which you erased.
 2. **Truth versus telling.** The Legends tab shows each tale as it happened next to how each village now tells it, with a log of who changed it.
 3. **Why, all the way down.** Click any chronicle entry for its chain of causes; click any person for the options they weighed.
 
-You can also turn back to the start of any earlier year, save and load, download a world, or start a new one from a seed. `?seed=12&skip=72` opens world 12 six years in (skip is in days; a year is 12 days).
+What is not one to one: a tile of field feeds more people than a square metre of wheat would, the valley is 120 metres across, and buildings are drawn smaller than the people who live in them (who stoop at the door).
 
-The core has no dependency on the browser: `node test/saga.cjs` checks determinism, save and load, forking, and that worlds grow.
+You can also turn back to any of the last ten dawns or the last six new years, save and load, download a world, or start a new one from a seed. `?seed=12&skip=40` opens world 12 forty days in.
+
+The core has no dependency on the browser: `node test/saga.cjs` lives through most of a year and checks 22 things, among them that a second is a second, that the same seed gives the same world however it is stepped, that a forked copy foresees the real future, that every action performed has an animation and every building step a work animation, and that every adult has reasons on record for what they are doing.
 
 ## Validate
 

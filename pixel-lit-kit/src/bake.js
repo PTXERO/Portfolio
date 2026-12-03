@@ -32,8 +32,12 @@ void main(){
 //   pose(object, t) is called with t in [0,1) for each frame column.
 //   Meshes take their colour from material.color and their kind from
 //   mesh.userData.kind ('matte' | 'tint' | 'metal' | 'glow').
+//   The object may already be standing in the world (as a sprite's shadow
+//   caster, say): it is baked as if at the origin and then put back exactly
+//   as it was. In that case pass `spin`, the model's own resting rotation
+//   about Y, because its current rotation is wherever it happens to be facing.
 export function bakeSprite(stage, object, {
-  cell = 64, directions = 8, frames = 1, pose = null, anchor = 1 / 8,
+  cell = 64, directions = 8, frames = 1, pose = null, anchor = 1 / 8, spin = object.rotation.y,
 } = {}) {
   const { renderer, texel } = stage;
   const span = cell * texel, dist = 20;
@@ -46,12 +50,15 @@ export function bakeSprite(stage, object, {
   camera.updateMatrixWorld(true);
 
   const scene = new THREE.Scene();
-  const parent = object.parent, spin = object.rotation.y;
+  const parent = object.parent, was = { position: object.position.clone(), turn: object.rotation.y, visible: object.visible };
+  object.position.set(0, 0, 0); object.visible = true;
   scene.add(object);
-  const swapped = [];
-  object.traverse((m) => {
-    if (!m.isMesh) return;
-    swapped.push([m, m.material]);
+  // Every mesh is drawn with the baking material. A pose may add meshes of its own (a tool picked up for the
+  // first time), so the model is looked over again before each tile.
+  const swapped = [], seen = new Set();
+  const swap = (m) => {
+    if (!m.isMesh || seen.has(m)) return;
+    seen.add(m); swapped.push([m, m.material]);
     m.material = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG,
       side: THREE.DoubleSide, blending: THREE.NoBlending,
@@ -60,7 +67,8 @@ export function bakeSprite(stage, object, {
         uKind: { value: KIND[m.userData.kind] ?? 0 },
       },
     });
-  });
+  };
+  object.traverse(swap);
 
   const keep = { auto: renderer.autoClear, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
   renderer.autoClear = false;
@@ -70,7 +78,7 @@ export function bakeSprite(stage, object, {
   target.scissorTest = true;
   for (let d = 0; d < directions; d++) for (let f = 0; f < frames; f++) {
     object.rotation.y = spin + (d / directions) * Math.PI * 2;
-    if (pose) pose(object, f / frames);
+    if (pose) { pose(object, f / frames); object.traverse(swap); }
     target.viewport.set(f * cell, d * cell, cell, cell);
     target.scissor.set(f * cell, d * cell, cell, cell);
     renderer.setRenderTarget(target);
@@ -83,10 +91,10 @@ export function bakeSprite(stage, object, {
   renderer.setClearColor(keep.color, keep.alpha);
 
   for (const [m, material] of swapped) { m.material.dispose(); m.material = material; }
-  object.rotation.y = spin;
   if (pose) pose(object, 0);
   scene.remove(object);
   if (parent) parent.add(object);
+  object.position.copy(was.position); object.rotation.y = was.turn; object.visible = was.visible;
 
   return {
     albedo: target.textures[0], surface: target.textures[1], target,

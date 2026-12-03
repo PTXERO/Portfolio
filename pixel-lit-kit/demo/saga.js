@@ -1,11 +1,17 @@
-// Emberwick Saga: the view. Draws whatever is in the simulation's state, so a
-// world can be saved, rewound or swapped for another at any moment.
+// Emberwick Saga: the view. Draws whatever is in the simulation's state at this instant, so a world can be
+// saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
+// where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js';
-import { createSim, DAY, SEASON, YEAR, ADULT, ELDER, WALKS } from './saga/sim.js';
-import { SEASONS, WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js';
-import * as P from './saga/props.js';
-import { createPanel } from './saga/panel.js';
+import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=12';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=12';
+import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=12';
+import { BUILD, needBy } from './saga/build.js?b=12';
+import { PILE, pileAt } from './saga/work.js?b=12';
+import { NAME } from './saga/town.js?b=12';
+import { ACTS, equip } from './saga/acts.js?b=12';
+import * as P from './saga/props.js?b=12';
+import * as G from './saga/stages.js?b=12';
+import { createPanel } from './saga/panel.js?b=12';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -34,8 +40,10 @@ const ground2 = stage.back.clone().setY(0).normalize();
 
 // --- the world being shown ----------------------------------------------------------
 let sim, S, L, N, HALF;
-const state = { rate: +(query.get('rate') ?? 4), sel: 0, follow: false, tool: null, pan: null, snaps: [], lastYear: 0 };
+const remembered = (() => { try { return +localStorage.getItem('emberwick-rate'); } catch { return 0; } })();
+const state = { rate: query.has('rate') ? +query.get('rate') : SPEEDS.includes(remembered) ? remembered : 1, was: 1, sel: 0, follow: false, tool: null, pan: null, snaps: [], lastDay: 0, skip: null };
 const wx = (x) => x - HALF, sx = (x) => x + HALF;
+const village = (id) => S.villages.find((u) => u.id === id);
 
 // --- ground: grass density, flowers and water in one map; soil colours in another ------
 const MR = 8, TR = 4;
@@ -43,24 +51,29 @@ const mk = (n) => { const c = document.createElement('canvas'); c.width = c.heig
 const tex = (c) => { const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
 let maskSrc, maskOut, tintSrc, tintOut, maskTex, tintTex, ground;
 const hash = (i) => { let h = Math.imul(i, 374761393) ^ 668265263; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const fieldAt = (i) => L.occ[i] < -1 && S.buildings.find((b) => b.id === -L.occ[i])?.kind === 'field';
+// How many beds of a field have had their turf lifted, and how many are tilled: the ground shows the work as it is done.
+const fieldById = new Map();
+const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / BUILD[b.kind].steps[b.step][1]));
+const bedsCut = (b) => (b.prog >= 1 || b.step >= 1 ? b.w * b.d : Math.floor(frac(b) * b.w * b.d));
+const bedsTilled = (b) => (b.prog >= 1 ? b.w * b.d : b.step >= 1 ? Math.floor(frac(b) * b.w * b.d) : 0);
+function soilAt(i, x, z) { const b = fieldById.get(-L.occ[i]); if (!b) return false; return (z - b.z) * b.w + (x - b.x) < bedsCut(b); }
 function paintTile(i, mc, tc) {
-  const x = i % N, z = (i / N) | 0, k = L.kind[i], occ = L.occ[i], wear = L.wear[i], burnt = L.burnt[i], fert = L.fert[i];
+  const x = i % N, z = (i / N) | 0, k = L.kind[i], occ = L.occ[i], burnt = L.burnt[i], fert = L.fert[i], soil = occ < -1 && soilAt(i, x, z);
   let r = 0, g = 0, b = 0, tint = null;
   if (k === WATER) { b = 255; tint = 'rgba(30,74,104,1)'; } else if (k === SHALLOW) { b = 255; tint = 'rgba(58,118,136,1)'; }
   else if (k === SAND) { r = 14; tint = 'rgba(176,152,106,1)'; } else if (k === ROCK) { r = 26; tint = 'rgba(112,110,116,1)'; }
   else {
     r = Math.max(8, 140 + fert * 0.42); g = hash(i * 7 + (x >> 2) * 31 + (z >> 2) * 17) < 0.3 ? 40 + fert * 0.75 : 18;
-    if (occ > 0) { r = 18; tint = 'rgba(86,70,54,.85)'; } else if (fieldAt(i)) { r = 0; g = 0; tint = 'rgba(70,50,34,1)'; }
+    if (occ > 0) { r = 18; tint = 'rgba(86,70,54,.85)'; } else if (soil) { r = 0; g = 0; tint = 'rgba(70,50,34,1)'; }
     if (burnt > 30) { r *= 1 - burnt / 255; g = 0; tint = `rgba(28,25,24,${(burnt / 255).toFixed(2)})`; }
   }
   mc.fillStyle = `rgb(${r | 0},${g | 0},${b})`; mc.fillRect(x * MR, z * MR, MR, MR);
   tc.clearRect(x * TR, z * TR, TR, TR); if (tint) { tc.fillStyle = tint; tc.fillRect(x * TR, z * TR, TR, TR); }
   // footpaths: drawn where feet actually fell, on a grid twice as fine as the tiles
-  if (k === GRASS && occ <= 0 && burnt <= 30 && !(occ < -1 && fieldAt(i))) for (let q = 0; q < 4; q++) {
-    const sx = q & 1, sz = q >> 1, w = L.trail[(z * 2 + sz) * 2 * N + x * 2 + sx]; if (w < 20) continue;
-    mc.fillStyle = `rgb(${Math.max(8, 140 + fert * 0.42 - w * 2.2) | 0},${w > 40 ? 0 : g | 0},0)`; mc.fillRect(x * MR + sx * MR / 2, z * MR + sz * MR / 2, MR / 2, MR / 2);
-    if (w > 22) { tc.fillStyle = `rgba(104,82,56,${Math.min(1, w / 80).toFixed(2)})`; tc.fillRect(x * TR + sx * TR / 2, z * TR + sz * TR / 2, TR / 2, TR / 2); }
+  if (k === GRASS && occ <= 0 && burnt <= 30 && !soil) for (let q = 0; q < 4; q++) {
+    const qx = q & 1, qz = q >> 1, w = L.trail[(z * 2 + qz) * 2 * N + x * 2 + qx]; if (w < 20) continue;
+    mc.fillStyle = `rgb(${Math.max(8, 140 + fert * 0.42 - w * 2.2) | 0},${w > 40 ? 0 : g | 0},0)`; mc.fillRect(x * MR + qx * MR / 2, z * MR + qz * MR / 2, MR / 2, MR / 2);
+    if (w > 22) { tc.fillStyle = `rgba(104,82,56,${Math.min(1, w / 80).toFixed(2)})`; tc.fillRect(x * TR + qx * TR / 2, z * TR + qz * TR / 2, TR / 2, TR / 2); }
   }
 }
 // Soften a region of the source map into the texture the shader reads.
@@ -68,15 +81,17 @@ function soften(src, out, px, x0, z0, x1, z1, blur) {
   const c = out.getContext('2d'), m = 3 * px, ax = Math.max(0, x0 * px - m), az = Math.max(0, z0 * px - m), bx = Math.min(out.width, x1 * px + m), bz = Math.min(out.height, z1 * px + m);
   c.save(); c.beginPath(); c.rect(ax, az, bx - ax, bz - az); c.clip(); c.clearRect(ax, az, bx - ax, bz - az); c.filter = `blur(${blur}px)`; c.drawImage(src, 0, 0); c.restore();
 }
+const fieldsNow = () => { fieldById.clear(); for (const b of S.buildings) if (b.kind === 'field') fieldById.set(b.id, b); };
 function paintAll() {
-  const mc = maskSrc.getContext('2d'), tc = tintSrc.getContext('2d');
+  const mc = maskSrc.getContext('2d'), tc = tintSrc.getContext('2d'); fieldsNow();
   for (let i = 0; i < N * N; i++) paintTile(i, mc, tc);
   soften(maskSrc, maskOut, MR, 0, 0, N, N, 3); soften(tintSrc, tintOut, TR, 0, 0, N, N, 1.6); maskTex.needsUpdate = tintTex.needsUpdate = true;
 }
 function repaint() {
   const dirty = sim.dirty; if (!dirty.size) return;
-  const mc = maskSrc.getContext('2d'), tc = tintSrc.getContext('2d'); let x0 = N, z0 = N, x1 = 0, z1 = 0, n = 0;
-  for (const i of dirty) { paintTile(i, mc, tc); const x = i % N, z = (i / N) | 0; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + 1); z1 = Math.max(z1, z + 1); if (++n > 400) break; }
+  if (dirty.size > 500) { dirty.clear(); return paintAll(); }                    // a long stretch of time went by: do the lot
+  const mc = maskSrc.getContext('2d'), tc = tintSrc.getContext('2d'); let x0 = N, z0 = N, x1 = 0, z1 = 0; fieldsNow();
+  for (const i of dirty) { paintTile(i, mc, tc); const x = i % N, z = (i / N) | 0; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + 1); z1 = Math.max(z1, z + 1); }
   dirty.clear();
   soften(maskSrc, maskOut, MR, x0, z0, x1, z1, 3); soften(tintSrc, tintOut, TR, x0, z0, x1, z1, 1.6); maskTex.needsUpdate = tintTex.needsUpdate = true;
 }
@@ -87,72 +102,175 @@ const FLOWERS = ['#e9e2cf', '#e2a232', '#d8443c', '#8b60b2', '#4b80c2', '#e58fb0
 const sprites = new Set(), sheets = new Map();
 function place(sh, x, z, options = {}) { const s = createSprite(stage, sh, options); s.position.set(wx(x), 0, wx(z)); stage.scene.add(s.object); sprites.add(s); return s; }
 function kill(s) { sprites.delete(s); s.dispose(); }
-function sheet(key, make, cell, directions = 4) { let s = sheets.get(key); if (!s) { const m = make(); s = bakeSprite(stage, m.object, { cell, directions, frames: m.frames ?? 1, pose: m.pose }); s.model = m; sheets.set(key, s); } return s; }
-const shadow = (sh) => sh.model.object.clone();
-const prop = (key, make, cell, x, z, dirs = 4, o = {}) => { const sh = sheet(key, make, cell, dirs); return place(sh, x, z, { caster: o.noShadow ? null : shadow(sh), ...o }); };
-const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'];
-
-// Things that stand still: made when they come into view, dropped when they leave or change.
-const statics = new Map(); let stamp = 0;
-function syncStatics(inView) {
-  stamp++; const season = Math.floor((S.t % YEAR) / SEASON);
-  const keep = (key, o, make, update) => { let e = statics.get(key); if (!e) { e = { sprites: make() }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites); };
-  for (const t of S.trees) { if (!inView(t.x, t.z, 5)) continue; const sz = t.age < 10 ? 0 : t.age < 30 ? 1 : 2, kind = t.kind ? 'oak' : 'pine', v = t.id % 2; keep(`t${t.id}:${sz}`, t, () => [prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), [40, 80, 128][sz], t.x, t.z).row(t.id % 4)], (s) => s[0].frame(season)); }
-  for (const n of S.nodes) { if (!inView(n.x, n.z, 3)) continue; const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0; keep(`n${n.id}:${full}`, n, () => [n.star ? prop('star', P.makeStar, 64, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), 40, n.x, n.z).row(n.id % 4).frame(full) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), 56, n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), 56, n.x, n.z).row(n.id % 4)]); }
-  for (const b of S.buildings) {
-    const cx = b.x + b.w / 2, cz = b.z + b.d / 2; if (!inView(cx, cz, 5)) continue; const v = S.villages.find((u) => u.id === b.v), col = v ? v.color : 0, done = b.prog >= 1;
-    if (b.kind === 'field') { if (!done) continue; const f = b.stage === 'grow' ? (b.grow < 0.4 ? 0 : 1) : b.stage === 'ripe' ? 2 : b.stage === 'stubble' ? 3 : -1; if (f < 0) continue; keep(`b${b.id}:${f}`, b, () => { const out = []; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) out.push(prop('crop', P.makeCrop, 40, b.x + dx + 0.5, b.z + dz + 0.5, 1, { noShadow: true }).frame(f)); return out; }); continue; }
-    if (!done) { if (b.kind === 'pen') continue; const f = b.prog < 0.34 ? 0 : b.prog < 0.67 ? 1 : 2; keep(`b${b.id}:s${f}`, b, () => [prop('site', P.makeSite, 96, cx, cz).frame(f)]); continue; }
-    keep(`b${b.id}`, b, () => {
-      switch (b.kind) {
-        case 'hearth': return [place(sheet('fire', () => P.makeFire(P.PALETTE), 48, 1), cx, cz, { glow: 1.8 }), prop(`banner${col}`, () => P.makeBanner(VCOL[col]), 72, cx - 1.3, cz - 0.9)];
-        case 'tent': return [prop(`tent${b.var}`, () => P.makeTent(['#b9a27a', '#a8846a', '#8fa08a'][b.var]), 72, cx, cz, 8)];
-        case 'hut': return [prop(`hut${b.var}${col}`, () => P.makeHut(b.var, ROOF[col]), 96, cx, cz, 8)];
-        case 'store': return [prop('store', P.makeStore, 112, cx, cz)]; case 'smithy': return [prop('smithy', P.makeSmithy, 96, cx, cz, 4, { glow: 2 })]; case 'loom': return [prop('loom', P.makeLoom, 96, cx, cz)];
-        case 'oven': return [prop('oven', P.makeOven, 48, cx, cz, 4, { glow: 1.8 })]; case 'well': return [prop('well', P.makeWell, 64, cx, cz)]; case 'shrine': return [prop('shrine', P.makeShrine, 72, cx, cz, 4, { glow: 2 })];
-        case 'tower': return [prop('tower', P.makeTower, 112, cx, cz, 4, { glow: 2 })]; case 'monument': return [prop('monument', P.makeMonument, 72, cx, cz)]; case 'pen': return [prop('pen', P.makePen, 128, cx, cz)];
+// The smallest cell that holds a model whole, in every frame and from every side it is drawn from, and where its
+// origin falls in that cell. (A wide thing on the ground reaches well below its own middle on the screen.)
+const probe = new THREE.Vector3(), clamp = (x) => Math.max(0, Math.min(1, x));
+function fit(m, directions) {
+  const n = m.frames ?? 1, R = stage.right, U = stage.up, lean = Math.hypot(U.x, U.z); let W = 0, lo = 0, hi = 0;
+  for (let f = 0; f < n; f++) {
+    m.pose?.(m.object, f / n); m.object.updateMatrixWorld(true);
+    m.object.traverse((o) => {
+      if (!o.isMesh) return; const at = o.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        probe.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+        if (directions > 1) { const r = Math.hypot(probe.x, probe.z); W = Math.max(W, r); lo = Math.min(lo, probe.y * U.y - r * lean); hi = Math.max(hi, probe.y * U.y + r * lean); }
+        else { const y = probe.dot(U); W = Math.max(W, Math.abs(probe.dot(R))); lo = Math.min(lo, y); hi = Math.max(hi, y); }
       }
-      return [];
     });
   }
-  for (const g of S.graves) if (inView(g.x, g.z, 2)) keep(`g${g.id}`, g, () => [prop(`grave${g.var}`, () => P.makeGrave(g.var), 32, g.x + 0.5, g.z + 0.5)]);
-  for (const f of S.fires) if (inView(f.x, f.z, 3)) keep(`f${f.x},${f.z}`, f, () => [place(sheet('flame', P.makeFlame, 56, 1), f.x + 0.5, f.z + 0.5, { glow: 2.2 })]);
-  if (S.cart && inView(S.cart.x, S.cart.z, 3)) keep('cart', S.cart, () => [prop('cart', P.makeCart, 64, S.cart.x, S.cart.z, 8).face(0.8)]);
-  for (const [k, e] of statics) if (e.stamp !== stamp) { for (const s of e.sprites) kill(s); statics.delete(k); }
+  if (n > 1) m.pose(m.object, 0);
+  const t = stage.texel, cell = Math.ceil((Math.max(2 * W, hi - lo) / t + 6) / 8) * 8;
+  return { cell, anchor: (Math.ceil(-lo / t) + 3) / cell };
+}
+function sheet(key, make, directions = 4) { let s = sheets.get(key); if (!s) { const m = make(); s = bakeSprite(stage, m.object, { ...fit(m, directions), directions, frames: m.frames ?? 1, pose: m.pose }); s.model = m; sheets.set(key, s); } return s; }
+// What the lights see: a copy of the model (sharing its geometry) that shows the same parts as the frame being drawn.
+function visible(sh) {
+  if (sh.vis) return sh.vis; const m = sh.model, n = sh.frames, list = []; m.object.traverse((o) => list.push(o)); sh.vis = [];
+  for (let f = 0; f < n; f++) { m.pose?.(m.object, f / n); sh.vis.push(Uint8Array.from(list, (o) => (o.visible && o.userData.kind !== 'glow' ? 1 : 0))); }
+  m.pose?.(m.object, 0); return sh.vis;
+}
+const shadowPose = (sh) => { if (sh.frames < 2) return null; const vis = visible(sh), n = sh.frames; return (obj, t) => { const f = Math.round(t * n) % n; if (obj.userData.shown === f) return; obj.userData.shown = f; let i = 0; obj.traverse((o) => { if (i) o.visible = vis[f][i] === 1; i++; }); }; };
+const shadow = (sh) => sh.model.object.clone();
+// Where a building's door is, in the building's own space: found from what the open-door frame takes away (the shut door).
+function doorOf(m) {
+  if (m.doorAt !== undefined) return m.doorAt; m.doorAt = null; if (!(m.openFrame >= 0) || !m.show) return null;
+  const list = [], seen = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; }, box = new THREE.Box3();
+  m.object.updateMatrixWorld(true); m.object.traverse((o) => { if (o.isMesh) list.push(o); });
+  m.show(2 * m.steps); const shut = list.map(seen); m.show(m.openFrame);
+  list.forEach((o, i) => { if (shut[i] && !seen(o)) box.expandByObject(o); }); m.show(2 * m.steps);
+  if (!box.isEmpty()) m.doorAt = [(box.min.x + box.max.x) / 2, box.max.z];
+  return m.doorAt;
+}
+const prop = (key, make, x, z, dirs = 4, o = {}) => { const sh = sheet(key, make, dirs); return place(sh, x, z, o.noShadow ? o : { caster: shadow(sh), casterPose: shadowPose(sh), ...o }); };
+const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = ['#b9a27a', '#a8846a', '#8fa08a'];
+const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
+const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
+
+// Things that stand still: made when they come into view, dropped when they leave or change.
+const statics = new Map(), falling = [], hidden = new Map(); let stamp = 0, woods = [];
+function syncStatics(inView) {
+  stamp++; const season = sim.calendar().season;
+  const keep = (key, make, update) => { let e = statics.get(key); if (!e) { e = { sprites: make() }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
+  for (const t of S.trees) {
+    if (!inView(t.x, t.z, 5)) continue;
+    if (t.stump) { keep(`t${t.id}:s`, () => [prop('stump', P.makeStump, t.x, t.z, 1)]); continue; }
+    const sz = t.age < 10 ? 0 : t.age < 30 ? 1 : 2, kind = t.kind ? 'oak' : 'pine', v = t.id % 2;
+    const e = keep(`t${t.id}:${sz}`, () => [prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(t.id % 4)], (s) => s[0].frame(season));
+    if (sz && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
+  }
+  for (const n of S.nodes) {
+    if (!inView(n.x, n.z, 3)) continue;
+    if (n.type === 'reed') { keep(`n${n.id}`, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => s[0].frame(n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2)); continue; }
+    const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0;
+    keep(`n${n.id}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
+  }
+  for (const b of S.buildings) {
+    const cx = b.x + b.w / 2, cz = b.z + b.d / 2; if (!inView(cx, cz, 5)) continue; const v = village(b.v), col = v ? v.color : 0, done = b.prog >= 1;
+    if (b.kind === 'field') {
+      // one sprite to a bed: lifted turf, tilled, sown, growing, ripe, reaped
+      const beds = b.w * b.d, cut = bedsCut(b), tilled = bedsTilled(b), sig = `${cut}|${tilled}`; if (!cut) continue;
+      const e = keep(`b${b.id}`, () => Array.from({ length: beds }, (_, i) => prop('bed', G.makeBed, b.x + (i % b.w) + 0.5, b.z + Math.floor(i / b.w) + 0.5, 1, { noShadow: true })), (s) => {
+        const g = b.grow || 0, growing = g < 0.1 ? 2 : g < 0.3 ? 3 : g < 0.6 ? 4 : 5;
+        for (let i = 0; i < beds; i++) show(s[i], i >= cut ? -1 : !done ? (i < tilled ? 1 : 0) : b.stage === 'grow' ? growing : b.stage === 'ripe' ? (i < b.reaped ? 7 : 6) : b.stage === 'stubble' ? 7 : i < b.sown ? 2 : 1);
+      });
+      if (e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add((b.z + Math.floor(i / b.w)) * N + b.x + (i % b.w)); }     // the soil under it has changed too
+      const stooks = Math.min(beds, Math.ceil((b.sheaves || 0) / 6));
+      if (stooks > 0) keep(`b${b.id}:k`, () => Array.from({ length: beds }, (_, i) => prop('stook', G.makeStook, b.x + (i % b.w) + 0.55, b.z + Math.floor(i / b.w) + 0.45, 1)), (s) => { for (let i = 0; i < beds; i++) show(s[i], i < stooks ? Math.min(2, Math.ceil(b.sheaves - 6 * i) - 1) : -1); });
+      continue;
+    }
+    const kind = b.kind, def = G.BUILDING[kind], opt = kind === 'hut' ? { variant: b.var, roof: ROOF[col] } : kind === 'tent' ? { color: CANVAS[b.var] } : {};
+    keep(`b${b.id}`, () => { const sh = sheet(`B${kind}${kind === 'hut' ? `${b.var}:${col}` : kind === 'tent' ? b.var : ''}`, () => G.makeBuilding(kind, opt), 1); const s = place(sh, cx, cz, { caster: shadow(sh), casterPose: shadowPose(sh), glow: def.glow ?? 1.5 }); s.frame(sh.model.frameOf(b.step, frac(b))); return [s]; }, (s, e) => { e.b = b; });
+    if (!done) {
+      // what has been carried to the site and not yet built in
+      const used = b.step > 0 ? needBy(kind, b.step - 1) : {}, to = pileAt(b), left = (res) => Math.max(0, (b.got[res] || 0) - (used[res] || 0));
+      if (left('wood') + left('stone') + left('thatch') > 0) keep(`b${b.id}:p`, () => [prop('pilewood', () => G.makePile('wood'), to[0], to[1], 1), prop('pilestone', () => G.makePile('stone'), to[0] + 0.6, to[1] + 0.4, 1), prop('pilethatch', () => G.makePile('thatch'), to[0] - 0.05, to[1] + 0.8, 1)], (s) => { show(s[0], level(left('wood'), [1, 3, 6, 10, 16])); show(s[1], level(left('stone'), [1, 3, 6, 10, 14])); show(s[2], level(left('thatch'), [1, 4, 8, 12, 16])); });
+    } else if (kind === 'hearth' && v) {
+      keep(`b${b.id}:x`, () => [place(sheet('flame0', G.makeHearthFlame, 1), cx, cz, { glow: 1.8 }), prop('pot', G.makePot, cx, cz, 1), prop(`banner${col}`, () => P.makeBanner(VCOL[col]), cx - 1.3, cz - 0.9)], (s, e) => { e.hearth = v; s[0].off = !(v.fuel > 0); s[1].frame(v.stock.stew >= 1 ? 1 : 0); });
+    }
+  }
+  // the village's stores, stacked where everybody can see how much is left
+  for (const v of S.villages) {
+    if (!v.pop || !inView(v.sx, v.sz, 5)) continue; const st = v.stock, at = (res, dx = 0, dz = 0) => [v.sx + PILE[res][0] + dx, v.sz + PILE[res][1] + 0.3 + dz];
+    keep(`v${v.id}`, () => [prop('pilewood', () => G.makePile('wood'), ...at('wood'), 1), prop('pilestone', () => G.makePile('stone'), ...at('stone'), 1), prop('pilethatch', () => G.makePile('thatch'), ...at('thatch'), 1), prop('pilefood', () => G.makePile('food'), ...at('food'), 1), prop('pilesheaf', () => G.makePile('sheaf'), ...at('sheaf'), 1), prop('jar', G.makeJar, ...at('water'), 1), prop('pileore', () => G.makePile('ore'), ...at('stone', 0.55, 0.5), 1)],
+      (s) => { show(s[0], level(st.wood, [1, 5, 15, 40, 100])); show(s[1], level(st.stone, [1, 3, 8, 20, 50])); show(s[2], level(st.thatch, [1, 4, 12, 40, 100])); show(s[3], level(st.grain + st.bread + st.meat + st.fish + st.berries + st.seed, [1, 100, 500, 2000, 8000])); show(s[4], level(st.sheaf, [1, 3, 10, 30, 80])); s[5].frame(st.water < 1 ? 0 : st.water < 8 ? 1 : 2); show(s[6], level(st.ore, [1, 2, 4, 8, 16])); });
+  }
+  for (const it of S.items) {
+    if (!inView(it.x, it.z, 4)) continue;
+    if (it.type === 'trunk') { const kind = it.kind ? 'oak' : 'pine'; keep(`i${it.id}`, () => [prop(`trunk${kind}${it.size}`, () => G.makeTrunk(kind, it.size), it.x, it.z, 4).face(it.dir > 0 ? Math.PI / 2 : -Math.PI / 2)], (s) => { s[0].off = hidden.has(`${it.x.toFixed(2)},${it.z.toFixed(2)}`); s[0].frame(it.stage < 2 ? it.stage : it.n > it.n0 * 0.67 ? 2 : it.n > it.n0 * 0.34 ? 3 : 4); }); }
+    else if (it.type === 'carcass') keep(`i${it.id}`, () => [prop('carcass', G.makeCarcass, it.x, it.z, 4).row(it.id % 4)], (s) => s[0].frame(it.stage ? 1 : 0));
+  }
+  for (const d of S.bodies) if (!d.held && inView(d.x, d.z, 2)) keep(`d${d.id}`, () => [prop('body', G.makeBody, d.x, d.z, 4).row(d.id % 4)]);
+  for (const g of S.graves) if (inView(g.x, g.z, 2)) keep(`g${g.id}`, () => [prop(`grave${g.var}`, () => P.makeGrave(g.var), g.x + 0.5, g.z + 0.5)]);
+  for (const f of S.fires) if (inView(f.x, f.z, 3)) keep(`f${f.x},${f.z}`, () => [place(sheet('flame', P.makeFlame, 1), f.x + 0.5, f.z + 0.5, { glow: 2.2 })]);
+  if (S.cart && inView(S.cart.x, S.cart.z, 3)) keep('cart', () => [prop('cart', P.makeCart, S.cart.x, S.cart.z, 8).face(0.8)]);
+  for (const [k, e] of statics) if (e.stamp !== stamp) { for (const s of e.sprites) kill(s); statics.delete(k); e.gone = true; }
+  woods = woods.filter((e) => !e.gone);
+}
+// A tree has just been cut through: the standing tree tips over where it stood, and only then is the trunk on the ground.
+function fell(f) {
+  for (const [k, e] of statics) {
+    if (!k.startsWith(`t${f.fell}:`) || k.endsWith(':s')) continue; statics.delete(k); e.gone = true; e.sprites[0].fade(0);
+    if (state.rate > 20 || state.skip) { for (const s of e.sprites) kill(s); return; }
+    const key = `${(f.x + f.dir * 1.25).toFixed(2)},${(f.z + 0.05).toFixed(2)}`;
+    hidden.set(key, 1); falling.push({ s: e.sprites[0], t: 0, to: Math.atan2(-stage.right.x * f.dir, stage.up.x * f.dir), key }); return;
+  }
 }
 
 // People: a look grown from their genes, their work, their house and the weather.
 const SKIN = ['#f0d2b4', '#e6c19c', '#d6a77e', '#c08c62', '#a06e4a', '#7a5238', '#5f3f2e'], HAIR = ['#231d22', '#3b2a20', '#5a3a24', '#7a4a2a', '#a8672e', '#c99a4a', '#dcc070'];
 const CLOTH = ['#c9453d', '#e2a232', '#4b80c2', '#8b60b2', '#4f7d44', '#b8573f', '#2f5f9e', '#c9762e', '#35543b', '#7a2f8a', '#3f8b8a', '#a8804a'];
 const famCol = (name) => { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) | 0; return CLOTH[Math.abs(h) % CLOTH.length]; };
+// Hands are left empty: whatever a person is using or carrying is put into them by the action itself.
+// Coats are worn when the day is cold and left at home when it is not.
+let coldDay = false;
 function lookOf(p) {
-  const g = p.g, kid = p.age < ADULT, old = p.age > ELDER, v = S.villages.find((u) => u.id === p.village), role = p.role;
+  const g = p.g, kid = p.age < ADULT, old = p.age > ELDER, v = village(p.village), role = p.role;
   const hair = old ? '#d9d6cc' : g.red > 0.88 ? '#c2502e' : HAIR[Math.min(6, Math.floor(g.hair * 7))], grow = kid ? Math.min(1, (p.age - WALKS) / (ADULT - WALKS)) : 1;
   const styles = p.sex === 'f' ? ['long', 'braids', 'bun', 'bob', 'ponytail', 'long', 'braids'] : ['crop', 'crop', 'bob', 'ponytail', 'mohawk', 'crop', 'none'];
   const s = { hair: [styles[Math.min(6, Math.floor(g.style * 7))], hair], eyes: [g.eye > 0.6 ? 'wide' : 'dots', '#20222b'], top: ['tunic', famCol(p.family)], bottom: [p.sex === 'f' && g.style > 0.35 ? 'skirt' : kid ? 'shorts' : 'trousers', '#4a4f5c'], shoes: [kid && p.age < 9 ? 'none' : 'boots', '#4a3628'], belt: ['sash', v ? VCOL[v.color] : '#5b4134'],
     beard: 'none', hat: 'none', cloak: 'none', scarf: 'none', back: 'none', right: 'none', left: 'none', gloves: 'none' };
   if (p.sex === 'm' && p.age > 24 && g.style > 0.45) s.beard = [old ? 'long' : g.style > 0.8 ? 'moustache' : 'short', hair];
-  if (role === 'Farmer') { s.hat = ['straw', '#d9c07a']; s.top[0] = 'shirt'; } else if (role === 'Woodcutter') { s.right = ['axe', '#6b4a36']; s.top[0] = 'vest'; } else if (role === 'Builder' || role === 'Mason' || role === 'Crafter') s.top[0] = 'vest';
-  else if (role === 'Lorekeeper' || role === 'Healer') { s.top[0] = 'robe'; s.bottom = 'none'; s.left = ['book', '#8a2f3a']; } else if (role === 'Watchman') { s.hat = ['helmet', '#b9c2ce']; s.right = ['torch', '#6b4a36']; }
-  else if (role === 'Hunter') { s.hat = ['feathered', '#3f6b4a']; s.back = ['quiver', '#7a5a3c']; } else if (role === 'Fisher') s.hat = ['bandana', '#2f5f9e']; else if (role === 'Shepherd') s.right = ['staff', '#6b4a36']; else if (role === 'Forager' || role === 'Baker') s.left = ['basket', '#a8804a']; else if (role === 'Carrier') s.back = ['pack', '#7a5a3c'];
-  if (old && s.right === 'none') s.right = ['staff', '#6b4a36'];
+  if (role === 'Farmer') { s.hat = ['straw', '#d9c07a']; s.top[0] = 'shirt'; } else if (role === 'Woodcutter' || role === 'Builder' || role === 'Mason' || role === 'Crafter') s.top[0] = 'vest';
+  else if (role === 'Lorekeeper' || role === 'Healer') { s.top[0] = 'robe'; s.bottom = 'none'; } else if (role === 'Watchman') s.hat = ['helmet', '#b9c2ce'];
+  else if (role === 'Hunter') { s.hat = ['feathered', '#3f6b4a']; s.back = ['quiver', '#7a5a3c']; } else if (role === 'Fisher') s.hat = ['bandana', '#2f5f9e']; else if (role === 'Carrier') s.back = ['pack', '#7a5a3c'];
   if (v && v.head === p.id) s.scarf = ['scarf', '#e0b84a'];
-  if (p.coat > 0) { s.cloak = [old ? 'hooded' : 'cape', '#7d6e5c']; s.gloves = ['gloves', '#5b4134']; }
+  if (p.coat > 0 && coldDay) { s.cloak = [old ? 'hooded' : 'cape', '#7d6e5c']; s.gloves = ['gloves', '#5b4134']; }
   const slots = Object.fromEntries(Object.entries(s).map(([k, v2]) => [k, typeof v2 === 'string' ? { v: v2 } : { v: v2[0], c: v2[1] }]));
   return completeSpec({ slots, skin: SKIN[Math.min(6, Math.floor(g.skin * 7))], build: { height: (0.56 + 0.4 * grow) * (0.94 + 0.14 * g.tall) * (old ? 0.96 : 1), bulk: (0.85 + 0.35 * g.bulk) * (kid ? 0.9 : 1), head: 1.3 - 0.3 * grow } });
 }
-const CLIPS = [['walk', 4], ['idle', 2], ['work', 2], ['talk', 2], ['sit', 1], ['sleep', 1], ['cheer', 2]];
-const COLS = CLIPS.reduce((a, [, n]) => a + n, 0), START = {}; { let c = 0; for (const [name, n] of CLIPS) { START[name] = [c, n]; c += n; } }
-const allClips = (character) => (object, t) => { let col = Math.round(t * COLS) % COLS; for (const [name, n] of CLIPS) { if (col < n) return character.pose(name)(object, (col + 0.25) / n); col -= n; } };
-const LOOP = { idle: 1.8, talk: 1.1, work: 0.9, sit: 2.6, sleep: 3.4, cheer: 0.8 };
-const folk = new Map(), queue = [], CAP = wide ? 64 : 28;
+// Everyone has one sheet of the ways of getting about, baked when they first come into view. Every action a
+// person performs (see acts.js) gets a sheet of its own the first time that person is seen doing it.
+const BASE = [['walk', 4], ['run', 4], ['idle', 2], ['talk', 2], ['cheer', 2]], BASE_COLS = BASE.reduce((a, c) => a + c[1], 0), BASE_AT = {}, BASE_LOOP = { idle: 1.8, talk: 1.1, cheer: 0.8 };
+{ let c = 0; for (const [name, n] of BASE) { BASE_AT[name] = [c, n]; c += n; } }
+const basePose = (kit) => { const fns = BASE.map(([name]) => kit.pose(name)); return (object, t) => { let col = Math.round(t * BASE_COLS) % BASE_COLS; for (let i = 0; i < BASE.length; i++) { const n = BASE[i][1]; if (col < n) return fns[i](object, (col + 0.25) / n); col -= n; } }; };
+const actPose = (kit, name) => { const n = ACTS[name][0], f = kit.pose(name); return (object, t) => f(object, ((Math.round(t * n) % n) + 0.25) / n); };
+const CARRIED = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', sheaf: 'carry_bundle', water: 'carry_bucket', pot: 'carry_bucket', body: 'carry_body' };
+const folk = new Map(), queue = [], wanted = [], CAP = wide ? 64 : 28, ACT_MAX = wide ? 96 : 36; let actTotal = 0;
 function bakePerson(p) {
-  const old = folk.get(p.id), model = createCharacter(lookOf(p)), sh = bakeSprite(stage, model.object, { cell: 64, directions: 8, frames: COLS, pose: allClips(model) });
-  const sprite = place(sh, p.x, p.z, { caster: model.object, casterPose: allClips(model) });
-  if (old) { kill(old.sprite); old.sheet.dispose(); old.model.dispose(); }
-  folk.set(p.id, { sprite, model, sheet: sh, lk: p.lk, t: Math.random() * 3, used: performance.now() });
+  const old = folk.get(p.id), model = createCharacter(lookOf(p)), kit = equip(model), pose = basePose(kit), base = bakeSprite(stage, model.object, { cell: 64, directions: 8, frames: BASE_COLS, pose });
+  const at = sim.pos(p), sprite = place(base, at[0], at[1], { caster: model.object, casterPose: pose });
+  if (old) dropPerson(p.id);
+  folk.set(p.id, { sprite, model, kit, base, pose, acts: new Map(), lk: p.lk, cold: coldDay, t: Math.random() * 3, stride: Math.random(), x: at[0], z: at[1], used: performance.now(), tall: model.rig.d.H });
 }
-function dropPerson(id) { const e = folk.get(id); if (!e) return; kill(e.sprite); e.sheet.dispose(); e.model.dispose(); folk.delete(id); }
+function bakeAct(e, name) {
+  const pose = actPose(e.kit, name), sh = bakeSprite(stage, e.model.object, { cell: 64, directions: name.startsWith('duck') ? 2 : 8, frames: ACTS[name][0], pose, spin: e.base.spin });      // doors all face the same way: a stoop is only seen from in front or behind
+  e.acts.set(name, { sheet: sh, pose, used: performance.now() }); actTotal++;
+  // only so many are kept: the one that has gone longest unused, and is not on screen, makes room
+  while (actTotal > ACT_MAX) { let old = null; for (const o of folk.values()) for (const [k, a] of o.acts) if (o.sprite.sheet !== a.sheet && a.sheet !== sh && (!old || a.used < old[2].used)) old = [o, k, a]; if (!old) break; old[2].sheet.dispose(); old[0].acts.delete(old[1]); actTotal--; }
+}
+function dropPerson(id) { const e = folk.get(id); if (!e) return; kill(e.sprite); e.base.dispose(); for (const a of e.acts.values()) a.sheet.dispose(); actTotal -= e.acts.size; e.model.dispose(); folk.delete(id); }
+// A mother with a child too small to walk has it with her.
+const nursing = (p, e, now) => { if (p.sex !== 'f' || !p.kids.length) return false; if (!(now - e.babyAt < 2000)) { e.babyAt = now; e.baby = p.kids.some((id) => { const k = S.people.find((q) => q.id === id); return k && k.age < WALKS; }); } return e.baby; };
+// Which animation shows what this person is doing at this instant.
+function animOf(p, e, now) {
+  if (p.asleep) return 'sleep';
+  const a = p.act, load = p.carry ? CARRIED[p.carry[0]] || 'carry_sack' : null;
+  if (p.leg || p.io) return load || (a === 'run' ? 'run' : a === 'sneak' ? 'hunt' : nursing(p, e, now) ? 'carry_baby' : 'walk');
+  if (ACTS[a]) return a;
+  if (a === 'talk' || a === 'cheer') return a;
+  if (load) return load;                                              // standing with it in their arms
+  return a === 'work' ? 'hammer' : nursing(p, e, now) ? 'rock' : 'idle';
+}
 const beasts = new Map();
 const BEAST = { sheep: () => P.makeSheep(), deer: () => P.makeDeer(), wolf: () => P.makeWolf() };
 
@@ -193,149 +311,245 @@ const DROPS = 420, drops = new THREE.Points(new THREE.BufferGeometry().setAttrib
 drops.frustumCulled = false; drops.renderOrder = 996; stage.scene.add(drops);
 
 // --- binding a world: on start, on load, on rewind ------------------------------------
+let lastEvent = 0, flashLight = 0, resync = true;
 function bind(next) {
-  for (const [, e] of statics) for (const s of e.sprites) kill(s); statics.clear();
-  for (const id of [...folk.keys()]) dropPerson(id); for (const [, s] of beasts) kill(s); beasts.clear(); queue.length = 0; emotes.clear();
+  for (const [, e] of statics) for (const s of e.sprites) kill(s); statics.clear(); woods = [];
+  for (const f of falling) kill(f.s); falling.length = 0; hidden.clear();
+  for (const id of [...folk.keys()]) dropPerson(id); for (const [, s] of beasts) kill(s); beasts.clear(); queue.length = 0; wanted.length = 0; emotes.clear();
   sim = next; S = sim.S; L = S.land; N = S.N; HALF = N / 2; window.saga.sim = sim;
   if (!ground) {
     maskSrc = mk(N * MR); maskOut = mk(N * MR); tintSrc = mk(N * TR); tintOut = mk(N * TR); maskTex = tex(maskOut); tintTex = tex(tintOut);
     ground = createGround(stage, { size: N, mask: maskTex, tint: tintTex, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a' }); stage.scene.add(ground.object);
   }
-  sim.dirty.clear(); paintAll(); lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0; state.lastYear = sim.calendar().year;
+  sim.dirty.clear(); sim.flash.length = 0; paintAll(); lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0;
+  const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; resync = true; snow = S.weather.base < 0 ? 0.62 : 0; coldDay = S.weather.base < 4;
   if (state.sel && !sim.person(state.sel)) state.sel = 0;
 }
-let lastEvent = 0, flashLight = 0;
 window.saga = { stage, state };
 
-// --- frame --------------------------------------------------------------------------
-let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, panel = null;
-const target = new THREE.Vector3(), world = new THREE.Vector3(), tmp = new THREE.Color();
-// The world moves in fixed ticks; the picture glides between them. Returns the tiles covered this frame.
-let alpha = 0;
-function glide(m, x, z, dt) {
-  if (m.n === undefined || Math.hypot(x - m.cx, z - m.cz) > 5) { m.px = m.cx = m.rx = x; m.pz = m.cz = m.rz = z; m.n = S.n; m.walk = 0; }
-  if (m.n !== S.n) { m.n = S.n; m.px = m.rx; m.pz = m.rz; m.cx = x; m.cz = z; }
-  const nx = m.px + (m.cx - m.px) * alpha, nz = m.pz + (m.cz - m.pz) * alpha, d = Math.hypot(nx - m.rx, nz - m.rz);
-  m.rx = nx; m.rz = nz; m.walk += Math.min(d, dt * 3.2); return m;
+// --- time ---------------------------------------------------------------------------
+// One second of the world is one second of yours, times the speed chosen. To cross a night or a season without
+// watching it, time can be let pass: the world runs as fast as the machine will go until the moment asked for.
+function setRate(rate) { state.rate = rate; if (rate) state.was = rate; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
+function pass(hours) { state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS) } : null; panel?.update(true); }
+// Markers to return to: the last ten dawns and the last six new years.
+function snapshot(label, yearly = false) {
+  state.snaps.push({ label, data: sim.save(), pop: S.people.length, yearly });
+  let days = 0, years = 0; for (let i = state.snaps.length - 1; i >= 0; i--) { const s = state.snaps[i]; if (s.yearly ? ++years > 6 : ++days > 10) state.snaps.splice(i, 1); }
 }
+// The kit's sky rises at 6 and sets at 18. Real days stretch and shrink with the season: lay one over the other.
+const skyHour = (c) => (c.h >= c.up && c.h <= c.down ? 6 + 12 * (c.h - c.up) / (c.down - c.up) : (18 + 12 * (c.h > c.down ? c.h - c.down : c.h + 24 - c.down) / (24 - c.down + c.up)) % 24);
+
+// --- frame --------------------------------------------------------------------------
+let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, panel = null, snapAt = 0;
+const target = new THREE.Vector3(), tmp = new THREE.Color(), at = [0, 0, -1], doors = new Set();
+const FALL = 2.1;                                                                        // seconds a cut tree takes to come down
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt; frames++;
-  if (state.rate > 0) sim.step(Math.min(1.6, dt * state.rate / 10));
-  if (S !== sim.S) { S = sim.S; L = S.land; } alpha = state.rate > 0 ? sim.alpha : 1;
-  const cal = sim.calendar(), hour = cal.hour, W = S.weather;
+  if (state.skip) {
+    const k = state.skip, t0 = performance.now();
+    while (S.ms < k.until && performance.now() - t0 < 22) sim.stepMs(Math.min(k.until - S.ms, 900000));
+    if (S.ms >= k.until) { state.skip = null; resync = true; panel?.update(true); }
+  } else if (state.rate > 0) sim.stepMs(Math.round(dt * 1000 * state.rate));
+  // How fast things move on screen: true to life at 1x, a little brisker as time speeds up, never a blur.
+  const rate = state.skip ? 1e6 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
+  const cal = sim.calendar(), sun = sim.sun(), W = S.weather; coldDay = W.base < 4;
   // light, season and weather
-  const c = cycle.set(hour), dark = 1 - c.daylight, wet = W.kind === 'rain' || W.kind === 'storm' ? 1 : 0, snowing = W.kind === 'snow' ? 1 : 0;
-  rainAmt += (Math.max(wet, snowing) - rainAmt) * Math.min(1, dt * 1.5); snow += ((cal.season === 3 ? 0.62 + 0.38 * snowing : 0) - snow) * Math.min(1, dt * (state.rate > 30 ? 2 : 0.4));
+  const c = cycle.set(skyHour(sun)), dark = 1 - c.daylight, wet = W.kind === 'rain' || W.kind === 'storm' ? 1 : 0, snowing = W.kind === 'snow' ? 1 : 0;
+  rainAmt += (Math.max(wet, snowing) - rainAmt) * Math.min(1, dt * 1.5); snow += ((snowing ? 1 : W.base < 0 ? 0.62 : W.base < 2.5 ? 0.3 : 0) - snow) * Math.min(1, dt * (rate > 30 ? 2 : 0.25));
   stage.uniforms.uSunColor.value.multiplyScalar(1 - 0.55 * rainAmt); stage.post.uMist.value += 0.3 * rainAmt; ground.uniforms.uSnow.value = snow;
   if (flashLight > 0) { stage.post.uExposure.value += flashLight * 2.2; flashLight = Math.max(0, flashLight - dt * 3); }
-  const sp = (S.t % YEAR) / SEASON, s0 = Math.floor(sp) % 4, s1 = (s0 + 1) % 4, mixT = Math.max(0, (sp - s0) * 3 - 2);
+  const sp = (S.t % YEAR) / SEASON, s0 = Math.floor(sp) % 4, s1 = (s0 + 1) % 4, mixT = Math.max(0, (sp - Math.floor(sp)) * 3 - 2);
   ground.uniforms.uBlade.value.forEach((col, i) => col.set(BLADES[s0][i]).lerp(tmp.set(BLADES[s1][i]), mixT));
   ground.uniforms.uFlowerCount.value = cal.season >= 2 ? 1 : 6;
   // camera
   const who = state.sel ? S.people.find((p) => p.id === state.sel) : null;
-  if (who && state.follow && !state.pan) { target.set(wx(who.x), 0.8, wx(who.z)); stage.focus.lerp(target, 1 - Math.exp(-dt * 3)); }
+  if (who && state.follow && !state.pan) { sim.pos(who, at); target.set(wx(at[0]), 0.8, wx(at[1])); stage.focus.lerp(target, 1 - Math.exp(-dt * (fast ? 12 : 3))); }
   stage.focus.x = Math.max(-HALF + 6, Math.min(HALF - 6, stage.focus.x)); stage.focus.z = Math.max(-HALF + 6, Math.min(HALF - 6, stage.focus.z)); stage.focus.y = 0.8;
   const shownW = wide ? Math.min(width, innerWidth / css) : width, shownH = wide ? Math.min(height, innerHeight / css) : height, hw = shownW * stage.texel / 2, hh = shownH * stage.texel / 2 / stage.back.y;
   const inRect = (x, z, margin) => { const dx = x - stage.focus.x, dz = z - stage.focus.z, a = dx * stage.right.x + dz * stage.right.z, b = dx * ground2.x + dz * ground2.z; return Math.abs(a) < hw + margin && Math.abs(b) < hh + margin + 3; };
-  if (frames % (state.rate > 30 ? 6 : 14) === 1) syncStatics((x, z, m) => inRect(wx(x), wx(z), m + 3));
-  for (const s of sprites) s.object.visible = inRect(s.position.x, s.position.z, 4);
-  for (const [k, e] of statics) { if (k === 'cart') continue; if (k[0] === 'f') e.sprites[0].frame(time * 10 + e.sprites[0].position.x); else if (k[0] === 'b' && e.sprites.length === 2) { e.sprites[0].frame(time * 10); e.sprites[1].frame(time * 5); } }
-  // new events: lightning flashes
+
+  // what has just happened: a word exchanged, a step of building finished, a tree cut through, lightning
+  for (const f of sim.flash) { if (f.p) { const was = emotes.get(f.p); if (rate <= 20 && !(was && was[1] > time - 5)) emotes.set(f.p, [f.icon === 'cross' ? 'talk' : f.icon, time + 1.6]); } else if (f.fell) fell(f); else if (f.b) resync = true; } sim.flash.length = 0;
   for (let i = S.events.length - 1; i >= 0 && S.events[i].id > lastEvent; i--) { const e = S.events[i]; if (e.type === 'storm' || (e.type === 'omen' && e.text.startsWith('Lightning'))) flashLight = 1; }
   if (S.events.length) lastEvent = S.events[S.events.length - 1].id;
-  for (const f of sim.flash) emotes.set(f.p, [f.icon, time + 2.2]); sim.flash.length = 0;
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const f = falling[i]; f.t += adv; const k = Math.min(1, f.t / FALL);
+    f.s.roll(f.to * (k < 0.92 ? (k / 0.92) ** 2.4 : 1 - 0.035 * Math.sin((k - 0.92) / 0.08 * Math.PI)));        // slow, then all at once, then a bounce
+    if (k >= 1 || fast) { kill(f.s); hidden.delete(f.key); falling.splice(i, 1); resync = true; }
+  }
+  if (resync || frames % (rate > 30 ? 6 : 14) === 1) { resync = false; syncStatics((x, z, m) => inRect(wx(x), wx(z), m + 3)); }
+  for (const s of sprites) s.object.visible = !s.off && inRect(s.position.x, s.position.z, 4);
 
-  // people
-  bubbleCount = 0; const living = new Set();
+  // people: where each one is at this instant, and the animation of what they are doing
+  bubbleCount = 0; doors.clear(); const living = new Set(), shownFolk = [];
   for (const p of S.people) {
-    living.add(p.id); const shown = p.age >= WALKS && !p.inside && inRect(wx(p.x), wx(p.z), 3); let e = folk.get(p.id);
-    if (shown && (!e || e.lk !== p.lk) && !queue.includes(p.id)) queue.push(p.id);
-    if (!e) continue; e.sprite.object.visible = shown; if (!shown) continue; e.used = now;
-    const [from, n] = START[p.clip] ?? START.idle; e.t += dt * (0.6 + Math.min(3, state.rate) * 0.4);
-    const g = glide(e, p.x, p.z, dt); e.sprite.position.set(wx(g.rx), 0, wx(g.rz)); e.sprite.face(p.heading).frame(from + (p.clip === 'walk' ? Math.floor(g.walk / 1.4 * n) % n : Math.floor(e.t / LOOP[p.clip] * n) % n)); e.sprite.uniforms.uOwnLight.value = -1;
-    const em = emotes.get(p.id), icon = em && em[1] > time ? em[0] : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.carry ? ({ wood: 'wood', stone: 'stone', ore: 'stone' }[p.carry[0]] || 'food') : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
-    if (icon) bubble(icon, wx(g.rx), (p.clip === 'sleep' ? 0.9 : p.clip === 'sit' ? 1.5 : 2.2) * (p.age < ADULT ? 0.75 : 1), wx(g.rz));
+    living.add(p.id); if (p.io) doors.add(p.io[0]); let e = folk.get(p.id);
+    sim.pos(p, at); let gone = 0, door = -1, turn = p.heading;
+    // Whoever is about to go in at a door, or is indoors and will come out of one, needs the stoop drawn ready.
+    const stoop = e && (p.in || p.io || p.task?.steps[p.task.i + 1]?.[0] === 'in') ? (nursing(p, e, now) ? 'duck_baby' : 'duck') : null;
+    if (stoop) { const a = e.acts.get(stoop); if (a) a.used = now; else if (!fast && !wanted.some((w) => w[0] === p.id && w[1] === stoop)) wanted.push([p.id, stoop]); }
+    // Through a door. The doors are lower than the people, so they stoop: half down on the first step, then bent double in
+    // under the lintel, and the dark of the doorway takes them (or gives them back). With their arms full, or before the
+    // stoop is drawn for them, they are simply gone at the threshold.
+    if (at[2] >= 0) {
+      const en = statics.get(`b${p.io[0]}`), b = en && en.b, dr = b && doorOf(en.sprites[0].sheet.model), k = at[2];
+      if (dr && !p.carry && e && e.acts.has(stoop)) {
+        const x0 = b.x + b.w / 2, z0 = b.z + b.d + 0.45, x1 = x0 + dr[0], z1 = b.z + b.d / 2 + dr[1] + 0.25, a = Math.hypot(x1 - x0, z1 - z0), far = k * (a + 0.7);
+        if (far < a) { at[0] = x0 + (x1 - x0) * far / a; at[1] = z0 + (z1 - z0) * far / a; } else { at[0] = x1; at[1] = z1 - (far - a); }
+        door = k; gone = clamp((k - 0.74) / 0.24); turn = Math.atan2(far < a ? x1 - x0 : 0, far < a ? z1 - z0 : -1) + (p.io[1] > 0 ? 0 : Math.PI);
+      } else { if (b) { at[0] = b.x + b.w / 2; at[1] = b.z + b.d + 0.45 - 0.3 * Math.min(1, k / 0.5); } gone = clamp(k / 0.5); }
+    }
+    const shown = p.age >= WALKS && !p.in && inRect(wx(at[0]), wx(at[1]), 3);
+    if (shown && (!e || e.lk !== p.lk || e.cold !== coldDay) && !queue.includes(p.id)) queue.push(p.id);
+    if (!e) continue; e.sprite.object.visible = shown; if (!shown) { e.x = at[0]; e.z = at[1]; continue; } e.used = now; shownFolk.push(e);
+    const d = Math.hypot(at[0] - e.x, at[1] - e.z), moving = !!(p.leg || p.io); e.x = at[0]; e.z = at[1]; e.t += adv;
+    let name = door >= 0 ? stoop : animOf(p, e, now), sh = e.base, pose = e.pose, from = 0, n = 1, loop = 0;
+    if (!BASE_AT[name]) {
+      const a = e.acts.get(name);
+      if (a) { sh = a.sheet; pose = a.pose; n = ACTS[name][0]; loop = ACTS[name][1]; a.used = now; }
+      else { if (!fast && !wanted.some((w) => w[0] === p.id && w[1] === name)) wanted.push([p.id, name]); name = moving ? 'walk' : 'idle'; }       // until it is drawn, the nearest thing
+    }
+    if (BASE_AT[name]) { [from, n] = BASE_AT[name]; loop = BASE_LOOP[name] ?? 0; }
+    // feet keep time with the ground covered; everything else keeps time with the clock
+    if (moving && tempo) { const run = name === 'run', len = (run ? 2.3 : name === 'hunt' ? 0.9 : 1.45) * (0.45 + 0.55 * e.tall); e.stride += Math.min(d / len, dt * (run ? 3.2 : 2.3)); }
+    const f = door >= 0 ? Math.min(n - 1, Math.floor(door * n))
+      : loop < 0 ? Math.min(n - 1, Math.floor((p.task && p.task.t1 > p.task.t0 ? clamp((S.ms - p.task.t0) / (p.task.t1 - p.task.t0)) : 0) * n))      // done once, over the length of the deed
+        : moving || !loop ? Math.floor(e.stride * n) % n : Math.floor(e.t / loop * n) % n;
+    e.sprite.use(sh, pose).fade(gone); e.sprite.position.set(wx(at[0]), 0, wx(at[1])); e.sprite.face(turn).frame(from + f); e.sprite.uniforms.uOwnLight.value = -1;
+    const em = emotes.get(p.id), icon = em && em[1] > time ? em[0] : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
+    if (icon) bubble(icon, wx(at[0]), (name === 'sleep' ? 0.9 : name === 'sit' || name === 'warm' ? 1.5 : 2.3) * (0.4 + 0.6 * e.tall), wx(at[1]));
   }
   for (const id of folk.keys()) if (!living.has(id)) dropPerson(id);
-  for (let i = 0; i < (queue.length > 6 ? 2 : 1) && queue.length; i++) { const p = S.people.find((q) => q.id === queue.shift()); if (p) bakePerson(p); }
+  // a tree standing between you and somebody thins to a lattice, so that nobody works unseen
+  const sinP = stage.back.y, cosP = Math.sqrt(1 - sinP * sinP);
+  for (const w of woods) {
+    const [tx, tz, r, H] = w.tree; let hide = 0;
+    for (const e of shownFolk) { const dx = tx - wx(e.x), dz = tz - wx(e.z), b = dx * ground2.x + dz * ground2.z; if (b <= 0.05 || b * sinP > H * cosP) continue; if (Math.abs(dx * stage.right.x + dz * stage.right.z) < r + 0.35 && b * sinP + 1.5 > 0.3 * H * cosP) { hide = 0.75; break; } }
+    w.fadeTo = hide; if (w.fade !== hide) { w.fade += (hide - w.fade) * Math.min(1, dt * 7); if (Math.abs(w.fade - hide) < 0.02) w.fade = hide; w.sprites[0].fade(w.fade); }
+  }
+  // draw whoever is new, then whatever action somebody has begun that has not been drawn for them yet
+  if (!state.skip) {
+    for (let i = 0; i < (queue.length > 6 ? 2 : 1) && queue.length; i++) { const id = queue.shift(), p = S.people.find((q) => q.id === id); if (p && p.age >= WALKS && !p.in) bakePerson(p); }
+    for (let i = 0; i < 2 && wanted.length && !fast; i++) { const [id, name] = wanted.shift(), e = folk.get(id); if (e && !e.acts.has(name) && (e.sprite.object.visible || name.startsWith('duck'))) bakeAct(e, name); }
+  } else wanted.length = 0;
   if (folk.size > CAP) { let oldest = null; for (const [id, e] of folk) if (!e.sprite.object.visible && (!oldest || e.used < oldest[1].used)) oldest = [id, e]; if (oldest) dropPerson(oldest[0]); }
+
+  // buildings: the step they have reached, and a door standing open while somebody goes through it
+  for (const [k, e] of statics) {
+    if (e.b) { const m = e.sprites[0].sheet.model, b = e.b; e.sprites[0].frame(b.prog >= 1 && m.openFrame >= 0 && doors.has(b.id) ? m.openFrame : m.frameOf(b.step, frac(b))); }
+    else if (e.hearth) { e.sprites[0].frame(time * 10); e.sprites[0].uniforms.uGlow.value = 0.6 + 1.4 * Math.min(1, e.hearth.fuel / 3); e.sprites[2].frame(time * 5); }
+    else if (k[0] === 'f') e.sprites[0].frame(time * 10 + e.sprites[0].position.x);
+  }
   // animals
   const alive = new Set();
   for (const a of S.animals) {
-    alive.add(a.id); let s = beasts.get(a.id);
-    if (!s) { const sh = sheet(a.type, BEAST[a.type], 48, 8); s = place(sh, a.x, a.z, { caster: shadow(sh) }); beasts.set(a.id, s); }
-    const [from, n] = a.clip === 'walk' ? [0, 4] : a.clip === 'graze' ? [4, 2] : [6, 1];
-    const g = glide(s.glide || (s.glide = {}), a.x, a.z, dt); s.position.set(wx(g.rx), 0, wx(g.rz)); s.face(a.heading).frame(from + (a.clip === 'walk' ? Math.floor(g.walk / 0.7 * n) % n : Math.floor(time * 1.2 + a.id) % n));
+    if (a.gone) continue; alive.add(a.id); sim.pos(a, at); let s = beasts.get(a.id);
+    if (!s) { if (!inRect(wx(at[0]), wx(at[1]), 3)) continue; const sh = sheet(a.type, BEAST[a.type], 8); s = place(sh, at[0], at[1], { caster: shadow(sh) }); s.ax = at[0]; s.az = at[1]; s.walk = (a.id % 7) / 7; beasts.set(a.id, s); }
+    const d = Math.hypot(at[0] - s.ax, at[1] - s.az), moving = !!a.leg, run = a.act === 'run'; s.ax = at[0]; s.az = at[1];
+    if (moving && tempo) s.walk += Math.min(d / (run ? 1.6 : 0.75), dt * (run ? 4 : 2.4));
+    const [from, n] = moving ? [0, 4] : a.act === 'graze' ? [4, 2] : [6, 1];
+    s.position.set(wx(at[0]), 0, wx(at[1])); s.face(a.heading).frame(from + (moving ? Math.floor(s.walk * n) % n : Math.floor(time * 0.8 * (tempo ? 1 : 0) + a.id) % n));
   }
   for (const [id, s] of beasts) if (!alive.has(id)) { kill(s); beasts.delete(id); }
   for (; bubbleCount < bubbles.length; bubbleCount++) bubbles[bubbleCount].visible = false;
 
-  // lights: hearths, anything burning, braziers, then torches
+  // lights: hearths, anything burning, braziers
   const lights = [];
-  for (const v of S.villages) { if (!v.pop || v.fuel <= 0) continue; const burn = Math.min(1, v.fuel / 3) * (0.85 + 0.15 * Math.sin(time * 13 + v.id) * Math.sin(time * 7.3)) * (0.7 + 2.4 * dark); lights.push([wx(v.x + 0.5), 0.75, wx(v.z + 0.5), 1.3 * burn, 0.62 * burn, 0.2 * burn, 9]); const e = statics.get(`b${S.buildings.find((b) => b.kind === 'hearth' && b.v === v.id)?.id}`); if (e) e.sprites[0].uniforms.uGlow.value = 0.3 + 1.6 * Math.min(1, v.fuel / 3); }
+  for (const v of S.villages) { if (!v.pop || !(v.fuel > 0)) continue; const burn = Math.min(1, v.fuel / 3) * (0.85 + 0.15 * Math.sin(time * 13 + v.id) * Math.sin(time * 7.3)) * (0.7 + 2.4 * dark); lights.push([wx(v.x + 0.5), 0.75, wx(v.z + 0.5), 1.3 * burn, 0.62 * burn, 0.2 * burn, 9]); }
   for (const f of S.fires) { const k = (1 + 1.6 * dark) * (0.8 + 0.2 * Math.sin(time * 11 + f.x)); lights.push([wx(f.x + 0.5), 1, wx(f.z + 0.5), 1.5 * k, 0.6 * k, 0.16 * k, 7]); }
-  if (dark > 0.05) for (const b of S.buildings) if ((b.kind === 'tower' || b.kind === 'smithy' || b.kind === 'shrine') && b.prog >= 1) lights.push([wx(b.x + b.w / 2), b.kind === 'tower' ? 3.4 : 1, wx(b.z + b.d / 2 + (b.kind === 'tower' ? 0 : 0.8)), 1.1 * dark, 0.55 * dark, 0.2 * dark, 6]);
+  if (dark > 0.05) for (const b of S.buildings) if ((b.kind === 'tower' || b.kind === 'smithy' || b.kind === 'shrine' || b.kind === 'oven') && b.prog >= 1) lights.push([wx(b.x + b.w / 2), b.kind === 'tower' ? 3.4 : 1, wx(b.z + b.d / 2 + (b.kind === 'tower' ? 0 : 0.8)), 1.1 * dark, 0.55 * dark, 0.2 * dark, 6]);
   lights.sort((a, b) => (a[0] - stage.focus.x) ** 2 + (a[2] - stage.focus.z) ** 2 - (b[0] - stage.focus.x) ** 2 - (b[2] - stage.focus.z) ** 2);
-  let slot = 0; for (; slot < Math.min(5, lights.length); slot++) { const l = lights[slot]; stage.setLight(slot, [l[0], l[1], l[2]], [l[3], l[4], l[5]], l[6]); }
-  if (dark > 0.05) for (const p of S.people) { if (slot >= 6) break; const e = folk.get(p.id); if (!e || !e.sprite.object.visible || !e.model.lights.length || p.asleep) continue; e.sprite.sync(); e.model.object.updateMatrixWorld(true); const l = e.model.lights[0]; l.anchor.getWorldPosition(world); e.sprite.uniforms.uOwnLight.value = slot; stage.setLight(slot++, [world.x, world.y, world.z], l.color.map((x) => x * (0.2 + 0.8 * dark)), l.range); }
+  let slot = 0; for (; slot < Math.min(6, lights.length); slot++) { const l = lights[slot]; stage.setLight(slot, [l[0], l[1], l[2]], [l[3], l[4], l[5]], l[6]); }
   for (; slot < 6; slot++) stage.setLight(slot, [0, -50, 0], [0, 0, 0], 1);
-  const feet = S.people.filter((p) => folk.get(p.id)?.sprite.object.visible).sort((a, b) => (wx(a.x) - stage.focus.x) ** 2 + (wx(a.z) - stage.focus.z) ** 2 - (wx(b.x) - stage.focus.x) ** 2 - (wx(b.z) - stage.focus.z) ** 2);
-  ground.press.forEach((d, i) => { const p = feet[i]; if (p) d.set(wx(p.x), wx(p.z), 0.5, snow > 0.3 ? 0 : 1); else d.set(0, 0, 1, 0); });
-  ring.visible = !!who && !who.inside; if (who) { const g = folk.get(who.id); ring.position.set(wx(g?.rx ?? who.x), 0, wx(g?.rz ?? who.z)); }
+  shownFolk.sort((a, b) => (wx(a.x) - stage.focus.x) ** 2 + (wx(a.z) - stage.focus.z) ** 2 - (wx(b.x) - stage.focus.x) ** 2 - (wx(b.z) - stage.focus.z) ** 2);
+  ground.press.forEach((d, i) => { const e = shownFolk[i]; if (e) d.set(wx(e.x), wx(e.z), 0.5, snow > 0.3 ? 0 : 1); else d.set(0, 0, 1, 0); });
+  ring.visible = !!who && !who.in && who.age >= WALKS; if (ring.visible) { sim.pos(who, at); ring.position.set(wx(at[0]), 0, wx(at[1])); }
   // rain and snow
   drops.visible = rainAmt > 0.03; drops.material.opacity = Math.min(1, rainAmt) * (snowing ? 0.9 : 0.55);
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
 
   repaint();
   stage.render(time);
-  // the turning of the year: keep a snapshot to return to
-  if (cal.year !== state.lastYear) { state.lastYear = cal.year; state.snaps.push({ label: `Year ${cal.year}, Spring`, data: sim.save(), pop: S.people.length }); if (state.snaps.length > 12) state.snaps.shift(); }
-  if (panel && frames % 20 === 0) panel.update();
+  // each dawn, and each new year, leave a marker to come back to
+  if (cal.day !== state.lastDay) {
+    state.lastDay = cal.day; const yearly = cal.year !== state.lastYear; state.lastYear = cal.year;
+    if (yearly || now - snapAt > 2500) { snapAt = now; snapshot(yearly ? `Year ${cal.year} begins` : cal.label, yearly); }
+  }
+  if (panel && frames % (state.skip ? 6 : 12) === 0) panel.update();
   if (!manual) requestAnimationFrame(frame);
 }
 
 // --- input ---------------------------------------------------------------------------
+const HINT = 'Drag to look around, scroll to zoom. Tap a person to read their mind, a building to hear why it is there.';
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
 function focusOn(x, z) { state.follow = false; stage.focus.set(wx(x), 0.8, wx(z)); }
-function select(id, follow = true) { state.sel = id; const p = S.people.find((q) => q.id === id); state.follow = follow && !!p; if (p) stage.focus.set(wx(p.x), 0.8, wx(p.z)); else { const d = sim.person(id), g = d && S.graves.find((x) => x.who === id); if (g) focusOn(g.x, g.z); } panel?.show('people'); }
+function select(id, follow = true) {
+  state.sel = id; const p = S.people.find((q) => q.id === id); state.follow = follow && !!p;
+  if (p) { sim.pos(p, at); stage.focus.set(wx(at[0]), 0.8, wx(at[1])); } else { const d = sim.person(id), g = d && S.graves.find((x) => x.who === id); if (g) focusOn(g.x, g.z); }
+  panel?.show('people');
+}
+// What a building is, who decided it should stand there and why, and how far along it is.
+function describe(b) {
+  const v = village(b.v), def = BUILD[b.kind], n = def.steps.length, owner = b.owner ? sim.person(b.owner) : null, home = S.people.filter((p) => p.home === b.id), name = NAME[b.kind] || `a ${b.kind}`;
+  let t;
+  if (b.prog < 1) {
+    const need = needBy(b.kind, b.step), short = Object.keys(need).filter((k) => (b.got[k] || 0) < need[k]).map((k) => `${need[k] - (b.got[k] || 0)} ${k}`);
+    t = `${cap(name)} in the making. Step ${b.step + 1} of ${n}: ${def.steps[b.step][0]}, ${Math.round(frac(b) * 100)}% done${short.length ? `, waiting for ${short.join(' and ')}` : ''}.`;
+  } else if (b.kind === 'field') {
+    const beds = b.w * b.d;
+    t = `A field of ${v?.name}: ${b.stage === 'grow' ? `the corn is ${Math.round((b.grow || 0) * 100)}% grown` : b.stage === 'ripe' ? `ripe, ${b.reaped || 0} of ${beds} beds reaped` : b.stage === 'stubble' ? 'in stubble after the harvest' : b.sown ? `${b.sown} of ${beds} beds sown` : 'tilled and waiting for seed'}.`;
+  } else t = `${cap(name)} in ${v?.name}.`;
+  if (owner) t += ` ${owner.name} chose the spot${b.why ? `: ${b.why}` : ''}.`;
+  if (home.length) t += ` Home to ${home.map((p) => p.name).join(', ')}.`;
+  return t;
+}
 canvas.addEventListener('pointerdown', (e) => { state.pan = { x: e.clientX, y: e.clientY, fx: stage.focus.x, fz: stage.focus.z, moved: false }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
-  if (state.tool) { const at = stage.groundAt(e.clientX, e.clientY); aim.position.set(at.x, 0.05, at.z); }
+  if (state.tool) { const p = stage.groundAt(e.clientX, e.clientY); aim.position.set(p.x, 0.05, p.z); }
   const pan = state.pan; if (!pan) return;
   if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4) { pan.moved = true; state.follow = false; canvas.style.cursor = 'grabbing'; }
   if (pan.moved) { const from = stage.groundAt(pan.x, pan.y), to = stage.groundAt(e.clientX, e.clientY); stage.focus.x = pan.fx + from.x - to.x; stage.focus.z = pan.fz + from.z - to.z; }
 });
 canvas.addEventListener('pointerup', (e) => {
   const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved) return;
-  const at = stage.groundAt(e.clientX, e.clientY), x = sx(at.x), z = sx(at.z);
+  const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
   if (state.tool) { const ev = sim.god(state.tool, x, z); panel?.acted(state.tool, ev); setTool(null); return; }
-  let bestP = null, bd = 1.3; for (const p of S.people) { if (p.inside || p.age < WALKS) continue; const d = Math.hypot(p.x - x, p.z - z - 0.3); if (d < bd) { bd = d; bestP = p; } }
+  let bestP = null, bd = 1.3; for (const p of S.people) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < bd) { bd = d; bestP = p; } }
   if (bestP) return select(bestP.id);
   const g = S.graves.find((q) => Math.abs(q.x + 0.5 - x) < 0.8 && Math.abs(q.z + 0.5 - z) < 0.9); if (g) return select(g.who, false);
   const b = S.buildings.find((q) => x >= q.x && x < q.x + q.w && z >= q.z - 0.5 && z < q.z + q.d);
-  if (b) { const v = S.villages.find((u) => u.id === b.v), inside = S.people.filter((p) => p.home === b.id); say(`${b.prog < 1 ? 'A ' + b.kind + ' being built' : b.kind === 'field' ? `A field (${b.stage}${b.stage === 'grow' ? ` ${Math.round(b.grow * 100)}%` : ''})` : 'The ' + b.kind} in ${v?.name}${inside.length ? `. Home to ${inside.map((p) => p.name).join(', ')}.` : '.'}`); return; }
-  const pl = sim.placeAt(x, z, 2); say(pl ? pl.name : 'Drag to look around, scroll to zoom. Tap a person to read their mind.');
+  if (b) return say(describe(b));
+  const pl = sim.placeAt(x, z, 2); say(pl ? pl.name : HINT);
 });
 canvas.addEventListener('pointercancel', () => { state.pan = null; });
-function setTool(t) { state.tool = t; aim.visible = !!t; canvas.style.cursor = t ? 'crosshair' : ''; say(t ? `Choose where the ${t === 'star' ? 'star falls' : t === 'stranger' ? 'stranger appears' : t === 'bounty' ? 'bounty lands' : t + ' strikes'}. (Esc to cancel)` : 'Drag to look around, scroll to zoom. Tap a person to read their mind.'); panel?.update(); }
+function setTool(t) { state.tool = t; aim.visible = !!t; canvas.style.cursor = t ? 'crosshair' : ''; say(t ? `Choose where the ${t === 'star' ? 'star falls' : t === 'stranger' ? 'stranger appears' : t === 'bounty' ? 'bounty lands' : t + ' strikes'}. (Esc to cancel)` : HINT); panel?.update(); }
 function zoomBy(step, x = innerWidth / 2, y = innerHeight / 2) {
   if (!wide) return; const was = zoom, from = stage.groundAt(x, y); zoom = Math.max(kMin, Math.min(kMax, zoom + step)); size(); if (zoom === was || (state.follow && state.sel)) return;
   const to = stage.groundAt(x, y); stage.focus.x += from.x - to.x; stage.focus.z += from.z - to.z;
 }
 let wheel = 0;
 canvas.addEventListener('wheel', (e) => { if (!wide) return; e.preventDefault(); wheel += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; while (Math.abs(wheel) >= 60) { const dir = Math.sign(wheel); wheel -= dir * 60; zoomBy(-dir, e.clientX, e.clientY); } }, { passive: false });
-addEventListener('keydown', (e) => { if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey) return; if (e.key === '+' || e.key === '=') zoomBy(1); else if (e.key === '-') zoomBy(-1); else if (e.key === 'Escape') setTool(null); else if (e.key === ' ') { e.preventDefault(); state.rate = state.rate ? 0 : (state.was || 4); panel?.update(); } });
+// Space pauses; the comma and full stop keys step down and up through the speeds.
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey) return;
+  if (e.key === '+' || e.key === '=') zoomBy(1); else if (e.key === '-') zoomBy(-1); else if (e.key === 'Escape') { if (state.skip) pass(0); setTool(null); }
+  else if (e.key === ' ') { e.preventDefault(); setRate(state.rate ? 0 : state.was || 1); }
+  else if (e.key === ',' || e.key === '.') { const i = SPEEDS.indexOf(state.rate || state.was) + (e.key === '.' ? 1 : -1); setRate(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i))]); }
+});
 
 // --- start ---------------------------------------------------------------------------
 const next = () => new Promise((r) => (manual ? r() : requestAnimationFrame(r)));
 say('Raising the land…'); await next();
 bind(createSim({ seed: +(query.get('seed') ?? 7) }));
-const skip = +(query.get('skip') ?? 0); if (skip > 0) { say('Letting the years pass…'); await next(); for (let d = 0; d < skip; d++) { sim.step(DAY); if (d % 12 === 11) state.snaps.push({ label: `Year ${sim.calendar().year}, Spring`, data: sim.save(), pop: sim.S.people.length }); } bind(sim); }
+const skipDays = +(query.get('skip') ?? 0);
+if (skipDays > 0) { say('Letting the days pass…'); await next(); for (let d = 0; d < skipDays; d++) { sim.stepMs(24 * MS); if (d % 6 === 5) await next(); } bind(sim); }
 const v0 = S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2);
 say('Carving the trees…'); await next();
-for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), [40, 80, 128][sz]);
+for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1));
 say('Waking the people…'); await next();
-for (const p of S.people) if (p.age >= WALKS) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
-panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, canvas, wide, say });
-Object.assign(window.saga, { frame, select, focusOn, panel, folk, statics, bind });
-say('Drag to look around, scroll to zoom. Tap a person to read their mind.');
+for (const p of S.people) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
+panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, canvas, wide, say, setRate, pass, describe });
+Object.assign(window.saga, { frame, select, focusOn, zoomBy, panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson });
+say(HINT);
 if (!manual) requestAnimationFrame(frame);

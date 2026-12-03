@@ -1,9 +1,8 @@
 // Emberwick Saga: the story layer. Every event records what caused it; the
 // notable ones become tales that drift as they are retold; tales harden into
 // customs, epithets and place names; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js';
-
-const DAY = 24, SEASON = 72, YEAR = 288;
+import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=12';
+import { DAY, YEAR, calendarOf } from './clock.js?b=12';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 const FLOURISH = {
   glory: ['and the wolves have feared that name since', 'with nothing but a burning branch', 'while the whole village slept', 'and did not boast of it after', 'though the snow was waist-deep'],
@@ -15,7 +14,7 @@ const EPITHET = { wolfkill: 'Wolfsbane', founding: 'the Founder', rescue: 'Firew
 export function installLore(C) {
   const S = C.S;
   const nm = (p) => (p ? (p.epithet ? `${p.name} ${p.epithet}` : p.name) : 'someone');
-  const calendar = (t = S.t) => { const day = Math.floor(t / DAY), year = Math.floor(t / YEAR) + 1, season = Math.floor((t % YEAR) / SEASON), dos = Math.floor((t % SEASON) / DAY) + 1; return { day, year, season, dos, hour: t % DAY, doy: Math.floor((t % YEAR) / DAY), label: `Year ${year}, ${SEASONS[season]} ${dos}` }; };
+  const calendar = (t = S.t) => { const c = calendarOf(t); c.label = `Year ${c.year}, ${SEASONS[c.season]} ${c.dos}`; return c; };
   const village = (id) => S.villages.find((v) => v.id === id);
 
   // --- events --------------------------------------------------------------------
@@ -90,7 +89,7 @@ export function installLore(C) {
       const after = taleText(tale, ver);
       if (after !== before) { ver.log.push([S.t, teller.name, after]); if (ver.log.length > 8) ver.log.shift(); }
     }
-    for (const p of listeners) { p.need.joy = clamp(p.need.joy + 0.12); C.think(p, 'tale', 0.05, 30); p.skill.lore = Math.min(10, p.skill.lore + 0.03); }
+    for (const p of listeners) { p.need.joy = clamp(p.need.joy + 0.12); if (ver.told >= 8 && tale.truth.hero && !C.living(tale.truth.hero)) C.gripe?.(p, 'glory', 1); C.think(p, 'tale', 0.05, 30); p.skill.lore = Math.min(10, p.skill.lore + 0.03); }
     teller.skill.lore = Math.min(10, teller.skill.lore + 0.08);
     const hero = tale.truth.hero && C.living(tale.truth.hero);
     if (hero) { C.think(hero, 'honoured', 0.1, 60); hero.renown += 0.2; }
@@ -174,7 +173,7 @@ export function installLore(C) {
     for (const r of S.rumours) {
       if (!r.open || r.about === r.truth) continue;
       const thief = C.living(r.truth), blamed = C.anyone(r.about), v = village(r.v);
-      if (S.t - r.t > 2 * SEASON && (!thief || chance(S, 0.04 + 0.1 * (thief?.g.honest ?? 0)))) {
+      if (S.t - r.t > 20 * DAY && (!thief || chance(S, 0.04 + 0.1 * (thief?.g.honest ?? 0)))) {
         r.open = false;
         const gone = !C.living(r.about) || blamed.village !== r.v;
         emit('truth', `The truth came out in ${v.name}: it was ${thief ? thief.name : 'another'} who stole, not ${blamed.name}${gone ? ', who was already gone' : ''}.`, { who: [r.about, r.truth], v: r.v, because: [r.say, r.ev], w: 3, tale: { kind: 'wronged', tone: 'sorrow', hero: r.about, x: thief ? thief.name : 'another' } });
@@ -187,13 +186,13 @@ export function installLore(C) {
   // --- the storyteller: paces trouble and relief --------------------------------------
   function storyteller() {
     S.tension *= 0.86;
-    const cal = calendar(), pop = S.people.length; if (cal.day < 5 || !pop) return;
-    if (S.t - S.lastInc < (2.5 + 7 * S.tension) * DAY) return;
+    const cal = calendar(), pop = S.people.length; if (cal.day < 8 || !pop) return;
+    if (S.t - S.lastInc < (9 + 26 * S.tension) * DAY) return;      // weeks apart: this is real time
     const v = best(S.villages.filter((u) => u.pop > 0), (u) => u.pop * (0.5 + rnd(S))); if (!v) return;
     const calm = S.tension < 0.55, fields = S.buildings.some((b) => b.kind === 'field' && b.v === v.id && b.stage === 'grow');
     const options = [
-      ['stranger', pop < 16 ? 4 : 1.2], ['trader', v.pop > 7 ? 1.4 : 0], ['bounty', calm ? 0.6 : 3],
-      ['wolves', calm ? (cal.season === 3 ? 3 : 1) * Math.min(1, v.pop / 8) : 0], ['fever', calm ? 0.6 + v.pop / 25 : 0], ['blight', calm && fields ? 1.6 : 0],
+      ['stranger', v.cond.famine ? 0 : pop < 16 ? 2.5 : 1], ['trader', v.pop > 7 ? (v.cond.famine ? 3.5 : 1.4) : 0], ['bounty', (calm ? 0.6 : 3) * (v.cond.famine ? 2 : 1)],
+      ['wolves', calm ? (cal.season === 3 ? 3 : 1) * Math.min(1, v.pop / 8) : 0], ['fever', calm ? 0.35 + v.pop / 40 : 0], ['blight', calm && fields && !v.cond.blight ? 0.7 : 0],
       ['storm', calm && cal.season < 3 ? 1.3 : 0], ['frost', calm && cal.season >= 2 ? 1.6 : 0], ['star', 0.2],
     ];
     let total = 0; for (const o of options) total += o[1];

@@ -1,24 +1,30 @@
 import * as THREE from 'three';
-import { UTIL, LIGHT } from './glsl.js';
+import { UTIL, LIGHT } from './glsl.js?b=12';
 
 const HEAD = /* glsl */ `
-uniform vec3 uOrigin;uniform float uSpan,uAnchor;uniform vec2 uGrid,uTile;
+uniform vec3 uOrigin;uniform float uSpan,uAnchor,uRoll,uFade;uniform vec2 uGrid,uTile;
 varying vec2 vUv;varying vec3 vWorld;`;
 
 const VERT = /* glsl */ `${UTIL}${LIGHT}${HEAD}
 void main(){
   vec3 o=kitSnap(uOrigin);
-  vWorld=o+uRight*(uv.x-.5)*uSpan+uUp*(uv.y-uAnchor)*uSpan;
+  vec2 q=vec2(uv.x-.5,uv.y-uAnchor)*uSpan;float c=cos(uRoll),s=sin(uRoll);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);   // tipped over about its foot
+  vWorld=o+uRight*q.x+uUp*q.y;
   vUv=(uTile+uv)/uGrid;
   gl_Position=uViewProj*vec4(vWorld,1.0);
 }`;
 
 const FRAG = /* glsl */ `${UTIL}${LIGHT}${HEAD}
 uniform sampler2D uAlbedo,uSurface;uniform vec3 uTint;uniform float uGlow;
+float b2(vec2 a){return fract(a.x*.5+a.y*a.y*.75);}
+float b4(vec2 a){return b2(floor(a*.5))*.25+b2(a);}                 // ordered dither, 16 levels
 void main(){
   vec4 a=texture2D(uAlbedo,vUv);if(a.a<.5)discard;
+  // Seen through, a pixel at a time. The holes are fixed to the world's pixel grid, so two faded things in a row share them.
+  if(uFade>0.0&&b4(mod(floor(vec2(dot(vWorld,uRight),dot(vWorld,uUp))/uTexel),4.0))<uFade)discard;
   vec4 s=texture2D(uSurface,vUv);
-  vec3 nv=kitOctDecode(s.rg),n=normalize(uRight*nv.x+uUp*nv.y+uBack*nv.z);
+  vec3 nv=kitOctDecode(s.rg);float rc=cos(uRoll),rs=sin(uRoll);nv.xy=vec2(rc*nv.x-rs*nv.y,rs*nv.x+rc*nv.y);
+  vec3 n=normalize(uRight*nv.x+uUp*nv.y+uBack*nv.z);
   // The card is flat, but each pixel knows how far in front of it it sits.
   vec3 p=vWorld+uBack*(s.a-.5)*uSpan;
   vec3 albedo=a.rgb*a.rgb;float kind=s.b;
@@ -51,7 +57,7 @@ export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caste
     uAlbedo: { value: sheet.albedo }, uSurface: { value: sheet.surface },
     uOrigin: { value: new THREE.Vector3() }, uSpan: { value: sheet.span }, uAnchor: { value: sheet.anchor },
     uGrid: { value: new THREE.Vector2(sheet.frames, sheet.directions) }, uTile: { value: new THREE.Vector2() },
-    uTint: { value: new THREE.Color(tint) }, uGlow: { value: glow },
+    uTint: { value: new THREE.Color(tint) }, uGlow: { value: glow }, uRoll: { value: 0 }, uFade: { value: 0 },
     uOwnLight: { value: ownLight },
   };
   const mesh = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG }));
@@ -68,6 +74,18 @@ export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caste
   let heading = null;
   const sprite = {
     object: mesh, mesh, caster, uniforms: u, sheet,
+    // Show a different sheet baked from the same model (another set of poses), keeping place and heading.
+    use(next, pose = casterPose) {
+      if (next === sheet && pose === casterPose) return this;
+      sheet = next; casterPose = pose; this.sheet = next;
+      u.uAlbedo.value = next.albedo; u.uSurface.value = next.surface; u.uSpan.value = next.span; u.uAnchor.value = next.anchor; u.uGrid.value.set(next.frames, next.directions);
+      u.uTile.value.set(u.uTile.value.x % next.frames, heading == null ? u.uTile.value.y % next.directions : next.row(heading));
+      return this;
+    },
+    // Tip the card over about its foot, in the plane of the screen (radians): a tree coming down.
+    roll(angle) { u.uRoll.value = angle; return this; },
+    // Let what stands behind show through: 0 is solid, 1 is gone, between is a dither of holes. Its shadow stays.
+    fade(amount) { u.uFade.value = amount; return this; },
     position: u.uOrigin.value, tint: u.uTint.value,
     // heading in radians about Y; frame as a column index (wraps).
     face(angle) { heading = angle; u.uTile.value.y = sheet.row(angle); return this; },
