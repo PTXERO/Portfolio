@@ -6,7 +6,7 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
   const { createSim, SPEEDS, MS, DAY, YEAR, ADULT, WALKS } = await import(at('sim.js'));
   const { BUILD, hoursOf } = await import(at('build.js'));
   const { MOTIVE, STAGE } = await import(at('legends.js'));
-  const { tiles } = await import(at('world.js'));
+  const { tiles, retrail, trodden, TRAIL } = await import(at('world.js'));
   // The names of the actions that have an animation, read from the source (the module itself needs three and a browser).
   const actsSrc = fs.readFileSync(path.join(__dirname, '../demo/saga/acts.js'), 'utf8'), table = actsSrc.slice(actsSrc.indexOf('export const ACTS'), actsSrc.indexOf('};', actsSrc.indexOf('export const ACTS')));
   const ACTS = [...table.matchAll(/(\w+): \[\d/g)].map((m) => m[1]);
@@ -70,6 +70,32 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
   const placed = S.buildings.filter((x) => x.kind !== 'tent');
   check('every building was placed by someone, for a reason', placed.length > 3 && placed.every((x) => x.owner && w.person(x.owner) && typeof x.why === 'string' && x.why.length > 0), placed.filter((x) => !(x.owner && x.why)).map((x) => x.kind).join(' '));
   check('nobody got stuck', w.C.stalls === 0, `${w.C.stalls} stalls`);
+  // --- footpaths: worn where feet fall, on a grid fine enough for a trodden line to be drawn as a line ---------
+  {
+    const L = S.land, N = S.N, M = TRAIL * N; let worn = 0, joined = 0, off = 0;
+    for (let z = 1; z < M - 1; z++) for (let x = 1; x < M - 1; x++) {
+      if (L.trail[z * M + x] < 60) continue; worn++;
+      let n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && L.trail[(z + b) * M + x + a] >= 20) n++; if (n) joined++;
+      if (L.kind[(((z / TRAIL) | 0)) * N + ((x / TRAIL) | 0)] !== 3) off++;
+    }
+    let most = 0; for (let i = 0; i < N * N; i++) most = Math.max(most, trodden(L, N, i));
+    check('feet wear paths a quarter of a metre wide, in unbroken lines, on grass only', TRAIL === 4 && L.trail.length === M * M && worn > 300 && joined / worn > 0.99 && off === 0 && most > 200,
+      `${worn} well-worn cells of ${1 / TRAIL} m, ${(joined / worn * 100).toFixed(1)}% with a worn neighbour, ${off} off the grass`);
+    // footprints from a world kept on the older, coarser grid (two cells to a tile): a slanting row of them comes over as an unbroken line
+    const m = 2 * N, coarse = new Uint8Array(m * m); for (let k = 20; k < 40; k++) coarse[k * m + k] = 200; coarse[60 * m + 100] = 90; for (let k = 50; k < 60; k++) coarse[80 * m + k] = 120;
+    const fine = retrail(coarse, N); let gaps = 0, wide = 0, lone = 0;
+    for (let q = 41; q < 79; q++) { if (fine[q * M + q] !== 200) gaps++; if (fine[q * M + q + 1] || fine[(q + 1) * M + q]) wide++; }
+    for (let x = 101; x < 119; x++) if (fine[161 * M + x] !== 120) gaps++;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (fine[(121 + b) * M + 201 + a]) lone++;
+    const old = JSON.parse(w.save()); old.land.trail = { __t: 'Uint8Array', d: Array.from(coarse) };
+    const o1 = createSim({ state: JSON.stringify(old) }), o2 = createSim({ state: JSON.stringify(old) }), came = o1.S.land.trail.length === M * M && o1.S.land.trail[50 * M + 50] === 200; o1.stepMs(DAYMS); o2.stepMs(DAYMS);
+    check('a world kept with coarser footprints comes back with its paths as lines', fine.length === M * M && gaps === 0 && wide === 0 && lone === 1 && fine[121 * M + 201] === 90 && came && o1.save() === o2.save() && retrail(L.trail, N) === L.trail,
+      `${gaps} gaps and ${wide} cells too many along the lines, a lone footprint stays ${lone} cell`);
+    // the save text writes long runs of one number as a run, and brings every array back as it was
+    const text = w.save(), back = createSim({ state: text }).S.land, plain = JSON.stringify(Array.from(L.trail)).length, short = JSON.stringify(JSON.parse(text).land.trail).length;
+    check('a save is short, and loses nothing', short < plain / 4 && Object.keys(L).every((k) => back[k].constructor === L[k].constructor && back[k].length === L[k].length && back[k].every((v, i) => v === L[k][i])),
+      `footprints: ${(short / 1024).toFixed(0)} KB of text for ${L.trail.length} cells (${(plain / 1024).toFixed(0)} KB written out in full); the whole save ${(text.length / 1024).toFixed(0)} KB`);
+  }
   // A village founded near the edge of the map once let a child at play run out of the world, and asking the way back from there brought everything down.
   { const e = createSim({ seed: 7 }), ES = e.S, T = tiles(ES), N = ES.N, v = ES.villages[0], hx = v.x + 0.5, hz = v.z + 3.5, inMap = (x, z) => x >= 0 && z >= 0 && x < N && z < N, into = (n) => Math.min(N - 1, Math.max(0, Math.floor(n))); let threw = '', edge = 0, lost = 0, spot = null;
     for (let k = 0; k < N; k++) for (const [ax, az, ox, oz] of [[k + 0.5, -0.4, k + 0.5, -9], [k + 0.5, N + 0.4, k + 0.5, N + 9], [-0.4, k + 0.5, -9, k + 0.5], [N + 0.4, k + 0.5, N + 9, k + 0.5]]) {

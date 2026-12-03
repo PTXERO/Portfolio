@@ -98,6 +98,8 @@ stage.render(performance.now() / 1000);
 - Paint a model vertex by vertex: give a geometry a `color` attribute (linear RGB) and the baker multiplies it into the material's colour. Thousands of small parts in one mesh cost one draw to bake.
 - `seenOnly(object)` marks a part of a model as for the eye only: it is baked into the sheet, and throws no shadow when the model stands as a caster. `castOnly(object)` marks a part as for the lights only: it throws a shadow and is never drawn. Use them where what is seen is too fine to throw its own shadow well, or too costly: leaves, fur, a fence of a hundred pickets. `object.clone()` keeps the marks, so the copy handed over as `caster` needs nothing more.
 - `stage.resize(width, height)` gives the picture a new size in texels without touching the world, its lights or its sheets; `stage.width` and `stage.height` say what it is now. It returns true if anything changed. A canvas that changes size is wiped, so `render()` again before the page is next shown. `demo/saga.js` uses it to keep a picture that fills the window at whatever zoom.
+- A world kept on a grid needs a smooth map before the ground reads it, or every tile shows as a square. A 2D canvas can blur a picture (`context.filter`), but not in every browser: iPhones have no such thing, and a page that leans on it draws squares there and nowhere else. `softener(cells, px, blur)` does the sum in plain arithmetic, the same everywhere. It gives a function `soften(source, channels, ax, az, bx, bz)` that returns the pixels of that rectangle of the softened picture of a grid of `cells` by `cells` numbers, `px` pixels to a cell, each cell spread by a Gaussian of `blur` cells. Any rectangle gives exactly the numbers the whole picture would, so a few changed cells cost only their surroundings; put the numbers in a `THREE.DataTexture` and hand that to `createGround` as `mask` or `tint`.
+- `stage.patch(texture, x, y, width, height)` sends one rectangle of a data texture to the graphics card, for a map that changes a little at a time (`texture.needsUpdate` sends all of it). `demo/saga.js` keeps its ground this way: tiles and footprints softened into two maps, repainted in blocks of four tiles where something changed.
 - `demo/main.js` is the full worked example.
 
 ## Characters
@@ -225,6 +227,7 @@ seed replays exactly.
 - **Every building goes up in steps** (`demo/saga/build.js`, `demo/saga/stages.js`): 13 kinds, 52 steps. A step needs its materials carried to the site first, takes its hours of somebody's labour, has its own work animation, and shows in the building: stakes and string, post holes, posts, wattle, daub, rafters, thatch, the door hung.
 - **Every choice is somebody's** (`demo/saga/sim.js`, `demo/saga/work.js`, `demo/saga/town.js`): there is no village mind. Each person weighs what they could do and the panel shows what they chose, what else they considered and why, and a running stream of what is going through their mind. A building exists because one person grew tired of something, walked out, weighed the ground and marked a spot; click it to see who, and their reasons.
 - **The land** (`demo/saga/world.js`, `demo/saga/wild.js`): a seeded valley with a river, lakes, rock, forests and soil of varying richness. Weather by the hour, seasons by the day of the year, fire, growth, deer, sheep and wolves that each keep their own time. Oaks and pines stand at three ages and change with the year: blossom in spring, reds and golds in autumn, bare twigs and snow in winter. No two trees of a wood are the same shape or quite the same green, and a tree felled in autumn lies in autumn leaves.
+- **Footpaths** (`demo/saga/sim.js`, `demo/saga.js`): nobody lays a path. Every walk leaves its footprints on a grid a quarter of a metre fine, exactly along the line walked, and worn ground is easier going, so the ways people take gather into paths, and paths nobody uses grow over again. The ground draws them as smooth ribbons whichever way they run: the footprints are softened by the kit's own arithmetic and laid over the softened tiles, in every browser alike. A world kept by an older build, with coarser footprints, has them carried over as lines when it is brought back.
 - **The story** (`demo/saga/lore.js`): every event records what caused it, so any event can be traced back. Places get names from what happened there, the sky is read for omens, and a rumour can fasten on the wrong person.
 - **Legends** (`demo/saga/legends.js`): a tale is not something a village has. It is in the head of each person who carries it, the way they heard it. Those who saw a thing happen carry it as it was; everybody else has it from somebody. Of an evening a person may decide to stand up by the fire and tell one, and the panel shows which, to whom and why (a child has not heard it, it was a year ago to the day, the one it is about is sitting right there, the wolves are about again). The others decide for themselves whether to listen. A teller mostly tells it as they had it, and now and then changes it, always for a reason of their own that stays on record: misremembering, making it worth the hearing, boasting, family pride, a grudge, a lesson for the children, not believing the wonder in it, giving the deed to a more famous name. Somebody who was there can stand up and set the teller right. When the last of them is dead nobody can, and the tale is a legend, and later a myth. Tales also travel in gossip, in lessons, with traders, and with strangers, who bring tales older than anyone living. A village keeps its own tales and those of the fire its founders left; what happened at somebody else's fire is news once, and only a great deed or a wonder goes on being told there. People can only take so many tales in a week, so tales compete for the evenings: one with more to it is told more often, the embellished telling tends to win, and a plain one is let lie until it is forgotten. What is told often has consequences: a name for its hero, a feast kept on the day it happened, a taboo, a saying the village lives by, a child named after somebody in it. A carver can fix one village's telling in stone. A tale nobody carries any more is lost.
 - **You** (`demo/saga/panel.js`): you are the weather, not the ruler. Send rain, lightning, wolves, a stranger, a good year or a falling star and watch what they make of it.
@@ -259,15 +262,17 @@ The core has no dependency on the browser: `node test/saga.cjs` lives through mo
 
     node test/validate.cjs
 
-Loads the demo in headless Chromium (needs Playwright) and runs nineteen
+Loads the demo in headless Chromium (needs Playwright) and runs twenty-one
 checks, including: the sheet holds normals and depth, the hour relights the
 scene with no re-bake, the sun, the fire and a lantern each cast their own
 shadows, shadows fade as their light fades, a held lantern casts no shadow of its holder,
 carried lights move smoothly, a painted mesh bakes its vertex colours, a part
 for the eye only is drawn and throws no shadow while a part for the lights
 only throws one and is not drawn, a lamp's halo is hidden by what stands in
-front of it, wind moves the grass, and a camera pan is pixel-identical after
-shifting.
+front of it, wind moves the grass, a map softened from cells gives the same
+numbers patch by patch as whole and turns a slanting row of cells into one
+even ribbon, a patch of a map reaches the graphics card, and a camera pan is
+pixel-identical after shifting.
 
 ## Limits
 

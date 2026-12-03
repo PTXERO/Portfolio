@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, seenOnly, castOnly } from '../src/index.js?b=15';
-import { makeWanderer, makeStone, makeTree, makeFire } from './models.js?b=15';
+import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, seenOnly, castOnly, softener } from '../src/index.js?b=16';
+import { makeWanderer, makeStone, makeTree, makeFire } from './models.js?b=16';
 
 // The whole picture is drawn from this handful of colours.
 const P = {
@@ -114,7 +114,7 @@ function showClock() {
 }
 
 // Hooks for the validation script (test/validate.cjs) and for tinkering.
-window.demo = { stage, ground, sheets, walkers, frame, applyMode, MODES, clock, cycle, kit: { THREE, bakeSprite, createSprite, seenOnly, castOnly } };      // `kit` is for test/validate.cjs, which builds models of its own
+window.demo = { stage, ground, sheets, walkers, frame, applyMode, MODES, clock, cycle, kit: { THREE, bakeSprite, createSprite, seenOnly, castOnly, softener } };      // `kit` is for test/validate.cjs, which builds models of its own
 if (!manual) {
   const loop = (ms) => { frame(ms / 1000); showClock(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

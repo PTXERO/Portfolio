@@ -4,15 +4,15 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, givenName, houseName, GRASS, SHALLOW, ROCK } from './world.js?b=15';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=15';
-import { installLore } from './lore.js?b=15';
-import { installLegends } from './legends.js?b=15';
-import { installTown } from './town.js?b=15';
-import { installWork } from './work.js?b=15';
-import { installWild } from './wild.js?b=15';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, givenName, houseName, GRASS, SHALLOW, ROCK, TRAIL } from './world.js?b=16';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=16';
+import { installLore } from './lore.js?b=16';
+import { installLegends } from './legends.js?b=16';
+import { installTown } from './town.js?b=16';
+import { installWork } from './work.js?b=16';
+import { installWild } from './wild.js?b=16';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=15';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=16';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -20,17 +20,28 @@ const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Maso
 const PARTS = ['arm', 'leg', 'hand', 'eye', 'chest', 'head', 'foot', 'shoulder'];
 const EAT = ['bread', 'berries', 'meat', 'fish', 'grain'];                    // from the store when the pot is empty: what needs no cooking first
 
-const pack = (S) => JSON.stringify(S, (k, v) => (ArrayBuffer.isView(v) ? { __t: v.constructor.name, d: Array.from(v) } : v));
-const unpack = (text) => JSON.parse(text, (k, v) => (v && v.__t ? new globalThis[v.__t](v.d) : v));
+// The save text. The land's arrays are mostly long runs of one number (water, untrodden ground), so a run of three or
+// more is written as its length, negated, and the number: [-3000, 0, 5, 10, -14, 0] and so on.
+const runs = (v) => { const r = []; for (let i = 0; i < v.length;) { let n = 1; while (i + n < v.length && v[i + n] === v[i]) n++; if (n > 2) r.push(-n, v[i]); else for (let k = 0; k < n; k++) r.push(v[i]); i += n; } return r; };
+const pack = (S) => JSON.stringify(S, (k, v) => {
+  if (!ArrayBuffer.isView(v)) return v;
+  const name = v.constructor.name, r = name[0] === 'U' ? runs(v) : null;                  // only where no number is below nought
+  return r && r.length < v.length ? { __t: name, n: v.length, r } : { __t: name, d: Array.from(v) };
+});
+const unpack = (text) => JSON.parse(text, (k, v) => {
+  if (!v || !v.__t) return v; if (!v.r) return new globalThis[v.__t](v.d);
+  const a = new globalThis[v.__t](v.n); for (let i = 0, o = 0; i < v.r.length; i++) { const x = v.r[i]; if (x < 0) { a.fill(v.r[++i], o, o - x); o -= x; } else a[o++] = x; }
+  return a;
+});
 
 export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const fresh = !state;
   let S;
-  if (state) S = typeof state === 'string' ? unpack(state) : state;
+  if (state) { S = typeof state === 'string' ? unpack(state) : state; if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); }
   else {
     const g = generate(seed, N);
     S = { version: 3, seed, rng: (seed * 7919 + 13) | 0, ms: 6 * MS, t: 6, N, next: 1, seq: 0, hourAt: 7 * MS, fireAt: 0,
-      land: { kind: g.kind, fert: g.fert, wear: g.wear, occ: g.occ, burnt: g.burnt, trail: new Uint8Array(4 * N * N) }, sites: g.sites.slice(0, 60),
+      land: { kind: g.kind, fert: g.fert, wear: g.wear, occ: g.occ, burnt: g.burnt, trail: new Uint8Array(TRAIL * TRAIL * N * N) }, sites: g.sites.slice(0, 60),
       trees: [], nodes: [], items: [], animals: [], packs: [], people: [], dead: {}, bodies: [], villages: [], buildings: [], graves: [], fires: [], events: [], tales: [], places: [], rumours: [], hist: [],
       weather: { kind: 'clear', dry: 0, temp: 5, base: 5, dev: 0, cold: 0, settled: 0 }, tension: 0, lastInc: 0, gods: 0 };
     for (const t of g.trees) S.trees.push({ id: S.next++, ...t });
@@ -119,11 +130,11 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   function locate(o) { const g = o.leg; if (g) { const f = clamp((S.ms - g[2]) / (g[5] - g[2])); o.x = g[0] + (g[3] - g[0]) * f; o.z = g[1] + (g[4] - g[1]) * f; } return o; }
   // Feet wear the ground exactly where they fall.
   function tread(x0, z0, x1, z1) {
-    const d = dist(x0, z0, x1, z1), n = Math.max(1, Math.ceil(d / 0.45)); let was = -1;
+    const d = dist(x0, z0, x1, z1), n = Math.max(1, Math.ceil(d * TRAIL / 0.9)), M = TRAIL * N; let was = -1;
     for (let k = 0; k <= n; k++) {
       const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (!T.inside(x, z)) continue;
       const i = T.idx(x, z); if (L.kind[i] !== GRASS) continue;
-      const j = Math.floor(z * 2) * 2 * N + Math.floor(x * 2); if (j === was) continue; was = j;
+      const j = Math.floor(z * TRAIL) * M + Math.floor(x * TRAIL); if (j === was) continue; was = j;
       const w = L.trail[j]; if (w < 250) { L.trail[j] = w + 5; if ((w >> 4) !== ((w + 5) >> 4)) C.dirty.add(i); }
     }
   }

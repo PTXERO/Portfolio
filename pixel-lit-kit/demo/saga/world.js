@@ -3,6 +3,32 @@
 // copied and run headless. All randomness comes from the state's own seed.
 
 export const WATER = 0, SHALLOW = 1, SAND = 2, GRASS = 3, ROCK = 4;
+// Footprints are kept on a grid this many times as fine as the tiles (a quarter of a metre): fine enough for a trodden
+// line to be drawn as a line.
+export const TRAIL = 4;
+// The most worn footprint cell of a tile.
+export function trodden(L, N, i) {
+  const M = TRAIL * N, row = ((i / N) | 0) * TRAIL * M + (i % N) * TRAIL; let m = 0;
+  for (let b = 0; b < TRAIL; b++) for (let a = 0, j = row + b * M; a < TRAIL; a++, j++) if (L.trail[j] > m) m = L.trail[j];
+  return m;
+}
+// Footprints from an older world, kept on a coarser grid, carried over to this one. Each worn cell becomes the fine cell
+// at its middle, and neighbours that were both worn are joined, so that a trodden line stays a line and does not turn
+// into a row of squares.
+export function retrail(old, N) {
+  const M = TRAIL * N, out = new Uint8Array(M * M), K = old ? Math.round(Math.sqrt(old.length) / N) : 0, m = N * K, s = TRAIL / K;
+  if (!K || K === TRAIL) return K ? old : out;
+  const put = (x, z, w) => { if (x >= 0 && z >= 0 && x < M && z < M && out[z * M + x] < w) out[z * M + x] = w; };
+  for (let z = 0; z < m; z++) for (let x = 0; x < m; x++) {
+    const w = old[z * m + x]; if (!w) continue;
+    const cx = Math.floor((x + 0.5) * s), cz = Math.floor((z + 0.5) * s); put(cx, cz, w);
+    for (const [dx, dz] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+      const nx = x + dx, nz = z + dz, v = nx >= 0 && nx < m && nz < m ? old[nz * m + nx] : 0; if (!v) continue;
+      for (let k = 1; k < s; k++) put(cx + dx * k, cz + dz * k, Math.min(w, v));
+    }
+  }
+  return out;
+}
 
 // --- randomness: one integer of state, kept in S.rng -----------------------------
 export function rnd(S) {

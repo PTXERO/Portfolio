@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, MAX_POINTS } from './glsl.js?b=15';
+import { UTIL, MAX_POINTS } from './glsl.js?b=16';
 
 // A stage is a low-resolution orthographic render: one world "texel" is one
 // screen pixel, the camera only ever moves by whole texels, and the canvas is
@@ -187,6 +187,18 @@ export function createStage({
   return {
     renderer, scene, casters, camera, uniforms, post, focus, texel, right, up, back,
     get width() { return width; }, get height() { return height; },
+    // Send one rectangle of a data texture's pixels to the graphics card, for a map that changes a little at a time
+    // (texture.needsUpdate sends all of it). Before the texture has first been drawn there is nothing to patch, and
+    // the whole of it is sent when it is.
+    patch(texture, x, y, w, h) {
+      const gl = renderer.getContext(), held = renderer.properties.get(texture).__webglTexture, image = texture.image;
+      if (!held || w <= 0 || h <= 0) { if (!held) texture.needsUpdate = true; return; }
+      renderer.state.bindTexture(gl.TEXTURE_2D, held);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, image.width); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, image.data);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    },
     // A new size for the picture, in texels. The world, its lights and its shadows stay as they are; only how
     // much of it fits in the frame changes. Even numbers keep the middle of the picture on a texel boundary.
     // Says whether anything changed: a canvas that changes size is wiped, so call render() again before the

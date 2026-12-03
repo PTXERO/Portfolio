@@ -1,8 +1,8 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, SHALLOW, GRASS } from './world.js?b=15';
-import { DAY, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=15';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, SHALLOW, GRASS, TRAIL } from './world.js?b=16';
+import { DAY, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=16';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -85,8 +85,8 @@ export function installWild(C) {
       if (b.sheaves > 0 && W.rained) b.sheaves = Math.max(0, b.sheaves - 0.05 * b.sheaves);
     }
     // Paths fade where nobody walks. What people can feel underfoot (and so choose to walk on) is the day's reading of the footprints.
-    if (cal.day % 2 === 0) { const M = 2 * N; for (let j = 0; j < M * M; j++) { const w = L.trail[j]; if (w) { L.trail[j] = w - 1; if ((w >> 4) !== ((w - 1) >> 4)) C.dirty.add((((j / M) | 0) >> 1) * N + ((j % M) >> 1)); } } }
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, j = z * 4 * N + x * 2; L.wear[i] = Math.max(L.trail[j], L.trail[j + 1], L.trail[j + 2 * N], L.trail[j + 2 * N + 1]); if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
+    if (cal.day % 2 === 0) { const M = TRAIL * N; for (let j = 0; j < M * M; j++) { const w = L.trail[j]; if (w) { L.trail[j] = w - 1; if ((w >> 4) !== ((w - 1) >> 4)) C.dirty.add(((((j / M) | 0) / TRAIL) | 0) * N + (((j % M) / TRAIL) | 0)); } } }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x; L.wear[i] = trodden(L, N, i); if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
     T.flush();
     if (doy === 70) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 44) for (const d of deer) if (chance(S, 0.35)) spawn('deer', d.x, d.z, { hx: d.hx, hz: d.hz }); }
     // Deer drift in from beyond the hills while the woods have room for them.

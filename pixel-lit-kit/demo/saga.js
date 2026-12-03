@@ -2,17 +2,17 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=15';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=15';
-import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=15';
-import { BUILD, needBy } from './saga/build.js?b=15';
-import { PILE, pileAt } from './saga/work.js?b=15';
-import { NAME } from './saga/town.js?b=15';
-import { ACTS, equip } from './saga/acts.js?b=15';
-import * as P from './saga/props.js?b=15';
-import * as G from './saga/stages.js?b=15';
-import { createPanel } from './saga/panel.js?b=15';
-import { createKeeper } from './saga/keep.js?b=15';
+import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=16';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=16';
+import { WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=16';
+import { BUILD, needBy } from './saga/build.js?b=16';
+import { PILE, pileAt } from './saga/work.js?b=16';
+import { NAME } from './saga/town.js?b=16';
+import { ACTS, equip } from './saga/acts.js?b=16';
+import * as P from './saga/props.js?b=16';
+import * as G from './saga/stages.js?b=16';
+import { createPanel } from './saga/panel.js?b=16';
+import { createKeeper } from './saga/keep.js?b=16';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -59,10 +59,19 @@ const wx = (x) => x - HALF, sx = (x) => x + HALF;
 const village = (id) => S.villages.find((u) => u.id === id);
 
 // --- ground: grass density, flowers and water in one map; soil colours in another ------
-const MR = 8, TR = 4;
-const mk = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
-const tex = (c) => { const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
-let maskSrc, maskOut, tintSrc, tintOut, maskTex, tintTex, ground;
+// The land is kept in tiles and the footprints in cells a quarter of a tile across; the ground reads two smooth maps
+// made from them. The softening is the kit's own arithmetic and not the canvas's blur: iPhones have no such blur, and
+// there every tile and every footprint showed as a square.
+const MR = 8, BAND = 8, BLOCK = 4;                 // map pixels to a tile; tile rows softened in one go; tiles along a block of repainting
+const PATH = [104, 82, 56], TROD = 2.6;            // the colour of trodden earth; how strongly footprints tell
+let ground, maps = null, paintedAll = -1;
+function makeMaps() {
+  const P = N * MR, M = N * TRAIL, most = P * BAND * MR, nb = Math.ceil(N / BLOCK);
+  const map = () => { const t = new THREE.DataTexture(new Uint8ClampedArray(P * P * 4), P, P); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  return { P, M, nb, mask: map(), tint: map(), look: new Float32Array(N * N * 3), soil: new Float32Array(N * N * 4), worn: new Float32Array(M * M),
+    tiles: softener(N, MR, 0.375), cells: softener(M, MR / TRAIL, 0.75), a: new Float32Array(most * 3), b: new Float32Array(most * 4), f: new Float32Array(most),
+    blocks: new Uint8Array(nb * nb) };
+}
 const hash = (i) => { let h = Math.imul(i, 374761393) ^ 668265263; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // How many beds of a field have had their turf lifted, and how many are tilled: the ground shows the work as it is done.
 const fieldById = new Map();
@@ -70,43 +79,70 @@ const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / BUILD[b.kind].steps[
 const bedsCut = (b) => (b.prog >= 1 || b.step >= 1 ? b.w * b.d : Math.floor(frac(b) * b.w * b.d));
 const bedsTilled = (b) => (b.prog >= 1 ? b.w * b.d : b.step >= 1 ? Math.floor(frac(b) * b.w * b.d) : 0);
 function soilAt(i, x, z) { const b = fieldById.get(-L.occ[i]); if (!b) return false; return (z - b.z) * b.w + (x - b.x) < bedsCut(b); }
-function paintTile(i, mc, tc) {
-  const x = i % N, z = (i / N) | 0, k = L.kind[i], occ = L.occ[i], burnt = L.burnt[i], fert = L.fert[i], soil = occ < -1 && soilAt(i, x, z);
-  let r = 0, g = 0, b = 0, tint = null;
-  if (k === WATER) { b = 255; tint = 'rgba(30,74,104,1)'; } else if (k === SHALLOW) { b = 255; tint = 'rgba(58,118,136,1)'; }
-  else if (k === SAND) { r = 14; tint = 'rgba(176,152,106,1)'; } else if (k === ROCK) { r = 26; tint = 'rgba(112,110,116,1)'; }
+// What one tile is: how thick its grass and flowers, whether it is water, what colour its bare earth; and its footprints.
+function paintTile(i) {
+  const x = i % N, z = (i / N) | 0, k = L.kind[i], occ = L.occ[i], burnt = L.burnt[i], fert = L.fert[i], soil = occ < -1 && soilAt(i, x, z), { look, soil: earth, worn, M } = maps;
+  let r = 0, g = 0, b = 0, tr = 0, tg = 0, tb = 0, ta = 0;
+  if (k === WATER) { b = 255; tr = 30; tg = 74; tb = 104; ta = 1; } else if (k === SHALLOW) { b = 255; tr = 58; tg = 118; tb = 136; ta = 1; }
+  else if (k === SAND) { r = 14; tr = 176; tg = 152; tb = 106; ta = 1; } else if (k === ROCK) { r = 26; tr = 112; tg = 110; tb = 116; ta = 1; }
   else {
     r = Math.max(8, 140 + fert * 0.42); g = hash(i * 7 + (x >> 2) * 31 + (z >> 2) * 17) < 0.3 ? 40 + fert * 0.75 : 18;
-    if (occ > 0) { r = 18; tint = 'rgba(86,70,54,.85)'; } else if (soil) { r = 0; g = 0; tint = 'rgba(70,50,34,1)'; }
-    if (burnt > 30) { r *= 1 - burnt / 255; g = 0; tint = `rgba(28,25,24,${(burnt / 255).toFixed(2)})`; }
+    if (occ > 0) { r = 18; tr = 86; tg = 70; tb = 54; ta = 0.85; } else if (soil) { r = 0; g = 0; tr = 70; tg = 50; tb = 34; ta = 1; }
+    if (burnt > 30) { r *= 1 - burnt / 255; g = 0; tr = 28; tg = 25; tb = 24; ta = burnt / 255; }
   }
-  mc.fillStyle = `rgb(${r | 0},${g | 0},${b})`; mc.fillRect(x * MR, z * MR, MR, MR);
-  tc.clearRect(x * TR, z * TR, TR, TR); if (tint) { tc.fillStyle = tint; tc.fillRect(x * TR, z * TR, TR, TR); }
-  // footpaths: drawn where feet actually fell, on a grid twice as fine as the tiles
-  if (k === GRASS && occ <= 0 && burnt <= 30 && !soil) for (let q = 0; q < 4; q++) {
-    const qx = q & 1, qz = q >> 1, w = L.trail[(z * 2 + qz) * 2 * N + x * 2 + qx]; if (w < 20) continue;
-    mc.fillStyle = `rgb(${Math.max(8, 140 + fert * 0.42 - w * 2.2) | 0},${w > 40 ? 0 : g | 0},0)`; mc.fillRect(x * MR + qx * MR / 2, z * MR + qz * MR / 2, MR / 2, MR / 2);
-    if (w > 22) { tc.fillStyle = `rgba(104,82,56,${Math.min(1, w / 80).toFixed(2)})`; tc.fillRect(x * TR + qx * TR / 2, z * TR + qz * TR / 2, TR / 2, TR / 2); }
-  }
+  look[i * 3] = r; look[i * 3 + 1] = g; look[i * 3 + 2] = b;
+  earth[i * 4] = tr * ta; earth[i * 4 + 1] = tg * ta; earth[i * 4 + 2] = tb * ta; earth[i * 4 + 3] = ta;
+  // footprints tell on open grass, and the first few leave no mark
+  const open = k === GRASS && occ <= 0 && burnt <= 30 && !soil;
+  for (let q = 0; q < TRAIL; q++) for (let n = 0, j = (z * TRAIL + q) * M + x * TRAIL; n < TRAIL; n++, j++) worn[j] = open ? Math.max(0, L.trail[j] - 12) : 0;
 }
-// Soften a region of the source map into the texture the shader reads.
-function soften(src, out, px, x0, z0, x1, z1, blur) {
-  const c = out.getContext('2d'), m = 3 * px, ax = Math.max(0, x0 * px - m), az = Math.max(0, z0 * px - m), bx = Math.min(out.width, x1 * px + m), bz = Math.min(out.height, z1 * px + m);
-  c.save(); c.beginPath(); c.rect(ax, az, bx - ax, bz - az); c.clip(); c.clearRect(ax, az, bx - ax, bz - az); c.filter = `blur(${blur}px)`; c.drawImage(src, 0, 0); c.restore();
+// Work out the maps over a rectangle of tiles: the tiles softened into one another, and the footprints laid over them
+// as a smooth ribbon (a line of trodden cells, straight or slanting, comes out as one even path).
+function soften(x0, z0, x1, z1) {
+  const { P, M, mask, tint, look, soil, worn, tiles, cells, a, b, f } = maps, md = mask.image.data, td = tint.image.data, ax = x0 * MR, bx = x1 * MR, w = bx - ax, far = cells.reach + 1;
+  for (let zt = z0; zt < z1; zt += BAND) {
+    const ze = Math.min(z1, zt + BAND), az = zt * MR, bz = ze * MR, h = bz - az;
+    tiles(look, 3, ax, az, bx, bz, a); tiles(soil, 4, ax, az, bx, bz, b);
+    let trod = false;                                                          // is any footprint in reach of these pixels?
+    for (let cz = Math.max(0, zt * TRAIL - far), ce = Math.min(M, ze * TRAIL + far); cz < ce && !trod; cz++) for (let j = cz * M + Math.max(0, x0 * TRAIL - far), e = cz * M + Math.min(M, x1 * TRAIL + far); j < e; j++) if (worn[j] > 0) { trod = true; break; }
+    if (trod) cells(worn, 1, ax, az, bx, bz, f);
+    for (let z = 0, i = 0; z < h; z++) for (let x = 0, o = ((az + z) * P + ax) * 4; x < w; x++, i++, o += 4) {
+      const r = a[i * 3], g = a[i * 3 + 1], wet = a[i * 3 + 2], F = trod ? f[i] * TROD : 0; let sr = b[i * 4], sg = b[i * 4 + 1], sb = b[i * 4 + 2], sa = b[i * 4 + 3];
+      if (F > 0.5) {
+        // trodden: the grass thins to nothing, no flowers, and the earth shows the colour of a path
+        const p = Math.min(1, F / 80) * (1 - wet / 255), q = 1 - p;
+        md[o] = Math.max(Math.min(r, 8), r - 2.2 * F); md[o + 1] = g * (1 - clamp((F - 20) / 30));
+        sr = PATH[0] * p + sr * q; sg = PATH[1] * p + sg * q; sb = PATH[2] * p + sb * q; sa = p + sa * q;
+      } else { md[o] = r; md[o + 1] = g; }
+      md[o + 2] = wet; md[o + 3] = 255;
+      if (sa > 0.002) { td[o] = sr / sa; td[o + 1] = sg / sa; td[o + 2] = sb / sa; td[o + 3] = sa * 255; } else td[o] = td[o + 1] = td[o + 2] = td[o + 3] = 0;
+    }
+  }
 }
 const fieldsNow = () => { fieldById.clear(); for (const b of S.buildings) if (b.kind === 'field') fieldById.set(b.id, b); };
 function paintAll() {
-  const mc = maskSrc.getContext('2d'), tc = tintSrc.getContext('2d'); fieldsNow();
-  for (let i = 0; i < N * N; i++) paintTile(i, mc, tc);
-  soften(maskSrc, maskOut, MR, 0, 0, N, N, 3); soften(tintSrc, tintOut, TR, 0, 0, N, N, 1.6); maskTex.needsUpdate = tintTex.needsUpdate = true;
+  fieldsNow(); for (let i = 0; i < N * N; i++) paintTile(i);
+  soften(0, 0, N, N); maps.blocks.fill(0); maps.mask.needsUpdate = maps.tint.needsUpdate = true; paintedAll = time;
 }
+// Tiles that changed are painted again, and the maps worked out afresh in blocks around them: a tile tells in its
+// neighbours' pixels too. Only those blocks are sent to the graphics card.
 function repaint() {
   const dirty = sim.dirty; if (!dirty.size) return;
-  if (dirty.size > 500) { dirty.clear(); return paintAll(); }                    // a long stretch of time went by: do the lot
-  const mc = maskSrc.getContext('2d'), tc = tintSrc.getContext('2d'); let x0 = N, z0 = N, x1 = 0, z1 = 0; fieldsNow();
-  for (const i of dirty) { paintTile(i, mc, tc); const x = i % N, z = (i / N) | 0; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + 1); z1 = Math.max(z1, z + 1); }
+  if (dirty.size > 500) { if (time - paintedAll < 0.4 && time >= paintedAll) return; dirty.clear(); return paintAll(); }   // a long stretch of time went by: do the lot, but not every frame
+  const { blocks, nb, mask, tint } = maps; let marked = 0; fieldsNow();
+  for (const i of dirty) {
+    paintTile(i); const x = i % N, z = (i / N) | 0;
+    for (let v = Math.max(0, ((z - 1) / BLOCK) | 0), ve = Math.min(nb - 1, ((z + 1) / BLOCK) | 0); v <= ve; v++) for (let u = Math.max(0, ((x - 1) / BLOCK) | 0), ue = Math.min(nb - 1, ((x + 1) / BLOCK) | 0); u <= ue; u++) if (!blocks[v * nb + u]) { blocks[v * nb + u] = 1; marked++; }
+  }
   dirty.clear();
-  soften(maskSrc, maskOut, MR, x0, z0, x1, z1, 3); soften(tintSrc, tintOut, TR, x0, z0, x1, z1, 1.6); maskTex.needsUpdate = tintTex.needsUpdate = true;
+  if (marked > nb * nb / 4) { soften(0, 0, N, N); blocks.fill(0); mask.needsUpdate = tint.needsUpdate = true; paintedAll = time; return; }
+  for (let v = 0; v < nb; v++) for (let u = 0; u < nb; u++) {
+    if (!blocks[v * nb + u]) continue;
+    let ue = u; while (ue < nb && blocks[v * nb + ue]) blocks[v * nb + ue++] = 0;                                     // a run of blocks side by side goes as one
+    const x0 = u * BLOCK, x1 = Math.min(N, ue * BLOCK), z0 = v * BLOCK, z1 = Math.min(N, z0 + BLOCK);
+    soften(x0, z0, x1, z1); stage.patch(mask, x0 * MR, z0 * MR, (x1 - x0) * MR, (z1 - z0) * MR); stage.patch(tint, x0 * MR, z0 * MR, (x1 - x0) * MR, (z1 - z0) * MR);
+    u = ue;
+  }
 }
 const BLADES = [['#3f7a3a', '#58984a', '#7db85a', '#a6d27a'], ['#2f6a34', '#3f8242', '#5c9a4c', '#86b866'], ['#6a6a30', '#8a8238', '#a89a44', '#c8b060'], ['#55604a', '#68725a', '#7d8770', '#98a08c']];
 const FLOWERS = ['#e9e2cf', '#e2a232', '#d8443c', '#8b60b2', '#4b80c2', '#e58fb0'];
@@ -336,10 +372,7 @@ function bind(next) {
   for (const f of falling) kill(f.s); falling.length = 0; hidden.clear();
   for (const id of [...folk.keys()]) dropPerson(id); for (const [, s] of beasts) kill(s); beasts.clear(); queue.length = 0; wanted.length = 0; emotes.clear();
   sim = next; S = sim.S; L = S.land; N = S.N; HALF = N / 2; window.saga.sim = sim;
-  if (!ground) {
-    maskSrc = mk(N * MR); maskOut = mk(N * MR); tintSrc = mk(N * TR); tintOut = mk(N * TR); maskTex = tex(maskOut); tintTex = tex(tintOut);
-    ground = createGround(stage, { size: N, mask: maskTex, tint: tintTex, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a' }); stage.scene.add(ground.object);
-  }
+  if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a' }); stage.scene.add(ground.object); }
   sim.dirty.clear(); sim.flash.length = 0; paintAll(); lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0;
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; resync = true; snow = S.weather.base < 0 ? 0.62 : 0; coldDay = S.weather.base < 4;
   if (state.sel && !sim.person(state.sel)) state.sel = 0;

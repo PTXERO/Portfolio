@@ -1,10 +1,10 @@
 // Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
 // people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
-import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=15';
-import { BUILD } from './build.js?b=15';
-import { NAME } from './town.js?b=15';
-import { SEASONS, WATER, SHALLOW, SAND, ROCK } from './world.js?b=15';
-import { MOTIVE, STAGE } from './legends.js?b=15';
+import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=16';
+import { BUILD } from './build.js?b=16';
+import { NAME } from './town.js?b=16';
+import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=16';
+import { MOTIVE, STAGE } from './legends.js?b=16';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -150,7 +150,7 @@ export function createPanel(ctx) {
       for (let i = 0; i < N * N; i++) {
         const kind = L.kind[i]; let r, g, b;
         if (kind === WATER) [r, g, b] = [34, 78, 110]; else if (kind === SHALLOW) [r, g, b] = [62, 122, 140]; else if (kind === SAND) [r, g, b] = [176, 152, 106]; else if (kind === ROCK) [r, g, b] = [112, 110, 116];
-        else { const f = L.fert[i] / 255; [r, g, b] = winter ? [150 + f * 30, 160 + f * 30, 165 + f * 20] : [70 - f * 20, 112 + f * 30, 60]; if (tree[i]) [r, g, b] = winter ? [70, 92, 84] : [34, 74, 44]; if (L.burnt[i] > 40) [r, g, b] = [40, 36, 34]; const x2 = (i % N) * 2, z2 = Math.floor(i / N) * 2, T2 = L.trail, tr = Math.max(T2[z2 * 2 * N + x2], T2[z2 * 2 * N + x2 + 1], T2[(z2 + 1) * 2 * N + x2], T2[(z2 + 1) * 2 * N + x2 + 1]); if (tr > 45) [r, g, b] = [134, 108, 76]; if (L.occ[i] < -1) [r, g, b] = [150, 126, 64]; if (L.occ[i] > 0) [r, g, b] = [200, 180, 150]; }
+        else { const f = L.fert[i] / 255; [r, g, b] = winter ? [150 + f * 30, 160 + f * 30, 165 + f * 20] : [70 - f * 20, 112 + f * 30, 60]; if (tree[i]) [r, g, b] = winter ? [70, 92, 84] : [34, 74, 44]; if (L.burnt[i] > 40) [r, g, b] = [40, 36, 34]; if (trodden(L, N, i) > 45) [r, g, b] = [134, 108, 76]; if (L.occ[i] < -1) [r, g, b] = [150, 126, 64]; if (L.occ[i] > 0) [r, g, b] = [200, 180, 150]; }
         d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
       }
       base.getContext('2d').putImageData(img, 0, 0);

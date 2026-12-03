@@ -167,6 +167,33 @@ server.listen(0, async () => {
     wind.value = 0; const calm = diff(still(3), still(3.6)); wind.value = keepWind;
     check('wind animates grass', windy > W * H * 0.02 && calm === 0, `${windy} px move with wind, ${calm} without`);
 
+    // 12b. Maps made of cells, softened by the kit's own arithmetic (a canvas's blur is not to be had in every browser).
+    //      Any patch gives the numbers of the whole map; a level map stays level; and a slanting line of cells, which
+    //      unsoftened is a row of squares touching at their corners, comes out as one even ribbon.
+    {
+      const { softener } = d.kit, n = 40, soft = softener(n, 8, 0.375), cells = new Float32Array(n * n * 2);
+      for (let i = 0; i < n * n; i++) { cells[i * 2] = ((i * 37) % 11) * 20; cells[i * 2 + 1] = i % 7 ? 0 : 250; }
+      const whole = soft(cells, 2, 0, 0, n * 8, n * 8), part = soft(cells, 2, 37, 101, 150, 190); let off = 0, lo = 1e9, hi = -1e9;
+      for (let z = 0; z < 89; z++) for (let x = 0; x < 113; x++) for (let c = 0; c < 2; c++) off = Math.max(off, Math.abs(part[(z * 113 + x) * 2 + c] - whole[((z + 101) * n * 8 + x + 37) * 2 + c]));
+      for (const v of soft(new Float32Array(n * n).fill(100), 1, 0, 0, n * 8, n * 8)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      const line = new Float32Array(n * n); for (let k = 5; k < 35; k++) line[k * n + k] = 100;
+      // how much path lies across the line where two of its cells meet, against across the middle of a cell
+      const even = (blur) => { const v = softener(n, 2, blur)(line, 1, 0, 0, n * 2, n * 2), across = (t) => { let s = 0; for (let x = 0; x < n * 2; x++) { const z = t - x; if (z >= 0 && z < n * 2) s += v[z * n * 2 + x]; } return s; }; return across(4 * 20 + 3) / across(4 * 20 + 1); };
+      check('a softened map: any patch equals the whole, level stays level, a slanting line is one ribbon', off < 1e-4 && Math.abs(lo - 100) < 1e-3 && Math.abs(hi - 100) < 1e-3 && even(0.75) > 0.97 && even(0.01) < 0.05,
+        `patch off by ${off.toExponential(1)}, level map ${lo.toFixed(3)} to ${hi.toFixed(3)}, path where two cells meet ${(even(0.75) * 100).toFixed(1)}% of mid-cell (unsoftened ${(even(0.01) * 100).toFixed(0)}%)`);
+    }
+    // 12c. A map that changes a little at a time: stage.patch() sends one rectangle of it to the graphics card, and
+    //      the picture is the one that sending the whole map gives.
+    {
+      const { THREE } = d.kit, data = new Uint8ClampedArray(64 * 64 * 4); for (let i = 0; i < 64 * 64; i++) { data[i * 4] = 220; data[i * 4 + 3] = 255; }
+      const map = new THREE.DataTexture(data, 64, 64); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+      const mask = ground.uniforms.uMask, keepMask = mask.value; mask.value = map; const grassy = still(3);
+      for (let z = 22; z < 42; z++) for (let x = 22; x < 42; x++) data[(z * 64 + x) * 4] = 0;                          // bare earth in the middle
+      stage.patch(map, 22, 22, 20, 20); const patched = still(3); map.needsUpdate = true; const sent = still(3);
+      mask.value = keepMask; map.dispose();
+      check('a patch of a map reaches the graphics card', diff(grassy, patched) > 500 && diff(patched, sent) === 0, `${diff(grassy, patched)} px changed by the patch, ${diff(patched, sent)} differ from sending the whole map`);
+    }
+
     // 13. Pixel stability: pan by whole texels and the world shifts by whole
     //     pixels with nothing shimmering, shadows included.
     const N = 7, a = still(3);
