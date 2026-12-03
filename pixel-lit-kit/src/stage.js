@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, MAX_POINTS } from './glsl.js?b=13';
+import { UTIL, MAX_POINTS } from './glsl.js?b=14';
 
 // A stage is a low-resolution orthographic render: one world "texel" is one
 // screen pixel, the camera only ever moves by whole texels, and the canvas is
@@ -179,7 +179,22 @@ export function createStage({
   place();
 
   return {
-    renderer, scene, casters, camera, uniforms, post, focus, width, height, texel, right, up, back,
+    renderer, scene, casters, camera, uniforms, post, focus, texel, right, up, back,
+    get width() { return width; }, get height() { return height; },
+    // A new size for the picture, in texels. The world, its lights and its shadows stay as they are; only how
+    // much of it fits in the frame changes. Even numbers keep the middle of the picture on a texel boundary.
+    // Says whether anything changed: a canvas that changes size is wiped, so call render() again before the
+    // page is next shown.
+    resize(w, h) {
+      if (w === width && h === height) return false;
+      width = w; height = h;
+      renderer.setSize(w, h, false);
+      camera.left = -w * texel / 2; camera.right = w * texel / 2; camera.top = h * texel / 2; camera.bottom = -h * texel / 2;
+      camera.updateProjectionMatrix();
+      target.setSize(w, h);
+      post.uResolution.value.set(w, h);
+      return true;
+    },
     // Sprites register here so their casters follow them.
     track(sprite) { sprites.push(sprite); },
     // The point on the ground (y = 0) under a place on the page, e.g. a pointer event's clientX/clientY.

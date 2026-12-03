@@ -1,10 +1,10 @@
 // Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
 // people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
-import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=13';
-import { BUILD } from './build.js?b=13';
-import { NAME } from './town.js?b=13';
-import { SEASONS, WATER, SHALLOW, SAND, ROCK } from './world.js?b=13';
-import { MOTIVE, STAGE } from './legends.js?b=13';
+import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=14';
+import { BUILD } from './build.js?b=14';
+import { NAME } from './town.js?b=14';
+import { SEASONS, WATER, SHALLOW, SAND, ROCK } from './world.js?b=14';
+import { MOTIVE, STAGE } from './legends.js?b=14';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,24 +17,65 @@ const DOING = { go: 'on the way', face: 'turning to it', do: 'at it', in: 'going
 const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
 const TOOLS = [['rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Strikes where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'A hungry pack appears.'], ['stranger', 'Stranger', 'Someone walks out of the wild.'], ['bounty', 'Bounty', 'Rich soil, heavy bushes, tall grain.'], ['star', 'Falling star', 'Sky-iron lands where you point.']];
 
+// Pixel icons, drawn the way the speech bubbles over people's heads are: rows of dots, one colour. Nine by nine.
+const ICON = {
+  chronicle: ['.#######.', '#.......#', '#.#####.#', '#.......#', '#.###...#', '#.......#', '#.#####.#', '#.......#', '.#######.'],
+  people: ['...###...', '...###...', '...###...', '....#....', '.#######.', '.#.###.#.', '...###...', '...#.#...', '..##.##..'],
+  legends: ['....#....', '....##...', '...###...', '..####.#.', '..#####..', '.###.###.', '.##...##.', '.###.###.', '..#####..'],
+  history: ['#########', '.#.....#.', '.##...##.', '..##.##..', '...###...', '..#.#.#..', '.#..#..#.', '.#.###.#.', '#########'],
+  powers: ['.....###.', '....###..', '...###...', '..######.', '....###..', '...###...', '..###....', '..##.....', '.#.......'],
+  play: ['.........', '.##......', '.####....', '.######..', '.########', '.######..', '.####....', '.##......', '.........'],
+  pause: ['.........', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.........'],
+  plus: ['.........', '...###...', '...###...', '.#######.', '.#######.', '.#######.', '...###...', '...###...', '.........'],
+  minus: ['.........', '.........', '.........', '.#######.', '.#######.', '.#######.', '.........', '.........', '.........'],
+  full: ['###...###', '#.......#', '#.......#', '.........', '.........', '.........', '#.......#', '#.......#', '###...###'],
+  close: ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'],
+  back: ['....#....', '...##....', '..###....', '.########', '#########', '.########', '..###....', '...##....', '....#....'],
+  star: ['....#....', '....#....', '...###...', '#########', '.#######.', '..#####..', '..#####..', '.###.###.', '.#.....#.'],
+};
+// One icon as markup: each run of dots in a row becomes one rectangle. `px` is how many page pixels a dot takes.
+const icon = (name, px = 2) => { const rows = ICON[name]; let d = ''; rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') { let w = 1; while (row[x + w] === '#') w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w - 1; } }); return `<svg class="ico" viewBox="0 0 9 9" width="${9 * px}" height="${9 * px}" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="${d}"/></svg>`; };
+const ico = (name, px) => { const t = document.createElement('template'); t.innerHTML = icon(name, px); return t.content.firstChild; };
+const TABS = [['chronicle', 'Chronicle'], ['people', 'People'], ['legends', 'Legends'], ['history', 'History'], ['powers', 'Powers']];
+const FONT = '18.6667px "Jersey 10", ui-monospace, Menlo, Consolas, monospace';            // the size at which its dots are whole pixels
+
 export function createPanel(ctx) {
   const { el, state, select, focusOn, setTool, canvas } = ctx;
   const S = () => ctx.sim.S, sim = () => ctx.sim;
-  const ui = { tab: 'chronicle', open: 0, tale: 0, jump: false, major: false, key: '', html: '', held: false, village: 0, vision: null, lastVision: null, big: false, note: '' };
+  const ui = { tab: 'chronicle', sheet: 1, fresh: false, open: 0, tale: 0, jump: false, major: false, key: '', html: '', held: false, village: 0, vision: null, lastVision: null, big: false, note: '' };
   const when = (t) => sim().calendar(t).label, vOf = (id) => S().villages.find((v) => v.id === id);
   const pLink = (id, text) => { const p = sim().person(id); return p ? `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(text ?? p.name)}</button>` : esc(text ?? '?'); };
   const linkNames = (e) => { let t = esc(e.text); for (const id of e.who) { const p = sim().person(id); if (p && t.includes(p.name)) t = t.replace(p.name, `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(p.name)}</button>`); } return t; };
 
   // --- frame of the panel ---------------------------------------------------------
-  const clock = h('output', { className: 'clock' }), date = h('span', { className: 'day' }), sky = h('span', { className: 'sky' }), pop = h('span', { className: 'pop' });
-  // Speed: a slider that can only rest on the listed speeds. 1x is real time.
+  // On a wide screen all of this is one board down the right-hand side. On a phone it comes apart: the clock lies along the
+  // top, the tabs along the bottom, and what a tab holds comes up between them as a sheet that can be dragged taller or away.
+  const phone = matchMedia('(max-width:899px)'), root = document.documentElement;
+  ui.sheet = phone.matches ? 0 : 1;                                             // 0 shut, 1 open, 2 open as far as it goes
+  // The clock: each figure in a cell of its own, so the time does not shuffle sideways as the seconds change.
+  const cells = [...'00:00:00'].map((ch) => h(ch === ':' ? 'b' : 'i', { textContent: ch })), clock = h('time', { className: 'clock', role: 'timer' }, ...cells);
+  const date = h('span', { className: 'day' }), sky = h('span', { className: 'sky' }), sunTimes = h('span', { className: 'sun' }), pop = h('span', { className: 'pop' });
   const pause = h('button', { type: 'button', className: 'pause' }); pause.onclick = () => ctx.setRate(state.rate ? 0 : state.was || 1);
-  const slider = h('input', { type: 'range', min: 0, max: SPEEDS.length - 1, step: 1, ariaLabel: 'Speed of time' }); slider.setAttribute('list', 'saga-speeds');
+  // On a phone the speeds are folded away under the clock. This button says how fast time runs, and unfolds them.
+  const rateBtn = h('button', { type: 'button', className: 'ratebtn', title: 'How fast time runs, and letting time pass' }); rateBtn.setAttribute('aria-expanded', 'false');
+  rateBtn.onclick = () => rateBtn.setAttribute('aria-expanded', String(top.classList.toggle('open')));
+  // The title page. On a phone it is a card over the middle of the picture when the page opens, and folds away behind
+  // the illuminated capital at the first touch of anything else: the land, a tab, a tool, or its own Begin.
+  const sigil = h('button', { type: 'button', className: 'sigil', textContent: 'E', title: 'About Emberwick Saga, and the other pages' });
+  const about = (show) => { document.body.classList.toggle('mast-off', !show); sigil.setAttribute('aria-expanded', String(show)); };
+  sigil.onclick = () => about(document.body.classList.contains('mast-off')); about(true);
+  // Folds the card away if it is showing, and says whether it was: a touch that only put the title away should do nothing else.
+  const fold = () => { const was = phone.matches && !document.body.classList.contains('mast-off'); about(false); return was; };
+  document.querySelector('.mast .begin')?.addEventListener('click', fold);
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.mast, .sigil, #stage')) about(false); }, true);
+  canvas.addEventListener('wheel', () => about(false), { passive: true });
+  // Speed: a slider that can only rest on the listed speeds. 1x is real time.
+  const slider = h('input', { type: 'range', id: 'saga-speed', min: 0, max: SPEEDS.length - 1, step: 1, ariaLabel: 'Speed of time' }); slider.setAttribute('list', 'saga-speeds');
   slider.oninput = () => ctx.setRate(SPEEDS[+slider.value]);
   const stops = h('datalist', { id: 'saga-speeds' }, ...SPEEDS.map((_, i) => h('option', { value: i })));
   const ticks = h('div', { className: 'ticks', ariaHidden: 'true' }, ...SPEEDS.map((r) => { const b = h('button', { type: 'button', textContent: r, tabIndex: -1 }); b.onclick = () => ctx.setRate(r); return b; }));
   const rateText = h('output', { className: 'rate' });
-  const speeds = h('div', { className: 'speed' }, h('div', { className: 'speed-row' }, pause, h('div', { className: 'slide' }, slider, stops, ticks)), rateText);
+  const speeds = h('div', { className: 'speed' }, h('div', { className: 'slide' }, slider, stops, ticks), rateText);
   // Letting time pass: the world runs ahead as fast as the machine can go, to the moment asked for.
   const skipBtn = (label, hours, title) => { const b = h('button', { type: 'button', textContent: label, title }); b.onclick = () => ctx.pass(typeof hours === 'function' ? hours() : hours); return b; };
   const toDawn = () => { const c = sim().sun(); return ((c.up - c.h + 24) % 24) || 24; };
@@ -42,18 +83,61 @@ export function createPanel(ctx) {
   const skipBar = h('b', {}), skipText = h('span', {});
   const skipping = h('div', { className: 'skipping', hidden: true }, skipText, h('div', { className: 'meter' }, skipBar), skipStop);
   const skips = h('div', { className: 'skip' }, h('span', { textContent: 'Let time pass' }), skipBtn('1 h', 1, 'One hour'), skipBtn('To dawn', toDawn, 'Until the sun next comes up'), skipBtn('1 day', 24, 'A day and a night'), skipBtn('1 week', 168, 'Seven days'), skipBtn('Season', 24 * 365 / 4, 'A quarter of a year'), skipBtn('Year', 24 * 365, 'A whole year. This takes a while.'));
-  const tabs = h('div', { className: 'tabs', role: 'tablist' }, ...[['chronicle', 'Chronicle'], ['people', 'People'], ['legends', 'Legends'], ['history', 'History'], ['powers', 'Powers']].map(([k, label]) => { const b = h('button', { type: 'button', textContent: label, role: 'tab' }); b.dataset.tab = k; b.onclick = () => show(k); return b; }));
-  const body = h('div', { className: 'body' });
-  el.append(h('section', { className: 'top' }, h('div', { className: 'when' }, clock, h('div', {}, date, sky), pop), speeds, skips, skipping), tabs, body);
+  const top = h('section', { className: 'top' }, h('div', { className: 'when' }, sigil, clock, pause, rateBtn), h('p', { className: 'facts' }, date, sky, sunTimes, pop), skipping, h('div', { className: 'time' }, speeds, skips));
+  // Tabs. On a phone, the tab that is already open shuts the sheet.
+  const tabs = h('div', { className: 'tabs', role: 'tablist' }, ...TABS.map(([k, label]) => { const b = h('button', { type: 'button', role: 'tab' }, ico(k), h('span', { textContent: label })); b.dataset.tab = k; b.onclick = () => (phone.matches && ui.sheet && ui.tab === k ? setSheet(0) : show(k)); return b; }));
+  // The sheet: a handle to drag it by, the name of what it holds, and the thing itself.
+  const sheetName = h('strong', {}), shut = h('button', { type: 'button', className: 'shut', title: 'Close' }, ico('close')); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => setSheet(0);
+  const grip = h('div', { className: 'grip' }, h('i', {}), sheetName, shut), body = h('div', { className: 'body', role: 'tabpanel' }), sheet = h('div', { className: 'sheet' }, grip, body);
+  const dock = h('div', { className: 'dock' }, tabs, sheet);
+  el.append(top, dock);
+  function setSheet(n) { ui.sheet = n; update(true); ctx.layout(); }
+  let drag = null;
+  grip.addEventListener('pointerdown', (e) => { if (e.target.closest('.shut') || !phone.matches) return; drag = { y: e.clientY, h: sheet.getBoundingClientRect().height, moved: false }; grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener('pointermove', (e) => { if (!drag) return; const dy = e.clientY - drag.y; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) { el.classList.add('dragging'); sheet.style.height = `${Math.max(36, drag.h - dy)}px`; } });
+  // Let go: a tap on the handle makes the sheet taller or shorter; a drag leaves it at the nearest of shut, half and full.
+  const drop = () => { if (!drag) return; const d = drag, at = sheet.getBoundingClientRect().height; drag = null; el.classList.remove('dragging'); sheet.style.height = ''; setSheet(!d.moved ? (ui.sheet === 2 ? 1 : 2) : at < innerHeight * 0.2 ? 0 : at < innerHeight * 0.6 ? 1 : 2); };
+  grip.addEventListener('pointerup', drop); grip.addEventListener('pointercancel', drop);
+  // The sheet has moved by the time the browser sends the click that follows a touch: without this it would land on whatever came up under the finger.
+  grip.addEventListener('touchend', (e) => { if (e.cancelable && !e.target.closest('.shut')) e.preventDefault(); }, { passive: false });
+
+  // The part of the window that nothing of ours covers, in page pixels. The picture is centred in it, and what floats over
+  // the picture (tools, map, the line of status) keeps clear of the rest. A piece of furniture that only fills a corner (the
+  // clock of a phone on its side) takes nothing away: the picture runs under and round it. But `under` says how far down such
+  // pieces reach, for what must not be hidden behind them: the title page and the big map.
+  let cover = '';
+  function free() {
+    let x0 = 0, y0 = 0, x1 = innerWidth, y1 = innerHeight;
+    const boxes = [el, top, dock].map((e) => e.getBoundingClientRect()).filter((r) => r.width >= 1 && r.height >= 1), corners = [];
+    // a board down one side: most of the window's height, but not most of its width
+    const rest = boxes.filter((r) => { if (r.height < innerHeight * 0.6 || r.width >= innerWidth * 0.9) return true; if (r.left + r.right > innerWidth) x1 = Math.min(x1, r.left); else x0 = Math.max(x0, r.right); return false; });
+    // a band along the top or the bottom: it reaches across (nearly) all the width the boards leave
+    for (const r of rest) { if (r.left <= x0 + 1 && r.right >= x0 + (x1 - x0) * 0.9) { if (r.top + r.bottom < innerHeight) y0 = Math.max(y0, r.bottom); else y1 = Math.min(y1, r.top); } else corners.push(r); }
+    let under = y0; for (const r of corners) if (r.top < innerHeight * 0.25 && r.right > x0 + 1 && r.left < x1 - 1) under = Math.max(under, r.bottom);
+    const key = `${Math.round(y0)} ${Math.round(innerWidth - x1)} ${Math.round(innerHeight - y1)} ${Math.round(x0)} ${Math.round(under - y0)}`;
+    if (key !== cover) { cover = key; const [t, r, b, l, c] = key.split(' '); root.style.setProperty('--cover-t', `${t}px`); root.style.setProperty('--cover-r', `${r}px`); root.style.setProperty('--cover-b', `${b}px`); root.style.setProperty('--cover-l', `${l}px`); root.style.setProperty('--corner-t', `${c}px`); }
+    return { x: x0, y: y0, w: Math.max(64, x1 - x0), h: Math.max(64, y1 - y0), under };
+  }
+  new ResizeObserver(() => { ctx.layout(); if (ui.big) showMap(true); }).observe(top); new ResizeObserver(() => ctx.layout()).observe(dock);
+
   // map and tools sit over the picture
-  const map = h('canvas', { className: 'map', width: 176, height: 176, title: 'The whole land. Click to go there.' });
-  const mk = (label, fn, title = '') => { const b = h('button', { type: 'button', textContent: label, title }); b.onclick = fn; return b; };
-  const hide = mk('Hide panel', () => { hide.textContent = document.body.classList.toggle('saga-bare') ? 'Show panel' : 'Hide panel'; });
-  const full = mk('Fullscreen', () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => ctx.say('Fullscreen is not allowed here. Try F11.')); });
-  document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
-  const bigBtn = mk('Map', () => { ui.big = !ui.big; map.classList.toggle('big', ui.big); const n = ui.big ? Math.min(720, innerWidth - 40, innerHeight - 120) : 176; map.width = map.height = n; drawMap(); }, 'Show the whole land');
-  canvas.parentElement.append(map, h('div', { className: 'tools' }, mk('−', () => ctx.zoomBy(-1), 'Zoom out'), mk('+', () => ctx.zoomBy(1), 'Zoom in'), bigBtn, hide, full));
-  map.addEventListener('click', (e) => { const r = map.getBoundingClientRect(), N = S().N; focusOn((e.clientX - r.left) / r.width * N, (e.clientY - r.top) / r.height * N); });
+  const map = h('canvas', { className: 'map', width: 176, height: 176, title: 'The whole land. Pick a place to go there.' });
+  const tool = (name, label, fn) => { const b = h('button', { type: 'button', title: label }, ICON[name] ? ico(name) : name); b.setAttribute('aria-label', label); b.onclick = fn; return b; };
+  const hide = h('button', { type: 'button', className: 'hide', textContent: 'Hide panel' }); hide.onclick = () => setSheet(ui.sheet ? 0 : 1);
+  const full = tool('full', 'Fullscreen', () => { (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen())?.catch?.(() => ctx.say('Fullscreen is not allowed here.')); });
+  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; full.title = on ? 'Leave fullscreen' : 'Fullscreen'; full.setAttribute('aria-label', full.title); full.setAttribute('aria-pressed', String(on)); });
+  const bigBtn = h('button', { type: 'button', textContent: 'Map', title: 'Show the whole land' }); bigBtn.onclick = () => showMap(!ui.big);
+  // A power has been picked and waits for a place: this takes it back. (On a keyboard, Esc does too.)
+  const cancel = h('button', { type: 'button', className: 'cancel', hidden: true }); cancel.onclick = () => setTool(null);
+  function showMap(big) {
+    ui.big = big; map.classList.toggle('big', big); bigBtn.setAttribute('aria-pressed', String(big));
+    const f = free(), room = f.y + f.h - f.under, n = big ? Math.max(120, Math.floor(Math.min(720, f.w - 24, room - 24) / 2) * 2) : 176; if (map.width !== n) map.width = map.height = n;
+    map.style.left = big ? `${Math.round(f.x + (f.w - n) / 2) - 2}px` : ''; map.style.top = big ? `${Math.round(f.under + (room - n) / 2) - 2}px` : ''; if (big) map.style.bottom = 'auto'; else map.style.bottom = '';
+    drawMap();
+  }
+  canvas.parentElement.append(map, h('div', { className: 'tools' }, cancel, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), bigBtn, hide, ...(document.fullscreenEnabled ? [full] : [])));
+  map.addEventListener('click', (e) => { const r = map.getBoundingClientRect(), N = S().N; focusOn((e.clientX - r.left - map.clientLeft) / map.clientWidth * N, (e.clientY - r.top - map.clientTop) / map.clientHeight * N); if (phone.matches) showMap(false); });
+  addEventListener('resize', () => { if (ui.big) showMap(true); });
 
   // --- map --------------------------------------------------------------------------
   let base = null, baseAt = -1;
@@ -76,18 +160,23 @@ export function createPanel(ctx) {
     for (const a of st.animals) if (a.type === 'wolf') { c.fillStyle = '#e5484d'; c.fillRect(a.x * k - 1, a.z * k - 1, 2, 2); }
     const at = [0, 0, -1];
     for (const p of st.people) { if (p.age < WALKS) continue; const v = vOf(p.village); sim().pos(p, at); c.fillStyle = p.id === state.sel ? '#fff' : VCOL[v ? v.color : 0]; c.fillRect(at[0] * k - 1, at[1] * k - 1, p.id === state.sel ? 3 : 2, p.id === state.sel ? 3 : 2); }
-    c.font = `${ui.big ? 12 : 9}px ui-monospace,Menlo,Consolas,monospace`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(8,10,14,.85)';
-    const label = (text, x, z, color) => { c.strokeText(text, x * k, z * k); c.fillStyle = color; c.fillText(text, x * k, z * k); };
-    if (ui.big) for (const pl of st.places) label(pl.name, pl.x, pl.z - 1, '#c8d0d4');
-    for (const v of st.villages) if (v.pop > 0 || ui.big) label(v.pop > 0 ? v.name : `${v.name} (abandoned)`, v.x, v.z - 3, v.pop > 0 ? '#ffd9a0' : '#8a8f96');
-    const f = window.saga.stage.focus; c.strokeStyle = '#fff'; c.lineWidth = 1; c.strokeRect((f.x + N / 2) * k - 9 * k, (f.z + N / 2) * k - 7 * k, 18 * k, 14 * k);
+    // what the picture is showing just now: as much of the land as lies in the part of the window the panel leaves free
+    const stg = window.saga.stage, f = stg.focus, fr = free(), per = stg.texel * stg.width / (parseFloat(canvas.style.width) || 1), vw = fr.w * per, vd = fr.h * per / stg.back.y;
+    const fx = Math.round((f.x + N / 2 - vw / 2) * k), fz = Math.round((f.z + N / 2 - vd / 2) * k), fw = Math.max(5, Math.round(vw * k)), fh = Math.max(5, Math.round(vd * k));
+    c.fillStyle = '#17110c'; c.fillRect(fx - 1, fz - 1, fw + 2, 3); c.fillRect(fx - 1, fz + fh - 2, fw + 2, 3); c.fillRect(fx - 1, fz - 1, 3, fh + 2); c.fillRect(fx + fw - 2, fz - 1, 3, fh + 2);
+    c.fillStyle = '#fff3d6'; c.fillRect(fx, fz, fw, 1); c.fillRect(fx, fz + fh - 1, fw, 1); c.fillRect(fx, fz, 1, fh); c.fillRect(fx + fw - 1, fz, 1, fh);
+    // names in the page's own lettering, on whole pixels, with a one-pixel dark edge so they read over any ground
+    c.font = FONT; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    const label = (text, x, z, color) => { const w = Math.round(c.measureText(text).width), x0 = Math.max(2, Math.min(map.width - w - 2, Math.round(x * k - w / 2))), y0 = Math.max(12, Math.round(z * k)); c.fillStyle = '#17110c'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) c.fillText(text, x0 + dx, y0 + dy); c.fillStyle = color; c.fillText(text, x0, y0); };
+    if (ui.big) for (const pl of st.places) label(pl.name, pl.x, pl.z - 1, '#d9ccb0');
+    for (const v of st.villages) if (v.pop > 0 || ui.big) label(v.pop > 0 ? v.name : `${v.name} (abandoned)`, v.x, v.z - 3, v.pop > 0 ? '#ffd27a' : '#a8977c');
   }
 
   // --- tabs -----------------------------------------------------------------------
   function eventLi(e, depth = 0, cls = '') { const v = vOf(e.v); return `<li class="ev w${Math.min(5, e.w)} ${cls}" data-e="${e.id}" style="--d:${depth}"><time>${when(e.t)}</time>${v ? `<i style="background:${VCOL[v.color]}"></i>` : ''}<span>${linkNames(e)}</span>${e.because.length && !depth ? '<b class="why">why?</b>' : ''}</li>`; }
   function chronicle() {
     const st = S(), min = ui.major ? 3 : 2, list = []; for (let i = st.events.length - 1; i >= 0 && list.length < 70; i--) if (st.events[i].w >= min || st.events[i].id === ui.open) list.push(st.events[i]);
-    let out = `<div class="row"><label class="check"><input type="checkbox" data-act="major" ${ui.major ? 'checked' : ''}>Only the great events</label><span class="hint">Click an event to see why it happened.</span></div><ol class="chron">`;
+    let out = `<div class="row"><label class="check"><input type="checkbox" data-act="major" ${ui.major ? 'checked' : ''}>Only the great events</label><span class="hint">Pick an event to see why it happened.</span></div><ol class="chron">`;
     for (const e of list) { out += eventLi(e, 0, e.id === ui.open ? 'open' : ''); if (e.id === ui.open) { const chain = sim().why(e.id).slice(1); out += chain.length ? chain.map(([c, d]) => eventLi(c, d, 'cause')).join('') : '<li class="ev cause" style="--d:1"><span>No cause on record: it simply happened.</span></li>'; } }
     return out + '</ol>';
   }
@@ -128,12 +217,12 @@ export function createPanel(ctx) {
   }
   function people() {
     const st = S(), sel = state.sel && sim().person(state.sel);
-    if (sel) return `<div class="row"><button data-act="back">← Everyone</button><label class="check"><input type="checkbox" data-act="follow" ${state.follow ? 'checked' : ''}${sel.dead ? ' disabled' : ''}>Camera follows</label></div>${card(sel)}`;
+    if (sel) return `<div class="row"><button data-act="back">${icon('back', 1)} Everyone</button><label class="check"><input type="checkbox" data-act="follow" ${state.follow ? 'checked' : ''}${sel.dead ? ' disabled' : ''}>Camera follows</label></div>${card(sel)}`;
     let out = '';
     for (const v of st.villages) {
       if (!v.pop) continue; const folk = st.people.filter((p) => p.village === v.id), fams = {}; for (const p of folk) (fams[p.family] || (fams[p.family] = [])).push(p);
       out += `<h3><i class="dot" style="background:${VCOL[v.color]}"></i><button class="link" data-v="${v.id}">${esc(v.name)}</button> · ${v.pop}</h3>`;
-      for (const f of Object.keys(fams).sort((a, b) => fams[b].length - fams[a].length || (a < b ? -1 : 1))) out += `<div class="fam-row"><span>${esc(f)}</span>${fams[f].sort((a, b) => b.age - a.age).map((p) => `<button data-p="${p.id}" class="${p.age < ADULT ? 'kid' : ''}${p.asleep ? ' asleep' : ''}">${esc(p.name)}${p.epithet ? ' ★' : ''}</button>`).join('')}</div>`;
+      for (const f of Object.keys(fams).sort((a, b) => fams[b].length - fams[a].length || (a < b ? -1 : 1))) out += `<div class="fam-row"><span>${esc(f)}</span>${fams[f].sort((a, b) => b.age - a.age).map((p) => `<button data-p="${p.id}" class="${p.age < ADULT ? 'kid' : ''}${p.asleep ? ' asleep' : ''}">${esc(p.name)}${p.epithet ? ` ${icon('star', 1)}` : ''}</button>`).join('')}</div>`;
     }
     const dead = Object.values(st.dead).sort((a, b) => b.died - a.died).slice(0, 24);
     if (dead.length) out += `<h3>The dead and gone · ${Object.keys(st.dead).length}</h3><div class="fam-row">${dead.map((p) => `<button data-p="${p.id}" class="dead">${esc(p.name)}</button>`).join('')}</div>`;
@@ -209,19 +298,21 @@ export function createPanel(ctx) {
   }
   function history() {
     const st = S(), byYear = {}; for (const e of st.events) if (e.w >= 4) (byYear[sim().calendar(e.t).year] || (byYear[sim().calendar(e.t).year] = [])).push(e);
-    let out = `<canvas class="graph" width="340" height="90"></canvas><p class="hint">People alive, by village.</p>`;
-    for (const v of st.villages) { const head = sim().person(v.head); out += `<div class="ver"><span><i class="dot" style="background:${VCOL[v.color]}"></i><button class="link" data-v="${v.id}">${esc(v.name)}</button> · ${v.pop ? v.pop + ' souls' : 'abandoned'} · founded ${when(v.founded)}</span><p>${v.pop && head ? `Looks to ${pLink(head.id)}. ` : ''}${v.pop ? `Food for ${sim().foodDays(v).toFixed(0)} days. ${Object.entries(v.has).filter((x) => x[1] > 0 && x[0] !== 'hearth').map(([k, n]) => (n > 1 ? `${n} ${k}s` : k)).join(', ')}.` : ''}</p>${v.pop ? `<p class="stock">${Object.entries(v.stock).filter((x) => x[1] >= 1).map(([k, n]) => `${k} ${Math.floor(n)}`).join(' · ')}</p><details><summary>Why everything stands where it does</summary>${st.buildings.filter((b) => b.v === v.id && b.owner).map((b) => { const o = sim().person(b.owner), n = BUILD[b.kind].steps.length; return `<p><button class="link" data-go="${b.x + b.w / 2},${b.z + b.d / 2}">${esc(cap(NAME[b.kind] || b.kind))}</button>${b.prog < 1 ? ` (step ${b.step + 1} of ${n})` : ''}: ${o ? pLink(o.id) : 'someone'} chose the spot${b.why ? `, ${esc(b.why)}` : ''}.</p>`; }).join('')}</details>` : ''}${st.villages.filter((u) => u.id !== v.id && u.pop && v.pop).map((u) => { const r = v.rel[u.id] ?? 0; return `<small>${esc(u.name)}: ${r > 0.4 ? 'close friends' : r > 0.1 ? 'on good terms' : r > -0.2 ? 'wary' : r > -0.5 ? 'bitter' : 'feuding'}</small>`; }).join('')}</div>`; }
+    let out = `<canvas class="graph" width="170" height="45"></canvas><p class="hint">People alive, by village. The pale line is everyone.</p>`;
+    for (const v of st.villages) { const head = sim().person(v.head); out += `<div class="ver"><span><i class="dot" style="background:${VCOL[v.color]}"></i><button class="link" data-v="${v.id}">${esc(v.name)}</button> · ${v.pop ? v.pop + ' souls' : 'abandoned'} · founded ${when(v.founded)}</span><p>${v.pop && head ? `Looks to ${pLink(head.id)}. ` : ''}${v.pop ? `Food for ${sim().foodDays(v).toFixed(0)} days. ${Object.entries(v.has).filter((x) => x[1] > 0 && x[0] !== 'hearth').map(([k, n]) => (n > 1 ? `${n} ${k}s` : k)).join(', ').replace(/^(?=.)/, 'Built: ').replace(/.$/, '$&.')}` : ''}</p>${v.pop ? `<p class="stock">${Object.entries(v.stock).filter((x) => x[1] >= 1).map(([k, n]) => `${k} ${Math.floor(n)}`).join(' · ')}</p><details><summary>Why everything stands where it does</summary>${st.buildings.filter((b) => b.v === v.id && b.owner).map((b) => { const o = sim().person(b.owner), n = BUILD[b.kind].steps.length; return `<p><button class="link" data-go="${b.x + b.w / 2},${b.z + b.d / 2}">${esc(cap(NAME[b.kind] || b.kind))}</button>${b.prog < 1 ? ` (step ${b.step + 1} of ${n})` : ''}: ${o ? pLink(o.id) : 'someone'} chose the spot${b.why ? `, ${esc(b.why)}` : ''}.</p>`; }).join('')}</details>` : ''}${st.villages.filter((u) => u.id !== v.id && u.pop && v.pop).map((u) => { const r = v.rel[u.id] ?? 0; return `<small>${esc(u.name)}: ${r > 0.4 ? 'close friends' : r > 0.1 ? 'on good terms' : r > -0.2 ? 'wary' : r > -0.5 ? 'bitter' : 'feuding'}</small>`; }).join('')}</div>`; }
     out += '<h3>The years</h3>'; for (const y of Object.keys(byYear).sort((a, b) => b - a)) out += `<h4>Year ${y}</h4><ol class="chron">${byYear[y].map((e) => eventLi(e)).join('')}</ol>`;
     return out;
   }
   function drawGraph() {
-    const g = body.querySelector('.graph'); if (!g) return; const c = g.getContext('2d'), hist = S().hist, n = hist.length; c.clearRect(0, 0, g.width, g.height); if (n < 2) return;
-    const max = Math.max(10, ...hist.map((r) => r[1])), vs = S().villages; c.lineWidth = 1.5;
-    const line = (get, color) => { c.strokeStyle = color; c.beginPath(); hist.forEach((r, i) => { const x = i / (n - 1) * g.width, y = g.height - 2 - (get(r) || 0) / max * (g.height - 6); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); };
-    vs.forEach((v, i) => line((r) => r[2 + i], VCOL[v.color])); line((r) => r[1], '#d5dde0');
+    const g = body.querySelector('.graph'); if (!g) return; const W = Math.max(60, Math.floor(g.clientWidth / 2)), H = 45; if (g.width !== W || g.height !== H) { g.width = W; g.height = H; }
+    const c = g.getContext('2d'), vs = S().villages, hist = S().hist.length ? S().hist : [[0, S().people.length, ...vs.map((v) => v.pop)]], n = hist.length; c.clearRect(0, 0, W, H);
+    const max = Math.max(10, ...hist.map((r) => r[1])), yOf = (v) => H - 2 - Math.round((v || 0) / max * (H - 5));
+    // a line as a run of dots: one column at a time, filling the step between one reading and the next
+    const line = (get, color) => { c.fillStyle = color; let was = null; for (let x = 0; x < W; x++) { const y = yOf(get(hist[Math.round(x / (W - 1) * (n - 1))])); if (was == null) was = y; c.fillRect(x, Math.min(y, was), 1, Math.abs(y - was) + 1); was = y; } };
+    vs.forEach((v, i) => line((r) => r[2 + i], VCOL[v.color])); line((r) => r[1], '#efe3c8');
   }
   function powers() {
-    const st = S(), v = ui.vision; let out = '<p class="hint">You are not their ruler. You are weather. Pick a power, then click on the land. Watch what they decide it meant.</p><div class="tools-grid">';
+    const st = S(), v = ui.vision; let out = '<p class="hint">You are not their ruler. You are weather. Pick a power, then a place on the land. Watch what they decide it meant.</p><div class="tools-grid">';
     for (const [k, label, tip] of TOOLS) out += `<button data-tool="${k}" aria-pressed="${state.tool === k}" title="${tip}">${label}</button>`;
     out += `</div>${ui.note ? `<p class="note">${esc(ui.note)}</p>` : ''}<h3>The loom</h3><p class="hint">Run a copy of the world ahead in secret. Nothing here is chance: unless you interfere, this is exactly what will happen.</p><div class="row">${v?.running ? `<button disabled>Weaving… ${Math.round(v.progress * 100)}%</button>` : [['day', 'A day'], ['week', 'A week'], ['season', 'A season'], ['year', 'A year']].map(([k, label]) => `<button data-act="foresee" data-span="${k}">${label} ahead</button>`).join('')}</div>`;
     if (v && !v.running) {
@@ -253,23 +344,28 @@ export function createPanel(ctx) {
   }
 
   // --- wiring -----------------------------------------------------------------------
-  function show(tab) { ui.tab = tab; update(true); }
+  function show(tab) { if (tab !== ui.tab) ui.fresh = true; ui.tab = tab; if (!ui.sheet) { ui.sheet = 1; update(true); ctx.layout(); } else update(true); }
   function update(force = false) {
     const st = S(), cal = sim().calendar(), secs = Math.floor(st.ms / 1000) % 86400, two = (n) => String(n).padStart(2, '0'), c = sim().sun();
-    clock.textContent = `${two(Math.floor(secs / 3600))}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}`; date.textContent = `Year ${cal.year} · ${SEASONS[cal.season]} ${cal.dos}`;
-    sky.textContent = ` · ${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.weather.kind]}, ${Math.round(st.weather.temp)}°${st.weather.dry >= 5 ? ' · drought' : ''} · sun ${hhmm(c.up)} to ${hhmm(c.down)}`; pop.textContent = `${st.people.length} alive`;
+    const now = `${two(Math.floor(secs / 3600))}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}`; cells.forEach((cell, i) => { if (cell.textContent !== now[i]) cell.textContent = now[i]; }); clock.dateTime = now;
+    const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+    set(date, `Year ${cal.year} · ${SEASONS[cal.season]} ${cal.dos}`); set(sky, `${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.weather.kind]}, ${Math.round(st.weather.temp)}°${st.weather.dry >= 5 ? ', drought' : ''}`);
+    set(sunTimes, `sun ${hhmm(c.up)} to ${hhmm(c.down)}`); set(pop, `${st.people.length} alive`);
     const rate = state.rate, shown = rate || state.was || 1, at = SPEEDS.indexOf(shown);
     if (document.activeElement !== slider || +slider.value !== at) slider.value = String(at < 0 ? 0 : at);
-    pause.textContent = rate ? 'Pause' : 'Play'; pause.setAttribute('aria-pressed', String(!rate));
+    if (pause.dataset.shows !== (rate ? 'pause' : 'play')) { pause.dataset.shows = rate ? 'pause' : 'play'; pause.replaceChildren(ico(rate ? 'pause' : 'play')); pause.title = rate ? 'Pause (space)' : 'Play (space)'; pause.setAttribute('aria-label', rate ? 'Pause' : 'Play'); pause.setAttribute('aria-pressed', String(!rate)); }
+    set(rateBtn, rate ? `${rate}×` : 'paused');
     [...ticks.children].forEach((b, i) => b.classList.toggle('on', i === at));
     rateText.textContent = !rate ? `Paused (was ${shown}×)` : rate === 1 ? '1× · real time: a day takes a day' : `${rate}× · a day takes ${span(86400 / rate)}, a year ${span(86400 * 365 / rate)}`;
     const k = state.skip; skipping.hidden = !k; skips.hidden = !!k;
     if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))); skipBar.style.width = `${(f * 100).toFixed(1)}%`; skipText.textContent = `Letting ${span((k.until - k.from) / 1000)} pass… ${Math.round(f * 100)}%`; }
-    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab));
+    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab && (ui.sheet > 0 || !phone.matches)));
+    if (el.dataset.sheet !== String(ui.sheet)) { el.dataset.sheet = ui.sheet; hide.textContent = ui.sheet ? 'Hide panel' : 'Show panel'; }
+    set(sheetName, TABS.find((t) => t[0] === ui.tab)[1]); cancel.hidden = !state.tool; if (state.tool) set(cancel, `Cancel ${(TOOLS.find((t) => t[0] === state.tool) || [0, 'power'])[1].toLowerCase()}`);
     const sel = state.sel && sim().person(state.sel), key = [ui.tab, st.events.length, st.loreRev, state.sel, ui.open, ui.tale, ui.major, state.tool, ui.vision?.running ? ui.vision.progress : ui.vision?.from, state.snaps.length, ui.note, ui.tab === 'people' ? Math.floor(performance.now() / (sel ? 500 : 3000)) : ui.tab === 'history' ? Math.floor(st.t / 6) : 0, state.follow].join('|');
     // Redraw only when what would be shown has changed, and never under a finger that is half way through a tap.
-    if ((force || key !== ui.key) && !ui.held) { ui.key = key; const html = RENDER[ui.tab](); if (html !== ui.html) { ui.html = html; const top = el.scrollTop, open = [...body.querySelectorAll('details')].map((d) => d.open); body.innerHTML = html; body.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; }); if (ui.tab === 'history') drawGraph(); el.scrollTop = top; if (ui.jump) body.querySelector('.tale.open')?.scrollIntoView({ block: 'nearest' }); } ui.jump = false; }
-    if (force || (window.saga.frames = (window.saga.frames || 0) + 1) % 4 === 0) drawMap();
+    if (ui.sheet && (force || key !== ui.key) && !ui.held) { ui.key = key; const html = RENDER[ui.tab](); if (html !== ui.html) { ui.html = html; const scrolled = body.scrollTop, open = [...body.querySelectorAll('details')].map((d) => d.open); body.innerHTML = html; body.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; }); if (ui.tab === 'history') drawGraph(); body.scrollTop = ui.fresh ? 0 : scrolled; ui.fresh = false; if (ui.jump) body.querySelector('.tale.open')?.scrollIntoView({ block: 'nearest' }); } ui.jump = false; }
+    if ((ui.big || !phone.matches) && (force || (window.saga.frames = (window.saga.frames || 0) + 1) % 4 === 0)) drawMap();
   }
   body.addEventListener('pointerdown', () => { ui.held = true; }); addEventListener('pointerup', () => { ui.held = false; }); addEventListener('pointercancel', () => { ui.held = false; });
   body.addEventListener('click', (e) => {
@@ -278,7 +374,7 @@ export function createPanel(ctx) {
     if (d.tale) { const there = ui.tab === 'legends'; ui.tale = there && ui.tale === +d.tale ? 0 : +d.tale; ui.tab = 'legends'; ui.jump = !there; return update(true); }
     if (d.v) { const v = vOf(+d.v); if (v) focusOn(v.x, v.z); return; }
     if (d.go) { const [x, z] = d.go.split(',').map(Number); return focusOn(x, z); }
-    if (d.tool) return setTool(state.tool === d.tool ? null : d.tool);
+    if (d.tool) { const on = state.tool === d.tool ? null : d.tool; if (on && phone.matches) setSheet(0); return setTool(on); }
     if (d.snap) { const s = state.snaps[+d.snap]; state.snaps.length = +d.snap + 1; ctx.bind(ctx.createSim({ state: s.data })); ui.vision = ui.lastVision = null; ui.note = `Returned to ${s.label}.`; return update(true); }
     if (d.e) { const ev = S().events.find((x) => x.id === +d.e); if (ui.tab !== 'chronicle') { ui.tab = 'chronicle'; ui.open = +d.e; } else ui.open = ui.open === +d.e ? 0 : +d.e; if (ev && ev.x != null) focusOn(ev.x, ev.z); return update(true); }
     if (d.act === 'major') ui.major = t.checked; else if (d.act === 'back') { state.sel = 0; state.follow = false; } else if (d.act === 'follow') state.follow = t.checked;
@@ -290,7 +386,7 @@ export function createPanel(ctx) {
     update(true);
   });
   // A power was used: note it, and remember that any earlier vision is now out of date.
-  function acted(tool, ev) { const e = S().events.find((x) => x.id === ev); ui.note = e ? e.text : 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; update(true); }
+  function acted(tool, ev) { const e = S().events.find((x) => x.id === ev); ui.note = e ? e.text : 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; if (!ui.sheet) ctx.say(ui.note); update(true); }
   update(true);
-  return { update, show, acted, ui, foresee };
+  return { update, show, acted, ui, foresee, free, setSheet, showMap, fold };
 }

@@ -13,7 +13,9 @@ Serve this folder with any static server and open `index.html`:
     python3 -m http.server 8000
 
 Keys `1` `2` `3` switch day, dusk and night. Three.js is vendored in
-`vendor/`, so there is nothing to install.
+`vendor/`, and so are the two typefaces the Saga page is set in
+(`vendor/fonts/`, each with its licence), so there is nothing to install
+and nothing is fetched from anywhere else.
 
 ## How the look is made
 
@@ -86,6 +88,7 @@ stage.render(performance.now() / 1000);
 - `bakeSprite` takes `anchor`, how far up the cell the model's origin sits (an eighth by default). A wide thing on the ground reaches well below its own middle on the screen, so give it a higher anchor instead of a bigger cell.
 - A sheet costs two textures and nothing else: 8 bytes a pixel, so a 64-pixel character in 8 directions and 14 frames is about 3.7 MB. It is drawn in a shared scratch target that has the depth buffer, then copied out. Call `sheet.dispose()` when the last sprite using it is gone.
 - `sprite.fade(amount)` lets what is behind show through (0 solid, 1 gone) as a dither fixed to the world's pixel grid, so two faded things in a row share their holes. `sprite.roll(angle)` tips the card over about its foot: a tree coming down. The shadow follows neither.
+- `stage.resize(width, height)` gives the picture a new size in texels without touching the world, its lights or its sheets; `stage.width` and `stage.height` say what it is now. It returns true if anything changed. A canvas that changes size is wiped, so `render()` again before the page is next shown. `demo/saga.js` uses it to keep a picture that fills the window at whatever zoom.
 - `demo/main.js` is the full worked example.
 
 ## Characters
@@ -194,6 +197,12 @@ Three things that are rare in games of this kind:
 1. **True foresight.** The world is fully deterministic and can be copied, so "A day ahead" (or a week, a season, a year) runs a secret copy forward and shows what *will* happen. Act, foresee again, and it lists which future events you created and which you erased.
 2. **Truth versus telling.** The Legends tab shows what happened next to every way it is now told, who first told it that way, when and why, who stood up and said it was not so, and who alive still saw it. Each person's card lists the tales in their head and who they had them from.
 3. **Why, all the way down.** Click any chronicle entry for its chain of causes; click any person for the options they weighed.
+
+**The page** (`saga.html`, `demo/saga.css`, `demo/saga/panel.js`). The picture fills the window and the furniture lies on it, made of what the valley is made of: dark timber, firelight, straw and bone, in whole pixels. The lettering is Jersey 10 at the one size where each dot of it is one pixel, with Jacquard 12, a pixel blackletter, for titles (both from the Soft Type Project, under the SIL Open Font License; the files and their licences are in `vendor/fonts/`). Icons are 9 by 9 bitmaps, what somebody is thinking stands in the same speech bubble that floats over their head, and every bar is cut into pips.
+
+- **On a wide screen** one board stands down the right-hand side; Hide panel gives the picture the whole window.
+- **On a phone** the picture is the screen. The clock and a pause button lie along the top, with the speeds folded behind the button that shows the speed; five tabs lie along the bottom, and what a tab holds comes up as a sheet that can be dragged half way, all the way, or shut. Tap somebody and their card comes up while they stay in view above it. On its side, the sheet stands down the right instead.
+- **Zoom** with two fingers, a trackpad pinch, the wheel, the + and - keys or the buttons. One texel of the world is always drawn on a whole number of screen pixels when at rest, so every texel is the same size: a pinch passes through the sizes in between and settles on the nearest whole one when the fingers lift. The buffer holds only what shows, so coming nearer costs less to draw, not more.
 
 What is not one to one: a tile of field feeds more people than a square metre of wheat would, the valley is 120 metres across, and buildings are drawn smaller than the people who live in them (who stoop at the door).
 

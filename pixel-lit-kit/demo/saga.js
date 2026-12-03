@@ -2,46 +2,58 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=13';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=13';
-import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=13';
-import { BUILD, needBy } from './saga/build.js?b=13';
-import { PILE, pileAt } from './saga/work.js?b=13';
-import { NAME } from './saga/town.js?b=13';
-import { ACTS, equip } from './saga/acts.js?b=13';
-import * as P from './saga/props.js?b=13';
-import * as G from './saga/stages.js?b=13';
-import { createPanel } from './saga/panel.js?b=13';
+import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=14';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=14';
+import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=14';
+import { BUILD, needBy } from './saga/build.js?b=14';
+import { PILE, pileAt } from './saga/work.js?b=14';
+import { NAME } from './saga/town.js?b=14';
+import { ACTS, equip } from './saga/acts.js?b=14';
+import * as P from './saga/props.js?b=14';
+import * as G from './saga/stages.js?b=14';
+import { createPanel } from './saga/panel.js?b=14';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
 window.kitBusy = true;
-const TAU = Math.PI * 2, say = (t) => { if (status) status.textContent = t; };
+const TAU = Math.PI * 2, say = (t) => { if (!status) return; status.textContent = t; status.classList.remove('said'); void status.offsetWidth; status.classList.add('said'); };
 
-// --- stage sizing: whole window on a desktop, above the panel on a phone -------------
-const dpr = devicePixelRatio || 1, desktop = matchMedia('(min-width:900px)'), wide = desktop.matches;
-desktop.addEventListener('change', () => location.reload());
-const column = () => canvas.parentElement.clientWidth || 360, tall = () => Math.max(160, innerHeight * 0.55);
-const spanW = wide ? Math.max(innerWidth, screen.width || 0) : column(), spanH = Math.max(innerHeight, screen.height || 0);
-const k0 = Math.max(1, Math.round(spanW * dpr / (wide ? 520 : 270))), kMin = wide ? Math.max(1, Math.min(k0 - 1, Math.ceil(k0 / 2))) : k0, kMax = k0 + 5;
-let zoom = wide ? Math.max(kMin, k0 - 1) : k0, css = zoom / dpr;
-const width = wide ? Math.ceil(spanW * dpr / kMin / 2) * 2 : Math.floor(spanW * dpr / k0 / 2) * 2;
-const height = wide ? Math.ceil(spanH * dpr / kMin / 2) * 2 : Math.max(120, Math.floor(Math.min(width * 0.92, tall() * dpr / k0) / 2) * 2);
-const size = () => {
-  const ratio = devicePixelRatio || 1, snap = (v) => Math.round(v * ratio) / ratio;
-  if (wide) { zoom = Math.max(zoom, Math.ceil(Math.max(innerWidth / width, innerHeight / height) * ratio - 0.02), 1); css = zoom / ratio; canvas.style.left = `${snap((innerWidth - width * css) / 2)}px`; canvas.style.top = `${snap((innerHeight - height * css) / 2)}px`; }
-  else { const r = column(); css = Math.min(Math.max(1, Math.floor(Math.min(r / width, tall() / height) * ratio + 0.02)) / ratio, r / width); }
-  canvas.style.width = `${width * css}px`; canvas.style.height = `${height * css}px`;
-};
-size(); addEventListener('resize', size);
-const stage = createStage({ canvas, width, height, texel: 1 / 24 });
+// --- stage sizing: the picture fills the window, and the page's furniture lies on top of it ---------
+// One texel of the world is drawn on `zoom` device pixels: a whole number at rest, so that every texel comes out
+// the same size, and anything in between only while fingers are pinching. The buffer holds just the texels that
+// can be seen at that zoom in the part of the window the panel leaves free, so a closer look costs less to draw.
+const ratio = () => devicePixelRatio || 1, wide = matchMedia('(min-width:900px)').matches;
+const k0 = Math.max(1, Math.round(wide ? Math.max(innerWidth, screen.width || 0) * ratio() / 520 : Math.min(innerWidth, innerHeight) * ratio() / 290)), kMax = k0 + 5;
+const kLow = wide ? Math.max(1, Math.min(k0 - 1, Math.ceil(k0 / 2))) : Math.max(1, k0 - 2, Math.ceil(k0 / 2));
+// How far out the view may go: never so far that the picture is more texels than a small machine can shade.
+const kMin = () => { let k = kLow; while (k < k0 && innerWidth * innerHeight * ratio() ** 2 / (k * k) > 9e5) k++; return k; };
+let zoom = wide ? Math.max(kMin(), k0 - 1) : k0, css = zoom / ratio(), bufW = 0, bufH = 0, tidy = 0, stage = null, panel = null, settling = null, resync = true, wiped = false;
+const even = (v) => Math.ceil(v / 2) * 2;
+// The part of the window the panel leaves free, in CSS pixels. Whatever is being looked at sits in the middle of that.
+const freeRect = () => panel?.free() ?? { x: 0, y: 0, w: innerWidth, h: innerHeight };
+function layout(now = false) {
+  const r = ratio(), f = freeRect(), level = Math.max(1, Math.floor(zoom + 1e-3)), needW = even(f.w * r / level) + 2, needH = even(f.h * r / level) + 2;
+  // Too small: take room for the whole window at once, so that dragging the panel about does not mean a new buffer every frame.
+  if (needW > bufW || needH > bufH) { bufW = Math.max(needW, even(innerWidth * r / level) + 2); bufH = Math.max(needH, even(innerHeight * r / level) + 2); resync = true; }
+  // More than shows: once things have stopped moving, keep only what does.
+  if (bufW > needW || bufH > needH) { clearTimeout(tidy); if (now) { bufW = needW; bufH = needH; } else tidy = setTimeout(() => layout(!state.pinch && !settling), 400); }
+  // A canvas that changes size is wiped. If that happens between two frames, the picture is drawn again as soon as
+  // whatever asked for the change has finished, before the page is next shown.
+  if (stage?.resize(bufW, bufH) && !wiped) { wiped = true; queueMicrotask(() => { if (wiped && frames) frame(last); }); }
+  css = zoom / r;
+  const snap = (v) => Math.round(v * r) / r;
+  canvas.style.width = `${bufW * css}px`; canvas.style.height = `${bufH * css}px`;
+  canvas.style.left = `${snap(f.x + (f.w - bufW * css) / 2)}px`; canvas.style.top = `${snap(f.y + (f.h - bufH * css) / 2)}px`;
+}
+layout(); addEventListener('resize', () => layout());
+stage = createStage({ canvas, width: bufW, height: bufH, texel: 1 / 24 });
 const cycle = createDayCycle(stage);
 const ground2 = stage.back.clone().setY(0).normalize();
 
 // --- the world being shown ----------------------------------------------------------
 let sim, S, L, N, HALF;
 const remembered = (() => { try { return +localStorage.getItem('emberwick-rate'); } catch { return 0; } })();
-const state = { rate: query.has('rate') ? +query.get('rate') : SPEEDS.includes(remembered) ? remembered : 1, was: 1, sel: 0, follow: false, tool: null, pan: null, snaps: [], lastDay: 0, skip: null };
+const state = { rate: query.has('rate') ? +query.get('rate') : SPEEDS.includes(remembered) ? remembered : 1, was: 1, sel: 0, follow: false, tool: null, pan: null, pinch: null, snaps: [], lastDay: 0, skip: null };
 const wx = (x) => x - HALF, sx = (x) => x + HALF;
 const village = (id) => S.villages.find((u) => u.id === id);
 
@@ -312,7 +324,7 @@ const DROPS = 420, drops = new THREE.Points(new THREE.BufferGeometry().setAttrib
 drops.frustumCulled = false; drops.renderOrder = 996; stage.scene.add(drops);
 
 // --- binding a world: on start, on load, on rewind ------------------------------------
-let lastEvent = 0, flashLight = 0, resync = true;
+let lastEvent = 0, flashLight = 0;
 function bind(next) {
   for (const [, e] of statics) for (const s of e.sprites) kill(s); statics.clear(); woods = [];
   for (const f of falling) kill(f.s); falling.length = 0; hidden.clear();
@@ -344,11 +356,13 @@ function snapshot(label, yearly = false) {
 const skyHour = (c) => (c.h >= c.up && c.h <= c.down ? 6 + 12 * (c.h - c.up) / (c.down - c.up) : (18 + 12 * (c.h > c.down ? c.h - c.down : c.h + 24 - c.down) / (24 - c.down + c.up)) % 24);
 
 // --- frame --------------------------------------------------------------------------
-let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, panel = null, snapAt = 0;
+let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, snapAt = 0;
 const target = new THREE.Vector3(), tmp = new THREE.Color(), at = [0, 0, -1], doors = new Set();
 const FALL = 2.1;                                                                        // seconds a cut tree takes to come down
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt; frames++;
+  // after a pinch the zoom eases onto the nearest whole number of pixels, about the place the fingers left
+  if (settling) { const d = settling.to - zoom; zoomTo(Math.abs(d) < 0.03 ? settling.to : zoom + d * Math.min(1, dt * 16), settling.x, settling.y); if (zoom === settling.to) settling = null; }
   if (state.skip) {
     const k = state.skip, t0 = performance.now();
     while (S.ms < k.until && performance.now() - t0 < 22) sim.stepMs(Math.min(k.until - S.ms, 900000));
@@ -369,7 +383,7 @@ function frame(now) {
   const who = state.sel ? S.people.find((p) => p.id === state.sel) : null;
   if (who && state.follow && !state.pan) { sim.pos(who, at); target.set(wx(at[0]), 0.8, wx(at[1])); stage.focus.lerp(target, 1 - Math.exp(-dt * (fast ? 12 : 3))); }
   stage.focus.x = Math.max(-HALF + 6, Math.min(HALF - 6, stage.focus.x)); stage.focus.z = Math.max(-HALF + 6, Math.min(HALF - 6, stage.focus.z)); stage.focus.y = 0.8;
-  const shownW = wide ? Math.min(width, innerWidth / css) : width, shownH = wide ? Math.min(height, innerHeight / css) : height, hw = shownW * stage.texel / 2, hh = shownH * stage.texel / 2 / stage.back.y;
+  const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
   const inRect = (x, z, margin) => { const dx = x - stage.focus.x, dz = z - stage.focus.z, a = dx * stage.right.x + dz * stage.right.z, b = dx * ground2.x + dz * ground2.z; return Math.abs(a) < hw + margin && Math.abs(b) < hh + margin + 3; };
 
   // what has just happened: a word exchanged, a step of building finished, a tree cut through, lightning
@@ -475,18 +489,19 @@ function frame(now) {
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
 
   repaint();
-  stage.render(time);
+  stage.render(time); wiped = false;
   // each midnight, and each new year, leave a marker to come back to; and one where the watcher came in
   if (cal.day !== state.lastDay) {
     state.lastDay = cal.day; const yearly = cal.year !== state.lastYear; state.lastYear = cal.year;
     if (yearly || now - snapAt > 2500) { snapAt = now; snapshot(yearly ? `Year ${cal.year} begins` : cal.label, yearly); }
   } else if (!state.snaps.length) snapshot(`${cal.label}, ${hhmm(S.t % 24)}`);
   if (panel && frames % (state.skip ? 6 : 12) === 0) panel.update();
-  if (!manual) requestAnimationFrame(frame);
 }
+const loop = (now) => { frame(now); requestAnimationFrame(loop); };
 
 // --- input ---------------------------------------------------------------------------
-const HINT = 'Drag to look around, scroll to zoom. Tap a person to read their mind, a building to hear why it is there.';
+const coarse = matchMedia('(pointer: coarse)').matches;
+const HINT = `Drag to look around, ${coarse ? 'pinch' : 'scroll'} to zoom. Tap a person to read their mind, a building to hear why it is there.`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 function focusOn(x, z) { state.follow = false; stage.focus.set(wx(x), 0.8, wx(z)); }
 function select(id, follow = true) {
@@ -509,15 +524,53 @@ function describe(b) {
   if (home.length) t += ` Home to ${home.map((p) => p.name).join(', ')}.`;
   return t;
 }
-canvas.addEventListener('pointerdown', (e) => { state.pan = { x: e.clientX, y: e.clientY, fx: stage.focus.x, fz: stage.focus.z, moved: false }; canvas.setPointerCapture(e.pointerId); });
+// One finger, or the mouse, drags the land about. Two fingers pinch it nearer or further, and carry it along with them.
+const fingers = new Map(), clampK = (z) => Math.max(kMin(), Math.min(kMax, z));
+const between = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)) }; };
+const grip = () => { const m = between(); state.pinch = { d: m.d, zoom, x: m.x, y: m.y }; settling = null; };
+// Draw a texel on z device pixels, keeping whatever is under (x, y) on the page under it. With no place given, the middle of the view.
+function zoomTo(z, x, y) {
+  z = clampK(z); if (z === zoom) return;
+  const f = freeRect(), px = x ?? f.x + f.w / 2, py = y ?? f.y + f.h / 2, from = stage.groundAt(px, py); zoom = z; layout();
+  if (state.follow && state.sel) return;                                    // whoever is being followed stays in the middle
+  const to = stage.groundAt(px, py); stage.focus.x += from.x - to.x; stage.focus.z += from.z - to.z;
+}
+function zoomBy(step, x, y) { settling = null; zoomTo(Math.round(zoom) + step, x, y); }
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.isPrimary) { fingers.clear(); state.pinch = null; }                 // a first finger: whatever was thought to be down before is not
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
+  if (state.tool) { const p = stage.groundAt(e.clientX, e.clientY); aim.position.set(p.x, 0.05, p.z); aim.visible = true; }
+  const hush = panel?.fold();                                                // a touch that puts the title page away is not also a choice of somebody
+  if (fingers.size === 1) state.pan = { x: e.clientX, y: e.clientY, fx: stage.focus.x, fz: stage.focus.z, moved: false, hush, slack: e.pointerType === 'touch' ? 10 : 4 };
+  else { grip(); if (state.pan) state.pan.moved = true; }
+});
 canvas.addEventListener('pointermove', (e) => {
   if (state.tool) { const p = stage.groundAt(e.clientX, e.clientY); aim.position.set(p.x, 0.05, p.z); }
+  const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
+  const pinch = state.pinch;
+  if (pinch) {
+    const m = between();
+    if (!(state.follow && state.sel)) { const from = stage.groundAt(pinch.x, pinch.y), to = stage.groundAt(m.x, m.y); stage.focus.x += from.x - to.x; stage.focus.z += from.z - to.z; }
+    pinch.x = m.x; pinch.y = m.y; zoomTo(pinch.zoom * m.d / pinch.d, m.x, m.y);
+    return;
+  }
   const pan = state.pan; if (!pan) return;
-  if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4) { pan.moved = true; state.follow = false; canvas.style.cursor = 'grabbing'; }
+  if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > pan.slack) { pan.moved = true; state.follow = false; canvas.style.cursor = 'grabbing'; }
   if (pan.moved) { const from = stage.groundAt(pan.x, pan.y), to = stage.groundAt(e.clientX, e.clientY); stage.focus.x = pan.fx + from.x - to.x; stage.focus.z = pan.fz + from.z - to.z; }
 });
+// A finger has gone. If that ends a pinch, a finger still down goes on dragging; once none is left the zoom settles on whole pixels.
+let pinchedAt = null;
+function lift(e) {
+  fingers.delete(e.pointerId); const p = state.pinch;
+  if (p && fingers.size >= 2) { grip(); return true; }
+  if (p) { const rest = [...fingers.values()][0]; state.pinch = null; pinchedAt = { x: p.x, y: p.y }; state.pan = rest ? { x: rest.x, y: rest.y, fx: stage.focus.x, fz: stage.focus.z, moved: true, slack: 0 } : null; }
+  if (!fingers.size && zoom !== Math.round(zoom)) settling = { to: clampK(Math.round(zoom)), ...pinchedAt };
+  return !!p;
+}
 canvas.addEventListener('pointerup', (e) => {
-  const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved) return;
+  if (e.pointerType === 'touch') aim.visible = false;
+  if (lift(e)) return;
+  const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved || pan.hush) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
   if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); panel?.acted(state.tool, ev); setTool(null); return; }
   let bestP = null, bd = 1.3; for (const p of S.people) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < bd) { bd = d; bestP = p; } }
@@ -527,14 +580,23 @@ canvas.addEventListener('pointerup', (e) => {
   if (b) return say(describe(b));
   const pl = sim.placeAt(x, z, 2); say(pl ? pl.name : HINT);
 });
-canvas.addEventListener('pointercancel', () => { state.pan = null; });
-function setTool(t) { state.tool = t; aim.visible = !!t; canvas.style.cursor = t ? 'crosshair' : ''; say(t ? `Choose where the ${t === 'star' ? 'star falls' : t === 'stranger' ? 'stranger appears' : t === 'bounty' ? 'bounty lands' : t + ' strikes'}. (Esc to cancel)` : HINT); panel?.update(); }
-function zoomBy(step, x = innerWidth / 2, y = innerHeight / 2) {
-  if (!wide) return; const was = zoom, from = stage.groundAt(x, y); zoom = Math.max(kMin, Math.min(kMax, zoom + step)); size(); if (zoom === was || (state.follow && state.sel)) return;
-  const to = stage.groundAt(x, y); stage.focus.x += from.x - to.x; stage.focus.z += from.z - to.z;
-}
-let wheel = 0;
-canvas.addEventListener('wheel', (e) => { if (!wide) return; e.preventDefault(); wheel += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; while (Math.abs(wheel) >= 60) { const dir = Math.sign(wheel); wheel -= dir * 60; zoomBy(-dir, e.clientX, e.clientY); } }, { passive: false });
+canvas.addEventListener('pointercancel', (e) => { if (!lift(e)) state.pan = null; });
+// After a finger lifts, a browser sends a click to whatever is under it by then. A tap on somebody brings their card up
+// under the finger, and that click would press something on it: so a touch on the picture ends here, with no click after it.
+canvas.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+function setTool(t) { state.tool = t; aim.visible = !!t && !coarse; canvas.style.cursor = t ? 'crosshair' : ''; say(t ? `Choose where the ${t === 'star' ? 'star falls' : t === 'stranger' ? 'stranger appears' : t === 'bounty' ? 'bounty lands' : t + ' strikes'}.${coarse ? '' : ' (Esc to cancel)'}` : HINT); panel?.update(); }
+let wheel = 0, wheelRest = 0;
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  // Two fingers spreading on a trackpad arrive as a wheel with ctrl held: follow them, then settle on whole pixels.
+  if (e.ctrlKey) { const x = e.clientX, y = e.clientY; settling = null; zoomTo(zoom * Math.exp(-Math.max(-30, Math.min(30, e.deltaY)) * 0.012), x, y); clearTimeout(wheelRest); wheelRest = setTimeout(() => { settling = { to: clampK(Math.round(zoom)), x, y }; }, 160); return; }
+  wheel += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; while (Math.abs(wheel) >= 60) { const dir = Math.sign(wheel); wheel -= dir * 60; zoomBy(-dir, e.clientX, e.clientY); }
+}, { passive: false });
+// Safari on a Mac sends a trackpad pinch as gesture events of its own. (On a phone the fingers are handled above.)
+let trackpad = false, gestured = 0;
+canvas.addEventListener('gesturestart', (e) => { e.preventDefault(); trackpad = fingers.size < 2; gestured = zoom; if (trackpad) settling = null; });
+canvas.addEventListener('gesturechange', (e) => { e.preventDefault(); if (trackpad && e.scale > 0) zoomTo(gestured * e.scale, e.clientX, e.clientY); });
+canvas.addEventListener('gestureend', (e) => { e.preventDefault(); if (trackpad) settling = { to: clampK(Math.round(zoom)), x: e.clientX, y: e.clientY }; trackpad = false; });
 // Space pauses; the comma and full stop keys step down and up through the speeds.
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey) return;
@@ -554,7 +616,8 @@ say('Carving the trees…'); await next();
 for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1));
 say('Waking the people…'); await next();
 for (const p of S.people) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
-panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, canvas, wide, say, setRate, pass, describe });
-Object.assign(window.saga, { frame, select, focusOn, zoomBy, panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson });
+panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, describe });
+layout();
+Object.assign(window.saga, { frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson });
 say(HINT);
-if (!manual) requestAnimationFrame(frame);
+if (!manual) requestAnimationFrame(loop);
