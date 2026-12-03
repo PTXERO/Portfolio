@@ -2,16 +2,16 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=12';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=12';
-import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=12';
-import { BUILD, needBy } from './saga/build.js?b=12';
-import { PILE, pileAt } from './saga/work.js?b=12';
-import { NAME } from './saga/town.js?b=12';
-import { ACTS, equip } from './saga/acts.js?b=12';
-import * as P from './saga/props.js?b=12';
-import * as G from './saga/stages.js?b=12';
-import { createPanel } from './saga/panel.js?b=12';
+import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=13';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=13';
+import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=13';
+import { BUILD, needBy } from './saga/build.js?b=13';
+import { PILE, pileAt } from './saga/work.js?b=13';
+import { NAME } from './saga/town.js?b=13';
+import { ACTS, equip } from './saga/acts.js?b=13';
+import * as P from './saga/props.js?b=13';
+import * as G from './saga/stages.js?b=13';
+import { createPanel } from './saga/panel.js?b=13';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -281,8 +281,9 @@ const GLYPHS = {
   cross: ['#...#..', '.#.#...', '..#....', '.#.#...', '#...#..', '.......', '.......'], zz: ['####...', '..#....', '.#..###', '####.#.', '....###', '.......', '.......'],
   wood: ['.......', '.#####.', '#######', '#.###.#', '#######', '.#####.', '.......'], food: ['...#...', '..#.#..', '.##.##.', '#######', '#######', '.#####.', '..#.#..'],
   stone: ['.......', '..###..', '.#####.', '#######', '#######', '.#####.', '.......'], sick: ['..###..', '.#####.', '#.###.#', '#######', '.#.#.#.', '.#####.', '.......'],
+  tale: ['######.', '.......', '####...', '.......', '######.', '.......', '###....'],      // a bubble full of words: somebody is telling a tale
 };
-const INK = { talk: '#20222b', heart: '#d8443c', note: '#2f5f9e', alert: '#c9453d', cross: '#8a2f3a', zz: '#4b5fa0', wood: '#7a5a3c', food: '#c0483c', stone: '#8a8d96', sick: '#5f8a4a' };
+const INK = { talk: '#20222b', heart: '#d8443c', note: '#2f5f9e', alert: '#c9453d', cross: '#8a2f3a', zz: '#4b5fa0', wood: '#7a5a3c', food: '#c0483c', stone: '#8a8d96', sick: '#5f8a4a', tale: '#a05a1e' };
 const ICONS = Object.keys(GLYPHS), CELL = 16, atlas = document.createElement('canvas'); atlas.width = CELL * ICONS.length; atlas.height = CELL;
 {
   const ctx = atlas.getContext('2d');
@@ -420,7 +421,7 @@ function frame(now) {
       : loop < 0 ? Math.min(n - 1, Math.floor((p.task && p.task.t1 > p.task.t0 ? clamp((S.ms - p.task.t0) / (p.task.t1 - p.task.t0)) : 0) * n))      // done once, over the length of the deed
         : moving || !loop ? Math.floor(e.stride * n) % n : Math.floor(e.t / loop * n) % n;
     e.sprite.use(sh, pose).fade(gone); e.sprite.position.set(wx(at[0]), 0, wx(at[1])); e.sprite.face(turn).frame(from + f); e.sprite.uniforms.uOwnLight.value = -1;
-    const em = emotes.get(p.id), icon = em && em[1] > time ? em[0] : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
+    const em = emotes.get(p.id), icon = em && em[1] > time ? em[0] : p.act === 'tell' && p.task?.k === 'tell' ? 'tale' : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
     if (icon) bubble(icon, wx(at[0]), (name === 'sleep' ? 0.9 : name === 'sit' || name === 'warm' ? 1.5 : 2.3) * (0.4 + 0.6 * e.tall), wx(at[1]));
   }
   for (const id of folk.keys()) if (!living.has(id)) dropPerson(id);

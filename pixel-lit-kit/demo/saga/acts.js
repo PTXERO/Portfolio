@@ -62,7 +62,7 @@ export const ACTS = {
   fish: [4, 4.2, 'rod', null], tend: [2, 1.4, null, null], drink: [2, 2.6, null, null], eat: [2, 1.8, 'bread', null],
   cook: [4, 1.7, 'ladle', null], throw: [4, 1.4, 'bucket', null], guard: [2, 5.0, 'spear', null], hunt: [2, 2.2, 'spear', null],
   fight: [4, 0.9, 'spear', null], warm: [2, 2.4, null, null], dance: [4, 1.0, null, null], pray: [2, 4.4, null, null],
-  lift: [4, 2.6, null, null], rock: [2, 2.6, null, 'baby'], sit: [2, 5.0, null, null], sleep: [2, 4.0, null, null],
+  lift: [4, 2.6, null, null], rock: [2, 2.6, null, 'baby'], sit: [2, 5.0, null, null], sleep: [2, 4.0, null, null], tell: [4, 2.6, null, null],
   carry_log: [4, 0, null, 'log'], carry_stone: [4, 0, null, 'stone'], carry_sack: [4, 0, null, 'sack'], carry_bundle: [4, 0, null, 'bundle'],
   carry_bucket: [4, 0, null, 'bucket'], carry_baby: [4, 0, null, 'baby'], carry_body: [4, 0, null, 'body'],
   // through a low door, played once from the first frame to the last (and backwards on the way out)
@@ -325,6 +325,12 @@ export function equip(model) {
     pray() {      // on both knees, hands together, head bowed
       kneel(0.2 + 0.12 * (1 - u), true); head.rotation.x = 0.4 + 0.1 * (1 - u); if (R.eyes) R.eyes.scale.y = 0.15;
       for (const arm of [armL, armR]) handC(arm, arm.side * 0.03, d.torsoH * 0.6, d.tr * 0.8 + 0.1, 0.5);
+    },
+    tell() {      // on their feet by the fire with a tale to tell: drawn in close, one arm flung wide, drawn in again, then the other
+      const out = Math.abs(s), near = 1 - out;
+      body(0.02 + 0.03 * near * (w < 0 ? 1 : 0), w < 0 ? 0.2 : 0.04, 0.34 * s, 0.03 * near, 0.03 * s); feet(0.11, -0.08, 0.1); head.rotation.set(w < 0 ? 0.1 : -0.12 * out, 0.42 * s, 0);
+      hand(armR, mix3([-0.16, 0.92, 0.36], [-0.56, 1.24, 0.14], Math.max(0, s)), 0.5);
+      hand(armL, mix3([0.16, 0.92, 0.36], [0.54, 1.18, 0.18], Math.max(0, -s)), 0.5);
     },
     lift() {      // a squat down to the ground and up again with the hands full
       const lo = 1 - u; body(0.36 * lo, 0.1 + 0.9 * lo); feet(0.08, -0.04, 0.06 + 0.24 * lo); head.rotation.x = -0.4 * lo;

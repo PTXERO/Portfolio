@@ -5,6 +5,8 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
   const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
   const { createSim, SPEEDS, MS, DAY, YEAR, ADULT, WALKS } = await import(at('sim.js'));
   const { BUILD, hoursOf } = await import(at('build.js'));
+  const { MOTIVE, STAGE } = await import(at('legends.js'));
+  const { tiles } = await import(at('world.js'));
   // The names of the actions that have an animation, read from the source (the module itself needs three and a browser).
   const actsSrc = fs.readFileSync(path.join(__dirname, '../demo/saga/acts.js'), 'utf8'), table = actsSrc.slice(actsSrc.indexOf('export const ACTS'), actsSrc.indexOf('};', actsSrc.indexOf('export const ACTS')));
   const ACTS = [...table.matchAll(/(\w+): \[\d/g)].map((m) => m[1]);
@@ -33,7 +35,7 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
 
   // --- people move like people, and things take the time they take ------------------------------
   const w = createSim({ seed: 7 }), S = w.S, steps = new Map(), seenAct = new Set(), spot = new Map(); let fastest = 0, walked = 0, moving = 0, skipped = '', early = '', inside = 0;
-  const started = new Map();
+  const started = new Map(), tellings = new Map();
   for (let sec = 0; sec < 4 * 3600; sec++) {                                       // the first morning, a second at a time
     w.stepMs(1000);
     for (const p of S.people) {
@@ -45,6 +47,7 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
   for (let tick = 0; tick < 30 * 24 * 60; tick++) {                                // then thirty days, a minute at a time
     w.stepMs(60000);
     if (tick % 3 === 0) for (const p of S.people) { if (p.act) seenAct.add(p.act); if (p.in) inside++; }
+    { const tg = S.villages[0].telling; if (tg && tg.until > S.t) { let r = tellings.get(tg.t); if (!r) tellings.set(tg.t, r = { t0: S.t, t1: S.t, by: tg.by, acts: new Set(), hour: S.t % 24, why: tg.why, ears: 0, said: '' }); const who = w.person(tg.by); r.acts.add(who.act); r.said = who.say; r.t1 = S.t; r.ears = Math.max(r.ears, S.people.filter((q) => q.task && q.task.k === 'listen').length); } }
     for (const x of S.buildings) {
       const had2 = steps.get(x.id); if (had2 === undefined) started.set(x.id, S.t);
       if (had2 !== undefined && x.step > had2 + 1) skipped = `${x.kind} went from step ${had2} to ${x.step}`;
@@ -67,6 +70,16 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
   const placed = S.buildings.filter((x) => x.kind !== 'tent');
   check('every building was placed by someone, for a reason', placed.length > 3 && placed.every((x) => x.owner && w.person(x.owner) && typeof x.why === 'string' && x.why.length > 0), placed.filter((x) => !(x.owner && x.why)).map((x) => x.kind).join(' '));
   check('nobody got stuck', w.C.stalls === 0, `${w.C.stalls} stalls`);
+  // A village founded near the edge of the map once let a child at play run out of the world, and asking the way back from there brought everything down.
+  { const e = createSim({ seed: 7 }), ES = e.S, T = tiles(ES), N = ES.N, v = ES.villages[0], hx = v.x + 0.5, hz = v.z + 3.5, inMap = (x, z) => x >= 0 && z >= 0 && x < N && z < N, into = (n) => Math.min(N - 1, Math.max(0, Math.floor(n))); let threw = '', edge = 0, lost = 0, spot = null;
+    for (let k = 0; k < N; k++) for (const [ax, az, ox, oz] of [[k + 0.5, -0.4, k + 0.5, -9], [k + 0.5, N + 0.4, k + 0.5, N + 9], [-0.4, k + 0.5, -9, k + 0.5], [N + 0.4, k + 0.5, N + 9, k + 0.5]]) {
+      if (!T.open(into(ax), into(az))) continue; edge++; if (!spot) spot = [into(ax) + 0.5, into(az) + 0.5, ox, oz];
+      try { const back = T.path(ax, az, hx, hz), out = T.path(hx, hz, ox, oz); if (back.some((n) => n !== n) || !inMap(out[out.length - 2], out[out.length - 1])) lost++; } catch (err) { threw = err.message; }
+    }
+    // And someone standing on the last of the land, told to go on: they stop where the world does, and can still go home.
+    let outside = 0, moved = 0; const q = ES.people.find((x) => x.age >= ADULT);
+    if (spot) { try { q.leg = null; q.x = spot[0]; q.z = spot[1]; e.C.plan(q, 'idle', [['go', spot[2], spot[3]], ['go', hx, hz]], 'Walking until the world ends, and then home.'); for (let sec = 0; sec < 120; sec++) { e.stepMs(1000); const at = e.pos(q); if (!inMap(at[0], at[1])) outside++; moved = Math.max(moved, Math.hypot(at[0] - spot[0], at[1] - spot[1])); } } catch (err) { threw = err.message; } }
+    check('nobody walks off the edge of the world, and whoever is outside it can find the way back', !threw && edge > 0 && lost === 0 && outside === 0 && moved > 3, threw || `${edge} places along the edge tried; sent beyond it, ${q.name} stopped at the edge and walked ${moved.toFixed(0)} m back`); }
   const caused = S.events.filter((e) => e.because.length);
   check('events have causes', caused.length > 3 && w.why(caused[caused.length - 1].id).length > 1, `${caused.length} of ${S.events.length} events have a cause on record`);
 
@@ -74,5 +87,50 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
   const born = S.people.length; w.stepMs(250 * DAYMS);
   check('the village lives through its first harvest', S.people.length >= 8 && S.villages[0].stock.grain > 500, `${S.people.length} alive (${born} at day 30), ${Math.round(S.villages[0].stock.grain)} grain at day 280`);
   check('tales are told', S.tales.length > 0, `${S.tales.length} tales`);
+
+  // --- legends: a tale lives in the heads of those who carry it ---------------------------------
+  {
+    const told = [...tellings.values()], long = told.filter((r) => r.t1 - r.t0 >= 3 / 60), heard = told.reduce((n, r) => n + r.ears, 0) / Math.max(1, told.length);
+    check('a tale is told by somebody, to listeners, for a reason, and it takes its time', told.length >= 5 && long.length >= told.length * 0.8 && told.every((r) => r.acts.has('tell') && r.why && r.said.startsWith('“') && r.hour >= 16) && heard >= 2,
+      `${told.length} tellings in thirty days, ${(told.reduce((n, r) => n + r.t1 - r.t0, 0) / Math.max(1, told.length) * 60).toFixed(1)} min and ${heard.toFixed(1)} sitting to listen on average`);
+    const tales = new Map(S.tales.map((x) => [x.id, x])); let bad = '', carried = 0, ways = 0;
+    for (const p of S.people) if (!p.gone) for (const k in p.lore) { const x = tales.get(+k), L = p.lore[k]; carried++; if (!x) bad = `${p.name} carries a tale that does not exist`; else if (!Array.isArray(L) || L.length < 6 || !(L[0] === 0 || x.vers[L[0]])) bad = `${p.name} carries ${w.title(x)} in a way nobody ever told it`; }
+    for (const x of S.tales) if (!x.lost && x.stage !== 'stone' && !S.people.some((p) => !p.gone && p.lore[x.id])) bad = `${w.title(x)} is carried by nobody, yet is not lost`;
+    check('every tale is carried by somebody, the way somebody told it', !bad && carried > S.tales.length, bad || `${S.tales.length} tales, ${carried} in people's heads, ${S.tales.filter((x) => x.far).length} of them older than anyone living`);
+    for (const x of S.tales) for (const ver of x.vers.slice(1)) {
+      ways++;
+      if (!(ver.from >= 0 && ver.from < ver.i) || !(ver.why in MOTIVE) || !ver.note || !ver.f || typeof ver.t !== 'number') bad = `${w.title(x)}: way ${ver.i} does not say who changed what, when and why`;
+      else if (w.taleText(x, ver.i) === w.taleText(x, ver.from)) bad = `${w.title(x)}: way ${ver.i} is no different from the way it came out of`;
+      else if (ver.by && !w.person(ver.by)) bad = `${w.title(x)}: way ${ver.i} was first told by nobody`;
+    }
+    check('every changed telling records who changed it, when, why, and from which other telling', !bad && ways > 2, bad || `${ways} changed tellings on record`);
+    // Somebody who was there may hang a lesson on it. They do not change what happened, unless it is their own deed they are making more of.
+    let saw = 0;
+    for (const p of S.people) for (const k in p.lore) { const x = tales.get(+k), L = p.lore[k], f = L[0] ? x.vers[L[0]].f : x.truth, tr = x.truth; if (L[4] !== 0) continue; saw++; if (x.truth.hero !== p.id && x.stone[p.village] !== L[0] && (f.name !== tr.name || f.hero !== tr.hero || f.n !== tr.n || f.x !== tr.x || f.y !== tr.y || f.m.length)) bad = `${p.name} saw ${w.title(x)} happen and tells it otherwise`; }
+    check('nobody who saw it happen is talked out of it', !bad && saw > 10, bad || `${saw} memories of things seen, all as they happened`);
+    check('each tale has a stage that the page knows', S.tales.every((x) => x.stage in STAGE) && S.tales.some((x) => x.far && x.stage === 'myth') && S.tales.some((x) => !x.far && (x.stage === 'tale' || x.stage === 'news')));
+    const snap = w.save(); for (const x of S.tales) { w.title(x); for (let i = 0; i < x.vers.length; i++) w.taleText(x, i); for (const v of S.villages) w.held(x, v); } for (const v of S.villages) w.saga(v);
+    check('reading the legends does not change them', w.save() === snap);
+    // When the last who saw it dies, a tale is a legend and is told as hearsay. When the last who knows it dies, it is lost.
+    {
+      const g = w.fork(), G = g.S, first = G.tales.find((x) => x.kind === 'founding'), saw = first.seen.map((id) => g.C.living(id)).filter(Boolean), was = first.stage;
+      for (const p of saw.slice(0, -1)) g.C.die(p, 'of the fever'); const mid = first.stage; g.C.die(saw[saw.length - 1], 'of the fever');
+      const left = G.people.filter((p) => !p.gone && p.lore[first.id]).length;
+      check('when the last who saw it dies, a tale becomes a legend', was === 'tale' && mid === 'tale' && left > 0 && first.stage === 'legend' && g.taleText(first, 0).startsWith('They say that ') && G.events.some((e) => e.type === 'legend' && e.d && e.d.tale === first.id),
+        `${saw.length} saw it; ${left} who only heard it now tell it: “${g.taleText(first, g.held(first, G.villages[0]).ver ?? 0)}”`);
+      const rare = G.tales.find((x) => x.far && !x.lost), last = G.people.find((p) => !p.gone && p.lore[rare.id]); for (const p of G.people) if (p !== last) delete p.lore[rare.id];
+      g.C.die(last, 'of the fever');
+      check('when the last who knows it dies, a tale is lost', rare.stage === 'lost' && rare.lost > 0 && rare.last === last.id && G.events.some((e) => e.type === 'lost' && e.d && e.d.tale === rare.id), G.events.filter((e) => e.type === 'lost').map((e) => e.text).pop() || '');
+      g.stepMs(3 * DAYMS);
+    }
+    // a world saved when tales still belonged to villages: its tales pass to the people of each village
+    const old = JSON.parse(snap), was = ['wolfkill', 'founding', 'fire', 'death', 'gift', 'starfall', 'wronged', 'rescue', 'healing', 'feud', 'winter', 'stranger'];
+    old.version = 2; delete old.loreRev; for (const p of old.people) { delete p.lore; delete p.fill; delete p.toldDay; delete p.named; } for (const v of old.villages) { delete v.telling; delete v.lastTold; delete v.tellDay; delete v.tellN; v.customs = v.customs.filter((c) => c.k !== 'saying'); }
+    old.tales = old.tales.filter((x) => was.includes(x.kind)).map((x) => ({ id: x.id, ev: x.ev, kind: x.kind, tone: x.tone, t: x.t, truth: { name: x.truth.name, hero: x.truth.hero, n: x.truth.n, x: x.truth.x, where: x.truth.where },
+      by: { [old.villages[0].id]: { name: x.truth.name, hero: x.truth.hero, n: x.truth.n + 1, x: x.truth.x, where: x.truth.where, extra: ['guided by a white stag'], told: 4, fixed: false, log: [] } } }));
+    const m1 = createSim({ state: JSON.stringify(old) }), m2 = createSim({ state: JSON.stringify(old) }), mt = m1.S.tales[0]; m1.stepMs(20 * DAYMS); m2.stepMs(20 * DAYMS);
+    check('an old save comes back with its tales in the heads of its people', m1.S.version === 3 && !!mt && m1.S.tales.every((x) => x.vers && x.told && !x.by) && m1.S.people.some((p) => p.lore[mt.id]) && m1.taleText(mt, 1).includes('white stag') && m1.save() === m2.save(),
+      mt ? `“${m1.taleText(mt, m1.held(mt, m1.S.villages[0]).ver ?? 0)}”` : 'no tale survived');
+  }
   console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);
 })();

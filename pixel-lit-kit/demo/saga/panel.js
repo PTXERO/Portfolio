@@ -1,25 +1,26 @@
 // Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
-// people and what is going through their minds, legends as told versus as they happened, history, and the powers.
-import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=12';
-import { BUILD } from './build.js?b=12';
-import { NAME } from './town.js?b=12';
-import { SEASONS, WATER, SHALLOW, SAND, ROCK } from './world.js?b=12';
+// people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
+import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=13';
+import { BUILD } from './build.js?b=13';
+import { NAME } from './town.js?b=13';
+import { SEASONS, WATER, SHALLOW, SAND, ROCK } from './world.js?b=13';
+import { MOTIVE, STAGE } from './legends.js?b=13';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'];
-const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Over the fever', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
+const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', corrected: 'Set right in front of everyone', slighted: 'Made little of in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Over the fever', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
 // How long something takes, said the way a person would say it.
 const span = (secs) => (secs < 90 ? `${Math.max(1, Math.round(secs))} s` : secs < 5400 ? `${Math.round(secs / 60)} min` : secs < 129600 ? `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0)} h` : `${(secs / 86400).toFixed(secs < 864000 ? 1 : 0)} days`);
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const DOING = { go: 'on the way', face: 'turning to it', do: 'at it', in: 'going in', out: 'coming out', sleep: 'asleep', fx: 'finishing' };
-const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', cheer: 'cheering', idle: 'standing', work: 'working' };
+const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
 const TOOLS = [['rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Strikes where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'A hungry pack appears.'], ['stranger', 'Stranger', 'Someone walks out of the wild.'], ['bounty', 'Bounty', 'Rich soil, heavy bushes, tall grain.'], ['star', 'Falling star', 'Sky-iron lands where you point.']];
 
 export function createPanel(ctx) {
   const { el, state, select, focusOn, setTool, canvas } = ctx;
   const S = () => ctx.sim.S, sim = () => ctx.sim;
-  const ui = { tab: 'chronicle', open: 0, major: false, key: '', html: '', held: false, village: 0, vision: null, lastVision: null, big: false, note: '' };
+  const ui = { tab: 'chronicle', open: 0, tale: 0, jump: false, major: false, key: '', html: '', held: false, village: 0, vision: null, lastVision: null, big: false, note: '' };
   const when = (t) => sim().calendar(t).label, vOf = (id) => S().villages.find((v) => v.id === id);
   const pLink = (id, text) => { const p = sim().person(id); return p ? `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(text ?? p.name)}</button>` : esc(text ?? '?'); };
   const linkNames = (e) => { let t = esc(e.text); for (const id of e.who) { const p = sim().person(id); if (p && t.includes(p.name)) t = t.replace(p.name, `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(p.name)}</button>`); } return t; };
@@ -96,16 +97,21 @@ export function createPanel(ctx) {
     const st = S(), v = vOf(p.village), mother = sim().person(p.mother), father = sim().person(p.father), spouse = sim().person(p.spouse), cal = (t) => when(t);
     const fam = [mother || father ? `Child of ${[mother, father].filter(Boolean).map((q) => pLink(q.id)).join(' and ')}` : '', spouse ? `${p.dead ? 'Was wed' : 'Wed'} to ${pLink(spouse.id)}` : '', p.kids.length ? `Children: ${p.kids.map((id) => pLink(id)).join(', ')}` : ''].filter(Boolean).map((x) => `<p class="fam">${x}.</p>`).join('');
     const bio = st.events.filter((e) => e.who.includes(p.id)).slice(-14).reverse().map((e) => eventLi(e)).join('');
-    if (p.dead) return `<div class="card"><header><div><strong>${esc(p.name)} ${esc(p.family)}${p.epithet ? ` <em>${esc(p.epithet)}</em>` : ''}</strong><span>${p.left ? 'Left' : 'Died'} ${cal(p.died)} · ${sim().years(p)} · ${esc(p.role || '')}</span></div></header><p>${p.left ? 'Walked away and was not seen again.' : `Died ${esc(p.cause)}.`}${p.grave ? ' Buried in ' + esc(v?.name ?? '') + '.' : ''}</p>${fam}<h3>A life</h3><ol class="chron">${bio}</ol></div>`;
+    const about = st.tales.filter((t) => t.truth.hero === p.id), namedFor = p.named ? st.tales.find((t) => t.id === p.named) : null;
+    const told = (about.length ? `<p class="fam">${p.dead ? 'Remembered in' : 'There is a tale of them:'} ${about.map((t) => tLink(t) + (t.lost ? ' (lost)' : '')).join(', ')}.</p>` : '') + (namedFor ? `<p class="fam">Named after the ${esc(p.name)} of ${tLink(namedFor)}.</p>` : '');
+    if (p.dead) return `<div class="card"><header><div><strong>${esc(p.name)} ${esc(p.family)}${p.epithet ? ` <em>${esc(p.epithet)}</em>` : ''}</strong><span>${p.left ? 'Left' : 'Died'} ${cal(p.died)} · ${sim().years(p)} · ${esc(p.role || '')}</span></div></header><p>${p.left ? 'Walked away and was not seen again.' : `Died ${esc(p.cause)}.`}${p.grave ? ' Buried in ' + esc(v?.name ?? '') + '.' : ''}</p>${fam}${told}<h3>A life</h3><ol class="chron">${bio}</ol></div>`;
     const mood = sim().moodOf(p), thoughts = p.th.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map((t) => `<li class="${t[1] < 0 ? 'neg' : 'pos'}"${t[3] ? ` data-e="${t[3]}"` : ''}><span>${THOUGHT[t[0]] ?? (t[0] === 'meal' ? (t[1] > 0 ? 'Ate well' : 'Plain food') : t[0])}</span><b>${t[1] > 0 ? '+' : ''}${Math.round(t[1] * 100)}</b></li>`).join('');
     const skills = Object.entries(p.skill).sort((a, b) => b[1] - a[1]).slice(0, 4).filter((x) => x[1] >= 1).map(([k, x]) => `${k} ${x.toFixed(1)}`).join(' · ');
     const bodyBits = [...p.wounds.map((w) => `wounded ${w.part}`), ...p.marks.map((m) => `scarred ${m}`), p.sick ? 'feverish' : '', p.preg ? 'with child' : '', p.coat > 0 ? 'has a winter coat' : ''].filter(Boolean).join(', ');
     const rel = Object.entries(p.rel).map(([id, r]) => [sim().person(+id), r.a]).filter((x) => x[0] && !x[0].dead).sort((a, b) => b[1] - a[1]);
     const relLi = ([q, a]) => `<li>${pLink(q.id)}<span>${a > 0.6 ? 'dear to them' : a > 0.3 ? 'friend' : a > 0.08 ? 'gets along' : a > -0.2 ? 'neutral' : a > -0.5 ? 'dislikes' : 'enemy'}</span></li>`;
     const rumour = st.rumours.find((r) => r.open && r.about === p.id);
+    // the tales in their head: whether they saw it or who they had it from, how often they have told it, and their own wording where it differs
+    const lore = Object.keys(p.lore || {}).map((k) => [st.tales.find((t) => t.id === +k), p.lore[k]]).filter((x) => x[0] && !x[0].lost).sort((a, b) => (a[1][4] ? 1 : 0) - (b[1][4] ? 1 : 0) || b[1][5] - a[1][5] || b[1][2] - a[1][2]);
+    const loreLi = ([t, L]) => { const from = L[3] ? sim().person(L[3]) : null; return `<li><span>${tLink(t)}<small>${L[4] === 0 ? 'was there' : from ? `had it from ${esc(from.name)}` : t.far ? 'brought it from over the hills' : 'heard it told'}${L[0] ? ` · tells it: ${quote(sim().taleText(t, L[0]))}` : ''}</small></span><b>${L[5] ? `told ${L[5]}×` : `heard ${L[2]}×`}</b></li>`; };
     // what they are doing this minute: the plan they made, the step of it they are on, and how long it has left
     const task = p.task, step = task && task.steps[task.i], left = task && task.t1 > st.ms ? (task.t1 - st.ms) / 1000 : 0, hands = p.carry ? `, carrying ${p.carry[0] === 'pot' ? 'food for the pot' : `${p.carry[1] > 1 ? Math.round(p.carry[1]) + ' ' : ''}${p.carry[0]}`}` : '';
-    const now = p.asleep ? 'Asleep' : p.leg ? (p.act === 'run' ? 'Running' : p.act === 'sneak' ? 'Creeping up' : 'Walking') : step && step[0] === 'do' ? cap(ACT_WORD[p.act] || p.act) : step ? cap(DOING[step[0]] || 'busy') : 'Deciding what to do';
+    const now = p.asleep ? 'Asleep' : task && task.k === 'listen' && step && step[0] === 'do' ? 'Listening to a tale' : p.leg ? (p.act === 'run' ? 'Running' : p.act === 'sneak' ? 'Creeping up' : 'Walking') : step && step[0] === 'do' ? cap(ACT_WORD[p.act] || p.act) : step ? cap(DOING[step[0]] || 'busy') : 'Deciding what to do';
     const doing = `<p class="doing"><b>${esc(now)}</b>${hands}${left > 20 ? ` · about ${span(left)} more` : ''}${task && task.steps.length > 1 ? ` · step ${Math.min(task.i + 1, task.steps.length)} of ${task.steps.length}` : ''}${p.in ? ' · indoors' : ''}</p>`;
     const stream = p.mind.slice().reverse().map(([ms, text]) => `<li><time>${hhmm((ms / MS) % 24)}</time><span>${esc(text)}</span></li>`).join('');
     return `<div class="card"><header><div><strong>${esc(p.name)} ${esc(p.family)}${p.epithet ? ` <em>${esc(p.epithet)}</em>` : ''}</strong><span>${esc(p.role || 'Villager')} of <button class="link" data-v="${v?.id}">${esc(v?.name ?? '?')}</button> · ${sim().years(p)}${v && v.head === p.id ? ' · head of the village' : ''}</span></div><i style="background:${mood > 0.6 ? '#7fd15a' : mood > 0.35 ? '#e2b93b' : '#e5484d'}"></i></header>
@@ -115,7 +121,8 @@ export function createPanel(ctx) {
       <h3>What they chose, and what else they weighed</h3><ul class="weigh">${p.why.map(([l, s, why], i) => `<li class="${i ? '' : 'pick'}"><span>${esc(l)}${why ? `<small>${esc(why)}</small>` : ''}</span><b><i style="width:${Math.round(Math.max(0, Math.min(1, s / 1.6)) * 100)}%"></i></b></li>`).join('') || '<li><span>Nothing yet.</span></li>'}</ul>
       <h3>Going through their mind</h3><ol class="stream">${stream || '<li><span>Nothing in particular.</span></li>'}</ol>
       <h3>Weighing on them</h3><ul class="thoughts">${thoughts || '<li><span>Nothing in particular.</span></li>'}</ul>
-      ${skills ? `<p class="fam">Skills: ${skills}.</p>` : ''}${bodyBits ? `<p class="fam">Body: ${bodyBits}.</p>` : ''}${fam}
+      ${lore.length ? `<h3>Tales they carry</h3><ul class="lore">${lore.map(loreLi).join('')}</ul>` : ''}
+      ${skills ? `<p class="fam">Skills: ${skills}.</p>` : ''}${bodyBits ? `<p class="fam">Body: ${bodyBits}.</p>` : ''}${fam}${told}
       <div class="cols"><div><h3>Closest</h3><ul>${rel.slice(0, 3).map(relLi).join('')}</ul></div><div><h3>Coolest</h3><ul>${rel.slice(-2).reverse().map(relLi).join('')}</ul></div></div>
       <h3>Their life so far</h3><ol class="chron">${bio}</ol></div>`;
   }
@@ -132,14 +139,70 @@ export function createPanel(ctx) {
     if (dead.length) out += `<h3>The dead and gone · ${Object.keys(st.dead).length}</h3><div class="fam-row">${dead.map((p) => `<button data-p="${p.id}" class="dead">${esc(p.name)}</button>`).join('')}</div>`;
     return out;
   }
-  function legends() {
-    const st = S(); let out = '<p class="hint">What happened is fixed. What each village says happened is not: every telling can change it, until someone carves it in stone.</p>';
-    for (const t of st.tales.slice().reverse().slice(0, 30)) {
-      const vers = Object.entries(t.by).map(([vid, ver]) => { const v = vOf(+vid); if (!v) return ''; const text = sim().taleText(t, ver), same = text === sim().taleText(t); return `<div class="ver"><span><i class="dot" style="background:${VCOL[v.color]}"></i>${esc(v.name)} · told ${ver.told}×${ver.fixed ? ' · <b>carved in stone</b>' : ''}</span><p class="${same ? '' : 'drift'}">${same ? 'tells it true' : '“' + esc(text) + '”'}</p>${ver.log.map((l) => `<small>${when(l[0])}: ${esc(l[1])} ${l[2].startsWith('heard') ? esc(l[2]) : 'changed it'}</small>`).join('')}</div>`; }).join('');
-      out += `<article class="tale" data-e="${t.ev}"><time>${when(t.t)}</time><p class="truth">${esc(sim().taleText(t))}</p>${vers}</article>`;
+  // --- legends: the tales people carry, how each village tells them, and how they changed in the telling ---
+  const tLink = (t, text) => `<button class="link" data-tale="${t.id}">${esc(text ?? sim().title(t))}</button>`;
+  const quote = (text) => `“${esc(text)}”`, many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
+  // What is being told at a village's fire this minute, or what was told there last: who, which tale, why, and what they changed.
+  function fireside(v) {
+    const st = S(), lt = v.lastTold, live = v.telling && v.telling.until > st.t ? v.telling : null, cur = live || lt, by = cur && sim().person(cur.by), tale = cur && st.tales.find((t) => t.id === cur.tale);
+    let out = `<div class="fire${live ? ' live' : ''}"><span><i class="dot" style="background:${VCOL[v.color]}"></i><button class="link" data-v="${v.id}">${esc(v.name)}</button>${live ? ' · a tale is being told now' : lt ? ` · last told ${when(lt.t)}` : ''}</span>`;
+    if (!by || !tale) return out + '<p class="hint">No tale has been told at this fire yet.</p></div>';
+    out += `<p>${pLink(by.id)} ${live ? 'is telling' : 'told'} ${tLink(tale)}${live ? '' : ` to ${many(cur.n, 'listener')}`}. <small>${quote(cap(cur.why) + '.')}</small></p>`;
+    if (live) out += `<blockquote>${esc(sim().taleText(tale, cur.ver))}</blockquote>`;
+    if (cur.note) out += `<p class="drift">${esc(by.name)} ${esc(cur.note)} <small>· ${esc(MOTIVE[cur.how] || cur.how)}</small></p>`;
+    if (!live && cur.obj) out += `<p class="warn">${pLink(cur.obj)} would not let that pass, and said so.</p>`;
+    return out + '</div>';
+  }
+  function taleCard(t, carr, open) {
+    const st = S(), who = carr.get(t.id) || [], ways = new Map(); for (const p of who) { const ver = p.lore[t.id][0]; ways.set(ver, (ways.get(ver) || 0) + 1); }
+    const sub = t.lost ? `lost ${when(t.lost)}` : `${t.far ? 'older than anyone living' : when(t.t)} · ${who.length ? `${many(who.length, 'person carries', 'people carry')} it` : 'nobody carries it'}${ways.size > 1 ? `, ${ways.size} ways` : ''}`;
+    let out = `<article class="tale${open ? ' open' : ''}"><button class="head" data-tale="${t.id}" aria-expanded="${open}"><strong>${esc(sim().title(t))}</strong><span class="chip st-${t.stage}">${STAGE[t.stage] || t.stage}</span><small>${sub}</small></button>`;
+    if (!open) return out + '</article>';
+    const truth = sim().taleText(t, 0, true), last = t.last ? sim().person(t.last) : null;
+    out += t.far ? `<h4>The oldest way of it</h4><p class="truth">${esc(truth)}</p><p class="hint">It came over the hills already old. Nobody can say what really happened.</p>`
+      : `<h4>What happened</h4><p class="truth">${esc(truth)}</p>${t.lost ? `<p class="hint">Nobody alive knows this any more.${last ? ` ${esc(last.name)} was the last who did.` : ''}</p>` : ''}`;
+    let told = '';
+    for (const v of st.villages) {
+      const hd = sim().held(t, v); if (hd.ver == null) continue;
+      // every way it is told there, the commonest first; what is cut in the stone comes before any of them
+      const plain = t.far ? 'the oldest way' : 'as it happened', way = (ver) => (ver ? quote(sim().taleText(t, ver)) : plain);
+      told += `<div class="ver"><span><i class="dot" style="background:${VCOL[v.color]}"></i>${esc(v.name)} · ${hd.n} of ${hd.of} know it · told ${t.told[v.id] || 0}× by the fire</span>`
+        + (hd.stone != null ? `<p class="${hd.stone ? 'drift' : ''}"><b>Cut in stone:</b> ${way(hd.stone)}</p>` : '')
+        + hd.ways.slice(0, 4).map(([ver, c], i) => `<${i || hd.stone != null ? 'small' : `p class="${ver ? 'drift' : ''}"`}>${hd.ways.length > 1 || hd.stone != null ? `${c} ${c === 1 ? 'tells' : 'tell'} it ${ver ? '' : plain}${ver ? way(ver) : ''}` : way(ver)}</${i || hd.stone != null ? 'small' : 'p'}>`).join('')
+        + (hd.ways.length > 4 ? `<small>and ${many(hd.ways.length - 4, 'more way')}</small>` : '') + '</div>';
     }
-    out += '<h3>Customs and beliefs</h3>';
-    for (const v of st.villages) if (v.pop && v.customs.length) out += `<div class="ver"><span><i class="dot" style="background:${VCOL[v.color]}"></i>${esc(v.name)}</span>${v.customs.map((c) => `<p>${esc(c.text)}</p>`).join('')}</div>`;
+    if (told) out += `<h4>As it is told</h4>${told}`;
+    if (t.vers.length > 1) {
+      const depth = (i) => { let d = 0; while (i > 0 && d < 5) { i = t.vers[i].from; d++; } return d; };
+      out += '<h4>How it changed in the telling</h4><ol class="line">' + t.vers.slice(1).map((ver) => {
+        const by = ver.by ? sim().person(ver.by) : null, c = ways.get(ver.i) || 0, no = ver.no ? sim().person(ver.no[1]) : null, why = MOTIVE[ver.why] ?? ver.why;
+        const text = by ? `${pLink(by.id)} ${esc(ver.note)}` : esc(ver.note.startsWith('had it') ? `Some ${ver.note}` : cap(ver.note));
+        return `<li style="--d:${depth(ver.i) - 1}" class="${c ? '' : 'dropped'}"><time>${ver.why === 'old' ? 'before anyone can remember' : when(ver.t)}</time><span>${text}${why ? ` <small>· ${esc(why)}</small>` : ''}</span><small>${no ? `${pLink(no.id)} said in front of everyone that it was not so · ` : ''}${c ? `${many(c, 'person tells', 'people tell')} it so now` : 'nobody tells it so now'}</small></li>`;
+      }).join('') + '</ol>';
+    }
+    if (!t.far) {
+      const alive = t.seen.filter((id) => { const q = sim().person(id); return q && !q.dead; }), gone = t.seen.length - alive.length;
+      out += `<h4>Who saw it</h4><p class="fam">${alive.length ? `${alive.slice(0, 10).map((id) => pLink(id)).join(', ')}${alive.length > 10 ? ` and ${alive.length - 10} more` : ''}.${gone ? ` ${many(gone, 'other')} who saw it ${gone === 1 ? 'is' : 'are'} dead or gone.` : ''} While they live, a teller can be set right.` : t.seen.length ? 'Nobody is left alive who saw it. Nobody can set a teller right now.' : 'Nobody saw it happen. All that is told of it is hearsay.'}</p>`;
+    }
+    const after = st.events.filter((e) => e.d && e.d.tale === t.id), named = st.people.filter((p) => p.named === t.id);
+    const came = Object.keys(t.stone).map((vid) => { const v = vOf(+vid); return v ? `<p class="fam">Cut into the standing stone at ${esc(v.name)}: ${quote(sim().taleText(t, t.stone[vid], true))} There it can no longer change.</p>` : ''; }).join('') + (named.length ? `<p class="fam">Named after it: ${named.map((p) => pLink(p.id)).join(', ')}.</p>` : '');
+    if (after.length || came) out += `<h4>What came of it</h4>${came}${after.length ? `<ol class="chron">${after.slice(-8).map((e) => eventLi(e)).join('')}</ol>` : ''}`;
+    if (t.ev && st.events.some((e) => e.id === t.ev)) out += `<p class="fam"><button class="link" data-e="${t.ev}">Why it happened</button></p>`;
+    return out + '</article>';
+  }
+  function legends() {
+    const st = S(), carr = new Map(); for (const p of st.people) if (!p.gone) for (const k in p.lore) { const c = carr.get(+k); if (c) c.push(p); else carr.set(+k, [p]); }
+    const live = st.tales.filter((t) => !t.lost).sort((a, b) => b.t - a.t || b.id - a.id), lost = st.tales.filter((t) => t.lost).sort((a, b) => b.lost - a.lost), count = {}; for (const t of st.tales) count[t.stage] = (count[t.stage] || 0) + 1;
+    let out = '<p class="hint">A tale lives in the heads of those who carry it. Every telling is one person choosing what to tell, to whom and why, and it can change in the telling. While somebody lives who saw it happen, a teller can be set right. After that, nobody can.</p>';
+    out += '<h3>By the fire</h3>'; for (const v of st.villages) if (v.pop) out += fireside(v);
+    out += `<h3>The tales</h3><p class="stages">${Object.keys(STAGE).filter((k) => count[k]).map((k) => `<span class="chip st-${k}">${count[k]} ${STAGE[k]}</span>`).join('') || '<span class="hint">Nothing has happened yet that anyone would tell.</span>'}</p>`;
+    out += live.map((t) => taleCard(t, carr, ui.tale === t.id)).join('');
+    if (lost.length) out += `<h3>Lost · ${lost.length}</h3><p class="hint">Nobody alive can tell these. Only this page remembers them.</p>${lost.map((t) => taleCard(t, carr, ui.tale === t.id)).join('')}`;
+    const sagas = st.villages.filter((v) => v.pop).map((v) => [v, sim().saga(v)]).filter((x) => x[1] && x[1].parts.length);
+    if (sagas.length) out += '<h3>The sagas</h3><p class="hint">Everything a village remembers, in order, in the words of whoever there carries the most of it.</p>' + sagas.map(([v, sg]) => `<details class="sagatext"><summary>The saga of ${esc(v.name)}, as ${esc(sg.teller.name)} tells it · ${many(sg.parts.length, 'tale')}</summary>${sg.parts.map((x) => `<p>${esc(x.text)}</p>`).join('')}</details>`).join('');
+    out += '<h3>Customs, sayings and beliefs</h3>'; let any = false;
+    for (const v of st.villages) if (v.pop && v.customs.length) { any = true; out += `<div class="ver"><span><i class="dot" style="background:${VCOL[v.color]}"></i>${esc(v.name)}</span>${v.customs.map((c) => { const t = c.tale ? st.tales.find((x) => x.id === c.tale) : null; return `<p>${esc(c.text)}${t ? ` <small class="from">from ${tLink(t)}</small>` : ''}</p>`; }).join('')}</div>`; }
+    if (!any) out += '<p class="hint">None yet. They grow out of the tales that are told most.</p>';
     const rum = st.rumours.slice(-6).reverse(); if (rum.length) out += '<h3>Rumours</h3>' + rum.map((r) => `<p class="${r.about === r.truth ? '' : 'warn'}">${esc(vOf(r.v)?.name)} ${r.open ? 'believes' : 'believed'} ${pLink(r.about)} a thief. ${r.about === r.truth ? 'True.' : `False: it was ${pLink(r.truth)}.${r.open ? '' : ' The truth came out.'}`}</p>`).join('');
     if (st.places.length) out += '<h3>Named places</h3><div class="fam-row">' + st.places.map((p) => `<button data-go="${p.x},${p.z}">${esc(p.name)}</button>`).join('') + '</div>';
     return out;
@@ -203,15 +266,16 @@ export function createPanel(ctx) {
     const k = state.skip; skipping.hidden = !k; skips.hidden = !!k;
     if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))); skipBar.style.width = `${(f * 100).toFixed(1)}%`; skipText.textContent = `Letting ${span((k.until - k.from) / 1000)} pass… ${Math.round(f * 100)}%`; }
     for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab));
-    const sel = state.sel && sim().person(state.sel), key = [ui.tab, st.events.length, state.sel, ui.open, ui.major, state.tool, ui.vision?.running ? ui.vision.progress : ui.vision?.from, state.snaps.length, ui.note, ui.tab === 'people' ? Math.floor(performance.now() / (sel ? 500 : 3000)) : ui.tab === 'history' ? Math.floor(st.t / 6) : 0, state.follow].join('|');
+    const sel = state.sel && sim().person(state.sel), key = [ui.tab, st.events.length, st.loreRev, state.sel, ui.open, ui.tale, ui.major, state.tool, ui.vision?.running ? ui.vision.progress : ui.vision?.from, state.snaps.length, ui.note, ui.tab === 'people' ? Math.floor(performance.now() / (sel ? 500 : 3000)) : ui.tab === 'history' ? Math.floor(st.t / 6) : 0, state.follow].join('|');
     // Redraw only when what would be shown has changed, and never under a finger that is half way through a tap.
-    if ((force || key !== ui.key) && !ui.held) { ui.key = key; const html = RENDER[ui.tab](); if (html !== ui.html) { ui.html = html; const top = el.scrollTop, open = [...body.querySelectorAll('details')].map((d) => d.open); body.innerHTML = html; body.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; }); if (ui.tab === 'history') drawGraph(); el.scrollTop = top; } }
+    if ((force || key !== ui.key) && !ui.held) { ui.key = key; const html = RENDER[ui.tab](); if (html !== ui.html) { ui.html = html; const top = el.scrollTop, open = [...body.querySelectorAll('details')].map((d) => d.open); body.innerHTML = html; body.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; }); if (ui.tab === 'history') drawGraph(); el.scrollTop = top; if (ui.jump) body.querySelector('.tale.open')?.scrollIntoView({ block: 'nearest' }); } ui.jump = false; }
     if (force || (window.saga.frames = (window.saga.frames || 0) + 1) % 4 === 0) drawMap();
   }
   body.addEventListener('pointerdown', () => { ui.held = true; }); addEventListener('pointerup', () => { ui.held = false; }); addEventListener('pointercancel', () => { ui.held = false; });
   body.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-p],[data-e],[data-v],[data-go],[data-act],[data-tool],[data-snap]'); if (!t) return; const d = t.dataset;
+    const t = e.target.closest('[data-p],[data-e],[data-v],[data-go],[data-act],[data-tool],[data-snap],[data-tale]'); if (!t) return; const d = t.dataset;
     if (d.p) return select(+d.p);
+    if (d.tale) { const there = ui.tab === 'legends'; ui.tale = there && ui.tale === +d.tale ? 0 : +d.tale; ui.tab = 'legends'; ui.jump = !there; return update(true); }
     if (d.v) { const v = vOf(+d.v); if (v) focusOn(v.x, v.z); return; }
     if (d.go) { const [x, z] = d.go.split(',').map(Number); return focusOn(x, z); }
     if (d.tool) return setTool(state.tool === d.tool ? null : d.tool);

@@ -3,8 +3,8 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent } from './props.js?b=12';
-import { BUILD } from './build.js?b=12';
+import { PALETTE, makeTent } from './props.js?b=13';
+import { BUILD } from './build.js?b=13';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#a08655', '#7d6640'], LEAF = '#5a3f2c', WETCLAY = '#85523c', CUT = '#c9a877';

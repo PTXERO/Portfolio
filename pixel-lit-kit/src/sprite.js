@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, LIGHT } from './glsl.js?b=12';
+import { UTIL, LIGHT } from './glsl.js?b=13';
 
 const HEAD = /* glsl */ `
 uniform vec3 uOrigin;uniform float uSpan,uAnchor,uRoll,uFade;uniform vec2 uGrid,uTile;

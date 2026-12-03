@@ -1,8 +1,8 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, SHALLOW, GRASS } from './world.js?b=12';
-import { DAY, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=12';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, SHALLOW, GRASS } from './world.js?b=13';
+import { DAY, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=13';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -178,8 +178,8 @@ export function installWild(C) {
     if (chance(S, clamp(0.3 + 0.04 * p.skill.hunt + 0.25 * p.g.str + (v.stock.tools >= 1 ? 0.15 : 0)))) w.hp -= 0.55;
     if (w.hp <= 0) {
       w.gone = true; C.sweep = true; v.stock.cloth += 2; p.renown += 2; think(p, 'victor', 0.2, 20 * DAY); note(p, 'The wolf is dead.');
-      const pk = S.packs.find((x) => x.id === w.pack), old = S.tales.find((t) => t.kind === 'wolfkill' && t.truth.hero === p.id);
-      if (old) { old.truth.n++; for (const k in old.by) old.by[k].n++; emit('wolfkill', `${nm(p)} killed another wolf.`, { who: [p.id], v: v.id, x: p.x, z: p.z, because: [pk?.ev], w: 3 }); }
+      const pk = S.packs.find((x) => x.id === w.pack), old = S.tales.some((t) => t.kind === 'wolfkill' && t.truth.hero === p.id && !t.lost);
+      if (old) C.again('wolfkill', p.id, emit('wolfkill', `${nm(p)} killed another wolf.`, { who: [p.id], v: v.id, x: p.x, z: p.z, because: [pk?.ev], w: 3 }));
       else emit('wolfkill', `${nm(p)} stood against the pack and killed a wolf.`, { who: [p.id], v: v.id, x: p.x, z: p.z, because: [pk?.ev], w: 4, place: 'Wolf Hollow', tale: { kind: 'wolfkill', tone: 'glory', hero: p.id, n: 1 } });
       return;
     }
@@ -192,15 +192,19 @@ export function installWild(C) {
   function arrive(v, x, z, count, god = 0) {
     // Whoever the village looks to counts the new mouths against the store before saying yes.
     const head = C.living(v.head), days = v.pop > 0 ? C.foodDays(v) * v.pop / (v.pop + count) : 99;
-    if (v.pop >= 6 && days < 45) {
+    if (v.pop >= 6 && days < (C.says(v, 'stranger') ? 30 : 45)) {              // a village that says "feed the stranger first" takes them in on less
       if (head) C.note(head, `Sent ${count > 1 ? 'a family' : 'a stranger'} on their way. With ${count} more to feed the store would last ${Math.round(days)} days.`);
       return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(days)} days.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2 });
     }
-    const fam = houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, x: x + between(S, -1, 1), z: z + between(S, -1, 1), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
+    const fam = houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, x: clamp(x + between(S, -1, 1), 0.05, N - 0.05), z: clamp(z + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
     const a = one({ age: between(S, 18, 38) }); a.hh = a.id; if (count > 1) { const b = one({ age: between(S, 18, 38), sex: a.sex === 'f' ? 'm' : 'f' }); a.spouse = b.id; b.spouse = a.id; b.hh = a.id; like(a, b, 0.7); like(b, a, 0.7); if (count > 2) { const c = one({ age: between(S, 4, 12), mother: (a.sex === 'f' ? a : b).id, father: (a.sex === 'f' ? b : a).id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; } }
     for (const p of folk) plan(p, 'settle', [['go', v.sx + between(S, -1, 1), v.sz + 1], ['fx', 'join', v.id]], 'Looking for a fire to sit at.');
+    if (chance(S, 0.5)) C.farTale(a);                                        // and, as often as not, a tale from wherever they came from
     v.pop = C.members(v).length;
-    return emit('stranger', count > 1 ? `${a.name} ${fam} and ${count - 1 > 1 ? 'family' : C.living(a.spouse).name} came out of the wild and asked ${v.name} for a place at the fire.` : `A stranger, ${a.name} ${fam}, came out of the wild and asked ${v.name} for a place at the fire.`, { who: folk.map((p) => p.id), v: v.id, x, z, because: [god], w: 3, tale: count === 1 ? { kind: 'stranger', tone: 'wonder', hero: a.id, x: v.name } : null });
+    const first = count === 1 && !v.firsts.stranger;                         // the first stranger a village takes in is a tale; the ones after are neighbours
+    const e = emit('stranger', count > 1 ? `${a.name} ${fam} and ${count - 1 > 1 ? 'family' : C.living(a.spouse).name} came out of the wild and asked ${v.name} for a place at the fire.` : `A stranger, ${a.name} ${fam}, came out of the wild and asked ${v.name} for a place at the fire.`, { who: folk.map((p) => p.id), v: v.id, x, z, because: [god], w: 3, tale: first ? { kind: 'stranger', tone: 'wonder', hero: a.id, x: v.name } : null });
+    if (first) v.firsts.stranger = e;
+    return e;
   }
   function starfall(x, z, v, god = 0) {
     x = Math.floor(x); z = Math.floor(z); if (!T.open(x, z)) { const s = T.near(x, z, 8, (a, b) => T.open(a, b)); if (!s) return 0; [x, z] = s; }
@@ -217,7 +221,8 @@ export function installWild(C) {
       const foodish = give === 'grain' || give === 'bread' || give === 'meat' || give === 'fish' || give === 'berries', want = v.stock.tools < 1 + v.pop * 0.15 ? 'tools' : C.foodDays(v) < 40 && !foodish ? 'grain' : 'cloth', n = Math.min(foodish ? 200 : 14, Math.floor(C.surplus(v, give)));
       const worth = n * (foodish ? 0.07 : 1), got = want === 'tools' ? Math.max(1, Math.round(worth / 4)) : want === 'cloth' ? Math.max(1, Math.round(worth / 3)) : Math.round(worth * 14);
       v.stock[give] -= n; v.stock[want] += got; S.cart = { v: v.id, x: v.sx + 1.5, z: v.sz + 1.2, until: S.t + 30 }; C.treeRev++;
-      return emit('trader', `A trader stopped at ${v.name}: ${n} ${give} for ${got} ${want}, and the news from over the hills.`, { v: v.id, w: 2 });
+      const ear = best(C.adults(v), (p) => p.skill.lore + 3 * p.g.zest), tale = ear && chance(S, 0.12) ? C.farTale(ear, true) : null; if (tale) C.note(ear, `The trader told me ${C.title(tale)}.`);
+      return emit('trader', `A trader stopped at ${v.name}: ${n} ${give} for ${got} ${want}, and the news from over the hills${tale ? `. The trader left ${ear.name} a tale: ${C.title(tale)}` : ''}.`, { who: tale ? [ear.id] : [], v: v.id, w: 2 });
     },
     bounty: (v) => { for (const n of S.nodes) if (n.type === 'bush') n.n = n.max; for (let i = 0; i < 5 && S.groves?.length; i++) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } return emit('bounty', 'A mild spell. The bushes are heavy and the deer have come back.', { v: v.id, w: 2 }); },
     wolves: (v) => { let pk = best(S.packs, (p) => -dist(p.x, p.z, v.x, v.z)); if (!pk) { const s = edge(v); pk = spawnPack(s[0], s[1], 3 + Math.floor(rnd(S) * 2)); } pk.hunger = 4; return 1; },
@@ -260,7 +265,7 @@ export function installWild(C) {
   C.daily = () => {
     weatherDaily(); ecology(); packsDaily();
     for (const v of S.villages) C.townDaily(v);
-    C.storyteller(); C.rumoursDaily(); C.prune();
+    C.storyteller(); C.rumoursDaily(); C.legendsDaily(); C.prune();
     S.hist.push([calendar().day, S.people.length, ...S.villages.map((v) => v.pop)]); if (S.hist.length > 1500) S.hist = S.hist.filter((h, i) => i % 2 === 1 || i > 750);
     if (S.people.some((p) => p.gone)) C.sweep = true;
   };

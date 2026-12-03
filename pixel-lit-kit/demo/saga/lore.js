@@ -1,15 +1,9 @@
-// Emberwick Saga: the story layer. Every event records what caused it; the
-// notable ones become tales that drift as they are retold; tales harden into
-// customs, epithets and place names; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=12';
-import { DAY, YEAR, calendarOf } from './clock.js?b=12';
+// Emberwick Saga: the story layer. Every event records what caused it; the notable ones become tales
+// (legends.js); places get names; people explain the sky with whatever just happened; rumour blames
+// the wrong person; and a storyteller keeps the pressure up.
+import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=13';
+import { DAY, YEAR, calendarOf } from './clock.js?b=13';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
-const FLOURISH = {
-  glory: ['and the wolves have feared that name since', 'with nothing but a burning branch', 'while the whole village slept', 'and did not boast of it after', 'though the snow was waist-deep'],
-  sorrow: ['and the fire burned low for nine nights', 'and the river ran quiet that day', 'and no bird sang till spring', 'which the elders had warned of'],
-  wonder: ['guided by a white stag', 'and the stars stood still to watch', 'as an old song had promised', 'and the ground was warm for a year after'],
-};
-const EPITHET = { wolfkill: 'Wolfsbane', founding: 'the Founder', rescue: 'Firewalker', gift: 'the Generous', healing: 'Kindhand', starfall: 'Starfinder', wronged: 'the Wronged', carving: 'the Carver' };
 
 export function installLore(C) {
   const S = C.S;
@@ -24,8 +18,8 @@ export function installLore(C) {
     if (o.d) e.d = o.d;
     S.events.push(e); S.tension = clamp(S.tension + (TENSION[type] || 0));
     for (const id of e.who) { const p = C.living(id); if (p) { p.mem.push([S.t, text, e.id]); if (p.mem.length > 14) p.mem.shift(); } }
-    if (e.w >= 3 && o.tale) newTale(e, o.tale);
-    if (e.w >= 3 && o.place && e.x != null && !placeAt(e.x, e.z, 5) && !S.villages.some((v) => dist(v.x, v.z, e.x, e.z) < 9)) namePlace(e.x, e.z, o.place, e.id);
+    if (e.w >= 3 && o.place && e.x != null && !placeAt(e.x, e.z, 5) && !S.villages.some((v) => dist(v.x, v.z, e.x, e.z) < 9)) namePlace(e.x, e.z, o.place, e.id);      // named first, so the tale can say where
+    if (e.w >= 3 && o.tale) C.newTale(e, o.tale);
     return e.id;
   }
   // Walk back through the causes of an event: [[event, depth], ...].
@@ -49,83 +43,7 @@ export function installLore(C) {
     return place;
   }
 
-  // --- tales ----------------------------------------------------------------------
-  // truth is fixed forever; each village keeps its own version, which drifts.
-  const TALE = {
-    wolfkill: (h, n, where) => `${h} slew ${n === 1 ? 'a wolf' : `${n} wolves`}${where}`,
-    founding: (h, n, where, x) => `${h} led ${n} souls into the wild and lit the first fire of ${x}`,
-    fire: (h, n, where) => `the great fire${where} burned ${n} trees to ash`,
-    death: (h, n, where, x) => `${h} ${x}${where}`,
-    gift: (h, n, where, x) => `${h} carried ${n} loads of food to starving ${x}`,
-    starfall: (h, n, where) => `a star fell${where} and ${h} was first to touch it`,
-    wronged: (h, n, where, x) => `${h} was blamed for a theft that ${x} had done`,
-    rescue: (h, n, where, x) => `${h} walked into the flames${where} and carried out ${x}`,
-    healing: (h, n, where, x) => `${h} sat ${n} nights with ${x} and would not let the fever win`,
-    feud: (h, n, where, x) => `the people of ${h} and ${x} came to blows${where}`,
-    winter: (h, n, where, x) => `the hungry winter took ${n} from ${x}`,
-    carving: (h, n, where, x) => `${h} cut the story of ${x} into the standing stone`,
-    stranger: (h, n, where, x) => `${h} came out of the wild with nothing and was given a place at the fire of ${x}`,
-  };
-  function newTale(e, o) {
-    const hero = o.hero ?? e.who[0] ?? null, hp = hero ? C.anyone(hero) : null, place = e.x != null ? placeAt(e.x, e.z, 2) : null;
-    const tale = { id: S.next++, ev: e.id, kind: o.kind, tone: o.tone || 'glory', t: S.t, truth: { hero, name: o.name ?? (hp ? hp.name : ''), n: o.n ?? 1, x: o.x ?? '', where: place ? place.name : '' }, by: {} };
-    S.tales.push(tale);
-    for (const v of S.villages) if (o.all || v.id === e.v || (o.also || []).includes(v.id)) tale.by[v.id] = { ...tale.truth, extra: [], told: 0, log: [] };
-    return tale;
-  }
-  const taleText = (tale, ver = tale.truth) => { const where = ver.where ? ` at ${ver.where}` : ''; const s = TALE[tale.kind](ver.name, ver.n, where, ver.x); return s.charAt(0).toUpperCase() + s.slice(1) + (ver.extra?.length ? ', ' + ver.extra.join(', ') : '') + '.'; };
-  // An evening telling: pick a tale, maybe embroider it, and pass it on.
-  function tell(teller, v, listeners) {
-    const known = S.tales.filter((t) => t.by[v.id]); if (!known.length) return null;
-    let total = 0; const weights = known.map((t) => { const ver = t.by[v.id], hero = t.truth.hero && C.anyone(t.truth.hero); const w = 1 + ver.told * 0.15 + (hero && hero.family === teller.family ? 1.5 : 0) + (S.t - t.t < YEAR ? 1.5 : 0); total += w; return w; });
-    let r = rnd(S) * total, tale = known[0]; for (let i = 0; i < known.length; i++) { r -= weights[i]; if (r <= 0) { tale = known[i]; break; } }
-    const ver = tale.by[v.id]; ver.told++;
-    if (!ver.fixed && chance(S, clamp(0.16 + 0.25 * teller.g.zest - 0.02 * teller.skill.lore, 0.04, 0.5))) {
-      const roll = rnd(S), before = taleText(tale, ver);
-      if (roll < 0.4 && ver.n > 0 && TALE[tale.kind].toString().includes('${n')) ver.n = Math.ceil(ver.n * 1.4) + 1;
-      else if (roll < 0.6 && tale.truth.hero && tale.truth.hero !== teller.id && S.t - tale.t > YEAR && !C.living(tale.truth.hero)) {
-        const kin = C.anyone(teller.father) || C.anyone(teller.mother); if (kin && kin.name !== ver.name) ver.name = kin.name; else ver.extra.push(pick(S, FLOURISH[tale.tone]));
-      } else if (ver.extra.length < 3) { const f = pick(S, FLOURISH[tale.tone]); if (!ver.extra.includes(f)) ver.extra.push(f); }
-      const after = taleText(tale, ver);
-      if (after !== before) { ver.log.push([S.t, teller.name, after]); if (ver.log.length > 8) ver.log.shift(); }
-    }
-    for (const p of listeners) { p.need.joy = clamp(p.need.joy + 0.12); if (ver.told >= 8 && tale.truth.hero && !C.living(tale.truth.hero)) C.gripe?.(p, 'glory', 1); C.think(p, 'tale', 0.05, 30); p.skill.lore = Math.min(10, p.skill.lore + 0.03); }
-    teller.skill.lore = Math.min(10, teller.skill.lore + 0.08);
-    const hero = tale.truth.hero && C.living(tale.truth.hero);
-    if (hero) { C.think(hero, 'honoured', 0.1, 60); hero.renown += 0.2; }
-    if (hero && !hero.epithet && ver.told >= 4 && EPITHET[tale.kind]) {
-      hero.epithet = EPITHET[tale.kind]; hero.renown += 2;
-      emit('epithet', `After so many tellings, people have taken to calling ${hero.name} "${hero.epithet}".`, { who: [hero.id], v: v.id, because: [tale.ev], w: 2 });
-    }
-    customsFrom(tale, ver, v);
-    return tale;
-  }
-  // A stone carving fixes one village's version for good: writing stops the drift.
-  function carve(p, v) {
-    const tale = best(S.tales.filter((t) => t.by[v.id] && !t.by[v.id].fixed), (t) => t.by[v.id].told); if (!tale) return null;
-    tale.by[v.id].fixed = true; return tale;
-  }
-
-  // --- customs: what a village does because of what it remembers --------------------
-  function customsFrom(tale, ver, v) {
-    const has = (k) => v.customs.some((c) => c.k === k);
-    if (ver.told === 6 && tale.tone !== 'sorrow' && v.customs.filter((c) => c.k === 'festival').length < 2) {
-      const cal = calendar(tale.t), name = tale.kind === 'wolfkill' ? `${ver.name}'s Night` : tale.kind === 'founding' ? 'First Fire' : tale.kind === 'starfall' ? 'Star Night' : tale.kind === 'gift' ? 'the Giving' : `${ver.name}'s Day`;
-      if (!v.customs.some((c) => c.name === name)) {
-        v.customs.push({ k: 'festival', name, doy: cal.doy, tale: tale.id, since: S.t, text: `${name} is kept every ${SEASONS[cal.season]}, on day ${cal.dos}.` });
-        emit('custom', `${v.name} will keep ${name} each year, for the tale they tell: "${taleText(tale, ver)}"`, { v: v.id, because: [tale.ev], w: 3 });
-      }
-    }
-    if (ver.told === 3 && tale.tone === 'sorrow' && tale.kind === 'death') {
-      const e = S.events.find((x) => x.id === tale.ev), what = e?.d?.taboo;
-      if (what && e.x != null && !v.customs.some((c) => c.k === 'taboo' && dist(c.x, c.z, e.x, e.z) < 6)) {
-        const place = placeAt(e.x, e.z, 2), where = place ? place.name : 'that place', verb = { chop: 'fells a tree', fish: 'casts a line', hunt: 'hunts', mine: 'breaks stone' }[what];
-        v.customs.push({ k: 'taboo', what, x: e.x, z: e.z, r: 7, since: S.t, text: `No one ${verb} at ${where}.` });
-        emit('custom', `Since ${ver.name} died there, no one from ${v.name} ${verb} at ${where}.`, { v: v.id, x: e.x, z: e.z, because: [tale.ev], w: 3 });
-      }
-    }
-    if (tale.kind === 'wolfkill' && ver.told === 2 && !has('watch')) { v.customs.push({ k: 'watch', since: S.t, text: 'A watch is kept every night.' }); emit('custom', `${v.name} now keeps a watch every night.`, { v: v.id, because: [tale.ev], w: 2 }); }
-  }
+  // --- customs: what a village does because of what it remembers (they grow out of tellings: legends.js) ---
   const taboo = (v, what, x, z) => v.customs.some((c) => c.k === 'taboo' && c.what === what && dist(c.x, c.z, x, z) < c.r);
   const believes = (v, k) => v.customs.some((c) => c.k === 'belief' && c.b === k);
   const festivalToday = (v) => { const doy = calendar().doy; return v.customs.find((c) => c.k === 'festival' && c.doy === doy && S.t - c.since > DAY * 2); };
@@ -164,8 +82,9 @@ export function installLore(C) {
     const suspect = best(others, (p) => -folk.reduce((a, q) => a + (q.rel[p.id]?.a ?? 0), 0) / folk.length + (S.t - p.joined < YEAR ? 0.6 : 0) + (p.thief ? 0.5 : 0) + rnd(S) * 0.3);
     const right = chance(S, 0.3), about = right ? truth : suspect;
     const r = { id: S.next++, v: v.id, about: about.id, truth: truth.id, ev, t: S.t, open: true }; S.rumours.push(r);
-    for (const q of folk) if (q.id !== about.id) C.like(q, about, -0.18);
-    C.think(about, 'accused', -0.22, 8 * DAY, ev);
+    const slow = C.says(v, 'blame') ? 0.5 : 1;                                // a village that says "be slow to blame" is
+    for (const q of folk) if (q.id !== about.id) C.like(q, about, -0.18 * slow);
+    C.think(about, 'accused', -0.22 * slow, 8 * DAY, ev);
     r.say = emit('rumour', `${what} Word went round ${v.name} that ${about.name} was to blame${about.id === truth.id ? '.' : ' — wrongly.'}`, { who: [about.id], v: v.id, because: [ev], w: 2, d: { false: about.id !== truth.id } });
     return r;
   }
@@ -193,11 +112,11 @@ export function installLore(C) {
     const options = [
       ['stranger', v.cond.famine ? 0 : pop < 16 ? 2.5 : 1], ['trader', v.pop > 7 ? (v.cond.famine ? 3.5 : 1.4) : 0], ['bounty', (calm ? 0.6 : 3) * (v.cond.famine ? 2 : 1)],
       ['wolves', calm ? (cal.season === 3 ? 3 : 1) * Math.min(1, v.pop / 8) : 0], ['fever', calm ? 0.35 + v.pop / 40 : 0], ['blight', calm && fields && !v.cond.blight ? 0.7 : 0],
-      ['storm', calm && cal.season < 3 ? 1.3 : 0], ['frost', calm && cal.season >= 2 ? 1.6 : 0], ['star', 0.2],
+      ['storm', calm && cal.season < 3 ? 1.3 : 0], ['frost', calm && cal.season >= 2 ? 1.6 : 0], ['star', 0.07],
     ];
     let total = 0; for (const o of options) total += o[1];
     let r = rnd(S) * total; for (const [k, w] of options) { r -= w; if (r <= 0) { if (C.inc[k](v)) S.lastInc = S.t; return; } }
   }
 
-  return { emit, why, prune, calendar, nm, village, placeAt, namePlace, newTale, taleText, tell, carve, taboo, believes, festivalToday, omen, rumour, rumoursDaily, storyteller };
+  return { emit, why, prune, calendar, nm, village, placeAt, namePlace, taboo, believes, festivalToday, omen, rumour, rumoursDaily, storyteller };
 }

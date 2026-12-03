@@ -1,9 +1,9 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, SAND, GRASS } from './world.js?b=12';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=12';
-import { BUILD, needOf, needBy } from './build.js?b=12';
-import { NAME } from './town.js?b=12';
+import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, SAND, GRASS } from './world.js?b=13';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=13';
+import { BUILD, needOf, needBy } from './build.js?b=13';
+import { NAME } from './town.js?b=13';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -174,7 +174,7 @@ export function installWork(C) {
       case 'heal': { const q = C.living(job.id); if (!q || q.id === p.id) return null; C.locate(q); const hb = q.in && building(q.in); q.tended = calendar().day; return hb ? [go(...C.door(hb)), ['in', hb.id], ['do', 1200, 'tend'], ['fx', 'heal', q.id], ['out']] : [go(q.x + 0.6, q.z + 0.3), ['face', q.x, q.z], ['do', 1200, 'tend'], ['fx', 'heal', q.id]]; }
       case 'guard': { const w = ['do', 1800, 'guard'], f = ['fx', 'guard']; return [go(job.x + (p.id % 3) - 1, job.z), w, f, w, f]; }
       case 'douse': return [go(job.x + 0.5, job.z + 1.2, 'run'), ['face', job.x + 0.5, job.z + 0.5], ['do', 60, 'throw'], ['fx', 'douse', job.x, job.z]];
-      case 'teach': return [go(...C.seat(p, v, 2.6)), ['face', v.x + 0.5, v.z + 0.5], ['do', 2700, 'talk'], ['fx', 'teach']];
+      case 'teach': return [go(...C.seat(p, v, 2.6)), ['face', v.x + 0.5, v.z + 0.5], ['fx', 'lesson'], ['do', 2700, 'tell'], ['fx', 'teach']];
       case 'plant': { const s = T.near(v.x + between(S, -14, 14), v.z + between(S, -14, 14), 6, (x, z) => L.kind[z * N + x] === GRASS && L.occ[z * N + x] === 0 && L.wear[z * N + x] < 30, 0); if (!s) return null; return [go(s[0] + 0.5, s[1] + 0.8), ['face', s[0] + 0.5, s[1] + 0.5], ['do', 600, 'dig'], ['fx', 'plant', s[0] + 0.5, s[1] + 0.5]]; }
       case 'trade': { const u = village(job.id), goods = tradeGoods(v, u); if (!goods) return null; return [at(goods[0]), lift, ['fx', 'take', goods[0], Math.max(1, Math.min(40, Math.floor(surplus(v, goods[0]))))], go(u.sx, u.sz), ['fx', 'trade', u.id, goods[1]], ['do', 900, 'talk'], ['fx', 'visit'], ['fx', 'bring']]; }
       case 'gift': { const u = village(job.id); return [at('food'), lift, ['fx', 'takeFood', 40], go(u.sx, u.sz), ['fx', 'gift', u.id], ['do', 900, 'talk'], ['fx', 'visit'], go(v.sx, v.sz)]; }
@@ -318,7 +318,11 @@ export function installWork(C) {
   };
   FX.guard = (p) => { learn(p, null, 'guard', 0.5); p.renown += 0.004; };
   FX.douse = (p, x, z) => { const water = village(p.village).has.well || T.near(x, z, 10, (a, b) => T.kindAt(a, b) <= SHALLOW); const before = S.fires.length; S.fires = S.fires.filter((f) => !(Math.abs(f.x - x) <= 1 && Math.abs(f.z - z) <= 1 && chance(S, water ? 0.6 : 0.3))); if (S.fires.length < before) { p.renown += 0.1; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (T.inside(x + dx, z + dz)) C.dirty.add((z + dz) * N + x + dx); } if (chance(S, 0.02)) C.wound(p, between(S, 0.2, 0.6), 'fighting the fire', S.blaze?.ev); };
-  FX.teach = (p) => { const v = village(p.village); v.taught = calendar().day; const top = best(Object.keys(p.skill), (k) => p.skill[k]); for (const q of S.people) if (q.village === v.id && q.age >= 4 && q.age < ADULT && dist(q.x, q.z, v.x, v.z) < 12) { q.skill.lore = Math.min(10, q.skill.lore + 0.02); q.skill[top] = Math.min(6, q.skill[top] + 0.02); settle(q); q.need.joy = clamp(q.need.joy + 0.05); } learn(p, 'lore', 'lore', 0.75); };
+  // A lesson by the fire: the children within call come and sit, and are given a skill and a tale.
+  const pupils = (v, r) => S.people.filter((q) => q.village === v.id && q.age >= 4 && q.age < ADULT && !q.gone && !q.in && !q.io && !q.asleep && dist(C.locate(q).x, q.z, v.x, v.z) < r);
+  FX.lesson = (p) => { const v = village(p.village), day = calendar().day; if (v.taught === day) return false; v.taught = day;      // one lesson a day: whoever gets to the fire second finds it already begun
+    for (const q of pupils(v, 30)) { const k = q.task && q.task.k; if (k === 'play' || k === 'idle' || k === 'social') plan(q, 'listen', [['go', ...C.seat(q, v, 2.2 + (q.id % 3) * 0.5)], ['face', p.x, p.z], ['do', 2500 + (q.id % 5) * 30, 'sit']], `${p.name} is teaching by the fire. Going to listen.`); } };
+  FX.teach = (p) => { const v = village(p.village), kids = pupils(v, 12); v.taught = calendar().day; const top = best(Object.keys(p.skill), (k) => p.skill[k]); for (const q of kids) { q.skill.lore = Math.min(10, q.skill.lore + 0.02); q.skill[top] = Math.min(6, q.skill[top] + 0.02); settle(q); q.need.joy = clamp(q.need.joy + 0.05); } C.teachTale(p, kids); learn(p, 'lore', 'lore', 0.75); };
   FX.plant = (p, x, z) => { const v = village(p.village); S.trees.push({ id: S.next++, x, z, kind: chance(S, 0.5) ? 0 : 1, age: 0.5 }); C.treeRev++; if (v.plantDue > 0) v.plantDue--; };
   FX.trade = (p, uid, want) => {
     const v = village(p.village), u = village(uid); if (!p.carry || !u) return;
@@ -326,16 +330,13 @@ export function installWork(C) {
     C.rel(v, u, 0.05); C.rel(u, v, 0.05);
     const key = `trade${Math.min(v.id, u.id)}_${Math.max(v.id, u.id)}`; if (!S.firsts) S.firsts = {};
     if (!S.firsts[key]) S.firsts[key] = emit('trade', `${nm(p)} carried ${n} ${res} from ${v.name} to ${u.name} and came home with ${k} ${want}: the first trade between them.`, { who: [p.id], v: v.id, w: 2 });
-    // News travels with goods: each village may pick up one of the other's tales.
-    for (const [a, b] of [[v, u], [u, v]]) { const t = best(S.tales.filter((x) => x.by[a.id] && !x.by[b.id]), (x) => x.by[a.id].told + rnd(S)); if (t && chance(S, 0.4)) t.by[b.id] = { ...JSON.parse(JSON.stringify(t.by[a.id])), told: 0, log: [[S.t, p.name, `heard in ${a.name}`]] }; }
+    C.exchange(p, u);                                                        // news travels with goods: a tale each way, with whoever is at the fire
   };
   FX.visit = (p) => { const q = best(C.around(p, 9, (x) => x.village !== p.village && x.age >= ADULT && !x.asleep), (x) => (p.rel[x.id]?.a ?? 0) + (!x.spouse && !p.spouse && x.sex !== p.sex ? 0.6 : 0) + rnd(S) * 0.5); if (q) C.chat(p, q); };
   FX.gift = (p, uid) => {
     const v = village(p.village), u = village(uid); if (!p.carry || !u) return; const n = p.carry[1]; u.stock.bread += n; p.carry = null;
     C.rel(v, u, 0.3); C.rel(u, v, 0.35); p.renown += 1;
-    const old = S.tales.find((t) => t.kind === 'gift' && t.truth.hero === p.id && S.t - t.t < YEAR / 4);
-    if (old) { old.truth.n++; for (const k in old.by) old.by[k].n++; }
-    else emit('gift', `${nm(p)} carried food from ${v.name} to starving ${u.name}.`, { who: [p.id], v: v.id, because: [u.cond.famine], w: 4, tale: { kind: 'gift', tone: 'glory', hero: p.id, n: 1, x: u.name, also: [u.id] } });
+    if (!C.again('gift', p.id, 0, YEAR / 4)) emit('gift', `${nm(p)} carried food from ${v.name} to starving ${u.name}.`, { who: [p.id], v: v.id, because: [u.cond.famine], w: 4, tale: { kind: 'gift', tone: 'glory', hero: p.id, n: 1, x: u.name, also: [u.id] } });
     for (const q of C.members(u)) think(q, 'gift', 0.12, 12 * DAY);
     C.feudCheck(v, u);
   };

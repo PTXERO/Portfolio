@@ -93,12 +93,33 @@
 .saga .cols li span{color:var(--muted,#7d8b92);font-size:11px}
 .saga .warn,.saga .note{font-size:12px;border-left:2px solid var(--bad,#e5484d);padding:4px 8px;margin:6px 0;background:rgba(229,72,77,.08)}
 .saga .note{border-color:var(--accent,#ff9a3d);background:rgba(255,154,61,.08)}
-.saga .tale{border-top:1px solid var(--line,#263039);padding:8px 0;cursor:pointer}
-.saga .tale .truth{margin:2px 0 6px;font-size:13px;color:#f1e3c6}
+.saga .fire{margin:0 0 8px;padding:7px 9px;border:1px solid var(--line,#263039);border-radius:8px;font-size:12px}
+.saga .fire.live{border-color:var(--accent,#ff9a3d)}
+.saga .fire>span{font-size:11px;color:var(--muted,#7d8b92)}
+.saga .fire p{margin:3px 0 0}.saga .fire blockquote{margin:6px 0 2px}
+.saga .fire small,.saga .line small,.saga .lore small{color:var(--muted,#7d8b92);font-size:11px}
+.saga .drift{color:#e2b93b}
+.saga .stages{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+.saga .chip{font-size:10px;line-height:16px;white-space:nowrap;border:1px solid var(--line,#263039);border-radius:8px;padding:0 6px;color:var(--muted,#9aa6ab);align-self:center}
+.saga .chip.st-news{color:#8fe08a;border-color:#3d6b3a}.saga .chip.st-tale{color:var(--ink,#d5dde0)}.saga .chip.st-legend{color:#ffd08a;border-color:#7a5a2a}.saga .chip.st-myth{color:#c7b3ee;border-color:#5b4a80}.saga .chip.st-lost{text-decoration:line-through}
+.saga .tale{border-top:1px solid var(--line,#263039);padding:5px 0}
+.saga .tale.open{border-left:2px solid var(--accent,#ff9a3d);padding:5px 0 8px 9px;margin-left:-11px}
+.saga .tale .head{display:grid;grid-template-columns:1fr auto;gap:1px 8px;width:100%;min-height:0;padding:2px 0;border:0;border-radius:4px;background:none;text-align:left}
+.saga .tale .head strong{font-size:13px;font-weight:600;color:#f1e3c6}.saga .tale .head:hover strong{color:#fff}
+.saga .tale .head small{grid-column:1/-1;font-size:11px;color:var(--muted,#7d8b92)}
+.saga .tale h4{margin:9px 0 3px;font-size:11px;font-weight:600;color:var(--accent,#ff9a3d)}
+.saga .tale .truth{margin:2px 0 4px;font-size:13px;color:#f1e3c6}
+.saga .tale .fam{margin:2px 0 0}
 .saga .ver{margin:0 0 6px;padding-left:8px;border-left:2px solid var(--line,#263039);font-size:12px}
 .saga .ver>span{color:var(--muted,#7d8b92);font-size:11px}
-.saga .ver p{margin:1px 0 2px}.saga .ver p.drift{color:#e2b93b;font-style:italic}
-.saga .ver small{display:block;color:var(--muted,#7d8b92);font-size:10px}
+.saga .ver p{margin:1px 0 2px}.saga .ver p.drift{font-style:italic}
+.saga .ver small{display:block;color:var(--muted,#7d8b92);font-size:11px;margin-bottom:2px}.saga .ver small.from{display:inline}
+.saga .line li{margin:0 0 5px calc(var(--d,0)*10px);padding-left:8px;border-left:2px solid var(--line,#263039);font-size:12px}
+.saga .line li>span,.saga .line li>small{display:block}.saga .line time{display:block;font-size:10px;color:var(--muted,#7d8b92);font-variant-numeric:tabular-nums}
+.saga .line li.dropped>span{color:var(--muted,#9aa6ab)}
+.saga .lore li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;font-size:12px;margin-bottom:5px}
+.saga .lore small{display:block;line-height:1.35}.saga .lore b{font-weight:400;font-size:11px;color:var(--muted,#7d8b92);white-space:nowrap}
+.saga .sagatext p{font-size:13px;line-height:1.45;margin:0 0 7px;color:#f1e3c6}
 .saga .tools-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:8px}
 .saga .vision{border:1px solid var(--line,#263039);border-radius:8px;padding:8px 10px;margin-top:6px}
 .saga .vision p{margin:0 0 8px;font-size:13px}

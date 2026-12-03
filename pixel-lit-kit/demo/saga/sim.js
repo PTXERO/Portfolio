@@ -4,14 +4,15 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, givenName, houseName, GRASS, SHALLOW, ROCK } from './world.js?b=12';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=12';
-import { installLore } from './lore.js?b=12';
-import { installTown } from './town.js?b=12';
-import { installWork } from './work.js?b=12';
-import { installWild } from './wild.js?b=12';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, givenName, houseName, GRASS, SHALLOW, ROCK } from './world.js?b=13';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=13';
+import { installLore } from './lore.js?b=13';
+import { installLegends } from './legends.js?b=13';
+import { installTown } from './town.js?b=13';
+import { installWork } from './work.js?b=13';
+import { installWild } from './wild.js?b=13';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=12';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=13';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -28,7 +29,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   if (state) S = typeof state === 'string' ? unpack(state) : state;
   else {
     const g = generate(seed, N);
-    S = { version: 2, seed, rng: (seed * 7919 + 13) | 0, ms: 6 * MS, t: 6, N, next: 1, seq: 0, hourAt: 7 * MS, fireAt: 0,
+    S = { version: 3, seed, rng: (seed * 7919 + 13) | 0, ms: 6 * MS, t: 6, N, next: 1, seq: 0, hourAt: 7 * MS, fireAt: 0,
       land: { kind: g.kind, fert: g.fert, wear: g.wear, occ: g.occ, burnt: g.burnt, trail: new Uint8Array(4 * N * N) }, sites: g.sites.slice(0, 60),
       trees: [], nodes: [], items: [], animals: [], packs: [], people: [], dead: {}, bodies: [], villages: [], buildings: [], graves: [], fires: [], events: [], tales: [], places: [], rumours: [], hist: [],
       weather: { kind: 'clear', dry: 0, temp: 5, base: 5, dev: 0, cold: 0, settled: 0 }, tension: 0, lastInc: 0, gods: 0 };
@@ -44,6 +45,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   C.members = (v) => S.people.filter((p) => p.village === v.id && !p.gone);
   C.adults = (v) => S.people.filter((p) => p.village === v.id && p.age >= ADULT && !p.gone);
   Object.assign(C, installLore(C));
+  installLegends(C);
   const { emit, nm, calendar, village } = C;
   // Where the sun is: the hour, the day of the year, and whether there is light to work by.
   const sun = () => { const t = S.ms / MS, h = t % 24, doy = Math.floor(t / 24) % 365, up = sunrise(doy), down = sunset(doy); return { h, doy, up, down, dark: h < up - 0.4 || h > down + 0.5 }; };
@@ -67,7 +69,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const age = o.age ?? 0;
     const p = { id: S.next++, name: o.name || givenName(S, names()), family: o.family || houseName(S), sex: o.sex || (chance(S, 0.5) ? 'f' : 'm'), born: S.t - age * YEAR, age,
       mother: o.mother || 0, father: o.father || 0, spouse: 0, kids: [], home: 0, village: o.village, joined: S.t, g: o.g || randomGenes(),
-      skill: Object.fromEntries(SKILLS.map((k) => [k, age >= ADULT ? rnd(S) * 3 : 0])), need: { food: 0.85, thirst: 0.8, rest: 0.85, warm: 0.8, social: 0.6, joy: 0.6 }, nt: S.ms, th: [], mood: 0.6, rel: {}, mem: [], mind: [], gripe: {}, seen: null,
+      skill: Object.fromEntries(SKILLS.map((k) => [k, age >= ADULT ? rnd(S) * 3 : 0])), need: { food: 0.85, thirst: 0.8, rest: 0.85, warm: 0.8, social: 0.6, joy: 0.6 }, nt: S.ms, th: [], mood: 0.6, rel: {}, mem: [], mind: [], lore: {}, gripe: {}, seen: null,
       x: o.x ?? 0, z: o.z ?? 0, heading: 0, act: 'idle', leg: null, task: null, carry: null, in: 0, io: null, asleep: false, wake: 0, wseq: 0,
       wounds: [], marks: [], sick: null, preg: null, coat: 0, renown: 0, epithet: '', why: [], say: '', work: {}, role: '', hungry: 0, dry: 0, last: '', lk: 0, proj: 0 };
     if (age >= ADULT) { const a = pick(S, SKILLS), b = pick(S, SKILLS); p.skill[a] += 3; p.skill[b] += 2; }
@@ -252,6 +254,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     } else {
       const evening = h >= c.down - 0.5 && !late, workday = !dark && h < c.down - 0.5;
       add((1 - n.social) * 0.7 + (evening ? 0.4 : 0) - (workday ? 0.25 : 0), 'sit with the others', () => plan(p, 'social', [['go', ...seat(p, v)], ['face', v.x + 0.5, v.z + 0.5], ['do', between(S, 500, 1300), 'sit'], ['fx', 'mingle'], ['do', between(S, 300, 900), 'sit']], 'Going to sit by the fire with the others.'), evening ? 'the work is done for the day' : 'I have hardly spoken to anyone');
+      C.tellOption(p, v, c, late, add);                                    // stand up and tell a tale, if there is one worth telling to those at the fire
       const grief = p.th.find((t) => t[0] === 'grief'); if (grief && !dark && p.lastMourn !== calendar().day) { const gr = best(S.graves.filter((x) => x.v === p.village), (x) => (p.rel[x.who]?.a ?? 0) + (kin(p, C.anyone(x.who) || {}) ? 1 : 0)); if (gr) add(0.55, 'visit the grave', () => { p.lastMourn = calendar().day; plan(p, 'mourn', [['go', gr.x + 0.5, gr.z + 1.1], ['face', gr.x + 0.5, gr.z], ['do', between(S, 420, 900), 'pray'], ['fx', 'mourn', gr.who]], `Going to ${C.anyone(gr.who)?.name ?? 'the'}'s grave.`); }, 'I miss them'); }
       if (p.age >= ADULT) C.projects(p, v, add, c);
       if (!late) {
@@ -311,11 +314,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const around = (p, r, test) => S.people.filter((q) => q !== p && !q.gone && !q.in && Math.abs(locate(q).x - p.x) < r && Math.abs(q.z - p.z) < r && test(q));
   C.around = around;
   FX.mingle = (p) => {
-    const v = village(p.village), near = around(p, 5, (q) => q.age >= HELPS && !q.asleep); settle(p);
+    const near = around(p, 5, (q) => q.age >= HELPS && !q.asleep); settle(p);
     if (!near.length) { p.need.social = clamp(p.need.social + 0.05); return; }
-    // An evening tale, if someone here can tell one.
-    const c = sun();
-    if (c.h >= Math.min(18, c.down) && v.toldDay !== calendar().day && near.length >= 2 && (p.age > ELDER || p.skill.lore > 4)) { const tale = C.tell(p, v, near); if (tale) { v.toldDay = calendar().day; p.act = 'talk'; p.say = `Telling the tale: ${C.taleText(tale, tale.by[v.id])}`; note(p, p.say); C.flash.push({ p: p.id, icon: 'note' }); for (const q of near) { settle(q); q.need.social = clamp(q.need.social + 0.2); note(q, `Listening to ${p.name} tell a tale.`); } p.need.social = clamp(p.need.social + 0.3); return; } }
     const free = p.age >= ADULT && !p.spouse && !p.betrothed;
     const q = best(near, (x) => (p.rel[x.id]?.a ?? 0) + (x.id === p.spouse ? 0.5 : 0) + (free && x.age >= ADULT && !x.spouse && x.sex !== p.sex && !kin(p, x) && Math.abs(p.age - x.age) < 16 ? 0.9 : 0) + rnd(S) * 0.8);
     chat(p, q);
@@ -331,6 +331,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     // Talk carries news: what is in the store, and whatever each is sorest about.
     if (p.seen && q.seen) { if (p.seen.t > q.seen.t) q.seen = { ...p.seen }; else p.seen = { ...q.seen }; }
     if (delta > 0) for (const [x, y] of [[p, q], [q, p]]) { const k = best(Object.keys(x.gripe), (g) => x.gripe[g]); if (k && x.gripe[k] > 0.6 && (y.gripe[k] || 0) < x.gripe[k]) { gripe(y, k, 0.06); } }
+    if (delta > -0.02) C.gossip(p, q);                                     // and whatever tale one of them has that the other has not heard
     if (a.a < -0.55 && p.mood < 0.4 && chance(S, 0.15)) return C.brawl(p, q);
     // Courtship: unattached, grown, not kin, and fond of each other. It takes many evenings.
     if (p.age >= ADULT && q.age >= ADULT && !p.spouse && !q.spouse && !p.betrothed && !q.betrothed && p.sex !== q.sex && Math.abs(p.age - q.age) < 16 && !kin(p, q) && S.t - (p.widowed || -1e9) > YEAR * 0.75 && S.t - (q.widowed || -1e9) > YEAR * 0.75) {
@@ -357,7 +358,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     S.dead[p.id] = { id: p.id, name: p.name, family: p.family, sex: p.sex, born: p.born, died: S.t, age: p.age, mother: p.mother, father: p.father, spouse: p.spouse, kids: p.kids, village: p.village, epithet: p.epithet, cause, g: p.g, renown: p.renown, role: p.role, dead: true, ev: e };
     if (p.age >= WALKS) { const b = p.in && building(p.in), at = b ? door(b) : [p.x, p.z]; S.bodies.push({ id: p.id, x: at[0], z: at[1], v: p.village, t: S.t }); }
     if (p.carry && p.carry[0] === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } }
-    byId.delete(p.id);
+    byId.delete(p.id); C.loreDies(p, e);
     for (const q of S.people) {
       if (q.gone || q.id === p.id) continue;
       const near = q.spouse === p.id ? 1 : kin(q, p) ? 0.8 : (q.rel[p.id]?.a ?? 0);
@@ -372,14 +373,17 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   Object.assign(C, { wound, die, role, years });
 
   function birth(m) {
-    const v = village(m.village), f = C.anyone(m.preg.father), twins = chance(S, 0.03), born = [];
+    const v = village(m.village), f = C.anyone(m.preg.father), twins = chance(S, 0.03), born = [], named = twins ? null : C.namesake(m, f && C.living(f.id)), first = !v.firsts.birth;
     for (let i = 0; i < (twins ? 2 : 1); i++) {
       const fam = f && f.epithet && !f.epithet.startsWith('the') ? f.epithet : (f ? f.family : m.family);
-      const c = newPerson({ age: 0, mother: m.id, father: f ? f.id : 0, family: fam, village: m.village, g: f ? inherit(m.g, f.g) : inherit(m.g, randomGenes()), x: m.x, z: m.z });
+      const c = newPerson({ age: 0, name: named ? named.name : '', mother: m.id, father: f ? f.id : 0, family: fam, village: m.village, g: f ? inherit(m.g, f.g) : inherit(m.g, randomGenes()), x: m.x, z: m.z });
+      if (named) c.named = named.tale;
       c.home = m.home; m.kids.push(c.id); const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c);
     }
     m.preg = null; m.lk++; v.pop = C.members(v).length;
-    const e = emit('birth', twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}.` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}.`, { who: [m.id, ...(f ? [f.id] : []), ...born.map((c) => c.id)], v: m.village, w: 2 });
+    const e = emit('birth', (twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}${named ? `, named after the ${named.name} of ${named.title}` : ''}`) + (first ? `: the first child born in ${v.name}.` : '.'),
+      { who: [m.id, ...(f ? [f.id] : []), ...born.map((c) => c.id)], v: m.village, x: m.x, z: m.z, w: first ? 3 : 2, tale: first ? { kind: 'firstborn', tone: 'wonder', hero: born[0].id, x: v.name } : null });
+    v.firsts.birth = v.firsts.birth || e;
     for (const q of [m, f && C.living(f.id)]) if (q) { think(q, 'child', 0.22, 60 * DAY, e); note(q, twins ? 'Twins!' : `${born[0].name} is born.`); }
     if (chance(S, 0.012)) return die(m, 'in childbirth', e, { verb: 'died giving birth' });
     if (v.customs.some((c) => c.k === 'plant')) v.plantDue = (v.plantDue || 0) + born.length;
@@ -427,7 +431,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (p.gone) return; settle(p); if (p.age < WALKS) return;
     if (!p.wake || p.wake < S.ms) { C.stalls++; drop(p); return; }
     const v = village(p.village), k = p.task?.k; if (!v) return;
-    const g = v.gather; if (g && S.t >= g.at && S.t < g.at + 1 && k !== 'feast' && k !== 'fight' && k !== 'flee' && k !== 'douse' && !p.sick) return drop(p);
+    const g = v.gather; if (g && S.t >= g.at && S.t < g.at + 1 && k !== 'feast' && k !== 'tell' && k !== 'listen' && k !== 'fight' && k !== 'flee' && k !== 'douse' && !p.sick) return drop(p);
     const n = p.need; if (k !== 'eat' && k !== 'drink' && k !== 'sleep' && k !== 'fight' && k !== 'flee' && k !== 'warm' && (n.thirst < 0.08 || n.warm < 0.1 || (n.food < 0.08 && (p.seen?.food ?? 1) > 0))) drop(p);
   }
   // Wolves! Everyone awake and out of doors near (x, z) either faces them or runs.
@@ -443,6 +447,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   installTown(C);
   installWork(C);
   installWild(C);
+  if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
 
   // --- time -----------------------------------------------------------------------
   const setNow = (ms) => { S.ms = ms; S.t = ms / MS; };
@@ -486,7 +491,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     get dirty() { return C.dirty; }, get flash() { return C.flash; }, get pending() { return heap.length; },
     save: () => pack(S),
     fork: () => createSim({ state: structuredClone(S) }),
-    person: C.anyone, village, why: C.why, taleText: C.taleText, placeAt: C.placeAt,
+    person: C.anyone, village, why: C.why, taleText: C.taleText, title: C.title, held: C.held, saga: C.saga, placeAt: C.placeAt,
     god: (kind, x, z) => C.god(kind, x, z),
     foodDays: (v) => C.foodDays(v),
   };

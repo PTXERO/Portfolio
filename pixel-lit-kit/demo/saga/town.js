@@ -1,9 +1,9 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, SHALLOW, SAND, GRASS } from './world.js?b=12';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=12';
-import { BUILD } from './build.js?b=12';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, SHALLOW, SAND, GRASS } from './world.js?b=13';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=13';
+import { BUILD } from './build.js?b=13';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -148,6 +148,7 @@ export function installTown(C) {
     const groves = S.trees.filter((t, i) => i % 23 === 0 && dist(t.x, t.z, v.x, v.z) > 18).slice(0, 7); S.groves = groves.map((g) => [g.x, g.z]);
     for (const g of groves) for (let i = 0; i < 3; i++) C.spawn('deer', g.x + between(S, -2, 2), g.z + between(S, -2, 2), { hx: g.x, hz: g.z });
     const den = best(S.trees.filter((t, i) => i % 11 === 0), (t) => Math.min(dist(t.x, t.z, v.x, v.z), 60)); if (den) C.spawnPack(den.x, den.z, 3);
+    C.oldTales(folk);                                                        // what they carried over the hills in their heads
     v.firsts.fire = emit('founding', `${folk.length} people came over the hills with what they could carry. ${nm(head)} chose where to stop: ${why.join(', and ')}. They called the place ${v.name}.`, { who: [head.id], v: v.id, x: v.x, z: v.z, w: 5, tale: { kind: 'founding', tone: 'wonder', hero: head.id, n: folk.length, x: v.name } });
     for (const p of folk) note(p, p === head ? `This is the place: ${why[0]}.` : `${head.name} says this is the place.`);
     C.weatherDaily(); C.postJobs(v);
@@ -191,10 +192,10 @@ export function installTown(C) {
     ['cold', 'loom', (p, v, X) => !v.has.loom && !X.kinds.loom && X.sheep >= 3 && X.other < X.limit],
     ['tools', 'smithy', (p, v, X) => !v.has.smithy && !X.kinds.smithy && X.other < X.limit && S.nodes.some((n) => n.type === 'ore' && dist(n.x, n.z, v.x, v.z) < 60)],
     ['dead', 'shrine', (p, v, X) => !v.has.shrine && !X.kinds.shrine && v.graves > 0 && v.pop >= 6 && X.other < X.limit],
-    ['glory', 'monument', (p, v, X) => (v.has.monument || 0) < 2 && !X.kinds.monument && X.other < X.limit && S.t - (v.lastStone || -1e9) > YEAR * 2 && S.tales.some((t) => t.by[v.id] && t.by[v.id].told >= 8 && t.truth.hero && !C.living(t.truth.hero))],
+    ['glory', 'monument', (p, v, X) => (v.has.monument || 0) < 2 && !X.kinds.monument && X.other < X.limit && S.t - (v.lastStone || -1e9) > YEAR * 2 && C.glory(v)],
   ];
   // How much ground the village needs under corn: a year of meals and a margin, at what a bed gave last time.
-  const fieldsWanted = (v) => Math.ceil(v.pop * 3.05 * 365 * 1.2 / (12 * (v.perBed || 130))) + Math.min(3, v.hungerYears || 0);
+  const fieldsWanted = (v) => Math.ceil(v.pop * 3.05 * 365 * 1.2 / (12 * (v.perBed || 130))) + Math.min(3, v.hungerYears || 0) + (C.says(v, 'store') || C.says(v, 'bread') || C.says(v, 'seed') ? 1 : 0);      // a village that says "sow more than you need" does
   C.fieldsWanted = fieldsWanted;
   C.projects = (p, v, add, c) => {
     const mine = p.proj && building(p.proj); if (mine && mine.prog < 1) return; p.proj = 0;
@@ -256,7 +257,9 @@ export function installTown(C) {
     if (cross) { const u = village(q.village), mover = rehouse(v) <= rehouse(u) ? q : p, to = village(mover === q ? p.village : q.village), from = village(mover.village); mover.village = to.id; mover.home = 0; mover.joined = S.t; from.pop = C.members(from).length; to.pop = C.members(to).length; rel(v, u, 0.25); rel(u, v, 0.25); feudCheck(v, u); }
     const hp = C.home(p), hq = C.home(q); if (hp && dwellers(hp) < BUILD[hp.kind].cap) q.home = hp.id; else if (hq && dwellers(hq) < BUILD[hq.kind].cap) p.home = hq.id;
     q.hh = p.hh = p.hh || p.id; gripe(p, 'roof', 0.6); gripe(q, 'roof', 0.6);                 // a new household wants its own roof
-    const e = emit('wedding', `${nm(p)} and ${nm(q)} were wed${cross ? `, joining ${village(p.village).name} and ${q.family}'s people` : ''}.`, { who: [p.id, q.id], v: v.id, w: cross ? 3 : 2 });
+    const first = !v.firsts.wedding;
+    const e = emit('wedding', `${nm(p)} and ${nm(q)} were wed${cross ? `, joining ${village(p.village).name} and ${q.family}'s people` : ''}${first ? `: the first wedding at the fire of ${v.name}` : ''}.`, { who: [p.id, q.id], v: v.id, x: v.x, z: v.z, w: cross || first ? 3 : 2, tale: first ? { kind: 'wedding', tone: 'glory', hero: p.id, x: q.name, y: v.name } : null });
+    v.firsts.wedding = v.firsts.wedding || e;
     if (v.customs.some((c) => c.b === 'love-soil')) for (const b of built(v, 'field')) b.health = Math.min(1.3, b.health + 0.05);
     return e;
   }
@@ -278,7 +281,7 @@ export function installTown(C) {
   };
   C.inspired = (p, v) => {
     const stone = built(v, 'monument')[0];
-    if (stone && (p.skill.craft > 3 || p.skill.lore > 3) && S.t - (v.lastCarve || -1e9) > YEAR) { const tale = C.carve(p, v); if (tale) { v.lastCarve = S.t; p.renown += 2; if (!p.epithet) p.epithet = 'the Carver'; emit('carving', `${p.name} cut a tale into the standing stone at ${v.name}: "${C.taleText(tale, tale.by[v.id])}" It will not change in the telling now.`, { who: [p.id], v: v.id, x: stone.x, z: stone.z, because: [tale.ev], w: 3 }); plan(p, 'carve', [['go', stone.x + 0.5, stone.z + 1.4], ['face', stone.x + 0.5, stone.z + 0.5], ['do', 5400, 'carve']], 'Cutting the tale into the stone, so it cannot change.'); return; } }
+    if (stone && (p.skill.craft > 3 || p.skill.lore > 3) && S.t - (v.lastCarve || -1e9) > YEAR) { const tale = C.carve(p, v); if (tale) { v.lastCarve = S.t; p.renown += 2; if (!p.epithet) p.epithet = 'the Carver'; emit('carving', `${p.name} cut ${C.title(tale)} into the standing stone at ${v.name}, as ${p.name} tells it: “${C.taleText(tale, tale.stone[v.id], true)}” In ${v.name} it will not change in the telling now.`, { who: [p.id], v: v.id, x: stone.x, z: stone.z, because: [tale.ev], w: 3, d: { tale: tale.id } }); plan(p, 'carve', [['go', stone.x + 0.5, stone.z + 1.4], ['face', stone.x + 0.5, stone.z + 0.5], ['do', 5400, 'carve']], 'Cutting the tale into the stone, so it cannot change.'); return; } }
     const top = best(Object.keys(p.skill), (k) => p.skill[k]); p.skill[top] = Math.min(10, p.skill[top] + 0.5); think(p, 'bright', 0.08, 6 * DAY); note(p, 'Everything comes easily today.');
   };
   C.afterDeath = (v, p, e) => {
@@ -318,7 +321,11 @@ export function installTown(C) {
     if (cal.doy >= 330 || cal.doy <= 95) { const fields = S.buildings.filter((b) => b.v === v.id && b.kind === 'field').length; if (fields < fieldsWanted(v)) for (const p of farmers) { gripe(p, 'seed', 0.5); if (p.gripe.seed >= 1) note(p, `${fields} fields will not feed ${v.pop} of us. We need ${fieldsWanted(v)}.`); } }
     // feast days
     const fest = C.festivalToday(v);
-    if (fest && !v.gather && days > 6) { const at = cal.day * DAY + 17; v.gather = { kind: 'festival', at, until: at + 4.5, say: `Keeping ${fest.name}.`, ev: emit('festival', `${v.name} keeps ${fest.name} tonight.`, { v: v.id, because: [S.tales.find((t) => t.id === fest.tale)?.ev], w: 2 }) }; for (const u of S.villages) if (u.id !== v.id && (u.rel[v.id] ?? 0) > 0.3 && u.pop > 3) guests(u, v); }
+    if (fest && !v.gather && days > 6) {
+      // A feast outlives its reason: when nobody there carries the tale any more, the day is still kept.
+      const at = cal.day * DAY + 17, ft = S.tales.find((t) => t.id === fest.tale), known = !!ft && !ft.lost && S.people.some((p) => !p.gone && p.village === v.id && p.lore[ft.id]);
+      v.gather = { kind: 'festival', at, until: at + 4.5, tale: fest.tale, name: fest.name, say: `Keeping ${fest.name}.`, ev: emit('festival', known ? `${v.name} keeps ${fest.name} tonight.` : `${v.name} keeps ${fest.name} tonight, though nobody there can say any more what it is for.`, { v: v.id, because: [ft?.ev], w: 2 }) }; for (const u of S.villages) if (u.id !== v.id && (u.rel[v.id] ?? 0) > 0.3 && u.pop > 3) guests(u, v);
+    }
     if (W.dry >= 18 && C.believes(v, 'feast-rain') && !v.gather && days > 10 && S.droughtFeast !== S.cond?.drought) { const at = cal.day * DAY + 17; S.droughtFeast = S.cond?.drought; v.gather = { kind: 'feast', at, until: at + 4, say: 'Feasting to call the rain.', ev: emit('feast', `${v.name} feasts tonight to call the rain, as they believe they must.`, { v: v.id, because: [S.cond?.drought], w: 2 }) }; }
     // coats to those without, sheep in spring, and whether it is time for some to leave
     for (const p of C.members(v)) if (p.age >= WALKS && p.coat <= 0 && st.coats >= 1 && (se >= 2 || W.base < 8)) { st.coats--; p.coat = 1; p.lk++; note(p, 'A new coat, and not before time.'); }
@@ -336,7 +343,7 @@ export function installTown(C) {
     v.spoiled = lose('berries', 0.18) + lose('meat', 0.03 * cold) + lose('fish', 0.04 * cold) + lose('bread', 0.07) + lose('grain', v.has.store ? 0.0006 : 0.0016) + lose('sheaf', wet && !v.has.store ? 0.004 : 0.0006) * 30;
     for (const k of ['berries', 'meat', 'fish', 'bread']) if (st[k] < 0.5) st[k] = 0;
     if (v.alert && v.alert < S.t) v.alert = 0;
-    if (cal.doy === 274) { if (v.pop && S.buildings.some((b) => b.v === v.id && b.kind === 'field' && b.prog >= 1)) emit('harvest', `${v.name} brought in ${Math.round(v.harvested)} measures of grain this year${v.harvested < v.pop * 500 ? ', not enough' : v.harvested > v.pop * 1300 ? ', more than anyone remembers' : ''}.`, { v: v.id, because: [v.harvested < v.pop * 500 ? (v.cond.blight || S.cond?.drought) : 0], w: 2 }); if (v.sownBeds > 0) v.perBed = clamp(0.5 * (v.perBed || 130) + 0.5 * v.harvested / v.sownBeds, 60, 180); v.sownBeds = 0; v.harvested = 0; v.cond.blight = 0; }
+    if (cal.doy === 274) { if (v.pop && S.buildings.some((b) => b.v === v.id && b.kind === 'field' && b.prog >= 1)) { const thin = v.harvested < v.pop * 500, fat = v.harvested > v.pop * 1300, first = !v.firsts.harvest; v.firsts.harvest = emit('harvest', `${v.name} brought in ${Math.round(v.harvested)} measures of grain this year${thin ? ', not enough' : fat ? ', more than anyone remembers' : ''}${first ? ': its first harvest' : ''}.`, { v: v.id, x: v.x, z: v.z, because: [thin ? (v.cond.blight || S.cond?.drought) : 0], w: first ? 3 : 2, tale: first ? { kind: 'harvest', tone: thin ? 'sorrow' : 'glory', name: '', x: v.name, y: thin ? 'and it was not enough' : fat ? 'and it was more than anyone had hoped' : 'and it was enough' } : null }); } if (v.sownBeds > 0) v.perBed = clamp(0.5 * (v.perBed || 130) + 0.5 * v.harvested / v.sownBeds, 60, 180); v.sownBeds = 0; v.harvested = 0; v.cond.blight = 0; }
     if (cal.doy === 0 && cal.year > 1) { const lost = S.events.filter((e) => e.type === 'death' && e.v === v.id && S.t - e.t < 100 * DAY && (e.text.includes('hunger') || e.text.includes('cold'))); if (lost.length >= 2) { v.hungerYears = (v.hungerYears || 0) + 1; emit('winter', `${v.name} came through the hungry winter ${lost.length} fewer.`, { v: v.id, because: [lost[0].id, S.winterEv], w: 4, tale: { kind: 'winter', tone: 'sorrow', name: '', n: lost.length, x: v.name } }); } }
   }
   C.townDaily = townDaily;
@@ -364,7 +371,6 @@ export function installTown(C) {
     for (const p of C.adults(v).filter((q) => q.age < 46).sort((a, b) => ((lead.rel[b.id]?.a ?? 0) - (lead.rel[a.id]?.a ?? 0)) || a.id - b.id)) { if (party.filter((q) => q.age >= ADULT).length >= Math.min(8, Math.floor(v.pop / 3.2))) break; if ((lead.rel[p.id]?.a ?? 0) < -0.1 || p.spouse === v.head) continue; take(p); take(C.living(p.spouse)); p.kids.forEach((id) => { const k = C.living(id); if (k && k.age < ADULT) take(k); }); }
     if (party.filter((p) => p.age >= ADULT).length < 4) return;
     const u = newVillage(site.x, site.z, v); u.why = v.cond.crowd || v.cond.famine || 0; v.lastSplit = S.t; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo')));
-    for (const t of S.tales) if (t.by[v.id]) t.by[u.id] = JSON.parse(JSON.stringify(t.by[v.id]));
     const share = party.length / v.pop; for (const k in v.stock) { const n = Math.floor(v.stock[k] * share * 0.9); v.stock[k] -= n; u.stock[k] = n; }
     const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone); for (const a of flock.slice(0, Math.floor(flock.length * share))) { C.halt(a); a.v = u.id; a.x = site.x + 2; a.z = site.z + 2; }
     for (const p of party) { p.settling = u.id; p.proj = 0; if (p.age >= WALKS) plan(p, 'settle', [['go', site.x + 0.5 + between(S, -2, 2), site.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]], `Leaving ${v.name} to start again at a new fire.`); }
@@ -378,7 +384,7 @@ export function installTown(C) {
     const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); }
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: p.id, why: 'where the party stopped' }); p.proj = hearth.id;
     v.head = p.id; p.renown += 3;
-    v.firsts.fire = emit('founding', `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.`, { who: [p.id], v: v.id, x: v.x, z: v.z, because: [v.why], w: 5, tale: { kind: 'founding', tone: 'wonder', hero: p.id, n: folk.length, x: v.name, also: from ? [from.id] : [] } });
+    v.firsts.fire = emit('founding', `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.`, { who: [p.id], v: v.id, x: v.x, z: v.z, because: [v.why], w: 5, tale: { kind: 'founding', tone: 'wonder', hero: p.id, n: folk.length, x: v.name, heard: from ? [from.id] : [] } });
     C.postJobs(v);
   };
   FX.join = (p, vid) => { const v = village(vid); p.village = vid; v.pop = C.members(v).length; if (!rehouse(v)) return; if (!C.home(p) && p.age >= ADULT) { p.hh = p.hh || p.id; gripe(p, 'tent', 2); } C.look(p, v, true); };

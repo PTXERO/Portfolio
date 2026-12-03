@@ -100,6 +100,7 @@ export function tiles(S) {
   // The tile-level route between two tiles is remembered until the ground changes (flush): most walks repeat.
   const routes = new Map();
   function route(start, goal) {
+    if (!(start >= 0 && start < N * N && goal >= 0 && goal < N * N)) return null;      // one end is off the map: there is no way
     const key = start * N * N + goal; let r = routes.get(key); if (r !== undefined) return r;
     const gx = goal % N, gz = (goal / N) | 0; gen++; heap.length = 0;
     g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
@@ -118,16 +119,19 @@ export function tiles(S) {
     }
     r = null;
     if (hit) {                                                            // the tiles where the route turns, from the start to the goal
-      const out = []; let i = goal, ddx = 0, ddz = 0, first = true;
-      while (from[i] >= 0) { const p = from[i], ex = (p % N) - (i % N), ez = ((p / N) | 0) - ((i / N) | 0); if (first || ex !== ddx || ez !== ddz) { out.push(i); ddx = ex; ddz = ez; first = false; } i = p; }
-      r = out.reverse();
+      const out = []; let i = goal, ddx = 0, ddz = 0, first = true, left = N * N;
+      while (from[i] >= 0 && left-- > 0) { const p = from[i], ex = (p % N) - (i % N), ez = ((p / N) | 0) - ((i / N) | 0); if (first || ex !== ddx || ez !== ddz) { out.push(i); ddx = ex; ddz = ez; first = false; } i = p; }
+      r = from[i] < 0 ? out.reverse() : null;                             // a trail that never gets back to the start is no route
     }
     if (routes.size > 30000) routes.clear();
     routes.set(key, r); return r;
   }
+  // Nobody walks off the edge of the world: a place outside it is taken to mean the nearest place inside.
+  const keep = (a) => (a < 0.05 ? 0.05 : a > N - 0.05 ? N - 0.05 : a);
   function path(ax, az, bx, bz) {
+    bx = keep(bx); bz = keep(bz);
     if (clear(ax, az, bx, bz) && dist(ax, az, bx, bz) < 14) return [bx, bz];
-    const start = idx(ax, az); let goal = idx(bx, bz); const exact = open(bx, bz);
+    const start = idx(keep(ax), keep(az)); let goal = idx(bx, bz); const exact = open(bx, bz);
     if (!exact) {                                                         // aim beside a blocked target
       let found = -1;
       for (let r = 1; r < 5 && found < 0; r++) for (let dz = -r; dz <= r && found < 0; dz++) for (let dx = -r; dx <= r; dx++) if (open(bx + dx, bz + dz)) { found = idx(bx + dx, bz + dz); break; }
