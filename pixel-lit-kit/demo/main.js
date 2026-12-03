@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle } from '../src/index.js?b=14';
-import { makeWanderer, makeStone, makeTree, makeFire } from './models.js?b=14';
+import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, seenOnly, castOnly } from '../src/index.js?b=15';
+import { makeWanderer, makeStone, makeTree, makeFire } from './models.js?b=15';
 
 // The whole picture is drawn from this handful of colours.
 const P = {
@@ -42,12 +42,12 @@ const ground = createGround(stage, { size: SIZE, mask, blades: P.blades, flowers
 stage.scene.add(ground.object);
 
 // Bake each model once; every sprite below is lit live from these sheets.
-const wanderer = makeWanderer(P), fireModel = makeFire(P);
+const wanderer = makeWanderer(P), fireModel = makeFire(P), treeModels = [1, 2].map((s) => makeTree(P, s));
 const sheets = {
   wanderer: bakeSprite(stage, wanderer.object, { cell: 64, directions: 16, frames: 8, pose: wanderer.pose }),
   fire: bakeSprite(stage, fireModel.object, { cell: 64, directions: 1, frames: 8, pose: fireModel.pose }),
   stones: [1, 2, 3].map((s) => bakeSprite(stage, makeStone(P, s).object, { cell: 96, directions: 4 })),
-  trees: [1, 2].map((s) => bakeSprite(stage, makeTree(P, s).object, { cell: 144, directions: 4 })),
+  trees: treeModels.map((m) => bakeSprite(stage, m.object, { cell: 144, directions: 4 })),
 };
 
 // Each sprite gets its own copy of the model as a shadow caster.
@@ -61,7 +61,7 @@ for (let i = 0; i < 7; i++) {
   add(sheets.stones[i % 3], Math.cos(a) * 5.2, Math.sin(a) * 5.2, { caster: makeStone(P, i % 3 + 1).object }).row(i);
 }
 [[-7.5, -3, 0], [6.5, -6.5, 1], [-3.5, 7.2, 1], [8.5, 3.5, 0], [-9, 4.5, 1], [1.5, -9, 0]]
-  .forEach(([x, z, k], i) => add(sheets.trees[k], x, z, { caster: makeTree(P, k + 1).object }).row(i));
+  .forEach(([x, z, k], i) => add(sheets.trees[k], x, z, { caster: treeModels[k].object.clone() }).row(i));
 const walkers = P.cloaks.map((tint, i) => {
   const model = makeWanderer(P);
   return {
@@ -114,7 +114,7 @@ function showClock() {
 }
 
 // Hooks for the validation script (test/validate.cjs) and for tinkering.
-window.demo = { stage, ground, sheets, walkers, frame, applyMode, MODES, clock, cycle };
+window.demo = { stage, ground, sheets, walkers, frame, applyMode, MODES, clock, cycle, kit: { THREE, bakeSprite, createSprite, seenOnly, castOnly } };      // `kit` is for test/validate.cjs, which builds models of its own
 if (!manual) {
   const loop = (ms) => { frame(ms / 1000); showClock(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

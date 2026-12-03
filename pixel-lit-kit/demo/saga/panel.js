@@ -1,10 +1,10 @@
 // Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
 // people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
-import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=14';
-import { BUILD } from './build.js?b=14';
-import { NAME } from './town.js?b=14';
-import { SEASONS, WATER, SHALLOW, SAND, ROCK } from './world.js?b=14';
-import { MOTIVE, STAGE } from './legends.js?b=14';
+import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=15';
+import { BUILD } from './build.js?b=15';
+import { NAME } from './town.js?b=15';
+import { SEASONS, WATER, SHALLOW, SAND, ROCK } from './world.js?b=15';
+import { MOTIVE, STAGE } from './legends.js?b=15';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -322,6 +322,8 @@ export function createPanel(ctx) {
     }
     out += `<h3>Turn back time</h3><p class="hint">Return to an earlier moment and let it run again. It will go the same way unless you act. A marker is kept from when you arrived, before each thing you do, and at each midnight and new year.</p><div class="fam-row">${state.snaps.map((s, i) => `<button data-snap="${i}">${esc(s.label)} · ${s.pop}</button>`).join('') || '<span class="hint">No markers yet.</span>'}</div>`;
     out += `<h3>Worlds</h3><div class="row"><button data-act="save">Save</button><button data-act="load">Load</button><button data-act="export">Download</button></div><div class="row"><label>Seed <input type="number" class="seed" value="${st.seed}" min="1" max="99999"></label><button data-act="new">New world</button></div><p class="hint">World ${st.seed} · ${st.events.length} events remembered · ${st.gods} acts of god.</p>`;
+    const keeps = ctx.keeps !== 'none';
+    out += `<div class="row"><label class="check"><input type="checkbox" data-act="away" ${state.away ? 'checked' : ''}${keeps ? '' : ' disabled'}>Time passes while you are away</label></div><p class="hint">${!keeps ? 'This browser will not let the page keep anything, so this world lasts only as long as the page stays open.' : state.away ? 'The world keeps itself in this browser: nobody has to save it. Hide the page or close it and the valley goes on at the speed you left it, for up to a year of its own time. Leave it paused and it waits for you.' : 'The world keeps itself in this browser: nobody has to save it. While you are away it waits for you.'}</p>`;
     return out;
   }
   const RENDER = { chronicle, people, legends, history, powers };
@@ -358,11 +360,11 @@ export function createPanel(ctx) {
     [...ticks.children].forEach((b, i) => b.classList.toggle('on', i === at));
     rateText.textContent = !rate ? `Paused (was ${shown}×)` : rate === 1 ? '1× · real time: a day takes a day' : `${rate}× · a day takes ${span(86400 / rate)}, a year ${span(86400 * 365 / rate)}`;
     const k = state.skip; skipping.hidden = !k; skips.hidden = !!k;
-    if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))); skipBar.style.width = `${(f * 100).toFixed(1)}%`; skipText.textContent = `Letting ${span((k.until - k.from) / 1000)} pass… ${Math.round(f * 100)}%`; }
+    if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))); skipBar.style.width = `${(f * 100).toFixed(1)}%`; skipText.textContent = `${k.away ? 'While you were away: ' : 'Letting '}${span((k.until - k.from) / 1000)}${k.away ? '' : ' pass'}… ${Math.round(f * 100)}%`; }
     for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab && (ui.sheet > 0 || !phone.matches)));
     if (el.dataset.sheet !== String(ui.sheet)) { el.dataset.sheet = ui.sheet; hide.textContent = ui.sheet ? 'Hide panel' : 'Show panel'; }
     set(sheetName, TABS.find((t) => t[0] === ui.tab)[1]); cancel.hidden = !state.tool; if (state.tool) set(cancel, `Cancel ${(TOOLS.find((t) => t[0] === state.tool) || [0, 'power'])[1].toLowerCase()}`);
-    const sel = state.sel && sim().person(state.sel), key = [ui.tab, st.events.length, st.loreRev, state.sel, ui.open, ui.tale, ui.major, state.tool, ui.vision?.running ? ui.vision.progress : ui.vision?.from, state.snaps.length, ui.note, ui.tab === 'people' ? Math.floor(performance.now() / (sel ? 500 : 3000)) : ui.tab === 'history' ? Math.floor(st.t / 6) : 0, state.follow].join('|');
+    const sel = state.sel && sim().person(state.sel), key = [ui.tab, st.events.length, st.loreRev, state.sel, ui.open, ui.tale, ui.major, state.tool, ui.vision?.running ? ui.vision.progress : ui.vision?.from, state.snaps.length, ui.note, ui.tab === 'people' ? Math.floor(performance.now() / (sel ? 500 : 3000)) : ui.tab === 'history' ? Math.floor(st.t / 6) : 0, state.follow, state.away, ctx.keeps].join('|');
     // Redraw only when what would be shown has changed, and never under a finger that is half way through a tap.
     if (ui.sheet && (force || key !== ui.key) && !ui.held) { ui.key = key; const html = RENDER[ui.tab](); if (html !== ui.html) { ui.html = html; const scrolled = body.scrollTop, open = [...body.querySelectorAll('details')].map((d) => d.open); body.innerHTML = html; body.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; }); if (ui.tab === 'history') drawGraph(); body.scrollTop = ui.fresh ? 0 : scrolled; ui.fresh = false; if (ui.jump) body.querySelector('.tale.open')?.scrollIntoView({ block: 'nearest' }); } ui.jump = false; }
     if ((ui.big || !phone.matches) && (force || (window.saga.frames = (window.saga.frames || 0) + 1) % 4 === 0)) drawMap();
@@ -379,6 +381,7 @@ export function createPanel(ctx) {
     if (d.e) { const ev = S().events.find((x) => x.id === +d.e); if (ui.tab !== 'chronicle') { ui.tab = 'chronicle'; ui.open = +d.e; } else ui.open = ui.open === +d.e ? 0 : +d.e; if (ev && ev.x != null) focusOn(ev.x, ev.z); return update(true); }
     if (d.act === 'major') ui.major = t.checked; else if (d.act === 'back') { state.sel = 0; state.follow = false; } else if (d.act === 'follow') state.follow = t.checked;
     else if (d.act === 'foresee') foresee(d.span);
+    else if (d.act === 'away') ctx.setAway(t.checked);
     else if (d.act === 'save') { try { localStorage.setItem('emberwick-saga', sim().save()); ui.note = `Saved at ${when(S().t)}.`; } catch { ui.note = 'This browser would not store the save. Use Download instead.'; } }
     else if (d.act === 'load') { let data = null; try { data = localStorage.getItem('emberwick-saga'); } catch { /* blocked */ } if (data) { ctx.bind(ctx.createSim({ state: data })); state.snaps.length = 0; ui.vision = ui.lastVision = null; ui.note = `Loaded: ${when(S().t)}.`; } else ui.note = 'No saved world found in this browser.'; }
     else if (d.act === 'export') { const a = h('a', { href: URL.createObjectURL(new Blob([sim().save()], { type: 'application/json' })), download: `emberwick-saga-${S().seed}-year${sim().calendar().year}.json` }); a.click(); URL.revokeObjectURL(a.href); }

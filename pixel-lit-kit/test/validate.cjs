@@ -126,7 +126,39 @@ server.listen(0, async () => {
     tint.set('#30d0a0'); const swapped = diff(base, shot()); tint.copy(keepTint);
     check('palette swap recolours tinted material only', swapped > 60 && swapped < 3000, `${swapped} px changed`);
 
-    // 9. Wind: grass moves over time, and stands still with no wind.
+    // 9. Painted geometry: a mesh that has a colour on every vertex bakes in those colours, under one material.
+    const { THREE, bakeSprite, createSprite, seenOnly, castOnly } = d.kit;
+    const cube = new THREE.BoxGeometry(0.8, 0.8, 0.8).toNonIndexed(), paint = new Float32Array(cube.attributes.position.count * 3);
+    for (let v = 0; v < cube.attributes.position.count; v++) paint.set(v < 18 ? [1, 0, 0] : [0, 0, 1], v * 3);       // three faces red, three blue
+    cube.setAttribute('color', new THREE.BufferAttribute(paint, 3));
+    const painted = new THREE.Group().add(new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: '#ffffff' }))); painted.children[0].position.y = 0.4;
+    const paintSheet = bakeSprite(stage, painted, { cell: 64, directions: 1 }), pa = readTarget(paintSheet, 0); let reds = 0, blues = 0, others = 0;
+    for (let i = 0; i < pa.length; i += 4) if (pa[i + 3] > 127) { if (pa[i] > 200 && pa[i + 2] < 50) reds++; else if (pa[i + 2] > 200 && pa[i] < 50) blues++; else others++; }
+    paintSheet.dispose();
+    check('a painted mesh bakes its vertex colours', reds > 50 && blues > 50 && others === 0, `${reds} px red, ${blues} blue, ${others} neither, from one white material`);
+
+    // 10. A part of a model for the eye only is drawn and throws no shadow; a part for the lights only throws one
+    //     and is not drawn. (A ball in the air, so that its shadow lies on open grass.)
+    const ball = () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8), new THREE.MeshBasicMaterial({ color: '#b0b0b0' })); m.position.y = 1.8; return m; };
+    const forEye = new THREE.Group().add(seenOnly(ball())), forLights = new THREE.Group().add(castOnly(ball())), forBoth = new THREE.Group().add(ball());
+    const drawn = (model) => { const sh = bakeSprite(stage, model, { cell: 96, directions: 1 }), a = readTarget(sh, 0); let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > 127) n++; sh.dispose(); return n; };
+    const shadowOf = (model) => { model.position.set(2.4, 0, 2.4); stage.casters.add(model); const px = only(() => false); stage.casters.remove(model); return px; };
+    const seen = [forEye, forLights, forBoth].map(drawn), bare = only(() => false), thrown = [forEye, forLights, forBoth].map((m) => darker(bare, shadowOf(m)));
+    check('parts for the eye only and for the lights only', seen[0] === seen[2] && seen[0] > 200 && seen[1] === 0 && thrown[0] === 0 && thrown[1] > 200 && thrown[1] === thrown[2],
+      `drawn ${seen.join(' / ')} px, shadow ${thrown.join(' / ')} px (eye only / lights only / both)`);
+
+    // 11. A lamp's halo is the air about it glowing: what stands well in front of the lamp hides it.
+    //     (A drum between the eye and the fire, wide and tall enough to cover every ring of the halo.)
+    hour(23);
+    const halo = () => { const pic = (v) => { d.frame(3); for (let i = 1; i < lights.length; i++) lights[i] = 0; stage.post.uHalo.value = v; stage.render(3); return stage.readPixels(); }; return diff(pic(1), pic(0)); };
+    const open = halo();
+    const drum = new THREE.Group().add(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 4, 24), new THREE.MeshBasicMaterial({ color: '#30343c' }))); drum.children[0].position.y = 2;
+    const drumSheet = bakeSprite(stage, drum, { cell: 176, directions: 1, anchor: 0.2 }), wall = createSprite(stage, drumSheet);
+    const front = stage.back.clone().setY(0).normalize().multiplyScalar(2.8); wall.position.set(front.x, 0, front.z); stage.scene.add(wall.object);
+    const hid = halo(); wall.dispose(); drumSheet.dispose(); hour(15);
+    check("a lamp's halo is hidden by what stands in front of it", open > 100 && hid === 0, `${open} px of halo about the fire in the open, ${hid} on a drum standing in front of it`);
+
+    // 12. Wind: grass moves over time, and stands still with no wind.
     const wind = ground.uniforms.uWind, keepWind = wind.value, post = stage.post.uPost;
     d.frame(3); walkers.forEach((w) => (w.sprite.object.visible = false)); post.value = 0;
     for (let i = 0; i < lights.length; i++) lights[i] = 0;
@@ -135,7 +167,7 @@ server.listen(0, async () => {
     wind.value = 0; const calm = diff(still(3), still(3.6)); wind.value = keepWind;
     check('wind animates grass', windy > W * H * 0.02 && calm === 0, `${windy} px move with wind, ${calm} without`);
 
-    // 10. Pixel stability: pan by whole texels and the world shifts by whole
+    // 13. Pixel stability: pan by whole texels and the world shifts by whole
     //     pixels with nothing shimmering, shadows included.
     const N = 7, a = still(3);
     stage.focus.addScaledVector(stage.right, N * stage.texel); const b = still(3); stage.focus.set(0, 0, 0);

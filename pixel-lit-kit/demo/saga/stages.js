@@ -3,8 +3,9 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent } from './props.js?b=14';
-import { BUILD } from './build.js?b=14';
+import { PALETTE, makeTent } from './props.js?b=15';
+import { BUILD } from './build.js?b=15';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../foliage.js?b=15';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#a08655', '#7d6640'], LEAF = '#5a3f2c', WETCLAY = '#85523c', CUT = '#c9a877';
@@ -461,26 +462,37 @@ function taper(x0, y0, z0, r0, x1, y1, z1, r1, color, n = 7) {
 }
 // A felled tree, lying along +Z with its butt toward -Z. Frames: felled / limbed / bucked, all logs / two thirds / a third.
 // Whichever way it is turned it stays inside a diamond round its middle (|x| + |z| under 1.1 for the big one, 0.8 for the small),
-// which is what lets a 96 or a 72 pixel cell hold it.
-export function makeTrunk(kind = 'pine', size = 1) {
+// which is what lets a 96 or a 72 pixel cell hold it. Its crown is in the leaves of the season it fell in (0 spring .. 3
+// winter, when an oak has none and only its twigs show); a pine is green all year.
+const OAK = ['spring', 'summer', 'autumn'], V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+export function makeTrunk(kind = 'pine', size = 1, season = 1) {
   const root = new THREE.Group(), L = size ? 2.2 : 1.56, rb = size ? 0.17 : 0.11, rt = size ? 0.1 : 0.065, k = size ? 1 : 0.68, r = rand(size * 7 + (kind === 'pine' ? 3 : 11));
   const whole = group(root), crown = group(root), brush = group(root), logs = [], rAt = (f) => rb + (rt - rb) * f;
   const cut = (rad, z, y) => at(part(new THREE.CylinderGeometry(rad * 0.86, rad * 0.86, 0.012, 7).rotateX(PI / 2), CUT), 0, y, z);
   whole.add(taper(0, rb, -L / 2, rb, 0, rt, L / 2, rt, P.bark), cut(rb, -L / 2 - 0.005, rb));
   // the brush, beside the trunk once it is limbed
   const heap = size ? [[0.5, 0.2, 0.26], [0.56, -0.18, 0.24], [0.42, 0.02, 0.2], [0.7, 0.04, 0.2]] : [[0.36, 0.14, 0.18], [0.4, -0.12, 0.17], [0.3, 0.02, 0.14], [0.5, 0.02, 0.14]];
+  const lying = (list, squash, lift) => list.map(([x, z, rad], i) => ({ c: V3(x, rad * squash + (i > lift ? 0.05 : 0), z), rx: rad, ry: rad * squash, rz: rad }));
+  const bare = kind !== 'pine' && season === 3, tones = kind === 'pine' ? P.pine : season === 2 ? P.oak.autumn[size ? 0 : 2] : P.oak[OAK[season] ?? 'summer'];
+  const others = kind !== 'pine' && season === 2 ? [P.oak.autumn[1], P.oak.autumn[size ? 2 : 0]] : null, tuft = size ? 0.13 : 0.1;
   if (kind === 'pine') {
-    // boughs: cones along the upper trunk, their points toward the top of the tree, flattened where they lie
-    const tiers = size ? [[0.58, 0.85, 0.0], [0.48, 0.8, 0.3], [0.38, 0.7, 0.55], [0.27, 0.6, 0.8]] : [[0.4, 0.62, 0.02], [0.31, 0.56, 0.27], [0.22, 0.5, 0.53]];
-    tiers.forEach(([rad, h, z], i) => { const c = part(new THREE.ConeGeometry(rad, h, 7).rotateX(PI / 2), P.pine[i % 2]); c.scale.y = 0.62; c.position.set(0, rad * 0.62, z); c.rotation.z = r() * TAU; crown.add(c); });
-    heap.forEach(([x, z, rad], i) => { const c = part(new THREE.ConeGeometry(rad, rad * 2.2, 6).rotateX(PI / 2), P.pine[i % 2]); c.scale.y = 0.5; c.position.set(x, rad * 0.5 + (i > 1 ? 0.06 : 0), z); c.rotation.y = (r() - 0.5) * 2.6; brush.add(c); });
+    // boughs: rings of them along the upper trunk, pointing toward the top of the tree, flattened where they lie.
+    // They are drawn about an upright stem and then laid down, each ring lifted so that it rests on the ground.
+    const tiers = size ? [[0.58, 0.85, 0.0], [0.48, 0.8, 0.3], [0.38, 0.7, 0.55], [0.27, 0.6, 0.8]] : [[0.4, 0.62, 0.02], [0.31, 0.56, 0.27], [0.22, 0.5, 0.53]], last = tiers[tiers.length - 1];
+    const plan = { size: 1, height: last[2] + last[1] * 0.5 + 0.12, top: V3(0, last[2] + last[1] * 0.5 + 0.12, -last[0] * 0.8), tiers: tiers.map(([rad, h, z]) => tier(r, V3(0, z - h * 0.5, -rad), rad, h * 0.8, 0.36)) };
+    for (const m of [boughs(createHeap(), plan, P.pine).seen(), spire(createHeap(), plan).cast()]) { m.geometry.rotateX(PI / 2); m.scale.y = 0.62; crown.add(m); }
   } else {
     // the crown: clumps of leaves round the top of the trunk, and two boughs showing
-    const clumps = size ? [[0, 0.6, 0.42], [-0.3, 0.38, 0.32], [0.3, 0.42, 0.32], [0, 0.9, 0.26], [0.12, 0.2, 0.26]] : [[0, 0.4, 0.3], [-0.2, 0.26, 0.22], [0.2, 0.3, 0.22], [0, 0.62, 0.18]];
-    clumps.forEach(([x, z, rad], i) => { const leaf = blob(rad, P.oak.summer[i % 3], i * 3 + 1 + size, 1, 0.3); leaf.scale.y = 0.62; leaf.position.set(x, rad * 0.62 + (i > 2 ? 0.05 : 0), z); crown.add(leaf); });
+    const clumps = lying(size ? [[0, 0.6, 0.42], [-0.3, 0.38, 0.32], [0.3, 0.42, 0.32], [0, 0.9, 0.26], [0.12, 0.2, 0.26]] : [[0, 0.4, 0.3], [-0.2, 0.26, 0.22], [0.2, 0.3, 0.22], [0, 0.62, 0.18]], 0.62, 2);
+    if (bare) {
+      const twigs = createHeap();
+      for (const c of clumps) for (let i = 0; i < 5; i++) { const a = r() * TAU, up = 0.2 + r() * 0.75, flat = Math.sqrt(1 - up * up), from = V3(0, rt, Math.min(L / 2, c.c.z - c.rz * 0.4)); twigs.limb(from, V3(c.c.x + Math.cos(a) * flat * c.rx, c.c.y + up * c.ry, c.c.z + Math.sin(a) * flat * c.rz), 0.03, 0.021, 4); }
+      crown.add(twigs.mesh());
+    } else crown.add(leaves(createHeap(), others ? clumps.map((c) => ({ ...c, others })) : clumps, tones, { r: rand(size + 5), tuft, low: 0, high: size ? 0.62 : 0.45, centre: V3(0, 0, L * 0.27) }).seen(), shade(createHeap(), clumps, 0.86, 0).cast());
     crown.add(pole(0, rb, L * 0.08, -0.34 * k, 0.24 * k, L * 0.26, 0.035 * k, P.bark), pole(0, rb, L * 0.02, 0.36 * k, 0.2 * k, L * 0.2, 0.035 * k, P.bark));
-    heap.forEach(([x, z, rad], i) => { const m = blob(rad, P.oak.summer[(i + 1) % 3], i + 20, 1, 0.3); m.scale.y = 0.5; m.position.set(x, rad * 0.5 + (i > 1 ? 0.05 : 0), z); brush.add(m); });
   }
+  if (bare) for (let i = 0; i < 5; i++) { const [x, z] = heap[i % 4]; brush.add(at(box(0.03, 0.03, (0.36 + r() * 0.2) * k, P.bark), x + (r() - 0.5) * 0.12, 0.05 + i * 0.035, z + (r() - 0.5) * 0.1, 0.1, (r() - 0.5) * 2.4, 0)); }
+  else { const piles = lying(heap, 0.5, 1); brush.add(leaves(createHeap(), piles.map((c) => (others ? { ...c, others } : c)), tones, { r: rand(size + 9), tuft: tuft * 0.85, low: 0, high: size ? 0.3 : 0.22, centre: V3(heap[0][0], 0, 0) }).seen(), shade(createHeap(), piles, 0.86, 0).cast()); }
   for (let i = 0; i < 3; i++) { const [x, z] = heap[i]; brush.add(at(box(0.035, 0.035, (0.42 + r() * 0.16) * k, P.bark), x - 0.04, 0.2 * k + i * 0.03, z * 0.6, 0.12, (r() - 0.5) * 1.6, 0)); }
   // bucked: the same trunk in lengths, each rolled a little out of line
   const count = size ? 6 : 4, gap = 0.05, seg = (L - gap * (count - 1)) / count;

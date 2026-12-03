@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, MAX_POINTS } from './glsl.js?b=14';
+import { UTIL, MAX_POINTS } from './glsl.js?b=15';
 
 // A stage is a low-resolution orthographic render: one world "texel" is one
 // screen pixel, the camera only ever moves by whole texels, and the canvas is
@@ -39,6 +39,7 @@ export function createStage({
   });
   const SUN_FAR = 120, half = sunShadowSpan / 2;
   const sunCamera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, SUN_FAR);
+  sunCamera.layers.enable(1);                             // what is for the lights only (castOnly, in bake.js)
   const depthOnly = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const distance = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -50,7 +51,8 @@ export function createStage({
     const target = new THREE.WebGLCubeRenderTarget(pointShadowSize, {
       type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
     });
-    return { target, camera: new THREE.CubeCamera(0.05, 10, target) };
+    const camera = new THREE.CubeCamera(0.05, 10, target); camera.layers.enable(1); for (const face of camera.children) face.layers.enable(1);
+    return { target, camera };
   });
 
   const many = (make) => Array.from({ length: MAX_POINTS }, make);
@@ -94,6 +96,7 @@ export function createStage({
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: /* glsl */ `
       #define KIT_POINTS ${MAX_POINTS}
+      #define KIT_DEPTH ${(camera.far - camera.near).toFixed(1)}
       uniform sampler2D tColor,tDepth;uniform mat4 uInvViewProj,uViewProj;uniform vec2 uResolution;
       uniform vec3 uPointPos[KIT_POINTS],uPointColor[KIT_POINTS];uniform float uPointRange[KIT_POINTS];
       uniform float uTime,uPost,uMist,uVignette,uExposure,uHalo;uniform vec3 uMistColor;varying vec2 vUv;
@@ -112,12 +115,15 @@ export function createStage({
             c=mix(c,uMistColor,floor(m*6.0+.5)/6.0);
           }
           // Lamps bloom into the air around them in flat rings. No dither:
-          // a stipple over a dark hat reads as grime, not glow.
+          // a stipple over a dark hat reads as grime, not glow. The glow is in the
+          // air about the lamp, so what stands well in front of the lamp hides it:
+          // a tree between the eye and a fire is dark against the glow, not veiled by it.
           if(uHalo>0.0)for(int i=0;i<KIT_POINTS;i++){
             if(uPointRange[i]<=0.0)continue;
             vec4 q=uViewProj*vec4(uPointPos[i],1.0);
             float r=length((vUv-(q.xy/q.w*.5+.5))*uResolution)/(uPointRange[i]*5.0);
-            c+=uPointColor[i]*floor(exp(-r*r*2.2)*4.0)/4.0*.06*uHalo;
+            float before=((q.z/q.w*.5+.5)-d)*KIT_DEPTH;      // how far in front of the lamp this surface is, in world units
+            c+=uPointColor[i]*floor(exp(-r*r*2.2)*clamp(1.5-before,0.0,1.0)*4.0)/4.0*.06*uHalo;
           }
           c*=uExposure;
           // Vignette in four ordered-dither bands.

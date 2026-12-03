@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, createCharacter, completeSpec, PRESETS } from '../src/index.js?b=14';
-import { createSim, PLACES } from './life/sim.js?b=14';
-import { PALETTE, makeTent, makeWoodpile, makePantry, makeBush, makeShrine, makeDummy, makeSheep, SHEEP_CLIPS } from './life/props.js?b=14';
-import { makeStone, makeTree, makeFire } from './models.js?b=14';
+import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, createCharacter, completeSpec, PRESETS } from '../src/index.js?b=15';
+import { createSim, PLACES } from './life/sim.js?b=15';
+import { PALETTE, makeTent, makeWoodpile, makePantry, makeBush, makeShrine, makeDummy, makeSheep, SHEEP_CLIPS } from './life/props.js?b=15';
+import { makeStone, makeTree, makeFire } from './models.js?b=15';
 
 // Emberwick, drawn. The simulation (life/sim.js) knows nothing about
 // pictures; this file gives every person a sprite, keeps the camera and the
@@ -89,13 +89,13 @@ const view = { people: [], sheep: [], fire: null, woodpile: null, pantry: null, 
 async function build() {
   const say = (text) => { if (status) status.textContent = text; };
   say('Raising the tents…'); await next();
-  const trees = [1, 2, 3].map((seed) => still(() => makeTree(PALETTE, seed), 112)), stones = [1, 2].map((seed) => still(() => makeStone(PALETTE, seed), 72));
-  PLACES.trees.forEach(([x, z], i) => place(trees[i % 3], x, z, { caster: makeTree(PALETTE, i % 3 + 1).object }).row(i));
+  const treeModels = [1, 2, 3].map((seed) => makeTree(PALETTE, seed)), trees = treeModels.map((m) => still(() => m, 112)), stones = [1, 2].map((seed) => still(() => makeStone(PALETTE, seed), 72));
+  PLACES.trees.forEach(([x, z], i) => place(trees[i % 3], x, z, { caster: treeModels[i % 3].object.clone() }).row(i));
   PLACES.stones.forEach(([x, z], i) => place(stones[i % 2], x, z, { caster: makeStone(PALETTE, i % 2 + 1).object }).row(i));
   const cloths = ['#b9a27a', '#a8846a', '#8fa08a', '#b08a6a', '#9a8fb0'];
   PLACES.tents.forEach(([x, z], i) => place(still(() => makeTent(cloths[i]), 72, 8), x, z, { caster: makeTent().object }).face(Math.atan2(-x, -z)));
-  const bush = still(() => makeBush(1), 40, 4);
-  PLACES.bushes.forEach(([x, z], i) => view.bushes.push(place(bush, x, z, { caster: makeBush(1).object }).row(i)));
+  const bushModel = makeBush(1), bush = still(() => bushModel, 48, 4);
+  PLACES.bushes.forEach(([x, z], i) => view.bushes.push(place(bush, x, z, { caster: bushModel.object.clone() }).row(i)));
   place(still(makeShrine, 72, 4), PLACES.shrine.x, PLACES.shrine.z, { caster: makeShrine().object, glow: 2.2 }).face(-0.6);
   place(still(makeDummy, 48, 4), PLACES.dummy.x, PLACES.dummy.z, { caster: makeDummy().object });
   view.woodpile = place(still(makeWoodpile, 40, 1), PLACES.woodpile.x, PLACES.woodpile.z, { caster: makeWoodpile().object });

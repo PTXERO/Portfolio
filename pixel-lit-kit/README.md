@@ -24,7 +24,9 @@ and nothing is fetched from anywhere else.
    texels and the canvas is upscaled with nearest-neighbour.
 2. **Bake** (`src/bake.js`). A model is rendered from N directions and M
    animation frames into two textures: *albedo* (flat colour) and *surface*
-   (RG normal, B material kind, A depth).
+   (RG normal, B material kind, A depth). A mesh is one colour, its
+   material's; a geometry that has a `color` attribute is painted vertex by
+   vertex instead, so a whole tree, bark and every leaf, can be one mesh.
 3. **Lit sprites** (`src/sprite.js`). Each sprite is a camera-facing card. Its
    shader rebuilds the normal and world position of every pixel and shades it:
    sky/ground fill, sun, rim, up to six point lights, a soft highlight knee.
@@ -36,6 +38,9 @@ and nothing is fetched from anywhere else.
    asks each light's map whether that light reaches it, so each light casts
    its own shadows, as dark as that light is bright. Sun and lamp shadows are
    crisp at the contact point and soften with distance, in a stippled penumbra.
+   A model may keep parts for the eye only and parts for the lights only: a
+   tree's thousands of leaves are drawn into its sheet once, and its shadow is
+   thrown by a dozen plain triangles under its crown.
 5. **Day cycle** (`src/sky.js`). An hour of the day sets the sun or moon
    direction and colour, sky fill, mist, exposure and lamp bloom. Near the
    horizon the direct light fades, and its shadows fade with it.
@@ -43,8 +48,10 @@ and nothing is fetched from anywhere else.
    lattice cells below it to find a blade that covers it. Blades have height,
    tone, wind lean, flower heads, flatten under "press" discs, and glow when a
    low sun shines through them.
-7. **Post** (`src/stage.js`). Stepped ground mist, dithered lamp halos and a
-   Bayer-dithered vignette.
+7. **Post** (`src/stage.js`). Stepped ground mist, lamp halos in flat rings
+   and a Bayer-dithered vignette. A halo is the air about a lamp glowing, so
+   what stands well in front of the lamp hides it: a tree between the eye and
+   a fire is dark against the glow, not veiled by it.
 
 ## Use it
 
@@ -88,6 +95,8 @@ stage.render(performance.now() / 1000);
 - `bakeSprite` takes `anchor`, how far up the cell the model's origin sits (an eighth by default). A wide thing on the ground reaches well below its own middle on the screen, so give it a higher anchor instead of a bigger cell.
 - A sheet costs two textures and nothing else: 8 bytes a pixel, so a 64-pixel character in 8 directions and 14 frames is about 3.7 MB. It is drawn in a shared scratch target that has the depth buffer, then copied out. Call `sheet.dispose()` when the last sprite using it is gone.
 - `sprite.fade(amount)` lets what is behind show through (0 solid, 1 gone) as a dither fixed to the world's pixel grid, so two faded things in a row share their holes. `sprite.roll(angle)` tips the card over about its foot: a tree coming down. The shadow follows neither.
+- Paint a model vertex by vertex: give a geometry a `color` attribute (linear RGB) and the baker multiplies it into the material's colour. Thousands of small parts in one mesh cost one draw to bake.
+- `seenOnly(object)` marks a part of a model as for the eye only: it is baked into the sheet, and throws no shadow when the model stands as a caster. `castOnly(object)` marks a part as for the lights only: it throws a shadow and is never drawn. Use them where what is seen is too fine to throw its own shadow well, or too costly: leaves, fur, a fence of a hundred pickets. `object.clone()` keeps the marks, so the copy handed over as `caster` needs nothing more.
 - `stage.resize(width, height)` gives the picture a new size in texels without touching the world, its lights or its sheets; `stage.width` and `stage.height` say what it is now. It returns true if anything changed. A canvas that changes size is wiped, so `render()` again before the page is next shown. `demo/saga.js` uses it to keep a picture that fills the window at whatever zoom.
 - `demo/main.js` is the full worked example.
 
@@ -152,6 +161,34 @@ world.draw(true);                             // outlines, touching boxes in whi
 runs twelve checks on the capsule maths, pushing and sliding, strike and shield
 contacts, ray picks, and boxes following a character's animated joints.
 
+## Trees and bushes
+
+`demo/foliage.js` grows the trees and bushes of all three scenes. A tree is a
+plan first (where the stem bends, where each limb goes, where the leaves
+gather) and a drawing second, written triangle by triangle into a heap that
+becomes one painted mesh however many leaves there are.
+
+```js
+import { createHeap, growBroadleaf, timber, leaves, crownShade, ramp, rand } from './demo/foliage.js';
+
+const plan = growBroadleaf(7, 3.3, 2);                // seed, height, size: 0 a sapling, 1 young, 2 grown
+const greens = ramp(['#2c6a5a', '#3f8b63', '#80b16a']);   // five tones from three, deepest first
+const tree = new THREE.Group();
+tree.add(timber(createHeap(), plan.wood, '#5b4134').seen());                                      // stem, roots, limbs
+tree.add(leaves(createHeap(), plan.clumps, greens, { r: rand(7), low: plan.low, high: plan.high, centre: plan.centre }).seen('tint'));
+tree.add(timber(crownShade(createHeap(), plan), plan.wood, '#5b4134').cast());                    // what the lights see
+
+const sheet = bakeSprite(stage, tree, { cell: 112, directions: 4 });
+const sprite = createSprite(stage, sheet, { caster: tree.clone() });
+```
+
+- **Leaves are tufts**: small kites lying on the outside of a dark heart, hanging downhill. A tuft's faces do not keep their own normals: each is bent most of the way toward the way the crown faces at that spot, so the light sees a round crown made of round clumps and the eye still sees leaves. Which of five tones a tuft takes says where it sits: pale on top of a clump and at the top of the crown, deep underneath and inside.
+- **The same tufts, other colours.** `leaves` draws from a seeded source, so one tree in spring, summer and autumn is the same tree: `fleck` scatters blossom among the tufts, `thin` lets some fall, and a clump's `others` mix a second and third set of colours into it (an autumn crown is gold here and red there). `snowOn` lays snow along bare limbs.
+- **Conifers** (`growConifer`, `boughs`, `spire`) are tiers of drooping three-pointed boughs about a dark heart, lighter toward their ends and toward the top; snow whitens the inside of each tier and leaves the tips green.
+- **Shadows.** No leaf throws one. `crownShade` lays level plates under the lowest clumps of a crown and `spire` stands a plain cone inside a conifer, both for the lights only: light from above never finds a plate between itself and a leaf, so a crown is never spotted with the shadows of its own clumps, and the stem, the ground and whoever stands beneath are in its shade.
+- `heap.mesh(kind)` gives the painted mesh, `heap.seen(kind)` the same for the eye only, `heap.cast()` a bare one for the lights only. Leaves of kind `'tint'` take the sprite's tint and leave the bark alone, so a wood can be a hundred greens from one sheet.
+- A grown oak is about 22,000 triangles in a sheet cell of 104 pixels and takes under 20 ms to grow; its caster is about 500.
+
 ## Emberwick: a living world
 
 Open `life.html`. Ten people, six sheep and one fire share a camp. Nobody
@@ -187,7 +224,7 @@ seed replays exactly.
 - **Every action is drawn** (`demo/saga/acts.js`): 43 animations layered on the character rig. Felling, limbing and sawing a tree, digging, sowing, reaping, binding sheaves, threshing, weaving wattle, daubing, thatching, cooking, eating, fishing, creeping up on a deer, carrying each kind of load, rocking a baby, standing up by the fire to tell a tale, stooping in at a door. The tool is in the hands only while it is in use, feet keep time with the ground covered, and trees come down.
 - **Every building goes up in steps** (`demo/saga/build.js`, `demo/saga/stages.js`): 13 kinds, 52 steps. A step needs its materials carried to the site first, takes its hours of somebody's labour, has its own work animation, and shows in the building: stakes and string, post holes, posts, wattle, daub, rafters, thatch, the door hung.
 - **Every choice is somebody's** (`demo/saga/sim.js`, `demo/saga/work.js`, `demo/saga/town.js`): there is no village mind. Each person weighs what they could do and the panel shows what they chose, what else they considered and why, and a running stream of what is going through their mind. A building exists because one person grew tired of something, walked out, weighed the ground and marked a spot; click it to see who, and their reasons.
-- **The land** (`demo/saga/world.js`, `demo/saga/wild.js`): a seeded valley with a river, lakes, rock, forests and soil of varying richness. Weather by the hour, seasons by the day of the year, fire, growth, deer, sheep and wolves that each keep their own time.
+- **The land** (`demo/saga/world.js`, `demo/saga/wild.js`): a seeded valley with a river, lakes, rock, forests and soil of varying richness. Weather by the hour, seasons by the day of the year, fire, growth, deer, sheep and wolves that each keep their own time. Oaks and pines stand at three ages and change with the year: blossom in spring, reds and golds in autumn, bare twigs and snow in winter. No two trees of a wood are the same shape or quite the same green, and a tree felled in autumn lies in autumn leaves.
 - **The story** (`demo/saga/lore.js`): every event records what caused it, so any event can be traced back. Places get names from what happened there, the sky is read for omens, and a rumour can fasten on the wrong person.
 - **Legends** (`demo/saga/legends.js`): a tale is not something a village has. It is in the head of each person who carries it, the way they heard it. Those who saw a thing happen carry it as it was; everybody else has it from somebody. Of an evening a person may decide to stand up by the fire and tell one, and the panel shows which, to whom and why (a child has not heard it, it was a year ago to the day, the one it is about is sitting right there, the wolves are about again). The others decide for themselves whether to listen. A teller mostly tells it as they had it, and now and then changes it, always for a reason of their own that stays on record: misremembering, making it worth the hearing, boasting, family pride, a grudge, a lesson for the children, not believing the wonder in it, giving the deed to a more famous name. Somebody who was there can stand up and set the teller right. When the last of them is dead nobody can, and the tale is a legend, and later a myth. Tales also travel in gossip, in lessons, with traders, and with strangers, who bring tales older than anyone living. A village keeps its own tales and those of the fire its founders left; what happened at somebody else's fire is news once, and only a great deed or a wonder goes on being told there. People can only take so many tales in a week, so tales compete for the evenings: one with more to it is told more often, the embellished telling tends to win, and a plain one is let lie until it is forgotten. What is told often has consequences: a name for its hero, a feast kept on the day it happened, a taboo, a saying the village lives by, a child named after somebody in it. A carver can fix one village's telling in stone. A tale nobody carries any more is lost.
 - **You** (`demo/saga/panel.js`): you are the weather, not the ruler. Send rain, lightning, wolves, a stranger, a good year or a falling star and watch what they make of it.
@@ -206,7 +243,15 @@ Three things that are rare in games of this kind:
 
 What is not one to one: a tile of field feeds more people than a square metre of wheat would, the valley is 120 metres across, and buildings are drawn smaller than the people who live in them (who stoop at the door).
 
-You can also turn back time: a marker is kept from when you arrived, before each thing you do, at each midnight and at each new year (the ten newest, and six new years). You can save and load, download a world, or start a new one from a seed. `?seed=12&skip=40` opens world 12 forty days in.
+**The world keeps itself** (`demo/saga/keep.js`). Nobody has to press Save. The page puts the whole world away in the browser, with the moment it did so, whenever something is done to it, whenever the page is hidden or left, and every so often as it runs. The next visit finds the valley as it was left: the same speed, the same place and zoom, the same person followed.
+
+**And it goes on while nobody is looking.** Time spent hidden behind another tab, asleep in a pocket or closed for a week is owed to the world, at the speed it was left running at. A hidden tab goes on living it a second at a time; the rest is lived through on the way back in, a short absence at once and a long one where it can be watched and stopped, with a marker to turn back to from the moment you left. At most a year of the world's time is ever owed. A world left paused waits, and "Time passes while you are away" in the Powers tab makes any world wait.
+
+- The world is kept in IndexedDB, as text in localStorage where that is not allowed, and where neither is, the page says that this world lasts only as long as the page stays open. It is kept in one browser on one device, and clearing the site's data removes it: Download keeps a copy.
+- An address that names a seed (`?seed=12`) starts that world new, and it is then the one that is kept. A kept world that cannot be read is put aside, not written over, and a new one starts.
+- `?manual=1` keeps nothing and owes nothing: the tests use it.
+
+You can also turn back time: a marker is kept from when you arrived, before each thing you do, at each midnight and at each new year (the ten newest, and six new years). You can still save and load by hand, download a world, or start a new one from a seed. `?seed=12&skip=40` opens world 12 forty days in.
 
 The core has no dependency on the browser: `node test/saga.cjs` lives through most of a year and checks 32 things, among them that a second is a second, that the same seed gives the same world however it is stepped, that a forked copy foresees the real future, that every action performed has an animation and every building step a work animation, that every adult has reasons on record for what they are doing, that nobody can walk off the edge of the map, that a tale is told by somebody to listeners for a reason, that nobody who saw a thing happen is talked out of what they saw, that a tale becomes a legend when its last witness dies and is lost with the last who knows it, and that a save from before tales lived in people still loads.
 
@@ -214,12 +259,15 @@ The core has no dependency on the browser: `node test/saga.cjs` lives through mo
 
     node test/validate.cjs
 
-Loads the demo in headless Chromium (needs Playwright) and runs sixteen
+Loads the demo in headless Chromium (needs Playwright) and runs nineteen
 checks, including: the sheet holds normals and depth, the hour relights the
 scene with no re-bake, the sun, the fire and a lantern each cast their own
 shadows, shadows fade as their light fades, a held lantern casts no shadow of its holder,
-carried lights move smoothly, wind moves the grass, and a camera
-pan is pixel-identical after shifting.
+carried lights move smoothly, a painted mesh bakes its vertex colours, a part
+for the eye only is drawn and throws no shadow while a part for the lights
+only throws one and is not drawn, a lamp's halo is hidden by what stands in
+front of it, wind moves the grass, and a camera pan is pixel-identical after
+shifting.
 
 ## Limits
 

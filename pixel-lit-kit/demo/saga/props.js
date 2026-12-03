@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../life/props.js?b=14';
-import { makeFire, makeStone } from '../models.js?b=14';
+import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../life/props.js?b=15';
+import { makeFire, makeStone } from '../models.js?b=15';
+import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../foliage.js?b=15';
 
 // Props, buildings, plants and animals for Emberwick Saga. Same rules as every
 // model in the kit: plain geometry, flat colours, a `kind` per mesh.
@@ -11,9 +12,13 @@ export const PALETTE = {
   ...BASE,
   timber: '#6b4a36', timberDark: '#4a3628', timberLight: '#8a6a48', wattle: '#b59a6e', daub: '#c9b48a', thatch: '#b8974e', thatchDark: '#8f7238',
   clay: '#a8684a', cloth: ['#c9453d', '#3f6b9e', '#d9a441', '#6a8f5a'], snow: '#e8eef2', door: '#2a221d',
-  pine: ['#2f6b58', '#24584c', '#3d7a5e', '#24584c'], pineSpring: '#4f9068',
-  oak: { spring: ['#6fae5a', '#8cc468', '#5a9a52'], summer: ['#2f7048', '#3f8b55', '#356a40'], autumn: ['#d9772e', '#c9453d', '#e0aa3a'] },
-  blossom: '#f4d9e2', grain: '#dcb548', grainDark: '#b8923a', sprout: '#7fb85a', furrow: '#3a2a22', furrowLight: '#4c382c',
+  // leaves and needles come in five tones, deepest first; an autumn oak takes one of three such sets for each of its clumps
+  pine: ['#173f3a', '#24584c', '#2f6b58', '#3d7a5e', '#4f9068'], pineSpring: '#78b472',
+  oak: {
+    spring: ['#2a6040', '#3f8348', '#5a9f52', '#7cba5e', '#a2d470'], summer: ['#1d4a3c', '#27603f', '#32774a', '#479458', '#6db365'], sunlit: ['#2a5a34', '#3b7340', '#4c8a48', '#68a552', '#8cc060'],
+    autumn: [['#8a3a24', '#b4552a', '#d9772e', '#e89a3c', '#f4bf58'], ['#742a2c', '#9e3530', '#c9453d', '#de6a45', '#ee9455'], ['#96672a', '#c08a30', '#e0aa3a', '#eec458', '#f8dd80']],
+  },
+  blossom: '#f2c2d2', grain: '#dcb548', grainDark: '#b8923a', sprout: '#7fb85a', furrow: '#3a2a22', furrowLight: '#4c382c',
   iron: '#8a94a6', rust: '#b8623a', azure: '#5fa0d8', star: '#9fe8ff', scorch: '#1c1a1e',
 };
 const P = PALETTE, TAU = Math.PI * 2;
@@ -215,46 +220,41 @@ export function makeCrop() {
 }
 
 // --- plants and stone ----------------------------------------------------------------
-// Sizes: 0 sapling (~0.9 tall), 1 young (~2.2), 2 mature (~4.2). Frames are seasons:
-// spring, summer, autumn, winter. Trunk and boughs are the same in every frame.
+// Sizes: 0 sapling (about 0.9 tall), 1 young (2.2), 2 grown (4.2); no two seeds are quite the same height.
+// Frames are the seasons: spring, summer, autumn, winter. The stem and limbs are the same mesh in every frame;
+// each season adds its leaves (the same tufts in other colours, with blossom among them in spring and some
+// already down in autumn), or the bare twigs with snow lying along them.
+// All of that is for the eye only. What throws the shadow is one plain mesh for the lights only: the wood again,
+// with plates under an oak's crown (its thicker twigs in winter) or a spire inside a pine's boughs. One mesh,
+// so a tree costs each light one draw.
+// Leaves and needles are of kind 'tint', so a sprite's tint colours them and leaves the bark (and the snow) alone:
+// no two trees of a wood need be the same green.
+const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 export function makeTree(kind = 'pine', size = 2, seed = 1) {
-  const root = new THREE.Group(), seasons = [0, 1, 2, 3].map(() => group(root)), r = rand(seed * 7 + size * 31 + (kind === 'pine' ? 3 : 11));
-  const H = [0.9, 2.2, 4.2][size], lean = (r() - 0.5) * 0.08;
-  if (kind === 'pine') {
-    const trunk = put(root, cyl(H * 0.022, H * 0.05 + 0.02, H * 0.5, P.bark, 6), 0, H * 0.25, 0); trunk.rotation.z = lean;
-    const tiers = [2, 3, 4][size];
-    for (let i = 0; i < tiers; i++) {
-      const t = i / tiers, y = H * (0.3 + 0.58 * t), rad = H * (0.27 - 0.17 * t) * (0.92 + r() * 0.16), h = H * 0.7 / tiers * 1.5, yaw = r() * TAU;
-      seasons.forEach((g, s) => {
-        const cone = put(g, part(new THREE.ConeGeometry(rad, h, 7), s === 0 && i === tiers - 1 ? P.pineSpring : P.pine[i % 2]), 0, y + h * 0.3, 0); cone.rotation.y = yaw;
-        if (s === 0) put(g, part(new THREE.ConeGeometry(rad * 0.4, h * 0.42, 6), P.pineSpring), 0, y + h * 0.63, 0);
-        if (s === 3) { const cap = put(g, part(new THREE.ConeGeometry(rad * 0.62, h * 0.62, 7), P.snow), 0, y + h * 0.52, 0); cap.rotation.y = yaw; }
-      });
-    }
+  const pine = kind === 'pine', root = new THREE.Group(), key = seed * 7 + size * 31 + (pine ? 3 : 11), H = [0.9, 2.2, 4.2][size] * (0.93 + rand(key + 97)() * 0.14);
+  let frames;
+  if (pine) {
+    const plan = growConifer(key, H, size);
+    root.add(timber(createHeap(), plan.wood, P.bark).seen(), timber(spire(createHeap(), plan), plan.wood, P.bark).cast());
+    frames = SEASONS.map((_, s) => put(root, boughs(createHeap(), plan, P.pine, { tip: s === 0 ? P.pineSpring : s === 2 ? P.pine[3] : P.pine[4], snow: s === 3 ? P.snow : null }).seen(s === 3 ? 'matte' : 'tint')));
   } else {
-    const trunkH = H * 0.42, trunk = put(root, cyl(H * 0.03 + 0.01, H * 0.055 + 0.02, trunkH, P.bark, 7), 0, trunkH / 2, 0); trunk.rotation.z = lean;
-    const n = [1, 3, 5][size], crown = [];
-    for (let i = 0; i < n; i++) {
-      const a = r() * TAU, out = i === 0 ? 0 : H * (0.13 + r() * 0.08), y = H * (i === 0 ? 0.68 : 0.5 + r() * 0.26), rad = H * (i === 0 ? 0.25 : 0.15 + r() * 0.06);
-      const x = Math.cos(a) * out, z = Math.sin(a) * out; crown.push([x, y, z, rad]);
-      if (size > 0) {          // a bough from the trunk top to each clump: this is what winter shows
-        const from = new THREE.Vector3(0, trunkH * 0.95, 0), to = new THREE.Vector3(x, y, z), len = from.distanceTo(to);
-        const bough = put(root, cyl(H * 0.012, H * 0.022, len, P.bark, 5), (from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
-        bough.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-        for (let k = 0; k < 2; k++) { const b = r() * TAU, twig = put(root, cyl(H * 0.006, H * 0.012, rad * 1.1, P.bark, 4), x + Math.cos(b) * rad * 0.3, y + rad * 0.25, z + Math.sin(b) * rad * 0.3); twig.rotation.set(Math.sin(b) * 0.7, 0, -Math.cos(b) * 0.7); }
+    const plan = growBroadleaf(key, H, size), { clumps, low, high, centre } = plan, tuft = [0.1, 0.15, 0.17][size], turn = Math.floor(rand(key + 5)() * 3), A = P.oak.autumn;
+    const plates = timber(crownShade(createHeap(), plan), plan.wood, P.bark).cast();
+    root.add(timber(createHeap(), plan.wood, P.bark).seen());
+    frames = SEASONS.map((name, s) => {
+      const heap = createHeap(), r = rand(key + 41), frame = put(root, new THREE.Group());                     // the same tufts every season
+      if (s === 3) {
+        timber(heap, plan.twigs, P.bark); snowOn(heap, plan.wood.concat(plan.twigs), P.snow);
+        if (size) heap.ball(plan.fork, plan.girth * 0.9, plan.girth * 0.5, plan.girth * 0.9, P.snow, { detail: 0, rough: 0.3, seed });
+        frame.add(heap.seen(), timber(createHeap(), plan.wood.concat(plan.twigs.filter((t) => t[4] > 3)), P.bark).cast());
+      } else {
+        leaves(heap, s === 2 ? clumps.map((k, i) => ({ ...k, tones: A[(i + turn) % 3], others: [A[(i + turn + 1) % 3], A[(i + turn + 2) % 3]] })) : s === 1 ? clumps.map((k) => ({ ...k, others: [P.oak.sunlit] })) : clumps, P.oak[name], { r, tuft, low, high, centre, thin: [0.04, 0, 0.16][s], stray: s === 1 ? 0.22 : 0.3, fleck: s === 0 ? [P.blossom, 0.07] : null });
+        frame.add(heap.seen('tint'), plates.clone());
       }
-    }
-    crown.forEach(([x, y, z, rad], i) => {
-      const squash = 0.82 + r() * 0.1, tone = Math.floor(r() * 3), bloom = [r(), r(), r()];
-      ['spring', 'summer', 'autumn'].forEach((name, s) => {
-        const leaf = put(seasons[s], part(lump(rad, 1, 0.3, seed + i * 3), P.oak[name][(i + tone) % 3]), x, y, z); leaf.scale.y = squash;
-        if (s === 0) bloom.forEach((b, k) => { const a = b * TAU + k * 2.1; put(seasons[0], part(new THREE.IcosahedronGeometry(rad * 0.2, 0), P.blossom), x + Math.cos(a) * rad * 0.8, y + rad * (0.25 + 0.2 * k), z + Math.sin(a) * rad * 0.8); });
-      });
-      const snow = put(seasons[3], part(lump(rad * (size ? 0.42 : 0.7), 0, 0.3, seed + i), P.snow), x, y + (size ? rad * 0.18 : 0), z); snow.scale.y = size ? 0.4 : 0.8;
+      return frame;
     });
-    if (size > 0) put(seasons[3], part(lump(H * 0.045, 0, 0.3, seed), P.snow), 0, trunkH * 0.98, 0).scale.y = 0.5;
   }
-  return states(root, seasons);
+  return states(root, frames);
 }
 export function makeStump() {
   const root = new THREE.Group();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createHeap, leaves, rand } from '../foliage.js?b=15';
 
 // Props and animals for Emberwick. Same rules as every model in the kit:
 // plain geometry, flat colours, a `kind` per mesh; the baker does the rest.
@@ -45,11 +46,20 @@ export function makePantry() {
   }
   return levels(root, groups);
 }
+// A berry bush. Frames: bare of fruit, in fruit. Leaves and berries are for the eye only; one plate through its middle throws its shadow.
+const BUSH = ['#1e4b40', '#2c6a5a', '#357a5c', '#3f8b63', '#5aa070'];
 export function makeBush(seed = 1) {
-  const root = new THREE.Group(), fruit = new THREE.Group();
-  [[0, 0.35, 0, 0.42], [0.3, 0.28, 0.1, 0.3], [-0.28, 0.3, -0.08, 0.32], [0.05, 0.55, -0.1, 0.28]].forEach(([x, y, z, r], i) => put(root, part(new THREE.IcosahedronGeometry(r, 1), ['#2c6a5a', '#3f8b63', '#35543b'][(i + seed) % 3]), x, y, z));
-  for (let i = 0; i < 9; i++) { const a = i * 2.4 + seed, y = 0.25 + (i % 4) * 0.12; put(fruit, part(new THREE.SphereGeometry(0.06, 5, 4), '#d8443c'), Math.cos(a) * 0.4, y, Math.sin(a) * 0.38); }
-  root.add(fruit);
+  const root = new THREE.Group(), r = rand(seed * 17 + 3), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const clumps = [[0, 0.3, 0, 0.36], [0.26, 0.25, 0.08, 0.26], [-0.25, 0.27, -0.07, 0.27], [0.04, 0.47, -0.08, 0.25]].map(([x, y, z, rad]) => ({ c: V(x, y, z), rx: rad, ry: rad * 0.86, rz: rad }));
+  root.add(leaves(createHeap(), clumps, BUSH, { r, tuft: 0.09, low: 0, high: 0.72, centre: V(0, 0.1, 0) }).seen(), createHeap().disc(V(0, 0.3, 0), 0.42).cast());
+  // berries sit out on the leaves, where a hand can reach them
+  const berries = createHeap();
+  for (let i = 0, n = 0; n < 10 && i < 40; i++) {
+    const k = clumps[i % clumps.length], a = r() * TAU, up = 0.1 + r() * 0.75, flat = Math.sqrt(1 - up * up), at = V(k.c.x + Math.cos(a) * flat * k.rx * 1.13, k.c.y + up * k.ry * 1.13, k.c.z + Math.sin(a) * flat * k.rz * 1.13);
+    if (clumps.some((q) => q !== k && at.distanceTo(q.c) < q.rx * 1.08)) continue;
+    berries.ball(at, 0.062, 0.062, 0.062, '#d8443c', { detail: 0 }); n++;
+  }
+  const fruit = berries.seen(); root.add(fruit);
   return levels(root, [fruit]);
 }
 export function makeShrine() {

@@ -2,16 +2,17 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=14';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=14';
-import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=14';
-import { BUILD, needBy } from './saga/build.js?b=14';
-import { PILE, pileAt } from './saga/work.js?b=14';
-import { NAME } from './saga/town.js?b=14';
-import { ACTS, equip } from './saga/acts.js?b=14';
-import * as P from './saga/props.js?b=14';
-import * as G from './saga/stages.js?b=14';
-import { createPanel } from './saga/panel.js?b=14';
+import { createStage, bakeSprite, createSprite, createGround, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=15';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=15';
+import { WATER, SHALLOW, SAND, GRASS, ROCK } from './saga/world.js?b=15';
+import { BUILD, needBy } from './saga/build.js?b=15';
+import { PILE, pileAt } from './saga/work.js?b=15';
+import { NAME } from './saga/town.js?b=15';
+import { ACTS, equip } from './saga/acts.js?b=15';
+import * as P from './saga/props.js?b=15';
+import * as G from './saga/stages.js?b=15';
+import { createPanel } from './saga/panel.js?b=15';
+import { createKeeper } from './saga/keep.js?b=15';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -53,7 +54,7 @@ const ground2 = stage.back.clone().setY(0).normalize();
 // --- the world being shown ----------------------------------------------------------
 let sim, S, L, N, HALF;
 const remembered = (() => { try { return +localStorage.getItem('emberwick-rate'); } catch { return 0; } })();
-const state = { rate: query.has('rate') ? +query.get('rate') : SPEEDS.includes(remembered) ? remembered : 1, was: 1, sel: 0, follow: false, tool: null, pan: null, pinch: null, snaps: [], lastDay: 0, skip: null };
+const state = { rate: query.has('rate') ? +query.get('rate') : SPEEDS.includes(remembered) ? remembered : 1, was: 1, sel: 0, follow: false, tool: null, pan: null, pinch: null, snaps: [], lastDay: 0, skip: null, away: (() => { try { return localStorage.getItem('emberwick-away') !== '0'; } catch { return true; } })() };
 const wx = (x) => x - HALF, sx = (x) => x + HALF;
 const village = (id) => S.villages.find((u) => u.id === id);
 
@@ -136,6 +137,7 @@ function fit(m, directions) {
 }
 function sheet(key, make, directions = 4) { let s = sheets.get(key); if (!s) { const m = make(); s = bakeSprite(stage, m.object, { ...fit(m, directions), directions, frames: m.frames ?? 1, pose: m.pose }); s.model = m; sheets.set(key, s); } return s; }
 // What the lights see: a copy of the model (sharing its geometry) that shows the same parts as the frame being drawn.
+// (What a model keeps for the eye only, a tree's leaves say, the lights pass over; what it keeps for the lights only, they see.)
 function visible(sh) {
   if (sh.vis) return sh.vis; const m = sh.model, n = sh.frames, list = []; m.object.traverse((o) => list.push(o)); sh.vis = [];
   for (let f = 0; f < n; f++) { m.pose?.(m.object, f / n); sh.vis.push(Uint8Array.from(list, (o) => (o.visible && o.userData.kind !== 'glow' ? 1 : 0))); }
@@ -166,8 +168,12 @@ function syncStatics(inView) {
   for (const t of S.trees) {
     if (!inView(t.x, t.z, 5)) continue;
     if (t.stump) { keep(`t${t.id}:s`, () => [prop('stump', P.makeStump, t.x, t.z, 1)]); continue; }
-    const sz = t.age < 10 ? 0 : t.age < 30 ? 1 : 2, kind = t.kind ? 'oak' : 'pine', v = t.id % 2;
-    const e = keep(`t${t.id}:${sz}`, () => [prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(t.id % 4)], (s) => s[0].frame(season));
+    // which of its kind a tree is, and which way it is turned, is settled by its number: two shapes from four sides each
+    const sz = t.age < 10 ? 0 : t.age < 30 ? 1 : 2, kind = t.kind ? 'oak' : 'pine', hash = Math.imul(t.id, 0x9e3779b1) >>> 0, look = (hash >>> 20) & 7, v = look >> 2;
+    const e = keep(`t${t.id}:${sz}`, () => {
+      const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
+      s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
+    }, (s) => s[0].frame(season));
     if (sz && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
   }
   for (const n of S.nodes) {
@@ -208,7 +214,7 @@ function syncStatics(inView) {
   }
   for (const it of S.items) {
     if (!inView(it.x, it.z, 4)) continue;
-    if (it.type === 'trunk') { const kind = it.kind ? 'oak' : 'pine'; keep(`i${it.id}`, () => [prop(`trunk${kind}${it.size}`, () => G.makeTrunk(kind, it.size), it.x, it.z, 4).face(it.dir > 0 ? Math.PI / 2 : -Math.PI / 2)], (s) => { s[0].off = hidden.has(`${it.x.toFixed(2)},${it.z.toFixed(2)}`); s[0].frame(it.stage < 2 ? it.stage : it.n > it.n0 * 0.67 ? 2 : it.n > it.n0 * 0.34 ? 3 : 4); }); }
+    if (it.type === 'trunk') { const kind = it.kind ? 'oak' : 'pine'; keep(`i${it.id}`, () => [prop(`trunk${kind}${it.size}${it.kind ? season : ''}`, () => G.makeTrunk(kind, it.size, season), it.x, it.z, 4).face(it.dir > 0 ? Math.PI / 2 : -Math.PI / 2)], (s) => { s[0].off = hidden.has(`${it.x.toFixed(2)},${it.z.toFixed(2)}`); s[0].frame(it.stage < 2 ? it.stage : it.n > it.n0 * 0.67 ? 2 : it.n > it.n0 * 0.34 ? 3 : 4); }); }
     else if (it.type === 'carcass') keep(`i${it.id}`, () => [prop('carcass', G.makeCarcass, it.x, it.z, 4).row(it.id % 4)], (s) => s[0].frame(it.stage ? 1 : 0));
   }
   for (const d of S.bodies) if (!d.held && inView(d.x, d.z, 2)) keep(`d${d.id}`, () => [prop('body', G.makeBody, d.x, d.z, 4).row(d.id % 4)]);
@@ -337,14 +343,63 @@ function bind(next) {
   sim.dirty.clear(); sim.flash.length = 0; paintAll(); lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0;
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; resync = true; snow = S.weather.base < 0 ? 0.62 : 0; coldDay = S.weather.base < 4;
   if (state.sel && !sim.person(state.sel)) state.sel = 0;
+  owed = 0; unkept = true;
 }
 window.saga = { stage, state };
 
 // --- time ---------------------------------------------------------------------------
 // One second of the world is one second of yours, times the speed chosen. To cross a night or a season without
 // watching it, time can be let pass: the world runs as fast as the machine will go until the moment asked for.
-function setRate(rate) { state.rate = rate; if (rate) state.was = rate; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
-function pass(hours) { state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS) } : null; panel?.update(true); }
+function setRate(rate) { tally(); state.rate = rate; if (rate) state.was = rate; unkept = true; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
+function pass(hours) { const was = state.skip; state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS) } : null; if (was?.away) welcome(was); panel?.update(true); }
+// Run on toward the moment being let pass to, for at most `budget` milliseconds of this machine's time.
+function leap(budget) {
+  const k = state.skip, t0 = performance.now();
+  while (S.ms < k.until && performance.now() - t0 < budget) sim.stepMs(Math.min(k.until - S.ms, 900000));
+  if (S.ms >= k.until) { state.skip = null; resync = true; if (k.away) welcome(k); panel?.update(true); }
+}
+
+// --- kept, and going on unwatched ------------------------------------------------------
+// Nobody has to press Save: the world puts itself away in this browser at once when something is done to it, whenever
+// the page is hidden or left, and now and then as it runs (every half minute once ten minutes of its own time have
+// gone by, every five minutes otherwise: the world unfolds the same way however it is played, so whatever was not put
+// away is simply lived through again). With it goes the moment it was put away. So the page always knows how much of
+// your time has gone by uncounted (hidden behind another tab, asleep in a pocket, or closed for a week), and the
+// world is owed that much of its own, at the speed it was left running at: at most a year of it, and none at all if it
+// was paused or told to wait.
+const keeper = manual ? null : createKeeper(), MOST = YEAR * MS;
+let owed = 0, seenAt = Date.now(), keptAt = 0, keptMs = -1, unkept = false, started = false;
+// Count the time of yours that has gone by since it was last counted. A frame counts its own sixtieth of a second as it
+// draws, so while frames are being drawn only a gap longer than `least` is owed.
+function tally(least = 1000) {
+  const now = Date.now(), gone = now - seenAt; seenAt = now;
+  if (!(gone > least && keeper && state.away && state.rate > 0) || (state.skip && !state.skip.away)) return false;
+  owed = Math.min(owed + gone * state.rate, MOST); return true;
+}
+function repay(budget) { const t0 = performance.now(); while (owed > 0 && performance.now() - t0 < budget) { const n = Math.min(owed, 900000); sim.stepMs(n); owed -= n; } }
+const lapse = (ms) => { const m = Math.round(ms / 60000), h = Math.round(m / 60), d = Math.round(h / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : h < 48 ? `${h} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
+// Back after time away: how long the world went on by itself, and who came and went meanwhile.
+function welcome(k) {
+  const news = S.events.filter((e) => e.id > k.event), count = (type) => news.filter((e) => e.type === type).length, born = count('birth'), died = count('death');
+  say(`While you were away, ${lapse(S.ms - k.from)} went by${born || died ? `: ${[born && `${born} born`, died && `${died} died`].filter(Boolean).join(', ')}` : ''}.`);
+}
+function keep() {
+  if (!keeper || !started) return Promise.resolve(false);
+  const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
+  unkept = false; keptAt = Date.now(); keptMs = S.ms;
+  return keeper.write({ v: 1, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
+}
+function setAway(on) { tally(); state.away = !!on; if (!on) owed = 0; unkept = true; try { localStorage.setItem('emberwick-away', on ? '1' : '0'); } catch { /* private window */ } panel?.update(true); }
+if (keeper) {
+  setInterval(() => {
+    if (!started) return;
+    if (document.hidden) { tally(0); if (state.skip) leap(250); else repay(250); }      // nobody is looking: the world goes on all the same
+    const since = Date.now() - keptAt;
+    if ((unkept || (since >= 30000 && S.ms - keptMs >= MS / 6) || (since >= 300000 && S.ms !== keptMs)) && !state.pan && !state.pinch) keep();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  addEventListener('pagehide', keep);
+}
 // Markers to return to: where the watcher came in, the moment before each thing they did, each midnight, each new year.
 // The ten newest are kept, and six new years.
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -360,14 +415,25 @@ let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, snapA
 const target = new THREE.Vector3(), tmp = new THREE.Color(), at = [0, 0, -1], doors = new Set();
 const FALL = 2.1;                                                                        // seconds a cut tree takes to come down
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt; frames++;
+  // What is drawn moves by at most a tenth of a second a frame, so that nothing leaps after a stutter. The world itself
+  // keeps true time however slowly frames come: it is given all the time that has really gone by, up to a second, and
+  // anything longer than that is counted below as time it is owed.
+  const real = Math.max(0, Math.min(1000, now - last)), dt = Math.min(0.1, real / 1000); last = now; time += dt; frames++;
   // after a pinch the zoom eases onto the nearest whole number of pixels, about the place the fingers left
   if (settling) { const d = settling.to - zoom; zoomTo(Math.abs(d) < 0.03 ? settling.to : zoom + d * Math.min(1, dt * 16), settling.x, settling.y); if (zoom === settling.to) settling = null; }
-  if (state.skip) {
-    const k = state.skip, t0 = performance.now();
-    while (S.ms < k.until && performance.now() - t0 < 22) sim.stepMs(Math.min(k.until - S.ms, 900000));
-    if (S.ms >= k.until) { state.skip = null; resync = true; panel?.update(true); }
-  } else if (state.rate > 0) sim.stepMs(Math.round(dt * 1000 * state.rate));
+  // What the world is owed for time that went by with no frame drawn: a little is simply lived through here; more is
+  // let pass the way a day or a season is, where it can be watched going by and stopped.
+  let lived = real;
+  if (keeper) {
+    if (tally()) lived = 0;
+    if (owed > 0 && !state.skip) {
+      const n = owed; owed = 0;
+      if (n <= 3 * MS) { sim.stepMs(n); if (n >= MS / 2) say(`While you were away, ${lapse(n)} went by.`); }
+      else { snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; panel?.update(true); }
+    }
+  }
+  if (state.skip) leap(22);
+  else if (state.rate > 0) sim.stepMs(Math.round(lived * state.rate));
   // How fast things move on screen: true to life at 1x, a little brisker as time speeds up, never a blur.
   const rate = state.skip ? 1e6 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
   const cal = sim.calendar(), sun = sim.sun(), W = S.weather; coldDay = W.base < 4;
@@ -572,7 +638,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (lift(e)) return;
   const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved || pan.hush) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
-  if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); panel?.acted(state.tool, ev); setTool(null); return; }
+  if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; panel?.acted(state.tool, ev); setTool(null); return; }
   let bestP = null, bd = 1.3; for (const p of S.people) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < bd) { bd = d; bestP = p; } }
   if (bestP) return select(bestP.id);
   const g = S.graves.find((q) => Math.abs(q.x + 0.5 - x) < 0.8 && Math.abs(q.z + 0.5 - z) < 0.9); if (g) return select(g.who, false);
@@ -607,17 +673,32 @@ addEventListener('keydown', (e) => {
 
 // --- start ---------------------------------------------------------------------------
 const next = () => new Promise((r) => (manual ? r() : requestAnimationFrame(r)));
-say('Raising the land…'); await next();
-bind(createSim({ seed: +(query.get('seed') ?? 7) }));
+// The world that was put away here last time, if there is one. (An address that names a seed asks for that world, new.)
+let kept = keeper && !query.has('seed') ? await keeper.read() : null;
+say(kept ? 'Finding the valley as you left it…' : 'Raising the land…'); await next();
+if (kept) try { bind(createSim({ state: kept.state })); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; await keeper.aside(); }
+if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
 const skipDays = +(query.get('skip') ?? 0);
 if (skipDays > 0) { say('Letting the days pass…'); await next(); for (let d = 0; d < skipDays; d++) { sim.stepMs(24 * MS); if (d % 6 === 5) await next(); } bind(sim); }
 const v0 = S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2);
+if (kept) {
+  // as it was left: the speed (or the pause), the place being looked at and how near, and whoever was being followed
+  if (!query.has('rate')) { state.rate = SPEEDS.includes(kept.rate) ? kept.rate : 0; state.was = SPEEDS.includes(kept.was) ? kept.was : state.rate || 1; }
+  const view = kept.view || {};
+  if (Number.isFinite(view.x) && Number.isFinite(view.z)) stage.focus.set(view.x, 0.8, view.z);
+  if (view.zoom > 0) { zoom = clampK(Math.round(view.zoom)); layout(true); }
+  if (view.sel && sim.person(view.sel)) { state.sel = view.sel; state.follow = !!view.follow; }
+  if (kept.away === false) state.away = false;
+}
 say('Carving the trees…'); await next();
 for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1));
 say('Waking the people…'); await next();
 for (const p of S.people) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
-panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, describe });
+panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; } });
+if (kept) panel.fold();                                                             // no title page for somebody coming back
 layout();
-Object.assign(window.saga, { frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson });
+Object.assign(window.saga, { frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 say(HINT);
+// From here on the world is kept. Whatever time has gone by since it was last put away is counted on the first frame.
+seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); started = true;
 if (!manual) requestAnimationFrame(loop);

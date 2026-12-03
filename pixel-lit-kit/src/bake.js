@@ -3,14 +3,35 @@ import * as THREE from 'three';
 // Material kinds, stored in the surface map's blue channel.
 export const KIND = { matte: 0, tint: 0.25, metal: 0.5, glow: 1 };
 
+// A part of a model can be for the eye only, or for the lights only.
+//   seenOnly(object)   it is drawn into the sheet, and throws no shadow when the model stands as a sprite's caster
+//   castOnly(object)   it throws a shadow, and is never drawn
+// A tree's leaves are for the eye and a plain shape under its crown is for the lights: the picture keeps every
+// leaf, the lights draw a dozen triangles, and no leaf throws a speck of shade on the next.
+// (Layer 1 is seen by the stage's shadow cameras alone, layer 2 by the baker alone; layer 0, where everything
+// starts, by both.)
+export const seenOnly = (object) => { object.traverse((o) => o.layers.set(2)); return object; };
+export const castOnly = (object) => { object.traverse((o) => o.layers.set(1)); return object; };
+
 const VERT = /* glsl */ `precision highp float;
 in vec3 position;in vec3 normal;
 uniform mat4 modelViewMatrix,projectionMatrix;uniform mat3 normalMatrix;uniform float uDist;
 out vec3 vN;out float vD;
-void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalMatrix*normal;vD=mv.z+uDist;gl_Position=projectionMatrix*mv;}`;
+#ifdef PAINTED
+in vec3 color;out vec3 vC;
+#endif
+void main(){
+  vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalMatrix*normal;vD=mv.z+uDist;gl_Position=projectionMatrix*mv;
+#ifdef PAINTED
+  vC=color;
+#endif
+}`;
 
 const FRAG = /* glsl */ `precision highp float;
 in vec3 vN;in float vD;uniform vec3 uColor;uniform float uKind,uSpan;
+#ifdef PAINTED
+in vec3 vC;
+#endif
 layout(location=0)out vec4 oAlbedo;layout(location=1)out vec4 oSurface;
 vec2 oct(vec3 n){
   n/=abs(n.x)+abs(n.y)+abs(n.z);
@@ -19,7 +40,11 @@ vec2 oct(vec3 n){
 }
 void main(){
   vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
-  oAlbedo=vec4(sqrt(uColor),1.0);                               // gamma-2 colour, coverage
+  vec3 c=uColor;
+#ifdef PAINTED
+  c*=vC;
+#endif
+  oAlbedo=vec4(sqrt(c),1.0);                                    // gamma-2 colour, coverage
   oSurface=vec4(oct(n),uKind,clamp(.5+vD/uSpan,0.0,1.0));       // normal, material, depth
 }`;
 
@@ -59,7 +84,9 @@ function scratchFor(renderer, width, height) {
 // a sprite pixel is exactly a screen pixel and its normal and depth are true.
 //   pose(object, t) is called with t in [0,1) for each frame column.
 //   Meshes take their colour from material.color and their kind from
-//   mesh.userData.kind ('matte' | 'tint' | 'metal' | 'glow').
+//   mesh.userData.kind ('matte' | 'tint' | 'metal' | 'glow'). A geometry
+//   with a `color` attribute is painted vertex by vertex instead (linear
+//   RGB, times material.color): a whole tree, leaves and bark, in one mesh.
 //   The object may already be standing in the world (as a sprite's shadow
 //   caster, say): it is baked as if at the origin and then put back exactly
 //   as it was. In that case pass `spin`, the model's own resting rotation
@@ -75,6 +102,7 @@ export function bakeSprite(stage, object, {
   });
   const camera = new THREE.OrthographicCamera(-span / 2, span / 2, span * (1 - anchor), -span * anchor, 0.1, dist * 2);
   camera.quaternion.copy(stage.camera.quaternion);
+  camera.layers.enable(2);                                       // what is for the eye only
   camera.position.copy(stage.back).multiplyScalar(dist);
   camera.updateMatrixWorld(true);
 
@@ -90,7 +118,7 @@ export function bakeSprite(stage, object, {
     seen.add(m); swapped.push([m, m.material]);
     m.material = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG,
-      side: THREE.DoubleSide, blending: THREE.NoBlending,
+      side: THREE.DoubleSide, blending: THREE.NoBlending, defines: m.geometry.attributes.color ? { PAINTED: 1 } : {},
       uniforms: {
         uColor: { value: m.material.color.clone() }, uSpan: { value: span }, uDist: { value: dist },
         uKind: { value: KIND[m.userData.kind] ?? 0 },

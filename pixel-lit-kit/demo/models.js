@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createHeap, leaves, crownShade, timber, growBroadleaf, ramp, rand } from './foliage.js?b=15';
 
 // Demo models. Everything is plain three.js geometry with flat colours; the
 // baker turns each into a lit sprite sheet. `kind` picks the material class.
@@ -57,14 +58,14 @@ export function makeStone(P, seed) {
   return { object: root };
 }
 
+// A broadleaf tree about 3.3 tall, in leaf. P.leaves names three greens (dark, middle, light); the tree is drawn in
+// five. What is drawn is for the eye only; its shadow is thrown by one plain mesh for the lights only (its limbs
+// again, and plates under its crown).
 export function makeTree(P, seed) {
-  const root = new THREE.Group();
-  const trunk = part(new THREE.CylinderGeometry(0.11, 0.2, 1.5, 7), P.bark); trunk.position.y = 0.75; root.add(trunk);
-  const blobs = [[0, 2.05, 0, 0.95], [0.55, 1.65, 0.2, 0.62], [-0.5, 1.75, -0.25, 0.68], [0.1, 2.75, -0.1, 0.6]];
-  blobs.forEach(([x, y, z, r], i) => {
-    const leaf = part(lump(r, 1, 0.3, seed + i * 3), P.leaves[(i + seed) % P.leaves.length]);
-    leaf.position.set(x, y, z); root.add(leaf);
-  });
+  const plan = growBroadleaf(seed * 13 + 5, 3.3, 2), root = new THREE.Group();
+  root.add(timber(createHeap(), plan.wood, P.bark).seen());
+  root.add(leaves(createHeap(), plan.clumps, ramp(P.leaves), { r: rand(seed + 41), tuft: 0.14, low: plan.low, high: plan.high, centre: plan.centre }).seen());
+  root.add(timber(crownShade(createHeap(), plan), plan.wood, P.bark).cast());
   return { object: root };
 }
 
