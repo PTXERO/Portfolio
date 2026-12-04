@@ -70,6 +70,9 @@ void main(){
 }`;
 
 const quad = new THREE.PlaneGeometry(1, 1), tilt = new THREE.Quaternion(), axis = new THREE.Vector3();
+// A number for each pose function, so that a stage can tell whether a caster stands as it did last frame.
+const poses = new WeakMap(); let poseCount = 0;
+const poseId = (fn) => { let id = poses.get(fn); if (!id) poses.set(fn, (id = ++poseCount)); return id; };
 
 // A camera-facing card that is lit per pixel from its baked normal and depth.
 //   caster: a fresh instance of the model the sheet was baked from. It is
@@ -139,11 +142,17 @@ export function createSprite(stage, sheet, { tint = '#ffffff', glow = 1.5, caste
     sync() {
       if (!caster) return;
       caster.visible = mesh.visible;
+      // Nothing looks at the caster of a sprite that is not shown: it is placed and posed again when it next is.
+      if (!mesh.visible) return;
+      // What the stage's shadow cameras go by (stage.js): how far the model can reach from its foot, which light it
+      // carries, and which pose it stands in (the pose function and the frame).
+      const d = caster.userData; d.r = (sheet.reach ?? Infinity) + 0.25; d.own = u.uOwnLight.value;
+      d.pf = casterPose ? poseId(casterPose) : 0; d.pt = casterPose ? u.uTile.value.x / sheet.frames : 0;
       caster.position.copy(u.uOrigin.value);
       if (u.uSway.value > 0 || tilted) {
         // A swaying caster tilts about its root, so that its top moves as far as the picture's top: by whole texels too.
         caster.rotation.set(0, (sheet.spin ?? 0) + this.heading, 0); tilted = false;
-        const o = u.uOrigin.value, lean = u.uSway.value > 0 && mesh.visible && !u.uRoll.value ? Math.round(swayAt(u, o.x, o.z, u.uSway.value, u.uSwayShape.value.y)) : 0;
+        const o = u.uOrigin.value, lean = u.uSway.value > 0 && mesh.visible && !u.uRoll.value && stage.swayCasters !== false ? Math.round(swayAt(u, o.x, o.z, u.uSway.value, u.uSwayShape.value.y)) : 0;
         if (lean) { tilt.setFromAxisAngle(axis.set(stage.right.z, 0, -stage.right.x).normalize(), lean * stage.up.y / u.uSwayShape.value.w); caster.quaternion.premultiply(tilt); tilted = true; }
       } else caster.rotation.y = (sheet.spin ?? 0) + this.heading;
       if (casterPose) casterPose(caster, u.uTile.value.x / sheet.frames);

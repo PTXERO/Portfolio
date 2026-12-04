@@ -48,6 +48,8 @@ uniform float uTexel,uTime,uRim;
 // passes through its holder instead of being blocked by it. -1 for none.
 uniform float uOwnLight;
 uniform mat4 uViewProj;
+// Samples taken for a soft shadow edge, at most 8 (stage.setTier lowers it for a slower machine).
+uniform int uTaps;
 const vec2 KIT_DISK[8]=vec2[8](vec2(-.61,.27),vec2(.19,.71),vec2(.78,.11),vec2(.34,-.52),vec2(-.29,-.83),vec2(-.87,-.33),vec2(-.12,.08),vec2(.61,.66));
 float kitDepth(vec3 p){vec4 c=uViewProj*vec4(p,1.0);return clamp(c.z/c.w*.5+.5,0.0,1.0);}
 // Snap a world point to the screen's pixel lattice (camera right/up axes).
@@ -68,13 +70,14 @@ float kitSunVis(vec3 p,vec3 n,vec2 rnd){
   float a=rnd.x*6.2832,ca=cos(a),sa=sin(a);mat2 rot=mat2(ca,sa,-sa,ca);
   float bias=.05/uSunDepth,reach=.4/uSunSpan,sum=0.0,count=0.0;
   for(int i=0;i<8;i++){
+    if(i>=uTaps)break;
     float d=textureLod(uSunShadow,s.xy+rot*KIT_DISK[i]*reach,0.0).r;
     if(d<s.z-bias){sum+=d;count+=1.0;}
   }
   if(count<.5)return 1.0;
   float gap=(s.z-sum/count)*uSunDepth,radius=clamp(gap*uSunSoft,.015,.4)/uSunSpan,vis=0.0;
-  for(int i=0;i<8;i++)vis+=step(s.z-bias,textureLod(uSunShadow,s.xy+rot*KIT_DISK[i]*radius,0.0).r);
-  return vis/8.0;
+  for(int i=0;i<8;i++){if(i>=uTaps)break;vis+=step(s.z-bias,textureLod(uSunShadow,s.xy+rot*KIT_DISK[i]*radius,0.0).r);}
+  return vis/float(uTaps);
 }
 float kitCube(int i,vec3 d){${cubeChain}return 1.0;}
 // How much of point light i reaches p. The lamp is a small glowing ball, not
@@ -87,14 +90,15 @@ float kitPointVis(int i,vec3 p,vec3 n,vec2 rnd){
   float t=rnd.y*6.2832,ct=cos(t),st=sin(t);mat2 rot=mat2(ct,st,-st,ct);
   float search=min(len*.35,.7),blk=0.0,hits=0.0;
   for(int k=0;k<8;k++){
+    if(k>=uTaps)break;
     vec2 o=rot*KIT_DISK[k]*search;float z=kitCube(i,d+a*o.x+b*o.y);
     if(z<ref){blk+=z;hits+=1.0;}
   }
   if(hits<.5)return 1.0;
   blk/=hits;
   float spread=clamp(uPointSoft*(ref-blk)/max(blk,.02),.012,len*.6),vis=0.0;
-  for(int k=0;k<8;k++){vec2 o=rot*KIT_DISK[k]*spread;vis+=step(ref,kitCube(i,d+a*o.x+b*o.y));}
-  return vis/8.0;
+  for(int k=0;k<8;k++){if(k>=uTaps)break;vec2 o=rot*KIT_DISK[k]*spread;vis+=step(ref,kitCube(i,d+a*o.x+b*o.y));}
+  return vis/float(uTaps);
 }
 // albedo and result are linear. metal: 0 or 1. sunVis from kitSunVis.
 // A shadow here is never painted on: it is simply a light that did not arrive,

@@ -107,6 +107,19 @@ export const bakeMaterials = {
   clear() { for (const e of MATERIALS.values()) e.material.dispose(); MATERIALS.clear(); },
 };
 
+// The furthest any part of an object reaches from its own origin as it stands now (its matrices just brought up to
+// date by a render), hidden parts too, from each part's bounding sphere.
+const centre = new THREE.Vector3();
+function reachOf(object, most) {
+  object.traverse((m) => {
+    const g = m.geometry; if (!g || !g.attributes?.position) return;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const s = g.boundingSphere; centre.copy(s.center).applyMatrix4(m.matrixWorld);
+    most = Math.max(most, centre.length() + s.radius * m.matrixWorld.getMaxScaleOnAxis());
+  });
+  return most;
+}
+
 // Render a 3D object into a sprite sheet: `frames` columns by `directions`
 // rows of `cell`-pixel tiles, as two textures.
 //   albedo  : flat colour (no lighting at all), alpha = coverage
@@ -126,6 +139,7 @@ export function bakeSprite(stage, object, {
   cell = 64, directions = 8, frames = 1, pose = null, anchor = 1 / 8, spin = object.rotation.y,
 } = {}) {
   const { renderer, texel } = stage;
+  stage.bakes = (stage.bakes || 0) + 1;                          // sheets baked so far (a frame that bakes one is a slow frame)
   const span = cell * texel, dist = 20;
   const width = frames * cell, height = directions * cell, scratch = scratchFor(renderer, width, height), draw = scratch.target;
   const target = new THREE.WebGLRenderTarget(width, height, {
@@ -162,6 +176,7 @@ export function bakeSprite(stage, object, {
   renderer.setRenderTarget(draw);
   renderer.clear();
   draw.scissorTest = true;
+  let reach = 0;
   for (let d = 0; d < directions; d++) for (let f = 0; f < frames; f++) {
     object.rotation.y = spin + (d / directions) * Math.PI * 2;
     if (pose) { pose(object, f / frames); object.traverse(swap); }
@@ -169,6 +184,7 @@ export function bakeSprite(stage, object, {
     draw.scissor.set(f * cell, d * cell, cell, cell);
     renderer.setRenderTarget(draw);
     renderer.render(scene, camera);
+    if (d === 0) reach = reachOf(object, reach);                 // (turning it about its own upright changes no distance from its foot)
   }
   draw.scissorTest = false;
   renderer.setRenderTarget(target);                              // and out of the scratch, into its own two textures
@@ -186,6 +202,9 @@ export function bakeSprite(stage, object, {
   return {
     albedo: target.textures[0], surface: target.textures[1], target,
     cell, directions, frames, span, anchor, spin,
+    // How far any part of the model reaches from its foot, in any frame, seen or not: what the stage's shadow cameras
+    // may skip a caster by (see stage.js).
+    reach,
     // Row for a world heading (radians about Y, 0 = the model's own +Z).
     row(heading) { return ((Math.round(heading / (Math.PI * 2) * directions) % directions) + directions) % directions; },
     dispose() { target.dispose(); },
