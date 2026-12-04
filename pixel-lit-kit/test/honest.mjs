@@ -76,7 +76,7 @@ rule('fire-lit-said', { kind: 'mind', sev: 'false', tpl: '... by the fire ... (w
 rule('cold-line', { kind: 'say', sev: 'stale', tpl: 'Cold to the bone. Going to the fire.', claim: 'I am still cold (warm < 0.85) and the fire is lit' });
 rule('cold-fire-out', { kind: 'say', sev: 'stale', tpl: 'Cold, and the fire is out. ...', claim: 'the fire is still out' });
 rule('sitting-with-others', { kind: 'say', sev: 'false', tpl: 'Nothing pressing. Sitting by the fire with the others.', claim: 'once seated: at least two others are sitting by the fire (seated, awake, not walking)' });
-rule('why-n-sitting', { kind: 'why', sev: 'false', tpl: 'sit by the fire a while · N are sitting by the fire', claim: 'N others are sitting (seated, awake) by the fire as it is weighed' });
+rule('why-n-sitting', { kind: 'why', sev: 'false', tpl: 'sit by the fire a while · N are sitting by the fire (or at the hearth)', claim: 'N others are sitting (seated, awake) by the fire as it is weighed' });
 rule('calling-on-empty', { kind: 'say', sev: 'odd', tpl: 'Nothing pressing. Calling on {P}.', claim: 'once at the door, {P} is there (indoors at home, or within 6 m)' });
 rule('nothing-pressing', { kind: 'say', sev: 'false', tpl: 'Nothing pressing. ...', claim: 'no need is pressing (food >= .2, water >= .15, warmth >= .25)' });
 rule('warm-sun', { kind: 'say', sev: 'stale', tpl: 'Warm sun and nothing pressing. Lying down in the grass.', claim: 'it is day, clear and at least 11 degrees (chosen above 13)' });
@@ -89,7 +89,7 @@ rule('listen-teacher', { kind: 'say', sev: 'false', tpl: '{P} is teaching by the
 rule('tale-quote', { kind: 'say', sev: 'false', tpl: '“<the tale>”', claim: 'I am telling it right now' });
 rule('talk-say', { kind: 'say', sev: 'stale', tpl: 'A good talk with {P}. / Words with {P}.', claim: '{P} is still within 6 m' });
 // what the store holds (fixes 7, 8)
-rule('store-claim', { kind: 'say', sev: 'unknowable', tpl: '<job>: the water jar is dry / the woodpile is down to N / the store will not last ...', claim: 'matches what I last saw (p.seen), and what is there' });
+rule('store-claim', { kind: 'say', sev: 'unknowable', tpl: '<job>: the water jar is dry / the woodpile is down to N / the store will not last ...', claim: 'matches what I last saw (p.seen), and what is there (a claim in the past tense, "was down to N when I looked", is checked when said: store-claim-said)' });
 rule('store-claim-said', { kind: 'mind', sev: 'unknowable', tpl: '<job>: <store claim> (when said)', claim: 'when said: matches what I last saw (p.seen)' });
 rule('why-store', { kind: 'why', sev: 'unknowable', tpl: '<job> · <store claim>', claim: 'when weighed: matches what I last saw (p.seen)' });
 rule('ago-true', { kind: 'mind', sev: 'false', tpl: '... the jar had water in it earlier today / there was food in the store yesterday ... (thoughts and reasons)', claim: 'the time word fits the calendar of my last sighting of the store (p.seen.t) against now: just now (1 h), an hour ago (0.4-2.5 h), this morning, earlier today (the same day), last night (the night just gone), yesterday / since yesterday (the day before), for days (2+ days), a few days ago (2-6), a while ago (7+)' });
@@ -293,8 +293,15 @@ function runWorld(seed, days, hooks = true, warm = 0) {
   function chkTeach(p, m) { const t = named(m[1], p); if (!t) return ['no-such-person', `nobody called ${m[1]} is alive`]; if (!(t.task && t.task.k === 'teach')) return ['not-teaching', brief(t, p)]; if (phase(p) === 'do' && dist(p, t) > 12) return ['far', brief(t, p)]; return null; }
   function chkQuote(p) { const v = vil(p), tg = v && v.telling; return p.task && p.task.k === 'tell' && tg && tg.by === p.id && tg.until > S.t ? null : ['not-telling', doingOf(p)]; }
   function chkTalkSay(p, m) { const q = named(m[2], p); if (!q) return ['partner-dead', `${m[2]} is not alive`]; return dist(p, q) > 6 ? ['partner-gone', brief(q, p)] : null; }
-  // store claims: [regex, test(stock-like, pop, village) -> claim holds?, words]
+  // store claims: [regex, test(stock-like, pop, village) -> claim holds?, words, past]. A claim in the past tense ("the woodpile
+  // was down to 6 when I looked this morning") is about the sighting it was made from: checked when it is said or weighed
+  // (store-claim-said, why-store) against what the person had seen then, and its time word by ago-true and looked-self;
+  // once true it stays true, so the line is not checked again at every look.
   const STORE = [
+    [/the water jar was dry\b/, (s) => s.water < 1, 'water', 1], [/the water jar was nearly dry\b/, (s) => s.water < 2, 'water', 1], [/the water jar was low\b/, (s, pop, v) => s.water < Math.max(8, v.pop), 'water', 1],
+    [/the woodpile was down to (\d+)/, (s, pop, v, m) => Math.floor(s.wood) === +m[1], 'wood', 1],
+    [/there was not a fortnight's food in the store/, (s, pop) => s.food / (pop * 3.05) < 12, 'food', 1], [/the store was thinner than I like/, (s, pop) => { const d = s.food / (pop * 3.05); return d >= 12 && d < 60; }, 'food', 1],
+    [/the pot was empty\b/, (s) => s.stew < 1, 'stew', 1], [/the pot was nearly empty\b/, (s, pop, v) => s.stew < v.pop * 0.8, 'stew', 1],
     [/the water jar is dry/, (s) => s.water < 2, 'water'], [/the water jar is low/, (s, pop, v) => s.water < Math.max(8, v.pop), 'water'],
     [/the woodpile is down to (\d+)/, (s, pop, v, m) => Math.abs(Math.floor(s.wood) - +m[1]) <= 2, 'wood'],
     [/the store will not last the fortnight/, (s, pop) => s.food / (pop * 3.05) < 12, 'food'], [/the store is thinner than I like/, (s, pop) => { const d = s.food / (pop * 3.05); return d >= 12 && d < 60; }, 'food'],
@@ -304,12 +311,14 @@ function runWorld(seed, days, hooks = true, warm = 0) {
   const eaters = (v) => Math.max(1, S.people.reduce((n, q) => n + (q.village === v.id && !q.gone && q.age >= WALKS ? 1 : 0), 0));
   function chkStore(p, text, onlyBelief = false) {
     const v = vil(p); if (!v) return null;
-    for (const [re, holds, what] of STORE) {
+    for (const [re, holds, what, past] of STORE) {
       const m = text.match(re); if (!m) continue;
+      if (past && !onlyBelief) return null;
       const pop = eaters(v), real = { ...v.stock, food: C.foodOf(v) }, seen = p.seen;
       const truth = `store has ${what} ${f1(real[what])}; ${p.name} last saw ${seen && seen.t > -1e8 ? `${what} ${seen[what]} ${f1(S.t - seen.t)} h ago` : 'nothing (never looked)'}`;
       if (!seen || seen.t < -1e8) return ['never-looked', truth];
       if (!holds(seen, pop, v, m)) return ['beyond-knowledge', truth];
+      if (past) return null;
       if (S.t - seen.t > 24) return ['old-news', truth];
       if (!onlyBelief && !holds(real, pop, v, m)) return ['false-now', truth];
       return null;
@@ -357,8 +366,9 @@ function runWorld(seed, days, hooks = true, warm = 0) {
   const RE_LISTEN = /^(?:(\S+) is telling .+\. (?:I have not heard it before|It is about me)\.|Listening to (?:(\S+)) tell .+\.|(\S+) is telling a tale! Running to hear it\.)$/;
   // Any line that names a living person in the present tense: they must be near (or where I am going must be). The forms that
   // name somebody who is elsewhere by their nature are let through, and a quoted tale is not a claim about now.
-  // (and the past tense the honest-lines fixes bring: "Had a good talk with Q.", "Heard X tell T.", "Nena was not at home.")
-  const REMOTE = /grave|^Remembering |is dead|to be wed|with child|says this is the place|^Walking to |^Leaving |has begun a tale|^Taking this straight to|^Told |^Sent |^Celebrating the wedding of |^Had (?:a good talk|words) with |^Heard |was not at home|was asleep\.|^Could not find |'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/;
+  // (and the past tense the honest-lines fixes bring: "Had a good talk with Q.", "Heard X tell T.", "Nena was not at home.",
+  // a sighting of the store passed on in talk: "Asa said there was food in the store", "the jar was low when Asa looked")
+  const REMOTE = /grave|when \S+ looked\b| said (?:the|there) |^Remembering |is dead|to be wed|with child|says this is the place|^Walking to |^Leaving |has begun a tale|^Taking this straight to|^Told |^Sent |^Celebrating the wedding of |^Had (?:a good talk|words) with |^Heard |was not at home|was asleep\.|^Could not find |'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/;
   const COVERED = /^(Nothing pressing\. Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching by the fire)|(by the fire|at the fire|at the hearth) with /;
   const ASKED = /^(\S+) asked me to (?:play|join)\b|^Asked (.+?) to play\./;           // a past ask: checked once, when written
   const nameRe = new Map(), reName = (n) => nameRe.get(n) || nameRe.set(n, new RegExp(`(^|[^A-Za-z])${n}(?!'s)([^A-Za-z]|$)`)).get(n);
@@ -391,7 +401,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     { id: 'wedding-dead', re: /^Celebrating the wedding of /, f: (p, m, text) => { const g = vil(p)?.gather; if (!g || g.kind !== 'wedding' || g.say !== text) return null; const gone = [g.a, g.b].filter((id) => !S.people.some((q) => q.id === id && !q.gone)); return gone.length ? ['partner-dead', `${gone.map((id) => C.anyone(id)?.name ?? '#' + id).join(' and ')} ${gone.length > 1 ? 'are' : 'is'} dead`] : null; } },
     { id: 'body-store', re: /^Carrying this back to the store\.$/, f: (p) => (p.carry && p.carry[0] === 'body' ? ['body-to-the-store', `${p.name} is carrying the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} to the store`] : null) },
     { id: 'named-near', re: /[A-Z]/, f: chkNamed },
-    { id: 'store-claim', re: /the water jar is|the woodpile is down|the store will not last|the store is thinner|a winter to lay in|the pot is (empty|nearly)/, f: (p, m, text) => chkStore(p, text) },
+    { id: 'store-claim', re: /the water jar is|the woodpile is down|the store will not last|the store is thinner|a winter to lay in|the pot is (empty|nearly)|the water jar was|the woodpile was down|a fortnight's food|the store was thinner|the pot was (empty|nearly)/, f: (p, m, text) => chkStore(p, text) },
   ];
 
   // ---- a thought, the instant it is written ----
@@ -427,7 +437,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       event('stopped-to-talk', p, text, !x ? ['no-such-person', m[1]] : cheb(p, x) >= 5.01 ? ['far', brief(x, p)] : x.asleep ? ['asleep', brief(x, p)] : null, e);
       const busy = busyOf(p); event('talk-while-busy', p, text, busy ? [busy, `${p.name} (who was talked to) was ${doingOf(p)}`] : null, e);
     }
-    if ((m = text.match(/^(?:A good talk with|Words with) (\S+)\.$/)) && text === p.say) { const q = named(m[1], p); const busy = q && busyOf(q); event('talk-while-busy', p, text, busy ? [busy, brief(q, p)] : null, e); }
+    if ((m = text.match(/^(?:A good talk with|Words with|Had a good talk with|Had words with) (\S+)\.$/)) && text === p.say) { const q = named(m[1], p); const busy = q && busyOf(q); event('talk-while-busy', p, text, busy ? [busy, brief(q, p)] : null, e); }
     if ((m = text.match(/^(\S+) is teaching by the fire\. Going to listen\.$/))) going.set(p, [m[1], S.ms]);
     if ((m = text.match(/^(\S+) taught us (.+)\.$/))) {
       const g = going.get(p), went = g && g[0] === m[1] && S.ms - g[1] < 70 * 60000, there = p.task && p.task.k === 'listen';
@@ -469,7 +479,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       else if (why === 'everyone is there') { const v = vil(p), mem = S.people.filter((q) => q.village === v.id && !q.gone && q.age >= WALKS), there = atFire(v, null).length; event('why-everyone-there', p, line, there < mem.length / 2 ? ['few', `${there} of ${mem.length} at the fire`] : null, list); }
       else if (why === 'I have hardly spoken to anyone') { const last = [...p.mind].reverse().find((x) => /^(A good talk with|Words with|Had a good talk with|Had words with|.+ stopped to talk|.+ and I did not see eye to eye)/.test(x[1])), ago = last ? (S.ms - last[0]) / MS : 1e9; event('why-hardly-spoken', p, line, n.social > 0.7 ? ['company-full', `company ${f1(n.social)}${last ? `; "${last[1]}" ${f1(ago)} h ago` : ''}`] : ago < 2 ? ['talked-lately', `"${last[1]}" ${f1(ago)} h ago`] : null, list); }
       else if (why === 'I could do with company') event('why-company', p, line, n.social >= 0.7 ? ['company-full', `company ${f1(n.social)}`] : null, list);
-      else if ((m = why.match(/^(\d+) (?:is|are) sitting by the fire$/))) { const v = vil(p), k = +m[1], o = v ? seatedAt(v, p) : []; event('why-n-sitting', p, line, o.length < k ? [o.length ? 'fewer' : 'none-seated', `${o.length} seated${o.length ? ` (${o.map((q) => q.name).join(', ')})` : ''}; counted but not sitting: ${whyNot(v, p) || '(seat taken by a plan that ended)'}`] : null, list); }
+      else if ((m = why.match(/^(\d+) (?:is|are) sitting (?:by the fire|at the hearth)$/))) { const v = vil(p), k = +m[1], o = v ? seatedAt(v, p) : []; event('why-n-sitting', p, line, o.length < k ? [o.length ? 'fewer' : 'none-seated', `${o.length} seated${o.length ? ` (${o.map((q) => q.name).join(', ')})` : ''}; counted but not sitting: ${whyNot(v, p) || '(seat taken by a plan that ended)'}`] : null, list); }
       else if (why === 'nothing presses') { const x = pressing(n); event('why-nothing-presses', p, line, x.length ? ['need', x.join(', ')] : null, list); }
       else if (/quiet by the water/.test(why)) {
         const v = vil(p), s = v && landingOf(v); if (s) { const spot = [s[0] + 0.5, s[1] + 0.5], there = S.people.filter((q) => q !== p && !q.gone && !q.asleep && !q.in && q.age >= WALKS && dist(q, spot) < 6); event('quiet-water', p, line, there.length > 1 ? ['busy', `${there.length} at the landing: ${there.map((q) => `${q.name} (${doingOf(q)})`).join(', ')}`] : null, list); }
@@ -650,6 +660,11 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     ok('going: on-the-way lines are read', ['Thirsty. Going to the well.', 'Nothing pressing. Walking out to the edge of the wood.', 'Wolves! Running for shelter.', 'Going to play.'].every((t) => RE_GOING.test(t)) && !['Playing on my own.', 'Ongoing to the well.', 'Drinking at the well.'].some((t) => RE_GOING.test(t)));
     ok('asks: past asks are read', 'Asa asked me to play.'.match(ASKED)?.[1] === 'Asa' && 'Asked Ivo and Pell to play.'.match(ASKED)?.[2] === 'Ivo and Pell');
     ok('named-near: a quoted tale is not a claim', chkNamed(p, null, `“${far.name} came out of the wild.”`) === null && chkNamed(p, null, `${far.name} is over there.`) !== null);
+    { const sv = { t: S.t - 0.2, food: 900, stew: 0, water: 1, wood: 6, grain: 0 }, me = { ...p, seen: sv };
+      ok('store: a past claim from my own sighting passes when said, a wrong figure fails', chkStore(me, 'Fell a tree: the woodpile was down to 6 when I looked just now.', true) === null && (chkStore(me, 'Fell a tree: the woodpile was down to 9 when I looked just now.', true) || [])[0] === 'beyond-knowledge' && chkStore(me, 'Fell a tree: the woodpile was down to 9 when I looked just now.') === null);
+      ok('store: "the water jar was nearly dry" is read as its own claim', chkStore(me, 'the water jar was nearly dry when I looked just now', true) === null && (chkStore(me, 'the water jar was dry when I looked just now', true) || [])[0] === 'beyond-knowledge'); }
+    ok('named-near: a sighting passed on is not a claim about now', chkNamed(p, null, `Thirsty. ${far.name} said the jar had water in it this morning.`) === null && chkNamed(p, null, `Fetch water: the water jar was low when ${far.name} looked this morning.`) === null);
+    ok('roof: a reason that keeps its capital "I" passes', chkRoof(p, 'I have no roof of my own', true) === null);
     ok('pick: plans set by others and failed plans are mapped', expectK('stand a moment and think again')?.[0] === 'idle' && expectK('go and listen')?.[0] === 'listen' && expectK('call on Ivo')?.[0] === 'idle' && expectK('run for shelter')?.[0] === 'flee');
     return out;
   }

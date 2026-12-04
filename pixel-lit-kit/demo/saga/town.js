@@ -315,6 +315,16 @@ export function installTown(C) {
   // How much ground the village needs under corn: a year of meals and a margin, at what a bed gave last time.
   const fieldsWanted = (v) => Math.ceil(v.pop * 3.05 * 365 * 1.2 / (12 * (v.perBed || 130))) + Math.min(3, v.hungerYears || 0) + (C.says(v, 'store') || C.says(v, 'bread') || C.says(v, 'seed') ? 1 : 0);      // a village that says "sow more than you need" does
   C.fieldsWanted = fieldsWanted;
+  // The wish for a roof, in the words of the one who has it, from where they sleep now: [their words, the chronicle's].
+  const roofWish = (p) => {
+    const h = C.home(p), we = !!(p.spouse || p.kids.some((id) => C.living(id))), own = p.sex === 'f' ? 'her' : 'his';
+    if (!h) return we ? ['We have no roof of our own', 'having no roof of their own'] : ['I have no roof of my own', `having no roof of ${own} own`];
+    if (h.kind === 'tent') return [MOTIVE.roof, BECAUSE.roof];
+    if (dwellers(h) > BUILD.hut.cap) return ['We are packed in too tight', 'packed in too tight under one roof'];
+    return ['We want a roof of our own', 'wanting a roof of their own'];
+  };
+  const motive = (p, k) => (k === 'roof' ? roofWish(p)[0] : MOTIVE[k]), because = (p, k) => (k === 'roof' ? roofWish(p)[1] : BECAUSE[k]);
+  const lower = (s) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));      // (a reason begins in lower case, but "I" stays "I")
   C.projects = (p, v, add, c) => {
     const mine = p.proj && building(p.proj); if (mine && mine.prog < 1) return; p.proj = 0;
     let X = null;
@@ -322,18 +332,18 @@ export function installTown(C) {
       const gr = p.gripe[k] || 0; if (gr < 1) continue;
       if (!X) { X = { doy: c.doy, kinds: {}, homes: 0, other: 0, fields: 0, fieldSites: 0, sheep: S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0), homeLimit: Math.max(2, Math.ceil(v.pop / 4)), limit: 1 + Math.floor(v.pop / 9) }; for (const b of S.buildings) { if (b.v !== v.id) continue; if (b.kind === 'field') { X.fields++; if (b.prog < 1) X.fieldSites++; } else if (b.prog < 1) { X.kinds[b.kind] = 1; if (b.kind === 'hut') X.homes++; else if (b.kind !== 'tent' && b.kind !== 'hearth') X.other++; } } }
       if (!ok(p, v, X)) continue;
-      add(0.55 + 0.25 * gr, `mark out ground for ${NAME[kind]}`, () => propose(p, v, kind, k), MOTIVE[k].charAt(0).toLowerCase() + MOTIVE[k].slice(1));
+      add(0.55 + 0.25 * gr, `mark out ground for ${NAME[kind]}`, () => propose(p, v, kind, k), lower(motive(p, k)));
     }
   };
   function propose(p, v, kind, k) {
     const s = chooseSite(p, v, kind), c = BUILD[kind];
     if (!s) { p.gripe[k] *= 0.6; note(p, `There is nowhere fit for ${NAME[kind]}.`); return false; }
-    plan(p, 'found', [['go', s.x + c.w / 2, s.z + c.d + 0.5], ['face', s.x + c.w / 2, s.z], ['do', kind === 'tent' ? 45 : 200, 'hammer'], ['fx', 'mark', kind, s.x, s.z, k, s.why]], `${MOTIVE[k]}. I looked at ${s.looked} places. The one ${s.why[0] || 'that will do'} is best.`);
+    plan(p, 'found', [['go', s.x + c.w / 2, s.z + c.d + 0.5], ['face', s.x + c.w / 2, s.z], ['do', kind === 'tent' ? 45 : 200, 'hammer'], ['fx', 'mark', kind, s.x, s.z, k, s.why]], `${motive(p, k)}. I looked at ${s.looked} places. The one ${s.why[0] || 'that will do'} is best.`);
   }
   FX.mark = (p, kind, x, z, k, why) => {
     const v = village(p.village); if (!fits(kind, x, z)) { note(p, 'Someone has taken the ground I wanted.'); return false; }
     const first = !v.firsts['plan_' + kind]; v.firsts['plan_' + kind] = 1;
-    const ev = emit('plan', `${nm(p)}, ${BECAUSE[k]}, marked out ground for ${NAME[kind]}${why.length ? `: ${why.join(' and ')}` : ''}.`, { who: [p.id], v: v.id, x, z, because: [p.gev?.[k], k === 'roof' ? v.cond.crowd : 0], w: first && kind !== 'tent' ? 2 : 1 });
+    const ev = emit('plan', `${nm(p)}, ${because(p, k)}, marked out ground for ${NAME[kind]}${why.length ? `: ${why.join(' and ')}` : ''}.`, { who: [p.id], v: v.id, x, z, because: [p.gev?.[k], k === 'roof' ? v.cond.crowd : 0], w: first && kind !== 'tent' ? 2 : 1 });
     const b = raise(v, kind, x, z, false, { owner: p.id, why: why.join(' and '), ev }); b.gripe = k;
     p.proj = b.id; p.gripe[k] = 0; if (BUILD[kind].home) for (const q of household(p)) { q.gripe[k] = 0; if (q.age >= ADULT) q.proj = b.id; }
     if (kind === 'monument') v.lastStone = S.t;

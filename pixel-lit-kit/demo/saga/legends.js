@@ -239,12 +239,27 @@ export function installLegends(C) {
   // Those within hearing of the fire who have settled there: sitting, eating, warming themselves, playing. Not whoever is walking through with a load.
   function audience(v, but) { const out = [], hx = v.x + 0.5, hz = v.z + 0.5; for (const q of S.people) { if (q === but || q.gone || q.in || q.io || q.asleep || q.leg || q.age < 4 || !q.task || !SETTLED.has(q.task.k)) continue; if (Math.abs(q.x - hx) < 6.5 && Math.abs(q.z - hz) < 6.5) out.push(q); } return out; }
   // Which of the tales this person carries suits these listeners tonight, and the strongest reason for it.
+  // (What is the same for every tale on one evening, worked out once.)
+  function evening(p, v, folk) {
+    const cal = calendar(); let most = 0; for (const k in p.lore) if (p.lore[k][5] > most) most = p.lore[k][5];      // how often they have told the tale they tell most
+    return { cal, doy: cal.doy, mourning: S.graves.some((g) => g.v === v.id && S.t - g.t < 7 * DAY), most, young: folk.some((q) => q.age < ADULT) };
+  }
   function choose(p, v, folk, feast) {
-    const cal = calendar(), doy = cal.doy, mourning = S.graves.some((g) => g.v === v.id && S.t - g.t < 7 * DAY); let got = null, bw = 0;
-    let most = 0; for (const k in p.lore) if (p.lore[k][5] > most) most = p.lore[k][5];      // how often they have told the tale they tell most
-    const young = folk.some((q) => q.age < ADULT);
+    const X = evening(p, v, folk); let got = null, bw = 0;
     for (const k in p.lore) {
-      const tale = taleOf(+k); if (!tale || tale.lost) continue; const L = p.lore[k], f = F(tale, L[0]), age = S.t - tale.t;
+      const tale = taleOf(+k); if (!tale || tale.lost) continue;
+      const o = reasonFor(p, v, tale, folk, feast, X); if (o.skip) continue;
+      if (o.w > bw) { bw = o.w; got = o; }
+    }
+    return got && got.w >= 0.75 ? got : null;                                   // nothing they carry is worth the telling tonight
+  }
+  // How much one tale is worth telling to these listeners tonight, and the strongest reason for it ({ tale, w, why, own,
+  // top }; skip: not to be told here at all). Nothing here is drawn at random, so the same question asked again when the
+  // telling begins, of whoever is there then, gives the reason as it stands then.
+  function reasonFor(p, v, tale, folk, feast, X) {
+    const { cal, doy, mourning, most, young } = X;
+    {
+      const L = p.lore[tale.id], f = F(tale, L[0]), age = S.t - tale.t;
       // What the tale has going for it as a story: what tellers have put into it, a lesson, a wonder, a great number. A plain one is told less, and in time not at all.
       const charm = 0.15 * f.m.length + (f.moral ? 0.2 : 0) + (tale.tone === 'wonder' ? 0.15 : 0) + (KIND[tale.kind].n && f.n >= 12 ? 0.15 : 0);
       // With no better reason than that it is worth telling, the reason is in the tale itself.
@@ -252,10 +267,10 @@ export function installLegends(C) {
       let w = 0.8 + charm, top = 0, due = false; const say = (x, text) => { w += x; if (x > top) { top = x; why = text; } };
       const h = f.hero ? C.anyone(f.hero) : null, own = !!h && h.id === p.id;
       const home = ours(tale, v) || L[4] === 0 || (!!h && !h.dead && h.village === v.id), reach = home ? 1 : TRAVELS.has(tale.kind) ? 0.7 : 0.35;
-      if (!home && !TRAVELS.has(tale.kind) && age > 30 * DAY && tale.told[v.id]) continue;      // somebody else's news, and it has had its telling here
+      if (!home && !TRAVELS.has(tale.kind) && age > 30 * DAY && tale.told[v.id]) return { tale, w: 0, why, own, top, skip: true };      // somebody else's news, and it has had its telling here
       let fresh = 0, kids = 0, one = null, weary = 0, away = 0, willing = 0;
-      for (const q of folk) { const Lq = q.lore[k]; if (!Lq) { fresh++; one = q; if (q.age < ADULT) kids++; } else { weary += tired(Lq); if (Lq[4] !== 0) away++; } if (keen(q, p, v, tale) >= 0.2) willing++; }
-      if (willing < Math.max(2, Math.ceil(folk.length / 3))) continue;           // a teller can see when nobody wants it
+      for (const q of folk) { const Lq = q.lore[tale.id]; if (!Lq) { fresh++; one = q; if (q.age < ADULT) kids++; } else { weary += tired(Lq); if (Lq[4] !== 0) away++; } if (keen(q, p, v, tale) >= 0.2) willing++; }
+      if (willing < Math.max(2, Math.ceil(folk.length / 3))) return { tale, w: 0, why, own, top, skip: true };           // a teller can see when nobody wants it
       const others = (fresh + away) / folk.length;                               // how many of those here did not see it for themselves
       if (fresh) say(1.8 * fresh / folk.length + (kids ? 0.5 : 0), fresh === 1 ? `${one.name} has not heard it` : kids === fresh ? 'the children have not heard it' : fresh === folk.length ? 'nobody here has heard it' : `${num(fresh)} of those here have not heard it`);
       if (!tale.far && age < 6 * DAY) say((2.2 - age / (3 * DAY)) * (0.25 + 0.75 * others), 'it has only just happened');
@@ -277,9 +292,8 @@ export function installLegends(C) {
       let rest = clamp(since / need) ** 2; rest += (1 - rest) * fresh / folk.length;      // but not if it is new to those listening
       w *= feasting && since > 20 ? 1 : due && since > 3 * DAY ? Math.max(rest, 0.7) : rest;
       w += 0.3 * h01(p.id, cal.day, tale.id) - 0.15;                            // and some evenings one tale simply comes to mind before another
-      if (w > bw) { bw = w; got = { tale, w, why, own, top }; }
+      return { tale, w, why, own, top };
     }
-    return got && got.w >= 0.75 ? got : null;                                   // nothing they carry is worth the telling tonight
   }
   // Offered to anyone deciding what to do of an evening: stand up and tell one.
   C.tellOption = (p, v, c, late, add) => {
@@ -294,13 +308,15 @@ export function installLegends(C) {
     const worth = clamp((o.w - 1) / 2.5), urge = h01(p.id, day, 7919);          // how much more than an old tale told again, and how much of a mind to tell they are in tonight
     let s = 0.18 + 0.55 * worth + mine * (0.25 + 0.5 * urge) - 0.22 * Math.max(fill(p), fed(v));
     // Children who have had no tale for a while ask a grown-up they like for one, and it is hard to say no.
-    const small = p.age >= ADULT ? folk.filter((q) => q.age < 13 && fill(q) < 0.5 && (q.rel[p.id]?.a ?? 0) > 0.1) : [];
-    if (small.length >= 2 || (small.length && small.some((q) => C.kin(p, q)))) { s += 0.1 + 0.03 * Math.min(4, small.length); if (o.top < 0.6) o.why = small.length > 1 ? 'the children asked for one' : `${small[0].name} asked for one`; }
+    // (They ask as the teller makes up their mind, and say so then: "Asked Udric for a tale.")
+    const small = p.age >= ADULT ? folk.filter((q) => q.age < 13 && fill(q) < 0.5 && (q.rel[p.id]?.a ?? 0) > 0.1) : []; let asked = null;
+    if (small.length >= 2 || (small.length && small.some((q) => C.kin(p, q)))) { s += 0.1 + 0.03 * Math.min(4, small.length); if (o.top < 0.6) { o.why = small.length > 1 ? 'the children asked for one' : `${small[0].name} asked for one`; asked = small.length > 1 ? small : small.slice(0, 1); } }
     if (feast && feast.tale === o.tale.id && !feast.told) s = 1.75;             // the tale the feast is kept for
     else if (elder && !o.own && bent(elder) > mine + 0.12 && h01(elder.id, day, 7919) > 0.45) s *= 0.5;      // someone who tells it better looks about to: it is left to them
     add(s, `tell ${title(o.tale)}`, () => {
       const dur = Math.round(between(S, 240, 420) + 70 * F(o.tale, p.lore[o.tale.id][0]).m.length + (feast ? 120 : 0));
       C.plan(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['fx', 'telling', o.tale.id, dur, o.why], ['do', dur, 'tell'], ['fx', 'told', o.tale.id]], `Going to tell ${title(o.tale)} by the fire: ${o.why}.`);
+      if (asked && p.task && p.task.k === 'tell' && !p.failed) for (const q of asked) C.note(q, `Asked ${p.name} for a tale.`);
     }, o.why);
   };
   // How this teller tells it tonight. Mostly as they had it. Sometimes not, and then for a reason: [which way, what changed].
@@ -362,24 +378,29 @@ export function installLegends(C) {
     const L = q.lore[tale.id], name = title(tale), hero = tale.truth.hero;
     if (keen(q, p, v, tale) < 0.2) { v.telling.out.push(q.id); C.note(q, L && L[2] >= 4 ? `${p.name} is telling ${name} again. I have heard it ${num(L[2])} times.` : L && S.t - L[1] < 4 * DAY ? `${p.name} is telling ${name}. It is too fresh in my mind to want it again.` : `${p.name} is telling ${name}. I have no ear for it tonight.`); return; }
     const say = !L ? `${p.name} is telling ${name}. I have not heard it before.` : hero === q.id ? `${p.name} is telling ${name}. It is about me.` : `Listening to ${p.name} tell ${name}.`;
-    if (q.age >= WALKS && q.task && LEISURE.has(q.task.k)) C.plan(q, 'listen', [['face', p.x, p.z], ['do', dur + 20 + (q.id % 5) * 6, 'sit']], say); else C.note(q, say);
+    if (q.age >= WALKS && q.task && LEISURE.has(q.task.k)) { C.plan(q, 'listen', [['face', p.x, p.z], ['do', dur + 20 + (q.id % 5) * 6, 'sit']], say); return true; }
+    C.note(q, say);
   }
   FX.telling = (p, id, dur, why) => {
     const v = village(p.village), tale = taleOf(id), day = Math.floor(S.t / DAY); if (!v || !tale || tale.lost || !p.lore[id]) return false;
     if (v.telling && v.telling.until > S.t && v.telling.by !== p.id) { C.note(p, `${C.living(v.telling.by)?.name ?? 'Someone'} has begun a tale. Mine can wait.`); return false; }
     const folk = audience(v, p); if (folk.length < 2) { C.note(p, 'There is nobody left at the fire to tell it to.'); return false; }
     C.settle(p);
+    // Why it is told, as it stands now, among those here now (the reason taken when the teller made up their mind may no
+    // longer hold: the one it was for may have gone). An ask stands: it was made.
+    const feast = v.gather && S.t >= v.gather.at && S.t < v.gather.until ? v.gather : null;
+    if (!/ asked for one$/.test(why)) why = reasonFor(p, v, tale, folk, feast, evening(p, v, folk)).why;
     const [ver, change] = retell(p, v, tale, folk), name = title(tale);
     v.telling = { by: p.id, tale: id, ver, t: S.t, until: S.t + dur / 3600, why, note: change ? change.note : '', how: change ? change.why : '', out: [] };
     if (v.tellDay === day) v.tellN++; else { v.tellDay = day; v.tellN = 1; }
     p.toldDay = day; if (v.gather && v.gather.tale === id) v.gather.told = 1;
     let cx = 0, cz = 0; for (const q of folk) { cx += q.x; cz += q.z; } p.heading = Math.atan2(cx / folk.length - p.x, cz / folk.length - p.z);
-    p.say = `“${taleText(tale, ver)}”`; C.note(p, `Telling ${name} to ${num(folk.length)} at the fire.`); C.flash.push({ p: p.id, icon: 'tale' });
-    if (/ asked for one$/.test(why)) for (const q of folk) if (q.age < 13 && fill(q) < 0.5 && (q.rel[p.id]?.a ?? 0) > 0.1) C.note(q, `Asked ${p.name} for a tale.`);
-    for (const q of folk) attend(q, p, v, tale, dur);
+    p.say = `“${taleText(tale, ver)}”`; C.flash.push({ p: p.id, icon: 'tale' });
+    let n = 0; for (const q of folk) if (attend(q, p, v, tale, dur)) n++;
     if (v.telling.out.length >= folk.length) { v.telling.until = S.t; p.say = ''; C.note(p, `I began ${name}, but nobody had an ear for it tonight. It will keep.`); S.loreRev++; return false; }
     // children at play within call come running to hear it
-    for (const q of C.around(p, 15, (x) => x.village === v.id && x.age >= 4 && x.age < ADULT && !x.asleep && !x.io && x.task && x.task.k === 'play' && !folk.includes(x))) C.plan(q, 'listen', [['go', ...C.seat(q, v, 2.3 + (q.id % 3) * 0.5), 'run'], ['face', p.x, p.z], ['do', dur, 'sit']], `${p.name} is telling a tale! Running to hear it.`);
+    for (const q of C.around(p, 15, (x) => x.village === v.id && x.age >= 4 && x.age < ADULT && !x.asleep && !x.io && x.task && x.task.k === 'play' && !folk.includes(x))) { C.plan(q, 'listen', [['go', ...C.seat(q, v, 2.3 + (q.id % 3) * 0.5), 'run'], ['face', p.x, p.z], ['do', dur, 'sit']], `${p.name} is telling a tale! Running to hear it.`); n++; }
+    C.note(p, n ? `Telling ${name} to ${num(n)} at the fire.` : `Telling ${name} at the fire.`);       // (to those who settled to listen, once they had)
     S.loreRev++;
   };
   // What two tellings disagree about, in a few words: [what was said, what the other holds to].
