@@ -148,27 +148,44 @@ export function tiles(S) {
     return true;
   }
   // A* over the tile grid. Worn paths are cheaper, so traffic gathers into roads.
-  const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N), heap = []; let gen = 0;
-  const push = (i, f) => { let n = heap.length; heap.push([f, i]); while (n > 0) { const p = (n - 1) >> 1; if (heap[p][0] <= heap[n][0]) break; [heap[p], heap[n]] = [heap[n], heap[p]]; n = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { let a = n * 2 + 1, b = a + 1, m = n; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
+  const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N); let gen = 0;
+  // (the open list: a binary heap of [cost, tile] kept in two flat arrays, hn long, so that a search makes no garbage.
+  // It moves entries exactly as a heap of pairs swapped one step at a time would, so routes come out the same.)
+  let hf = new Float64Array(4096), hi = new Int32Array(4096), hn = 0;
+  const push = (i, f) => {
+    if (hn === hf.length) { const f2 = new Float64Array(hn * 2), i2 = new Int32Array(hn * 2); f2.set(hf); i2.set(hi); hf = f2; hi = i2; }
+    let n = hn++; while (n > 0) { const p = (n - 1) >> 1; if (hf[p] <= f) break; hf[n] = hf[p]; hi[n] = hi[p]; n = p; } hf[n] = f; hi[n] = i;
+  };
+  const pop = () => {
+    const top = hi[0]; hn--;
+    if (hn > 0) { const lf = hf[hn], li = hi[hn]; let n = 0; for (;;) { const a = n * 2 + 1, b = a + 1; let m = n, mf = lf; if (a < hn && hf[a] < mf) { m = a; mf = hf[a]; } if (b < hn && hf[b] < mf) m = b; if (m === n) break; hf[n] = hf[m]; hi[n] = hi[m]; n = m; } hf[n] = lf; hi[n] = li; }
+    return top;
+  };
   // The tile-level route between two tiles is remembered until the ground changes (flush): most walks repeat.
   const routes = new Map();
   function route(start, goal) {
     if (!(start >= 0 && start < N * N && goal >= 0 && goal < N * N)) return null;      // one end is off the map: there is no way
     const key = start * N * N + goal; let r = routes.get(key); if (r !== undefined) return r;
-    const gx = goal % N, gz = (goal / N) | 0; gen++; heap.length = 0;
+    const gx = goal % N, gz = (goal / N) | 0; gen++; hn = 0;
+    // (open() and cost() read straight from the ground's arrays as they stand, the tiles here being whole numbers: this
+    // loop is most of the work of finding a way, and it asks the same questions in the same order)
+    if (!costs) cost(0); const K = L.kind, O = L.occ, CO = costs;
     g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
     let seen = 0, hit = false;
-    while (heap.length && seen++ < 9000) {
-      const [, i] = pop(); if (i === goal) { hit = true; break; }
-      const x = i % N, z = (i / N) | 0;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue; const nx = x + dx, nz = z + dz; if (!open(nx, nz)) continue;
-        if (dx && dz && (!open(x + dx, z) || !open(x, z + dz))) continue;
-        const j = nz * N + nx, ng = g[i] + cost(j) * (dx && dz ? 1.414 : 1);
-        if (stamp[j] === gen && ng >= g[j]) continue;
-        g[j] = ng; stamp[j] = gen; from[j] = i;
-        const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
+    while (hn && seen++ < 9000) {
+      const i = pop(); if (i === goal) { hit = true; break; }
+      const x = i % N, z = (i / N) | 0, gi = g[i];
+      for (let dz = -1; dz <= 1; dz++) {
+        const nz = z + dz; if (nz < 0 || nz >= N) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dz) continue; const nx = x + dx; if (nx < 0 || nx >= N) continue;
+          const j = nz * N + nx; if (K[j] === WATER || O[j] > 0) continue;
+          if (dx && dz) { const a = z * N + nx, b = nz * N + x; if (K[a] === WATER || O[a] > 0 || K[b] === WATER || O[b] > 0) continue; }
+          const ng = gi + CO[j] * (dx && dz ? 1.414 : 1);
+          if (stamp[j] === gen && ng >= g[j]) continue;
+          g[j] = ng; stamp[j] = gen; from[j] = i;
+          const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
+        }
       }
     }
     r = null;

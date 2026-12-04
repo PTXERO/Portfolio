@@ -377,7 +377,9 @@ export function installWork(C) {
   // the patient is now; one who is up is asked to sit while they are seen to (they are kept: C.hold) and let go when it is
   // done; one who has wandered off is followed, a few times and not far; the dead, and the gone, are not tended at all.
   const STAYS = new Set(['flee', 'fight', 'douse', 'settle', 'found', 'star', 'tell', 'feast', 'bury', 'sleep', 'tended']);      // (what a patient does not break off to be seen to; one asleep is seen to where they lie, and the healer stops when they get up; a babe in arms is seen to as they are)
-  const sitFor = (p, q, indoors) => { if (q.age < WALKS) return; if (q.asleep && q.task) { C.hold(p, q); return; } if (q.task && STAYS.has(q.task.k)) return; plan(q, 'tended', [['face', p.x, p.z], ['do', 1260, 'sit']], `${p.name} is seeing to me.`, indoors); if (q.task && q.task.k === 'tended') C.hold(p, q); };
+  // (one up and at something they will not break off is seen to as they are, and not kept; when that is over they may
+  // walk off, so whoever is seeing to them is told then, as when one kept goes first: task.tender, read by tenderLooks in sim.js)
+  const sitFor = (p, q, indoors) => { if (q.age < WALKS) return; if (q.asleep && q.task) { C.hold(p, q); return; } if (q.task && STAYS.has(q.task.k)) { q.task.tender = p.id; return; } plan(q, 'tended', [['face', p.x, p.z], ['do', 1260, 'sit']], `${p.name} is seeing to me.`, indoors); if (q.task && q.task.k === 'tended') C.hold(p, q); };
   const beside = (p, q) => { if (p.in || q.in) return !!p.in && p.in === q.in; const a = C.pos(q), b = C.pos(p); return Math.hypot(a[0] - b[0], a[1] - b[1]) <= 2.4; };
   FX.tendee = (p, id) => {
     const q = C.living(id), t = p.task, name = q ? q.name : C.anyone(id)?.name ?? 'them', tries = t.tries = (t.tries || 0) + 1;
