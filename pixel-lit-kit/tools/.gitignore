@@ -1,0 +1,2 @@
+# the sim bench keeps the worlds it has warmed here (by a hash of the sim source)
+.cache/
