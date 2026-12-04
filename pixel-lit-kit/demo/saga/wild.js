@@ -1,8 +1,8 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, lifeOf, SHALLOW, GRASS, TRAIL } from './world.js?b=18';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=18';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, lifeOf, SHALLOW, GRASS, TRAIL } from './world.js?b=19';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=19';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -295,7 +295,7 @@ export function installWild(C) {
     }
     const fam = houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, x: clamp(x + between(S, -1, 1), 0.05, N - 0.05), z: clamp(z + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
     const a = one({ age: between(S, 18, 38) }); a.hh = a.id; if (count > 1) { const b = one({ age: between(S, 18, 38), sex: a.sex === 'f' ? 'm' : 'f' }); a.spouse = b.id; b.spouse = a.id; b.hh = a.id; like(a, b, 0.7); like(b, a, 0.7); if (count > 2) { const c = one({ age: between(S, 4, 12), mother: (a.sex === 'f' ? a : b).id, father: (a.sex === 'f' ? b : a).id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; } }
-    for (const p of folk) plan(p, 'settle', [['go', v.sx + between(S, -1, 1), v.sz + 1], ['fx', 'join', v.id]], 'Looking for a fire to sit at.');
+    for (const p of folk) plan(p, 'settle', [['go', ...C.yardAt(v, between(S, -1, 1), 1)], ['fx', 'join', v.id]], 'Looking for a fire to sit at.');
     if (chance(S, 0.5)) C.farTale(a);                                        // and, as often as not, a tale from wherever they came from
     v.pop = C.members(v).length;
     const first = count === 1 && !v.firsts.stranger;                         // the first stranger a village takes in is a tale; the ones after are neighbours
@@ -317,7 +317,7 @@ export function installWild(C) {
       const give = best(Object.keys(C.SURPLUS).filter((r) => C.surplus(v, r) >= 4), (r) => C.surplus(v, r)); if (!give) return 0;
       const foodish = give === 'grain' || give === 'bread' || give === 'meat' || give === 'fish' || give === 'berries', want = v.stock.tools < 1 + v.pop * 0.15 ? 'tools' : C.foodDays(v) < 40 && !foodish ? 'grain' : 'cloth', n = Math.min(foodish ? 200 : 14, Math.floor(C.surplus(v, give)));
       const worth = n * (foodish ? 0.07 : 1), got = want === 'tools' ? Math.max(1, Math.round(worth / 4)) : want === 'cloth' ? Math.max(1, Math.round(worth / 3)) : Math.round(worth * 14);
-      v.stock[give] -= n; v.stock[want] += got; S.cart = { v: v.id, x: v.sx + 1.5, z: v.sz + 1.2, until: S.t + 30 }; C.treeRev++;
+      v.stock[give] -= n; v.stock[want] += got; { const [cx, cz] = C.yardAt(v, 1.5, 1.2); S.cart = { v: v.id, x: cx, z: cz, until: S.t + 30 }; } C.treeRev++;
       const ear = best(C.adults(v), (p) => p.skill.lore + 3 * p.g.zest), tale = ear && chance(S, 0.12) ? C.farTale(ear, true) : null; if (tale) C.note(ear, `The trader told me ${C.title(tale)}.`);
       return emit('trader', `A trader stopped at ${v.name}: ${n} ${give} for ${got} ${want}, and the news from over the hills${tale ? `. The trader left ${ear.name} a tale: ${C.title(tale)}` : ''}.`, { who: tale ? [ear.id] : [], v: v.id, w: 2 });
     },

@@ -1,9 +1,9 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=18';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=18';
-import { BUILD, needOf, needBy } from './build.js?b=18';
-import { NAME } from './town.js?b=18';
+import { rnd, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=19';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=19';
+import { BUILD, needOf, needBy } from './build.js?b=19';
+import { NAME } from './town.js?b=19';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -12,7 +12,10 @@ export const PILE = { wood: [0.95, 0.3], stone: [1.05, -0.5], thatch: [-0.35, 0.
 export const pileAt = (b) => [b.x + b.w + 0.42, b.z + b.d - 0.25];
 // Where one heap of the village's goods lies: PILE is laid out for a yard in front of the storehouse, the far side from
 // it being +z; a yard on another side of it (v.yr: 1 to the right, 2 behind, 3 to the left) turns the layout with it.
-export const yardSpot = (v, o, dx = 0, dz = 0) => { const a = o[0] + dx, b = o[1] + 0.3 + dz, r = v.yr || 0; return r === 1 ? [v.sx + b, v.sz - a] : r === 2 ? [v.sx - a, v.sz - b] : r === 3 ? [v.sx - b, v.sz + a] : [v.sx + a, v.sz + b]; };
+// The goods yard's own frame: a runs along the storehouse wall, b runs out from it, on whichever side the yard was laid.
+export const yardAt = (v, a, b) => { const r = v.yr || 0; return r === 1 ? [v.sx + b, v.sz - a] : r === 2 ? [v.sx - a, v.sz - b] : r === 3 ? [v.sx - b, v.sz + a] : [v.sx + a, v.sz + b]; };
+export const yardAlong = (v) => [[1, 0], [0, -1], [-1, 0], [0, 1]][v.yr || 0];
+export const yardSpot = (v, o, dx = 0, dz = 0) => yardAt(v, o[0] + dx, o[1] + 0.3 + dz);
 const SURPLUS = { wood: 2.2, thatch: 1.5, stone: 0.8, wool: 0.4, cloth: 0.3, tools: 0.6, bread: 20, grain: 150, meat: 10, fish: 10, berries: 6, ore: 0.3 };
 
 export function installWork(C) {
@@ -27,7 +30,7 @@ export function installWork(C) {
   const spot = (v, res) => yardSpot(v, PILE[res] || PILE.food);
   const whose = (b) => { const o = C.living(b.owner); return o ? `${o.name}'s ${b.kind}` : `the ${b.kind}`; };
   const bed = (b, i) => [b.x + (i % b.w) + 0.5, b.z + Math.floor(i / b.w) % b.d + 0.6];
-  Object.assign(C, { learn, quick });
+  Object.assign(C, { learn, quick, yardAt: (v, a, b) => yardAt(v, a, b), yardAlong });
 
   // --- what needs doing: plain facts anyone in the village can see ------------------
   function postJobs(v) {

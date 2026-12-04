@@ -2,18 +2,18 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=18';
-import { kitWind } from '../src/glsl.js?b=18';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=18';
-import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=18';
-import { BUILD, needBy } from './saga/build.js?b=18';
-import { PILE, pileAt, yardSpot } from './saga/work.js?b=18';
-import { NAME } from './saga/town.js?b=18';
-import { ACTS, equip } from './saga/acts.js?b=18';
-import * as P from './saga/props.js?b=18';
-import * as G from './saga/stages.js?b=18';
-import { createPanel } from './saga/panel.js?b=18';
-import { createKeeper } from './saga/keep.js?b=18';
+import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=19';
+import { kitWind } from '../src/glsl.js?b=19';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=19';
+import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=19';
+import { BUILD, needBy } from './saga/build.js?b=19';
+import { PILE, pileAt, yardSpot } from './saga/work.js?b=19';
+import { NAME } from './saga/town.js?b=19';
+import { ACTS, equip } from './saga/acts.js?b=19';
+import * as P from './saga/props.js?b=19';
+import * as G from './saga/stages.js?b=19';
+import { createPanel } from './saga/panel.js?b=19';
+import { createKeeper } from './saga/keep.js?b=19';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';

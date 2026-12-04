@@ -4,15 +4,15 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=18';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=18';
-import { installLore } from './lore.js?b=18';
-import { installLegends } from './legends.js?b=18';
-import { installTown } from './town.js?b=18';
-import { installWork } from './work.js?b=18';
-import { installWild } from './wild.js?b=18';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=19';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=19';
+import { installLore } from './lore.js?b=19';
+import { installLegends } from './legends.js?b=19';
+import { installTown } from './town.js?b=19';
+import { installWork } from './work.js?b=19';
+import { installWild } from './wild.js?b=19';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=18';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=19';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -304,20 +304,20 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     // thirst: the jar by the fire if I believe it has water in it, otherwise the nearest water I know
     if (n.thirst < 0.55) {
       const jar = seen.water > 0, w = jar ? null : C.waterFor(p, v);
-      if (jar) add((1 - n.thirst) * 1.7, 'drink from the jar', () => plan(p, 'drink', [['go', v.sx - 0.9, v.sz + 0.5], ['face', v.sx - 0.9, v.sz - 1], ['do', 35, 'drink'], ['fx', 'drink', 1]], `Thirsty. The jar had water in it ${ago(seen.t)}.`), 'I am thirsty');
+      if (jar) add((1 - n.thirst) * 1.7, 'drink from the jar', () => plan(p, 'drink', [['go', ...C.yardAt(v, -0.9, 0.5)], ['face', ...C.yardAt(v, -0.9, -1)], ['do', 35, 'drink'], ['fx', 'drink', 1]], `Thirsty. The jar had water in it ${ago(seen.t)}.`), 'I am thirsty');
       else if (w) add((1 - n.thirst) * 1.7, w.well ? 'drink at the well' : 'drink at the water', () => { const at = C.waterFor(p, v) || w; plan(p, 'drink', [['go', at.x, at.z], ['face', at.fx, at.fz], ['do', 50, 'drink'], ['fx', 'drink', 0, Math.round(dist(p.x, p.z, at.x, at.z))]], at.well ? 'Thirsty. Going to the well.' : 'Thirsty, and the jar is empty. Walking down to the water.'); }, 'I am thirsty');
     }
     // hunger: when the store is thin people put the meal off
     const thin = seen.food < v.pop * 12, eatAt = thin ? 0.4 : 0.6;
     if (n.food < eatAt) {
-      if (seen.food > 0) add((1 - n.food) * 1.5 + (n.food < 0.2 ? 0.5 : 0), 'eat', () => plan(p, 'eat', [...(seen.stew > 0 ? [['go', ...seat(p, v, 1.25)], ['face', v.x + 0.5, v.z + 0.5], ['do', 20, 'lift'], ['fx', 'serve', 'pot']] : [['go', v.sx + ((p.id % 5) - 2) * 0.35, v.sz + 0.2], ['fx', 'serve', 'store']]), ['go', ...seat(p, v, 2 + (p.id % 4) * 0.45)], ['face', v.x + 0.5, v.z + 0.5], ['do', between(S, 700, 1080), 'eat'], ['fx', 'ate']], thin ? 'Hungry, and I have waited as long as I can. Going to the store.' : `Hungry. There was food in the store ${ago(seen.t)}.`), thin ? 'I cannot put it off longer' : 'I am hungry');
+      if (seen.food > 0) add((1 - n.food) * 1.5 + (n.food < 0.2 ? 0.5 : 0), 'eat', () => plan(p, 'eat', [...(seen.stew > 0 ? [['go', ...seat(p, v, 1.25)], ['face', v.x + 0.5, v.z + 0.5], ['do', 20, 'lift'], ['fx', 'serve', 'pot']] : [['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store']]), ['go', ...seat(p, v, 2 + (p.id % 4) * 0.45)], ['face', v.x + 0.5, v.z + 0.5], ['do', between(S, 700, 1080), 'eat'], ['fx', 'ate']], thin ? 'Hungry, and I have waited as long as I can. Going to the store.' : `Hungry. There was food in the store ${ago(seen.t)}.`), thin ? 'I cannot put it off longer' : 'I am hungry');
       else if (p.age >= HELPS) { const j = C.selfFeed(p, v); if (j) add((1 - n.food) * 1.6, 'find food: the store is empty', j, 'the store was empty when I looked'); }
     }
     if (n.warm < 0.5) {
       const s = (0.62 - n.warm) * 2.2;
       if (v.fuel > 0) add(s, 'get warm by the fire', () => plan(p, 'warm', [['go', ...seat(p, v, 1.6)], ['face', v.x + 0.5, v.z + 0.5], ['do', between(S, 1500, 2700), 'warm']], 'Cold to the bone. Going to the fire.'), 'I am cold');
       else if (hm) add(s, 'get warm indoors', () => plan(p, 'warm', p.in === hm.id ? [['do', 2400, 'sit']] : [['go', ...door(hm)], ['in', hm.id], ['do', 2400, 'sit']], 'Cold, and the fire is out. Going indoors.', p.in === hm.id), 'I am cold and the fire is out');
-      else if (seen.wood > 0 && p.age >= HELPS) add(s, 'light the fire', () => plan(p, 'stoke', [['go', v.sx + 0.8, v.sz + 0.3], ['fx', 'take', 'wood', 1], ['go', ...seat(p, v, 1.2)], ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']], 'Cold, and the fire is out. I will light it myself.'), 'I am cold and the fire is out');
+      else if (seen.wood > 0 && p.age >= HELPS) add(s, 'light the fire', () => plan(p, 'stoke', [['go', ...C.yardAt(v, 0.8, 0.3)], ['fx', 'take', 'wood', 1], ['go', ...seat(p, v, 1.2)], ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']], 'Cold, and the fire is out. I will light it myself.'), 'I am cold and the fire is out');
     }
     if (p.age < HELPS) {                                                  // the little ones play, and stay close; the bigger ones play on the green
       const pal = best(S.people.filter((q) => q.village === p.village && q.id !== p.id && q.age >= WALKS && q.age < ADULT && !q.asleep && !q.in), (q) => -dist(p.x, p.z, q.x, q.z)), near = p.age < 5 ? carer(p) : null, cx = near && !near.in ? locate(near).x : v.x + 0.5, cz = near && !near.in ? near.z : v.z + 2, r = p.age < 5 ? 3.5 : 8, gr = p.age >= 5 ? C.green(v) : null;
@@ -387,7 +387,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (pen) opt(0.25 + 0.45 * Math.min(1, p.skill.herd / 8), 'look in on the sheep', () => { const gt = C.gateAt(p, v, pen); if (!gt) return false; plan(p, 'idle', [['go', gt[0], gt[1]], ['face', pen.x + pen.w / 2, pen.z + pen.d / 2], ['do', between(S, 120, 420), 'tend']], 'Nothing pressing. Going to see the flock is all there.'); }, 'to see the flock is all there');
     if (C.landing(v)) opt(0.3 + (warm ? 0.25 : 0), 'walk down to the water', () => { const w = C.toWater(p, v); if (!w) return false; plan(p, 'idle', [['go', w.x, w.z], ['face', w.fx, w.fz], ['do', between(S, 300, 900), 'sit']], 'Nothing pressing. Walking down to sit by the water.'); }, warm ? 'it is a warm day' : 'it is quiet by the water');
     const since = S.t - seen.t;
-    if (since > 12) opt(0.2 + 0.5 * clamp(since / 72), 'see what is in the store', () => { const s = claim(p, `store:${v.id}`, row(v.sx, v.sz + 1.7, 1, 0, 0.6, 5)); if (!s) return false; plan(p, 'idle', [['go', s[1], s[2]], ['face', v.sx, v.sz], ['do', between(S, 30, 120), 'idle']], 'Nothing pressing. Going to see what is left in the store.'); }, since > 1e6 ? 'I have never looked in the store' : since < 30 ? 'I have not looked in the store since yesterday' : 'I have not looked in the store for days');
+    if (since > 12) opt(0.2 + 0.5 * clamp(since / 72), 'see what is in the store', () => { const s = claim(p, `store:${v.id}`, row(...C.yardAt(v, 0, 1.7), ...C.yardAlong(v), 0.6, 5)); if (!s) return false; plan(p, 'idle', [['go', s[1], s[2]], ['face', v.sx, v.sz], ['do', between(S, 30, 120), 'idle']], 'Nothing pressing. Going to see what is left in the store.'); }, since > 1e6 ? 'I have never looked in the store' : since < 30 ? 'I have not looked in the store since yesterday' : 'I have not looked in the store for days');
     if (well) opt(0.25 + 0.45 * (1 - n.social), 'pass the time at the well', () => { const w = C.atWell(p, well); if (!w) return false; plan(p, 'idle', [['go', w.x, w.z], ['face', w.fx, w.fz], ['do', between(S, 150, 400), 'idle'], ['fx', 'mingle'], ['do', between(S, 100, 300), 'idle']], 'Nothing pressing. A word with whoever is at the well.'); }, 'there is often somebody at the well');
     if (C.woodEdges(v).length) opt(0.2 + 0.35 * p.g.zest + (n.social > 0.7 ? 0.15 : 0), 'walk out to the edge of the wood', () => { const e = C.woodEdge(v, p); if (!e) return false; plan(p, 'idle', [['go', e[0], e[1]], ['face', e[2], e[3]], ['do', between(S, 300, 800), 'idle']], 'Nothing pressing. Walking out to the edge of the wood.'); }, n.social > 0.7 ? 'to be on my own a while' : 'to see how the wood stands');
   }
@@ -397,7 +397,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   FX.serve = (p, where) => {                                             // a bowl from the pot, or whatever the store has
     const v = village(p.village), st = v.stock; look(p, v, true);
     let f = where !== 'store' && st.stew >= 1 ? 'stew' : null;
-    if (!f && where === 'pot' && EAT.some((k) => st[k] >= 1)) { note(p, 'The pot is empty.'); p.task.steps.splice(p.task.i + 1, 0, ['go', v.sx + ((p.id % 5) - 2) * 0.35, v.sz + 0.2], ['fx', 'serve', 'store']); return; }
+    if (!f && where === 'pot' && EAT.some((k) => st[k] >= 1)) { note(p, 'The pot is empty.'); p.task.steps.splice(p.task.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store']); return; }
     if (!f) f = EAT.find((k) => st[k] >= 1);
     if (!f) { note(p, 'There is nothing left in the store.'); think(p, 'hungry', -0.12, 20, v.cond.famine); return false; }
     st[f]--; p.meal = f;
