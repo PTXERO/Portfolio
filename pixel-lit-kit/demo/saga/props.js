@@ -363,13 +363,29 @@ export function makeLamp(kind = 0) {
   }
   return states(root, frames);
 }
-// A village's banner pole. Four frames of the flag waving.
+// A village's banner pole. Four frames of the flag waving. The cloth is one surface, bent by the wave, in three
+// panels (the pale stripe between two of the village's colour) whose edges are worked out by the same sum, so it
+// folds as it waves and never comes apart.
+export const BANNER = { x0: 0.03, x1: 0.99, ny: 3, k: 4.7, sway: 0.15, lift: 0.045 };
 export function makeBanner(color = '#c9453d') {
-  const root = new THREE.Group(), strips = [];
+  const root = new THREE.Group(), B = BANNER;
   put(root, cyl(0.035, 0.05, 2.6, P.timberDark, 6), 0, 1.3, 0); put(root, part(new THREE.IcosahedronGeometry(0.08, 0), '#d9a441', 'metal'), 0, 2.64, 0);
   for (let i = 0; i < 4; i++) put(root, part(lump(0.13, 0, 0.3, i), i % 2 ? P.stone : P.stoneDark), Math.cos(i * 1.6) * 0.16, 0.07, Math.sin(i * 1.6) * 0.16);
-  for (let i = 0; i < 5; i++) strips.push(put(root, box(0.2, 0.72 - i * 0.07, 0.04, i === 2 ? '#f3e7c4' : color), 0.13 + i * 0.19, 2.12, 0));
-  const pose = (_, t) => { const a = t * TAU; strips.forEach((m, i) => { m.position.z = Math.sin(a - i * 0.9) * 0.05 * (i + 1) * 0.6; m.position.y = 2.12 - i * 0.025 + Math.cos(a - i * 0.9) * 0.012 * i; }); };
+  // [from, to, colour, columns]: about one column for every 10 cm of cloth
+  const cloth = [[B.x0, 0.41, color, 4], [0.41, 0.61, '#f3e7c4', 2], [0.61, B.x1, color, 4]].map(([a, b, c, nx]) => {
+    const m = put(root, part(new THREE.PlaneGeometry(1, 1, nx, B.ny), c)); m.userData.span = [a, b, nx]; return m;
+  });
+  // A point of the cloth: x out from the pole, v down from its top edge (0 to 1), a the wave's phase. It tapers a
+  // little from the pole to the fly end, is held still at the pole, and swings more the further out it is.
+  const at = (x, v, a) => { const top = 2.48 - 0.32 * (x - 0.13), bot = 1.76 + 0.05 * (x - 0.13), ph = a - B.k * (x - B.x0), w = (x - B.x0) / (B.x1 - B.x0); return [top + (bot - top) * v + Math.cos(ph) * B.lift * w, Math.sin(ph) * B.sway * w]; };
+  const pose = (_, t) => {
+    const a = t * TAU;
+    for (const m of cloth) {
+      const [x0, x1, nx] = m.userData.span, p = m.geometry.attributes.position;
+      for (let r = 0; r <= B.ny; r++) for (let c = 0; c <= nx; c++) { const x = x0 + (x1 - x0) * c / nx, [y, z] = at(x, r / B.ny, a); p.setXYZ(r * (nx + 1) + c, x, y, z); }
+      p.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox();
+    }
+  };
   pose(null, 0);
   return { object: root, frames: 4, pose };
 }
