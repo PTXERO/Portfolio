@@ -12,7 +12,7 @@
 export const RUNGS = [
   { id: 0, name: 'Full', what: 'Everything, at every frame the screen shows.', helps: 'none', cap: 0 },
   { id: 1, name: 'Steady', what: 'At most 30 frames a second; the card redrawn once a second; one new person drawn a frame.', helps: 'both', cap: 30 },
-  { id: 2, name: 'Light shadows', what: 'Smaller shadow maps: lamp shadows a little softer and now and then a frame late, shadows from the four nearest lamps only, none by moonlight, and plants’ shadows still in the wind.', helps: 'both', cap: 30 },
+  { id: 2, name: 'Light shadows', what: 'Smaller shadow maps: lamp shadows a little softer and now and then a frame late, shadows from the four nearest lamps only, none by moonlight, and plants’ shadows still in the wind; colours kept a shade coarser, and less kept drawn ahead.', helps: 'both', cap: 30 },
   { id: 3, name: 'Short grass', what: 'Shorter, stiffer grass.', helps: 'gpu', cap: 30 },
   { id: 4, name: 'Closer', what: 'The view one step closer, with the same crisp pixels: zooming out stops a step sooner.', helps: 'both', cap: 30 },
   { id: 5, name: 'Closest', what: 'The view two steps closer.', helps: 'both', cap: 30 },
@@ -32,8 +32,13 @@ export function knobsOf(rung) {
     // the shadow maps (stage.setTier): R3's phone tier from rung 2
     sunSize: r >= 2 ? 1024 : 2048, cubeSize: r >= 2 ? 128 : 256, taps: r >= 2 ? 4 : 8,
     cubesPerFrame: r >= 2 ? 2 : 6, shadowLamps: r >= 2 ? 4 : 6, moonShadows: r < 2, casterSway: r < 2,
+    sunBits: r >= 2 ? 16 : 24,                         // depth kept in the sun's maps
     sunHold: r >= 2 ? 0.1 : 0,                         // degrees the sun moves before its shadows follow (a texel or less), so what stands still is drawn once
-    people: r >= 2 ? 12 : 0,                           // most people's sheets kept (0 = the page's own number); 12 keeps a lighter step under 95 MB
+    people: r >= 2 ? 12 : 0,                           // most people's sheets kept (0 = the page's own number)
+    acts: r >= 2 ? 6 : 0,                              // most action sheets kept (0 = the page's own number)
+    lean: r >= 2,                                      // things' and people's flat colours kept in five bits a channel (bake.js stage.lean)
+    trim: r >= 2,                                      // let go of the sheets' scratch when nothing is left to draw, of things' sheets long unused, and of actions beyond `acts`
+    // (with the shadow maps above, these keep a lighter step's textures and targets under 95 MB)
     grassRows: r >= 3 ? 4 : 6, grassCols: r >= 3 ? 1 : 2,
     zoomUp: r >= 5 ? 2 : r >= 4 ? 1 : 0,               // whole steps added to how far out the view may go
   };
@@ -60,7 +65,10 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
   }
   if (auto && rung < floor) rung = floor;
   // the frames seen since the last change: [time, work, interval]
-  let seen = [], changedAt = -Infinity, quietUntil = 0, upWait = 10000, triedUpAt = -Infinity, upAt = -Infinity, frozen = false, fpsIv = [];
+  // upWait: how long a step must have held before a climb is tried; triedUpAt: when the last climb was made (until it has
+  // held six seconds); climbWork, failWork: the page's own work per frame (p75) when it last climbed, and when a climb last
+  // failed (0: none since)
+  let seen = [], changedAt = -Infinity, quietUntil = 0, upWait = 10000, triedUpAt = -Infinity, upAt = -Infinity, frozen = false, fpsIv = [], climbWork = 0, failWork = 0;
   const goalOf = (r) => Math.max(base, RUNGS[r].cap ? 1000 / RUNGS[r].cap : 0);
   const state = { auto, rung, goal: goalOf(rung), bound: 'cpu', fps: 0, floor, pinned, debug, why: '' };
   const emit = (why) => { state.why = why; for (const fn of listeners) fn(state); };
@@ -68,8 +76,8 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
   function go(to, now, why) {
     to = Math.max(0, Math.min(TOP, to)); if (to === rung) return false;
     const down = to > rung;
-    if (down && now - triedUpAt < 6000) { upWait = Math.min(300000, upWait * 2); triedUpAt = -Infinity; }   // it went up and could not hold it: wait longer before the next try
-    if (!down) triedUpAt = now;
+    if (down && now - triedUpAt < 6000) { upWait = Math.min(160000, upWait * 2); failWork = climbWork; }   // it went up and could not hold it: wait longer before the next try
+    triedUpAt = down ? -Infinity : now;
     rung = to; changedAt = now; quietUntil = now + 1000; seen = [];
     Object.assign(state, { rung, goal: goalOf(rung) });
     remember(); emit(why); return true;
@@ -83,7 +91,7 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
     // Choose a step (the watcher's choice holds until they choose Auto again), or 'auto'.
     set(choice, now = 0) {
       pinned = false; state.pinned = false;
-      if (choice === 'auto') { auto = true; state.auto = true; upWait = 10000; seen = []; quietUntil = now + 1000; if (rung < floor) go(floor, now, 'auto'); else { remember(); emit('auto'); } return; }
+      if (choice === 'auto') { auto = true; state.auto = true; upWait = 10000; failWork = 0; seen = []; quietUntil = now + 1000; if (rung < floor) go(floor, now, 'auto'); else { remember(); emit('auto'); } return; }
       if (!valid(+choice)) return;
       auto = false; state.auto = false;
       if (!go(+choice, now, 'chosen')) { remember(); emit('chosen'); }
@@ -110,11 +118,17 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
         const p75 = pct(last.map((s) => s[2]), 75);
         if (p75 > 1.25 * goal) { let to = next(rung, 1, state.bound); if (p75 > 2.5 * goal && to < TOP) to = next(to, 1, state.bound); return go(to, now, `frames every ${Math.round(p75)} ms against ${Math.round(goal)}`); }
       }
-      // Up: ten steady seconds with time to spare, long enough since the last change (judged once a second).
-      if (now - changedAt > 600000) upWait = 10000;                                  // ten quiet minutes forgive a failed try
-      if (rung > floor && now - changedAt >= upWait && now - seen[0][0] >= 9500 && now - upAt >= 1000) {
-        upAt = now; const to = Math.max(floor, next(rung, -1, state.bound));
-        if (seen.length >= 8 && pct(seen.map((s) => s[2]), 90) <= 1.05 * goal && pct(seen.map((s) => s[1]), 75) <= 0.6 * goalOf(to)) return go(to, now, 'time to spare');
+      // Up: ten steady seconds with time to spare, long enough since the last change (judged once a second). A climb that
+      // has held six seconds was no failed try: the wait comes back down by half. And where the page's own work has fallen
+      // to half what it was when a climb last failed (whatever slowed the machine has stopped), or to a quarter of the frame
+      // aimed at with no failure since, the next step up is tried after five steady seconds, whatever the wait had grown to.
+      if (triedUpAt > -Infinity && now - triedUpAt >= 6000) { upWait = Math.max(10000, upWait / 2); triedUpAt = -Infinity; }
+      if (now - changedAt > 300000) { upWait = 10000; failWork = 0; }               // five quiet minutes forgive a failed try
+      if (rung > floor && now - upAt >= 1000 && now - seen[0][0] >= 4500) {
+        upAt = now; const to = Math.max(floor, next(rung, -1, state.bound)), w75 = pct(seen.map((s) => s[1]), 75);
+        if (failWork && w75 <= 0.5 * failWork) { upWait = 10000; failWork = 0; }
+        const roomy = !failWork && w75 <= 0.25 * goalOf(to);
+        if ((roomy ? now - changedAt >= 5000 : now - changedAt >= upWait && now - seen[0][0] >= 9500) && seen.length >= 8 && pct(seen.map((s) => s[2]), 90) <= 1.05 * goal && w75 <= 0.6 * goalOf(to)) { climbWork = w75; return go(to, now, 'time to spare'); }
       }
       return false;
     },

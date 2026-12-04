@@ -34,8 +34,11 @@ export function createStage({
   const casters = new THREE.Scene();
   casters.background = new THREE.Color(1, 1, 1);          // "nothing in the way"
   // Only the depth is read back (the colour attachment is there because a target needs one): one byte a texel of it.
+  // (Depth to 24 bits as built; to 16 on a lighter tier (setTier sunBits): steps of two millimetres over the map's 120 m
+  // of depth, far finer than the shadows' own bias of five centimetres.)
+  let sunBits = 24;
   const sunMap = (n, m = n) => new THREE.WebGLRenderTarget(n, m, {
-    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, m), format: THREE.RedFormat,
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, m, sunBits === 16 ? THREE.UnsignedShortType : undefined), format: THREE.RedFormat,
   });
   let sunTarget = sunMap(sunShadowSize);
   const SUN_FAR = 120, half = sunShadowSpan / 2;
@@ -728,11 +731,12 @@ export function createStage({
     //   sway: whether a swaying sprite's caster leans with it, so that its shadow moves in the wind (true);
     //   sunHold: degrees the sun may move before its shadows follow (0, every frame); while it is held, what stands still
     //     is drawn into the sun's map only when it changes (into a second map, of what is read and a margin), and what
-    //     moves over it each frame.
+    //     moves over it each frame;
+    //   sunBits: the depth kept in the sun's maps, 24 or 16 bits (24).
     // And stage.sunShadows: false leaves the sun's map clear (no shadows by it, as for moonlight on a slow machine).
-    setTier({ sunSize = sunShadowSize, cubeSize = pointShadowSize, taps = uniforms.uTaps.value, cubesPerFrame = tier.cubesPerFrame, shadowLamps = tier.shadowLamps, sway = tier.sway, sunHold = tier.sunHold } = {}) {
-      if (sunSize !== sunShadowSize) {
-        sunShadowSize = sunSize; const old = sunTarget; sunTarget = sunMap(sunSize); uniforms.uSunShadow.value = sunTarget.depthTexture;
+    setTier({ sunSize = sunShadowSize, cubeSize = pointShadowSize, taps = uniforms.uTaps.value, cubesPerFrame = tier.cubesPerFrame, shadowLamps = tier.shadowLamps, sway = tier.sway, sunHold = tier.sunHold, sunBits: bits = sunBits } = {}) {
+      if (sunSize !== sunShadowSize || (bits === 16 ? 16 : 24) !== sunBits) {
+        sunShadowSize = sunSize; sunBits = bits === 16 ? 16 : 24; const old = sunTarget; sunTarget = sunMap(sunSize); uniforms.uSunShadow.value = sunTarget.depthTexture;
         old.depthTexture.dispose(); old.dispose(); sunClear = false; sunSig.was.n = -1;
         for (const L of held.slots) { if (L.target) { L.target.depthTexture.dispose(); L.target.dispose(); L.target = null; } L.size = 0; L.done = false; } held.front = held.back = null;
       }

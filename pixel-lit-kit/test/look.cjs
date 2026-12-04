@@ -12,8 +12,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // 1. where it starts
   check('a desktop starts on Full', createLook().state.rung === 0);
   check('a phone starts on Steady (30 fps, the same picture)', createLook({ coarse: true }).state.rung === 1);
-  check('a small phone starts on Steady too, with nothing in the picture changed', createLook({ coarse: true, memory: 2 }).state.rung === 1 && createLook({ coarse: true, cores: 4 }).state.rung === 1 && JSON.stringify(Object.entries(knobsOf(1)).filter(([k]) => /^(sun|cube|taps|moon|caster|grass|zoom|people)/.test(k))) === JSON.stringify(Object.entries(knobsOf(0)).filter(([k]) => /^(sun|cube|taps|moon|caster|grass|zoom|people)/.test(k))));
-  check('rung 0 asks for exactly build 19', JSON.stringify(knobsOf(0)) === JSON.stringify({ rung: 0, cap: 0, panelEvery: 0, bakes: 2, bakeShare: Infinity, sunSize: 2048, cubeSize: 256, taps: 8, cubesPerFrame: 6, shadowLamps: 6, moonShadows: true, casterSway: true, sunHold: 0, people: 0, grassRows: 6, grassCols: 2, zoomUp: 0 }));
+  check('a small phone starts on Steady too, with nothing in the picture changed', createLook({ coarse: true, memory: 2 }).state.rung === 1 && createLook({ coarse: true, cores: 4 }).state.rung === 1 && JSON.stringify(Object.entries(knobsOf(1)).filter(([k]) => /^(sun|cube|taps|moon|caster|grass|zoom|people|acts|lean|trim)/.test(k))) === JSON.stringify(Object.entries(knobsOf(0)).filter(([k]) => /^(sun|cube|taps|moon|caster|grass|zoom|people|acts|lean|trim)/.test(k))));
+  check('rung 0 asks for exactly build 19', JSON.stringify(knobsOf(0)) === JSON.stringify({ rung: 0, cap: 0, panelEvery: 0, bakes: 2, bakeShare: Infinity, sunSize: 2048, cubeSize: 256, taps: 8, cubesPerFrame: 6, shadowLamps: 6, moonShadows: true, casterSway: true, sunBits: 24, sunHold: 0, people: 0, acts: 0, lean: false, trim: false, grassRows: 6, grassCols: 2, zoomUp: 0 }));
   check('seven rungs, each a name and what it does', RUNGS.length === 7 && TOP === 6 && RUNGS.every((r) => r.name && r.what && r.helps));
 
   // 2. down: slow frames, held back by the page's own work (cpu): two steps at once when far too slow
@@ -60,30 +60,52 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     t = feed(look, t, 300, 33.4, 20);
     check('frames on time: it stays', look.state.rung === 1);
   }
-  // 6. up: ten seconds with time to spare climbs a step; a phone never above Steady
+  // 6. up: ten seconds with time to spare climbs a step (five, with time to spare four times over); a phone never above Steady
   {
     const look = createLook(); let t = 0;
     look.set(2, t); look.set('auto', t);
-    t = feed(look, t, 9 * 30, 33.4, 5);                                         // 9 s: not yet
+    t = feed(look, t, 9 * 30, 33.4, 15);                                        // 9 s: not yet
     check('not up before ten seconds', look.state.rung === 2);
-    t = feed(look, t, 3 * 30, 33.4, 5);
+    t = feed(look, t, 3 * 30, 33.4, 15);
     check('ten easy seconds: one step up', look.state.rung === 1, `rung ${look.state.rung}`);
+    const roomy = createLook(); let v = 0;
+    roomy.set(4, v); roomy.set('auto', v);
+    v = feed(roomy, v, 4 * 30, 33.4, 5);
+    check('time to spare four times over: not up before five seconds', roomy.state.rung === 4, `rung ${roomy.state.rung}`);
+    v = feed(roomy, v, 2 * 30, 33.4, 5);
+    check('time to spare four times over: up after five seconds', roomy.state.rung < 4, `rung ${roomy.state.rung}`);
     const phone = createLook({ coarse: true, memory: 2 }); let u = 0;
     u = feed(phone, u, 60 * 30, 33.4, 5);
     check('a phone climbs to Steady and no further', phone.state.rung === 1, `rung ${phone.state.rung}`);
   }
-  // 7. a failed climb: back down, and a longer wait before the next try
+  // 7. a failed climb: back down, and a longer wait before the next try; a climb that holds brings the wait back down;
+  // and once the machine is quicker than when the climb failed (whatever slowed it has stopped), the wait is forgotten
   {
     const look = createLook(); let t = 0;
     look.set(3, t); look.set('auto', t);
-    t = feed(look, t, 12 * 30, 33.4, 5);                                        // up to 2
+    t = feed(look, t, 12 * 30, 33.4, 15);                                       // up to 2
     const up = look.state.rung;
     t = feed(look, t, 40, 70, 30);                                              // could not hold it: down again within 6 s
     const down = look.state.rung;
-    t = feed(look, t, 15 * 30, 33.4, 5);                                        // 15 s easy: the wait is now 20 s, so no climb yet
+    t = feed(look, t, 15 * 30, 33.4, 15);                                       // 15 s easy: the wait is now 20 s, so no climb yet
     const held = look.state.rung;
-    t = feed(look, t, 10 * 30, 33.4, 5);                                        // 25 s: climbs
+    t = feed(look, t, 10 * 30, 33.4, 15);                                       // 25 s: climbs
     check('a failed climb goes back down and waits twice as long', up === 2 && down >= 3 && held === down && look.state.rung < down, `up ${up} down ${down} held ${held} then ${look.state.rung}`);
+    // (the climb after the failed one waited 20 s; once it has held, the next waits ten again)
+    const ups = []; let clock = t; look.on('change', (st) => { if (st.why === 'time to spare') ups.push(clock); });
+    for (let i = 0; i < 30 * 30 && ups.length < 2; i++) { clock += 33.4; look.frame(15, 33.4, false, clock); }
+    check('a climb that holds halves the wait again', ups.length === 2 && ups[1] - ups[0] < 12000, `next climb after ${ups.length === 2 ? Math.round(ups[1] - ups[0]) : '-'} ms`);
+    const freed = createLook(); let u = 0;
+    freed.set(5, u); freed.set('auto', u);
+    u = feed(freed, u, 12 * 30, 33.4, 15);                                      // up to 4 ...
+    u = feed(freed, u, 40, 70, 30);                                             // ... and back down: the wait is 20 s
+    const low = freed.state.rung; u = feed(freed, u, 7 * 30, 33.4, 6);          // then the page's work falls from 15 to 6 ms a frame
+    check('a machine freed of what slowed it climbs within seconds, whatever the wait had grown to', low >= 5 && freed.state.rung === low - 1, `low ${low} then ${freed.state.rung}`);
+    const same = createLook(); let w = 0;
+    same.set(5, w); same.set('auto', w);
+    w = feed(same, w, 12 * 30, 33.4, 15); w = feed(same, w, 40, 70, 30);
+    const low2 = same.state.rung; w = feed(same, w, 15 * 30, 33.4, 15);
+    check('but one as slow as when the climb failed waits it out', same.state.rung === low2, `low ${low2} then ${same.state.rung}`);
   }
   // 8. remembered, and the address overrides
   {

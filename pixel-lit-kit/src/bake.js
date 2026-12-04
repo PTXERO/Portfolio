@@ -75,6 +75,8 @@ function scratchFor(renderer, width, height) {
   }
   return s;
 }
+// Let the scratch go (a lighter picture step does whenever nothing is left to draw): the next sheet makes it again.
+export function freeScratch(renderer) { const s = scratches.get(renderer); if (s && s.target) { s.target.dispose(); s.target = null; s.material.uniforms.uA.value = s.material.uniforms.uB.value = null; return true; } return false; }
 
 // The baking materials. Every mesh is drawn with one of these, chosen by its colour, its kind and whether its geometry
 // is painted vertex by vertex. They are kept from one bake to the next and never thrown away (unless very many colours
@@ -158,6 +160,9 @@ export function bakeLater(stage, object, {
   const target = new THREE.WebGLRenderTarget(width, height, {
     count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false,
   });
+  // (A page short of graphics memory (stage.lean) keeps the flat colour in five bits a channel: the colours a model is
+  // painted in are flat, so each comes out at most a shade off; the normals and depth keep all eight.)
+  if (stage.lean) target.textures[0].type = THREE.UnsignedShort5551Type;
   const camera = new THREE.OrthographicCamera(-span / 2, span / 2, span * (1 - anchor), -span * anchor, 0.1, dist * 2);
   camera.quaternion.copy(stage.camera.quaternion);
   camera.layers.enable(2);                                       // what is for the eye only

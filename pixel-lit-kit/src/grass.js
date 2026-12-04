@@ -26,7 +26,7 @@ void main(){
   // The grass is not geometry. Each screen pixel asks: is there a blade,
   // rooted at or below me, tall enough and leaning the right way to cover me?
   vec2 cell=floor(vec2(dot(vWorld,uRight),dot(vWorld,uUp))/uTexel);
-  vec4 blade=vec4(-1.0);vec2 root=vec2(0.0);float rows=0.0,row=0.0,lean=0.0,gust=0.0;bool flower=false;
+  vec4 blade=vec4(-1.0);vec2 root=vec2(0.0);float rows=0.0,row=0.0,lean=0.0,gust=0.0;bool flower=false,stunt=uMaxH<MAXH||uCols<2;
   // Roots lower on screen are nearer the lens: test those first.
   for(int k=MAXH;k>=0&&blade.x<0.0;k--){
     if(k>uMaxH)continue;
@@ -39,12 +39,15 @@ void main(){
       if(h.x>=.921||float(k)>=3.0+floor(h.y*float(uMaxH-2)*1.001+.5))continue;
       vec2 g=groundOf(vec2(c));vec4 m=maskAt(g);
       if(h.x>=m.r*.92)continue;
-      float tall=2.0+floor(h.y*float(uMaxH-2)*(.35+.65*m.r)+.5);
+      // (At full height the arithmetic is build 19's to the last bit: a division by the constant MAXH does not round as
+      // one by a uniform does, so the shorter grass has lines of its own.)
+      float tall=stunt?2.0+floor(h.y*float(uMaxH-2)*(.35+.65*m.r)+.5):2.0+floor(h.y*float(MAXH-2)*(.35+.65*m.r)+.5);
       bool bloom=h.w>1.0-.16*m.g;
       if(bloom)tall+=1.0;
       float height=max(1.0,floor(tall*(1.0-.75*pressAt(g))+.5));
       if(float(k)>=height)continue;
-      float gu=kitGust(g),bend=clamp(uWind*uSide*gu*(1.0+1.4*h.z)*tall/float(uMaxH),-float(uCols),float(uCols));
+      float gu=kitGust(g),bend=clamp(uWind*uSide*gu*(1.0+1.4*h.z)*tall/float(MAXH),-2.0,2.0);
+      if(stunt)bend=clamp(uWind*uSide*gu*(1.0+1.4*h.z)*tall/float(uMaxH),-float(uCols),float(uCols));
       float t=float(k)/max(1.0,height-1.0);
       if(floor(bend*t*t+.5)!=float(du))continue;
       blade=h;root=g;rows=height;row=float(k);lean=bend;gust=gu;flower=bloom;break;

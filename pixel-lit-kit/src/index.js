@@ -1,5 +1,5 @@
 export { createStage } from './stage.js?b=19';
-export { bakeSprite, bakeLater, KIND, seenOnly, castOnly } from './bake.js?b=19';
+export { bakeSprite, bakeLater, freeScratch, KIND, seenOnly, castOnly } from './bake.js?b=19';
 export { createSprite } from './sprite.js?b=19';
 export { createDayCycle } from './sky.js?b=19';
 export { createGround, paintMask } from './grass.js?b=19';

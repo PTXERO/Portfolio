@@ -77,7 +77,7 @@ float kitSunVis(vec3 p,vec3 n,vec2 rnd){
   if(count<.5)return 1.0;
   float gap=(s.z-sum/count)*uSunDepth,radius=clamp(gap*uSunSoft,.015,.4)/uSunSpan,vis=0.0;
   for(int i=0;i<8;i++){if(i>=uTaps)break;vis+=step(s.z-bias,textureLod(uSunShadow,s.xy+rot*KIT_DISK[i]*radius,0.0).r);}
-  return vis/float(uTaps);
+  return uTaps==8?vis/8.0:vis/float(uTaps);              // (all eight: build 19 to the last bit)
 }
 float kitCube(int i,vec3 d){${cubeChain}return 1.0;}
 // How much of point light i reaches p. The lamp is a small glowing ball, not
@@ -98,7 +98,7 @@ float kitPointVis(int i,vec3 p,vec3 n,vec2 rnd){
   blk/=hits;
   float spread=clamp(uPointSoft*(ref-blk)/max(blk,.02),.012,len*.6),vis=0.0;
   for(int k=0;k<8;k++){if(k>=uTaps)break;vec2 o=rot*KIT_DISK[k]*spread;vis+=step(ref,kitCube(i,d+a*o.x+b*o.y));}
-  return vis/float(uTaps);
+  return uTaps==8?vis/8.0:vis/float(uTaps);              // (all eight: build 19 to the last bit)
 }
 // albedo and result are linear. metal: 0 or 1. sunVis from kitSunVis.
 // A shadow here is never painted on: it is simply a light that did not arrive,
