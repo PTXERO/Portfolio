@@ -1,0 +1,102 @@
+// The Saga's picture governor (demo/saga/page/look.js), in node: synthetic frame times drive it down and up its steps.
+// Run: node test/look.cjs
+const path = require('path');
+let failed = 0;
+const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); if (!ok) failed++; };
+
+(async () => {
+  const { createLook, knobsOf, RUNGS, TOP } = await import(path.resolve(__dirname, '../demo/saga/page/look.js'));
+  // feed n frames, `every` ms apart, each with `work` ms of the page's own work; returns the clock after
+  const feed = (look, t, n, every, work, noisy = false) => { for (let i = 0; i < n; i++) { t += every; look.frame(work, every, noisy, t); } return t; };
+
+  // 1. where it starts
+  check('a desktop starts on Full', createLook().state.rung === 0);
+  check('a phone starts on Steady (30 fps, the same picture)', createLook({ coarse: true }).state.rung === 1);
+  check('a small phone starts on Light shadows', createLook({ coarse: true, memory: 2 }).state.rung === 2 && createLook({ coarse: true, cores: 4 }).state.rung === 2);
+  check('rung 0 asks for exactly build 19', JSON.stringify(knobsOf(0)) === JSON.stringify({ rung: 0, cap: 0, panelEvery: 0, bakes: 2, bakeShare: Infinity, sunSize: 2048, cubeSize: 256, taps: 8, cubesPerFrame: 6, shadowLamps: 6, moonShadows: true, casterSway: true, people: 0, grassRows: 6, grassCols: 2, zoomUp: 0 }));
+  check('seven rungs, each a name and what it does', RUNGS.length === 7 && TOP === 6 && RUNGS.every((r) => r.name && r.what && r.helps));
+
+  // 2. down: slow frames, held back by the page's own work (cpu): two steps at once when far too slow
+  {
+    const look = createLook(); let t = 0;
+    t = feed(look, t, 11, 60, 50);
+    check('no step before a dozen frames', look.state.rung === 0);
+    t = feed(look, t, 1, 60, 50);
+    check('far too slow: two steps down at once', look.state.rung === 2, `rung ${look.state.rung}, bound ${look.state.bound}`);
+    // now judged against 30 fps (rung 2 caps there): still too slow, and cpu-bound, so Short grass is passed over
+    t = feed(look, t, 40, 50, 45);
+    check('a step that cannot help (grass, for the cpu) is passed over', look.state.rung === 4, `rung ${look.state.rung}`);
+  }
+  // 3. gpu-bound: the frames wait on the graphics card, not the page
+  {
+    const look = createLook({ coarse: true, memory: 2 }); let t = 0;           // starts on 2
+    t = feed(look, t, 14, 48, 12);
+    check('gpu-bound: Short grass is the next step', look.state.rung === 3 && look.state.bound === 'gpu', `rung ${look.state.rung}, bound ${look.state.bound}`);
+  }
+  // 4. noisy frames and the quiet after a change do not count
+  {
+    const look = createLook(); let t = 0;
+    t = feed(look, t, 30, 200, 190, true);
+    check('noisy frames (bakes, skips) are left out', look.state.rung === 0);
+    t = feed(look, t, 12, 60, 50);                                              // steps to 2
+    const at = look.state.rung; t = feed(look, t, 8, 100, 95);                  // within a second of the change: 800 ms
+    check('the second after a change is not judged', look.state.rung === at, `rung ${look.state.rung}`);
+  }
+  // 5. steady: frames on time change nothing
+  {
+    const look = createLook({ coarse: true }); let t = 0;                       // Steady, 30 fps
+    t = feed(look, t, 300, 33.4, 20);
+    check('frames on time: it stays', look.state.rung === 1);
+  }
+  // 6. up: ten seconds with time to spare climbs a step; a phone never above Steady
+  {
+    const look = createLook(); let t = 0;
+    look.set(2, t); look.set('auto', t);
+    t = feed(look, t, 9 * 30, 33.4, 5);                                         // 9 s: not yet
+    check('not up before ten seconds', look.state.rung === 2);
+    t = feed(look, t, 3 * 30, 33.4, 5);
+    check('ten easy seconds: one step up', look.state.rung === 1, `rung ${look.state.rung}`);
+    const phone = createLook({ coarse: true, memory: 2 }); let u = 0;
+    u = feed(phone, u, 60 * 30, 33.4, 5);
+    check('a phone climbs to Steady and no further', phone.state.rung === 1, `rung ${phone.state.rung}`);
+  }
+  // 7. a failed climb: back down, and a longer wait before the next try
+  {
+    const look = createLook(); let t = 0;
+    look.set(3, t); look.set('auto', t);
+    t = feed(look, t, 12 * 30, 33.4, 5);                                        // up to 2
+    const up = look.state.rung;
+    t = feed(look, t, 40, 70, 30);                                              // could not hold it: down again within 6 s
+    const down = look.state.rung;
+    t = feed(look, t, 15 * 30, 33.4, 5);                                        // 15 s easy: the wait is now 20 s, so no climb yet
+    const held = look.state.rung;
+    t = feed(look, t, 10 * 30, 33.4, 5);                                        // 25 s: climbs
+    check('a failed climb goes back down and waits twice as long', up === 2 && down >= 3 && held === down && look.state.rung < down, `up ${up} down ${down} held ${held} then ${look.state.rung}`);
+  }
+  // 8. remembered, and the address overrides
+  {
+    let kept = null; const look = createLook({ save: (o) => { kept = o; }, build: 19 }); let t = 0;
+    t = feed(look, t, 12, 60, 50);
+    check('the step is remembered', kept && kept.auto === true && kept.rung === look.state.rung && kept.b === 19, JSON.stringify(kept));
+    const again = createLook({ stored: kept });
+    check('and is where it starts next time', again.state.rung === kept.rung && again.state.auto);
+    let saved = 0; const pin = createLook({ stored: kept, ask: '0', save: () => saved++ }); feed(pin, 0, 40, 200, 150);
+    check('?look=0 pins Full, judges nothing and remembers nothing', pin.state.rung === 0 && !pin.state.auto && saved === 0);
+    const asked = createLook({ stored: { auto: false, rung: 5 }, ask: 'auto' });
+    check('?look=auto lets it choose, from where it was', asked.state.auto && asked.state.rung === 5);
+    check('?look=debug is auto with a readout', createLook({ ask: 'debug' }).state.debug === true);
+  }
+  // 9. the watcher's own choice holds until Auto
+  {
+    let kept = null; const look = createLook({ save: (o) => { kept = o; } }); let t = 0, changes = 0; look.on('change', () => changes++);
+    look.set(4, t); t = feed(look, t, 60, 200, 190);
+    check('a chosen step holds whatever the frames', look.state.rung === 4 && !look.state.auto && kept.auto === false && kept.rung === 4);
+    look.set('auto', t); t = feed(look, t, 40, 200, 190);
+    check('Auto takes over again', look.state.auto && look.state.rung === 6 && changes >= 2, `rung ${look.state.rung}`);
+    look.freeze(true); look.set(0, t); look.set('auto', t); t = feed(look, t, 40, 200, 190);
+    check('frozen (a skip, frames by hand): nothing is judged', look.state.rung === 0);
+    check('the first lightening is told once', look.tell() === true && look.tell() === false && kept.told === true);
+  }
+  console.log(failed ? `${failed} failed` : 'all passed');
+  process.exit(failed ? 1 : 0);
+})();
