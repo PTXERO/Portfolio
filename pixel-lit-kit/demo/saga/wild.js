@@ -114,13 +114,25 @@ export function installWild(C) {
     // grass, ten times a day as bare earth, and one left alone is half gone in eight summer days. What is laid with
     // stone stays. What people can feel underfoot, and so choose to walk on, is the day's reading of it.
     const tau = growing ? (moist === 1 ? 12 : 18) : W.base > 0 && cal.day % 5 === 0 ? 12 : 0;
-    if (tau) { const M = TRAIL * N, t = L.trail, pv = L.paved; for (let j = 0; j < M * M; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(((((j / M) | 0) / TRAIL) | 0) * N + (((j % M) / TRAIL) | 0)); } } }
     // (The ways people know are thought out again whenever the day's reading has changed anywhere at all. What a way
     // costs is worked out from the reading and kept outside the world (tiles: costs), so it must never lag behind it:
     // a world saved and loaded, or forked, works it out afresh from today's reading, and the one that ran on has to
     // be choosing by the same: it prices again the tiles whose reading changed.)
-    const changed = [];
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, was = L.wear[i], now = trodden(L, N, i); L.wear[i] = now; if (was !== now) changed.push(i); if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
+    // (One pass, tile by tile: a tile's sixteen footprint cells grow back, four at a time, and the tile is read again
+    // only if any of them is worn or it read as worn yesterday: ground nobody walks reads nought and is skipped.)
+    const M = TRAIL * N, t = L.trail, pv = L.paved, t4 = TRAIL === 4 && (t.byteOffset & 3) === 0 ? new Uint32Array(t.buffer, t.byteOffset, t.length >> 2) : null, changed = [];
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const i = z * N + x; let worn = false;
+      for (let q = 0; q < TRAIL; q++) {
+        const j0 = (z * TRAIL + q) * M + x * TRAIL;
+        if (t4) { if (!t4[j0 >> 2]) continue; } else { let a = 0; for (let k = 0; k < TRAIL; k++) a |= t[j0 + k]; if (!a) continue; }
+        worn = true; if (!tau) continue;
+        for (let j = j0; j < j0 + TRAIL; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(i); } }
+      }
+      const was = L.wear[i];
+      if (worn || was) { const now = trodden(L, N, i); if (was !== now) { L.wear[i] = now; changed.push(i); } }
+      if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } }
+    }
     if (changed.length) T.flush(changed);
     // Deer drift in from beyond the hills while the woods have room for them: the valley is a small part of their range.
     if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 14) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
