@@ -576,7 +576,7 @@ export function installTown(C) {
     if (cal.doy === 0 && cal.year > 1) { const lost = S.events.filter((e) => e.type === 'death' && e.v === v.id && S.t - e.t < 100 * DAY && (e.text.includes('hunger') || e.text.includes('cold'))); if (lost.length >= 2) { v.hungerYears = (v.hungerYears || 0) + 1; emit('winter', `${v.name} came through the hungry winter ${lost.length} fewer.`, { v: v.id, because: [lost[0].id, S.winterEv], w: 4, tale: { kind: 'winter', tone: 'sorrow', name: '', n: lost.length, x: v.name } }); } }
   }
   C.townDaily = townDaily;
-  function guests(u, host) { for (const p of C.adults(u).filter((q) => !q.spouse && q.age < 40).slice(0, 3)) plan(p, 'trade', [['go', ...C.seat(p, host, 3)], ['do', 7200, 'dance'], ['fx', 'visit'], ['do', 1800, 'cheer'], ['fx', 'visit'], ['go', u.sx, u.sz]], `Walking to ${host.name} for the festival.`); }
+  function guests(u, host) { for (const p of C.adults(u).filter((q) => !q.spouse && q.age < 40).slice(0, 3)) plan(p, 'trade', [['go', ...C.seat(p, host, 3)], ['fx', 'company', 'guest', host.id], ['do', 7200, 'dance'], ['fx', 'visit'], ['do', 1800, 'cheer'], ['fx', 'visit'], ['go', u.sx, u.sz]], `Walking to ${host.name} for the festival.`); }
   function thefts(v, days) {
     if (days > 6 || foodOf(v) < 5) return;
     const t = best(C.adults(v).filter((p) => p.g.honest < 0.36 && p.need.food < 0.5 && !(C.believes(v, 'sky-thieves') && p.g.nerve < 0.6)), (p) => -p.g.honest); if (!t || !chance(S, 0.08)) return;

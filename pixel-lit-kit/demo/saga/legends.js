@@ -315,7 +315,7 @@ export function installLegends(C) {
     else if (elder && !o.own && bent(elder) > mine + 0.12 && h01(elder.id, day, 7919) > 0.45) s *= 0.5;      // someone who tells it better looks about to: it is left to them
     add(s, `tell ${title(o.tale)}`, () => {
       const dur = Math.round(between(S, 240, 420) + 70 * F(o.tale, p.lore[o.tale.id][0]).m.length + (feast ? 120 : 0));
-      C.plan(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['fx', 'telling', o.tale.id, dur, o.why], ['do', dur, 'tell'], ['fx', 'told', o.tale.id]], `Going to tell ${title(o.tale)} by the fire: ${o.why}.`);
+      C.plan(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['fx', 'telling', o.tale.id, dur, o.why], ['do', dur, 'tell'], ['fx', 'told', o.tale.id]], `Going to tell ${title(o.tale)} ${v.fuel > 0 ? 'by the fire' : 'at the hearth'}: ${o.why}.`);
       if (asked && p.task && p.task.k === 'tell' && !p.failed) for (const q of asked) C.note(q, `Asked ${p.name} for a tale.`);
     }, o.why);
   };
@@ -399,7 +399,7 @@ export function installLegends(C) {
     let n = 0; for (const q of folk) if (attend(q, p, v, tale, dur)) n++;
     if (v.telling.out.length >= folk.length) { v.telling.until = S.t; p.say = ''; C.note(p, `I began ${name}, but nobody had an ear for it tonight. It will keep.`); S.loreRev++; return false; }
     // children at play within call come running to hear it
-    for (const q of C.around(p, 15, (x) => x.village === v.id && x.age >= 4 && x.age < ADULT && !x.asleep && !x.io && x.task && x.task.k === 'play' && !folk.includes(x))) { C.plan(q, 'listen', [['go', ...C.seat(q, v, 2.3 + (q.id % 3) * 0.5), 'run'], ['face', p.x, p.z], ['do', dur, 'sit']], `${p.name} is telling a tale! Running to hear it.`); n++; }
+    for (const q of C.around(p, 15, (x) => x.village === v.id && x.age >= 4 && x.age < ADULT && !x.asleep && !x.io && x.task && x.task.k === 'play' && !folk.includes(x))) { C.plan(q, 'listen', [['go', ...C.seat(q, v, 2.3 + (q.id % 3) * 0.5), 'run'], ['face', p.x, p.z], ['fx', 'company', 'tale', p.id], ['do', dur, 'sit']], `${p.name} is telling a tale! Running to hear it.`); n++; }
     C.note(p, n ? `Telling ${name} to ${num(n)} at the fire.` : `Telling ${name} at the fire.`);       // (to those who settled to listen, once they had)
     S.loreRev++;
   };
@@ -435,7 +435,8 @@ export function installLegends(C) {
     const hero = tale.truth.hero ? C.living(tale.truth.hero) : null, slight = ver && tale.vers[ver].why === 'grudge';
     if (hero && hero !== p) { hero.renown += 0.2; if (slight && ears.includes(hero)) { C.think(hero, 'slighted', -0.08, 2 * DAY); C.like(hero, p, -0.15); C.note(hero, `${p.name} made little of me in front of everyone.`); } else if (hero.village === v.id) C.think(hero, 'honoured', 0.1, 60); }
     L[1] = S.t; L[5]++; p.fill = [fill(p) + 1, S.t]; p.skill.lore = Math.min(10, p.skill.lore + 0.05); p.work.lore = (p.work.lore || 0) + 0.75; p.need.social = clamp(p.need.social + 0.3); p.need.joy = clamp(p.need.joy + 0.1);
-    p.say = `Told ${name} by the fire.`; C.note(p, `Told ${name}. ${ears.length === 1 ? 'One was' : `${cap(num(ears.length))} were`} listening.`);
+    p.say = `Told ${name} ${v.fuel > 0 ? 'by the fire' : 'at the hearth'}.`; C.note(p, `Told ${name}. ${ears.length === 1 ? 'One was' : `${cap(num(ears.length))} were`} listening.`);
+    for (const q of S.people) if (!q.gone && q.task && q.task.k === 'listen' && q.say && q.say.includes(p.name) && q.say.includes(name)) q.say = `Heard ${p.name} tell ${name}.`;      // (the tale is over: those still sitting heard it)
     tale.told[v.id] = (tale.told[v.id] || 0) + 1; tale.at[v.id] = S.t;
     v.lastTold = { by: p.id, tale: id, ver, t: S.t, n: ears.length, why: tg.why, note: tg.note, how: tg.how, obj: obj ? obj.id : 0 };
     if (fresh && (tale.far || tale.v !== v.id)) emit('tale', `${p.name} told ${name} by the fire in ${v.name}. Nobody there had heard it before.`, { who: [p.id], v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } });

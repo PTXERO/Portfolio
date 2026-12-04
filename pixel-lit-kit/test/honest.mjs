@@ -85,7 +85,7 @@ rule('going-at', { kind: 'say', sev: 'stale', tpl: '... Going to / Walking (down
 // tales and lessons (fixes 9, 10)
 rule('listen-teller', { kind: 'say', sev: 'false', tpl: 'Listening to {P} tell {T}. / {P} is telling {T}. ...', claim: '{P} is telling that tale right now, within 9 m once I sit' });
 rule('listen-after-tale', { kind: 'say', sev: 'stale', tpl: 'Listening to {P} tell {T}.', claim: 'the tale has not ended (listeners sit on 20-44 s after it)' });
-rule('listen-teacher', { kind: 'say', sev: 'false', tpl: '{P} is teaching by the fire. Going to listen.', claim: '{P} is teaching right now, within 12 m once I sit' });
+rule('listen-teacher', { kind: 'say', sev: 'false', tpl: '{P} is teaching by the fire (at the hearth). Going to listen. / Listening to {P} teach.', claim: '{P} is teaching right now, within 12 m once I sit' });
 rule('tale-quote', { kind: 'say', sev: 'false', tpl: '“<the tale>”', claim: 'I am telling it right now' });
 rule('talk-say', { kind: 'say', sev: 'stale', tpl: 'A good talk with {P}. / Words with {P}.', claim: '{P} is still within 6 m' });
 // what the store holds (fixes 7, 8)
@@ -368,8 +368,8 @@ function runWorld(seed, days, hooks = true, warm = 0) {
   // name somebody who is elsewhere by their nature are let through, and a quoted tale is not a claim about now.
   // (and the past tense the honest-lines fixes bring: "Had a good talk with Q.", "Heard X tell T.", "Nena was not at home.",
   // a sighting of the store passed on in talk: "Asa said there was food in the store", "the jar was low when Asa looked")
-  const REMOTE = /grave|when \S+ looked\b| said (?:the|there) |^Remembering |is dead|to be wed|with child|says this is the place|^Walking to |^Leaving |has begun a tale|^Taking this straight to|^Told |^Sent |^Celebrating the wedding of |^Had (?:a good talk|words) with |^Heard |was not at home|was asleep\.|^Could not find |'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/;
-  const COVERED = /^(Nothing pressing\. Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching by the fire)|(by the fire|at the fire|at the hearth) with /;
+  const REMOTE = /grave|when \S+ looked\b| said (?:the|there) |^Remembering |is dead|to be wed|with child|says this is the place|^Walking to |^Leaving |has begun a tale|^Taking this straight to|^Told |^Sent |^Celebrating the wedding of |^Had (?:a good talk|words) with |^Heard |was not at home| had to go\.|was asleep\.|^Could not find |'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/;
+  const COVERED = /^(Nothing pressing\. Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with /;
   const ASKED = /^(\S+) asked me to (?:play|join)\b|^Asked (.+?) to play\./;           // a past ask: checked once, when written
   const nameRe = new Map(), reName = (n) => nameRe.get(n) || nameRe.set(n, new RegExp(`(^|[^A-Za-z])${n}(?!'s)([^A-Za-z]|$)`)).get(n);
   function farNamed(p, text, reach = 10) {
@@ -388,7 +388,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     { id: 'play-partner', re: RE_PLAY, f: chkPlay }, { id: 'play-partner', re: RE_PLAYBY, f: chkPlay }, { id: 'play-mutual', re: RE_PLAY, f: chkMutual },
     { id: 'with-the-others', re: /with the others/i, f: chkOthers },
     { id: 'fire-names', re: RE_FIRENAMES, f: chkFireNames },
-    { id: 'by-the-fire', re: /^(?!Told |Taught ).*by the fire/i, f: chkByFire },
+    { id: 'by-the-fire', re: /^(?!Told |Taught |“).*by the fire/i, f: chkByFire },      // (a quoted tale is not a claim about now: tale-quote has it)
     { id: 'cold-line', re: /^Cold to the bone\./, f: chkCold }, { id: 'cold-fire-out', re: /^Cold, and the fire is out\./, f: chkColdOut },
     { id: 'sitting-with-others', re: /^Nothing pressing\. Sitting by the fire with the others\./, f: chkSitting },
     { id: 'calling-on-empty', re: /^Nothing pressing\. Calling on (\S+)\.$/, f: (p, m) => { const q = named(m[1], p); if (!q || phase(p) !== 'do') return null; return q.in || dist(p, q) < 6 ? null : ['not-there', brief(q, p)]; } },
@@ -396,7 +396,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     { id: 'going-at', re: RE_GOING, f: chkGoing },
     { id: 'listen-teller', re: RE_LISTEN, f: (p, m) => { const r = tellerOf(p, m[1] || m[2] || m[3]); return r && r[0] !== 'just-ended' ? r : null; } },
     { id: 'listen-after-tale', re: RE_LISTEN, f: (p, m) => { const r = tellerOf(p, m[1] || m[2] || m[3]); return r && r[0] === 'just-ended' ? r : null; } },
-    { id: 'listen-teacher', re: /^(\S+) is teaching by the fire\. Going to listen\.$/, f: chkTeach },
+    { id: 'listen-teacher', re: /^(?:(\S+) is teaching (?:by the fire|at the hearth)\. Going to listen|Listening to (\S+) teach)\.$/, f: (p, m) => chkTeach(p, [m[0], m[1] || m[2]]) },
     { id: 'tale-quote', re: /^“/, f: chkQuote }, { id: 'talk-say', re: /^(A good talk with|Words with) (\S+)\.$/, f: chkTalkSay },
     { id: 'wedding-dead', re: /^Celebrating the wedding of /, f: (p, m, text) => { const g = vil(p)?.gather; if (!g || g.kind !== 'wedding' || g.say !== text) return null; const gone = [g.a, g.b].filter((id) => !S.people.some((q) => q.id === id && !q.gone)); return gone.length ? ['partner-dead', `${gone.map((id) => C.anyone(id)?.name ?? '#' + id).join(' and ')} ${gone.length > 1 ? 'are' : 'is'} dead`] : null; } },
     { id: 'body-store', re: /^Carrying this back to the store\.$/, f: (p) => (p.carry && p.carry[0] === 'body' ? ['body-to-the-store', `${p.name} is carrying the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} to the store`] : null) },
@@ -498,7 +498,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     'get warm by the fire': ['warm'], 'get warm indoors': ['warm'], 'light the fire': ['stoke'], play: ['play'], 'sit with the others': ['social'], 'take it easy': ['idle'],
     'visit the grave': ['mourn'], 'put down what I am carrying': ['haul', 'bury'],
     // build 19's free time
-    'sit by the fire a while': ['idle', 'social'], 'sit at my own door': ['idle'], 'lie in the sun on the green': ['idle'], 'look over the crops': ['idle'], 'look in on the sheep': ['idle'],
+    'sit by the fire a while': ['idle', 'social'], 'sit at the hearth a while': ['idle'], 'sit at my own door': ['idle'], 'lie in the sun on the green': ['idle'], 'look over the crops': ['idle'], 'look in on the sheep': ['idle'],
     'walk down to the water': ['idle'], 'see what is in the store': ['idle'], 'pass the time at the well': ['idle'], 'walk out to the edge of the wood': ['idle'],
     // a plan set going by someone or something else (the honest-lines plan, fix 4: SETBY), and the row when nothing could be done
     'go and listen': ['listen'], 'run for shelter': ['flee'], 'face the wolf': ['fight'], 'go and see what fell': ['star'], 'go visiting': ['trade'], 'go and settle': ['found', 'settle'],
@@ -595,7 +595,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       // talking to someone who is not talking back
       if (p.act === 'talk' && !p.leg && !p.asleep) {
         shown('one-sided-talk');
-        const m = text.match(/^(?:A good talk with|Words with|Had a good talk with|Had words with) (\S+)\.$/), q = m && named(m[1], p);
+        const m = text.match(/^(?:A good talk with|Words with|Had a good talk with|Had words with|Talking with) (\S+)\.$/), q = m && named(m[1], p);
         let res = null;
         if (q) { if (dist(p, q) > 3.5) res = ['partner-gone', brief(q, p)]; else if (q.act !== 'talk' && !(q.say || '').includes(p.name)) res = ['partner-silent', brief(q, p)]; }
         else { const near = S.people.filter((x) => x !== p && !x.gone && !x.asleep && !x.in && x.age >= HELPS && dist(p, x) < 4); if (!near.length) res = ['nobody-there', `${p.name} ${p.task ? `(task ${p.task.k})` : ''} talking with nobody within 4 m`]; else if (!near.some((x) => x.act === 'talk')) res = ['nobody-talks-back', `${p.task ? `task ${p.task.k}; ` : ''}near: ${near.map((x) => `${x.name} (${doingOf(x)})`).join(', ')}`]; }
@@ -659,6 +659,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     ok('roof: a lower-case reason fails', (chkRoof(p, 'i am tired of sleeping under canvas', true) || [])[0] === 'lower-case-i');
     ok('going: on-the-way lines are read', ['Thirsty. Going to the well.', 'Nothing pressing. Walking out to the edge of the wood.', 'Wolves! Running for shelter.', 'Going to play.'].every((t) => RE_GOING.test(t)) && !['Playing on my own.', 'Ongoing to the well.', 'Drinking at the well.'].some((t) => RE_GOING.test(t)));
     ok('asks: past asks are read', 'Asa asked me to play.'.match(ASKED)?.[1] === 'Asa' && 'Asked Ivo and Pell to play.'.match(ASKED)?.[2] === 'Ivo and Pell');
+    ok('by-the-fire: a quoted tale is not a claim', !SAY.find((r) => r.id === 'by-the-fire').re.test('“They were wed by the fire of Emberwick.”') && SAY.find((r) => r.id === 'by-the-fire').re.test('Sitting by the fire.'));
     ok('named-near: a quoted tale is not a claim', chkNamed(p, null, `“${far.name} came out of the wild.”`) === null && chkNamed(p, null, `${far.name} is over there.`) !== null);
     { const sv = { t: S.t - 0.2, food: 900, stew: 0, water: 1, wood: 6, grain: 0 }, me = { ...p, seen: sv };
       ok('store: a past claim from my own sighting passes when said, a wrong figure fails', chkStore(me, 'Fell a tree: the woodpile was down to 6 when I looked just now.', true) === null && (chkStore(me, 'Fell a tree: the woodpile was down to 9 when I looked just now.', true) || [])[0] === 'beyond-knowledge' && chkStore(me, 'Fell a tree: the woodpile was down to 9 when I looked just now.') === null);

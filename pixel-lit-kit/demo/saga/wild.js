@@ -349,7 +349,7 @@ export function installWild(C) {
     weatherHourly(); const c = C.sun();
     for (const v of S.villages) {
       if (!v.pop) continue;
-      if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - 1); if (v.fuel <= 0) { C.dirty.add(v.z * N + v.x); C.stirFire(v); } }      // (gone out: "by the fire" is no longer so)
+      if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - 1); if (v.fuel <= 0) { C.dirty.add(v.z * N + v.x); C.fireOut(v); } }      // (gone out: "by the fire" is no longer so, and those warming at it think again)
       if (v.gather && S.t >= v.gather.until) { if (v.gather.kind === 'wedding') C.marry(v); v.gather = null; }
       C.postJobs(v);
     }
