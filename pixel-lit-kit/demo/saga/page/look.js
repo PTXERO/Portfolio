@@ -32,6 +32,7 @@ export function knobsOf(rung) {
     // the shadow maps (stage.setTier): R3's phone tier from rung 2
     sunSize: r >= 2 ? 1024 : 2048, cubeSize: r >= 2 ? 128 : 256, taps: r >= 2 ? 4 : 8,
     cubesPerFrame: r >= 2 ? 2 : 6, shadowLamps: r >= 2 ? 4 : 6, moonShadows: r < 2, casterSway: r < 2,
+    sunHold: r >= 2 ? 0.1 : 0,                         // degrees the sun moves before its shadows follow (a texel or less), so what stands still is drawn once
     people: r >= 2 ? 12 : 0,                           // most people's sheets kept (0 = the page's own number); 12 keeps a lighter step under 95 MB
     grassRows: r >= 3 ? 4 : 6, grassCols: r >= 3 ? 1 : 2,
     zoomUp: r >= 5 ? 2 : r >= 4 ? 1 : 0,               // whole steps added to how far out the view may go
@@ -40,14 +41,17 @@ export function knobsOf(rung) {
 
 const pct = (a, p) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p / 100 * s.length))]; };
 
-// coarse: a touch screen (a phone or tablet); memory, cores: navigator.deviceMemory and hardwareConcurrency, if known;
+// coarse: a touch screen (a phone or tablet); memory, cores: navigator.deviceMemory and hardwareConcurrency, if known
+// (taken, but no longer used: see first);
 // stored: what was remembered last time (see save), or null; ask: the address's ?look= (a number 0-6, 'auto' or
 // 'debug'), or null; save(obj): where to remember the choice (the page puts it in localStorage); build: the page's build.
-export function createLook({ coarse = false, memory = 0, cores = 0, stored = null, ask = null, save = () => {}, build = 0 } = {}) {
+export function createLook({ coarse = false, stored = null, ask = null, save = () => {}, build = 0 } = {}) {
   const listeners = new Set();
   const base = coarse ? 1000 / 30 : 1000 / 60;                          // the frame time aimed at: 30 fps on a phone, 60 elsewhere
   const floor = coarse ? 1 : 0;                                         // Auto never climbs above this (phones keep their 30 fps cap)
-  const first = coarse ? ((memory && memory <= 4) || (cores && cores <= 4) ? 2 : 1) : 0;
+  // A phone starts on Steady, which changes nothing in the picture, however small it is: Auto takes it further down
+  // only if its frames show it must.
+  const first = coarse ? 1 : 0;
   const valid = (r) => Number.isInteger(r) && r >= 0 && r <= TOP;
   let auto = true, rung = first, pinned = false, told = false, debug = false;
   if (stored && typeof stored === 'object') { if (valid(stored.rung)) rung = stored.rung; if (stored.auto === false) auto = false; told = !!stored.told; }
@@ -84,8 +88,8 @@ export function createLook({ coarse = false, memory = 0, cores = 0, stored = nul
       auto = false; state.auto = false;
       if (!go(+choice, now, 'chosen')) { remember(); emit('chosen'); }
     },
-    // Hold still (while a skip runs, or while frames are drawn by hand).
-    freeze(on) { frozen = !!on; },
+    // Hold still (while a skip runs, or while frames are drawn by hand), and judge afresh after.
+    freeze(on) { frozen = !!on; if (!on) seen = []; },
     // Say once, the first time the picture is lightened on this machine.
     tell() { if (told) return false; told = true; remember(); return true; },
     // One drawn frame: how long the page's own work took (ms), the time since the last drawn frame (ms), whether the

@@ -34,8 +34,8 @@ export function createStage({
   const casters = new THREE.Scene();
   casters.background = new THREE.Color(1, 1, 1);          // "nothing in the way"
   // Only the depth is read back (the colour attachment is there because a target needs one): one byte a texel of it.
-  const sunMap = (n) => new THREE.WebGLRenderTarget(n, n, {
-    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, n), format: THREE.RedFormat,
+  const sunMap = (n, m = n) => new THREE.WebGLRenderTarget(n, m, {
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(n, m), format: THREE.RedFormat,
   });
   let sunTarget = sunMap(sunShadowSize);
   const SUN_FAR = 120, half = sunShadowSpan / 2;
@@ -167,17 +167,41 @@ export function createStage({
   // opt: a switch for each, to compare with and without (all on).
   //   - and a caster that has not moved since its matrices were last worked out (its place, turn and size, the pose it
   //     stands in and how many parts it has, with no sheet baked since: a bake poses a model where it stands) keeps them.
-  const opt = { matrices: true, sun: true, lights: true, reuse: true, still: true, faces: true };
+  //   - each lamp's cube face is drawn with only the casters that can show in it (its square pyramid), and where some of
+  //     them are moving, the ones standing still are kept in a layer of their own (a second cube), copied in and the
+  //     moving ones drawn over it: a face is the nearest caster in each direction, whichever order they are drawn in.
+  //   - on a lighter tier (setTier sunHold), the sun's map is drawn for a sun held still until it has moved that far,
+  //     and kept where it lies while what is read stays inside it; then what stands still is drawn into a layer of its
+  //     own when it changes, and each frame only that layer is copied in and what moves drawn over it (depth is the
+  //     nearest caster, whichever order they are drawn in).
+  //   - a caster of many parts is drawn in one piece, not part by part (see pieceFor): the same triangles, placed by the
+  //     same arithmetic.
+  const opt = { matrices: true, sun: true, lights: true, reuse: true, still: true, faces: true, cull: true, layers: true, merge: true };
   const stamps = new WeakMap(), STAMP = 14;
-  const stats = { roots: 0, still: 0, sunKept: false, sunCasters: 0, sunRect: [0, 0, 0, 0], lamps: 0, lampsAway: 0, lampsKept: 0, lampCasters: 0, faces: 0 };
+  const stats = { roots: 0, still: 0, moving: 0, sunKept: false, sunHeld: false, sunLayer: false, sunCasters: 0, sunRect: [0, 0, 0, 0], lamps: 0, lampsAway: 0, lampsKept: 0, lampCasters: 0, faces: 0, layered: 0, layers: 0 };
+  // Moving and still: each caster as it stood when last looked at (its matrix, pose and frame), and the frame it last
+  // moved in. One that has moved in the last MOVING frames is drawn over the still layers, not into them.
+  const moves = new WeakMap(), dyn = [], MOVING = 45; let shadowFrame = 0;
   // Each lamp's cube is kept face by face: what each face last saw (sig), what it sees now (now).
   const face = () => ({ n: -1, v: new Float64Array(64) });
-  const SQRT3 = Math.sqrt(3), SQRT2 = Math.sqrt(2), roots = [], hid = [], sigs = Array.from({ length: MAX_POINTS }, () => ({ sig: Array.from({ length: 6 }, face), now: Array.from({ length: 6 }, face), changed: 0, clear: false, wait: 0 }));
+  const SQRT3 = Math.sqrt(3), SQRT2 = Math.sqrt(2), roots = [], hid = [], sigs = Array.from({ length: MAX_POINTS }, () => ({ sig: Array.from({ length: 6 }, face), now: Array.from({ length: 6 }, face), still: Array.from({ length: 6 }, face), held: Array.from({ length: 6 }, face), lists: Array.from({ length: 6 }, () => ({ a: [], m: [] })), near: [], changed: 0, clear: false, wait: 0 }));
   const forget = (i) => { for (const f of sigs[i].sig) f.n = -1; };
-  const sunSig = { was: face(), now: face() }, putSun = (v) => { const f = sunSig.now; if (f.n >= f.v.length) { const b = new Float64Array(f.v.length * 2); b.set(f.v); f.v = b; } f.v[f.n++] = v; };
+  const sunSig = { was: face(), now: face() };
   // How much shadow work a frame may do (setTier); as built, everything.
-  const tier = { cubesPerFrame: MAX_POINTS, shadowLamps: MAX_POINTS, sway: true };
+  const tier = { cubesPerFrame: MAX_POINTS, shadowLamps: MAX_POINTS, sway: true, sunHold: 0 };
   let sunOn = true, sunClear = false;
+  // The still layers: a cube for each lamp (made when first wanted), and for a held sun its map and what it was drawn for.
+  const stillCubes = [], white = casters.background;
+  // The held sun (setTier sunHold): two layers, the one in use (front) and the next, drawn at the back a few casters a frame.
+  // (A layer is only as big as the part of the map it covers, ox, oy its corner there, and is drawn by a camera of its own
+  // that sees just that part, texel for texel as the sun's camera does.)
+  const slot = () => ({ target: null, size: 0, ox: 0, oy: 0, cam: null, dir: new THREE.Vector3(), centre: new THREE.Vector3(), rect: [0, 0, 0, 0], roots: [], set: new Set(), snap: new Float64Array(64 * 18), n: 0, done: false });
+  const held = { on: false, slots: [slot(), slot()], front: null, back: null, version: 0, m: [], list: [], c2: new THREE.Vector3() };
+  const lr2 = new THREE.Vector3(), lu2 = new THREE.Vector3(), ld2 = new THREE.Vector3(), rect = [0, 0, 0, 0], rect2 = [0, 0, 0, 0]; let layerCam = null;
+  // Render targets and cameras made after the stage was (the still layers) take their names' random numbers from a
+  // stream of their own, so that a page that seeds Math.random draws the same numbers from it as it did before.
+  let quietSeed = 1;
+  const quiet = (make) => { const was = Math.random; Math.random = () => (quietSeed = (Math.imul(quietSeed, 1103515245) + 12345) >>> 0) / 4294967296; try { return make(); } finally { Math.random = was; } };
   // blank: a scene with nothing in it, to clear a lamp's cube with. Made when first wanted (a three.js object takes four
   // numbers from Math.random for its name, and a page that seeds Math.random should see the same ones as before).
   const order = [], want = []; let blank = null;
@@ -214,6 +238,250 @@ export function createStage({
     for (let k = 0; k < nBoxes * 6; k += 6) if (gap(x, boxes[k], boxes[k + 1]) ** 2 + gap(y, boxes[k + 2], boxes[k + 3]) ** 2 + gap(z, boxes[k + 4], boxes[k + 5]) ** 2 < r2) return true;
     return false;
   }
+  const same = (A, B) => { if (A.n !== B.n || A.n < 0) return false; for (let m = 0; m < B.n; m++) if (A.v[m] !== B.v[m]) return false; return true; };
+  const put = (f, v) => { if (f.n >= f.v.length) { const b = new Float64Array(f.v.length * 2); b.set(f.v); f.v = b; } f.v[f.n++] = v; };
+  const putCaster = (f, r) => { const d = r.userData, e = r.matrixWorld.elements; put(f, r.id); put(f, d.pf ?? NaN); put(f, d.pt ?? 0); for (let m = 0; m < 16; m++) put(f, e[m]); };
+  // Draw only these casters (a, and b if given) into a target (a cube's face, or -1), over what it holds (keep) or not.
+  function drawOnly(a, b, target, f, cam, keep) {
+    for (const r of roots) r.visible = false;
+    shown.length = 0;
+    for (const r of a) show(r);
+    if (b) for (const r of b) show(r);
+    renderer.setRenderTarget(target, Math.max(0, f));
+    const auto = renderer.autoClear;
+    if (keep) { casters.background = null; renderer.autoClear = false; }
+    renderer.render(casters, cam);
+    if (keep) { casters.background = white; renderer.autoClear = auto; }
+    if (shown.length) { for (const r of roots) r.visible = false; drawPieces(cam); }
+    for (const r of roots) r.visible = true;
+  }
+  // Draw every caster that is to be seen into a target.
+  function drawAll(target, cam) {
+    renderer.setRenderTarget(target);
+    shown.length = 0; swapped.length = 0;
+    for (const r of roots) { if (!r.visible) continue; swapped.push(r); const P = pieceFor(r); if (P) { r.visible = false; if (P.cur.n) shown.push(P.mesh); } }
+    renderer.render(casters, cam);
+    if (shown.length) { for (const r of swapped) r.visible = false; drawPieces(cam); }
+    for (const r of swapped) r.visible = true;
+  }
+  // In one piece: a caster of many parts (a person, an animal) is drawn into the shadow maps in one draw, not forty. The
+  // corners of the parts it shows stay on the graphics card as they are, each marked with its part, and the draw is
+  // handed every part's matrix as three.js hands a part its own (the camera's view of it, or for a lamp where it stands,
+  // worked out here the same way): the same numbers into the same arithmetic, so the same depths and distances, texel
+  // for texel, whichever order the triangles come in. (A part not on the camera's layers is put behind the camera,
+  // where it covers nothing. opt.merge false draws part by part, to compare.)
+  const PARTS = Math.max(0, Math.min(48, ((renderer.capabilities.maxVertexUniforms - 24) / 4) | 0));
+  const pieces = new WeakMap(), pieceList = [], shown = [], swapped = [], mv = new THREE.Matrix4();
+  const head = `uniform mat4 kitMat[${PARTS}];attribute float kitPart;`;
+  const pieceSun = quiet(() => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { kitMat: { value: null } },
+    // (as MeshBasicMaterial places a corner: see three.js's project_vertex)
+    vertexShader: head + 'void main(){vec4 mvPosition=vec4(position,1.0);mvPosition=kitMat[int(kitPart)]*mvPosition;gl_Position=projectionMatrix*mvPosition;}',
+    fragmentShader: 'void main(){gl_FragColor=vec4(1.0);}',
+  }));
+  const pieceLamp = quiet(() => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { kitMat: { value: null }, uLight: distance.uniforms.uLight, uRange: distance.uniforms.uRange },
+    // (as distance does)
+    vertexShader: head + 'varying vec3 vW;void main(){vec4 w=kitMat[int(kitPart)]*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: distance.fragmentShader,
+  }));
+  function show(r) {
+    const P = pieceFor(r);
+    if (!P) r.visible = true; else if (P.cur.n) shown.push(P.mesh);
+  }
+  // The pieces (shown), drawn over what the same target and camera have just been given: the casters' scene again, with
+  // every caster hidden and only the pieces to be seen. (Each piece stays hidden at any other time.)
+  function drawPieces(cam) {
+    const over = casters.overrideMaterial, auto = renderer.autoClear;
+    casters.overrideMaterial = over === distance ? pieceLamp : pieceSun; casters.background = null; renderer.autoClear = false;
+    for (const m of shown) m.visible = true;
+    renderer.render(casters, cam);
+    for (const m of shown) m.visible = false;
+    casters.overrideMaterial = over; casters.background = white; renderer.autoClear = auto;
+  }
+  // A caster's piece, made of the parts it shows now (a model can keep more parts than it shows: a crop's every stage, a
+  // tool for each task): one for each set of parts it has been seen to show, the last few kept. Null for a caster that
+  // cannot be drawn so (or not now: fewer than two parts showing, or more than one draw is handed matrices for).
+  function pieceFor(r) {
+    if (!opt.merge || !PARTS) return null;
+    let P = pieces.get(r);
+    if (P === null) return null;                                               // (one that cannot be: see parts)
+    if (!P) {
+      P = { root: r, all: [], geos: [], pv: [], iv: [], sets: new Map(), at: -1, cur: null, mesh: null };
+      if (!parts(P)) { pieces.set(r, null); return null; }
+      pieces.set(r, P); pieceList.push(P);
+    }
+    if (P.at !== shadowFrame) {
+      P.at = shadowFrame;
+      let key = look(P);
+      if (key === null) { forgetSets(P); if (!parts(P) || (key = look(P)) === null) { pieces.set(r, null); P.root = null; return null; } }
+      let S = P.sets.get(key);
+      if (!S) { S = setOf(P); P.sets.set(key, S); if (P.sets.size > 8) { const [k0, S0] = P.sets.entries().next().value; S0.geo?.dispose(); P.sets.delete(k0); } }
+      else { P.sets.delete(key); P.sets.set(key, S); }                        // (the most recently used last)
+      P.cur = S;
+      if (S.geo) P.mesh.geometry = S.geo;
+    }
+    return P.cur.n === 1 || P.cur.n > PARTS ? null : P;
+  }
+  // The caster's parts as they stand (in three.js's order), or false if it has one that cannot go into a piece.
+  function parts(P) {
+    const r = P.root, all = P.all, nodes = []; let ok = true; all.length = P.geos.length = P.pv.length = P.iv.length = 0;
+    r.traverse((o) => {
+      nodes.push(o);
+      if (o.isLine || o.isPoints || o.isSprite) { ok = false; return; }
+      if (!o.isMesh) return;
+      const g = o.geometry, a = g.attributes.position;
+      if (o.isSkinnedMesh || o.isInstancedMesh || o.isBatchedMesh || Array.isArray(o.material) || g.morphAttributes.position || !a || a.isInterleavedBufferAttribute || a.itemSize !== 3 || g.drawRange.start !== 0 || g.drawRange.count !== Infinity) { ok = false; return; }
+      all.push(o); P.geos.push(g); P.pv.push(a.version); P.iv.push(g.index ? g.index.version : -1);
+    });
+    if (!ok || all.length < 2) return false;
+    // (the tree as a list, each node with where its parent is in it and how many children it has)
+    P.nodes = nodes; P.par = Int32Array.from(nodes, (o) => nodes.indexOf(o.parent)); P.nch = Int32Array.from(nodes, (o) => o.children.length); P.on = new Uint8Array(nodes.length);
+    if (!P.mesh) P.mesh = quiet(() => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), pieceSun); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.layers.enableAll();
+      // each draw: every part's matrix, as three.js would work it out for that part on its own
+      mesh.onBeforeRender = (_r, _s, cam, _g, mat) => {
+        const S = P.cur, M = S.mat, lamp = mat === pieceLamp, L = cam.layers, V = cam.matrixWorldInverse;
+        for (let p = 0; p < S.n; p++) {
+          const o = S.parts[p], m = p * 16;
+          if (o.layers.test(L)) { const e = lamp ? o.matrixWorld.elements : mv.multiplyMatrices(V, o.matrixWorld).elements; for (let i = 0; i < 16; i++) M[m + i] = e[i]; }
+          else { M.fill(0, m, m + 16); M[m + 14] = 1e9; M[m + 15] = 1; }              // (behind the camera; for a lamp, far beyond its reach)
+        }
+        mat.uniforms.kitMat.value = M; mat.uniformsNeedUpdate = true;
+      };
+      return mesh;
+    });
+    if (!P.mesh.parent) casters.add(P.mesh);
+    return true;
+  }
+  // Which of the caster's parts it shows now, as bits (one for each part, in order: three.js draws a part if it and all
+  // it hangs from are visible and its material is, and it is on the camera's layers: every light's camera sees the same
+  // layers as the sun's), sixteen to a character; null if its parts are not those its pieces were made of.
+  function look(P) {
+    const nodes = P.nodes, par = P.par, nch = P.nch, on = P.on, L = sunCamera.layers; let k = 0, word = 0, key = '';
+    for (let i = 0; i < nodes.length; i++) {
+      const o = nodes[i], up = par[i];
+      if (o.children.length !== nch[i] || (i && o.parent !== nodes[up])) return null;          // (a part added, taken away or moved)
+      const v = on[i] = i === 0 || (on[up] === 1 && o.visible) ? 1 : 0;
+      if (!o.isMesh) continue;
+      const g = o.geometry;
+      if (P.geos[k] !== g || P.pv[k] !== g.attributes.position?.version || P.iv[k] !== (g.index ? g.index.version : -1)) return null;
+      if (v && o.material.visible && o.layers.test(L)) word |= 1 << (k & 15);
+      if ((++k & 15) === 0) { key += String.fromCharCode(word); word = 0; }
+    }
+    return key + String.fromCharCode(word);
+  }
+  // a piece of the parts showing now
+  function setOf(P) {
+    const S = { parts: [], n: 0, mat: null, geo: null }, r = P.root;
+    for (const o of P.all) { let on = o.material.visible && o.layers.test(sunCamera.layers); for (let u = o; on && u && u !== r; u = u.parent) on = u.visible; if (on) S.parts.push(o); }
+    S.n = S.parts.length; S.mat = new Float32Array(S.n * 16);
+    if (S.n < 2 || S.n > PARTS) return S;
+    let nv = 0, ni = 0;
+    for (const o of S.parts) { const g = o.geometry, a = g.attributes.position; nv += a.count; ni += g.index ? g.index.count : a.count; }
+    const pos = new Float32Array(nv * 3), part = new Float32Array(nv), idx = new Uint32Array(ni);
+    let k = 0, j = 0;
+    for (let p = 0; p < S.n; p++) {
+      const g = S.parts[p].geometry, a = g.attributes.position, n = a.count;
+      pos.set(a.array.subarray(0, n * 3), k * 3); part.fill(p, k, k + n);
+      if (g.index) { const gi = g.index.array; for (let i = 0; i < g.index.count; i++) idx[j++] = k + gi[i]; } else for (let i = 0; i < n; i++) idx[j++] = k + i;
+      k += n;
+    }
+    const G = S.geo = quiet(() => new THREE.BufferGeometry());
+    G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('kitPart', new THREE.BufferAttribute(part, 1)); G.setIndex(new THREE.BufferAttribute(idx, 1));
+    return S;
+  }
+  const forgetSets = (P) => { for (const S of P.sets.values()) S.geo?.dispose(); P.sets.clear(); };
+  // (a piece whose caster has left the stage goes with it)
+  function sweepPieces() {
+    for (let i = pieceList.length - 1; i >= 0; i--) { const P = pieceList[i]; if (!P.root || P.root.parent !== casters) { casters.remove(P.mesh); forgetSets(P); if (P.root) pieces.delete(P.root); pieceList.splice(i, 1); } }
+  }
+  // Copy a still layer into the target it is the still part of (a cube's face f, or a map's rectangle, the layer's corner
+  // lying at ox, oy on the map).
+  function copyLayer(src, dst, f, bits, x0 = 0, y0 = 0, x1 = dst.width, y1 = dst.height, ox = 0, oy = 0) {
+    renderer.setRenderTarget(dst, Math.max(0, f));
+    const gl = renderer.getContext(), s = renderer.properties.get(src).__webglFramebuffer, d = renderer.properties.get(dst).__webglFramebuffer;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f >= 0 ? s[f] : s);
+    gl.blitFramebuffer(x0 - ox, y0 - oy, x1 - ox, y1 - oy, x0, y0, x1, y1, bits, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f >= 0 ? d[f] : d);
+  }
+  // Turn a sun camera to face along dir (as the stage always has), and read its axes.
+  function aim(cam, dir, a, b, c) {
+    cam.position.copy(dir); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld(true);
+    a.setFromMatrixColumn(cam.matrixWorld, 0); b.setFromMatrixColumn(cam.matrixWorld, 1); c.setFromMatrixColumn(cam.matrixWorld, 2);
+  }
+  // Where on a sun map with these axes the receivers' points can read: [u0, u1, v0, v1] along a and b.
+  function rectFor(lr, lu, out) {
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    const add = (cu, eu, cv, ev) => { if (cu - eu < u0) u0 = cu - eu; if (cu + eu > u1) u1 = cu + eu; if (cv - ev < v0) v0 = cv - ev; if (cv + ev > v1) v1 = cv + ev; };
+    const ar = right.dot(lr), af = flat.dot(lr), ay = lr.y, br = right.dot(lu), bf = flat.dot(lu), by = lu.y;
+    { const a = (slab[0] + slab[1]) / 2, ea = (slab[1] - slab[0]) / 2, f = (slab[2] + slab[3]) / 2, ef = (slab[3] - slab[2]) / 2, y = (slab[4] + slab[5]) / 2, ey = (slab[5] - slab[4]) / 2;
+      add(a * ar + f * af + y * ay, ea * Math.abs(ar) + ef * Math.abs(af) + ey * Math.abs(ay), a * br + f * bf + y * by, ea * Math.abs(br) + ef * Math.abs(bf) + ey * Math.abs(by)); }
+    const xr = right.dot(lr), yr = up.dot(lr), zr = back.dot(lr), xu = right.dot(lu), yu = up.dot(lu), zu = back.dot(lu);
+    for (let k = 0; k < nBoxes * 6; k += 6) {
+      const x = (boxes[k] + boxes[k + 1]) / 2, ex = (boxes[k + 1] - boxes[k]) / 2, y = (boxes[k + 2] + boxes[k + 3]) / 2, ey = (boxes[k + 3] - boxes[k + 2]) / 2, z = (boxes[k + 4] + boxes[k + 5]) / 2, ez = (boxes[k + 5] - boxes[k + 4]) / 2;
+      add(x * xr + y * yr + z * zr, ex * Math.abs(xr) + ey * Math.abs(yr) + ez * Math.abs(zr), x * xu + y * yu + z * zu, ex * Math.abs(xu) + ey * Math.abs(yu) + ez * Math.abs(zu));
+    }
+    const pad = 0.5 + 2 * (sunShadowSpan / sunShadowSize); out[0] = u0 - pad; out[1] = u1 + pad; out[2] = v0 - pad; out[3] = v1 + pad;
+    return out;
+  }
+  const inside = (R, box, m = 0) => R[0] >= box[0] + m && R[1] <= box[1] - m && R[2] >= box[2] + m && R[3] <= box[3] - m;
+  const fits = (R, c, a, b, m) => { const cu = c.dot(a), cv = c.dot(b); return R[0] >= cu - m && R[1] <= cu + m && R[2] >= cv - m && R[3] <= cv + m; };
+  // The held sun. On a lighter tier (setTier sunHold) the sun's shadows are drawn for the sun as it stood until it has
+  // moved that many degrees (a texel of shadow or less). Then what stands still is drawn once into a layer of its own (a
+  // second map), over what is read and 4 m about it, and kept while all of it stands as it was; each frame only that
+  // layer is copied in and whatever is not in it drawn over it. Depth is the nearest caster whichever order they are
+  // drawn in, so the map is what drawing them all at once would give. The next layer (when the sun has turned that far,
+  // or what is read nears the edge of the layer or of the map) is drawn at the back a few hundred parts a frame while
+  // the front one is still in use, and takes over when it is finished and still good.
+  const la = new THREE.Vector3(), lb = new THREE.Vector3(), lc = new THREE.Vector3();
+  function build(L, d, c, R, a, b) {
+    L.size = sunShadowSize;
+    L.dir.copy(d); L.centre.copy(c); L.rect[0] = R[0] - 4; L.rect[1] = R[1] + 4; L.rect[2] = R[2] - 4; L.rect[3] = R[3] + 4;
+    L.roots.length = 0; L.set.clear(); L.n = 0; L.done = false;
+    for (let j = 0; j < roots.length; j++) {
+      if (dyn[j]) continue;
+      const r = roots[j], rr = r.userData.r ?? Infinity, pu = r.position.dot(a), pv = r.position.dot(b);
+      if (!(pu + rr < L.rect[0] || pu - rr > L.rect[1] || pv + rr < L.rect[2] || pv - rr > L.rect[3])) { L.roots.push(r); L.set.add(r); }
+    }
+    if (L.snap.length < L.roots.length * 18) L.snap = new Float64Array(L.roots.length * 36);
+    const gg = sunShadowSpan / sunShadowSize, cu = c.dot(a), cv = c.dot(b), n = sunShadowSize;
+    const x0 = Math.max(0, Math.floor((L.rect[0] - cu + half) / gg)), x1 = Math.min(n, Math.ceil((L.rect[1] - cu + half) / gg));
+    const y0 = Math.max(0, Math.floor((L.rect[2] - cv + half) / gg)), y1 = Math.min(n, Math.ceil((L.rect[3] - cv + half) / gg));
+    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), T = L.target;
+    if (!T || T.width < w || T.height < h || T.width > w + 128 || T.height > h + 128) {
+      if (T) { T.depthTexture.dispose(); T.dispose(); }
+      L.target = quiet(() => sunMap(Math.min(n, Math.ceil(w / 64) * 64), Math.min(n, Math.ceil(h / 64) * 64)));
+    }
+    L.ox = x0; L.oy = y0; L.target.scissor.set(0, 0, w, h); L.target.scissorTest = true;
+    // its camera: the sun's, turned the same way and standing in the same place, but seeing only the layer's texels
+    if (!L.cam) L.cam = quiet(() => sunCamera.clone());
+    const C = L.cam; aim(C, d, la, lb, lc);
+    C.left = -half + x0 * gg; C.right = C.left + L.target.width * gg; C.bottom = -half + y0 * gg; C.top = C.bottom + L.target.height * gg; C.updateProjectionMatrix();
+    C.position.copy(c).addScaledVector(lc, SUN_FAR / 2); C.updateMatrixWorld(true);
+  }
+  // The next few of a layer's casters (about `parts` meshes), drawn into it as each stands now.
+  function chunk(L, parts) {
+    const list = held.list, first = L.n === 0; let meshes = 0; list.length = 0;
+    while (L.n < L.roots.length && (meshes < parts || !list.length)) {
+      const r = L.roots[L.n], w = moves.get(r), d = r.userData, e = r.matrixWorld.elements, o = L.n * 18;
+      for (let m = 0; m < 16; m++) L.snap[o + m] = e[m];
+      L.snap[o + 16] = d.pf ?? -1; L.snap[o + 17] = d.pt ?? -1; meshes += w ? w[20] : 1; list.push(r); L.n++;
+    }
+    drawOnly(list, null, L.target, -1, L.cam, !first);
+    if (L.n >= L.roots.length) L.done = true;
+  }
+  // Whether every caster drawn into a layer is still to be seen and stands as it was drawn.
+  function good(L) {
+    if (L.size !== sunShadowSize) return false;
+    for (let k = 0; k < L.n; k++) {
+      const r = L.roots[k], w = moves.get(r), d = r.userData, e = r.matrixWorld.elements, o = k * 18, s = L.snap;
+      if (!w || w[19] !== shadowFrame || s[o + 16] !== (d.pf ?? -1) || s[o + 17] !== (d.pt ?? -1)) return false;
+      for (let m = 0; m < 16; m++) if (s[o + m] !== e[m]) return false;
+    }
+    return true;
+  }
   function castShadows() {
     for (const s of sprites) s.sync();
     // the casters that can be seen, each brought up to date once
@@ -234,69 +502,128 @@ export function createStage({
       st[0] = bakes; st[1] = p.x; st[2] = p.y; st[3] = p.z; st[4] = q.x; st[5] = q.y; st[6] = q.z; st[7] = q.w; st[8] = k.x; st[9] = k.y; st[10] = k.z; st[11] = d.pf ?? NaN; st[12] = d.pt ?? NaN; st[13] = c.children.length;
     }
     stats.roots = roots.length;
+    if ((shadowFrame & 63) === 0 && pieceList.length) sweepPieces();
+    // which of them are moving: changed matrix, pose or frame in the last MOVING frames (one first seen counts as still)
+    const layers = opt.layers && opt.matrices; shadowFrame++; dyn.length = roots.length; stats.moving = 0;
+    for (let j = 0; j < roots.length; j++) {
+      if (!layers) { dyn[j] = 0; continue; }
+      const r = roots[j], d = r.userData, e = r.matrixWorld.elements; let w = moves.get(r), moved = false;
+      if (!w) { w = new Float64Array(21); w[18] = -1e9; moves.set(r, w); w[16] = NaN; let k = 0; r.traverse((o) => { if (o.isMesh) k++; }); w[20] = k; }
+      else if (w[16] !== (d.pf ?? -1) || w[17] !== (d.pt ?? -1)) moved = true;
+      else for (let m = 0; m < 16; m++) if (w[m] !== e[m]) { moved = true; break; }
+      if (moved) w[18] = shadowFrame;
+      if (moved || w[16] !== w[16]) { for (let m = 0; m < 16; m++) w[m] = e[m]; w[16] = d.pf ?? -1; w[17] = d.pt ?? -1; }
+      w[19] = shadowFrame; dyn[j] = shadowFrame - w[18] < MOVING ? 1 : 0; stats.moving += dyn[j];
+    }
     if (opt.sun || opt.lights) receivers();
     // Sun: an orthographic depth map over the area round the camera, moved in
     // whole shadow texels so its edges do not crawl when the camera pans.
-    sunCamera.position.copy(uniforms.uSunDir.value); sunCamera.up.set(0, 1, 0); sunCamera.lookAt(0, 0, 0);
-    sunCamera.updateMatrixWorld(true);
-    lr.setFromMatrixColumn(sunCamera.matrixWorld, 0); lu.setFromMatrixColumn(sunCamera.matrixWorld, 1); ld.setFromMatrixColumn(sunCamera.matrixWorld, 2);
-    const g = sunShadowSpan / sunShadowSize, snap = (v) => Math.round(v / g) * g;
+    // (Held, on a lighter tier: see "the held sun", below.)
+    const g = sunShadowSpan / sunShadowSize, snap = (v) => Math.round(v / g) * g, sunDir = uniforms.uSunDir.value, DEG = Math.PI / 180;
+    const hold = tier.sunHold > 0 && sunOn && opt.sun && layers;
+    if (hold !== held.on) { held.on = hold; held.front = held.back = null; sunSig.was.n = -1; }
+    stats.sunHeld = false; stats.sunLayer = false;
+    let front = null, dirNow = sunDir, rebuild = null;
+    if (hold) {
+      // a layer finished at the back, and still good, takes over
+      const B = held.back;
+      if (B && B.done) { held.back = null; if (good(B)) { held.front = B; held.version++; } }
+      front = held.front;
+      if (front && !(front.size === sunShadowSize && front.dir.dot(sunDir) >= Math.cos(4 * tier.sunHold * DEG) && good(front))) front = null;
+      if (front) dirNow = front.dir;
+      else if (held.front && held.front.size === sunShadowSize && held.front.dir.dot(sunDir) >= Math.cos(tier.sunHold * DEG)) dirNow = held.front.dir;
+    }
+    aim(sunCamera, dirNow, lr, lu, ld);
+    // Where on the sun's map those points can read: each place, as seen by the sun, and as far round it as the soft
+    // edge's taps reach (0.4), the nudge off the surface (0.06) and a texel or two of rounding.
+    const R = rect, [u0, u1, v0, v1] = opt.sun ? rectFor(lr, lu, R) : [Infinity, -Infinity, Infinity, -Infinity];
     centre.set(0, 0, 0).addScaledVector(lr, snap(focus.dot(lr))).addScaledVector(lu, snap(focus.dot(lu))).addScaledVector(ld, snap(focus.dot(ld)));
+    if (hold) {
+      if (front && !inside(R, front.rect)) front = null;
+      if (front) centre.copy(front.centre);
+      else {
+        // The held sun's still layer, drawn again now: what stands still over what is read and a margin about it, for
+        // the sun as it stood (unless it has turned too far) and where the map lay (unless what is read nears its edge).
+        const P = held.front, L = held.slots[P === held.slots[0] ? 0 : 1];
+        if (P && dirNow === P.dir && fits(R, P.centre, lr, lu, half - 4)) centre.copy(P.centre);
+        held.back = null; rebuild = L;
+      }
+    }
     sunCamera.position.copy(centre).addScaledVector(ld, SUN_FAR / 2);
     sunCamera.updateMatrixWorld(true);
     uniforms.uSunShadowMat.value.multiplyMatrices(sunCamera.projectionMatrix, sunCamera.matrixWorldInverse);
     casters.overrideMaterial = depthOnly;
+    if (rebuild) { build(rebuild, dirNow, centre, R, lr, lu); chunk(rebuild, Infinity); held.front = front = rebuild; held.version++; stats.layers++; }
+    if (hold) stats.sunHeld = !front.dir.equals(sunDir);
     hid.length = 0; sunTarget.scissorTest = false;
+    const cu = centre.dot(lr), cv = centre.dot(lu);
     if (opt.sun) {
-      // Where on the sun's map those points can read: each place, as seen by the sun, and as far round it as the soft
-      // edge's taps reach (0.4), the nudge off the surface (0.06) and a texel or two of rounding.
-      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-      const add = (cu, eu, cv, ev) => { if (cu - eu < u0) u0 = cu - eu; if (cu + eu > u1) u1 = cu + eu; if (cv - ev < v0) v0 = cv - ev; if (cv + ev > v1) v1 = cv + ev; };
-      const ar = right.dot(lr), af = flat.dot(lr), ay = lr.y, br = right.dot(lu), bf = flat.dot(lu), by = lu.y;
-      { const a = (slab[0] + slab[1]) / 2, ea = (slab[1] - slab[0]) / 2, f = (slab[2] + slab[3]) / 2, ef = (slab[3] - slab[2]) / 2, y = (slab[4] + slab[5]) / 2, ey = (slab[5] - slab[4]) / 2;
-        add(a * ar + f * af + y * ay, ea * Math.abs(ar) + ef * Math.abs(af) + ey * Math.abs(ay), a * br + f * bf + y * by, ea * Math.abs(br) + ef * Math.abs(bf) + ey * Math.abs(by)); }
-      const xr = right.dot(lr), yr = up.dot(lr), zr = back.dot(lr), xu = right.dot(lu), yu = up.dot(lu), zu = back.dot(lu);
-      for (let k = 0; k < nBoxes * 6; k += 6) {
-        const x = (boxes[k] + boxes[k + 1]) / 2, ex = (boxes[k + 1] - boxes[k]) / 2, y = (boxes[k + 2] + boxes[k + 3]) / 2, ey = (boxes[k + 3] - boxes[k + 2]) / 2, z = (boxes[k + 4] + boxes[k + 5]) / 2, ez = (boxes[k + 5] - boxes[k + 4]) / 2;
-        add(x * xr + y * yr + z * zr, ex * Math.abs(xr) + ey * Math.abs(yr) + ez * Math.abs(zr), x * xu + y * yu + z * zu, ex * Math.abs(xu) + ey * Math.abs(yu) + ez * Math.abs(zu));
-      }
-      const pad = 0.5 + 2 * g; u0 -= pad; u1 += pad; v0 -= pad; v1 += pad;
       // only those casters whose shadow can land in it, and only that part of the map drawn
-      for (const c of roots) {
-        const r = c.userData.r ?? Infinity, cu = c.position.dot(lr), cv = c.position.dot(lu);
-        if (cu + r < u0 || cu - r > u1 || cv + r < v0 || cv - r > v1) { c.visible = false; hid.push(c); }
+      if (!hold) for (const c of roots) {
+        const r = c.userData.r ?? Infinity, pu = c.position.dot(lr), pv = c.position.dot(lu);
+        if (pu + r < u0 || pu - r > u1 || pv + r < v0 || pv - r > v1) { c.visible = false; hid.push(c); }
       }
-      const cu = centre.dot(lr), cv = centre.dot(lu);
       const x0 = Math.max(0, Math.floor((u0 - cu + half) / g)), x1 = Math.min(sunShadowSize, Math.ceil((u1 - cu + half) / g));
       const y0 = Math.max(0, Math.floor((v0 - cv + half) / g)), y1 = Math.min(sunShadowSize, Math.ceil((v1 - cv + half) / g));
       sunTarget.scissor.set(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)); sunTarget.scissorTest = true;
       stats.sunRect[0] = x0; stats.sunRect[1] = y0; stats.sunRect[2] = x1 - x0; stats.sunRect[3] = y1 - y0;
     }
     stats.sunCasters = roots.length - hid.length;
+    const q = sunTarget.scissor;
     if (!sunOn) {
       // no shadows by this light (setTier's sunShadows): its map cleared once, and nothing drawn into it
       stats.sunCasters = 0;
       if (!sunClear) { sunTarget.scissorTest = false; renderer.setRenderTarget(sunTarget); renderer.clear(true, true, false); sunClear = true; }
-    } else if (!sunTarget.scissorTest || (sunTarget.scissor.z > 0 && sunTarget.scissor.w > 0)) {
+    } else if (hold) {
+      // The frame's map: the still layer where it is read, and over it whatever can shadow there and is not in the layer
+      // as it stands (what moves, and anything that has come to stand still since the layer was drawn).
+      const moving = held.m; moving.length = 0;
+      for (const c of roots) {
+        if (front.set.has(c)) continue;
+        const r = c.userData.r ?? Infinity, pu = c.position.dot(lr), pv = c.position.dot(lu);
+        if (!(pu + r < u0 || pu - r > u1 || pv + r < v0 || pv - r > v1)) moving.push(c);
+      }
+      const S = sunSig.now; S.n = 0;
+      put(S, held.version); put(S, q.x); put(S, q.y); put(S, q.z); put(S, q.w); for (const c of moving) putCaster(S, c);
+      stats.sunKept = !sunClear && opt.reuse && same(sunSig.was, S); stats.sunCasters = moving.length; stats.sunLayer = true;
+      if (!stats.sunKept && q.z > 0 && q.w > 0) {
+        sunSig.now = sunSig.was; sunSig.was = S; sunClear = false;
+        copyLayer(front.target, sunTarget, -1, renderer.getContext().DEPTH_BUFFER_BIT, q.x, q.y, q.x + q.z, q.y + q.w, front.ox, front.oy);
+        if (moving.length) drawOnly(moving, null, sunTarget, -1, sunCamera, true);
+      }
+      // Meanwhile the next layer is drawn at the back, a few casters a frame, before it is wanted: when the sun has turned
+      // as far as it is held for, or what is read nears the edge of the layer or of the map.
+      if (!held.back) {
+        const turned = front.dir.dot(sunDir) < Math.cos(tier.sunHold * DEG), far = !fits(R, front.centre, lr, lu, half - 6);
+        if (turned || far || !inside(R, front.rect, 1.5)) {
+          const B = held.slots[front === held.slots[0] ? 1 : 0], d = turned ? sunDir : front.dir;
+          if (!layerCam) layerCam = quiet(() => sunCamera.clone()); aim(layerCam, d, lr2, lu2, ld2);
+          const R2 = rectFor(lr2, lu2, rect2), c2 = held.c2;
+          if (turned || far) c2.set(0, 0, 0).addScaledVector(lr2, snap(focus.dot(lr2))).addScaledVector(lu2, snap(focus.dot(lu2))).addScaledVector(ld2, snap(focus.dot(ld2)));
+          else c2.copy(front.centre);
+          build(B, d, c2, R2, lr2, lu2);
+          held.back = B;
+        }
+      }
+      if (held.back && !held.back.done) chunk(held.back, 150);
+    } else if (!sunTarget.scissorTest || (q.z > 0 && q.w > 0)) {
       // Drawn already, if the sun stands where it stood, over the same part of its map, and every caster it draws stands
       // and is posed as it was (as a lamp's face is kept, below): with time stopped, a frame needs no sun pass.
-      const S = sunSig.now, e = sunCamera.matrixWorld.elements, q = sunTarget.scissor; S.n = 0;
-      putSun(sunShadowSize); putSun(+sunTarget.scissorTest); putSun(q.x); putSun(q.y); putSun(q.z); putSun(q.w); for (let m = 0; m < 16; m++) putSun(e[m]);
-      for (const r of roots) { if (!r.visible) continue; const d = r.userData, w = r.matrixWorld.elements; putSun(r.id); putSun(d.pf ?? NaN); putSun(d.pt ?? 0); for (let m = 0; m < 16; m++) putSun(w[m]); }
-      let same = opt.reuse && !sunClear && sunSig.was.n === S.n;
-      for (let m = 0; same && m < S.n; m++) if (sunSig.was.v[m] !== S.v[m]) same = false;
-      stats.sunKept = same;
-      if (!same) {
+      const S = sunSig.now, e = sunCamera.matrixWorld.elements; S.n = 0;
+      put(S, sunShadowSize); put(S, +sunTarget.scissorTest); put(S, q.x); put(S, q.y); put(S, q.z); put(S, q.w); for (let m = 0; m < 16; m++) put(S, e[m]);
+      for (const r of roots) { if (!r.visible) continue; putCaster(S, r); }
+      const kept = opt.reuse && !sunClear && same(sunSig.was, S);
+      stats.sunKept = kept;
+      if (!kept) {
         sunSig.now = sunSig.was; sunSig.was = S;
         sunClear = false;
-        renderer.setRenderTarget(sunTarget);
-        renderer.render(casters, sunCamera);
+        drawAll(sunTarget, sunCamera);
       }
     }
     for (const c of hid) c.visible = true;
     // Point lights: distance to the nearest caster in every direction.
     casters.overrideMaterial = distance;
-    stats.lamps = stats.lampsAway = stats.lampsKept = stats.lampCasters = stats.faces = 0;
+    stats.lamps = stats.lampsAway = stats.lampsKept = stats.lampCasters = stats.faces = stats.layered = 0;
     order.length = 0; want.length = 0;
     for (let i = 0; i < MAX_POINTS; i++) {
       const range = uniforms.uPointRange.value[i], c = uniforms.uPointColor.value[i];
@@ -318,39 +645,36 @@ export function createStage({
     }
     // The casters a lamp can see: those near enough to show in a face of its cube (no point of a face's view is further
     // than √3 times its range), less whoever carries it. A carried light passes through its holder: the holder is
-    // hidden while this light looks for blockers, and still blocks every other light. For each face of its cube, where
+    // left out while this light looks for blockers, and still blocks every other light. For each face of its cube, where
     // the lamp stands and what can show in that face (a caster whose sphere lies wholly outside the face's square
-    // pyramid cannot) make a signature; a face whose signature is what it was last drawn with is drawn already.
-    const hide = (i) => {
-      const at = uniforms.uPointPos.value[i], far = SQRT3 * uniforms.uPointRange.value[i];
-      hid.length = 0;
-      for (const r of roots) { const d = r.userData; if (d.own === i || (opt.lights && r.position.distanceTo(at) - (d.r ?? Infinity) > far)) { r.visible = false; hid.push(r); } }
-    };
-    const put = (f, v) => { if (f.n >= f.v.length) { const b = new Float64Array(f.v.length * 2); b.set(f.v); f.v = b; } f.v[f.n++] = v; };
+    // pyramid cannot) make a signature; a face whose signature is what it was last drawn with is drawn already. The
+    // same, for only the casters standing still in a face, says whether its still layer is still good.
     for (const i of order) {
-      const at = uniforms.uPointPos.value[i], range = uniforms.uPointRange.value[i], L = sigs[i], now = L.now;
-      for (let f = 0; f < 6; f++) { now[f].n = 0; put(now[f], at.x); put(now[f], at.y); put(now[f], at.z); put(now[f], range); }
-      hide(i);
-      for (const r of roots) {
-        if (!r.visible) continue;
-        const d = r.userData, rr = d.r ?? Infinity, c0 = r.position.x - at.x, c1 = r.position.y - at.y, c2 = r.position.z - at.z, k = rr * SQRT2, e = r.matrixWorld.elements;
+      const at = uniforms.uPointPos.value[i], range = uniforms.uPointRange.value[i], far = SQRT3 * range, L = sigs[i], now = L.now, still = L.still;
+      for (let f = 0; f < 6; f++) {
+        now[f].n = 0; put(now[f], at.x); put(now[f], at.y); put(now[f], at.z); put(now[f], range);
+        still[f].n = 0; put(still[f], at.x); put(still[f], at.y); put(still[f], at.z); put(still[f], range);
+        L.lists[f].a.length = 0; L.lists[f].m.length = 0;
+      }
+      L.near.length = 0;
+      for (let j = 0; j < roots.length; j++) {
+        const r = roots[j], d = r.userData;
+        if (d.own === i || (opt.lights && r.position.distanceTo(at) - (d.r ?? Infinity) > far)) continue;
+        L.near.push(r);
+        const rr = d.r ?? Infinity, c0 = r.position.x - at.x, c1 = r.position.y - at.y, c2 = r.position.z - at.z, k = rr * SQRT2, moving = dyn[j];
         for (let f = 0; f < 6; f++) {
           if (opt.faces && rr < Infinity) {
             const a = f >> 1, sgn = f & 1 ? -1 : 1, u = sgn * (a === 0 ? c0 : a === 1 ? c1 : c2), v = a === 0 ? c1 : a === 1 ? c2 : c0, w = a === 0 ? c2 : a === 1 ? c0 : c1;
             if (u <= -rr || u - v <= -k || u + v <= -k || u - w <= -k || u + w <= -k) continue;
           }
-          const F = now[f]; put(F, r.id); put(F, d.pf ?? NaN); put(F, d.pt ?? 0); for (let m = 0; m < 16; m++) put(F, e[m]);
+          putCaster(now[f], r);
+          if (moving) L.lists[f].m.push(r); else { L.lists[f].a.push(r); putCaster(still[f], r); }
         }
       }
-      for (const r of hid) r.visible = true;
-      stats.lampCasters += roots.length - hid.length;
+      stats.lampCasters += L.near.length;
       // which faces see something other than what they were drawn with (NaN, a caster that is no sprite's, never matches)
       L.changed = 0;
-      for (let f = 0; f < 6; f++) {
-        const A = L.sig[f], B = now[f]; let same = opt.reuse && A.n === B.n;
-        for (let m = 0; same && m < B.n; m++) if (A.v[m] !== B.v[m]) same = false;
-        if (!same) L.changed |= 1 << f;
-      }
+      for (let f = 0; f < 6; f++) if (!(opt.reuse && same(L.sig[f], now[f]))) L.changed |= 1 << f;
       if (!L.changed) { stats.lampsKept++; L.wait = 0; continue; }
       want.push(i);
     }
@@ -362,7 +686,6 @@ export function createStage({
     for (const i of want) {
       const at = uniforms.uPointPos.value[i], range = uniforms.uPointRange.value[i], L = sigs[i];
       L.wait = 0; L.clear = false;
-      hide(i);
       distance.uniforms.uLight.value.copy(at);
       distance.uniforms.uRange.value = range;
       const cube = cubes[i].camera, target = cubes[i].target;
@@ -375,10 +698,17 @@ export function createStage({
       for (let f = 0; f < 6; f++) {
         if (!(L.changed & (1 << f))) continue;
         const A = L.sig[f], B = L.now[f]; L.sig[f] = B; L.now[f] = A;                 // what it is drawn with now
-        renderer.setRenderTarget(target, f); renderer.render(casters, cube.children[f]);
+        const F = L.lists[f], cam = cube.children[f];
+        if (layers && F.m.length && F.a.length) {
+          // the still layer (drawn again if what stands still in this face has changed), copied in, and what moves over it
+          const S = stillCubes[i] || (stillCubes[i] = quiet(() => cubeMap(pointShadowSize)));
+          if (!same(L.held[f], L.still[f])) { const H = L.held[f]; L.held[f] = L.still[f]; L.still[f] = H; drawOnly(F.a, null, S, f, cam, false); stats.layers++; }
+          const gl = renderer.getContext();
+          copyLayer(S, target, f, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          drawOnly(F.m, null, target, f, cam, true); stats.layered++;
+        } else drawOnly(opt.cull ? F.a : L.near, opt.cull ? F.m : null, target, f, cam, false);
         stats.faces++;
       }
-      for (const r of hid) r.visible = true;
     }
     renderer.setRenderTarget(null);
   }
@@ -395,19 +725,24 @@ export function createStage({
     //   taps: samples for a soft shadow edge, 1 to 8 (8);
     //   cubesPerFrame: lamp cubes redrawn in one frame at most, those waiting longest first (all of them);
     //   shadowLamps: how many lamps cast shadows, the nearest the middle of the frame; the others still light (all);
-    //   sway: whether a swaying sprite's caster leans with it, so that its shadow moves in the wind (true).
+    //   sway: whether a swaying sprite's caster leans with it, so that its shadow moves in the wind (true);
+    //   sunHold: degrees the sun may move before its shadows follow (0, every frame); while it is held, what stands still
+    //     is drawn into the sun's map only when it changes (into a second map, of what is read and a margin), and what
+    //     moves over it each frame.
     // And stage.sunShadows: false leaves the sun's map clear (no shadows by it, as for moonlight on a slow machine).
-    setTier({ sunSize = sunShadowSize, cubeSize = pointShadowSize, taps = uniforms.uTaps.value, cubesPerFrame = tier.cubesPerFrame, shadowLamps = tier.shadowLamps, sway = tier.sway } = {}) {
+    setTier({ sunSize = sunShadowSize, cubeSize = pointShadowSize, taps = uniforms.uTaps.value, cubesPerFrame = tier.cubesPerFrame, shadowLamps = tier.shadowLamps, sway = tier.sway, sunHold = tier.sunHold } = {}) {
       if (sunSize !== sunShadowSize) {
         sunShadowSize = sunSize; const old = sunTarget; sunTarget = sunMap(sunSize); uniforms.uSunShadow.value = sunTarget.depthTexture;
         old.depthTexture.dispose(); old.dispose(); sunClear = false; sunSig.was.n = -1;
+        for (const L of held.slots) { if (L.target) { L.target.depthTexture.dispose(); L.target.dispose(); L.target = null; } L.size = 0; L.done = false; } held.front = held.back = null;
       }
       if (cubeSize !== pointShadowSize) {
         pointShadowSize = cubeSize;
         cubes.forEach((c, i) => { c.target.dispose(); c.target = c.camera.renderTarget = cubeMap(cubeSize); uniforms.uPointShadow.value[i] = c.target.texture; forget(i); sigs[i].clear = false; });
+        stillCubes.forEach((c, i) => { c?.dispose(); stillCubes[i] = null; for (const f of sigs[i].held) f.n = -1; });
       }
       uniforms.uTaps.value = Math.max(1, Math.min(8, taps | 0));
-      tier.cubesPerFrame = Math.max(1, cubesPerFrame | 0); tier.shadowLamps = Math.max(0, shadowLamps | 0); tier.sway = !!sway;
+      tier.cubesPerFrame = Math.max(1, cubesPerFrame | 0); tier.shadowLamps = Math.max(0, shadowLamps | 0); tier.sway = !!sway; tier.sunHold = Math.max(0, +sunHold || 0);
       return this;
     },
     get sunShadows() { return sunOn; }, set sunShadows(on) { sunOn = !!on; },

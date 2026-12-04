@@ -23,6 +23,22 @@ export function trodden(L, N, i) {
 export function regrow(L, N, tau, dirty) {
   const M = TRAIL * N, t = L.trail, pv = L.paved, wear = L.wear, changed = [];
   const t4 = TRAIL === 4 && (t.byteOffset & 3) === 0 ? new Uint32Array(t.buffer, t.byteOffset, t.length >> 2) : null;
+  if (t4) {
+    // The same pass, a tile's four rows of cells read as four words at once: most of the land is walked by nobody, and
+    // there it costs four reads and nothing else.
+    for (let z = 0, r0 = 0; z < N; z++, r0 += 4 * N) for (let x = 0; x < N; x++) {
+      const i = z * N + x, was = wear[i], a0 = t4[r0 + x], a1 = t4[r0 + N + x], a2 = t4[r0 + 2 * N + x], a3 = t4[r0 + 3 * N + x];
+      if (!(a0 | a1 | a2 | a3)) { if (was) { const now = trodden(L, N, i); if (was !== now) { wear[i] = now; changed.push(i); } } continue; }
+      if (tau) {
+        for (let q = 0; q < 4; q++) {
+          if (!(q === 0 ? a0 : q === 1 ? a1 : q === 2 ? a2 : a3)) continue;
+          for (let j = (r0 + q * N + x) * 4, e = j + 4; j < e; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) dirty.add(i); } }
+        }
+      }
+      const now = trodden(L, N, i); if (was !== now) { wear[i] = now; changed.push(i); }
+    }
+    return changed;
+  }
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const i = z * N + x; let worn = false;
     for (let q = 0; q < TRAIL; q++) {

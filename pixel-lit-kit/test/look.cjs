@@ -12,8 +12,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // 1. where it starts
   check('a desktop starts on Full', createLook().state.rung === 0);
   check('a phone starts on Steady (30 fps, the same picture)', createLook({ coarse: true }).state.rung === 1);
-  check('a small phone starts on Light shadows', createLook({ coarse: true, memory: 2 }).state.rung === 2 && createLook({ coarse: true, cores: 4 }).state.rung === 2);
-  check('rung 0 asks for exactly build 19', JSON.stringify(knobsOf(0)) === JSON.stringify({ rung: 0, cap: 0, panelEvery: 0, bakes: 2, bakeShare: Infinity, sunSize: 2048, cubeSize: 256, taps: 8, cubesPerFrame: 6, shadowLamps: 6, moonShadows: true, casterSway: true, people: 0, grassRows: 6, grassCols: 2, zoomUp: 0 }));
+  check('a small phone starts on Steady too, with nothing in the picture changed', createLook({ coarse: true, memory: 2 }).state.rung === 1 && createLook({ coarse: true, cores: 4 }).state.rung === 1 && JSON.stringify(Object.entries(knobsOf(1)).filter(([k]) => /^(sun|cube|taps|moon|caster|grass|zoom|people)/.test(k))) === JSON.stringify(Object.entries(knobsOf(0)).filter(([k]) => /^(sun|cube|taps|moon|caster|grass|zoom|people)/.test(k))));
+  check('rung 0 asks for exactly build 19', JSON.stringify(knobsOf(0)) === JSON.stringify({ rung: 0, cap: 0, panelEvery: 0, bakes: 2, bakeShare: Infinity, sunSize: 2048, cubeSize: 256, taps: 8, cubesPerFrame: 6, shadowLamps: 6, moonShadows: true, casterSway: true, sunHold: 0, people: 0, grassRows: 6, grassCols: 2, zoomUp: 0 }));
   check('seven rungs, each a name and what it does', RUNGS.length === 7 && TOP === 6 && RUNGS.every((r) => r.name && r.what && r.helps));
 
   // 2. down: slow frames, held back by the page's own work (cpu): two steps at once when far too slow
@@ -29,7 +29,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   }
   // 3. gpu-bound: the frames wait on the graphics card, not the page
   {
-    const look = createLook({ coarse: true, memory: 2 }); let t = 0;           // starts on 2
+    const look = createLook({ coarse: true, stored: { rung: 2 } }); let t = 0;   // on 2 (as it was left)
     t = feed(look, t, 14, 48, 12);
     check('gpu-bound: Short grass is the next step', look.state.rung === 3 && look.state.bound === 'gpu', `rung ${look.state.rung}, bound ${look.state.bound}`);
   }

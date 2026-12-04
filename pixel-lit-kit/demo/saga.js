@@ -30,8 +30,12 @@ const look = createLook({
 });
 let K = look.knobs(), zoomUp = K.zoomUp;
 // the frame clock's own (see loop, below the frame)
-let drawnAt = -Infinity, firstAt = 0, lastWork = 0, lastInput = 0, bakedAt = 0, panelAt = 0, frameT0 = 0, noisy = false, paid = 0;
-const TAU = Math.PI * 2, say = (t) => { if (!status) return; status.textContent = t; status.classList.remove('said'); void status.offsetWidth; status.classList.add('said'); };
+let drawnAt = -Infinity, firstAt = 0, lastWork = 0, lastInput = 0, bakedAt = 0, panelAt = 0, frameT0 = 0, noisy = false, paid = 0, bakeMs = 0;
+let saidAt = -1e9, asideDue = 0;
+const TAU = Math.PI * 2, say = (t) => { if (!status) return; status.textContent = t; status.classList.remove('said'); void status.offsetWidth; status.classList.add('said'); saidAt = performance.now(); };
+// A line about the picture itself (the look's) waits until the line before it has been up six seconds, so that it never
+// covers what a skip or a return just said.
+function aside(t) { clearTimeout(asideDue); const wait = saidAt + 6000 - performance.now(); if (wait <= 0) say(t); else asideDue = setTimeout(() => aside(t), wait); }
 
 // --- stage sizing: the picture fills the window, and the page's furniture lies on top of it ---------
 // One texel of the world is drawn on `zoom` device pixels: a whole number at rest, so that every texel comes out
@@ -51,8 +55,9 @@ function layout(now = false) {
   const r = ratio(), f = freeRect(), level = Math.max(1, Math.floor(zoom + 1e-3)), needW = even(f.w * r / level) + 2, needH = even(f.h * r / level) + 2;
   // Too small: take room for the whole window at once, so that dragging the panel about does not mean a new buffer every frame.
   if (needW > bufW || needH > bufH) { bufW = Math.max(needW, even(innerWidth * r / level) + 2); bufH = Math.max(needH, even(innerHeight * r / level) + 2); resync = true; }
-  // More than shows: once things have stopped moving, keep only what does.
-  if (bufW > needW || bufH > needH) { clearTimeout(tidy); if (now) { bufW = needW; bufH = needH; } else tidy = setTimeout(() => layout(!state.pinch && !settling), 400); }
+  // More than shows: once things have stopped moving, keep only what does. (Not while time is let pass: the card grows
+  // a line for it and gives it back at the end, and a new buffer each time would cost two frames of the skip.)
+  if (bufW > needW || bufH > needH) { clearTimeout(tidy); if (now) { bufW = needW; bufH = needH; } else tidy = setTimeout(function later() { if (state.skip) tidy = setTimeout(later, 400); else layout(!state.pinch && !settling); }, 400); }
   // A canvas that changes size is wiped. If that happens between two frames, the picture is drawn again as soon as
   // whatever asked for the change has finished, before the page is next shown.
   if (stage?.resize(bufW, bufH) && !wiped) { wiped = true; queueMicrotask(() => { if (wiped && frames) frame(last); }); }
@@ -61,7 +66,7 @@ function layout(now = false) {
   canvas.style.width = `${bufW * css}px`; canvas.style.height = `${bufH * css}px`;
   canvas.style.left = `${snap(f.x + (f.w - bufW * css) / 2)}px`; canvas.style.top = `${snap(f.y + (f.h - bufH * css) / 2)}px`;
 }
-layout(); addEventListener('resize', () => { noisy = true; layout(); });
+layout(); addEventListener('resize', () => { noisy = true; layout(); if (started && !manual) wake(); });
 stage = createStage({ canvas, width: bufW, height: bufH, texel: 1 / 24 });
 const cycle = createDayCycle(stage);
 const ground2 = stage.back.clone().setY(0).normalize();
@@ -84,7 +89,7 @@ const BENT = [128, 132, 78];                                                    
 // to TROD[1], and worn through to earth from BARE[0] to BARE[1]. The map carries a cell's number as 0..100 over
 // TROD[0]..BARE[1]; softening halves a line one cell wide, so the ramp is read that much steeper than the numbers.
 const FOOT = BARE[1] - TROD[0], STEEP = 1.4, BENT1 = (TROD[1] - TROD[0]) / FOOT * 100 / STEEP, BARE0 = (BARE[0] - TROD[0]) / FOOT * 100 / STEEP, BARE1 = 100 / STEEP;
-let ground, maps = null, paintedAll = -1;
+let ground, maps = null, paintedAll = -1, paintedAt = -1e9, paintCost = 0;
 function makeMaps() {
   const P = N * MR, M = N * TRAIL, most = P * BAND * MR, nb = Math.ceil(N / BLOCK);
   const map = () => { const t = new THREE.DataTexture(new Uint8ClampedArray(P * P * 4), P, P); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
@@ -149,14 +154,18 @@ function soften(x0, z0, x1, z1) {
 }
 const fieldsNow = () => { fieldById.clear(); for (const b of S.buildings) if (b.kind === 'field') fieldById.set(b.id, b); };
 function paintAll() {
+  const t0 = performance.now();
   fieldsNow(); for (let i = 0; i < N * N; i++) paintTile(i);
   soften(0, 0, N, N); maps.blocks.fill(0); maps.mask.needsUpdate = maps.tint.needsUpdate = true; paintedAll = time;
+  paintedAt = performance.now(); paintCost = paintedAt - t0;
 }
 // Tiles that changed are painted again, and the maps worked out afresh in blocks around them: a tile tells in its
 // neighbours' pixels too. Only those blocks are sent to the graphics card.
 function repaint() {
   const dirty = sim.dirty; if (!dirty.size) return;
-  if (dirty.size > 500) { if (time - paintedAll < 0.4 && time >= paintedAll) return; dirty.clear(); return paintAll(); }   // a long stretch of time went by: do the lot, but not every frame
+  // a long stretch of time went by: do the lot, but not every frame, nor (on a machine where it is slow) for more than an
+  // eighth of the time
+  if (dirty.size > 500) { if ((time - paintedAll < 0.4 && time >= paintedAll) || performance.now() - paintedAt < 8 * paintCost) return; dirty.clear(); return paintAll(); }
   const { blocks, nb, mask, tint } = maps; let marked = 0; fieldsNow();
   for (const i of dirty) {
     paintTile(i); const x = i % N, z = (i / N) | 0;
@@ -460,10 +469,16 @@ function ended(k, stopped = false) {
 }
 // Run on toward the moment being let pass to, for at most `budget` milliseconds of this machine's time; when somebody
 // is watching, no further than the time-lapse has got to.
+// The goal follows your clock, not the last frame's, so that time between frames is not lost. In the last ten days of a
+// skip every midnight is stopped at and marked (the markers keep ten days), however many a frame would have stepped over.
 function leap(budget, watched = false) {
   const k = state.skip, t0 = performance.now(); let goal = k.until;
-  if (watched && k.secs) goal = Math.min(goal, k.from + Math.round((k.until - k.from) * clamp((last - k.began) / (k.secs * 1000))));
-  while (S.ms < goal && performance.now() - t0 < budget) sim.stepMs(Math.min(goal - S.ms, 60000));
+  if (watched && k.secs) goal = Math.min(goal, k.from + Math.round((k.until - k.from) * clamp((t0 - k.began) / (k.secs * 1000))));
+  while (S.ms < goal && performance.now() - t0 < budget) {
+    const mid = (Math.floor(S.ms / DAYMS) + 1) * DAYMS, mark = mid <= goal && mid < k.until && k.until - mid <= 10 * DAYMS;
+    sim.stepMs(Math.min((mark ? mid : goal) - S.ms, 60000));
+    if (mark && S.ms === mid) { const cal = sim.calendar(); if (cal.day !== state.lastDay && cal.year === state.lastYear) { state.lastDay = cal.day; snapAt = last; snapshot(cal.label); } }   // (a new year's is the frame's)
+  }
   if (watched) k.behind = S.ms < goal;                                      // the world cannot keep up with the time-lapse (see loop)
   if (S.ms >= k.until) { state.skip = null; resync = true; ended(k); panel?.update(true); }
 }
@@ -561,10 +576,12 @@ function frame(now) {
   if (keeper) {
     if (tally()) lived = 0;
     if (owed > 0 && !state.skip) {
-      // up to three hours: a few seconds at once, more a little each frame (a quarter of the frame's time), so that a
-      // slow machine coming back is not stopped dead for as long as the world takes to live through them
+      // up to three hours: a few seconds at once, more a little each frame (as a skip is: up to six tenths of the time the
+      // last frame took, and never less than the whole of the frame aimed at, for what is drawn meanwhile is out of date
+      // and soon drawn again), so that a slow machine coming back is not stopped dead for as long as the world takes to
+      // live through them, nor kept waiting for it long
       if (owed <= 3 * MS) {
-        if (owed < 10000) { paid += owed; sim.stepMs(owed); owed = 0; } else { const o = owed; repay(0.25 * look.state.goal); paid += o - owed; noisy = true; }
+        if (owed < 10000) { paid += owed; sim.stepMs(owed); owed = 0; } else { const o = owed; repay(Math.min(250, Math.max(look.state.goal, 0.6 * lastWork))); paid += o - owed; noisy = true; }
         if (owed <= 0 && paid) { if (paid >= MS / 2) say(`While you were away, ${lapse(paid)} went by.`); paid = 0; }
       } else {
         const n = owed; owed = 0; paid = 0; snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; panel?.update(true); }
@@ -657,13 +674,20 @@ function frame(now) {
     w.fadeTo = hide; if (w.fade !== hide) { w.fade += (hide - w.fade) * Math.min(1, dt * 7); if (Math.abs(w.fade - hide) < 0.02) w.fade = hide; w.sprites[0].fade(w.fade); }
   }
   // draw whoever is new, then whatever action somebody has begun that has not been drawn for them yet
-  // (On a lighter picture step: one sheet a frame, a new person before a new action, and none once the frame has used its
-  // share of time, unless nobody has been drawn for nearly half a second.)
-  const room = () => K.bakeShare === Infinity || performance.now() - frameT0 < K.bakeShare * look.state.goal || now - bakedAt > 400, b0 = stage.bakes;
-  if (!state.skip && room()) {
-    for (let i = 0; i < (K.bakes >= 2 && queue.length > 6 ? 2 : 1) && queue.length; i++) { const id = queue.shift(), p = S.people.find((q) => q.id === id); if (p && p.age >= WALKS && !p.in) bakePerson(p); }
+  // (On a lighter picture step: one sheet a frame, a new person before a new action, and no new action once the frame has
+  // used its share of time, unless nothing has been drawn for the last seventh of a second, so that a crowd's doings
+  // still come in several a second. Somebody on screen who is not drawn at all yet, and so is not there, does not wait.)
+  const room = () => K.bakeShare === Infinity || performance.now() - frameT0 < K.bakeShare * look.state.goal || now - bakedAt > 140, b0 = stage.bakes;
+  let roomy = room(); if (!roomy) { const i = queue.findIndex((id) => !folk.has(id)); if (i >= 0) { roomy = true; queue.unshift(queue.splice(i, 1)[0]); } }
+  // (A second at once while more than six are still waiting, as build 19 does; on a lighter step, when two or more on
+  // screen are not there at all, the next two of those.)
+  const tb = performance.now();
+  if (!state.skip && roomy) {
+    const two = K.bakes < 2 && queue.filter((id) => !folk.has(id)).length >= 2;
+    for (let i = 0; i < (two || (K.bakes >= 2 && queue.length > 6) ? 2 : 1) && queue.length; i++) { if (i && K.bakes < 2) { const j = queue.findIndex((id) => !folk.has(id)); if (j < 0) break; queue.unshift(queue.splice(j, 1)[0]); } const id = queue.shift(), p = S.people.find((q) => q.id === id); if (p && p.age >= WALKS && !p.in) bakePerson(p); }
     for (let i = 0; i < K.bakes && wanted.length && !fast && room() && (K.bakes >= 2 || stage.bakes === b0); i++) { const [id, name] = wanted.shift(), e = folk.get(id); if (e && !e.acts.has(name) && (e.sprite.object.visible || name.startsWith('duck'))) bakeAct(e, name); }
   } else if (state.skip) wanted.length = 0;
+  bakeMs = performance.now() - tb;
   if (folk.size > (K.people || CAP)) { let oldest = null; for (const [id, e] of folk) if (!e.sprite.object.visible && (!oldest || e.used < oldest[1].used)) oldest = [id, e]; if (oldest) dropPerson(oldest[0]); }
 
   // buildings: the step they have reached, and a door standing open while somebody goes through it
@@ -715,15 +739,23 @@ function frame(now) {
     if (yearly || now - snapAt > (state.skip ? 10000 : 2500)) { snapAt = now; snapshot(yearly ? `Year ${cal.year} begins` : cal.label, yearly); }
   } else if (!state.snaps.length) snapshot(`${cal.label}, ${hhmm(S.t % 24)}`);
   // the open card: every twelfth frame (every sixth in a skip), or on a lighter step twice a second in a skip and once otherwise
-  if (panel && (K.panelEvery ? now - panelAt >= (state.skip ? K.panelEvery / 2 : K.panelEvery) : frames % (state.skip ? 6 : 12) === 0)) { panelAt = now; panel.update(); }
+  // (on a lighter step the card is redrawn after the frame, when the page has a moment, so that it does not hold one up)
+  if (panel && (K.panelEvery ? now - panelAt >= (state.skip ? K.panelEvery / 2 : K.panelEvery) : frames % (state.skip ? 6 : 12) === 0)) { panelAt = now; if (K.panelEvery) cardLater(); else panel.update(); }
 }
+let cardDue = false;
+const cardLater = () => { if (cardDue) return; cardDue = true; const go = () => { cardDue = false; panel?.update(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 0); };
 // --- the frame clock ------------------------------------------------------------------
 // A frame is drawn whenever the screen shows one, but no oftener than the picture's step allows (look.js: cap); ten a
-// second while time stands still and nobody has touched anything for three seconds; and while a skip runs that the
-// world cannot keep up with, four a second at most, the time between spent running the world on (a fifth of a second
-// at a time, so that a press of Stop is still felt). Each drawn frame tells the look how long it took.
+// second while time stands still and nobody has touched anything for three seconds, and after six none at all (the
+// picture holds as it was, the grass with it) until something is touched or changes; and while a skip runs that the
+// world cannot keep up with, four a second at most, the time between spent running the world on (a fifth of a second at
+// a time, so that a press of Stop is still felt). Each drawn frame tells the look how long it took.
+let quietSince = 0, rafDue = false, nap = 0, skipHeld = false;
 function tick(now) {
-  const since = now - drawnAt, still = state.rate === 0 && !state.skip && !settling && !state.pan && !state.pinch && !falling.length && now - lastInput > 3000;
+  const since = now - drawnAt, quiet = state.rate === 0 && !state.skip && !settling && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !noisy && !owed;
+  if (!quiet) quietSince = 0; else if (!quietSince) quietSince = now;
+  const stillFor = quiet ? now - Math.max(lastInput, quietSince) : 0, still = stillFor > 3000;
+  if (stillFor > 6000) return false;                                        // asleep: see wake()
   let every = K.cap ? 1000 / K.cap : 0, held = false;
   if (still) { every = Math.max(every, 100); held = true; }
   if (state.skip?.behind) { if (since < Math.max(250, 4 * lastWork)) { leap(200, true); return; } held = true; }
@@ -733,11 +765,18 @@ function tick(now) {
   lastWork = performance.now() - t0; drawnAt = now;
   const baked = (stage.bakes || 0) !== b0; if (baked) bakedAt = now;
   if (!firstAt) firstAt = now;                                              // the first seconds (shaders built, maps sent) are not judged
-  look.frame(lastWork, since, held || noisy || baked || !!state.skip || now - firstAt < 3000, now); noisy = false;
+  if (!!state.skip !== skipHeld) { skipHeld = !!state.skip; look.freeze(skipHeld); }   // nor a skip's frames, nor those from before it
+  // (A frame that drew new sheets is judged only if it was far too slow even without the time they took, and then
+  // without it: so that while a crowd is being drawn a machine that cannot keep up is still seen to, and the picture
+  // lightened before more of them are drawn at a view it would leave.)
+  const net = since - bakeMs, unclear = baked && net < 2.5 * look.state.goal;
+  look.frame(lastWork - (baked ? bakeMs : 0), baked ? net : since, held || noisy || unclear || !!state.skip || now - firstAt < 3000, now); noisy = false;
 }
-const loop = (now) => { tick(now); requestAnimationFrame(loop); };
-for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(type, () => { lastInput = performance.now(); }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => { noisy = true; });
+// Asleep, the loop looks in four times a second (and at once when something is touched, resized or chosen).
+const loop = (now) => { rafDue = false; if (tick(now) === false) { if (!nap) nap = setTimeout(() => { nap = 0; wake(); }, 250); } else wake(); };
+function wake() { if (!rafDue) { rafDue = true; requestAnimationFrame(loop); } }
+for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(type, () => { lastInput = performance.now(); if (!manual) wake(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { noisy = true; if (!manual) wake(); });
 
 // --- input ---------------------------------------------------------------------------
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -912,19 +951,19 @@ if (kept) panel.fold();                                                         
 // chosen. The first time this machine is given a lighter picture, the status line says so, once.
 function applyLook(st = null) {
   K = look.knobs();
-  stage.setTier({ sunSize: K.sunSize, cubeSize: K.cubeSize, taps: K.taps, cubesPerFrame: K.cubesPerFrame, shadowLamps: K.shadowLamps, sway: K.casterSway });
+  stage.setTier({ sunSize: K.sunSize, cubeSize: K.cubeSize, taps: K.taps, cubesPerFrame: K.cubesPerFrame, shadowLamps: K.shadowLamps, sway: K.casterSway, sunHold: K.sunHold });
   const closer = K.zoomUp > zoomUp; zoomUp = K.zoomUp;
   if (zoom < kMin()) { settling = null; zoomTo(kMin()); }
   if (!st) return;
   const name = look.rungs[st.rung].name, mine = st.why === 'chosen' || st.why === 'auto';
-  if (!mine && st.rung >= 2 && look.tell()) say(`To keep up on this machine, the picture is drawn more lightly: ${name}. The button by the zoom buttons changes it.`);
-  else if (closer) say(`The view came a step closer to keep up (${name}): zooming out stops sooner.`);
+  if (!mine && st.rung >= 2 && look.tell()) aside(`To keep up on this machine, the picture is drawn more lightly: ${name}. The button by the zoom buttons changes it.`);
+  else if (closer) aside(`The view came a step closer to keep up (${name}): zooming out stops sooner.`);
 }
-applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); });
+applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
 Object.assign(window.saga, { look, chip, applyLook, tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 say(HINT);
 // From here on the world is kept. Whatever time has gone by since it was last put away is counted on the first frame.
 seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); started = true;
-if (!manual) requestAnimationFrame(loop);
+if (!manual) wake();
