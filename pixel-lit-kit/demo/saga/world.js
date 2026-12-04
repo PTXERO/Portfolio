@@ -139,7 +139,8 @@ export function tiles(S) {
   // is what draws scattered walkers onto one line instead of side by side.)
   let costs = null;
   const price = (i) => { const k = L.kind[i], r = L.road[i], w = r ? 0 : L.wear[i], f = firmOf(w), g = trodOf(w); return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (r === 2 ? 0.29 : r === 1 ? 0.36 : (1 - 0.2 * g - 0.3 * f) / (1 + 0.2 * f)); };
-  const cost = (i) => { if (!costs) { costs = new Float32Array(N * N); for (let j = 0; j < N * N; j++) costs[j] = price(j); } return costs[i]; };
+  const layer = () => { if (!costs) { costs = new Float32Array(N * N); for (let j = 0; j < N * N; j++) costs[j] = price(j); } return costs; };
+  const cost = (i) => layer()[i];
   // What a straight walk costs: the same sum, along the line.
   function lineCost(ax, az, bx, bz) { const d = dist(ax, az, bx, bz), n = Math.max(1, Math.ceil(d * 2)); let c = 0; for (let q = 0; q < n; q++) { const f = (q + 0.5) / n, x = ax + (bx - ax) * f, z = az + (bz - az) * f; c += inside(x, z) ? cost(idx(x, z)) : 1; } return c * d / n; }
   // Is the straight line walkable (no water, no walls)?
@@ -154,37 +155,44 @@ export function tiles(S) {
   // the same comparisons in the same order as a heap of [f, i] pairs, so that equal keys come off in the same order and
   // every route comes out the same. It allocates nothing per step.)
   let hf = new Float64Array(4096), hi = new Int32Array(4096), hn = 0;
+  // (The entry being sifted is held aside and written once where it comes to rest; the comparisons are the same.)
   const push = (i, f) => {
     if (hn === hf.length) { const nf = new Float64Array(hn * 2), ni = new Int32Array(hn * 2); nf.set(hf); ni.set(hi); hf = nf; hi = ni; }
-    let n = hn++; hf[n] = f; hi[n] = i;
-    while (n > 0) { const p = (n - 1) >> 1; if (hf[p] <= hf[n]) break; const tf = hf[p], ti = hi[p]; hf[p] = hf[n]; hi[p] = hi[n]; hf[n] = tf; hi[n] = ti; n = p; }
+    const F = hf, I = hi; let n = hn++;
+    while (n > 0) { const p = (n - 1) >> 1; if (F[p] <= f) break; F[n] = F[p]; I[n] = I[p]; n = p; }
+    F[n] = f; I[n] = i;
   };
   const pop = () => {
-    const top = hi[0]; hn--;
-    if (hn) {
-      hf[0] = hf[hn]; hi[0] = hi[hn]; let n = 0;
-      for (;;) { const a = n * 2 + 1, b = a + 1; let m = n; if (a < hn && hf[a] < hf[m]) m = a; if (b < hn && hf[b] < hf[m]) m = b; if (m === n) break; const tf = hf[m], ti = hi[m]; hf[m] = hf[n]; hi[m] = hi[n]; hf[n] = tf; hi[n] = ti; n = m; }
+    const F = hf, I = hi, top = I[0], k = --hn;
+    if (k) {
+      const lf = F[k], li = I[k]; let n = 0;
+      for (;;) { const a = n * 2 + 1, b = a + 1; let m = n, mf = lf; if (a < k && F[a] < mf) { m = a; mf = F[a]; } if (b < k && F[b] < mf) { m = b; mf = F[b]; } if (m === n) break; F[n] = mf; I[n] = I[m]; n = m; }
+      F[n] = lf; I[n] = li;
     }
     return top;
   };
+  // (The eight neighbours of a tile, rows then columns, and what a step onto each costs: a corner step 1.414 times as much.)
+  const NX = Int8Array.of(-1, 0, 1, -1, 1, -1, 0, 1), NZ = Int8Array.of(-1, -1, -1, 0, 0, 1, 1, 1), NJ = Int32Array.from(NX, (dx, k) => NZ[k] * N + dx), NK = Float64Array.of(1.414, 1, 1.414, 1, 1, 1.414, 1, 1.414);
   // The tile-level route between two tiles is remembered until the ground changes (flush): most walks repeat.
   const routes = new Map();
   function route(start, goal) {
     if (!(start >= 0 && start < N * N && goal >= 0 && goal < N * N)) return null;      // one end is off the map: there is no way
     const key = start * N * N + goal; let r = routes.get(key); if (r !== undefined) return r;
-    const gx = goal % N, gz = (goal / N) | 0; gen++; hn = 0;
+    const gx = goal % N, gz = (goal / N) | 0, cs = layer(); gen++; hn = 0;
     g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
     let seen = 0, hit = false;
     while (hn && seen++ < 9000) {
       const i = pop(); if (i === goal) { hit = true; break; }
-      const x = i % N, z = (i / N) | 0, gi = g[i];
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue; const nx = x + dx, nz = z + dz; if (!openAt(nx, nz)) continue;
-        if (dx && dz && (!openAt(x + dx, z) || !openAt(x, z + dz))) continue;
-        const j = nz * N + nx, ng = gi + cost(j) * (dx && dz ? 1.414 : 1);
+      // (which of the eight neighbours can be stepped onto, as bits in their order: a corner only where both sides of it are open too)
+      const x = i % N, z = (i / N) | 0, gi = g[i], w = openAt(x - 1, z), e = openAt(x + 1, z); let m = (w ? 8 : 0) | (e ? 16 : 0);
+      if (openAt(x, z - 1)) m |= 2 | (w && openAt(x - 1, z - 1) ? 1 : 0) | (e && openAt(x + 1, z - 1) ? 4 : 0);
+      if (openAt(x, z + 1)) m |= 64 | (w && openAt(x - 1, z + 1) ? 32 : 0) | (e && openAt(x + 1, z + 1) ? 128 : 0);
+      for (let k = 0; m; k++, m >>= 1) {
+        if (!(m & 1)) continue;
+        const j = i + NJ[k], ng = gi + cs[j] * NK[k];
         if (stamp[j] === gen && ng >= g[j]) continue;
         g[j] = ng; stamp[j] = gen; from[j] = i;
-        const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
+        const hx = Math.abs(x + NX[k] - gx), hz = Math.abs(z + NZ[k] - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
       }
     }
     r = null;
