@@ -16,6 +16,26 @@ export function trodden(L, N, i) {
   }
   return (a + b + c + d) >> 2;
 }
+// Grass taking back the trails, once a day: every worn footprint cell not laid with stone loses a tau-th of its wear (none
+// when tau is 0), and each tile is read again where any of its cells is worn or it read as worn before (ground nobody
+// walks reads nought and is skipped; a row of four cells is checked as one word). The tiles whose look changed are added
+// to dirty. Returns the tiles whose reading changed.
+export function regrow(L, N, tau, dirty) {
+  const M = TRAIL * N, t = L.trail, pv = L.paved, wear = L.wear, changed = [];
+  const t4 = TRAIL === 4 && (t.byteOffset & 3) === 0 ? new Uint32Array(t.buffer, t.byteOffset, t.length >> 2) : null;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const i = z * N + x; let worn = false;
+    for (let q = 0; q < TRAIL; q++) {
+      const j0 = (z * TRAIL + q) * M + x * TRAIL;
+      if (t4) { if (!t4[j0 >> 2]) continue; } else { let a = 0; for (let k = 0; k < TRAIL; k++) a |= t[j0 + k]; if (!a) continue; }
+      worn = true; if (!tau) continue;
+      for (let j = j0; j < j0 + TRAIL; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) dirty.add(i); } }
+    }
+    const was = wear[i];
+    if (worn || was) { const now = trodden(L, N, i); if (was !== now) { wear[i] = now; changed.push(i); } }
+  }
+  return changed;
+}
 // How worn ground looks, for whoever draws it: grass pressed flat from a wear of 8 (fully by 68, about three passes a
 // day kept up), then bare earth from 30 to 210 (about ten passes a day). A walk adds 2 (3 in the wet) and grass takes a
 // twelfth back each growing day, so the look follows how many feet go that way, not how many ever did.

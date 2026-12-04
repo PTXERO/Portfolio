@@ -1,7 +1,7 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, lifeOf, SHALLOW, GRASS, TRAIL } from './world.js?b=19';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=19';
 import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=19';
 
 export function installWild(C) {
@@ -118,21 +118,9 @@ export function installWild(C) {
     // costs is worked out from the reading and kept outside the world (tiles: costs), so it must never lag behind it:
     // a world saved and loaded, or forked, works it out afresh from today's reading, and the one that ran on has to
     // be choosing by the same: it prices again the tiles whose reading changed.)
-    // (One pass, tile by tile: a tile's sixteen footprint cells grow back, four at a time, and the tile is read again
-    // only if any of them is worn or it read as worn yesterday: ground nobody walks reads nought and is skipped.)
-    const M = TRAIL * N, t = L.trail, pv = L.paved, t4 = TRAIL === 4 && (t.byteOffset & 3) === 0 ? new Uint32Array(t.buffer, t.byteOffset, t.length >> 2) : null, changed = [];
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const i = z * N + x; let worn = false;
-      for (let q = 0; q < TRAIL; q++) {
-        const j0 = (z * TRAIL + q) * M + x * TRAIL;
-        if (t4) { if (!t4[j0 >> 2]) continue; } else { let a = 0; for (let k = 0; k < TRAIL; k++) a |= t[j0 + k]; if (!a) continue; }
-        worn = true; if (!tau) continue;
-        for (let j = j0; j < j0 + TRAIL; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(i); } }
-      }
-      const was = L.wear[i];
-      if (worn || was) { const now = trodden(L, N, i); if (was !== now) { L.wear[i] = now; changed.push(i); } }
-      if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } }
-    }
+    // (world.js regrow: one sparse pass, tile by tile, that skips ground nobody walks.)
+    const changed = regrow(L, N, tau, C.dirty);
+    for (let i = 0; i < N * N; i++) if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } }
     if (changed.length) T.flush(changed);
     // Deer drift in from beyond the hills while the woods have room for them: the valley is a small part of their range.
     if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 14) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
