@@ -3,6 +3,7 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
 import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=18';
+import { kitWind } from '../src/glsl.js?b=18';
 import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=18';
 import { firmOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=18';
 import { BUILD, needBy } from './saga/build.js?b=18';
@@ -161,13 +162,13 @@ function kill(s) { sprites.delete(s); s.dispose(); }
 // origin falls in that cell. (A wide thing on the ground reaches well below its own middle on the screen.)
 const probe = new THREE.Vector3(), clamp = (x) => Math.max(0, Math.min(1, x));
 function fit(m, directions) {
-  const n = m.frames ?? 1, R = stage.right, U = stage.up, lean = Math.hypot(U.x, U.z); let W = 0, lo = 0, hi = 0;
+  const n = m.frames ?? 1, R = stage.right, U = stage.up, lean = Math.hypot(U.x, U.z); let W = 0, lo = 0, hi = 0, top = 0;
   for (let f = 0; f < n; f++) {
     m.pose?.(m.object, f / n); m.object.updateMatrixWorld(true);
     m.object.traverse((o) => {
       if (!o.isMesh) return; const at = o.geometry.attributes.position;
       for (let i = 0; i < at.count; i++) {
-        probe.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+        probe.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld); top = Math.max(top, probe.y);
         if (directions > 1) { const r = Math.hypot(probe.x, probe.z); W = Math.max(W, r); lo = Math.min(lo, probe.y * U.y - r * lean); hi = Math.max(hi, probe.y * U.y + r * lean); }
         else { const y = probe.dot(U); W = Math.max(W, Math.abs(probe.dot(R))); lo = Math.min(lo, y); hi = Math.max(hi, y); }
       }
@@ -175,9 +176,9 @@ function fit(m, directions) {
   }
   if (n > 1) m.pose(m.object, 0);
   const t = stage.texel, cell = Math.ceil((Math.max(2 * W, hi - lo) / t + 6) / 8) * 8;
-  return { cell, anchor: (Math.ceil(-lo / t) + 3) / cell };
+  return { cell, anchor: (Math.ceil(-lo / t) + 3) / cell, top: top * U.y / t };          // top: how tall it stands on the screen, in texels
 }
-function sheet(key, make, directions = 4) { let s = sheets.get(key); if (!s) { const m = make(); s = bakeSprite(stage, m.object, { ...fit(m, directions), directions, frames: m.frames ?? 1, pose: m.pose }); s.model = m; sheets.set(key, s); } return s; }
+function sheet(key, make, directions = 4) { let s = sheets.get(key); if (!s) { const m = make(), f = fit(m, directions); s = bakeSprite(stage, m.object, { ...f, directions, frames: m.frames ?? 1, pose: m.pose }); s.model = m; s.top = f.top; sheets.set(key, s); } return s; }
 // What the lights see: a copy of the model (sharing its geometry) that shows the same parts as the frame being drawn.
 // (What a model keeps for the eye only, a tree's leaves say, the lights pass over; what it keeps for the lights only, they see.)
 function visible(sh) {
@@ -202,6 +203,31 @@ const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'],
 const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
 const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
 
+// --- the wind ------------------------------------------------------------------------
+// One wind for the grass, the trees, the bushes, the reeds and the corn, as the picture shows the weather. It is read from
+// the weather and never written back: the world unfolds the same whether anybody watches it blow or not. If the weather
+// keeps a wind of its own (0 to 1, and a heading in radians), that; otherwise it comes from the kind of day: a gale in a
+// storm, a stiff breeze in rain, a light one in snow, and on a clear day calm and breezy by turns, changing over hours.
+const air = kitWind(stage), windDir = new THREE.Vector2(0.8, 0.6); let windAngle = Math.atan2(0.6, 0.8);
+const breeze = (h) => { const i = Math.floor(h), f = h - i, a = hash(i * 7919 + 101), s = f * f * (3 - 2 * f); return a + (hash((i + 1) * 7919 + 101) - a) * s; };
+const windOf = (W) => (Number.isFinite(W.wind) ? 0.3 + 2.7 * W.wind : W.kind === 'storm' ? 2.6 : W.kind === 'rain' ? 1.5 : W.kind === 'snow' ? 0.9 : 0.35 + 0.9 * breeze(S.t / 5));
+function blow(W, dt) {
+  air.uWind.value += (windOf(W) - air.uWind.value) * Math.min(1, dt * 0.4);                   // a gale builds and dies away; it does not snap
+  if (Number.isFinite(W.dir)) { let d = W.dir - windAngle; d -= Math.round(d / TAU) * TAU; windAngle += Math.sign(d) * Math.min(Math.abs(d), dt * 0.4); windDir.set(Math.cos(windAngle), Math.sin(windAngle)); }
+  air.uWindDir.value.copy(windDir); air.uSide.value = windDir.x * stage.right.x + windDir.y * stage.right.z < 0 ? -1 : 1;
+  // the gusts drift downwind, quicker the harder it blows; moved here a little at a time, so that the wind can turn without the whole field leaping
+  const k = (0.5 + 0.5 * Math.min(air.uWind.value, 2)) * dt; air.uGustA.value.addScaledVector(windDir, 0.7 * k); air.uGustB.value.addScaledVector(windDir, 1.3 * k); air.uGustOn.value = 1;
+}
+// How each kind of plant sways: how many texels its top leans in a gust of a breeze, how it bends (curve: higher keeps the
+// lower part stiffer), how fast it sways between gusts. Trunks hardly move and crowns more; saplings flick and grown trees
+// roll; a pine is stiff low down and whippy at the top; bare winter boughs and dead wood give little. Reeds and corn bend
+// most for their size. Stumps, logs and everything built stand still.
+const TREE_SWAY = [1.2, 1.8, 2.4], TREE_RATE = [4.9, 3.7, 3.1];
+const swayTree = (s, pine, sz, f) => s.sway(TREE_SWAY[sz] * (pine ? 0.8 : 1) * (f === 4 ? 0.35 : f === 3 ? (pine ? 0.7 : 0.6) : 1), { curve: pine ? 2.5 : 2, rate: TREE_RATE[sz] });
+const swayReeds = (s, f) => s.sway(f === 2 ? 2 : f === 1 ? 1.4 : 0, { curve: 1.5, rate: 4, height: s.sheet.top * (f === 2 ? 1 : 0.5) });
+const BED_TALL = [0, 0, 0, 0, 0.5, 0.95, 1.05, 0];                                                // how tall the corn stands in each frame of a bed
+const swayBed = (s, f) => s.sway(f === 4 ? 1 : f === 5 ? 1.3 : f === 6 ? 1.5 : 0, { curve: 1.5, rate: 4.3, band: f === 5 || f === 6 ? 0.22 : 0, height: (BED_TALL[f] || 0) * stage.up.y / stage.texel });
+
 // Things that stand still: made when they come into view, dropped when they leave or change.
 const statics = new Map(), falling = [], hidden = new Map(), lampsShown = []; let stamp = 0, woods = [];
 function syncStatics(inView) {
@@ -215,14 +241,14 @@ function syncStatics(inView) {
     const e = keep(`t${t.id}:${sz}`, () => {
       const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
       s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
-    }, (s) => s[0].frame(t.dead ? 4 : season));
+    }, (s) => { const f = t.dead ? 4 : season; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
     if (sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
   }
   for (const n of S.nodes) {
     if (!inView(n.x, n.z, 3)) continue;
-    if (n.type === 'reed') { keep(`n${n.id}`, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => s[0].frame(n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2)); continue; }
+    if (n.type === 'reed') { keep(`n${n.id}`, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => { const f = n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2; swayReeds(s[0].frame(f), f); }); continue; }
     const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0;
-    keep(`n${n.id}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
+    keep(`n${n.id}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
   }
   for (const b of S.buildings) {
     const cx = b.x + b.w / 2, cz = b.z + b.d / 2; if (!inView(cx, cz, 5)) continue; const v = village(b.v), col = v ? v.color : 0, done = b.prog >= 1;
@@ -231,7 +257,7 @@ function syncStatics(inView) {
       const beds = b.w * b.d, cut = bedsCut(b), tilled = bedsTilled(b), sig = `${cut}|${tilled}`; if (!cut) continue;
       const e = keep(`b${b.id}`, () => Array.from({ length: beds }, (_, i) => prop('bed', G.makeBed, b.x + (i % b.w) + 0.5, b.z + Math.floor(i / b.w) + 0.5, 1, { noShadow: true })), (s) => {
         const g = b.grow || 0, growing = g < 0.1 ? 2 : g < 0.3 ? 3 : g < 0.6 ? 4 : 5;
-        for (let i = 0; i < beds; i++) show(s[i], i >= cut ? -1 : !done ? (i < tilled ? 1 : 0) : b.stage === 'grow' ? growing : b.stage === 'ripe' ? (i < b.reaped ? 7 : 6) : b.stage === 'stubble' ? 7 : i < b.sown ? 2 : 1);
+        for (let i = 0; i < beds; i++) { const f = i >= cut ? -1 : !done ? (i < tilled ? 1 : 0) : b.stage === 'grow' ? growing : b.stage === 'ripe' ? (i < b.reaped ? 7 : 6) : b.stage === 'stubble' ? 7 : i < b.sown ? 2 : 1; show(s[i], f); swayBed(s[i], f); }
       });
       if (e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add((b.z + Math.floor(i / b.w)) * N + b.x + (i % b.w)); }     // the soil under it has changed too
       const stooks = Math.min(beds, Math.ceil((b.sheaves || 0) / 6));
@@ -273,7 +299,7 @@ function fell(f) {
     if (!k.startsWith(`t${f.fell}:`) || k.endsWith(':s')) continue; statics.delete(k); e.gone = true;
     if (state.rate > 20 || state.skip) { for (const s of e.sprites) kill(s); return; }
     const key = `${(f.x + f.dir * 1.25).toFixed(2)},${(f.z + 0.05).toFixed(2)}`;
-    hidden.set(key, 1); falling.push({ s: e.sprites[0], t: 0, thin: e.fade || 0, to: Math.atan2(-stage.right.x * f.dir, stage.up.x * f.dir), key }); return;
+    hidden.set(key, 1); falling.push({ s: e.sprites[0].sway(0), t: 0, thin: e.fade || 0, to: Math.atan2(-stage.right.x * f.dir, stage.up.x * f.dir), key }); return;
   }
 }
 
@@ -524,6 +550,7 @@ function frame(now) {
   // How fast things move on screen: true to life at 1x, a little brisker as time speeds up, never a blur.
   const rate = state.skip ? 1e6 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
   const cal = sim.calendar(), sun = sim.sun(), W = S.weather; coldDay = W.base < 4;
+  blow(W, dt);
   // light, season and weather
   const c = cycle.set(skyHour(sun)), dark = 1 - c.daylight, wet = W.kind === 'rain' || W.kind === 'storm' ? 1 : 0, snowing = W.kind === 'snow' ? 1 : 0;
   rainAmt += (Math.max(wet, snowing) - rainAmt) * Math.min(1, dt * 1.5); snow += ((snowing ? 1 : W.base < 0 ? 0.62 : W.base < 2.5 ? 0.3 : 0) - snow) * Math.min(1, dt * (rate > 30 ? 2 : 0.25));

@@ -5,14 +5,37 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 
 const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   const file = path.join(root, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html' : 'text/javascript' });
+    res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'text/javascript' });
     res.end(data);
   });
 });
+
+// Golden pictures: hashes (FNV-1a) of fixed frames of the kit's demos and of sheets they bake, as build 18 drew them in
+// headless Chromium's software GL (SwiftShader). The campfire, Emberwick and the character workshop must stay pixel for
+// pixel what they were while the kit grows things only the Saga asks for (a sprite's sway is off unless asked for; the
+// baker keeps its materials). Another graphics card rounds a little differently, so the hashes are compared only on
+// SwiftShader and the check says it was skipped anywhere else. A change meant to alter one of these demos updates the hash.
+const GOLDEN = {
+  index: { day: '651ff02b', night: 'faa21ea7', dusk: '786d9f52' },
+  life: { f0: '666e537c', f1: 'ac890b2b' },
+  characters: { f0: '2bc41ef2', f1: '54ea6473' },
+  bakes: { wanderer: '394e1026', fire: 'd231dd46', tree0: '6f6a8da1', tree1: '38857158', stone0: '8a915014', person: 'd3c42970' },
+};
+// In the page: an FNV-1a hash of bytes, and the stamp the page's own modules are loaded with (so that a test imports the
+// very same modules, and not a second copy of them).
+const HELPERS = () => {
+  window.fnv = (bytes, h = 0x811c9dc5) => { for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 16777619) >>> 0; } return h; };
+  window.hex = (h) => h.toString(16).padStart(8, '0');
+  window.stamp = () => [...document.querySelectorAll('script[type=module]')].map((e) => e.textContent).join(' ').match(/\?b=\d+/)?.[0] ?? '';
+  window.software = () => { const gl = document.createElement('canvas').getContext('webgl2'), e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return !!e && /SwiftShader/i.test(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)); };
+};
+// Pages that draw anything with Math.random are given a seeded one, so that a frame is the same frame every time.
+const SEEDED = () => { let s = 12345; Math.random = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296; };
 
 server.listen(0, async () => {
   const browser = await chromium.launch();
@@ -20,8 +43,39 @@ server.listen(0, async () => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(SEEDED);
   await page.goto(`http://localhost:${server.address().port}/?manual=1&mode=day`);
   await page.waitForFunction(() => window.demo, null, { timeout: 20000 });
+  await page.evaluate(HELPERS);
+  const base = `http://localhost:${server.address().port}/`;
+
+  // 0. The kit's demos are drawn exactly as before, and the baker, which now keeps its materials from one bake to the
+  //    next, bakes exactly what it baked before, in a quarter of the time.
+  const early = await page.evaluate(async (GOLDEN) => {
+    const d = window.demo, st = d.stage, R = st.renderer, gl = R.getContext(), out = [], check = (name, pass, detail) => out.push({ name, pass: !!pass, detail });
+    const sw = software(), golden = (name, got, want) => check(name, !sw || Object.keys(want).every((k) => got[k] === want[k]), sw ? Object.keys(want).map((k) => `${k} ${got[k]}${got[k] === want[k] ? '' : ` (want ${want[k]})`}`).join(', ') : 'skipped: hashes are kept for SwiftShader only');
+    const at = (h, t) => { d.clock.hour = h; d.frame(t); return hex(fnv(st.readPixels())); };
+    golden('campfire demo is pixel-identical to build 18', { day: at(12.5, 3), night: at(23, 3), dusk: at(17.3, 7.25) }, GOLDEN.index); d.clock.hour = 12.5;
+    const read = (sheet) => { const w = sheet.target.width, h = sheet.target.height, buf = new Uint8Array(w * h * 4); let hsh = 0x811c9dc5; gl.bindFramebuffer(gl.FRAMEBUFFER, R.properties.get(sheet.target).__webglFramebuffer); for (const k of [0, 1]) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); hsh = fnv(buf, hsh); } gl.readBuffer(gl.COLOR_ATTACHMENT0); R.resetState(); return hex(hsh); };
+    const b = stamp(), K = await import(`./src/index.js${b}`), { bakeMaterials } = await import(`./src/bake.js${b}`), G = await import(`./demo/saga/stages.js${b}`), P = await import(`./demo/saga/props.js${b}`);
+    const man = K.createCharacter(K.completeSpec({ slots: {} })), person = K.bakeSprite(st, man.object, { cell: 64, directions: 8, frames: 8, pose: man.pose('walk') });
+    golden('baked sheets are byte-identical to build 18', { wanderer: read(d.sheets.wanderer), fire: read(d.sheets.fire), tree0: read(d.sheets.trees[0]), tree1: read(d.sheets.trees[1]), stone0: read(d.sheets.stones[0]), person: read(person) }, GOLDEN.bakes);
+    person.dispose(); man.dispose();
+    // Both ways: a hut baked with every material made afresh (as every bake used to be), and again with them kept, after
+    // an oak of another size has used some of the same colours and a sheet of another span; and how long each takes.
+    let links = 0; const link = gl.linkProgram.bind(gl); gl.linkProgram = (p) => { links++; return link(p); };
+    const px = new Uint8Array(4), sync = () => { R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    const hut = G.makeBuilding('hut', { variant: 0 }), oak = P.makeTree('oak', 2, 1);
+    const bakeHut = () => K.bakeSprite(st, hut.object, { cell: 80, anchor: 0.3, directions: 1, frames: hut.frames, pose: hut.pose });
+    const timed = (fresh) => { const t = [], l = []; let hash = ''; for (let i = 0; i < 3; i++) { if (fresh) bakeMaterials.clear(); links = 0; sync(); const t0 = performance.now(), sh = bakeHut(); sync(); t.push(performance.now() - t0); l.push(links); hash = read(sh); sh.dispose(); } return { ms: t.sort((x, y) => x - y)[1], links: l, hash }; };
+    const cold = timed(true);
+    K.bakeSprite(st, oak.object, { cell: 104, anchor: 0.12, directions: 4, frames: oak.frames, pose: oak.pose }).dispose();
+    const warm = timed(false);
+    gl.linkProgram = link;
+    check('a bake keeps its materials: the same sheet, no shader built again, and faster', cold.hash === warm.hash && warm.links.every((n) => n === 0) && cold.links.every((n) => n >= 1) && warm.ms < cold.ms,
+      `hut sheet ${cold.hash} made afresh, ${warm.hash} with materials kept; ${cold.ms.toFixed(1)} ms and ${cold.links.join('/')} programs linked afresh, ${warm.ms.toFixed(1)} ms and ${warm.links.join('/')} kept (${bakeMaterials.size} materials kept)`);
+    return out;
+  }, GOLDEN);
 
   const results = await page.evaluate(() => {
     const d = window.demo, { stage, ground, sheets, walkers } = d, W = stage.width, H = stage.height;
@@ -207,6 +261,56 @@ server.listen(0, async () => {
     walkers.forEach((w) => (w.sprite.object.visible = true)); post.value = 1;
     return out;
   });
+
+  results.unshift(...early);
+
+  // 14. Emberwick and the character workshop, at fixed moments, are drawn as build 18 drew them.
+  for (const [name, url, ready, hook] of [['life', 'life.html?manual=1', () => window.life, 'life'], ['characters', 'characters.html?manual=1&hour=13', () => window.workshop, 'workshop']]) {
+    const other = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+    other.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); other.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
+    await other.addInitScript(SEEDED); await other.goto(base + url); await other.waitForFunction(ready, null, { timeout: 120000 }); await other.evaluate(HELPERS);
+    results.push(await other.evaluate(([name, hook, want]) => {
+      const w = window[hook], st = w.stage, sw = software();
+      if (w.view) w.view.people.forEach((p, i) => { p.t = i * 0.37; });                     // their idle loops start where they started in build 18
+      w.frame(0); const f0 = hex(fnv(st.readPixels())); for (let i = 1; i <= 20; i++) w.frame(i * 0.05); const f1 = hex(fnv(st.readPixels()));
+      return { name: `${name === 'life' ? 'Emberwick' : 'character workshop'} is pixel-identical to build 18`, pass: !sw || (f0 === want.f0 && f1 === want.f1), detail: sw ? `first frame ${f0}${f0 === want.f0 ? '' : ` (want ${want.f0})`}, a second on ${f1}${f1 === want.f1 ? '' : ` (want ${want.f1})`}` : 'skipped: hashes are kept for SwiftShader only' };
+    }, [name, hook, GOLDEN[name]]));
+    await other.close();
+  }
+
+  // 15. The Saga: in a storm a tree's crown moves between two moments and the foot of its trunk does not; its shadow
+  //     caster leans with it. (The tree is drawn alone, with nothing else in the picture, not even the grass that sways
+  //     in front of its foot, and then faded out: what differs is where the tree is drawn. Two such masks a moment apart
+  //     are compared row by row.)
+  {
+    const saga = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    saga.on('pageerror', (e) => errors.push(`saga: ${e.message}`)); saga.on('console', (m) => { if (m.type() === 'error') errors.push(`saga: ${m.text()}`); });
+    await saga.goto(base + 'saga.html?manual=1&seed=7&rate=1'); await saga.waitForFunction(() => window.saga && window.saga.panel, null, { timeout: 120000 }); await saga.evaluate(HELPERS);
+    results.push(await saga.evaluate(async () => {
+      const sg = window.saga, st = sg.stage, S = sg.sim.S, V = st.up.constructor; let T = performance.now();
+      const step = (n) => { for (let i = 0; i < n; i++) { T += 100; sg.frame(T); } };
+      sg.panel.fold(); sg.setRate(0);
+      const v = S.villages.find((u) => u.pop) || S.villages[0];
+      const tree = S.trees.filter((t) => !t.stump && !t.dead && t.age >= 30).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0];
+      sg.focusOn(tree.x, tree.z + 1); S.weather.kind = 'storm'; step(2); st.uniforms.uWind.value = 2.6; step(2);
+      const s = sg.statics.get(`t${tree.id}:2`).sprites[0], W = st.width, H = st.height, high = s.uniforms.uSwayShape.value.w, cell = s.sheet.cell;
+      const sprites = []; st.scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o !== s.mesh) sprites.push(o); });
+      const mask = () => {
+        const time = st.uniforms.uTime.value, shown = sprites.map((o) => o.visible); sprites.forEach((o) => { o.visible = false; }); st.post.uPost.value = 0; s.fade(0);
+        st.render(time); const a = st.readPixels(); s.fade(1); st.render(time); const b = st.readPixels(); s.fade(0);
+        sprites.forEach((o, i) => { o.visible = shown[i]; }); st.post.uPost.value = 1;
+        const m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = a[i * 4] !== b[i * 4] || a[i * 4 + 1] !== b[i * 4 + 1] || a[i * 4 + 2] !== b[i * 4 + 2] ? 1 : 0; return m;
+      };
+      const tilt = () => new V(0, 1, 0).applyQuaternion(s.caster.quaternion).angleTo(new V(0, 1, 0));
+      const o = s.position.clone().project(st.camera), cx = Math.round((o.x + 1) / 2 * W), cy = Math.round((o.y + 1) / 2 * H);      // the root, rows counted from the bottom
+      const count = (m1, m2, lo, hi) => { let n = 0, area = 0; for (let y = Math.max(0, cy + Math.round(lo * high)); y < Math.min(H, cy + Math.round(hi * high)); y++) for (let x = Math.max(0, cx - cell / 2); x < Math.min(W, cx + cell / 2); x++) { const i = y * W + x; area += m1[i]; if (m1[i] !== m2[i]) n++; } return [n, area]; };
+      const first = mask(); let crown = 0, foot = 0, footArea = 0, tilted = 0;
+      for (let k = 0; k < 8; k++) { step(3); const m = mask(), c = count(first, m, 0.55, 1.15), f = count(first, m, -0.02, 0.12); crown = Math.max(crown, c[0]); foot += f[0]; footArea = f[1]; tilted = Math.max(tilted, tilt()); }
+      return { name: 'Saga: in a storm a crown sways and the foot of its trunk stays put; its shadow leans with it', pass: crown > 20 && foot === 0 && footArea > 10 && tilted > 0.005,
+        detail: `tree ${tree.id}, ${high.toFixed(0)} texels tall: up to ${crown} crown px moved over 2.4 s, ${foot} of the ${footArea} px at the foot of the trunk; caster leaned up to ${(tilted * 57.3).toFixed(1)} degrees (wind ${st.uniforms.uWind.value.toFixed(2)})` };
+    }));
+    await saga.close();
+  }
 
   if (errors.length) results.push({ name: 'no page errors', pass: false, detail: errors.join(' | ').slice(0, 300) });
   let failed = 0;
