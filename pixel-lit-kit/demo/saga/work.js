@@ -157,9 +157,16 @@ export function installWork(C) {
   // Where somebody walking out there stops: the place their turn of the days gives them, or the next, with room for
   // three side by side at each. [x, z, tree x, tree z]
   C.woodEdges = woodEdges;
-  C.woodEdge = (v, p) => {
-    const e = woodEdges(v), slots = [];
-    for (let j = 0; j < e.length; j++) { const k = (p.id + calendar().day + j) % e.length, [x, z, tx, tz] = e[k], d = dist(x, z, tx, tz) || 1; for (const r of C.row(x, z, (z - tz) / d, (tx - x) / d, 0.7, 3, k * 3)) slots.push([r[0], r[1], r[2], tx, tz]); }
+  // (alone: one who wants to be on their own goes only to a stretch of the edge with nobody there, or on the way there, within
+  // 6 m; with none such, they do not go)
+  C.woodEdge = (v, p, alone = false) => {
+    const e = woodEdges(v), slots = [], by = [];
+    if (alone) for (const q of S.people) { if (q === p || q.gone || q.asleep || q.in) continue; const s = q.task && q.task.spot; by.push(s && s.length > 3 && s[0] === `edge:${v.id}` ? [s[2], s[3]] : C.pos(q)); }
+    for (let j = 0; j < e.length; j++) {
+      const k = (p.id + calendar().day + j) % e.length, [x, z, tx, tz] = e[k], d = dist(x, z, tx, tz) || 1;
+      if (alone && by.some((b) => Math.abs(b[0] - x) < 6 && Math.abs(b[1] - z) < 6 && dist(b[0], b[1], x, z) < 6)) continue;
+      for (const r of C.row(x, z, (z - tz) / d, (tx - x) / d, 0.7, 3, k * 3)) slots.push([r[0], r[1], r[2], tx, tz]);
+    }
     const s = C.claim(p, `edge:${v.id}`, slots); return s ? [s[1], s[2], s[3], s[4]] : null;
   };
   function noTrees(v) { if (v.cond.bare && S.t - v.cond.bareAt < YEAR) return; v.cond.bareAt = S.t; v.cond.bare = emit('scarcity', `${v.name} has cut down every tree within easy reach.`, { v: v.id, w: 3 }); if (!v.customs.some((c) => c.k === 'plant')) { v.customs.push({ k: 'plant', since: S.t, text: 'A sapling is planted for every child born.' }); v.plantDue = 6; emit('custom', `${v.name} resolved to plant a sapling for every child born.`, { v: v.id, because: [v.cond.bare], w: 2 }); } }

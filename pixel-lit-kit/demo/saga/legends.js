@@ -277,7 +277,7 @@ export function installLegends(C) {
       if (!tale.far && home && age > 300 * DAY && Math.abs(((doy - calendar(tale.t).doy + 547) % 365) - 182) <= 1) { const y = Math.round(age / YEAR); due = true; say(2.5, `it was ${y === 1 ? 'a year' : `${num(y)} years`} ago to the day`); }
       const feasting = feast && feast.tale === tale.id && !feast.told; if (feasting) say(4, `it is ${feast.name}, and this is the tale of it`);
       if (own) say(0.3 + 0.4 * p.g.zest, 'it is my own story');
-      else if (h && folk.includes(h)) say(0.4, `${h.name} is sitting right here`);
+      else if (h && folk.includes(h)) say(0.4, `${h.name} is there at the fire`);      // (among those at the fire, wherever the teller is when weighing it)
       else if (h && C.kin(p, h)) say(0.5, `${h.name} ${h.dead ? 'was' : 'is'} my own kin`);
       if (L[4] === 0 && !own && others) say(0.2 + 0.5 * others, 'I was there');
       if (v.alert > S.t && (tale.kind === 'wolfkill' || tale.kind === 'wolfshare')) say(1.2, 'the wolves are about again');
@@ -401,6 +401,9 @@ export function installLegends(C) {
     if (v.telling.out.length >= folk.length) { v.telling.until = S.t; p.say = ''; C.note(p, `I began ${name}, but nobody had an ear for it tonight. It will keep.`); S.loreRev++; return false; }
     // children at play within call come running to hear it
     for (const q of C.around(p, 15, (x) => x.village === v.id && x.age >= 4 && x.age < ADULT && !x.asleep && !x.io && x.task && x.task.k === 'play' && !folk.includes(x))) { C.plan(q, 'listen', [['go', ...C.seat(q, v, 2.3 + (q.id % 3) * 0.5), 'run'], ['face', p.x, p.z], ['fx', 'company', 'tale', p.id], ['do', dur, 'sit']], `${p.name} is telling a tale! Running to hear it.`); if (q.task && q.task.k === 'listen') C.hold(p, q); n++; }
+    // (and who else is within earshot as it begins, at something of their own, eating, fishing, standing about: one who is
+    // still there at the same thing when it ends has heard it all, though they did not sit down to it; see FX.told)
+    v.telling.near = C.around(p, 7, (q) => !q.asleep && !q.leg && q.age >= 4 && !!q.task && !(q.task.k === 'listen' && q.task.held === p.id) && !v.telling.out.includes(q.id)).map((q) => [q.id, q.task.k]);
     C.note(p, n ? `Telling ${name} to ${num(n)} at the fire.` : `Telling ${name} at the fire.`);       // (to those who settled to listen, once they had)
     S.loreRev++;
   };
@@ -411,7 +414,9 @@ export function installLegends(C) {
     const ver = tg.ver, name = title(tale), L = p.lore[id], f = F(tale, ver), stone = tale.stone[v.id], right = stone ?? 0, fresh = !tale.told[v.id] && held(tale, v).n <= 1;
     // (who heard it: those who settled to listen and are sitting there still, within 7 m; not whoever happened to be about)
     const ears = C.around(p, 7, (q) => !q.asleep && !q.leg && q.age >= 4 && q.task && q.task.k === 'listen' && q.task.held === p.id); C.release(p, null, false);
-    C.settle(p); tg.until = Math.min(tg.until, S.t); tg.n = ears.length; v.fed = [fed(v) + 1, S.t];
+    // (and those within earshot from its beginning to its end, at the same thing all along: they heard it too)
+    const near = tg.near || [], over = near.length ? C.around(p, 7, (q) => !q.asleep && !q.leg && q.age >= 4 && !!q.task && !ears.includes(q) && near.some((x) => x[0] === q.id && x[1] === q.task.k)) : [], heard = over.length ? ears.concat(over) : ears;
+    C.settle(p); tg.until = Math.min(tg.until, S.t); tg.n = heard.length; tg.near = null; v.fed = [fed(v) + 1, S.t];
     // Someone who was there, or who knows what the stone says, may not let it pass.
     let obj = null;
     if (ver !== right && (stone != null || !facts(tale.truth, f))) {
@@ -419,14 +424,14 @@ export function installLegends(C) {
       for (const q of could) if (chance(S, clamp(0.25 + 0.6 * q.g.nerve + (tale.truth.hero === q.id ? 0.25 : 0), 0, 0.95))) { obj = q; break; }
     }
     let sided = 0;
-    for (const q of ears) {
+    for (const q of heard) {
       C.settle(q); q.need.joy = clamp(q.need.joy + 0.12); q.need.social = clamp(q.need.social + 0.15); C.think(q, 'tale', 0.05, 30); q.skill.lore = Math.min(10, q.skill.lore + 0.004); q.fill = [fill(q) + 1, S.t];
       if ((tale.told[v.id] || 0) >= 8 && tale.truth.hero && !C.living(tale.truth.hero)) C.gripe(q, 'glory', 0.5);
       if (q === obj) continue;
       if (obj && chance(S, 0.8)) { sided++; hear(q, obj, tale, right); } else hear(q, p, tale, ver);
     }
     if (obj) {
-      const d = differ(f, F(tale, right)), yields = p.g.honest > 0.35 || sided * 2 >= ears.length, how = ver ? tale.vers[ver].why : '';
+      const d = differ(f, F(tale, right)), yields = p.g.honest > 0.35 || sided * 2 >= heard.length, how = ver ? tale.vers[ver].why : '';
       emit('dispute', `${p.name} told ${name} by the fire${d ? ` and ${d[0]}` : ''}. ${obj.name}, who ${stone != null ? 'knows what is cut in the stone' : 'was there'}, said ${d ? d[1] : 'that was not how it went'}. ${yields ? `${p.name} let it stand corrected.` : `${p.name} would not take it back.`}`, { who: [p.id, obj.id], v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } });
       C.note(obj, `That is not how it was, and I said so in front of everyone.`); C.note(p, yields ? `${obj.name} set me right in front of everyone.` : `${obj.name} says I have it wrong. I know what I know.`);
       if (ver) tale.vers[ver].no = [S.t, obj.id]; obj.lore[id][1] = S.t;
@@ -442,7 +447,7 @@ export function installLegends(C) {
     const at = `Listening to ${p.name} tell ${name}.`, by = `${p.name} is telling ${name}. `, ran = `${p.name} is telling a tale! Running to hear it.`;
     for (const q of ears) if (q.say === at || q.say === ran || (q.say && q.say.startsWith(by))) q.say = `Heard ${p.name} tell ${name}.`;
     tale.told[v.id] = (tale.told[v.id] || 0) + 1; tale.at[v.id] = S.t;
-    v.lastTold = { by: p.id, tale: id, ver, t: S.t, n: ears.length, why: tg.why, note: tg.note, how: tg.how, obj: obj ? obj.id : 0 };
+    v.lastTold = { by: p.id, tale: id, ver, t: S.t, n: heard.length, sat: ears.length, why: tg.why, note: tg.note, how: tg.how, obj: obj ? obj.id : 0 };
     if (fresh && (tale.far || tale.v !== v.id)) emit('tale', `${p.name} told ${name} by the fire in ${v.name}. Nobody there had heard it before.`, { who: [p.id], v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } });
     customs(tale, v); S.loreRev++;
   };
