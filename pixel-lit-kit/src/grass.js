@@ -6,6 +6,9 @@ uniform sampler2D uMask;uniform vec4 uBounds;
 uniform vec3 uBlade[4],uFlower[6],uSoil;
 uniform float uFlowerCount,uSnow,uHasTint;uniform sampler2D uTint;
 uniform vec4 uPress[4];
+// How tall a blade may grow (rows, at most MAXH) and how far it may lean (columns, at most 2): ground.shorten() lowers
+// them for a slower machine.
+uniform int uMaxH,uCols;
 varying vec3 vWorld;
 const int MAXH=6;
 // Where on the ground (y=0) the centre of a screen-lattice cell lies.
@@ -26,16 +29,22 @@ void main(){
   vec4 blade=vec4(-1.0);vec2 root=vec2(0.0);float rows=0.0,row=0.0,lean=0.0,gust=0.0;bool flower=false;
   // Roots lower on screen are nearer the lens: test those first.
   for(int k=MAXH;k>=0&&blade.x<0.0;k--){
+    if(k>uMaxH)continue;
     for(int du=-2;du<=2;du++){
+      if(du>uCols||du< -uCols)continue;
       ivec2 c=ivec2(cell)-ivec2(du,k);
-      vec4 h=kitHash(c);vec2 g=groundOf(vec2(c));vec4 m=maskAt(g);
+      vec4 h=kitHash(c);
+      // The tests below at their most lenient (the mask's grass is at most 1): a candidate that fails these fails them
+      // too, so it is let go before the mask is read.
+      if(h.x>=.921||float(k)>=3.0+floor(h.y*float(uMaxH-2)*1.001+.5))continue;
+      vec2 g=groundOf(vec2(c));vec4 m=maskAt(g);
       if(h.x>=m.r*.92)continue;
-      float tall=2.0+floor(h.y*float(MAXH-2)*(.35+.65*m.r)+.5);
+      float tall=2.0+floor(h.y*float(uMaxH-2)*(.35+.65*m.r)+.5);
       bool bloom=h.w>1.0-.16*m.g;
       if(bloom)tall+=1.0;
       float height=max(1.0,floor(tall*(1.0-.75*pressAt(g))+.5));
       if(float(k)>=height)continue;
-      float gu=kitGust(g),bend=clamp(uWind*uSide*gu*(1.0+1.4*h.z)*tall/float(MAXH),-2.0,2.0);
+      float gu=kitGust(g),bend=clamp(uWind*uSide*gu*(1.0+1.4*h.z)*tall/float(uMaxH),-float(uCols),float(uCols));
       float t=float(k)/max(1.0,height-1.0);
       if(floor(bend*t*t+.5)!=float(du))continue;
       blade=h;root=g;rows=height;row=float(k);lean=bend;gust=gu;flower=bloom;break;
@@ -109,6 +118,7 @@ export function createGround(stage, {
     uBlade: { value: colors(blades, 4) }, uFlower: { value: colors(flowers, 6) },
     uFlowerCount: { value: Math.min(6, flowers.length) }, uSoil: { value: new THREE.Color(soil) },
     uPress: { value: press }, uTint: { value: tint || mask }, uHasTint: { value: tint ? 1 : 0 }, uSnow: { value: 0 },
+    uMaxH: { value: 6 }, uCols: { value: 2 },
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({
     uniforms, fragmentShader: FRAG,
@@ -116,7 +126,10 @@ export function createGround(stage, {
   }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.frustumCulled = false;
-  return { object: mesh, uniforms, press };
+  // Shorter, stiffer grass for a slower machine: blades at most `rows` texels tall (2 to 6, as built 6), leaning at most
+  // `cols` (0 to 2, as built 2). Each pixel then asks fewer blades whether they cover it.
+  const shorten = (rows = 6, cols = 2) => { uniforms.uMaxH.value = Math.max(2, Math.min(6, rows | 0)); uniforms.uCols.value = Math.max(0, Math.min(2, cols | 0)); };
+  return { object: mesh, uniforms, press, shorten };
 }
 
 // Paint a mask with the 2D canvas API. draw(ctx, toPx) gets a context whose
