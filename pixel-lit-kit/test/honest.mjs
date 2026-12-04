@@ -1,0 +1,740 @@
+#!/usr/bin/env node
+// Honest lines: an acceptance test for what the Emberwick Saga villagers think, say and give as reasons.
+// Every line shown on a person's card (the line, the mind log, "what they chose and what else they weighed") must be
+// TRUE when it is shown, and claim only what that person could know. This runs worlds headless and checks.
+//
+// Run from the pixel-lit-kit folder:
+//   node test/honest.mjs                 quick: a fresh spring, a lived-in village with children, a winter (a few minutes)
+//   node test/honest.mjs --full          the six long runs of the honest-lines plan (much longer)
+// options: [--dir=<path to demo/saga>] [--runs=seed:warm:days,...] [--every=3] [--cache=<dir>] [--jobs=2]
+//          [--json=<out.json>] [--verify[=seed:warm:days]] [--quiet] [--brief] [--strict] [--selftest]
+//   --dir     the sim to test (default: ../demo/saga beside this file)
+//   --runs    each run: a seed, days lived unwatched first (to reach a village with children; 0 = a fresh world), days watched.
+//             quick (default): 7:0:20,1:912:20,1:1010:15 — a fresh spring; the third summer of seed 1 (children about);
+//             the same world on into its third winter. About a minute once the worlds are kept; the first time, seed 1
+//             must first live 1010 days unwatched (some minutes more).
+//             --full: 1:0:60,7:0:60,13:0:60,7:912:60,13:912:60,1:912:190 — three fresh springs, three lived-in summers
+//             (two and a half years on, children about), and seed 1 on through autumn and its third winter.
+//   --every   sim minutes between looks at everyone (what a watcher could see on the card)
+//   --cache   where worlds lived through unwatched are kept, by seed, days and a hash of the sim's source
+//             (default test/.honest-cache). A longer warm-up starts from the longest one already kept for that seed.
+//   --jobs    runs at once, each in its own process (default 2)
+//   --verify  first prove the checker does not change the world: a hooked and an unhooked run must save the same
+//             (default 7:0:12; give seed:warm:days for another world, or several separated by commas)
+//   --json    write the whole report (the table, every rule's counts, sub-reasons and examples, each run) to a file
+//   --brief   leave out the full examples after the table
+//   --selftest  try the checker's own parts on made-up lines in a fresh world (a few seconds) and exit
+//   --strict  exit 1 if any HARD rule (sev false or unknowable) is broken even once, or if in the lived-in runs fewer than
+//             40% of looks at a child at its play spot name a playmate (so play lines cannot pass by naming nobody, or by
+//             changing form so that the play rules no longer read them); otherwise exit 0 and just report
+// How it looks without changing anything: each person's mind log gets its own push (so a new thought is checked at the
+// instant it is written), and `why` and `seen` get setters (so the reasons are checked at the instant they are weighed,
+// and a sighting of the store is known to be the person's own look or something they were told). A few effects are
+// wrapped to watch them happen (healing, cooking, putting down, the daily round of incidents); each wrapper only reads
+// and then calls the real one. The card's line is checked every few minutes. Only sim.pos() is used for where people
+// are (locate() and settle() would change the world). No random number is drawn here.
+// When the sim's lines change form, the rules below must learn the new form, or those lines pass unchecked (RE_PLAY,
+// RE_FIRENAMES, RE_GOING, AGO, the FIXED label map...). For play, the floor under --strict catches it.
+import { pathToFileURL, fileURLToPath } from 'url';
+import path from 'path';
+import fs from 'fs';
+import crypto from 'crypto';
+import { spawn } from 'child_process';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const arg = Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
+const QUICK = '7:0:20,1:912:20,1:1010:15', FULL = '1:0:60,7:0:60,13:0:60,7:912:60,13:912:60,1:912:190';
+const DIR = path.resolve(arg.dir || path.join(HERE, '../demo/saga'));
+const EVERY = +(arg.every ?? 3), RUNS = (arg.runs ?? (arg.full ? FULL : QUICK)).split(',').filter(Boolean).map((x) => x.split(':').map(Number));
+const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
+const SIMHASH = crypto.createHash('sha1').update(fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n')).digest('hex').slice(0, 10);
+const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.join(DIR, 'sim.js')).href);
+const { sunrise, sunset } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
+const say = (...a) => { if (!arg.quiet) console.log(...a); };
+
+// ---- the rules ---------------------------------------------------------------------------------------------------------
+// kind: 'say' = the line on the card, checked whenever we look; 'mind' = a thought, checked when it is written and then
+// counted as visible for as long as it stays in the log (some of these rules also check reasons, see the claim); 'why' = a
+// reason in the weighed list, checked when weighed and visible for as long as that list is on the card; 'card' / 'scene' =
+// what the card or the picture shows, checked whenever we look; 'event' = something that happens (a chronicle entry),
+// checked when it happens.
+// sev: 'false' (says what is not so), 'unknowable' (says what they could not know), 'stale' (was so, no longer is), 'odd' (true but misleading)
+// A rule is HARD when its sev is false or unknowable: --strict fails on any breach of one.
+const RULES = {};
+const rule = (id, o) => { RULES[id] = { id, hard: o.sev === 'false' || o.sev === 'unknowable', ...o }; };
+// children's play (fix 1). A play line may name several: "Playing with A, B and C( by Mother| on the green)." Every name is checked.
+rule('play-partner', { kind: 'say', sev: 'false', tpl: 'Playing with {P}, {Q} and {R}( by Mother| on the green). / Playing by Mother.', claim: 'each {P} is within 5 m of me (or of where I am running to) and is playing too; "by X": X is within 8 m and out of doors' });
+rule('play-mutual', { kind: 'say', sev: 'false', tpl: 'Playing with {P}, ...', claim: 'each {P} is playing with me: their own play line names me among the others' });
+rule('play-said', { kind: 'mind', sev: 'false', tpl: 'Playing with {P}, ... (when said)', claim: 'said as the plan is made: each {P} is playing (or free) and I am heading to them; said later (on arrival, or as the game changes): each {P} is within 5 m and playing' });
+rule('why-pal-about', { kind: 'why', sev: 'unknowable', tpl: 'play · {P} is about / {P} and {Q} are free to play / {P} is playing', claim: '"about": {P} is within 20 m; "free to play": each is awake, out of doors, idle or at play, within 12 m (call); "playing": each is at play, within 30 m (sight)' });
+// the fireside (fix 2)
+rule('with-the-others', { kind: 'say', sev: 'false', tpl: 'Going to sit by the fire with the others.', claim: 'at least two others are at (or heading to) the fire' });
+rule('with-the-others-said', { kind: 'mind', sev: 'false', tpl: 'Going to sit by the fire with the others.', claim: 'when said: at least two others are at or heading to the fire' });
+rule('fire-names', { kind: 'say', sev: 'false', tpl: 'Sitting by the fire with {P}, {Q} and N others. (also "Eating ...", "at the hearth")', claim: 'each {P} is seated at the fire (no walk under way, sitting, warming, eating, listening or talking, awake, within 3.6 m); at least names + N are seated; and I am there myself' });
+rule('by-the-fire', { kind: 'say', sev: 'false', tpl: '... by the fire ...', claim: 'the fire is lit, and (once there) I am within 4.6 m of it' });
+rule('fire-lit-said', { kind: 'mind', sev: 'false', tpl: '... by the fire ... (when said)', claim: 'when said: the fire is lit' });
+rule('cold-line', { kind: 'say', sev: 'stale', tpl: 'Cold to the bone. Going to the fire.', claim: 'I am still cold (warm < 0.85) and the fire is lit' });
+rule('cold-fire-out', { kind: 'say', sev: 'stale', tpl: 'Cold, and the fire is out. ...', claim: 'the fire is still out' });
+rule('sitting-with-others', { kind: 'say', sev: 'false', tpl: 'Nothing pressing. Sitting by the fire with the others.', claim: 'once seated: at least two others are sitting by the fire (seated, awake, not walking)' });
+rule('why-n-sitting', { kind: 'why', sev: 'false', tpl: 'sit by the fire a while · N are sitting by the fire', claim: 'N others are sitting (seated, awake) by the fire as it is weighed' });
+rule('calling-on-empty', { kind: 'say', sev: 'odd', tpl: 'Nothing pressing. Calling on {P}.', claim: 'once at the door, {P} is there (indoors at home, or within 6 m)' });
+rule('nothing-pressing', { kind: 'say', sev: 'false', tpl: 'Nothing pressing. ...', claim: 'no need is pressing (food >= .2, water >= .15, warmth >= .25)' });
+rule('warm-sun', { kind: 'say', sev: 'stale', tpl: 'Warm sun and nothing pressing. Lying down in the grass.', claim: 'it is day, clear and at least 11 degrees (chosen above 13)' });
+// lines that outlive their moment (fix 6)
+rule('going-at', { kind: 'say', sev: 'stale', tpl: '... Going to / Walking (down|out) to / Running to ... (while already there)', claim: 'I am still on my way: not at a do step of the plan' });
+// tales and lessons (fixes 9, 10)
+rule('listen-teller', { kind: 'say', sev: 'false', tpl: 'Listening to {P} tell {T}. / {P} is telling {T}. ...', claim: '{P} is telling that tale right now, within 9 m once I sit' });
+rule('listen-after-tale', { kind: 'say', sev: 'stale', tpl: 'Listening to {P} tell {T}.', claim: 'the tale has not ended (listeners sit on 20-44 s after it)' });
+rule('listen-teacher', { kind: 'say', sev: 'false', tpl: '{P} is teaching by the fire. Going to listen.', claim: '{P} is teaching right now, within 12 m once I sit' });
+rule('tale-quote', { kind: 'say', sev: 'false', tpl: '“<the tale>”', claim: 'I am telling it right now' });
+rule('talk-say', { kind: 'say', sev: 'stale', tpl: 'A good talk with {P}. / Words with {P}.', claim: '{P} is still within 6 m' });
+// what the store holds (fixes 7, 8)
+rule('store-claim', { kind: 'say', sev: 'unknowable', tpl: '<job>: the water jar is dry / the woodpile is down to N / the store will not last ...', claim: 'matches what I last saw (p.seen), and what is there' });
+rule('store-claim-said', { kind: 'mind', sev: 'unknowable', tpl: '<job>: <store claim> (when said)', claim: 'when said: matches what I last saw (p.seen)' });
+rule('why-store', { kind: 'why', sev: 'unknowable', tpl: '<job> · <store claim>', claim: 'when weighed: matches what I last saw (p.seen)' });
+rule('ago-true', { kind: 'mind', sev: 'false', tpl: '... the jar had water in it earlier today / there was food in the store yesterday ... (thoughts and reasons)', claim: 'the time word fits the calendar of my last sighting of the store (p.seen.t) against now: just now (1 h), an hour ago (0.4-2.5 h), this morning, earlier today (the same day), last night (the night just gone), yesterday / since yesterday (the day before), for days (2+ days), a few days ago (2-6), a while ago (7+)' });
+rule('looked-self', { kind: 'mind', sev: 'unknowable', tpl: '... when I (last) looked ... (thoughts and reasons)', claim: 'the sighting is my own look at the store, not one I was told about in talk, and I have looked at all' });
+rule('nobody-cooked', { kind: 'mind', sev: 'false', tpl: 'Cold fish. Nobody had cooked.', claim: 'the pot is empty and no pot was cooked at this fire since sunrise' });
+// talk
+rule('stopped-to-talk', { kind: 'mind', sev: 'false', tpl: '{P} stopped to talk. / {P} and I did not see eye to eye.', claim: '{P} is within 5 m and awake' });
+rule('talk-while-busy', { kind: 'mind', sev: 'odd', tpl: '{P} stopped to talk. / A good talk with {P}.', claim: 'the other one was free to talk (not walking past, working, telling or listening to a tale)' });
+rule('taught-us', { kind: 'mind', sev: 'false', tpl: '{P} taught us {T}.', claim: 'I was at the lesson (listening to {P}, or went to listen within the hour)' });
+rule('lesson-left-early', { kind: 'mind', sev: 'odd', tpl: '{P} taught us {T}.', claim: 'I was still at the lesson when it ended' });
+rule('told-n-listening', { kind: 'mind', sev: 'false', tpl: 'Told {T}. N were listening.', claim: 'N people were listening (not merely within 7 m)' });
+rule('telling-to-n', { kind: 'mind', sev: 'odd', tpl: 'Telling {T} to N at the fire.', claim: 'N people then listened' });
+rule('asked-tale', { kind: 'mind', sev: 'false', tpl: 'Asked {P} for a tale.', claim: 'I was among the children who asked: at the fire (settled, within 7 m, fond of {P}) when {P} decided to tell one because "the children asked", or the one child named in "{C} asked for one"' });
+// reasons
+rule('why-everyone-there', { kind: 'why', sev: 'false', tpl: 'join the feast · everyone is there', claim: 'at least half the village is at the fire' });
+rule('why-hardly-spoken', { kind: 'why', sev: 'false', tpl: 'sit with the others · I have hardly spoken to anyone', claim: 'company need below 0.7 and no talk in the last 2 hours' });
+rule('why-company', { kind: 'why', sev: 'false', tpl: '... · I could do with company', claim: 'company need below 0.7' });
+rule('why-nothing-presses', { kind: 'why', sev: 'false', tpl: 'take it easy · nothing presses', claim: 'no need is pressing' });
+rule('quiet-water', { kind: 'why', sev: 'false', tpl: 'walk down to the water · it is quiet by the water', claim: 'at most one other person is within 6 m of the landing' });
+rule('roof-motive', { kind: 'mind', sev: 'false', tpl: 'I am tired of sleeping under canvas (thoughts and reasons)', claim: '"sleeping under canvas" only from someone whose home is a tent; and no reason starts with a lower-case "i "' });
+// deeds and the chronicle (fixes 11, 13, 15, 17)
+rule('heal-reach', { kind: 'mind', sev: 'false', tpl: '{H} came and saw to me. (when the tending is done)', claim: 'the healer is with the patient when the tending takes effect: both out of doors within 2.5 m, or in the same building' });
+rule('guest-hour', { kind: 'mind', sev: 'false', tpl: 'Walking to {V} for the festival.', claim: 'set out no earlier than 3 h before the festival begins, and reach the host fire between its start (15 min early at most) and its end' });
+rule('witness-awake', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} was first to reach it / the trader left {P} a tale / {P} caught {T} ... by night', claim: 'the named witness was awake and out of doors within sight (star 60 m, which wakes a sleeper; cart 15 m; store 30 m), and "first to reach it" is said once they have reached it' });
+rule('wedding-dead', { kind: 'say', sev: 'false', tpl: 'Celebrating the wedding of {A} and {B}.', claim: 'both of them are alive' });
+rule('body-store', { kind: 'say', sev: 'false', tpl: 'Carrying this back to the store. (with a body) / a body put down at the store', claim: 'nobody carries a body to the store or puts one down there' });
+rule('grave-grief', { kind: 'mind', sev: 'false', tpl: "Going to {P}'s grave.", claim: '{P} is the death I am grieving' });
+// the rest
+rule('named-near', { kind: 'say', sev: 'false', tpl: '(any other line naming a living person, present tense)', claim: 'that person is within 10 m (or where I am going is); lines the rules above check are left to them; quotes are skipped; a past ask ("X asked me to play.", "Asked X to play.") is checked once, when written' });
+rule('pick-mismatch', { kind: 'card', sev: 'false', tpl: '(highlighted pick in "what they chose")', claim: 'what they are doing is the highlighted choice' });
+rule('one-sided-talk', { kind: 'scene', sev: 'false', tpl: '(talking animation)', claim: 'someone is there talking back' });
+rule('group-generic', { kind: 'scene', sev: 'odd', tpl: '(3+ sitting together)', claim: 'at least one line in the group shows they are together (a name, a talk, a tale)' });
+
+// ---- counting ----------------------------------------------------------------------------------------------------------
+const blank = () => ({ shown: 0, bad: 0, events: 0, badEvents: 0, visible: 0, subs: {}, ex: [] });
+const KINDS = () => ({ say: 0, why: 0, mind: 0, card: 0, scene: 0, event: 0 });
+const TOT = { runs: [], samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])) };
+const SEASON = ['spring', 'summer', 'autumn', 'winter'];
+const looksAt = (id) => ['say', 'card', 'scene'].includes(RULES[id].kind);       // counted per look, not per thing written or done
+
+const kept = (seed, warm) => path.join(CACHE, `s${seed}_w${warm}_${SIMHASH}.save`);
+function warmWorld(seed, warm) {
+  if (!warm) return createSim({ seed });
+  const file = kept(seed, warm);
+  if (!fs.existsSync(file)) {
+    // start from the longest-lived copy of this world already kept (same seed, same sim), or from nothing: the same
+    // world either way, since a world unfolds the same however it is stepped and a save picks up exactly where it was
+    let from = 0; const re = new RegExp(`^s${seed}_w(\\d+)_${SIMHASH}\\.save$`);
+    for (const f of fs.existsSync(CACHE) ? fs.readdirSync(CACHE) : []) { const m = f.match(re); if (m && +m[1] < warm && +m[1] > from) from = +m[1]; }
+    const t0 = Date.now(), w = from ? createSim({ state: fs.readFileSync(kept(seed, from), 'utf8') }) : createSim({ seed });
+    for (let d = from; d < warm; d += 30) w.stepMs(Math.min(30, warm - d) * 24 * MS);
+    fs.mkdirSync(CACHE, { recursive: true }); const tmp = `${file}.${process.pid}`; fs.writeFileSync(tmp, w.save()); fs.renameSync(tmp, file);
+    say(`  seed ${seed}: lived ${warm - from} days unwatched${from ? ` on from day ${from}` : ''} in ${((Date.now() - t0) / 1000).toFixed(0)} s (kept in ${path.relative(process.cwd(), file)})`);
+  }
+  return createSim({ state: fs.readFileSync(file, 'utf8') });              // the same world a later run will load
+}
+
+function runWorld(seed, days, hooks = true, warm = 0) {
+  const w = warmWorld(seed, warm), S = w.S, C = w.C;
+  const run = { seed, warm, days, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
+  const clock = (t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
+  const when = () => { const t = S.t, d = Math.floor(t / 24); return `day ${d} ${clock(t)} (${SEASON[Math.floor((d % 365) / 91.25)]})`; };
+  const who = (p) => `${p.name} ${p.family} (${p.age < 1 ? 'baby' : Math.floor(p.age) + 'y'}, #${p.id})`;
+  const at = (o) => { const q = w.pos(o, [0, 0, -1]); return [q[0], q[1]]; };
+  const dist = (a, b) => { const p = Array.isArray(a) ? a : at(a), q = Array.isArray(b) ? b : at(b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+  const cheb = (a, b) => { const p = at(a), q = at(b); return Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])); };
+  const vil = (p) => S.villages.find((v) => v.id === p.village);
+  const hearth = (v) => [v.x + 0.5, v.z + 0.5];
+  const named = (name, p) => { const all = S.people.filter((q) => !q.gone && q.name === name); return all.find((q) => q.village === p.village) || all[0] || null; };
+  const stepOf = (q) => q.task && q.task.steps[q.task.i];
+  const phase = (q) => { if (q.asleep) return 'sleep'; const st = stepOf(q); if (!st) return 'none'; if (q.leg || st[0] === 'go') return 'go'; return st[0]; };
+  const goal = (q) => { const t = q.task; if (!t) return null; for (let i = t.i; i < t.steps.length; i++) if (t.steps[i][0] === 'go') return [t.steps[i][1], t.steps[i][2]]; return null; };
+  const firstGoal = (q) => { const t = q.task; if (!t) return null; const g = t.steps.find((s) => s[0] === 'go'); return g ? [g[1], g[2]] : null; };
+  const f1 = (x) => (Math.round(x * 10) / 10).toString();
+  const doingOf = (q) => q.gone ? 'dead' : q.asleep ? 'asleep' : q.in ? 'indoors' : `${q.leg ? (q.act === 'run' ? 'running' : 'walking') : q.act}${q.task ? `, task ${q.task.k}` : ''}`;
+  const brief = (q, from) => `${q.name}: ${from ? f1(dist(from, q)) + ' m away, ' : ''}${doingOf(q)}${q.say ? `, says "${q.say.length > 70 ? q.say.slice(0, 67) + '...' : q.say}"` : ''}`;
+  const listOf = (s) => s.split(/, | and /).map((x) => x.trim()).filter(Boolean);                       // "A, B and C" -> [A, B, C]
+  const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  const count = (s) => { const m = s.match(/^(\S+) others?$/); if (!m) return -1; const k = WORDS.indexOf(m[1].toLowerCase()); return k >= 0 ? k : /^\d+$/.test(m[1]) ? +m[1] : -1; };   // "3 others" -> 3, a name -> -1
+  // A need as it is this instant, worked out on a copy: the sim's own settle() would change the world.
+  const needNow = (p) => {
+    const n = { ...p.need }, dt = (S.ms - p.nt) / MS; if (dt <= 0 || p.age < WALKS) return n;
+    const v = vil(p), temp = S.weather.temp, rate = (p.asleep ? 0.6 : 1) / (p.age < ADULT ? 22 : 19), sip = (p.asleep ? 0.45 : 1) * (temp > 22 ? 1.4 : 1) / 7.5;
+    n.food = Math.max(0, n.food - dt * rate); n.thirst = Math.max(0, n.thirst - dt * sip);
+    if (p.asleep) n.rest = Math.min(1, n.rest + dt / 7.5); else { n.rest = Math.max(0, n.rest - dt / 17); n.social = Math.max(0, n.social - dt / 45); }
+    const [x, z] = at(p), byFire = v && v.fuel > 0 && Math.abs(x - v.x - 0.5) < 4.5 && Math.abs(z - v.z - 0.5) < 4.5;
+    if (p.in || byFire) n.warm = Math.min(1, n.warm + dt * 0.6);
+    else if (temp < 12) n.warm = Math.max(0, n.warm - dt * (12 - temp) / 70 * (p.coat > 0 ? 0.4 : 1) * (S.weather.kind === 'clear' ? 1 : 1.5) * (p.asleep ? 1.3 : 1));
+    else n.warm = Math.min(1, n.warm + dt * 0.3);
+    return n;
+  };
+  const pressing = (n) => [n.food < 0.2 ? `food ${f1(n.food)}` : '', n.thirst < 0.15 ? `water ${f1(n.thirst)}` : '', n.warm < 0.25 ? `warmth ${f1(n.warm)}` : ''].filter(Boolean);
+  // Who is at a village's fire: awake, out of doors, within 4.6 m of it and not just walking past.
+  const atFire = (v, but, heading = false) => { const h = hearth(v); return S.people.filter((q) => q !== but && !q.gone && q.age >= WALKS && !q.in && !q.asleep && q.village === v.id && (() => { const g = q.leg ? goal(q) : null; if (dist(q, h) < 4.6) return !q.leg || (g && Math.hypot(g[0] - h[0], g[1] - h[1]) < 4.6); return heading && q.leg && g && Math.hypot(g[0] - h[0], g[1] - h[1]) < 4.6; })()); };
+
+  // record one look (kind say/card/scene) or one event (mind/why/event)
+  // up to six distinct incidents per rule and run (not the same person saying the same thing a look later)
+  const example = (r, p, line, truth, sub) => { if (r.ex.length >= 6 || r.ex.some((e) => e.who === who(p) && e.line === line)) return; r.ex.push({ seed, when: when(), who: who(p), line, truth, sub }); };
+  const shown = (id) => { run.rules[id].shown++; };
+  const bad = (id, p, line, truth, sub = '') => { const r = run.rules[id]; r.bad++; r.subs[sub] = (r.subs[sub] || 0) + 1; example(r, p, line, truth, sub); };
+  const flagged = new WeakMap();                                                       // mind entry or why list -> [rule ids]
+  const event = (id, p, line, res, obj) => { const r = run.rules[id]; r.events++; if (!res) return; const [sub, truth] = res; r.badEvents++; r.subs[sub] = (r.subs[sub] || 0) + 1; example(r, p, line, truth, sub); if (obj) { const l = flagged.get(obj) || []; if (!l.includes(id)) l.push(id); flagged.set(obj, l); } };
+
+  // ---- the claims ----
+  const playing = (q) => q.task && q.task.k === 'play';
+  const PLAY_NEAR = 5;                                                                 // a playmate named is this close (CV games that spread out: their circle's radius + 2 m)
+  const RE_PLAY = /^Playing with (.+?)( by \S+| on the green)?\.$/, RE_PLAYBY = /^Playing( by \S+)\.$/;
+  const playNames = (text) => { const m = text && text.match(RE_PLAY); return m ? listOf(m[1]).filter((x) => count(x) < 0) : []; };
+  const carerOf = (p, word) => word === 'Mother' ? S.people.find((q) => !q.gone && q.id === p.mother) : word === 'Father' ? S.people.find((q) => !q.gone && q.id === p.father) : named(word, p);
+  function chkCarer(p, by) {
+    if (!by || !/^ by /.test(by)) return null; const c = carerOf(p, by.slice(4));
+    if (!c) return ['no-such-carer', `nobody called ${by.slice(4)} is alive`];
+    if (c.in) return ['carer-indoors', brief(c, p)];
+    return dist(p, c) > 8 ? ['carer-away', brief(c, p)] : null;
+  }
+  function chkPlay(p, m) {
+    if (m.length === 2) return chkCarer(p, m[1]);                                     // "Playing by Mother."
+    const ph = phase(p), g = ph === 'go' ? goal(p) : null;
+    for (const name of listOf(m[1])) {
+      if (count(name) >= 0) continue;
+      const pal = named(name, p); if (!pal) return ['no-such-person', `nobody called ${name} is alive`];
+      const d = dist(p, pal), gd = g ? Math.hypot(g[0] - at(pal)[0], g[1] - at(pal)[1]) : 0;
+      if (ph === 'go' && g && gd > PLAY_NEAR) return ['running-elsewhere', `running to a spot ${f1(gd)} m from ${pal.name}; ${brief(pal, p)}`];
+      if (ph !== 'go' && d > PLAY_NEAR) return [d > 20 ? 'far' : 'apart', brief(pal, p)];
+      if (!playing(pal)) return ['partner-busy', brief(pal, p)];
+    }
+    return chkCarer(p, m[2]);
+  }
+  function chkMutual(p, m) {
+    if (m.length === 2) return null;
+    for (const name of listOf(m[1])) { if (count(name) >= 0) continue; const pal = named(name, p); if (!pal) continue; if (!playNames(pal.say).includes(p.name)) return [playing(pal) ? 'plays-with-another' : 'not-playing', brief(pal, p)]; }
+    return null;
+  }
+  // as the plan is made: each named one is playing or free, and the spot I am heading to is by them
+  function playSaidAtPlan(p, m) {
+    const g = firstGoal(p);
+    for (const name of listOf(m[1])) {
+      if (count(name) >= 0) continue;
+      const pal = named(name, p); if (!pal) return ['no-such-person', name];
+      if (g && Math.hypot(g[0] - at(pal)[0], g[1] - at(pal)[1]) > PLAY_NEAR) return ['not-heading-there', `heading to a spot ${f1(Math.hypot(g[0] - at(pal)[0], g[1] - at(pal)[1]))} m from ${pal.name}; ${brief(pal, p)}`];
+      if (!playing(pal) && !(pal.task && ['idle', 'social'].includes(pal.task.k))) return ['partner-busy', brief(pal, p)];
+    }
+    return null;
+  }
+  // said later (on arrival, or as someone comes or goes): each named one is here and playing, now
+  function playSaidNow(p, m) {
+    for (const name of listOf(m[1])) {
+      if (count(name) >= 0) continue;
+      const pal = named(name, p); if (!pal) return ['no-such-person', name];
+      const d = dist(p, pal); if (d > PLAY_NEAR) return [d > 20 ? 'far' : 'apart', brief(pal, p)];
+      if (!playing(pal)) return ['partner-busy', brief(pal, p)];
+    }
+    return null;
+  }
+  function chkOthers(p) { const v = vil(p); if (!v) return null; const o = atFire(v, p, true); if (o.length >= 2) return null; return [o.length ? 'one-other' : 'nobody', o.length ? `only ${o[0].name} at the fire (${doingOf(o[0])})` : 'nobody else at the fire']; }
+  function chkByFire(p) {
+    const v = vil(p); if (!v) return null; const ph = phase(p);
+    if (!(v.fuel > 0)) return ['fire-out', `the fire was out${S.weather.temp < 8 ? `, ${f1(S.weather.temp)} degrees` : ''}; ${p.name} ${ph === 'go' ? 'walking there' : doingOf(p)}`];
+    if ((ph === 'do' || ph === 'sleep') && !p.in && dist(p, hearth(v)) > 4.6) return ['not-at-fire', `${p.name} was ${f1(dist(p, hearth(v)))} m from the fire, ${doingOf(p)}`];
+    return null;
+  }
+  function chkCold(p) { const v = vil(p); if (v && !(v.fuel > 0)) return ['fire-out', 'the fire had gone out']; const n = needNow(p); if (phase(p) === 'do' && n.warm > 0.85) return ['warm-now', `warmth ${f1(n.warm)}, sitting by the fire ${p.task && p.task.t1 ? Math.round((S.ms - p.task.t0) / 60000) + ' min' : ''}`]; return null; }
+  function chkColdOut(p) { const v = vil(p); return v && v.fuel > 0 ? ['fire-lit', `the fire was burning (fuel ${f1(v.fuel)})`] : null; }
+  // who is really sitting at the fire: seated (no walk under way), awake, out of doors, within the ring of seats
+  const seatedAt = (v, but) => { const h = hearth(v); return S.people.filter((q) => q !== but && !q.gone && !q.in && !q.asleep && !q.leg && q.village === v.id && dist(q, h) < 3.6 && ['sit', 'warm', 'talk', 'eat', 'listen'].includes(q.act)); };
+  const holdsSeat = (v, but) => S.people.filter((q) => q !== but && !q.gone && q.task && ((q.task.seat && q.task.seat[0] === v.id) || (q.task.spot && q.task.spot[0] === `seat:${v.id}`)));
+  const whyNot = (v, but) => { const s = seatedAt(v, but); return holdsSeat(v, but).filter((q) => !s.includes(q)).map((q) => `${q.name} (${doingOf(q)}, ${f1(dist(q, hearth(v)))} m)`).join(', '); };
+  function chkSitting(p) {
+    const v = vil(p); if (!v || phase(p) !== 'do') return null; const o = seatedAt(v, p); if (o.length >= 2) return null;
+    return [o.length ? 'one-other' : 'nobody', `${o.length ? `only ${o[0].name} sitting` : 'nobody else sitting'}${whyNot(v, p) ? `; holding a seat but not sitting: ${whyNot(v, p)}` : ''}`];
+  }
+  // "Sitting by the fire with A, B and 3 others.": every name seated at the fire now, enough seated for the count, and me there
+  const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the others\b)(.+?)\.$/;
+  function chkFireNames(p, m) {
+    const v = vil(p); if (!v) return null; const seated = seatedAt(v, p), items = listOf(m[1]); let names = 0, more = 0;
+    if (p.leg || dist(p, hearth(v)) > 4.6) return ['me-not-there', `${p.name} was ${f1(dist(p, hearth(v)))} m from the fire, ${doingOf(p)}`];
+    for (const it of items) {
+      const k = count(it); if (k >= 0) { more += k; continue; }
+      const q = named(it, p); names++; if (!q) return ['no-such-person', `nobody called ${it} is alive`];
+      if (!seated.includes(q)) return ['not-seated', `${brief(q, p)}; seated: ${seated.map((x) => x.name).join(', ') || 'nobody'}`];
+    }
+    return seated.length < names + more ? ['fewer-than-said', `${seated.length} seated (${seated.map((x) => x.name).join(', ') || 'nobody'})`] : null;
+  }
+  function chkPressing(p) { const n = needNow(p), x = pressing(n); return x.length ? ['need', x.join(', ')] : null; }
+  function chkSun(p) { const c = w.sun(), wt = S.weather; if (c.dark) return ['dark', `it was dark (${f1(c.h)} h, sunset ${f1(c.down)})`]; if (wt.kind !== 'clear') return ['weather', `the weather was ${wt.kind}`]; if (wt.temp < 11) return ['cool', `${f1(wt.temp)} degrees`]; return null; }
+  // a line that says I am on my way, while I am already doing what I went for
+  const RE_GOING = /(?:^|[.!?] )(?:Going (?:to|home|indoors)|Walking (?:down |out )?to|Running (?:to|for))\b/;
+  function chkGoing(p) {
+    const st = stepOf(p); if (!st || st[0] !== 'do' || p.leg || p.asleep || p.io) return null;
+    const failed = p.task.k === 'idle' && p.task.steps.length === 1;
+    return [failed ? 'after-a-failed-plan' : 'already-there', `${p.name} was ${doingOf(p)}, at step ${p.task.i + 1} of ${p.task.steps.length} (${st[2] || 'work'} for ${Math.round(st[1])} s)`];
+  }
+  function tellerOf(p, name) {
+    const t = named(name, p); if (!t) return ['no-such-person', `nobody called ${name} is alive`];
+    const v = vil(t), tg = v && v.telling, st = stepOf(t), now = t.task && t.task.k === 'tell' && tg && tg.by === t.id && tg.until > S.t && st && st[0] === 'do';
+    if (!now && tg && tg.by === t.id && tg.until <= S.t && S.t - tg.until < 60 / 3600) return ['just-ended', `the tale ended ${Math.round((S.t - tg.until) * 3600)} s ago; ${brief(t, p)}`];
+    if (!now) return ['not-telling', `${brief(t, p)}${tg && tg.by === t.id && tg.until > S.t ? ' (the village still thinks a tale is being told)' : ''}`];
+    if (phase(p) === 'do' && dist(p, t) > 9) return ['far', brief(t, p)];
+    return null;
+  }
+  function chkTeach(p, m) { const t = named(m[1], p); if (!t) return ['no-such-person', `nobody called ${m[1]} is alive`]; if (!(t.task && t.task.k === 'teach')) return ['not-teaching', brief(t, p)]; if (phase(p) === 'do' && dist(p, t) > 12) return ['far', brief(t, p)]; return null; }
+  function chkQuote(p) { const v = vil(p), tg = v && v.telling; return p.task && p.task.k === 'tell' && tg && tg.by === p.id && tg.until > S.t ? null : ['not-telling', doingOf(p)]; }
+  function chkTalkSay(p, m) { const q = named(m[2], p); if (!q) return ['partner-dead', `${m[2]} is not alive`]; return dist(p, q) > 6 ? ['partner-gone', brief(q, p)] : null; }
+  // store claims: [regex, test(stock-like, pop, village) -> claim holds?, words]
+  const STORE = [
+    [/the water jar is dry/, (s) => s.water < 2, 'water'], [/the water jar is low/, (s, pop, v) => s.water < Math.max(8, v.pop), 'water'],
+    [/the woodpile is down to (\d+)/, (s, pop, v, m) => Math.abs(Math.floor(s.wood) - +m[1]) <= 2, 'wood'],
+    [/the store will not last the fortnight/, (s, pop) => s.food / (pop * 3.05) < 12, 'food'], [/the store is thinner than I like/, (s, pop) => { const d = s.food / (pop * 3.05); return d >= 12 && d < 60; }, 'food'],
+    [/there is a winter to lay in for/, (s, pop) => s.food / (pop * 3.05) >= 60, 'food'],
+    [/the pot is empty and people will be hungry/, (s) => s.stew < 1, 'stew'], [/the pot is nearly empty/, (s, pop, v) => s.stew < v.pop * 0.8, 'stew'],
+  ];
+  const eaters = (v) => Math.max(1, S.people.reduce((n, q) => n + (q.village === v.id && !q.gone && q.age >= WALKS ? 1 : 0), 0));
+  function chkStore(p, text, onlyBelief = false) {
+    const v = vil(p); if (!v) return null;
+    for (const [re, holds, what] of STORE) {
+      const m = text.match(re); if (!m) continue;
+      const pop = eaters(v), real = { ...v.stock, food: C.foodOf(v) }, seen = p.seen;
+      const truth = `store has ${what} ${f1(real[what])}; ${p.name} last saw ${seen && seen.t > -1e8 ? `${what} ${seen[what]} ${f1(S.t - seen.t)} h ago` : 'nothing (never looked)'}`;
+      if (!seen || seen.t < -1e8) return ['never-looked', truth];
+      if (!holds(seen, pop, v, m)) return ['beyond-knowledge', truth];
+      if (S.t - seen.t > 24) return ['old-news', truth];
+      if (!onlyBelief && !holds(real, pop, v, m)) return ['false-now', truth];
+      return null;
+    }
+    return null;
+  }
+  // When a sighting of the store was made, said in words: the calendar of p.seen.t against now.
+  const AGO = /\b(just now|an hour ago|this morning|earlier today|last night|since yesterday|yesterday|for days|a few days ago|a while ago)\b/;
+  const STOREISH = /\b(jar|store|pot|woodpile|food|water|stew|bowl)\b/i;
+  function chkAgo(p, text) {
+    const m = text.match(AGO); if (!m || !STOREISH.test(text)) return null;
+    const seen = p.seen, word = m[1];
+    if (!seen || seen.t < -1e8) return ['never-looked', `"${word}", but ${p.name} has never seen the store`];
+    const hrs = S.t - seen.t, dNow = Math.floor(S.t / 24), dSeen = Math.floor(seen.t / 24), hSeen = seen.t % 24, doy = dSeen % 365, up = sunrise(doy), down = sunset(doy);
+    const dark = hSeen >= down - 0.5 || hSeen < up + 0.5, morningOf = hSeen >= 12 ? dSeen + 1 : dSeen, days = dNow - dSeen;
+    const ok = { 'just now': hrs <= 1, 'an hour ago': hrs >= 0.4 && hrs <= 2.5, 'this morning': days === 0 && hSeen >= up - 1.5 && hSeen < 12, 'earlier today': days === 0,
+      'last night': dark && morningOf === dNow, yesterday: days === 1, 'since yesterday': days === 1, 'for days': days >= 2, 'a few days ago': days >= 2 && days <= 6, 'a while ago': days >= 7 }[word];
+    return ok ? null : [days === 0 ? 'same-day' : days === 1 ? 'the-day-before' : 'days-before', `"${word}" at ${clock(S.t)} on day ${dNow}, of a look at ${clock(seen.t)} on day ${dSeen} (${f1(hrs)} h before)`];
+  }
+  // "when I (last) looked": a look of my own (see the `seen` setter in hook())
+  const seenSrc = new WeakMap();                                                       // a p.seen object -> 'own' | 'told' | 'never' | 'before' (kept before we watched)
+  function chkLooked(p, text) {
+    if (!/when I (?:last )?looked\b/.test(text)) return null;
+    const seen = p.seen, src = seen ? (seen.t < -1e8 ? 'never' : seenSrc.get(seen) || 'before') : 'never';
+    if (src === 'never') return ['never-looked', `${p.name} has never seen the store`];
+    if (src === 'told') return ['told-not-seen', `the last sighting (${f1(S.t - seen.t)} h ago) came from someone else in talk${seen.by != null && seen.by !== p.id ? ` (${S.people.find((q) => q.id === seen.by)?.name ?? '#' + seen.by})` : ''}`];
+    return null;
+  }
+  // "Nobody had cooked.": the pot empty, and no pot cooked at this fire since sunrise (from what we have watched)
+  const cookedAt = new Map();                                                           // village id -> S.t of the last pot cooked
+  function chkCooked(p) {
+    const v = vil(p); if (!v) return null;
+    if (v.stock.stew >= 1) return ['pot-has-stew', `the pot had ${Math.floor(v.stock.stew)} bowls in it`];
+    const c = w.sun(), up = Math.floor(S.t / 24) * 24 + c.up - (c.h < c.up ? 24 : 0), t = cookedAt.get(v.id);
+    return t != null && t >= up ? ['cooked-today', `a pot was cooked at ${clock(t)}, after sunrise (${clock(up)}), and eaten`] : null;
+  }
+  // "sleeping under canvas" only from someone who lives in a tent; the motive keeps its capital I
+  function chkRoof(p, text, why = false) {
+    const h = C.home(p);
+    if (/sleeping under canvas/i.test(text) && !(h && h.kind === 'tent')) return [h ? `lives-in-a-${h.kind}` : 'no-home', h ? `${p.name} lives in a ${h.kind}` : `${p.name} has no home of their own`];
+    return why && /^i /.test(text) ? ['lower-case-i', `the reason reads "${text}"`] : null;
+  }
+  // the landing, as the sim finds it (C.landing would work out the shore first if it had not been; this only reads)
+  const landingOf = (v) => { let top = null, td = 0; for (const s of v.shore || []) { const d = Math.hypot(s[0] - v.x, s[1] - v.z); if (!top || d < td || (d === td && (s[0] - top[0] || s[1] - top[1]) < 0)) { top = s; td = d; } } return top; };
+  const RE_LISTEN = /^(?:(\S+) is telling .+\. (?:I have not heard it before|It is about me)\.|Listening to (?:(\S+)) tell .+\.|(\S+) is telling a tale! Running to hear it\.)$/;
+  // Any line that names a living person in the present tense: they must be near (or where I am going must be). The forms that
+  // name somebody who is elsewhere by their nature are let through, and a quoted tale is not a claim about now.
+  // (and the past tense the honest-lines fixes bring: "Had a good talk with Q.", "Heard X tell T.", "Nena was not at home.")
+  const REMOTE = /grave|^Remembering |is dead|to be wed|with child|says this is the place|^Walking to |^Leaving |has begun a tale|^Taking this straight to|^Told |^Sent |^Celebrating the wedding of |^Had (?:a good talk|words) with |^Heard |was not at home|was asleep\.|^Could not find |'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/;
+  const COVERED = /^(Nothing pressing\. Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching by the fire)|(by the fire|at the fire|at the hearth) with /;
+  const ASKED = /^(\S+) asked me to (?:play|join)\b|^Asked (.+?) to play\./;           // a past ask: checked once, when written
+  const nameRe = new Map(), reName = (n) => nameRe.get(n) || nameRe.set(n, new RegExp(`(^|[^A-Za-z])${n}(?!'s)([^A-Za-z]|$)`)).get(n);
+  function farNamed(p, text, reach = 10) {
+    for (const q of S.people) {
+      if (q === p || q.gone || q.age < WALKS || !q.name || !reName(q.name).test(text)) continue;
+      const d = dist(p, q), g = phase(p) === 'go' ? goal(p) : null, gd = g ? Math.hypot(g[0] - at(q)[0], g[1] - at(q)[1]) : 1e9;
+      if (d > reach && gd > reach) return [d > 30 ? 'far' : 'apart', brief(q, p)];
+    }
+    return null;
+  }
+  function chkNamed(p, m, text) {
+    if (REMOTE.test(text) || COVERED.test(text) || ASKED.test(text)) return null;
+    return farNamed(p, text.replace(/“[^”]*”?/g, ''));
+  }
+  const SAY = [
+    { id: 'play-partner', re: RE_PLAY, f: chkPlay }, { id: 'play-partner', re: RE_PLAYBY, f: chkPlay }, { id: 'play-mutual', re: RE_PLAY, f: chkMutual },
+    { id: 'with-the-others', re: /with the others/i, f: chkOthers },
+    { id: 'fire-names', re: RE_FIRENAMES, f: chkFireNames },
+    { id: 'by-the-fire', re: /^(?!Told |Taught ).*by the fire/i, f: chkByFire },
+    { id: 'cold-line', re: /^Cold to the bone\./, f: chkCold }, { id: 'cold-fire-out', re: /^Cold, and the fire is out\./, f: chkColdOut },
+    { id: 'sitting-with-others', re: /^Nothing pressing\. Sitting by the fire with the others\./, f: chkSitting },
+    { id: 'calling-on-empty', re: /^Nothing pressing\. Calling on (\S+)\.$/, f: (p, m) => { const q = named(m[1], p); if (!q || phase(p) !== 'do') return null; return q.in || dist(p, q) < 6 ? null : ['not-there', brief(q, p)]; } },
+    { id: 'nothing-pressing', re: /nothing pressing/i, f: chkPressing }, { id: 'warm-sun', re: /^Warm sun/, f: chkSun },
+    { id: 'going-at', re: RE_GOING, f: chkGoing },
+    { id: 'listen-teller', re: RE_LISTEN, f: (p, m) => { const r = tellerOf(p, m[1] || m[2] || m[3]); return r && r[0] !== 'just-ended' ? r : null; } },
+    { id: 'listen-after-tale', re: RE_LISTEN, f: (p, m) => { const r = tellerOf(p, m[1] || m[2] || m[3]); return r && r[0] === 'just-ended' ? r : null; } },
+    { id: 'listen-teacher', re: /^(\S+) is teaching by the fire\. Going to listen\.$/, f: chkTeach },
+    { id: 'tale-quote', re: /^“/, f: chkQuote }, { id: 'talk-say', re: /^(A good talk with|Words with) (\S+)\.$/, f: chkTalkSay },
+    { id: 'wedding-dead', re: /^Celebrating the wedding of /, f: (p, m, text) => { const g = vil(p)?.gather; if (!g || g.kind !== 'wedding' || g.say !== text) return null; const gone = [g.a, g.b].filter((id) => !S.people.some((q) => q.id === id && !q.gone)); return gone.length ? ['partner-dead', `${gone.map((id) => C.anyone(id)?.name ?? '#' + id).join(' and ')} ${gone.length > 1 ? 'are' : 'is'} dead`] : null; } },
+    { id: 'body-store', re: /^Carrying this back to the store\.$/, f: (p) => (p.carry && p.carry[0] === 'body' ? ['body-to-the-store', `${p.name} is carrying the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} to the store`] : null) },
+    { id: 'named-near', re: /[A-Z]/, f: chkNamed },
+    { id: 'store-claim', re: /the water jar is|the woodpile is down|the store will not last|the store is thinner|a winter to lay in|the pot is (empty|nearly)/, f: (p, m, text) => chkStore(p, text) },
+  ];
+
+  // ---- a thought, the instant it is written ----
+  const pending = [], going = new WeakMap(), askedFor = [], asks = new Map(), guests = new Map();
+  function onNote(p, e) {
+    const text = e[1]; let m;
+    const planTime = text === p.say && p.task && p.task.i === 0 && !p.task.t1;       // a plan just made: what it says, as it is said
+    if ((m = text.match(RE_PLAY))) event('play-said', p, text, planTime ? playSaidAtPlan(p, m) : playSaidNow(p, m), e);
+    if (planTime) {
+      if (/with the others/i.test(text)) event('with-the-others-said', p, text, chkOthers(p), e);
+      if (/by the fire/.test(text) && !/^Told /.test(text)) { const v = vil(p); event('fire-lit-said', p, text, v && !(v.fuel > 0) ? ['fire-out', `the fire was out (at ${clock(S.t)}, ${f1(S.weather.temp)} degrees)`] : null, e); }
+      if (STORE.some(([re]) => re.test(text))) event('store-claim-said', p, text, chkStore(p, text, true), e);
+      if ((m = text.match(/^Going to (.+)'s grave\.$/))) {
+        const gr = p.th.find((t) => t[0] === 'grief'), id = gr && gr[3], ev = typeof id === 'number' ? S.events.find((x) => x.id === id) : id && id.who ? id : null, dead = ev && ev.who.length ? C.anyone(ev.who[0]) : null;
+        if (m[1] === 'the' || !gr) event('grave-grief', p, text, [m[1] === 'the' ? 'no-name' : 'not-grieving', m[1] === 'the' ? 'the grave has no name on the line' : `${p.name} is grieving nobody`], e);
+        else if (dead) event('grave-grief', p, text, dead.name === m[1] ? null : ['other-grave', `${p.name} is grieving ${dead.name}`], e);
+      }
+      // a teller decides to tell because children asked: who could have been asking, at this instant
+      if ((m = text.match(/^Going to tell .+: (.+) asked for one\.$/))) {
+        const v = vil(p), ids = new Set();
+        if (m[1] === 'the children' && v) { const h = hearth(v); for (const q of S.people) if (q !== p && !q.gone && !q.in && !q.io && !q.asleep && !q.leg && q.age < 13 && Math.max(Math.abs(q.x - h[0]), Math.abs(q.z - h[1])) < 7 && (q.rel[p.id]?.a ?? 0) > 0.1) ids.add(q.id); }
+        else for (const n of listOf(m[1])) { const q = named(n, p); if (q) ids.add(q.id); }
+        (asks.get(p.id) || asks.set(p.id, []).get(p.id)).push({ ms: S.ms, ids });
+      }
+    }
+    if ((m = text.match(/^Walking to (.+) for the festival\.$/))) {
+      const host = S.villages.find((v) => v.name === m[1]), g = host && host.gather;
+      if (!g || g.kind !== 'festival') event('guest-hour', p, text, ['no-festival', `${m[1]} keeps no festival today`], e);
+      else { event('guest-hour', p, text, S.t < g.at - 3 ? ['set-out-early', `set out at ${clock(S.t)}; the festival begins at ${clock(g.at)}`] : null, e); guests.set(p, { task: p.task, g, e, text }); }
+    }
+    if ((m = text.match(/^(\S+) (?:stopped to talk|and I did not see eye to eye)\.$/))) {
+      const x = named(m[1], p);
+      event('stopped-to-talk', p, text, !x ? ['no-such-person', m[1]] : cheb(p, x) >= 5.01 ? ['far', brief(x, p)] : x.asleep ? ['asleep', brief(x, p)] : null, e);
+      const busy = busyOf(p); event('talk-while-busy', p, text, busy ? [busy, `${p.name} (who was talked to) was ${doingOf(p)}`] : null, e);
+    }
+    if ((m = text.match(/^(?:A good talk with|Words with) (\S+)\.$/)) && text === p.say) { const q = named(m[1], p); const busy = q && busyOf(q); event('talk-while-busy', p, text, busy ? [busy, brief(q, p)] : null, e); }
+    if ((m = text.match(/^(\S+) is teaching by the fire\. Going to listen\.$/))) going.set(p, [m[1], S.ms]);
+    if ((m = text.match(/^(\S+) taught us (.+)\.$/))) {
+      const g = going.get(p), went = g && g[0] === m[1] && S.ms - g[1] < 70 * 60000, there = p.task && p.task.k === 'listen';
+      event('taught-us', p, text, there || went ? null : ['never-at-lesson', `${p.name} was ${doingOf(p)}, ${f1(dist(p, named(m[1], p) || p))} m from ${m[1]}, and had not gone to the lesson`], e);
+      event('lesson-left-early', p, text, !there && went ? ['left-early', `${p.name} had gone to listen ${Math.round((S.ms - g[1]) / 60000)} min before and was ${doingOf(p)} when the lesson ended`] : null, e);
+    }
+    if ((m = text.match(/^Told (.+)\. (?:(One) was|(\S+) were) listening\.$/))) {
+      const n = m[2] ? 1 : WORDS.indexOf(m[3].toLowerCase()) >= 0 ? WORDS.indexOf(m[3].toLowerCase()) : +m[3];
+      const ears = S.people.filter((q) => q !== p && !q.gone && !q.in && !q.asleep && q.age >= 4 && cheb(p, q) < 7), list = ears.filter((q) => q.task && q.task.k === 'listen' && q.say && q.say.includes(p.name));
+      event('told-n-listening', p, text, n > list.length ? ['counted-bystanders', `${list.length} were listening; also counted: ${ears.filter((q) => !list.includes(q)).map((q) => `${q.name} (${doingOf(q)})`).join(', ')}`] : null, e);
+    }
+    if ((m = text.match(/^Telling (.+) to (\S+) at the fire\.$/))) pending.push({ p, n: WORDS.indexOf(m[2]) >= 0 ? WORDS.indexOf(m[2]) : +m[2], text, e, t: S.ms });
+    if ((m = text.match(/^Asked (\S+) for a tale\.$/))) askedFor.push({ p, name: m[1], ms: S.ms, text, e });
+    if (AGO.test(text) && STOREISH.test(text)) event('ago-true', p, text, chkAgo(p, text), e);
+    if (/when I (?:last )?looked\b/.test(text)) event('looked-self', p, text, chkLooked(p, text), e);
+    if (/Nobody had cooked\.$/.test(text)) event('nobody-cooked', p, text, chkCooked(p), e);
+    if (/sleeping under canvas/i.test(text)) event('roof-motive', p, text, chkRoof(p, text), e);
+    if ((m = text.match(ASKED))) { shown('named-near'); const res = farNamed(p, m[1] || m[2]); if (res) bad('named-near', p, text, res[1], `asked-${res[0]}`); }
+  }
+  const LEISURE = new Set(['social', 'idle', 'warm', 'play', 'feast', 'mourn']);
+  const busyOf = (q) => q.leg ? 'walking-past' : q.task && q.task.k === 'tell' ? 'telling-a-tale' : q.task && q.task.k === 'listen' ? 'listening-to-a-tale' : q.task && !LEISURE.has(q.task.k) && q.task.k !== 'eat' ? 'working' : null;
+
+  // ---- reasons, the instant they are weighed ----
+  function onWhy(p, list) {
+    if (!Array.isArray(list)) return; const n = needNow(p);
+    for (const [label, , why] of list) {
+      if (!why) continue; let m;
+      const line = `${label} · ${why}`;
+      if ((m = why.match(/^(\S+) is about(?:,|$)/))) { const q = named(m[1], p), d = q ? dist(p, q) : 1e9; event('why-pal-about', p, line, !q ? ['no-such-person', m[1]] : d > 20 ? ['far', brief(q, p)] : null, list); }
+      else if ((m = why.match(/^(.+?) (?:is|are) (free to play|playing)(?:,|$)/))) {
+        let res = null;
+        for (const name of listOf(m[1])) {
+          const q = named(name, p); if (!q) { res = ['no-such-person', name]; break; } const d = dist(p, q);
+          if (m[2] === 'playing') { if (!playing(q)) { res = ['not-playing', brief(q, p)]; break; } if (d > 30) { res = ['far', brief(q, p)]; break; } }
+          else { if (q.asleep || q.in || (q.task && !['idle', 'play'].includes(q.task.k))) { res = ['not-free', brief(q, p)]; break; } if (d > 12) { res = ['far', brief(q, p)]; break; } }
+        }
+        event('why-pal-about', p, line, res, list);
+      }
+      else if (why === 'everyone is there') { const v = vil(p), mem = S.people.filter((q) => q.village === v.id && !q.gone && q.age >= WALKS), there = atFire(v, null).length; event('why-everyone-there', p, line, there < mem.length / 2 ? ['few', `${there} of ${mem.length} at the fire`] : null, list); }
+      else if (why === 'I have hardly spoken to anyone') { const last = [...p.mind].reverse().find((x) => /^(A good talk with|Words with|Had a good talk with|Had words with|.+ stopped to talk|.+ and I did not see eye to eye)/.test(x[1])), ago = last ? (S.ms - last[0]) / MS : 1e9; event('why-hardly-spoken', p, line, n.social > 0.7 ? ['company-full', `company ${f1(n.social)}${last ? `; "${last[1]}" ${f1(ago)} h ago` : ''}`] : ago < 2 ? ['talked-lately', `"${last[1]}" ${f1(ago)} h ago`] : null, list); }
+      else if (why === 'I could do with company') event('why-company', p, line, n.social >= 0.7 ? ['company-full', `company ${f1(n.social)}`] : null, list);
+      else if ((m = why.match(/^(\d+) (?:is|are) sitting by the fire$/))) { const v = vil(p), k = +m[1], o = v ? seatedAt(v, p) : []; event('why-n-sitting', p, line, o.length < k ? [o.length ? 'fewer' : 'none-seated', `${o.length} seated${o.length ? ` (${o.map((q) => q.name).join(', ')})` : ''}; counted but not sitting: ${whyNot(v, p) || '(seat taken by a plan that ended)'}`] : null, list); }
+      else if (why === 'nothing presses') { const x = pressing(n); event('why-nothing-presses', p, line, x.length ? ['need', x.join(', ')] : null, list); }
+      else if (/quiet by the water/.test(why)) {
+        const v = vil(p), s = v && landingOf(v); if (s) { const spot = [s[0] + 0.5, s[1] + 0.5], there = S.people.filter((q) => q !== p && !q.gone && !q.asleep && !q.in && q.age >= WALKS && dist(q, spot) < 6); event('quiet-water', p, line, there.length > 1 ? ['busy', `${there.length} at the landing: ${there.map((q) => `${q.name} (${doingOf(q)})`).join(', ')}`] : null, list); }
+      }
+      else if (STORE.some(([re]) => re.test(why))) event('why-store', p, line, chkStore(p, why, true), list);
+      if (AGO.test(why) && STOREISH.test(why)) event('ago-true', p, line, chkAgo(p, why), list);
+      if (/when I (?:last )?looked\b/.test(why)) event('looked-self', p, line, chkLooked(p, why), list);
+      if (/^i /.test(why) || /sleeping under canvas/i.test(why)) event('roof-motive', p, line, chkRoof(p, why, true), list);
+    }
+  }
+
+  // ---- what the card's pick says against what they are doing ----
+  const jobK = new Map(), kindsSeen = new Set();
+  const FIXED = {
+    sleep: ['sleep'], eat: ['eat'], 'drink from the jar': ['drink'], 'drink at the well': ['drink'], 'drink at the water': ['drink'], 'find food: the store is empty': ['forage', 'fish'],
+    'get warm by the fire': ['warm'], 'get warm indoors': ['warm'], 'light the fire': ['stoke'], play: ['play'], 'sit with the others': ['social'], 'take it easy': ['idle'],
+    'visit the grave': ['mourn'], 'put down what I am carrying': ['haul', 'bury'],
+    // build 19's free time
+    'sit by the fire a while': ['idle', 'social'], 'sit at my own door': ['idle'], 'lie in the sun on the green': ['idle'], 'look over the crops': ['idle'], 'look in on the sheep': ['idle'],
+    'walk down to the water': ['idle'], 'see what is in the store': ['idle'], 'pass the time at the well': ['idle'], 'walk out to the edge of the wood': ['idle'],
+    // a plan set going by someone or something else (the honest-lines plan, fix 4: SETBY), and the row when nothing could be done
+    'go and listen': ['listen'], 'run for shelter': ['flee'], 'face the wolf': ['fight'], 'go and see what fell': ['star'], 'go visiting': ['trade'], 'go and settle': ['found', 'settle'],
+    'go off alone': ['sulk'], 'join in': ['feast'], 'stand a moment and think again': ['idle'],
+  };
+  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^mark out ground for /.test(label) ? ['found'] : /^call on /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
+  const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
+
+  // ---- deeds, watched as they happen (each wrapper reads, then calls the real one with the same arguments) ----
+  if (hooks) {
+    const F = C.FX, post = C.postJobs; C.postJobs = (v) => { const r = post(v); for (const j of v.jobs) jobK.set(j.label, j.k); return r; };
+    for (const v of S.villages) if (v.jobs) for (const j of v.jobs) jobK.set(j.label, j.k);
+    const heal = F.heal; if (heal) F.heal = (p, id, ...rest) => {
+      const q = S.people.find((x) => x.id === id && !x.gone); let res = null;
+      if (!q) res = ['patient-gone', `${C.anyone(id)?.name ?? '#' + id} is dead or gone`];
+      else if (q.in || p.in) { if (q.in !== p.in) res = ['not-in-same-place', `${p.name} ${p.in ? 'indoors' : 'out of doors'}, ${q.name} ${q.in ? 'indoors' : 'out of doors'} ${f1(dist(p, q))} m away (${doingOf(q)})`]; }
+      else if (dist(p, q) > 2.5) res = [dist(p, q) > 10 ? 'far' : 'apart', `${q.name} was ${f1(dist(p, q))} m away (${doingOf(q)})`];
+      const r = heal(p, id, ...rest), last = q && q.mind[q.mind.length - 1], e = last && last[1] === `${p.name} came and saw to me.` ? last : null;
+      event('heal-reach', q || p, `${p.name} tends ${q ? q.name : C.anyone(id)?.name ?? '#' + id}${e ? `: "${e[1]}"` : ''}`, res, e);
+      return r;
+    };
+    const cooked = F.cooked; if (cooked) F.cooked = (p, ...rest) => { const v = vil(p), before = v ? v.stock.stew : 0, r = cooked(p, ...rest); if (v && v.stock.stew > before) cookedAt.set(v.id, S.t); return r; };
+    const give = F.give; if (give) F.give = (p, ...rest) => { if (p.carry && p.carry[0] === 'body') { shown('body-store'); bad('body-store', p, p.say || '(put down)', `${p.name} put the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} down at the store`, 'put-down-at-the-store'); } return give(p, ...rest); };
+    // the day's round (05:00): incidents name witnesses; who was awake, and where, just before it
+    const daily = C.daily; if (daily) C.daily = (...a) => {
+      const before = new Map(S.people.filter((q) => !q.gone).map((q) => [q.id, { asleep: q.asleep, in: q.in, at: at(q) }])), first = S.next;
+      const r = daily(...a);
+      for (const ev of S.events) {
+        if (ev.id < first || !ev.who) continue; let wid = 0, place = null, reach = 0;
+        if (ev.type === 'starfall' && ev.who.length) { wid = ev.who[0]; place = [ev.x + 0.5, ev.z + 0.5]; reach = 60; }
+        else if (ev.type === 'trader' && ev.who.length) { wid = ev.who[0]; place = S.cart ? [S.cart.x, S.cart.z] : null; reach = 15; }
+        else if (ev.type === 'theft' && ev.who.length > 1) { const v = S.villages.find((u) => u.id === ev.v); wid = ev.who[1]; place = v ? [v.sx, v.sz] : null; reach = 30; }
+        if (!wid || !place) continue;
+        const b = before.get(wid), q = C.anyone(wid), nm = q ? q.name : '#' + wid, d = b ? Math.hypot(b.at[0] - place[0], b.at[1] - place[1]) : 1e9;
+        let res = null;
+        if (!b) res = ['not-there', `${nm} was not about`];
+        else if (ev.type === 'starfall') { if (d > reach) res = ['too-far', `${nm} was ${f1(d)} m away${b.asleep ? ', asleep' : ''}`]; else if (/first to reach it/.test(ev.text) && q && !q.gone && dist(q, place) > 3) res = ['said-before-reaching', `"first to reach it" written as it fell; ${nm} was ${f1(dist(q, place))} m away${b.asleep ? ', asleep' : b.in ? ', indoors' : ''}`]; }
+        else if (b.asleep || b.in || d > reach) res = [b.asleep ? 'asleep' : b.in ? 'indoors' : 'too-far', `${nm} was ${b.asleep ? 'asleep' : b.in ? 'indoors' : 'awake'}, ${f1(d)} m away, at ${clock(S.t)}`];
+        event('witness-awake', q && !q.gone ? q : { name: nm, family: '', age: 30, id: wid }, ev.text.length > 140 ? ev.text.slice(0, 137) + '...' : ev.text, res, null);
+      }
+      return r;
+    };
+  }
+  const hookedP = new WeakSet();
+  function hook(p) {
+    if (hookedP.has(p)) return; hookedP.add(p);
+    Object.defineProperty(p.mind, 'push', { value: function (e) { const r = Array.prototype.push.call(this, e); try { onNote(p, e); } catch (err) { run.errors.push(err.stack); } return r; }, enumerable: false, writable: true, configurable: true });
+    let why = p.why;
+    Object.defineProperty(p, 'why', { get() { return why; }, set(x) { why = x; try { onWhy(p, x); } catch (err) { run.errors.push(err.stack); } }, enumerable: true, configurable: true });
+    // a sighting of the store: the person's own look (made this instant, or marked as theirs), or something told in talk
+    let seen = p.seen;
+    Object.defineProperty(p, 'seen', { get() { return seen; }, set(x) { seen = x; if (x && typeof x === 'object') seenSrc.set(x, x.t < -1e8 ? 'never' : x.by != null ? (x.by === p.id ? 'own' : 'told') : x.t === S.t ? 'own' : 'told'); }, enumerable: true, configurable: true });
+  }
+
+  // ---- a look at everyone ----
+  function look() {
+    for (const q of S.people) if (!q.gone) hook(q);
+    for (let i = pending.length - 1; i >= 0; i--) {                                    // "telling to N": how many did then listen
+      const x = pending[i]; if (S.ms - x.t < 60000) continue; pending.splice(i, 1);
+      const list = S.people.filter((q) => !q.gone && q.task && q.task.k === 'listen' && q.say && q.say.includes(x.p.name));
+      event('telling-to-n', x.p, x.text, x.n > list.length ? ['turned-away', `${list.length} listened: ${list.map((q) => q.name).join(', ') || 'nobody'}`] : null, x.e);
+    }
+    for (const x of askedFor.splice(0)) {                                              // "Asked X for a tale.": was I among those asking when X decided?
+      const t = named(x.name, x.p), recs = t && asks.get(t.id), rec = recs && [...recs].reverse().find((r) => r.ms <= x.ms);
+      if (!rec) continue;                                                              // X decided before we were watching
+      event('asked-tale', x.p, x.text, rec.ids.has(x.p.id) ? null : ['not-asking', `${x.p.name} was not at the fire asking when ${t.name} decided (${f1((x.ms - rec.ms) / 60000)} min before); those who could have asked: ${[...rec.ids].map((id) => S.people.find((q) => q.id === id)?.name ?? '#' + id).join(', ') || 'nobody'}`], x.e);
+    }
+    for (const [p, x] of guests) {                                                     // festival guests: when they get there
+      if (p.gone || p.task !== x.task) { guests.delete(p); continue; }
+      if (phase(p) !== 'do') continue; guests.delete(p);
+      event('guest-hour', p, x.text, S.t < x.g.at - 0.25 ? ['arrived-early', `got there at ${clock(S.t)}; the festival begins at ${clock(x.g.at)}`] : S.t > x.g.until ? ['arrived-late', `got there at ${clock(S.t)}; the festival ended at ${clock(x.g.until)}`] : null, x.e);
+    }
+    const folk = S.people.filter((q) => !q.gone && q.age >= WALKS);
+    const badNow = new Set(), hardNow = new Set();
+    const kindNow = { say: new Set(), why: new Set(), mind: new Set(), card: new Set(), scene: new Set(), event: new Set() };
+    const mark = (p, id, kind = RULES[id].kind) => { badNow.add(p); if (RULES[id].hard) { hardNow.add(p); kindNow[kind].add(p); } };
+    for (const p of folk) {
+      run.samples++; if (!p.asleep) run.awake++;
+      if (p.task) kindsSeen.add(p.task.k);
+      const text = p.say || '';
+      for (const r of SAY) { const m = text.match(r.re); if (!m) continue; shown(r.id); const res = r.f(p, m, text); if (res) { bad(r.id, p, text, res[1], res[0]); mark(p, r.id); } }
+      const seenIds = new Map();                                                       // rule -> where it shows: the mind log or the weighed list
+      for (const e of p.mind) { const l = flagged.get(e); if (l) for (const id of l) seenIds.set(id, 'mind'); }
+      const wl = p.why && flagged.get(p.why); if (wl) for (const id of wl) if (!seenIds.has(id)) seenIds.set(id, 'why');
+      for (const [id, kind] of seenIds) { run.rules[id].visible++; mark(p, id, kind); }
+      // the pick
+      if (p.why && p.why.length && p.task) {
+        const label = p.why[0][0], want = expectK(label); shown('pick-mismatch');
+        if (want && !want.includes(p.task.k)) {
+          const t = p.task, sub = OTHERS.has(t.k) ? 'set-by-another' : t.k === 'idle' && t.steps.length === 1 && t.steps[0][0] === 'do' && t.steps[0][1] <= 21 ? 'standing-after-a-failed-plan' : 'a-lower-choice-was-taken';
+          bad('pick-mismatch', p, `picked "${label}" (${p.why[0][2] || ''})`, `doing task ${t.k}${p.say ? `, says "${p.say}"` : ''}`, sub); mark(p, 'pick-mismatch');
+        }
+      }
+      // talking to someone who is not talking back
+      if (p.act === 'talk' && !p.leg && !p.asleep) {
+        shown('one-sided-talk');
+        const m = text.match(/^(?:A good talk with|Words with|Had a good talk with|Had words with) (\S+)\.$/), q = m && named(m[1], p);
+        let res = null;
+        if (q) { if (dist(p, q) > 3.5) res = ['partner-gone', brief(q, p)]; else if (q.act !== 'talk' && !(q.say || '').includes(p.name)) res = ['partner-silent', brief(q, p)]; }
+        else { const near = S.people.filter((x) => x !== p && !x.gone && !x.asleep && !x.in && x.age >= HELPS && dist(p, x) < 4); if (!near.length) res = ['nobody-there', `${p.name} ${p.task ? `(task ${p.task.k})` : ''} talking with nobody within 4 m`]; else if (!near.some((x) => x.act === 'talk')) res = ['nobody-talks-back', `${p.task ? `task ${p.task.k}; ` : ''}near: ${near.map((x) => `${x.name} (${doingOf(x)})`).join(', ')}`]; }
+        if (res) { bad('one-sided-talk', p, text || `(act talk, task ${p.task && p.task.k})`, res[1], res[0]); mark(p, 'one-sided-talk'); }
+      }
+      // the floor for joint play: in a lived-in village, how many children at their play spot have a playmate named
+      if (playing(p) && phase(p) === 'do' && warm) { run.play.looks++; if (playNames(text).length) run.play.named++; }
+    }
+    // groups sitting together whose lines ignore one another
+    const sitters = folk.filter((q) => !q.in && !q.io && !q.leg && !q.asleep && q.task && (LEISURE.has(q.task.k) || q.task.k === 'eat' || q.task.k === 'listen' || q.task.k === 'tell') && phase(q) === 'do');
+    const seen = new Set();
+    for (const a of sitters) {
+      if (seen.has(a)) continue; const comp = [a]; seen.add(a);
+      for (let i = 0; i < comp.length; i++) for (const b of sitters) if (!seen.has(b) && dist(comp[i], b) < 3.0) { seen.add(b); comp.push(b); }
+      if (comp.length < 3) continue;
+      const tale = comp.some((q) => q.task.k === 'tell' || q.task.k === 'listen');
+      if (tale) continue;
+      const generic = (q) => !comp.some((o) => o !== q && (q.say || '').includes(o.name)) && q.act !== 'talk';
+      for (const q of comp) shown('group-generic');
+      if (comp.every(generic)) for (const q of comp) { bad('group-generic', q, q.say, `${comp.length} sitting within 3 m: ${comp.filter((o) => o !== q).map((o) => `${o.name} "${o.say}"`).join('; ')}`, `group of ${comp.length > 5 ? '6+' : comp.length}`); mark(q, 'group-generic'); }
+    }
+    for (const p of badNow) run.anyBad++;
+    for (const p of hardNow) run.anyHard++;
+    for (const k in kindNow) run.byKind[k] += kindNow[k].size;
+  }
+
+  // ---- live ----
+  if (hooks) { for (const q of S.people) hook(q); }
+  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now();
+  for (let k = 0; k < looks; k++) {
+    w.stepMs(EVERY * 60000);
+    if (hooks) look();
+  }
+  run.pop = S.people.length; run.kids = S.people.filter((q) => q.age >= WALKS && q.age < HELPS).length; run.secs = (Date.now() - t0) / 1000;
+  if (arg.selftest) run.selftest = selftest();
+  return { w, run };
+
+  // ---- the checker's own parts, tried on lines made up for the purpose (node test/honest.mjs --selftest) ----
+  function selftest() {
+    const out = [], ok = (name, pass, detail = '') => out.push([name, !!pass, detail]), v = S.villages[0];
+    const h = hearth(v), farOf = (p) => S.people.find((x) => !x.gone && x.age >= WALKS && !x.in && dist(x, h) > 12 && dist(x, p) > 12);
+    for (let k = 0; k < 4800 && !(seatedAt(v, null).length >= 3 && farOf(seatedAt(v, null)[0])); k++) w.stepMs(60000);   // until three sit at the fire and someone is away from it
+    const [p, q, r] = seatedAt(v, null), far = p && farOf(p);
+    ok('three seated at the fire to try it on', p && q && r && far, `${seatedAt(v, null).length} seated at ${when()}`);
+    if (!(p && q && r && far)) return out;
+    const fn = (text) => { const m = text.match(RE_FIRENAMES); return m ? chkFireNames(p, m) : 'no match'; };
+    ok('fire-names: seated names pass', fn(`Sitting by the fire with ${q.name} and ${r.name}.`) === null, String(fn(`Sitting by the fire with ${q.name} and ${r.name}.`)));
+    ok('fire-names: a name not at the fire fails', (fn(`Sitting by the fire with ${q.name}, ${far.name} and ${r.name}.`) || [])[0] === 'not-seated');
+    ok('fire-names: "and 9 others" with too few fails', (fn(`Sitting by the fire with ${q.name} and 9 others.`) || [])[0] === 'fewer-than-said');
+    ok('fire-names: "with the others" is left to sitting-with-others', fn('Nothing pressing. Sitting by the fire with the others.') === 'no match');
+    const pm = 'Playing with Ivo, Pell and Mila by Mother.'.match(RE_PLAY);
+    ok('play: a list and a carer are read', pm && listOf(pm[1]).join('|') === 'Ivo|Pell|Mila' && pm[2] === ' by Mother');
+    ok('play: "on the green" is read', 'Playing with Ivo on the green.'.match(RE_PLAY)?.[2] === ' on the green' && playNames('Playing with Ivo and Mila by Father.').join('|') === 'Ivo|Mila');
+    ok('play: counts and names told apart', count('3 others') === 3 && count('two others') === 2 && count('Ivo') === -1);
+    const d = Math.floor(S.t / 24), fake = (t) => ({ name: 'Test', seen: { t } }), yEve = d * 24 - 4;             // a look at 20:00 the day before
+    ok('ago: "earlier today" of a look the evening before fails', (chkAgo(fake(yEve), 'The jar had water in it earlier today.') || [])[0] === 'the-day-before');
+    ok('ago: "last night" and "yesterday" of it pass', chkAgo(fake(yEve), 'The jar had water in it last night.') === null && chkAgo(fake(yEve), 'There was food in the store yesterday.') === null);
+    ok('ago: "a few days ago" wants 2-6 days', chkAgo(fake(yEve - 72), 'There was food in the store a few days ago.') === null && chkAgo(fake(yEve), 'There was food in the store a few days ago.') !== null);
+    const own = { t: S.t - 3 }, told = { t: S.t - 3 }; seenSrc.set(own, 'own'); seenSrc.set(told, 'told');
+    ok('looked: my own look passes, a told one and none fail', chkLooked({ name: 'T', seen: own }, 'the store was empty when I looked') === null && (chkLooked({ name: 'T', seen: told }, 'when I last looked') || [])[0] === 'told-not-seen' && (chkLooked({ name: 'T', seen: { t: -1e9 } }, 'when I last looked') || [])[0] === 'never-looked');
+    ok('roof: a lower-case reason fails', (chkRoof(p, 'i am tired of sleeping under canvas', true) || [])[0] === 'lower-case-i');
+    ok('going: on-the-way lines are read', ['Thirsty. Going to the well.', 'Nothing pressing. Walking out to the edge of the wood.', 'Wolves! Running for shelter.', 'Going to play.'].every((t) => RE_GOING.test(t)) && !['Playing on my own.', 'Ongoing to the well.', 'Drinking at the well.'].some((t) => RE_GOING.test(t)));
+    ok('asks: past asks are read', 'Asa asked me to play.'.match(ASKED)?.[1] === 'Asa' && 'Asked Ivo and Pell to play.'.match(ASKED)?.[2] === 'Ivo and Pell');
+    ok('named-near: a quoted tale is not a claim', chkNamed(p, null, `“${far.name} came out of the wild.”`) === null && chkNamed(p, null, `${far.name} is over there.`) !== null);
+    ok('pick: plans set by others and failed plans are mapped', expectK('stand a moment and think again')?.[0] === 'idle' && expectK('go and listen')?.[0] === 'listen' && expectK('call on Ivo')?.[0] === 'idle' && expectK('run for shelter')?.[0] === 'flee');
+    return out;
+  }
+}
+
+// ---- a process of its own: one run, or the warm-ups for one seed ----
+const slim = (run) => ({ ...run, rules: Object.fromEntries(Object.entries(run.rules).map(([k, r]) => [k, r])) });
+if (arg.selftest) {
+  const { run } = runWorld(7, 1, true, 0); let fails = 0;
+  for (const [name, pass, detail] of run.selftest) { if (!pass) fails++; say(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail && !pass ? ` (${detail})` : ''}`); }
+  say(`\n${fails ? `${fails} of ${run.selftest.length} failed` : `all ${run.selftest.length} passed`}`); process.exit(fails ? 1 : 0);
+}
+if (arg.one) { const [seed, warm, days] = arg.one.split(':').map(Number); const { run } = runWorld(seed, days, true, warm); fs.writeFileSync(arg.json, JSON.stringify(slim(run))); process.exit(0); }
+if (arg.warm) { const [seed, list] = arg.warm.split(':'); for (const d of list.split(',').map(Number)) warmWorld(+seed, d); process.exit(0); }
+
+// ---- the checker must not change the world ----
+if (arg.verify) {
+  for (const spec of (arg.verify === '1' ? '7:0:12' : arg.verify).split(',')) {
+    const [seed, warm, days] = spec.split(':').map(Number), t0 = Date.now();
+    const a = runWorld(seed, days, true, warm).w.save(), b = runWorld(seed, days, false, warm).w.save();
+    say(a === b ? `ok   the checker does not change the world (seed ${seed}${warm ? ` from day ${warm}` : ''}, ${days} days hooked and unhooked save the same; ${((Date.now() - t0) / 1000).toFixed(0)} s)` : `FAIL the checker changes the world (seed ${seed}${warm ? ` from day ${warm}` : ''}, ${days} days)`);
+    if (a !== b) process.exit(2);
+  }
+}
+
+// ---- the runs: each in its own process when there are several, then put together ----
+let runs = [];
+const jobs = Math.max(1, Math.min(+(arg.jobs ?? 2), RUNS.length));
+const label = (r) => `seed ${r.seed} (${r.warm ? `day ${r.warm}+, ` : 'fresh, '}${SEASON[Math.floor(((r.warm + 0.25) % 365) / 91.25)]})`;
+const tell = (run, secs) => say(`  ${label(run)}: ${run.days} days watched, ${run.samples} person-looks, ${run.pop} alive, ${run.kids} small children, ${secs.toFixed(0)} s`);
+const T0 = Date.now();
+if (jobs === 1) for (const [seed, warm, days] of RUNS) { const { run } = runWorld(seed, days, true, warm); runs.push(run); tell(run, run.secs); }
+else {
+  fs.mkdirSync(CACHE, { recursive: true }); const me = fileURLToPath(import.meta.url);
+  const kid = (args) => new Promise((ok) => { const k = spawn(process.execPath, [me, ...args, `--dir=${DIR}`, `--every=${EVERY}`, `--cache=${CACHE}`, ...(arg.quiet ? ['--quiet'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] }); k.on('exit', (code) => ok(code)); });
+  const pool = async (items, fn) => { const q = items.slice(); await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) await fn(q.shift()); })); };
+  // warm-ups first, one process per seed (each seed's longer warm-ups go on from its shorter ones)
+  const bySeed = new Map(); for (const [seed, warm] of RUNS) if (warm && !fs.existsSync(kept(seed, warm))) bySeed.set(seed, [...new Set([...(bySeed.get(seed) || []), warm])].sort((a, b) => a - b));
+  await pool([...bySeed], async ([seed, list]) => { const code = await kid([`--warm=${seed}:${list.join(',')}`]); if (code) say(`  warm-up of seed ${seed} failed (${code})`); });
+  await pool(RUNS.slice().sort((a, b) => b[2] * (b[1] ? 3 : 1) - a[2] * (a[1] ? 3 : 1)), async ([seed, warm, days]) => {
+    const out = path.join(CACHE, `run_${process.pid}_${seed}_${warm}_${days}.json`), t0 = Date.now();
+    const code = await kid([`--one=${seed}:${warm}:${days}`, `--json=${out}`]);
+    if (code) { say(`  run ${seed}:${warm}:${days} failed (${code})`); return; }
+    const run = JSON.parse(fs.readFileSync(out, 'utf8')); fs.unlinkSync(out); runs.push(run); tell(run, (Date.now() - t0) / 1000);
+  });
+  runs.sort((a, b) => RUNS.findIndex((x) => x[0] === a.seed && x[1] === a.warm && x[2] === a.days) - RUNS.findIndex((x) => x[0] === b.seed && x[1] === b.warm && x[2] === b.days));
+}
+for (const run of runs) {
+  TOT.runs.push({ seed: run.seed, warm: run.warm, days: run.days, from: run.from, samples: run.samples, awake: run.awake, anyBad: run.anyBad, anyHard: run.anyHard, byKind: run.byKind, play: run.play, pop: run.pop, kids: run.kids, secs: run.secs, errors: run.errors.slice(0, 3), rules: Object.fromEntries(Object.entries(run.rules).map(([k, r]) => [k, { shown: r.shown, bad: r.bad, events: r.events, badEvents: r.badEvents, visible: r.visible }])) });
+  TOT.samples += run.samples; TOT.awake += run.awake; TOT.anyBad += run.anyBad; TOT.anyHard += run.anyHard; for (const k in run.byKind) TOT.byKind[k] += run.byKind[k];
+  if (run.warm) { TOT.play.looks += run.play.looks; TOT.play.named += run.play.named; }
+  for (const [k, r] of Object.entries(run.rules)) { const t = TOT.rules[k]; for (const f of ['shown', 'bad', 'events', 'badEvents', 'visible']) t[f] += r[f]; for (const [s, n] of Object.entries(r.subs)) t.subs[s] = (t.subs[s] || 0) + n; t.pool = (t.pool || []).concat(r.ex.map((e) => ({ ...e, run: `${run.seed}:${run.warm}:${run.days}` }))); }
+  if (run.errors.length) say(`\n  ${run.errors.length} errors in the checker for seed ${run.seed}:\n${run.errors[0]}`);
+}
+// three examples a rule, from as many different runs as there are
+for (const t of Object.values(TOT.rules)) { const pool = t.pool || [], pickd = []; for (const e of pool) if (pickd.length < 3 && !pickd.some((x) => x.run === e.run)) pickd.push(e); for (const e of pool) if (pickd.length < 3 && !pickd.includes(e)) pickd.push(e); t.ex = pickd; t.more = pool.length; delete t.pool; }
+
+// ---- report ----
+const pct = (a, b) => (b ? (100 * a / b) : 0);
+const fmt = (x) => (x === 0 ? '0' : x < 0.01 ? '<0.01' : x < 1 ? x.toFixed(2) : x.toFixed(1));
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+let hardFails = 0; const table = [];
+say(`\nHonest lines, sim at ${DIR} (source hash ${SIMHASH}), ${RUNS.map((r) => r.join(':')).join(', ')}, a look every ${EVERY} min, ${((Date.now() - T0) / 1000).toFixed(0)} s`);
+say(`${TOT.samples} person-looks (${(TOT.samples * EVERY / 60).toFixed(0)} person-hours), ${TOT.awake} of them awake.`);
+say(`Something false or unknowable visible on the card: ${fmt(pct(TOT.anyHard, TOT.samples))}% of person-hours (any finding incl. stale/odd: ${fmt(pct(TOT.anyBad, TOT.samples))}%).`);
+say(`  in the line itself ${fmt(pct(TOT.byKind.say, TOT.samples))}%, in the weighed reasons ${fmt(pct(TOT.byKind.why, TOT.samples))}%, in the mind log ${fmt(pct(TOT.byKind.mind, TOT.samples))}%, the highlighted pick ${fmt(pct(TOT.byKind.card, TOT.samples))}%, the picture ${fmt(pct(TOT.byKind.scene, TOT.samples))}%.`);
+say(`  children at their play spot naming a playmate, lived-in runs: ${TOT.play.named} of ${TOT.play.looks} looks (${fmt(pct(TOT.play.named, TOT.play.looks))}%; the joint-play fix must keep this at 40% or more).\n`);
+say(`looks: for a line, the card or the picture, how many looks found it shown; for a thought, a reason or a deed, how many were written, weighed or done.`);
+say(`%ph: share of person-hours with a false one visible (a thought for as long as it stays in the log, a reason while its list is on the card).\n`);
+say('rule'.padEnd(21), 'kind'.padEnd(5), 'sev'.padEnd(10), 'looks'.padStart(9), 'false'.padStart(8), '%'.padStart(6), '%ph'.padStart(6), ' result ', 'example');
+for (const [k, r] of Object.entries(TOT.rules)) {
+  const R0 = RULES[k], look = looksAt(k);
+  const n = look ? r.bad : r.badEvents, of = look ? r.shown : r.events, vis = look ? r.bad : r.visible;
+  const fail = R0.hard && n > 0; if (fail) hardFails++;
+  const ex = r.ex[0], exs = ex ? `${ex.who.split(' (')[0]}: "${ex.line}" — ${ex.truth}` : '';
+  table.push({ rule: k, kind: R0.kind, sev: R0.sev, hard: R0.hard, looks: of, false: n, pct: +pct(n, of).toFixed(3), pctPH: +pct(vis, TOT.samples).toFixed(3), result: fail ? 'FAIL' : n ? 'report' : 'ok', example: ex ? { ...ex } : null });
+  say(k.padEnd(21), R0.kind.padEnd(5), R0.sev.padEnd(10), String(of).padStart(9), String(n).padStart(8), fmt(pct(n, of)).padStart(6), fmt(pct(vis, TOT.samples)).padStart(6), (fail ? ' FAIL   ' : n ? ' report ' : ' ok     '), cut(exs, 120));
+}
+const floorLow = TOT.play.looks >= 200 && TOT.play.named < 0.4 * TOT.play.looks;
+say(`\n${hardFails} hard rule${hardFails === 1 ? '' : 's'} broken.${floorLow ? ` And only ${fmt(pct(TOT.play.named, TOT.play.looks))}% of play looks in the lived-in runs name a playmate (at least 40% wanted).` : ''}`);
+const failing = table.filter((t) => t.false > 0 && t.example);
+if (failing.length && !arg.brief) {
+  say('\nOne example of each finding, in full:');
+  for (const t of failing) { const e = t.example; say(`  ${t.rule} [${e.sub}] seed ${e.seed}, ${e.when}, ${e.who}: "${e.line}"\n      ${e.truth}`); }
+}
+const out = { dir: DIR, simhash: SIMHASH, every: EVERY, runs: RUNS, mode: arg.runs ? 'custom' : arg.full ? 'full' : 'quick', when: new Date().toISOString(), secs: (Date.now() - T0) / 1000, hardFails, playFloor: { looks: TOT.play.looks, named: TOT.play.named, low: floorLow }, table, rules: RULES, totals: TOT };
+if (arg.json) { fs.writeFileSync(arg.json, JSON.stringify(out, null, 1)); say(`details: ${arg.json}`); }
+if (arg.strict && (hardFails || floorLow)) process.exit(1);
