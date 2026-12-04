@@ -96,8 +96,10 @@ function makeRig(build) {
     const hip = J(hips, side * 0.1 * W, 0, 0), knee = J(hip, 0, -d.thigh, 0), ankle = J(knee, 0, -d.shin, 0);
     return { hip, knee, ankle, side };
   };
+  // hop: how high this body leaves the ground in a jump, as a share of a grown body's leap. Set it below 1 for a
+  // small child, who barely gets its feet off the ground; every clip that jumps multiplies its lift by it.
   return {
-    root, d, J, joints, anim: [], hold: {}, upright: [], lights: [], items: [], boxes: [], eyes: null, stride: 1,
+    root, d, J, joints, anim: [], hold: {}, upright: [], lights: [], items: [], boxes: [], eyes: null, stride: 1, hop: 1,
     j: { hips, chest, neck, head, crown, back, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) },
     reset() { for (const { g, rest } of joints) { g.rotation.set(0, 0, 0); g.position.copy(rest); g.scale.set(1, 1, 1); } },
   };
@@ -412,7 +414,7 @@ function applyPose(R, clip, t) {
   } else if (clip === 'cheer') {
     const up = Math.max(0, s(phi)), crouch = Math.max(0, -s(phi)), bend = crouch * 0.55 + up * 0.25, raise = 0.5 + 0.5 * s(phi);
     k = 0.8;
-    hips.position.y += up * 0.3 - crouch * 0.1;
+    hips.position.y += (up * 0.3 - crouch * 0.1) * R.hop;          // the whole leap, crouch and all, sized to the body (R.hop)
     for (const leg of [legL, legR]) { leg.hip.rotation.x = -bend; leg.knee.rotation.x = 2 * bend; leg.ankle.rotation.x = -bend; }
     for (const arm of [armL, armR]) { arm.shoulder.rotation.z = arm.side * (0.15 + 2.5 * raise); arm.elbow.rotation.z = arm.side * 0.25 * raise; }
     head.rotation.x = -0.25 * up; chest.rotation.x = 0.12 * crouch; free = 'both';
