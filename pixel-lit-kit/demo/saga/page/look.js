@@ -32,7 +32,7 @@ export function knobsOf(rung) {
     // the shadow maps (stage.setTier): R3's phone tier from rung 2
     sunSize: r >= 2 ? 1024 : 2048, cubeSize: r >= 2 ? 128 : 256, taps: r >= 2 ? 4 : 8,
     cubesPerFrame: r >= 2 ? 2 : 6, shadowLamps: r >= 2 ? 4 : 6, moonShadows: r < 2, casterSway: r < 2,
-    people: r >= 2 ? 16 : 0,                           // most people's sheets kept (0 = the page's own number)
+    people: r >= 2 ? 12 : 0,                           // most people's sheets kept (0 = the page's own number); 12 keeps a lighter step under 95 MB
     grassRows: r >= 3 ? 4 : 6, grassCols: r >= 3 ? 1 : 2,
     zoomUp: r >= 5 ? 2 : r >= 4 ? 1 : 0,               // whole steps added to how far out the view may go
   };
