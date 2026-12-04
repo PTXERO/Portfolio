@@ -129,6 +129,7 @@ export function tiles(S) {
   const idx = (x, z) => Math.floor(z) * N + Math.floor(x);
   const kindAt = (x, z) => (inside(x, z) ? L.kind[idx(x, z)] : WATER);
   const open = (x, z) => inside(x, z) && L.kind[idx(x, z)] !== WATER && L.occ[idx(x, z)] <= 0;
+  const openAt = (x, z) => x >= 0 && z >= 0 && x < N && z < N && L.kind[z * N + x] !== WATER && L.occ[z * N + x] <= 0;      // (open() for whole tiles)
   // Some ground is simply nicer to walk on (firm, dry, level). It is fixed per patch, so routes meander around the same soft spots.
   const rough = (i) => { const h = Math.imul((((i / N) | 0) >> 2) * 131 + ((i % N) >> 2) + 7, 2246822519) >>> 0, h2 = Math.imul(i + 3, 3266489917) >>> 0; return 0.8 + ((h >>> 9) & 255) / 255 * 0.5 + ((h2 >>> 11) & 255) / 255 * 0.12; };
   // What a step on a tile costs somebody choosing a way: the time it takes, and less again where there is a path to
@@ -148,24 +149,39 @@ export function tiles(S) {
     return true;
   }
   // A* over the tile grid. Worn paths are cheaper, so traffic gathers into roads.
-  const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N), heap = []; let gen = 0;
-  const push = (i, f) => { let n = heap.length; heap.push([f, i]); while (n > 0) { const p = (n - 1) >> 1; if (heap[p][0] <= heap[n][0]) break; [heap[p], heap[n]] = [heap[n], heap[p]]; n = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { let a = n * 2 + 1, b = a + 1, m = n; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
+  const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N); let gen = 0;
+  // (The open list is a binary heap kept in two typed arrays, the keys as doubles and the tiles beside them, sifted with
+  // the same comparisons in the same order as a heap of [f, i] pairs, so that equal keys come off in the same order and
+  // every route comes out the same. It allocates nothing per step.)
+  let hf = new Float64Array(4096), hi = new Int32Array(4096), hn = 0;
+  const push = (i, f) => {
+    if (hn === hf.length) { const nf = new Float64Array(hn * 2), ni = new Int32Array(hn * 2); nf.set(hf); ni.set(hi); hf = nf; hi = ni; }
+    let n = hn++; hf[n] = f; hi[n] = i;
+    while (n > 0) { const p = (n - 1) >> 1; if (hf[p] <= hf[n]) break; const tf = hf[p], ti = hi[p]; hf[p] = hf[n]; hi[p] = hi[n]; hf[n] = tf; hi[n] = ti; n = p; }
+  };
+  const pop = () => {
+    const top = hi[0]; hn--;
+    if (hn) {
+      hf[0] = hf[hn]; hi[0] = hi[hn]; let n = 0;
+      for (;;) { const a = n * 2 + 1, b = a + 1; let m = n; if (a < hn && hf[a] < hf[m]) m = a; if (b < hn && hf[b] < hf[m]) m = b; if (m === n) break; const tf = hf[m], ti = hi[m]; hf[m] = hf[n]; hi[m] = hi[n]; hf[n] = tf; hi[n] = ti; n = m; }
+    }
+    return top;
+  };
   // The tile-level route between two tiles is remembered until the ground changes (flush): most walks repeat.
   const routes = new Map();
   function route(start, goal) {
     if (!(start >= 0 && start < N * N && goal >= 0 && goal < N * N)) return null;      // one end is off the map: there is no way
     const key = start * N * N + goal; let r = routes.get(key); if (r !== undefined) return r;
-    const gx = goal % N, gz = (goal / N) | 0; gen++; heap.length = 0;
+    const gx = goal % N, gz = (goal / N) | 0; gen++; hn = 0;
     g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
     let seen = 0, hit = false;
-    while (heap.length && seen++ < 9000) {
-      const [, i] = pop(); if (i === goal) { hit = true; break; }
-      const x = i % N, z = (i / N) | 0;
+    while (hn && seen++ < 9000) {
+      const i = pop(); if (i === goal) { hit = true; break; }
+      const x = i % N, z = (i / N) | 0, gi = g[i];
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue; const nx = x + dx, nz = z + dz; if (!open(nx, nz)) continue;
-        if (dx && dz && (!open(x + dx, z) || !open(x, z + dz))) continue;
-        const j = nz * N + nx, ng = g[i] + cost(j) * (dx && dz ? 1.414 : 1);
+        if (!dx && !dz) continue; const nx = x + dx, nz = z + dz; if (!openAt(nx, nz)) continue;
+        if (dx && dz && (!openAt(x + dx, z) || !openAt(x, z + dz))) continue;
+        const j = nz * N + nx, ng = gi + cost(j) * (dx && dz ? 1.414 : 1);
         if (stamp[j] === gen && ng >= g[j]) continue;
         g[j] = ng; stamp[j] = gen; from[j] = i;
         const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
