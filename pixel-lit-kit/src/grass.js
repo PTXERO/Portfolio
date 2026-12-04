@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { UTIL, LIGHT } from './glsl.js?b=18';
+import { UTIL, LIGHT, WIND, kitWind } from './glsl.js?b=18';
 
-const FRAG = /* glsl */ `${UTIL}${LIGHT}
+const FRAG = /* glsl */ `${UTIL}${LIGHT}${WIND}
 uniform sampler2D uMask;uniform vec4 uBounds;
 uniform vec3 uBlade[4],uFlower[6],uSoil;
-uniform float uFlowerCount,uWind,uSnow,uHasTint;uniform vec2 uWindDir;uniform sampler2D uTint;
+uniform float uFlowerCount,uSnow,uHasTint;uniform sampler2D uTint;
 uniform vec4 uPress[4];
 varying vec3 vWorld;
 const int MAXH=6;
@@ -14,7 +14,6 @@ vec2 groundOf(vec2 cell){
   return vec2((h*uUp.z-uRight.z*v)/det,(uRight.x*v-uUp.x*h)/det);
 }
 vec4 maskAt(vec2 g){return textureLod(uMask,(g-uBounds.xy)/uBounds.zw,0.0);}
-float gustAt(vec2 g){return kitNoise(g*.16-uWindDir*uTime*.7)*.75+kitNoise(g*.5-uWindDir*uTime*1.3)*.25;}
 float pressAt(vec2 g){
   float f=0.0;
   for(int i=0;i<4;i++)f=max(f,uPress[i].w*(1.0-smoothstep(uPress[i].z*.4,uPress[i].z,distance(g,uPress[i].xy))));
@@ -36,7 +35,7 @@ void main(){
       if(bloom)tall+=1.0;
       float height=max(1.0,floor(tall*(1.0-.75*pressAt(g))+.5));
       if(float(k)>=height)continue;
-      float gu=gustAt(g),bend=clamp(uWind*gu*(1.0+1.4*h.z)*tall/float(MAXH),-2.0,2.0);
+      float gu=kitGust(g),bend=clamp(uWind*uSide*gu*(1.0+1.4*h.z)*tall/float(MAXH),-2.0,2.0);
       float t=float(k)/max(1.0,height-1.0);
       if(floor(bend*t*t+.5)!=float(du))continue;
       blade=h;root=g;rows=height;row=float(k);lean=bend;gust=gu;flower=bloom;break;
@@ -96,17 +95,19 @@ void main(){
 //   (sand, rock, tilled earth, worn paths). uniforms.uSnow (0..1) whitens it all.
 //   press: up to four [x, z, radius, strength] discs that flatten the grass
 //   (feet, wheels, a landed object). Update ground.press[i] each frame.
+//   wind, windDir: how hard and which way it blows. These are the stage's own wind uniforms (see kitWind in glsl.js),
+//   shared with every sprite that sways, so the grass and the trees bend to one wind.
 export function createGround(stage, {
   size = 40, mask, tint = null, blades, flowers, soil = '#3a2f2a', wind = 1, windDir = [0.8, 0.6],
 } = {}) {
   const colors = (list, n) => Array.from({ length: n }, (_, i) => new THREE.Color(list[Math.min(i, list.length - 1)]));
-  const press = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0));
+  const press = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)), air = kitWind(stage);
+  air.uWind.value = wind; air.uWindDir.value.set(...windDir).normalize();
   const uniforms = {
     ...stage.uniforms,
     uMask: { value: mask }, uBounds: { value: new THREE.Vector4(-size / 2, -size / 2, size, size) },
     uBlade: { value: colors(blades, 4) }, uFlower: { value: colors(flowers, 6) },
     uFlowerCount: { value: Math.min(6, flowers.length) }, uSoil: { value: new THREE.Color(soil) },
-    uWind: { value: wind }, uWindDir: { value: new THREE.Vector2(...windDir).normalize() },
     uPress: { value: press }, uTint: { value: tint || mask }, uHasTint: { value: tint ? 1 : 0 }, uSnow: { value: 0 },
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({

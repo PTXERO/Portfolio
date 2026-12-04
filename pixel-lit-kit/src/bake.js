@@ -76,6 +76,37 @@ function scratchFor(renderer, width, height) {
   return s;
 }
 
+// The baking materials. Every mesh is drawn with one of these, chosen by its colour, its kind and whether its geometry
+// is painted vertex by vertex. They are kept from one bake to the next and never thrown away (unless very many colours
+// have been seen), because throwing the last of them away throws away their compiled shader program too, and building
+// that again took about three quarters of every bake (a hut's sheet: 62 ms, 15 ms with the materials kept). The size of
+// the sheet being baked is one uniform shared by them all, set at the start of each bake.
+const SHARED = { uSpan: { value: 1 }, uDist: { value: 20 } }, MATERIALS = new Map(), MOST = 512;
+let bakeNo = 0;
+function bakingMaterial(colour, kind, painted) {
+  const key = `${colour.r},${colour.g},${colour.b}|${kind}|${painted ? 1 : 0}`;
+  let entry = MATERIALS.get(key);
+  if (entry) MATERIALS.delete(key);                              // most recently used goes to the end
+  else {
+    entry = {
+      material: new THREE.RawShaderMaterial({
+        glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG,
+        side: THREE.DoubleSide, blending: THREE.NoBlending, defines: painted ? { PAINTED: 1 } : {},
+        uniforms: { uColor: { value: colour.clone() }, uKind: { value: kind }, uSpan: SHARED.uSpan, uDist: SHARED.uDist },
+      }),
+    };
+    // Too many kept: the one used longest ago goes, unless it is in use in this very bake.
+    for (const [k, e] of MATERIALS) { if (MATERIALS.size < MOST) break; if (e.used === bakeNo) continue; e.material.dispose(); MATERIALS.delete(k); }
+  }
+  entry.used = bakeNo; MATERIALS.set(key, entry);
+  return entry.material;
+}
+// How many baking materials are kept, and a way to let them all go (the next bake builds its shader program afresh).
+export const bakeMaterials = {
+  get size() { return MATERIALS.size; },
+  clear() { for (const e of MATERIALS.values()) e.material.dispose(); MATERIALS.clear(); },
+};
+
 // Render a 3D object into a sprite sheet: `frames` columns by `directions`
 // rows of `cell`-pixel tiles, as two textures.
 //   albedo  : flat colour (no lighting at all), alpha = coverage
@@ -110,20 +141,17 @@ export function bakeSprite(stage, object, {
   const parent = object.parent, was = { position: object.position.clone(), turn: object.rotation.y, visible: object.visible };
   object.position.set(0, 0, 0); object.visible = true;
   scene.add(object);
-  // Every mesh is drawn with the baking material. A pose may add meshes of its own (a tool picked up for the
+  // Every mesh is drawn with a baking material. A pose may add meshes of its own (a tool picked up for the
   // first time), so the model is looked over again before each tile.
+  bakeNo++; SHARED.uSpan.value = span; SHARED.uDist.value = dist;
+  // Meshes that share a material would be drawn one material after another, and where two faces lie in one plane the
+  // one drawn last shows: so each is drawn in the order it was first seen in, as when every mesh had a material of its own.
   const swapped = [], seen = new Set();
   const swap = (m) => {
     if (!m.isMesh || seen.has(m)) return;
-    seen.add(m); swapped.push([m, m.material]);
-    m.material = new THREE.RawShaderMaterial({
-      glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG,
-      side: THREE.DoubleSide, blending: THREE.NoBlending, defines: m.geometry.attributes.color ? { PAINTED: 1 } : {},
-      uniforms: {
-        uColor: { value: m.material.color.clone() }, uSpan: { value: span }, uDist: { value: dist },
-        uKind: { value: KIND[m.userData.kind] ?? 0 },
-      },
-    });
+    seen.add(m); swapped.push([m, m.material, m.renderOrder]);
+    m.material = bakingMaterial(m.material.color, KIND[m.userData.kind] ?? 0, !!m.geometry.attributes.color);
+    m.renderOrder = m.renderOrder * 65536 + swapped.length;
   };
   object.traverse(swap);
 
@@ -149,7 +177,7 @@ export function bakeSprite(stage, object, {
   renderer.autoClear = keep.auto;
   renderer.setClearColor(keep.color, keep.alpha);
 
-  for (const [m, material] of swapped) { m.material.dispose(); m.material = material; }
+  for (const [m, material, order] of swapped) { m.material = material; m.renderOrder = order; }
   if (pose) pose(object, 0);
   scene.remove(object);
   if (parent) parent.add(object);

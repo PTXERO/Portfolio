@@ -1,5 +1,6 @@
 // Shared GLSL chunks. Everything in the kit is shaded with the same light
 // model so sprites, grass and props sit in one picture.
+import * as THREE from 'three';
 
 export const MAX_POINTS = 6;
 
@@ -125,3 +126,68 @@ vec3 kitShade(vec3 albedo,vec3 n,vec3 p,float metal,float sunVis,vec2 rnd){
   return rad/(1.0+max(vec3(0.0),rad-vec3(.8)));
 }
 `;
+
+// --- the wind ---------------------------------------------------------------------------------------------------------
+// One wind for everything that moves in it: the grass, and any sprite told to sway (trees, bushes, reeds, corn).
+// Its uniforms live in stage.uniforms, put there by kitWind(stage):
+//   uWind     how hard it blows (0 still, 1 a breeze, 2.5 and more a gale)
+//   uWindDir  which way, over the ground (x, z)
+//   uSide     which way a plant leans on the screen: 1 to the right, -1 to the left
+//   uGustA, uGustB, uGustOn   where the gusts have got to. With uGustOn 0 they drift downwind with the clock, as they
+//             always have (and then turning the wind makes the whole field leap); a page that turns the wind sets
+//             uGustOn to 1 and moves the two offsets itself, a little each frame (see kitWind's comment).
+// Needs UTIL and LIGHT before it (kitNoise, kitHash, uTime).
+export const WIND = /* glsl */ `
+uniform float uWind,uSide,uGustOn;uniform vec2 uWindDir,uGustA,uGustB;
+// How gusty it is at a place on the ground (x, z in world units): a smooth field, gusts about six units across.
+float kitGust(vec2 g){
+  if(uGustOn>.5)return kitNoise(g*.16-uGustA)*.75+kitNoise(g*.5-uGustB)*.25;
+  return kitNoise(g*.16-uWindDir*uTime*.7)*.75+kitNoise(g*.5-uWindDir*uTime*1.3)*.25;
+}
+// How far a plant rooted at g leans, in texels at the height it was told (see createSprite's sway): the gust where it
+// stands, a sway of its own on top (rate in radians a second, its phase from where it stands, so that no two plants of a
+// wood move in step), and in a gale a steady push besides. amount is how far it leans in a gust of an ordinary breeze.
+float kitSway(vec2 g,float gust,float amount,float rate){
+  float phase=kitHash(ivec2(floor(g*8.0))).y*6.2832;
+  float w=uWind*gust*(1.0+.3*sin(uTime*rate+phase))+.25*max(0.0,uWind-1.0);
+  return clamp(amount*uSide*w,-8.0,8.0);
+}
+`;
+
+// The wind's uniforms on a stage, made the first time they are asked for. To turn the wind smoothly, a page sets
+// uGustOn to 1 and each frame moves the gusts on downwind: uGustA += dir*0.7*k*dt and uGustB += dir*1.3*k*dt, where
+// k = 0.5 + 0.5*min(uWind, 2) (1 in a breeze: the speed they drift at with the clock).
+export function kitWind(stage) {
+  const u = stage.uniforms;
+  if (!u.uGustOn) Object.assign(u, {
+    uWind: { value: 1 }, uWindDir: { value: new THREE.Vector2(0.8, 0.6) }, uSide: { value: 1 },
+    uGustA: { value: new THREE.Vector2() }, uGustB: { value: new THREE.Vector2() }, uGustOn: { value: 0 },
+  });
+  return u;
+}
+
+// The same arithmetic in JavaScript, for what has to follow a sway on the CPU (a swaying tree's shadow caster).
+// kitHash's first two values, bit for bit as the shader makes them.
+function hash2(x, y, which) {
+  const n = Math.imul((Math.imul(x, 1597334673) ^ Math.imul(y, 3812015801 | 0)) >>> 0, 1597334673) >>> 0;
+  let v = which ? (Math.imul(n, 2246822519 | 0) + 1) >>> 0 : n;
+  v = (v ^ (v >>> 15)) >>> 0; v = Math.imul(v, 2246822519 | 0) >>> 0; v = (v ^ (v >>> 13)) >>> 0; v = Math.imul(v, 3266489917 | 0) >>> 0; v = (v ^ (v >>> 16)) >>> 0;
+  return v / 4294967295;
+}
+function noise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, 0), b = hash2(ix + 1, iy, 0), c = hash2(ix, iy + 1, 0), d = hash2(ix + 1, iy + 1, 0), ab = a + (b - a) * fx;
+  return ab + (c + (d - c) * fx - ab) * fy;
+}
+// kitGust and kitSway, given the stage's uniforms.
+export function gustAt(u, x, z) {
+  let ax, az, bx, bz;
+  if (u.uGustOn.value > 0.5) { ax = u.uGustA.value.x; az = u.uGustA.value.y; bx = u.uGustB.value.x; bz = u.uGustB.value.y; }
+  else { const d = u.uWindDir.value, t = u.uTime.value; ax = d.x * t * 0.7; az = d.y * t * 0.7; bx = d.x * t * 1.3; bz = d.y * t * 1.3; }
+  return noise(x * 0.16 - ax, z * 0.16 - az) * 0.75 + noise(x * 0.5 - bx, z * 0.5 - bz) * 0.25;
+}
+export function swayAt(u, x, z, amount, rate) {
+  const phase = hash2(Math.floor(x * 8), Math.floor(z * 8), 1) * 6.2832, wind = u.uWind.value;
+  const w = wind * gustAt(u, x, z) * (1 + 0.3 * Math.sin(u.uTime.value * rate + phase)) + 0.25 * Math.max(0, wind - 1);
+  return Math.max(-8, Math.min(8, amount * u.uSide.value * w));
+}
