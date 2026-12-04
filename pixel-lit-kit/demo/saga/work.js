@@ -54,8 +54,10 @@ export function installWork(C) {
       if (it.type === 'trunk') { pending += it.stage < 2 ? it.n0 : it.n; if (it.stage < 2) { if (!(it.res > S.t)) add('dress', 0.8, it.x, it.z, it.stage ? 'cut the trunk into logs' : 'limb the felled tree', { id: it.id, skill: 'wood', adult: true, why: 'a felled tree is lying where it dropped' }); } else if (it.n > 0) add('logs', 0.82, it.x, it.z, 'carry logs in', { id: it.id, n: Math.min(3, it.n), adult: true, why: `${it.n} cut logs are lying in the wood` }); }
       else if (it.type === 'carcass' && !(it.res > S.t)) add('meat', 0.9, it.x, it.z, it.stage ? 'bring in the meat' : 'butcher the deer', { id: it.id, n: it.stage ? 2 : 1, skill: 'hunt', adult: true, why: 'meat is lying out and will spoil' });
     }
-    const cold = W.base < 8, reserve = doy >= 180 && doy < 300 ? 8 + (doy - 180) / 120 * 40 : doy >= 300 || doy < 20 ? 25 : 6, wantWood = 4 + (cold ? 4 : 1.6) * reserve + lack.wood, have = st.wood + pending;
-    if (have < wantWood) add('fell', clamp(0.34 + 0.62 * (1 - have / wantWood)), v.x, v.z, 'fell a tree', { n: 1 + Math.ceil(pop / 8), skill: 'wood', adult: true, why: lack.wood > st.wood ? 'the builders are waiting on timber' : `the woodpile is down to ${Math.floor(st.wood)}` });
+    // (the woodpile is "down to" a figure only when that is short of what the fire wants laid by for the season; a pile
+    // that would see the fire through, and is short only of what the building wants as well, is said as it is: "at")
+    const fire = C.woodFor(), wantWood = fire + lack.wood, have = st.wood + pending;
+    if (have < wantWood) add('fell', clamp(0.34 + 0.62 * (1 - have / wantWood)), v.x, v.z, 'fell a tree', { n: 1 + Math.ceil(pop / 8), skill: 'wood', adult: true, why: lack.wood > st.wood ? 'the builders are waiting on timber' : `the woodpile is ${st.wood < fire ? 'down to' : 'at'} ${Math.floor(st.wood)}` });
     if (have < wantWood && (v.deadwood ?? 8) >= 1) add('sticks', clamp(0.3 + 0.5 * (1 - have / wantWood)), v.x, v.z, 'gather firewood', { n: 2, light: true, why: 'there is dead wood lying under the trees for the taking' });
     const wantStone = 2 + lack.stone + (v.pave ? 3 : 0); if (st.stone < wantStone) add('quarry', clamp(0.3 + 0.5 * (1 - st.stone / wantStone)), v.x, v.z, 'break stone', { res: 'rock', n: 1 + Math.ceil(pop / 10), skill: 'mine', adult: true, why: lack.stone ? 'the builders are waiting on stone' : 'there is no stone put by' });
     if (lack.thatch > st.thatch) add('reeds', clamp(0.4 + 0.5 * (1 - st.thatch / lack.thatch)), v.x, v.z, 'cut reeds for thatch', { n: 2, light: true, why: 'a roof is waiting on thatch' });
@@ -103,6 +105,8 @@ export function installWork(C) {
     v.jobs = J; v.jobsAt = S.ms;
   }
   C.postJobs = postJobs;
+  // What the fire wants laid by now: a little in summer, more through the autumn, most in winter, and more again in a cold valley.
+  C.woodFor = () => { const doy = C.sun().doy, reserve = doy >= 180 && doy < 300 ? 8 + (doy - 180) / 120 * 40 : doy >= 300 || doy < 20 ? 25 : 6; return 4 + (S.weather.base < 8 ? 4 : 1.6) * reserve; };
   const surplus = (v, res) => (v.stock[res] || 0) - 4 - v.pop * SURPLUS[res];
   function tradeGoods(v, u) { const give = best(Object.keys(SURPLUS).filter((r) => surplus(v, r) >= 4 && surplus(u, r) < 0), (r) => surplus(v, r)), take = best(Object.keys(SURPLUS).filter((r) => r !== give && surplus(u, r) >= 3 && surplus(v, r) < 0), (r) => surplus(u, r)); return give && take ? [give, take] : null; }
   Object.assign(C, { surplus, SURPLUS });
