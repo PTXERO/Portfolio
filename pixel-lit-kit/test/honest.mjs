@@ -368,21 +368,21 @@ function runWorld(seed, days, hooks = true, warm = 0) {
   // name somebody who is elsewhere by their nature are let through, and a quoted tale is not a claim about now.
   // (and the past tense the honest-lines fixes bring: "Had a good talk with Q.", "Heard X tell T.", "Nena was not at home.",
   // a sighting of the store passed on in talk: "Asa said there was food in the store", "the jar was low when Asa looked")
-  const REMOTE = /grave|when \S+ looked\b| said (?:the|there) |^Remembering |is dead|to be wed|with child|says this is the place|^Walking to |^Leaving |has begun a tale|^Taking this straight to|^Told |^Sent |^Celebrating the wedding of |^Had (?:a good talk|words) with |^Heard |was not at home| had to go\.|was asleep\.|^Could not find |'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/;
+  const REMOTE = /grave|when \S+ looked\b| said (?:the|there) |^Remembering |is dead|to be wed|with child|says this is the place|^Walking to |^Leaving |has begun a tale|^Taking this straight to|^Told |^Sent |^Celebrating the wedding of |^Had (?:a good talk|words) with |^Heard |was not at home| had to go\.|was asleep\.|^Could not (?:find|get to) |^Gave up going after | stopped teaching\.| (?:had|has) finished teaching\.| broke off the tale\.| taught us | came and saw to me\.|'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/;
   const COVERED = /^(Nothing pressing\. Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with /;
   const ASKED = /^(\S+) asked me to (?:play|join)\b|^Asked (.+?) to play\./;           // a past ask: checked once, when written
   const nameRe = new Map(), reName = (n) => nameRe.get(n) || nameRe.set(n, new RegExp(`(^|[^A-Za-z])${n}(?!'s)([^A-Za-z]|$)`)).get(n);
   function farNamed(p, text, reach = 10) {
     for (const q of S.people) {
       if (q === p || q.gone || q.age < WALKS || !q.name || !reName(q.name).test(text)) continue;
-      const d = dist(p, q), g = phase(p) === 'go' ? goal(p) : null, gd = g ? Math.hypot(g[0] - at(q)[0], g[1] - at(q)[1]) : 1e9;
+      const d = dist(p, q), g = phase(p) === 'go' || phase(p) === 'out' ? goal(p) : null, gd = g ? Math.hypot(g[0] - at(q)[0], g[1] - at(q)[1]) : 1e9;
       if (d > reach && gd > reach) return [d > 30 ? 'far' : 'apart', brief(q, p)];
     }
     return null;
   }
   function chkNamed(p, m, text) {
     if (REMOTE.test(text) || COVERED.test(text) || ASKED.test(text)) return null;
-    return farNamed(p, text.replace(/“[^”]*”?/g, ''));
+    return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.'));      // (a tale's title is no claim about where the one it names is now)
   }
   const SAY = [
     { id: 'play-partner', re: RE_PLAY, f: chkPlay }, { id: 'play-partner', re: RE_PLAYBY, f: chkPlay }, { id: 'play-mutual', re: RE_PLAY, f: chkMutual },
@@ -502,9 +502,9 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     'walk down to the water': ['idle'], 'see what is in the store': ['idle'], 'pass the time at the well': ['idle'], 'walk out to the edge of the wood': ['idle'],
     // a plan set going by someone or something else (the honest-lines plan, fix 4: SETBY), and the row when nothing could be done
     'go and listen': ['listen'], 'run for shelter': ['flee'], 'face the wolf': ['fight'], 'go and see what fell': ['star'], 'go visiting': ['trade'], 'go and settle': ['found', 'settle'],
-    'go off alone': ['sulk'], 'join in': ['feast'], 'stand a moment and think again': ['idle'],
+    'go off alone': ['sulk'], 'join in': ['feast'], 'stand a moment and think again': ['idle'], 'be seen to': ['tended'],
   };
-  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^mark out ground for /.test(label) ? ['found'] : /^call on /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
+  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^call on /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
 
   // ---- deeds, watched as they happen (each wrapper reads, then calls the real one with the same arguments) ----
@@ -516,7 +516,8 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       if (!q) res = ['patient-gone', `${C.anyone(id)?.name ?? '#' + id} is dead or gone`];
       else if (q.in || p.in) { if (q.in !== p.in) res = ['not-in-same-place', `${p.name} ${p.in ? 'indoors' : 'out of doors'}, ${q.name} ${q.in ? 'indoors' : 'out of doors'} ${f1(dist(p, q))} m away (${doingOf(q)})`]; }
       else if (dist(p, q) > 2.5) res = [dist(p, q) > 10 ? 'far' : 'apart', `${q.name} was ${f1(dist(p, q))} m away (${doingOf(q)})`];
-      const r = heal(p, id, ...rest), last = q && q.mind[q.mind.length - 1], e = last && last[1] === `${p.name} came and saw to me.` ? last : null;
+      const worked = p.work.heal || 0, r = heal(p, id, ...rest), last = q && q.mind[q.mind.length - 1], e = last && last[1] === `${p.name} came and saw to me.` ? last : null;
+      if ((p.work.heal || 0) === worked && !e) return r;                                 // (it did not take effect: the healer went after the patient instead)
       event('heal-reach', q || p, `${p.name} tends ${q ? q.name : C.anyone(id)?.name ?? '#' + id}${e ? `: "${e[1]}"` : ''}`, res, e);
       return r;
     };

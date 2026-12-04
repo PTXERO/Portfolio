@@ -546,7 +546,7 @@ export function installTown(C) {
     if (fest && !v.gather && days > 6) {
       // A feast outlives its reason: when nobody there carries the tale any more, the day is still kept.
       const at = cal.day * DAY + 17, ft = S.tales.find((t) => t.id === fest.tale), known = !!ft && !ft.lost && S.people.some((p) => !p.gone && p.village === v.id && p.lore[ft.id]);
-      v.gather = { kind: 'festival', at, until: at + 4.5, tale: fest.tale, name: fest.name, say: `Keeping ${fest.name}.`, ev: emit('festival', known ? `${v.name} keeps ${fest.name} tonight.` : `${v.name} keeps ${fest.name} tonight, though nobody there can say any more what it is for.`, { v: v.id, because: [ft?.ev], w: 2 }) }; for (const u of S.villages) if (u.id !== v.id && (u.rel[v.id] ?? 0) > 0.3 && u.pop > 3) guests(u, v);
+      v.gather = { kind: 'festival', at, until: at + 4.5, tale: fest.tale, name: fest.name, say: `Keeping ${fest.name}.`, ev: emit('festival', known ? `${v.name} keeps ${fest.name} tonight.` : `${v.name} keeps ${fest.name} tonight, though nobody there can say any more what it is for.`, { v: v.id, because: [ft?.ev], w: 2 }) }; v.gather.guests = S.villages.filter((u) => u.id !== v.id && (u.rel[v.id] ?? 0) > 0.3 && u.pop > 3).map((u) => u.id);      // (asked; they set out in time to be there when it begins: see C.hourly)
     }
     if (W.dry >= 18 && C.believes(v, 'feast-rain') && !v.gather && days > 10 && S.droughtFeast !== S.cond?.drought) { const at = cal.day * DAY + 17; S.droughtFeast = S.cond?.drought; v.gather = { kind: 'feast', at, until: at + 4, say: 'Feasting to call the rain.', ev: emit('feast', `${v.name} feasts tonight to call the rain, as they believe they must.`, { v: v.id, because: [S.cond?.drought], w: 2 }) }; }
     // coats to those without, sheep in spring, and whether it is time for some to leave
@@ -575,15 +575,19 @@ export function installTown(C) {
     if (cal.doy === 274) { if (v.pop && S.buildings.some((b) => b.v === v.id && b.kind === 'field' && b.prog >= 1)) { const thin = v.harvested < v.pop * 500, fat = v.harvested > v.pop * 1300, first = !v.firsts.harvest; v.firsts.harvest = emit('harvest', `${v.name} brought in ${Math.round(v.harvested)} measures of grain this year${thin ? ', not enough' : fat ? ', more than anyone remembers' : ''}${first ? ': its first harvest' : ''}.`, { v: v.id, x: v.x, z: v.z, because: [thin ? (v.cond.blight || S.cond?.drought) : 0], w: first ? 3 : 2, tale: first ? { kind: 'harvest', tone: thin ? 'sorrow' : 'glory', name: '', x: v.name, y: thin ? 'and it was not enough' : fat ? 'and it was more than anyone had hoped' : 'and it was enough' } : null }); } if (v.sownBeds > 0) v.perBed = clamp(0.5 * (v.perBed || 130) + 0.5 * v.harvested / v.sownBeds, 60, 180); v.sownBeds = 0; v.harvested = 0; v.cond.blight = 0; }
     if (cal.doy === 0 && cal.year > 1) { const lost = S.events.filter((e) => e.type === 'death' && e.v === v.id && S.t - e.t < 100 * DAY && (e.text.includes('hunger') || e.text.includes('cold'))); if (lost.length >= 2) { v.hungerYears = (v.hungerYears || 0) + 1; emit('winter', `${v.name} came through the hungry winter ${lost.length} fewer.`, { v: v.id, because: [lost[0].id, S.winterEv], w: 4, tale: { kind: 'winter', tone: 'sorrow', name: '', n: lost.length, x: v.name } }); } }
   }
-  C.townDaily = townDaily;
-  function guests(u, host) { for (const p of C.adults(u).filter((q) => !q.spouse && q.age < 40).slice(0, 3)) plan(p, 'trade', [['go', ...C.seat(p, host, 3)], ['fx', 'company', 'guest', host.id], ['do', 7200, 'dance'], ['fx', 'visit'], ['do', 1800, 'cheer'], ['fx', 'visit'], ['go', u.sx, u.sz]], `Walking to ${host.name} for the festival.`); }
+  C.townDaily = townDaily; C.guests = (u, host) => guests(u, host);
+  // A neighbour's festival: the young and unattached go, those of them who are free when it is time to set out.
+  const BUSY = new Set(['flee', 'fight', 'douse', 'settle', 'found', 'star', 'tell', 'listen', 'bury', 'tended', 'heal']);
+  function guests(u, host) { for (const p of C.adults(u).filter((q) => !q.spouse && q.age < 40 && !q.asleep && !q.sick && !(q.task && BUSY.has(q.task.k))).slice(0, 3)) plan(p, 'trade', [['go', ...C.seat(p, host, 3)], ['fx', 'company', 'guest', host.id], ['do', 7200, 'dance'], ['fx', 'visit'], ['do', 1800, 'cheer'], ['fx', 'visit'], ['go', u.sx, u.sz]], `Walking to ${host.name} for the festival.`); }
   function thefts(v, days) {
     if (days > 6 || foodOf(v) < 5) return;
     const t = best(C.adults(v).filter((p) => p.g.honest < 0.36 && p.need.food < 0.5 && !(C.believes(v, 'sky-thieves') && p.g.nerve < 0.6)), (p) => -p.g.honest); if (!t || !chance(S, 0.08)) return;
     let got = 0; for (const f of ['bread', 'meat', 'fish', 'grain', 'berries']) { const k = Math.min(12 - got, Math.floor(v.stock[f])); v.stock[f] -= k; got += k; } C.settle(t); t.need.food = 1; for (const id of t.kids) { const k = C.living(id); if (k) { C.settle(k); k.need.food = 1; } }
-    const witness = chance(S, 0.35) && best(C.adults(v).filter((p) => p.id !== t.id), (p) => p.g.nerve + rnd(S));
+    // (a witness is somebody awake and out of doors within sight of the store at that hour, or nobody)
+    const c = C.sun(), dark = c.dark, by = (p) => { if (p.asleep || p.in || p.io) return false; const a = C.pos(p); return Math.hypot(a[0] - v.sx, a[1] - v.sz) < 30; };
+    const witness = chance(S, 0.35) && best(C.adults(v).filter((p) => p.id !== t.id && by(p)), (p) => p.g.nerve + rnd(S));
     if (witness) {
-      const e = emit('theft', `${witness.name} caught ${t.name} taking food from the store by night.`, { who: [t.id, witness.id], v: v.id, because: [v.cond.famine], w: 2 }); t.thief = true;
+      const e = emit('theft', `${witness.name} caught ${t.name} taking food from the store ${dark ? 'by night' : 'at first light'}.`, { who: [t.id, witness.id], v: v.id, because: [v.cond.famine], w: 2 }); t.thief = true;
       const hard = C.believes(v, 'sky-thieves') ? 2 : 1; for (const q of C.adults(v)) if (q.id !== t.id) like(q, t, -0.22 * hard); think(t, 'shamed', -0.2 * hard, 20 * DAY, e);
     } else { const e = emit('theft', `Food went missing from the store in ${v.name}.`, { v: v.id, because: [v.cond.famine], w: 1 }); C.rumour(v, t, e, 'Food went missing from the store.'); }
   }
@@ -618,5 +622,11 @@ export function installTown(C) {
   };
   FX.join = (p, vid) => { const v = village(vid); p.village = vid; v.pop = C.members(v).length; if (!rehouse(v)) return; if (!C.home(p) && p.age >= ADULT) { p.hh = p.hh || p.id; gripe(p, 'tent', 2); } C.look(p, v, true); };
   FX.sulk = (p) => { think(p, 'alone', 0.12, 4 * DAY); };
-  FX.star = (p) => { p.renown += 2; };
+  // At the fallen star: the first there is named in the chronicle now, and the tale is theirs. (A plan made by an older
+  // build carries no place: the deed was written when it fell.)
+  FX.star = (p, x, z, ev) => {
+    p.renown += 2; if (x == null) return; const v = village(p.village);
+    note(p, 'A lump of iron out of the sky, still warm.');
+    emit('starfall', `${nm(p)} was first to reach the star that fell${v ? ` near ${v.name}` : ''}: a lump of sky-iron, still warm.`, { who: [p.id], v: v?.id, x, z, because: [ev], w: 4, tale: { kind: 'starfall', tone: 'wonder', hero: p.id, all: true } });
+  };
 }

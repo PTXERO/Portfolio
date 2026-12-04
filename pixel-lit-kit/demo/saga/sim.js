@@ -321,13 +321,38 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // written up by decide(); a plan set going by anything else (a tale begun, a lesson, wolves, a falling star, the
   // festival, a sulk) writes one row naming what set it going, in the words they said.
   let deciding = null, made = null;
-  const SETBY = { listen: 'go and listen', flee: 'run for shelter', fight: 'face the wolf', star: 'go and see what fell', trade: 'go visiting', found: 'go and settle', sulk: 'go off alone', settle: 'go and settle', play: 'play', feast: 'join in' };
+  const SETBY = { listen: 'go and listen', flee: 'run for shelter', fight: 'face the wolf', star: 'go and see what fell', trade: 'go visiting', found: 'go and settle', sulk: 'go off alone', settle: 'go and settle', play: 'play', feast: 'join in', tended: 'be seen to' };
   const setBy = (k, say) => [[SETBY[k] || k, 0, say ? say.replace(/\.$/, '') : '']];
   // A game, a visit: something done with others is left whenever the plan it was part of ends, however it ends (a new
   // plan, a failed step, a drop, death, or simply its last step), and those still in it have their lines worked out again.
   // A carer setting off on something new may no longer be beside a child at play, so that child's line is looked at too.
   let taskNext = null;                                                     // ([id, fields] for the plan about to be made: a game, a visit)
-  const leave = (p) => { const t = p.task; if (!t) return; if (t.k === 'play' && t.game) unplay(p); if (t.with || t.host) unvisit(p); if (t.talk) untalk(p); stirDoor(p); };
+  const leave = (p) => { const t = p.task; if (!t) return; if (t.k === 'play' && t.game) unplay(p); if (t.with || t.host) unvisit(p); if (t.talk) untalk(p); if (t.holds) release(p, broke(p)); if (t.held) letGo(p); stirDoor(p); };
+  // Somebody kept by another's plan (a pupil at a lesson, a listener at a tale, a patient being seen to: task.held, the
+  // one keeping them) is let go when that plan ends, however it ends, with the line it ended on: "Uston taught us The
+  // Salt Road.", or "Uston stopped teaching." when he was called away first. And when the one kept goes first, the one
+  // keeping them is told: a healer does not go on tending empty ground (see FX.tendee).
+  const hold = (p, q) => { q.task.held = p.id; p.task.holds = 1; };
+  // the rest of a plan cut short: a moment more at what they are doing (or the walk under way finished), then think again
+  function cutShort(q, k = 3 + (q.id % 6)) {
+    const t = q.task; if (!t) return; const st = t.steps[t.i];
+    if (st && st[0] === 'do' && t.t1 > S.ms + k * 1000) { t.steps.splice(t.i, t.steps.length, ['do', k, st[2]]); t.t0 = S.ms; t.t1 = S.ms + k * 1000; wake(q, 0, t.t1); }
+    else t.steps.splice(t.i + 1);
+  }
+  function release(p, said, short = true) {
+    if (p.task) p.task.holds = 0; const kept = []; for (const q of S.people) if (!q.gone && q.task && q.task.held === p.id) kept.push(q);
+    for (const q of kept) { q.task.held = 0; if (q.asleep) continue; const s = said ? said(q) : ''; if (s) { note(q, s); q.say = s; } if (short) cutShort(q); }      // (one seen to in their sleep sleeps on, none the wiser)
+  }
+  // (what those kept are told when the one keeping them is called away before the end)
+  const broke = (p) => {
+    const k = p.task.k;
+    if (k === 'tell') { const v = village(p.village), tg = v && v.telling; if (tg && tg.by === p.id && tg.until > S.t) tg.until = S.t; return () => `${p.name} broke off the tale.`; }
+    return () => (k === 'teach' ? `${p.name} stopped teaching.` : `${p.name} had to go.`);
+  };
+  function letGo(q) {
+    const h = C.living(q.task.held), t = h && h.task; q.task.held = 0; if (!t || !t.holds || t.k !== 'heal') return;
+    const st = t.steps[t.i]; if (st && st[0] === 'do' && st[2] === 'tend' && t.t1 > S.ms) { t.t1 = S.ms; wake(h, 0, S.ms); }      // (the patient got up and went: the healer looks up)
+  }
   function plan(p, k, steps, say = '', stay = false) {
     leave(p); stir(p); settle(p); halt(p); p.asleep = false;
     if (p.io) { p.in = p.io[1] > 0 ? p.io[0] : 0; p.io = null; }
@@ -406,11 +431,16 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (p.leg) { const g = p.leg; p.x = g[3]; p.z = g[4]; tread(g[0], g[1], g[3], g[4]); p.leg = null; C.passing(p); if (p.gone || p.wake) { if (satAt(p) !== was) stirFire(village(p.village)); return; } }
     advance(p); if (satAt(p) !== was) stirFire(village(p.village));
   }
-  Object.assign(C, { plan, drop, fail });
+  Object.assign(C, { plan, drop, fail, hold, release, cutShort, pos: (o) => pos(o, [0, 0, -1]) });
 
   // What somebody believes is in the store is what they last saw there, or were last told (and by whom: seen.by).
   function look(p, v, sure = false) { if (sure || (Math.abs(p.x - v.sx) < 7 && Math.abs(p.z - v.sz) < 7)) { const st = v.stock; p.seen = { t: S.t, food: Math.floor(C.foodOf(v)), stew: Math.floor(st.stew), water: Math.floor(st.water), wood: Math.floor(st.wood), grain: Math.floor(st.grain), by: p.id }; } return p.seen || (p.seen = { t: -1e9, food: 1, stew: 0, water: 0, wood: 1, grain: 0 }); }
   C.look = look;
+
+  // An event by its number (they are kept in the order they happened), and whose death a grief is for.
+  const eventById = (id) => { const E = S.events; let lo = 0, hi = E.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, x = E[m].id; if (x === id) return E[m]; if (x < id) lo = m + 1; else hi = m - 1; } return null; };
+  const mourned = (ev) => { const e = ev ? eventById(ev) : null; return e && e.type === 'death' && e.who.length ? e.who[0] : 0; };
+  C.eventById = eventById;
 
   // --- deciding: every choice is one person weighing what they know, feel and care about -----
   const ONLY = 'nothing else I can do now';                               // (said of sitting down when a need presses and nothing for it could be done)
@@ -423,7 +453,12 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const add = (s, label, go, why = '') => { if (s > 0) opts.push({ s, label, go, why }); };
     const hm = home(p);
     const toBed = (say) => (hm && p.in === hm.id ? plan(p, 'sleep', [['sleep']], say, true) : plan(p, 'sleep', hm ? [['go', ...door(hm)], ['in', hm.id], ['sleep']] : [['go', ...seat(p, v, 2.4)], ['sleep']], say));
-    if (p.carry) add(2, 'put down what I am carrying', () => plan(p, 'haul', [['go', v.sx, v.sz], ['fx', 'give']], 'Carrying this back to the store.'));
+    if (p.carry && p.carry[0] === 'body') {                                 // (the dead are not put down at the store: the burial goes on, unless a need will not wait)
+      const id = p.carry[2], d = C.anyone(id), name = d ? d.name : 'the dead', press = n.thirst < 0.15 ? 'I must drink first' : n.food < 0.15 ? 'I must eat first' : n.warm < 0.2 ? 'I am too cold to go on' : '';
+      if (press) add(2, 'put down what I am carrying', () => plan(p, 'haul', [['do', 4, 'lift'], ['fx', 'setDown']], `Setting ${name} down for now.`), press);
+      else add(2, `bury ${name}`, () => { const steps = C.burial(p, v, id); if (!steps) return false; plan(p, 'bury', steps, `Taking ${name} to be buried.`); }, 'the dead cannot be left lying');
+    }
+    else if (p.carry) add(2, 'put down what I am carrying', () => plan(p, 'haul', [['go', v.sx, v.sz], ['fx', 'give']], 'Carrying this back to the store.'));
     const g = v.gather;
     if (g && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), 'the whole village is gathering');
     add((1 - n.rest) * 1.05 + (late ? 0.6 : 0) + (p.sick ? 0.35 : 0) - (!late && n.rest > 0.3 ? 0.5 : 0), 'sleep', () => toBed(hm ? (late ? 'The day is done. Going home to sleep.' : 'Worn out. Going to lie down.') : bedLine(v)), late ? 'it is night' : 'I am worn out');
@@ -450,7 +485,12 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
       const evening = h >= c.down - 0.5 && !late, workday = !dark && h < c.down - 0.5;
       add((1 - n.social) * 0.7 + (evening ? 0.4 : 0) - (workday ? 0.25 : 0), 'sit with the others', () => plan(p, 'social', [['go', ...seat(p, v)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'company', 'fire'], ['do', between(S, 500, 1300), 'sit'], ['fx', 'mingle'], ['do', between(S, 300, 900), 'sit']], v.fuel > 0 ? 'Going to sit by the fire.' : 'Going to sit at the hearth.'), evening ? 'the work is done for the day' : lonely(p) ? 'I have hardly spoken to anyone' : n.social < 0.7 ? 'I could do with company' : 'there may be someone to talk to');
       C.tellOption(p, v, c, late, add);                                    // stand up and tell a tale, if there is one worth telling to those at the fire
-      const grief = p.th.find((t) => t[0] === 'grief'); if (grief && !dark && p.lastMourn !== calendar().day) { const gr = best(S.graves.filter((x) => x.v === p.village), (x) => (p.rel[x.who]?.a ?? 0) + (kin(p, C.anyone(x.who) || {}) ? 1 : 0)); if (gr) add(0.55, 'visit the grave', () => { p.lastMourn = calendar().day; plan(p, 'mourn', [['go', gr.x + 0.5, gr.z + 1.1], ['face', gr.x + 0.5, gr.z], ['fx', 'company', 'grave', gr.who], ['do', between(S, 420, 900), 'pray'], ['fx', 'mourn', gr.who]], `Going to ${C.anyone(gr.who)?.name ?? 'the'}'s grave.`); }, 'I miss them'); }
+      // (the grave of the one being grieved, if they lie here; if not, the graves, and the one grieved remembered there)
+      const grief = p.th.find((t) => t[0] === 'grief'); if (grief && !dark && p.lastMourn !== calendar().day) {
+        const who = mourned(grief[3]), mine = who ? S.graves.find((x) => x.who === who && x.v === p.village) : null, d = who ? C.anyone(who) : null;
+        const gr = mine || best(S.graves.filter((x) => x.v === p.village), (x) => (p.rel[x.who]?.a ?? 0) + (kin(p, C.anyone(x.who) || {}) ? 1 : 0));
+        if (gr) add(0.55, 'visit the grave', () => { p.lastMourn = calendar().day; plan(p, 'mourn', [['go', gr.x + 0.5, gr.z + 1.1], ['face', gr.x + 0.5, gr.z], ['fx', 'company', 'grave', mine ? who : 0], ['do', between(S, 420, 900), 'pray'], ['fx', 'mourn', d ? who : 0]], mine && d ? `Going to ${d.name}'s grave.` : 'Going to the graves.'); }, d ? `I miss ${d.name}` : 'I miss them');
+      }
       if (p.age >= ADULT) C.projects(p, v, add, c);
       if (!late) {
         const on = {}; for (const q of S.people) if (q.village === v.id && q !== p && q.task && !q.gone) { const key = q.task.k + ':' + (q.task.j || 0); on[key] = (on[key] || 0) + 1; }
@@ -530,6 +570,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const FX = C.FX;
   FX.serve = (p, where) => {                                             // a bowl from the pot, or whatever the store has
     const v = village(p.village), st = v.stock; look(p, v, true);
+    // (at the store the pot is in sight: one who sees stew in it goes over and takes a bowl, as if they had gone to it first)
+    if (where === 'store' && st.stew >= 1 && p.task) { const t = C.tendAt(v), o = ((p.id % 3) - 1) * 0.3; p.task.steps.splice(p.task.i + 1, 0, ['go', t[0] - t[3] * o, t[1] + t[2] * o], ['face', v.x + 0.5, v.z + 0.5], ['do', 20, 'lift'], ['fx', 'serve', 'pot']); return; }
     let f = where !== 'store' && st.stew >= 1 ? 'stew' : null;
     if (!f && where === 'pot' && EAT.some((k) => st[k] >= 1)) { note(p, 'The pot is empty.'); p.task.steps.splice(p.task.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store']); return; }
     if (!f) f = EAT.find((k) => st[k] >= 1);
@@ -541,7 +583,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     p.need.food = Math.min(1, p.need.food + 0.3 + 0.08 * FOODS[f]);
     if (f === 'stew') { if (v.porridge > 0.75) { if (v.stock.grain > 40) gripe(p, 'bread', 0.035); } else think(p, 'meal', 0.04, 14); }
     else if (f === 'bread') think(p, 'meal', 0.04, 14);
-    else if (f !== 'berries') { think(p, 'meal', -0.04, 14); note(p, f === 'grain' ? 'Raw grain, soaked. Nobody had cooked.' : `Cold ${f}. Nobody had cooked.`); }
+    // ("Nobody had cooked." only when the pot is empty and none has been cooked since sunrise: those eating by the fire see a pot made)
+    else if (f !== 'berries') { think(p, 'meal', -0.04, 14); const c = sun(), up = Math.floor(S.t / 24) * 24 + c.up - (c.h < c.up ? 24 : 0), none = v.stock.stew < 1 && !(v.cooked >= up); note(p, f === 'grain' ? (none ? 'Raw grain, soaked. Nobody had cooked.' : 'Raw grain, soaked.') : none ? `Cold ${f}. Nobody had cooked.` : `Cold ${f} from the store.`); }
     look(p, v);
   };
   FX.drink = (p, jar, walked = 0) => {
@@ -551,6 +594,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     p.need.thirst = Math.min(1, p.need.thirst + 0.6);
   };
   FX.give = (p) => { const v = village(p.village); if (p.carry) { const [res, k] = p.carry; if (res === 'pot') { v.stock.meat += p.carry[2]; v.stock.fish += p.carry[3]; v.stock.grain += p.carry[4]; } else if (res === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } } else v.stock[res] = (v.stock[res] || 0) + k; p.carry = null; look(p, v, true); } };
+  FX.setDown = (p) => { if (!p.carry || p.carry[0] !== 'body') return; const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } p.carry = null; };      // (where they stand, to come back for)
   FX.play = (p) => { settle(p); p.need.joy = clamp(p.need.joy + 0.12); p.need.social = clamp(p.need.social + 0.1); };
 
   // --- children's play: one game, played by everyone in it, and each of them knows who with -----------------
@@ -644,7 +688,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // x is at an fx step (the talk goes in after it) or partway through a do step (split round the talk)
   function talkStep(x, secs, act, line, other) {
     const t = x.task, st = t.steps[t.i], back = backStep(x); t.talk = other.id;
-    if (st[0] === 'do' && t.t1 > S.ms) { const left = (t.t1 - S.ms) / 1000; t.steps.splice(t.i, 1, ['do', secs, act], back, ['do', Math.max(1, Math.round(left - secs)), st[2]]); t.t0 = S.ms; t.t1 = S.ms + secs * 1000; x.act = act; wake(x, 0, t.t1); }
+    if (st[0] === 'do' && t.t1 > S.ms) { const left = (t.t1 - S.ms) / 1000, was = satAt(x); t.steps.splice(t.i, 1, ['do', secs, act], back, ['do', Math.max(1, Math.round(left - secs)), st[2]]); t.t0 = S.ms; t.t1 = S.ms + secs * 1000; x.act = act; wake(x, 0, t.t1); if (satAt(x) !== was) stirFire(village(x.village)); }      // (one stopped beside the fire to talk is seated there while they talk: the lines there count them)
     else { const nx = t.steps[t.i + 1]; t.steps.splice(t.i + 1, 0, ['do', secs, act], ...(nx && nx[0] === 'fx' && nx[1] === 'company' ? [] : [back])); }
     x.say = line;
   }
@@ -654,6 +698,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const secs = fought ? 4 : 10 + (p.id % 5) * 2, act = fought ? 'fight' : 'talk';
     talkStep(p, secs, act, fought ? `Came to blows with ${q.name}.` : `Talking with ${q.name}.`, q); talkStep(q, secs, act, fought ? `Came to blows with ${p.name}.` : `Talking with ${p.name}.`, p);
   }
+  // (a word with somebody met on an errand: seen as a talk if they are beside me and free to stop, else said in passing)
+  C.talkTo = (p, q) => talk(p, q, canTalk(q) && gap(spot(q), spot(p)) < 3.4);
   // one of the two is called away in the middle of it: the other's talk ends there and then, and they take up what they were at
   function untalk(p) {
     const x = C.living(p.task.talk); p.task.talk = 0; if (!x || !x.task || x.task.talk !== p.id) return; x.task.talk = 0;
@@ -765,6 +811,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const icon = delta > 0.02 ? 'talk' : delta < -0.015 ? 'cross' : 'talk'; C.flash.push({ p: p.id, icon }); if (!q.asleep) C.flash.push({ p: q.id, icon });      // (both: the page shows each a bubble)
     // Talk carries news: what is in the store, and whatever each is sorest about.
     if (p.seen && q.seen) { if (p.seen.t > q.seen.t) q.seen = { ...p.seen }; else p.seen = { ...q.seen }; }
+    for (const [a, b] of [[p, q], [q, p]]) if (b.news) { for (let i = b.news.length - 1; i >= 0; i--) if (b.news[i].v === a.village) hearNews(b, b.news.splice(i, 1)[0], a); if (!b.news.length) delete b.news; }      // (and a death or a birth at their fire)
     if (delta > 0) for (const [x, y] of [[p, q], [q, p]]) { const k = best(Object.keys(x.gripe), (g) => x.gripe[g]); if (k && x.gripe[k] > 0.6 && (y.gripe[k] || 0) < x.gripe[k]) { gripe(y, k, 0.06); } }
     if (delta > -0.02) C.gossip(p, q);                                     // and whatever tale one of them has that the other has not heard
     if (a.a < -0.55 && p.mood < 0.4 && chance(S, 0.15)) return C.brawl(p, q);
@@ -794,18 +841,29 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (p.age >= WALKS) { const b = p.in && building(p.in), at = b ? door(b) : [p.x, p.z]; S.bodies.push({ id: p.id, x: at[0], z: at[1], v: p.village, t: S.t }); }
     if (p.carry && p.carry[0] === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } }
     byId.delete(p.id); C.loreDies(p, e); if (p.age >= ADULT) playBy(p);
+    // (a wedding one of the two will not live to see is called off; whoever was already keeping it is told)
+    for (const u of S.villages) { const g = u.gather; if (!g || g.kind !== 'wedding' || (g.a !== p.id && g.b !== p.id)) continue; u.gather = null; for (const q of S.people) if (!q.gone && q !== p && q.village === u.id && q.task && q.task.k === 'feast') { note(q, 'There will be no wedding now.'); q.say = 'There will be no wedding now.'; cutShort(q); } }
+    // (those in the same village, or close by, know at once; kin and friends elsewhere hear it from someone of that village: see chat)
     for (const q of S.people) {
       if (q.gone || q.id === p.id) continue;
       const near = q.spouse === p.id ? 1 : kin(q, p) ? 0.8 : (q.rel[p.id]?.a ?? 0);
       if (q.spouse === p.id) { q.spouse = 0; q.widowed = S.t; }
       if (q.betrothed === p.id) q.betrothed = 0;
-      if (near > 0.3) { think(q, 'grief', -0.32 * near, 50 * DAY * near, e); gripe(q, 'dead', 0.5 * near); note(q, `${p.name} is dead.`); }
+      if (near > 0.3) { const x = { k: 'death', name: p.name, near, e, t: S.t, v: p.village }; if (knowsNow(q, p.village, p.x, p.z)) hearNews(q, x); else (q.news || (q.news = [])).push(x); }
       delete q.rel[p.id];
     }
     if (v) { v.pop = C.members(v).length; C.afterDeath(v, p, e); }
     return e;
   }
   Object.assign(C, { wound, die, role, years });
+  // News of a death or a birth: known at once by those of the village where it happened, and by anyone close by and awake;
+  // anyone else it touches (kin, a friend) has it from the first person of that village they talk with.
+  const knowsNow = (q, vid, x, z) => { if (q.village === vid || q.asleep) return q.village === vid; const a = pos(q, [0, 0, -1]); return (a[0] - x) ** 2 + (a[1] - z) ** 2 < 900; };
+  function hearNews(q, x, from = null) {
+    const by = from ? ` ${from.name} told me.` : '';
+    if (x.k === 'death') { think(q, 'grief', -0.32 * x.near, 50 * DAY * x.near, x.e); gripe(q, 'dead', 0.5 * x.near); note(q, `${x.name} is dead.${by}`); }
+    else { think(q, 'child', 0.22, 60 * DAY, x.e); note(q, `${x.text}${by}`); }
+  }
 
   function birth(m) {
     const v = village(m.village), f = C.anyone(m.preg.father), twins = chance(S, 0.03), born = [], named = twins ? null : C.namesake(m, f && C.living(f.id)), first = !v.firsts.birth;
@@ -819,7 +877,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const e = emit('birth', (twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}${named ? `, named after the ${named.name} of ${named.title}` : ''}`) + (first ? `: the first child born in ${v.name}.` : '.'),
       { who: [m.id, ...(f ? [f.id] : []), ...born.map((c) => c.id)], v: m.village, x: m.x, z: m.z, w: first ? 3 : 2, tale: first ? { kind: 'firstborn', tone: 'wonder', hero: born[0].id, x: v.name } : null });
     v.firsts.birth = v.firsts.birth || e;
-    for (const q of [m, f && C.living(f.id)]) if (q) { think(q, 'child', 0.22, 60 * DAY, e); note(q, twins ? 'Twins!' : `${born[0].name} is born.`); }
+    for (const q of [m, f && C.living(f.id)]) if (q) { const x = { k: 'birth', text: twins ? `${m.name} bore twins.` : `${born[0].name} is born.`, e, t: S.t, v: m.village }; if (q === m) { think(q, 'child', 0.22, 60 * DAY, e); note(q, twins ? 'Twins!' : x.text); } else if (knowsNow(q, m.village, m.x, m.z)) hearNews(q, x); else (q.news || (q.news = [])).push(x); }
     if (chance(S, 0.012)) return die(m, 'in childbirth', e, { verb: 'died giving birth' });
     if (v.customs.some((c) => c.k === 'plant')) v.plantDue = (v.plantDue || 0) + born.length;
   }
@@ -829,6 +887,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if ((was < 5 && p.age >= 5) || (was < HELPS && p.age >= HELPS) || (was < ELDER && p.age >= ELDER) || (was < 12 && p.age >= 12)) p.lk++;
     if (was < WALKS && p.age >= WALKS) { p.lk++; p.in = 0; wake(p, 0, S.ms + 1000); }
     p.th = p.th.filter((t) => t[2] > S.t); p.mood = moodOf(p);
+    if (p.news) { p.news = p.news.filter((x) => S.t - x.t < YEAR); if (!p.news.length) delete p.news; }
     const r = role(p); if (r !== p.role) { p.role = r; p.lk++; }
     for (const k in p.work) p.work[k] *= 0.985;
     for (const k in p.gripe) { p.gripe[k] *= 0.985; if (p.gripe[k] < 0.02) delete p.gripe[k]; }
