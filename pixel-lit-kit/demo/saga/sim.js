@@ -565,6 +565,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   installWork(C);
   installWild(C);
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
+  if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
 
   // --- time -----------------------------------------------------------------------
   const setNow = (ms) => { S.ms = ms; S.t = ms / MS; };

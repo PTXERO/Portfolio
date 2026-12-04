@@ -60,12 +60,67 @@ export function installTown(C) {
     if (S.trees.some((t) => t.gone)) { S.trees = S.trees.filter((t) => !t.gone); C.treeRev++; }
     S.nodes = S.nodes.filter((n) => !inFoot(n));
     S.buildings.push(b); if (done) v.has[kind] = (v.has[kind] || 0) + 1;
+    if (kind === 'store' || (kind === 'hearth' && !v.has.store)) markYard(yardRect(kind, x, z), b.id, true);
     T.flush(); return b;
   }
-  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } S.buildings.splice(S.buildings.indexOf(b), 1); if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }
+  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }
+  // --- the goods yard -------------------------------------------------------------
+  // Where a village piles its goods: before it has a storehouse, on the ground beside the fire; after, in front of the
+  // storehouse door. That ground is kept: anyone may walk over it, but nothing is built, sown, planted or grown on it.
+  // A storehouse whose front was taken before yards were kept (a world saved by an earlier build) piles its goods on
+  // whichever other side is clear: side 0 in front (+z), 1 to the right (+x), 2 behind, 3 to the left.
+  function yardRect(kind, x, z, side = 0) {
+    if (kind === 'hearth') return { x: x + 1, z, w: 4, d: 3 };
+    if (kind !== 'store') return null;
+    const { w, d } = BUILD.store;                                          // the heaps take four tiles across and three deep
+    return [{ x, z: z + d, w: w + 1, d: 3 }, { x: x + w, z: z - 1, w: 3, d: d + 2 }, { x: x - 1, z: z - 3, w: w + 1, d: 3 }, { x: x - 3, z: z - 1, w: 3, d: d + 2 }][side];
+  }
+  // Where the middle of the heap stands for a storehouse's yard on each side (the heap's layout, PILE, turns with it).
+  const yardMid = (b, side) => [[b.x + b.w / 2, b.z + b.d + 0.6], [b.x + b.w + 0.6, b.z + 1.2], [b.x + b.w / 2, b.z - 0.6], [b.x - 0.6, b.z + 0.8]][side];
+  // How many tiles of a yard are not open for it (not bare grass or sand, off the map, or somebody else's but its own).
+  function yardBlocked(r, own = 0) {
+    let n = 0;
+    for (let b = 0; b < r.d; b++) for (let a = 0; a < r.w; a++) {
+      const tx = r.x + a, tz = r.z + b; if (tx < 2 || tz < 2 || tx > N - 3 || tz > N - 3) { n++; continue; }
+      const i = tz * N + tx, k = L.kind[i]; if ((L.occ[i] !== 0 && L.occ[i] !== -own) || (k !== GRASS && k !== SAND)) n++;
+    }
+    return n;
+  }
+  const yardFree = (r, own = 0) => !yardBlocked(r, own);
+  // Keep a yard's ground for a building (its open tiles only), or let it go.
+  function markYard(r, id, keep) {
+    if (!r) return;
+    for (let b = 0; b < r.d; b++) for (let a = 0; a < r.w; a++) {
+      const tx = r.x + a, tz = r.z + b; if (!T.inside(tx, tz)) continue; const i = tz * N + tx, k = L.kind[i];
+      if (keep ? L.occ[i] === 0 && (k === GRASS || k === SAND) : L.occ[i] === -id) { L.occ[i] = keep ? -id : 0; C.dirty.add(i); }
+    }
+  }
+  // The buildings that keep a yard, for anything that must tell their ground from a field's.
+  const yardKeepers = () => new Set(S.buildings.filter((b) => b.kind === 'store' || b.kind === 'hearth').map((b) => b.id));
+  // A storehouse is finished, or a world from an earlier build is opened: put the goods where there is room for them.
+  function settleYard(v, b) {
+    // the clearest side; among sides as clear, the one in view: the front, then the right, the left, and last behind
+    let side = 0, least = 1e9; for (const s of [0, 1, 3, 2]) { const n = yardBlocked(yardRect('store', b.x, b.z, s), b.id); if (n < least) { least = n; side = s; } }
+    for (let s = 0; s < 4; s++) if (s !== side) markYard(yardRect('store', b.x, b.z, s), b.id, false);
+    markYard(yardRect('store', b.x, b.z, side), b.id, true);
+    [v.sx, v.sz] = yardMid(b, side); v.yr = side;
+    const fire = S.buildings.find((h) => h.v === v.id && h.kind === 'hearth'); if (fire) markYard(yardRect('hearth', fire.x, fire.z), fire.id, false);
+  }
+  // Once, for a world saved before yards were kept: each village's heap goes where there is room, and the ground is kept.
+  function yards() {
+    for (const v of S.villages) {
+      const stores = S.buildings.filter((b) => b.v === v.id && b.kind === 'store'), done = stores.filter((b) => b.prog >= 1);
+      const goods = done.find((b) => Math.abs(b.x + 1.5 - v.sx) < 0.01 && Math.abs(b.z + b.d + 0.6 - v.sz) < 0.01) || done[done.length - 1];
+      for (const b of stores) if (b !== goods) markYard(yardRect('store', b.x, b.z), b.id, true);
+      if (goods) settleYard(v, goods);
+      else { const fire = S.buildings.find((h) => h.v === v.id && h.kind === 'hearth'); if (fire) markYard(yardRect('hearth', fire.x, fire.z), fire.id, true); }
+    }
+  }
+
   // Could a building of this kind stand with its corner at (x, z)?
   function fits(kind, x, z) {
     const c = BUILD[kind], pad = c.gap ?? (c.block ? 1 : 0);
+    if (kind === 'store' && !yardFree(yardRect('store', x, z))) return false;            // and its yard must be open ground
     for (let b = -pad; b < c.d + pad; b++) for (let a = -pad; a < c.w + pad; a++) {
       const tx = x + a, tz = z + b; if (tx < 2 || tz < 2 || tx > N - 3 || tz > N - 3) return false;
       const i = tz * N + tx, k = L.kind[i], edge = a < 0 || b < 0 || a >= c.w || b >= c.d;
@@ -116,7 +171,7 @@ export function installTown(C) {
     const why = keys.map((k) => [k, W[k] * (tf[k] - mean[k] / count)]).filter(([k, d]) => d > 0.03 && (k !== 'kin' || ctx.kin) && (k !== 'foe' || ctx.foe) && (k !== 'place' || ctx.place)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 2).map(([k]) => (typeof SAY[k] === 'function' ? SAY[k](ctx) : SAY[k]));
     return { x: top[0], z: top[1], why, looked: count };
   }
-  Object.assign(C, { raise, razed, fits, ringSite, chooseSite, homes });
+  Object.assign(C, { raise, razed, fits, ringSite, chooseSite, homes, settleYard, yards, yardRect, yardKeepers });
 
   // --- sitting places and the green ----------------------------------------------------
   // The ways into the middle of a village, as bearings from its fire: to the store, and to each door and gate. (The key
@@ -423,13 +478,13 @@ export function installTown(C) {
   // Stone goes down on one tile of path: on the worn line itself and a little to each side (a cobbled street is wider
   // than a gravelled path). What is laid stays bare and firm whether or not anyone walks it.
   function layRoad(v, x, z, level, p) {
-    const M = TRAIL * N, lay = (tx, tz) => {
+    const M = TRAIL * N, keepers = yardKeepers(), lay = (tx, tz) => {
       const i = tz * N + tx, reach = level, src = [];
       for (let b = 0; b < TRAIL; b++) for (let a = 0; a < TRAIL; a++) { const j = (tz * TRAIL + b) * M + tx * TRAIL + a; if (L.trail[j] >= 60 || L.paved[j]) src.push(j); }
       if (!src.length) for (let b = 1; b < 3; b++) for (let a = 1; a < 3; a++) src.push((tz * TRAIL + b) * M + tx * TRAIL + a);
       for (const j of src) { const cx = j % M, cz = (j / M) | 0; for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) {
         const qx = cx + a, qz = cz + b; if (qx < 0 || qz < 0 || qx >= M || qz >= M || a * a + b * b > reach * reach + 1) continue;
-        const t = ((qz / TRAIL) | 0) * N + ((qx / TRAIL) | 0); if (L.kind[t] !== GRASS || L.occ[t] !== 0) continue;
+        const t = ((qz / TRAIL) | 0) * N + ((qx / TRAIL) | 0), o = L.occ[t]; if (L.kind[t] !== GRASS || (o !== 0 && !(o < -1 && keepers.has(-o)))) continue;
         const q = qz * M + qx; if (L.paved[q] < level) L.paved[q] = level; L.trail[q] = 250; C.dirty.add(t);
       } }
       L.road[i] = level; L.wear[i] = 250; C.dirty.add(i);

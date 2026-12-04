@@ -7,7 +7,7 @@ import { kitWind } from '../src/glsl.js?b=18';
 import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=18';
 import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=18';
 import { BUILD, needBy } from './saga/build.js?b=18';
-import { PILE, pileAt } from './saga/work.js?b=18';
+import { PILE, pileAt, yardSpot } from './saga/work.js?b=18';
 import { NAME } from './saga/town.js?b=18';
 import { ACTS, equip } from './saga/acts.js?b=18';
 import * as P from './saga/props.js?b=18';
@@ -283,7 +283,7 @@ function syncStatics(inView) {
   }
   // the village's stores, stacked where everybody can see how much is left
   for (const v of S.villages) {
-    if (!v.pop || !inView(v.sx, v.sz, 5)) continue; const st = v.stock, at = (res, dx = 0, dz = 0) => [v.sx + PILE[res][0] + dx, v.sz + PILE[res][1] + 0.3 + dz];
+    if (!v.pop || !inView(v.sx, v.sz, 5)) continue; const st = v.stock, at = (res, dx = 0, dz = 0) => yardSpot(v, PILE[res], dx, dz);
     keep(`v${v.id}`, () => [prop('pilewood', () => G.makePile('wood'), ...at('wood'), 1), prop('pilestone', () => G.makePile('stone'), ...at('stone'), 1), prop('pilethatch', () => G.makePile('thatch'), ...at('thatch'), 1), prop('pilefood', () => G.makePile('food'), ...at('food'), 1), prop('pilesheaf', () => G.makePile('sheaf'), ...at('sheaf'), 1), prop('jar', G.makeJar, ...at('water'), 1), prop('pileore', () => G.makePile('ore'), ...at('stone', 0.55, 0.5), 1)],
       (s) => { show(s[0], level(st.wood, [1, 5, 15, 40, 100])); show(s[1], level(st.stone, [1, 3, 8, 20, 50])); show(s[2], level(st.thatch, [1, 4, 12, 40, 100])); show(s[3], level(st.grain + st.bread + st.meat + st.fish + st.berries + st.seed, [1, 100, 500, 2000, 8000])); show(s[4], level(st.sheaf, [1, 3, 10, 30, 80])); s[5].frame(st.water < 1 ? 0 : st.water < 8 ? 1 : 2); show(s[6], level(st.ore, [1, 2, 4, 8, 16])); });
   }
