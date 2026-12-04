@@ -20,22 +20,30 @@ export function trodden(L, N, i) {
 // when tau is 0), and each tile is read again where any of its cells is worn or it read as worn before (ground nobody
 // walks reads nought and is skipped; a row of four cells is checked as one word). The tiles whose look changed are added
 // to dirty. Returns the tiles whose reading changed.
+// (A tile's cells are decayed and read in the one pass: the four most worn are kept as they go, which is what trodden()
+// reads afterwards, so the reading is the same; what a cell loses is looked up, worked out once for each wear by the
+// same sum; and a tile goes into dirty once, at the end of its cells, which is where it went in before, tiles being
+// taken in the same order.)
 export function regrow(L, N, tau, dirty) {
   const M = TRAIL * N, t = L.trail, pv = L.paved, wear = L.wear, changed = [];
   const t4 = TRAIL === 4 && (t.byteOffset & 3) === 0 ? new Uint32Array(t.buffer, t.byteOffset, t.length >> 2) : null;
   if (t4) {
-    // The same pass, a tile's four rows of cells read as four words at once: most of the land is walked by nobody, and
-    // there it costs four reads and nothing else.
+    const dec = new Uint8Array(256); if (tau) for (let w = 0; w < 256; w++) dec[w] = w - ((w + tau - 1) / tau | 0);
     for (let z = 0, r0 = 0; z < N; z++, r0 += 4 * N) for (let x = 0; x < N; x++) {
-      const i = z * N + x, was = wear[i], a0 = t4[r0 + x], a1 = t4[r0 + N + x], a2 = t4[r0 + 2 * N + x], a3 = t4[r0 + 3 * N + x];
-      if (!(a0 | a1 | a2 | a3)) { if (was) { const now = trodden(L, N, i); if (was !== now) { wear[i] = now; changed.push(i); } } continue; }
-      if (tau) {
-        for (let q = 0; q < 4; q++) {
-          if (!(q === 0 ? a0 : q === 1 ? a1 : q === 2 ? a2 : a3)) continue;
-          for (let j = (r0 + q * N + x) * 4, e = j + 4; j < e; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) dirty.add(i); } }
+      const i = z * N + x, a0 = t4[r0 + x], a1 = t4[r0 + N + x], a2 = t4[r0 + 2 * N + x], a3 = t4[r0 + 3 * N + x];
+      if (!(a0 | a1 | a2 | a3)) { if (wear[i]) { wear[i] = 0; changed.push(i); } continue; }      // (no cell worn: it reads nought)
+      let a = 0, b = 0, c = 0, d = 0, marked = false;                                                    // the four largest, a >= b >= c >= d
+      for (let q = 0; q < 4; q++) {
+        if (!(q === 0 ? a0 : q === 1 ? a1 : q === 2 ? a2 : a3)) continue;
+        for (let j = (r0 + q * N + x) * 4, e = j + 4; j < e; j++) {
+          let w = t[j]; if (!w) continue;
+          if (tau && !pv[j]) { const to = dec[w]; t[j] = to; if ((w >> 3) !== (to >> 3)) marked = true; w = to; }
+          if (w <= d) continue;
+          if (w > c) { d = c; if (w > b) { c = b; if (w > a) { b = a; a = w; } else b = w; } else c = w; } else d = w;
         }
       }
-      const now = trodden(L, N, i); if (was !== now) { wear[i] = now; changed.push(i); }
+      if (marked) dirty.add(i);
+      const now = (a + b + c + d) >> 2; if (wear[i] !== now) { wear[i] = now; changed.push(i); }
     }
     return changed;
   }
@@ -43,7 +51,7 @@ export function regrow(L, N, tau, dirty) {
     const i = z * N + x; let worn = false;
     for (let q = 0; q < TRAIL; q++) {
       const j0 = (z * TRAIL + q) * M + x * TRAIL;
-      if (t4) { if (!t4[j0 >> 2]) continue; } else { let a = 0; for (let k = 0; k < TRAIL; k++) a |= t[j0 + k]; if (!a) continue; }
+      let a = 0; for (let k = 0; k < TRAIL; k++) a |= t[j0 + k]; if (!a) continue;
       worn = true; if (!tau) continue;
       for (let j = j0; j < j0 + TRAIL; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) dirty.add(i); } }
     }
@@ -165,7 +173,6 @@ export function tiles(S) {
   const idx = (x, z) => Math.floor(z) * N + Math.floor(x);
   const kindAt = (x, z) => (inside(x, z) ? L.kind[idx(x, z)] : WATER);
   const open = (x, z) => inside(x, z) && L.kind[idx(x, z)] !== WATER && L.occ[idx(x, z)] <= 0;
-  const openAt = (x, z) => x >= 0 && z >= 0 && x < N && z < N && L.kind[z * N + x] !== WATER && L.occ[z * N + x] <= 0;      // (open() for whole tiles)
   // Some ground is simply nicer to walk on (firm, dry, level). It is fixed per patch, so routes meander around the same soft spots.
   const rough = (i) => { const h = Math.imul((((i / N) | 0) >> 2) * 131 + ((i % N) >> 2) + 7, 2246822519) >>> 0, h2 = Math.imul(i + 3, 3266489917) >>> 0; return 0.8 + ((h >>> 9) & 255) / 255 * 0.5 + ((h2 >>> 11) & 255) / 255 * 0.12; };
   // What a step on a tile costs somebody choosing a way: the time it takes, and less again where there is a path to
@@ -187,48 +194,43 @@ export function tiles(S) {
   }
   // A* over the tile grid. Worn paths are cheaper, so traffic gathers into roads.
   const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N); let gen = 0;
-  // (The open list is a binary heap kept in two typed arrays, the keys as doubles and the tiles beside them, sifted with
-  // the same comparisons in the same order as a heap of [f, i] pairs, so that equal keys come off in the same order and
-  // every route comes out the same. It allocates nothing per step.)
+  // (the open list: a binary heap of [cost, tile] kept in two flat arrays, hn long, so that a search makes no garbage.
+  // It moves entries exactly as a heap of pairs swapped one step at a time would, so routes come out the same.)
   let hf = new Float64Array(4096), hi = new Int32Array(4096), hn = 0;
-  // (The entry being sifted is held aside and written once where it comes to rest; the comparisons are the same.)
   const push = (i, f) => {
-    if (hn === hf.length) { const nf = new Float64Array(hn * 2), ni = new Int32Array(hn * 2); nf.set(hf); ni.set(hi); hf = nf; hi = ni; }
-    const F = hf, I = hi; let n = hn++;
-    while (n > 0) { const p = (n - 1) >> 1; if (F[p] <= f) break; F[n] = F[p]; I[n] = I[p]; n = p; }
-    F[n] = f; I[n] = i;
+    if (hn === hf.length) { const f2 = new Float64Array(hn * 2), i2 = new Int32Array(hn * 2); f2.set(hf); i2.set(hi); hf = f2; hi = i2; }
+    let n = hn++; while (n > 0) { const p = (n - 1) >> 1; if (hf[p] <= f) break; hf[n] = hf[p]; hi[n] = hi[p]; n = p; } hf[n] = f; hi[n] = i;
   };
   const pop = () => {
-    const F = hf, I = hi, top = I[0], k = --hn;
-    if (k) {
-      const lf = F[k], li = I[k]; let n = 0;
-      for (;;) { const a = n * 2 + 1, b = a + 1; let m = n, mf = lf; if (a < k && F[a] < mf) { m = a; mf = F[a]; } if (b < k && F[b] < mf) { m = b; mf = F[b]; } if (m === n) break; F[n] = mf; I[n] = I[m]; n = m; }
-      F[n] = lf; I[n] = li;
-    }
+    const top = hi[0]; hn--;
+    if (hn > 0) { const lf = hf[hn], li = hi[hn]; let n = 0; for (;;) { const a = n * 2 + 1, b = a + 1; let m = n, mf = lf; if (a < hn && hf[a] < mf) { m = a; mf = hf[a]; } if (b < hn && hf[b] < mf) m = b; if (m === n) break; hf[n] = hf[m]; hi[n] = hi[m]; n = m; } hf[n] = lf; hi[n] = li; }
     return top;
   };
-  // (The eight neighbours of a tile, rows then columns, and what a step onto each costs: a corner step 1.414 times as much.)
-  const NX = Int8Array.of(-1, 0, 1, -1, 1, -1, 0, 1), NZ = Int8Array.of(-1, -1, -1, 0, 0, 1, 1, 1), NJ = Int32Array.from(NX, (dx, k) => NZ[k] * N + dx), NK = Float64Array.of(1.414, 1, 1.414, 1, 1, 1.414, 1, 1.414);
   // The tile-level route between two tiles is remembered until the ground changes (flush): most walks repeat.
   const routes = new Map();
   function route(start, goal) {
     if (!(start >= 0 && start < N * N && goal >= 0 && goal < N * N)) return null;      // one end is off the map: there is no way
     const key = start * N * N + goal; let r = routes.get(key); if (r !== undefined) return r;
-    const gx = goal % N, gz = (goal / N) | 0, cs = layer(); gen++; hn = 0;
+    const gx = goal % N, gz = (goal / N) | 0; gen++; hn = 0;
+    // (open() and cost() read straight from the ground's arrays as they stand, the tiles here being whole numbers: this
+    // loop is most of the work of finding a way, and it asks the same questions in the same order)
+    if (!costs) cost(0); const K = L.kind, O = L.occ, CO = costs;
     g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
     let seen = 0, hit = false;
     while (hn && seen++ < 9000) {
       const i = pop(); if (i === goal) { hit = true; break; }
-      // (which of the eight neighbours can be stepped onto, as bits in their order: a corner only where both sides of it are open too)
-      const x = i % N, z = (i / N) | 0, gi = g[i], w = openAt(x - 1, z), e = openAt(x + 1, z); let m = (w ? 8 : 0) | (e ? 16 : 0);
-      if (openAt(x, z - 1)) m |= 2 | (w && openAt(x - 1, z - 1) ? 1 : 0) | (e && openAt(x + 1, z - 1) ? 4 : 0);
-      if (openAt(x, z + 1)) m |= 64 | (w && openAt(x - 1, z + 1) ? 32 : 0) | (e && openAt(x + 1, z + 1) ? 128 : 0);
-      for (let k = 0; m; k++, m >>= 1) {
-        if (!(m & 1)) continue;
-        const j = i + NJ[k], ng = gi + cs[j] * NK[k];
-        if (stamp[j] === gen && ng >= g[j]) continue;
-        g[j] = ng; stamp[j] = gen; from[j] = i;
-        const hx = Math.abs(x + NX[k] - gx), hz = Math.abs(z + NZ[k] - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
+      const x = i % N, z = (i / N) | 0, gi = g[i];
+      for (let dz = -1; dz <= 1; dz++) {
+        const nz = z + dz; if (nz < 0 || nz >= N) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dz) continue; const nx = x + dx; if (nx < 0 || nx >= N) continue;
+          const j = nz * N + nx; if (K[j] === WATER || O[j] > 0) continue;
+          if (dx && dz) { const a = z * N + nx, b = nz * N + x; if (K[a] === WATER || O[a] > 0 || K[b] === WATER || O[b] > 0) continue; }
+          const ng = gi + CO[j] * (dx && dz ? 1.414 : 1);
+          if (stamp[j] === gen && ng >= g[j]) continue;
+          g[j] = ng; stamp[j] = gen; from[j] = i;
+          const hx = Math.abs(nx - gx), hz = Math.abs(nz - gz); push(j, ng + (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)) * 0.35);
+        }
       }
     }
     r = null;

@@ -104,8 +104,9 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
       // card if the frames come well after the page has done its part, else the page's own work.
       const iv50 = pct(last.map((s) => s[2]), 50);
       if (iv50 > 1.1 * goal) state.bound = iv50 > 1.3 * pct(last.map((s) => s[1]), 50) ? 'gpu' : 'cpu';
-      // Down: frames too slow over the last dozen (or over 4 s, if they come slower than that).
-      if (rung < TOP && (last.length >= 12 || (last.length >= 4 && now - last[0][0] >= 4000))) {
+      // Down: frames too slow over the last dozen (or over 4 s, if they come slower than that; or over a second and a half,
+      // if even the quickest quarter of them takes four frames' time).
+      if (rung < TOP && (last.length >= 12 || (last.length >= 4 && (now - last[0][0] >= 4000 || (now - last[0][0] >= 1500 && pct(last.map((s) => s[2]), 25) > 4 * goal))))) {
         const p75 = pct(last.map((s) => s[2]), 75);
         if (p75 > 1.25 * goal) { let to = next(rung, 1, state.bound); if (p75 > 2.5 * goal && to < TOP) to = next(to, 1, state.bound); return go(to, now, `frames every ${Math.round(p75)} ms against ${Math.round(goal)}`); }
       }

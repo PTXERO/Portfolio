@@ -42,6 +42,18 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     const at = look.state.rung; t = feed(look, t, 8, 100, 95);                  // within a second of the change: 800 ms
     check('the second after a change is not judged', look.state.rung === at, `rung ${look.state.rung}`);
   }
+  // 4b. frames four times too slow and more (a slow phone at the start) are judged after a second and a half, not a dozen
+  // frames or four seconds; frames three times too slow still wait
+  {
+    const look = createLook({ coarse: true }); let t = 0;                       // Steady, 33 ms aimed at
+    t = feed(look, t, 4, 400, 100);                                             // 1.2 s from the first judged frame
+    check('far too slow: not before a second and a half', look.state.rung === 1, `rung ${look.state.rung}`);
+    t = feed(look, t, 1, 400, 100);
+    check('far too slow: two steps down after a second and a half', look.state.rung === 3, `rung ${look.state.rung}`);
+    const slow = createLook({ coarse: true }); let u = 0;
+    u = feed(slow, u, 11, 100, 90);
+    check('three times too slow: still a dozen frames', slow.state.rung === 1, `rung ${slow.state.rung}`);
+  }
   // 5. steady: frames on time change nothing
   {
     const look = createLook({ coarse: true }); let t = 0;                       // Steady, 30 fps

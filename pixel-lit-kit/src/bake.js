@@ -135,13 +135,26 @@ function reachOf(object, most) {
 //   caster, say): it is baked as if at the origin and then put back exactly
 //   as it was. In that case pass `spin`, the model's own resting rotation
 //   about Y, because its current rotation is wherever it happens to be facing.
-export function bakeSprite(stage, object, {
+export function bakeSprite(stage, object, options) {
+  const job = bakeLater(stage, object, options);
+  // (A page that is spreading its sheets over frames can take the job instead, for as long as it sets stage.later: it
+  // is handed the job, and the sheet comes back with nothing drawn in it yet.)
+  if (stage.later) { stage.later(job); return job.sheet; }
+  return job.step();
+}
+
+// The same sheet, drawn a few tiles at a time, so that a slow machine can spread a person's sheet over several frames:
+// job.step(ms) draws tiles until `ms` have gone by (at least one tile; all of them if no time is given) and returns the
+// sheet once its last tile is drawn, null until then. job.sheet is there from the start, with nothing in it yet.
+// Between steps the object stands exactly as it was (in its place, pose and materials, with its parent), so a model
+// that is a sprite's shadow caster can be drawn while it stands in the world; and each step leaves its own tiles
+// finished in the sheet's own target, so that other sheets can be baked in between. job.cancel() lets it go.
+// The tiles come out exactly as a sheet baked at once.
+export function bakeLater(stage, object, {
   cell = 64, directions = 8, frames = 1, pose = null, anchor = 1 / 8, spin = object.rotation.y,
 } = {}) {
   const { renderer, texel } = stage;
-  stage.bakes = (stage.bakes || 0) + 1;                          // sheets baked so far (a frame that bakes one is a slow frame)
-  const span = cell * texel, dist = 20;
-  const width = frames * cell, height = directions * cell, scratch = scratchFor(renderer, width, height), draw = scratch.target;
+  const span = cell * texel, dist = 20, width = frames * cell, height = directions * cell, total = frames * directions;
   const target = new THREE.WebGLRenderTarget(width, height, {
     count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false,
   });
@@ -150,63 +163,94 @@ export function bakeSprite(stage, object, {
   camera.layers.enable(2);                                       // what is for the eye only
   camera.position.copy(stage.back).multiplyScalar(dist);
   camera.updateMatrixWorld(true);
-
-  const scene = new THREE.Scene();
-  const parent = object.parent, was = { position: object.position.clone(), turn: object.rotation.y, visible: object.visible };
-  object.position.set(0, 0, 0); object.visible = true;
-  scene.add(object);
-  // Every mesh is drawn with a baking material. A pose may add meshes of its own (a tool picked up for the
-  // first time), so the model is looked over again before each tile.
-  bakeNo++; SHARED.uSpan.value = span; SHARED.uDist.value = dist;
-  // Meshes that share a material would be drawn one material after another, and where two faces lie in one plane the
-  // one drawn last shows: so each is drawn in the order it was first seen in, as when every mesh had a material of its own.
-  const swapped = [], seen = new Set();
-  const swap = (m) => {
-    if (!m.isMesh || seen.has(m)) return;
-    seen.add(m); swapped.push([m, m.material, m.renderOrder]);
-    m.material = bakingMaterial(m.material.color, KIND[m.userData.kind] ?? 0, !!m.geometry.attributes.color);
-    m.renderOrder = m.renderOrder * 65536 + swapped.length;
-  };
-  object.traverse(swap);
-
-  const keep = { auto: renderer.autoClear, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
-  renderer.autoClear = false;
-  renderer.setClearColor(0x000000, 0);
-  draw.scissorTest = false; draw.viewport.set(0, 0, draw.width, draw.height);
-  renderer.setRenderTarget(draw);
-  renderer.clear();
-  draw.scissorTest = true;
-  let reach = 0;
-  for (let d = 0; d < directions; d++) for (let f = 0; f < frames; f++) {
-    object.rotation.y = spin + (d / directions) * Math.PI * 2;
-    if (pose) { pose(object, f / frames); object.traverse(swap); }
-    draw.viewport.set(f * cell, d * cell, cell, cell);
-    draw.scissor.set(f * cell, d * cell, cell, cell);
-    renderer.setRenderTarget(draw);
-    renderer.render(scene, camera);
-    if (d === 0) reach = reachOf(object, reach);                 // (turning it about its own upright changes no distance from its foot)
-  }
-  draw.scissorTest = false;
-  renderer.setRenderTarget(target);                              // and out of the scratch, into its own two textures
-  renderer.render(scratch.scene, scratch.camera);
-  renderer.setRenderTarget(null);
-  renderer.autoClear = keep.auto;
-  renderer.setClearColor(keep.color, keep.alpha);
-
-  for (const [m, material, order] of swapped) { m.material = material; m.renderOrder = order; }
-  if (pose) pose(object, 0);
-  scene.remove(object);
-  if (parent) parent.add(object);
-  object.position.copy(was.position); object.rotation.y = was.turn; object.visible = was.visible;
-
-  return {
+  const sheet = {
     albedo: target.textures[0], surface: target.textures[1], target,
     cell, directions, frames, span, anchor, spin,
     // How far any part of the model reaches from its foot, in any frame, seen or not: what the stage's shadow cameras
     // may skip a caster by (see stage.js).
-    reach,
+    reach: 0,
     // Row for a world heading (radians about Y, 0 = the model's own +Z).
     row(heading) { return ((Math.round(heading / (Math.PI * 2) * directions) % directions) + directions) % directions; },
     dispose() { target.dispose(); },
+  };
+  let next = 0, done = false, gone = false;
+  function step(ms = Infinity) {
+    if (done || gone) return done ? sheet : null;
+    const t0 = performance.now(), from = next, whole = from === 0 && ms === Infinity;
+    if (whole) stage.bakes = (stage.bakes || 0) + 1;               // sheets baked so far (a frame that bakes one is a slow frame)
+    const scratch = scratchFor(renderer, width, height), draw = scratch.target;
+    const scene = new THREE.Scene();
+    const parent = object.parent, was = { position: object.position.clone(), turn: object.rotation.y, visible: object.visible };
+    object.position.set(0, 0, 0); object.visible = true;
+    scene.add(object);
+    // Every mesh is drawn with a baking material. A pose may add meshes of its own (a tool picked up for the
+    // first time), so the model is looked over again before each tile.
+    bakeNo++; SHARED.uSpan.value = span; SHARED.uDist.value = dist;
+    // Meshes that share a material would be drawn one material after another, and where two faces lie in one plane the
+    // one drawn last shows: so each is drawn in the order it was first seen in, as when every mesh had a material of its own.
+    const swapped = [], seen = new Set();
+    const swap = (m) => {
+      if (!m.isMesh || seen.has(m)) return;
+      seen.add(m); swapped.push([m, m.material, m.renderOrder]);
+      m.material = bakingMaterial(m.material.color, KIND[m.userData.kind] ?? 0, !!m.geometry.attributes.color);
+      m.renderOrder = m.renderOrder * 65536 + swapped.length;
+    };
+    object.traverse(swap);
+
+    const keep = { auto: renderer.autoClear, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+    renderer.autoClear = false;
+    renderer.setClearColor(0x000000, 0);
+    if (whole) {
+      // all at once: the scratch cleared in one go
+      draw.scissorTest = false; draw.viewport.set(0, 0, draw.width, draw.height);
+      renderer.setRenderTarget(draw);
+      renderer.clear();
+    }
+    draw.scissorTest = true;
+    do {
+      const d = Math.floor(next / frames), f = next % frames;
+      object.rotation.y = spin + (d / directions) * Math.PI * 2;
+      if (pose) { pose(object, f / frames); object.traverse(swap); }
+      draw.viewport.set(f * cell, d * cell, cell, cell);
+      draw.scissor.set(f * cell, d * cell, cell, cell);
+      renderer.setRenderTarget(draw);
+      if (!whole) renderer.clear();                              // (a tile at a time: just this tile's part of the scratch)
+      renderer.render(scene, camera);
+      if (d === 0) sheet.reach = reachOf(object, sheet.reach);   // (turning it about its own upright changes no distance from its foot)
+      next++;
+    } while (next < total && performance.now() - t0 < ms);
+    draw.scissorTest = false;
+    // and out of the scratch, into its own two textures: the lot, or row by row just the tiles this step drew
+    if (whole) { renderer.setRenderTarget(target); renderer.render(scratch.scene, scratch.camera); }
+    else {
+      target.scissorTest = true;
+      for (let k = from; k < next;) {
+        const d = Math.floor(k / frames), f = k % frames, n = Math.min(next - k, frames - f);
+        target.scissor.set(f * cell, d * cell, n * cell, cell);
+        renderer.setRenderTarget(target); renderer.render(scratch.scene, scratch.camera);
+        k += n;
+      }
+      target.scissorTest = false;
+    }
+    renderer.setRenderTarget(null);
+    renderer.autoClear = keep.auto;
+    renderer.setClearColor(keep.color, keep.alpha);
+
+    for (const [m, material, order] of swapped) { m.material = material; m.renderOrder = order; }
+    if (pose) pose(object, 0);
+    scene.remove(object);
+    if (parent) parent.add(object);
+    object.position.copy(was.position); object.rotation.y = was.turn; object.visible = was.visible;
+    if (parent && !whole) stage.moved?.(object);                 // (it stands as it did, but its parts were moved meanwhile)
+    done = next >= total;
+    if (done && !whole) stage.bakes = (stage.bakes || 0) + 1;
+    return done ? sheet : null;
+  }
+  return {
+    sheet, step,
+    get done() { return done; },
+    // the share of its tiles drawn so far
+    get progress() { return next / total; },
+    cancel() { if (!done && !gone) { gone = true; target.dispose(); } },
   };
 }

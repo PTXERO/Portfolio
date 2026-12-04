@@ -544,16 +544,16 @@ export function installLegends(C) {
       }
     }
     for (const t of S.tales) {
-      if (t.lost) continue; const c = n.get(t.id), name = title(t);
+      if (t.lost) continue; const c = n.get(t.id), name = () => title(t);         // (its name is worked out only for a line that says it)
       if (!c) {
-        if (Object.keys(t.stone).length) { if (t.stage !== 'stone') { t.stage = 'stone'; S.loreRev++; emit('lost', `Nobody tells ${name} any more. Only the stone remembers it.`, { v: t.v, because: [t.ev], w: 2, d: { tale: t.id } }); } }
-        else { t.lost = S.t; t.stage = 'lost'; S.loreRev++; emit('lost', `Nobody is left who can tell ${name}. The tale is lost.`, { v: t.v, because: [t.ev], w: 3, d: { tale: t.id } }); }
+        if (Object.keys(t.stone).length) { if (t.stage !== 'stone') { t.stage = 'stone'; S.loreRev++; emit('lost', `Nobody tells ${name()} any more. Only the stone remembers it.`, { v: t.v, because: [t.ev], w: 2, d: { tale: t.id } }); } }
+        else { t.lost = S.t; t.stage = 'lost'; S.loreRev++; emit('lost', `Nobody is left who can tell ${name()}. The tale is lost.`, { v: t.v, because: [t.ev], w: 3, d: { tale: t.id } }); }
         continue;
       }
       const now = t.far ? 'myth' : S.t - t.t < 7 * DAY ? 'news' : t.seen.some((id) => C.living(id)) ? 'tale' : c[1] <= 1 ? 'legend' : 'myth', was = t.stage;
       if (now === was) continue; t.stage = now; S.loreRev++;
-      if (now === 'legend' && was !== 'myth') emit('legend', t.seen.length ? `Nobody is left alive who saw it. ${name} is a legend now, and only as true as its tellers.` : `Nobody saw it happen. What is told of ${name} is guesswork, and will stay so.`, { v: t.v, because: [t.ev], w: 2, d: { tale: t.id } });
-      else if (now === 'myth' && was === 'legend') emit('legend', `Nobody living heard ${name} from anyone who was there. It has passed into myth.`, { v: t.v, because: [t.ev], w: 2, d: { tale: t.id } });
+      if (now === 'legend' && was !== 'myth') emit('legend', t.seen.length ? `Nobody is left alive who saw it. ${name()} is a legend now, and only as true as its tellers.` : `Nobody saw it happen. What is told of ${name()} is guesswork, and will stay so.`, { v: t.v, because: [t.ev], w: 2, d: { tale: t.id } });
+      else if (now === 'myth' && was === 'legend') emit('legend', `Nobody living heard ${name()} from anyone who was there. It has passed into myth.`, { v: t.v, because: [t.ev], w: 2, d: { tale: t.id } });
     }
   };
   // A world saved before tales lived in people: give each village's old version to the people of that village.

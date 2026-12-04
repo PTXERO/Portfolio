@@ -789,6 +789,9 @@ export function createStage({
       return p.addScaledVector(back, -p.y / back.y);
     },
     untrack(sprite) { const i = sprites.indexOf(sprite); if (i >= 0) sprites.splice(i, 1); },
+    // A caster whose parts were moved and put back meanwhile (a sheet drawn from it a few tiles at a time, bake.js
+    // bakeLater): its matrices are worked out afresh next frame, however still it stands.
+    moved(object) { stamps.delete(object); },
     // Point light i (0..5): position [x,y,z], linear colour [r,g,b], range in world units. range 0 turns it off.
     setLight(i, position, color, range) {
       uniforms.uPointPos.value[i].set(...position);
@@ -803,6 +806,21 @@ export function createStage({
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
       renderer.render(postScene, postCamera);
+    },
+    // The same picture drawn into a target of its own (`into`, or a new one, returned), not onto the page. A slow graphics
+    // card builds what it needs to draw a picture (every shader, every way of drawing) the first time it draws it: drawn
+    // once beforehand like this, where nothing waits for it, the first frame on the page is not held up by all that.
+    rehearse(time = 0, into = null) {
+      const out = into ?? new THREE.WebGLRenderTarget(width, height);
+      uniforms.uTime.value = time;
+      place();
+      if (uniforms.uShadows.value > 0.5) castShadows.call(this);
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(out);
+      renderer.render(postScene, postCamera);
+      renderer.setRenderTarget(null);
+      return out;
     },
     // Integer upscale to fit the window.
     fit() {

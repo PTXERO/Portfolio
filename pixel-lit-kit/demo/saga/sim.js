@@ -516,11 +516,11 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     for (const k in p.gripe) { p.gripe[k] *= 0.985; if (p.gripe[k] < 0.02) delete p.gripe[k]; }
     if (p.coat > 0) { p.coat -= 1 / 800; if (p.coat <= 0) { p.coat = 0; p.lk++; note(p, 'My coat has fallen to rags.'); } }
     // wounds and sickness
-    const healer = v && C.adults(v).some((q) => q.skill.heal > 4), well = v && v.has.well;
-    for (const w of p.wounds) { w.sev -= healer ? 0.045 : 0.03; if (w.sev > 0.5 && !p.sick && chance(S, 0.025)) p.sick = { sev: 0.3, ev: w.ev, d: 0 }; }
+    let healer = null; const heals = () => (healer ??= !!v && C.adults(v).some((q) => q.skill.heal > 4)), well = v && v.has.well;     // (asked only of the hurt and the sick)
+    for (const w of p.wounds) { w.sev -= heals() ? 0.045 : 0.03; if (w.sev > 0.5 && !p.sick && chance(S, 0.025)) p.sick = { sev: 0.3, ev: w.ev, d: 0 }; }
     p.wounds = p.wounds.filter((w) => w.sev > 0);
     if (p.sick) {
-      const s = p.sick; s.d++; s.sev += s.d < 4 ? 0.14 - (healer ? 0.05 : 0) - (p.need.food > 0.5 ? 0.03 : -0.04) - (s.tended ? 0.1 : 0) : -0.2; s.tended = false;
+      const s = p.sick; s.d++; s.sev += s.d < 4 ? 0.14 - (heals() ? 0.05 : 0) - (p.need.food > 0.5 ? 0.03 : -0.04) - (s.tended ? 0.1 : 0) : -0.2; s.tended = false;
       if (s.sev <= 0) { p.sick = null; think(p, 'recovered', 0.1, 6 * DAY); note(p, 'The fever has left me.'); }
       else if (s.sev > 0.75 && chance(S, (p.age < HELPS || p.age > ELDER ? 0.4 : 0.14))) return die(p, 'of the fever', s.ev);
       else for (const q of S.people) if (!q.sick && q.home && q.home === p.home && chance(S, well ? 0.07 : 0.16)) { q.sick = { sev: 0.25, ev: s.ev, d: 0 }; gripe(q, 'water', 0.3); }

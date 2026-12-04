@@ -505,10 +505,23 @@ export function installTown(C) {
   }
   Object.assign(C, { streets, layRoad, setLamp });
 
+  // How many trees stand about a village (within 46 tiles, and how many of them within 22), counted for every village in
+  // one pass over the trees and kept for the rest of that moment: each village's count over every tree comes to the same,
+  // the trees being the same for all of them unless one is felled or planted in between (then they are counted again).
+  let woods = null;
+  function woodsAbout(v) {
+    const vs = S.villages;
+    if (!woods || woods.ms !== S.ms || woods.trees !== S.trees || woods.n !== S.trees.length || woods.rev !== C.treeRev || woods.vs !== vs.length) {
+      const near = new Int32Array(vs.length), all = new Int32Array(vs.length);
+      for (const t of S.trees) if (!t.stump) for (let k = 0; k < vs.length; k++) { const u = vs[k], dx = Math.abs(t.x - u.x), dz = Math.abs(t.z - u.z); if (dx < 46 && dz < 46) { all[k]++; if (dx < 22 && dz < 22) near[k]++; } }
+      woods = { ms: S.ms, trees: S.trees, n: S.trees.length, rev: C.treeRev, vs: vs.length, near, all };
+    }
+    const k = vs.indexOf(v); v.treesNear = woods.near[k]; v.woods = woods.all[k];
+  }
   function townDaily(v) {
     v.pop = C.members(v).length; if (!v.pop) return;
     const st = v.stock, cal = calendar(), days = foodDays(v), se = cal.season, W = S.weather;
-    v.treesNear = 0; v.woods = 0; for (const t of S.trees) if (!t.stump) { const dx = Math.abs(t.x - v.x), dz = Math.abs(t.z - v.z); if (dx < 46 && dz < 46) { v.woods++; if (dx < 22 && dz < 22) v.treesNear++; } }
+    woodsAbout(v);
     // conditions, each remembered as the event that began it
     if (days < 3 && S.t - v.founded > 3 * DAY && !v.cond.famine) v.cond.famine = emit('famine', `${v.name} is going hungry.`, { v: v.id, because: [v.cond.blight, v.cond.drought, se === 3 ? S.winterEv : 0, v.cond.crowd], w: 3 });
     else if (days > 10 && v.cond.famine) { emit('relief', `The hunger in ${v.name} has passed.`, { v: v.id, because: [v.cond.famine], w: 2 }); v.cond.famine = 0; }

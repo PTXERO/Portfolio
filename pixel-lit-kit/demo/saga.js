@@ -30,12 +30,15 @@ const look = createLook({
 });
 let K = look.knobs(), zoomUp = K.zoomUp;
 // the frame clock's own (see loop, below the frame)
-let drawnAt = -Infinity, firstAt = 0, lastWork = 0, lastInput = 0, bakedAt = 0, panelAt = 0, frameT0 = 0, noisy = false, paid = 0, bakeMs = 0;
+let drawnAt = -Infinity, firstAt = 0, calm = 3000, lastWork = 0, lastInput = 0, panelAt = 0, frameT0 = 0, noisy = false, paid = 0, bakeMs = 0;
+let repayMs = 0, backAt = -Infinity, stepped = false, bakeEnd = 0, postMs = 0, idleMs = 0;     // a frame's time repaying (and when the page was last come back to, or repaid), whether it drew tiles of a sheet, its time after the bakes, and how long the page sat idle before it
 let saidAt = -1e9, asideDue = 0;
 const TAU = Math.PI * 2, say = (t) => { if (!status) return; status.textContent = t; status.classList.remove('said'); void status.offsetWidth; status.classList.add('said'); saidAt = performance.now(); };
 // A line about the picture itself (the look's) waits until the line before it has been up six seconds, so that it never
 // covers what a skip or a return just said.
-function aside(t) { clearTimeout(asideDue); const wait = saidAt + 6000 - performance.now(); if (wait <= 0) say(t); else asideDue = setTimeout(() => aside(t), wait); }
+// (Given a function, the line is worked out when it is shown, so that it tells of the picture as it is by then; or of
+// nothing, if that has changed back.)
+function aside(t) { clearTimeout(asideDue); const wait = saidAt + 6000 - performance.now(); if (wait > 0) asideDue = setTimeout(() => aside(t), wait); else { const line = typeof t === 'function' ? t() : t; if (line) say(line); } }
 
 // --- stage sizing: the picture fills the window, and the page's furniture lies on top of it ---------
 // One texel of the world is drawn on `zoom` device pixels: a whole number at rest, so that every texel comes out
@@ -161,7 +164,9 @@ function paintAll() {
 }
 // Tiles that changed are painted again, and the maps worked out afresh in blocks around them: a tile tells in its
 // neighbours' pixels too. Only those blocks are sent to the graphics card.
-function repaint() {
+function repaint(budget = Infinity) {
+  if (budget !== Infinity) return repaintSome(budget);
+  if (sweep >= 0) { sweep = -1; sim.dirty.clear(); return paintAll(); }              // (a lighter step's whole repaint, left half done)
   const dirty = sim.dirty; if (!dirty.size) return;
   // a long stretch of time went by: do the lot, but not every frame, nor (on a machine where it is slow) for more than an
   // eighth of the time
@@ -181,6 +186,40 @@ function repaint() {
     u = ue;
   }
 }
+// On a lighter picture step the ground is brought up to date a little each frame instead, for about `budget` ms (and at
+// least one row of tiles or run of blocks): the changed tiles, then the blocks round them, nearest the middle of the view
+// first, in runs of up to four; and when a long stretch of time went by, every tile again a few rows a frame, then every
+// block, as paintAll would. What is drawn meanwhile is the ground as it was, a block at a time catching up.
+let sweep = -1;                                                                     // the next row of tiles of a whole repaint (-1: none under way)
+function repaintSome(budget) {
+  const dirty = sim.dirty, { blocks, nb, mask, tint } = maps, t0 = performance.now(), more = () => performance.now() - t0 < budget;
+  if (sweep < 0 && dirty.size > 500) { if (time - paintedAll < 0.4 && time >= paintedAll) return; sweep = 0; dirty.clear(); fieldsNow(); }
+  if (sweep >= 0) {
+    do { for (let i = sweep * N, e = i + N; i < e; i++) paintTile(i); } while (++sweep < N && more());
+    if (sweep < N) return;
+    sweep = -1; blocks.fill(1); paintedAll = time;
+  }
+  if (dirty.size && dirty.size <= 500) {
+    fieldsNow(); let k = 0;
+    for (const i of dirty) {
+      paintTile(i); dirty.delete(i); const x = i % N, z = (i / N) | 0;
+      for (let v = Math.max(0, ((z - 1) / BLOCK) | 0), ve = Math.min(nb - 1, ((z + 1) / BLOCK) | 0); v <= ve; v++) for (let u = Math.max(0, ((x - 1) / BLOCK) | 0), ue = Math.min(nb - 1, ((x + 1) / BLOCK) | 0); u <= ue; u++) blocks[v * nb + u] = 1;
+      if ((++k & 31) === 0 && !more()) return;
+    }
+  }
+  const bv = Math.max(0, Math.min(nb - 1, Math.floor(sx(stage.focus.z) / BLOCK))); let ran = false;
+  for (let k = 0; k <= 2 * nb; k++) {
+    const v = bv + (k & 1 ? (k + 1) >> 1 : -(k >> 1)); if (v < 0 || v >= nb) continue;
+    for (let u = 0; u < nb; u++) {
+      if (!blocks[v * nb + u]) continue;
+      if (ran && !more()) return;
+      let ue = u; while (ue < nb && ue < u + 4 && blocks[v * nb + ue]) blocks[v * nb + ue++] = 0;
+      const x0 = u * BLOCK, x1 = Math.min(N, ue * BLOCK), z0 = v * BLOCK, z1 = Math.min(N, z0 + BLOCK);
+      soften(x0, z0, x1, z1); stage.patch(mask, x0 * MR, z0 * MR, (x1 - x0) * MR, (z1 - z0) * MR); stage.patch(tint, x0 * MR, z0 * MR, (x1 - x0) * MR, (z1 - z0) * MR);
+      ran = true; u = ue - 1;
+    }
+  }
+}
 const BLADES = [['#3f7a3a', '#58984a', '#7db85a', '#a6d27a'], ['#2f6a34', '#3f8242', '#5c9a4c', '#86b866'], ['#6a6a30', '#8a8238', '#a89a44', '#c8b060'], ['#55604a', '#68725a', '#7d8770', '#98a08c']];
 const FLOWERS = ['#e9e2cf', '#e2a232', '#d8443c', '#8b60b2', '#4b80c2', '#e58fb0'];
 
@@ -190,11 +229,15 @@ function place(sh, x, z, options = {}) { const s = createSprite(stage, sh, optio
 function kill(s) { sprites.delete(s); s.dispose(); }
 // The smallest cell that holds a model whole, in every frame and from every side it is drawn from, and where its
 // origin falls in that cell. (A wide thing on the ground reaches well below its own middle on the screen.)
+// (Every part is measured, shown in that frame or not; so a frame whose parts all stand just where they stood in a frame
+// already measured, as in a tree's seasons or a building's steps, which only show and hide parts, is not measured again;
+// a banner, whose cloth is moved point by point, is measured in every frame.)
 const probe = new THREE.Vector3(), clamp = (x) => Math.max(0, Math.min(1, x));
 function fit(m, directions) {
-  const n = m.frames ?? 1, R = stage.right, U = stage.up, lean = Math.hypot(U.x, U.z); let W = 0, lo = 0, hi = 0, top = 0;
+  const n = m.frames ?? 1, R = stage.right, U = stage.up, lean = Math.hypot(U.x, U.z), met = []; let W = 0, lo = 0, hi = 0, top = 0;
   for (let f = 0; f < n; f++) {
     m.pose?.(m.object, f / n); m.object.updateMatrixWorld(true);
+    if (n > 1) { const at = []; m.object.traverse((o) => { if (o.isMesh) at.push(o.geometry, o.geometry.attributes.position.version, ...o.matrixWorld.elements); }); if (met.some((b) => b.length === at.length && b.every((x, i) => x === at[i]))) continue; met.push(at); }
     m.object.traverse((o) => {
       if (!o.isMesh) return; const at = o.geometry.attributes.position;
       for (let i = 0; i < at.count; i++) {
@@ -260,9 +303,15 @@ const swayBed = (s, f) => s.sway(f === 4 ? 1 : f === 5 ? 1.3 : f === 6 ? 1.5 : 0
 
 // Things that stand still: made when they come into view, dropped when they leave or change.
 const statics = new Map(), falling = [], hidden = new Map(), lampsShown = []; let stamp = 0, woods = [];
-function syncStatics(inView) {
-  stamp++; const season = sim.calendar().season;
-  const keep = (key, make, update) => { let e = statics.get(key); if (!e) { e = { sprites: make() }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
+// (Given a budget, as on a lighter picture step, what has come into view is made only while there is time for it: past
+// `budget` ms the rest waits for the next frame, and nothing already standing is let go meanwhile; keep() then gives null.
+// And a sheet that has never been drawn is drawn a few tiles a frame, as a person's is (bakeBit), whatever uses it not
+// shown until it is whole.)
+const sheetJobs = [], takeSheet = (job) => { job.sheet.pending = true; sheetJobs.push(job); };
+const making = (make) => { stage.later = takeSheet; try { return make(); } finally { stage.later = null; } };
+function syncStatics(inView, budget = Infinity) {
+  stamp++; const season = sim.calendar().season, t0 = performance.now();
+  const keep = (key, make, update) => { let e = statics.get(key); if (!e) { if (performance.now() - t0 > budget) { resync = true; return null; } e = { sprites: budget === Infinity ? make() : making(make) }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
   for (const t of S.trees) {
     if (!inView(t.x, t.z, 5)) continue;
     if (t.stump) { keep(`t${t.id}:s`, () => [prop('stump', P.makeStump, t.x, t.z, 1)]); continue; }
@@ -272,7 +321,7 @@ function syncStatics(inView) {
       const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
       s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
     }, (s) => { const f = t.dead ? 4 : season; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
-    if (sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
+    if (e && sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
   }
   for (const n of S.nodes) {
     if (!inView(n.x, n.z, 3)) continue;
@@ -289,7 +338,7 @@ function syncStatics(inView) {
         const g = b.grow || 0, growing = g < 0.1 ? 2 : g < 0.3 ? 3 : g < 0.6 ? 4 : 5;
         for (let i = 0; i < beds; i++) { const f = i >= cut ? -1 : !done ? (i < tilled ? 1 : 0) : b.stage === 'grow' ? growing : b.stage === 'ripe' ? (i < b.reaped ? 7 : 6) : b.stage === 'stubble' ? 7 : i < b.sown ? 2 : 1; show(s[i], f); swayBed(s[i], f); }
       });
-      if (e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add((b.z + Math.floor(i / b.w)) * N + b.x + (i % b.w)); }     // the soil under it has changed too
+      if (e && e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add((b.z + Math.floor(i / b.w)) * N + b.x + (i % b.w)); }     // the soil under it has changed too
       const stooks = Math.min(beds, Math.ceil((b.sheaves || 0) / 6));
       if (stooks > 0) keep(`b${b.id}:k`, () => Array.from({ length: beds }, (_, i) => prop('stook', G.makeStook, b.x + (i % b.w) + 0.55, b.z + Math.floor(i / b.w) + 0.45, 1)), (s) => { for (let i = 0; i < beds; i++) show(s[i], i < stooks ? Math.min(2, Math.ceil(b.sheaves - 6 * i) - 1) : -1); });
       continue;
@@ -318,7 +367,7 @@ function syncStatics(inView) {
   for (const d of S.bodies) if (!d.held && inView(d.x, d.z, 2)) keep(`d${d.id}`, () => [prop('body', G.makeBody, d.x, d.z, 4).row(d.id % 4)]);
   for (const g of S.graves) if (inView(g.x, g.z, 2)) keep(`g${g.id}`, () => [prop(`grave${g.var}`, () => P.makeGrave(g.var), g.x + 0.5, g.z + 0.5)]);
   for (const f of S.fires) if (inView(f.x, f.z, 3)) keep(`f${f.x},${f.z}`, () => [place(sheet('flame', P.makeFlame, 1), f.x + 0.5, f.z + 0.5, { glow: 2.2 })]);
-  lampsShown.length = 0; for (const l of S.lamps) if (inView(l.x, l.z, 3)) lampsShown.push([l, keep(`l${l.id}:${l.kind}`, () => [prop(`lamp${l.kind}`, () => P.makeLamp(l.kind), l.x, l.z, 4, { glow: 2.1 }).row(l.id % 4)]).sprites[0]]);
+  lampsShown.length = 0; for (const l of S.lamps) if (inView(l.x, l.z, 3)) { const e = keep(`l${l.id}:${l.kind}`, () => [prop(`lamp${l.kind}`, () => P.makeLamp(l.kind), l.x, l.z, 4, { glow: 2.1 }).row(l.id % 4)]); if (e) lampsShown.push([l, e.sprites[0]]); }
   if (S.cart && inView(S.cart.x, S.cart.z, 3)) keep('cart', () => [prop('cart', P.makeCart, S.cart.x, S.cart.z, 8).face(0.8)]);
   for (const [k, e] of statics) if (e.stamp !== stamp) { for (const s of e.sprites) kill(s); statics.delete(k); e.gone = true; }
   woods = woods.filter((e) => !e.gone);
@@ -376,6 +425,67 @@ function bakeAct(e, name) {
   while (actTotal > ACT_MAX) { let old = null; for (const o of folk.values()) for (const [k, a] of o.acts) if (o.sprite.sheet !== a.sheet && a.sheet !== sh && (!old || a.used < old[2].used)) old = [o, k, a]; if (!old) break; old[2].sheet.dispose(); old[0].acts.delete(old[1]); actTotal--; }
 }
 function dropPerson(id) { const e = folk.get(id); if (!e) return; kill(e.sprite); e.base.dispose(); for (const a of e.acts.values()) a.sheet.dispose(); actTotal -= e.acts.size; e.model.dispose(); folk.delete(id); }
+// On a lighter picture step a sheet is drawn a few tiles a frame (bake.js bakeLater), so that a slow machine is never
+// held up for the whole of one (a person's takes a slow phone a tenth of a second and more). A frame gives it whatever
+// is left of the frame aimed at once the frame's own work is done (as the last frame took it), and at least as long as
+// that work again, or twice as long while something in view is not there at all yet, as far as 85 ms a frame (and all of
+// that while somebody in view is not there at all); at least one tile, whatever. And where the page sat idle before the
+// frame (the last within a second) for more than two frames' worth, waiting on the picture (a machine whose drawing, not
+// its thinking, holds the frames back), a frame takes that time too, up to 150 ms of work a frame, or 200 while something
+// in view is missing (400 while three or more people are): so that the view fills in a few frames rather than in a great
+// many slow ones, each drawing the whole scene again (but not for three seconds after the page is come back to, or time
+// owed paid back: those frames stay short, as far as 70 ms). A new person goes before a new action. Whoever is being
+// drawn is shown as before meanwhile (or not yet, if they are new), and the new sheet takes over once it is whole.
+let baking = null; const ahead = new Set();                                       // ahead: queued before they come into view (see the start)
+function bakeBit(fast) {
+  const own = performance.now() - frameT0 + postMs, missing = queue.reduce((n, id) => n + (!folk.has(id) && !ahead.has(id)), +!!(baking?.e && !baking.name && !folk.has(baking.id))), waiting = sheetJobs.length > 0 || (baking && !baking.e) || missing > 0, t0 = performance.now();
+  const back = t0 - backAt < 3000, cap = back ? 70 : 85, spare = Math.max(look.state.goal - own, missing ? cap - own : Math.min((waiting ? 2 : 1) * own, cap - own), idleMs > 2 * look.state.goal && !back ? Math.min(own + idleMs, missing > 2 ? 400 : waiting ? 200 : 150) - own : 0);
+  do {
+    if (baking && baking.e && (baking.sim !== sim || (baking.name && folk.get(baking.id) !== baking.e))) dropJob();       // (another world, or they have gone)
+    if (!baking && !nextJob(fast)) break;
+    stepped = true;
+    if (baking.job.step(Math.max(0, spare - (performance.now() - t0)))) doneJob();
+  } while (performance.now() - t0 < spare);
+}
+// The next sheet to draw: a thing's that has come into view (syncStatics), then a person's who is on screen and not
+// drawn at all, then whoever looks different now, then an action (none of these three in a skip). (The same person or
+// action can be asked for again while it is being drawn; once it is, it is passed over.)
+function nextJob(fast) {
+  if (sheetJobs.length) { const job = sheetJobs.shift(); baking = { job }; return true; }
+  if (state.skip) return false;
+  let job = null; const take = (j) => { job = j; };
+  while (queue.length) {
+    let i = queue.findIndex((id) => !folk.has(id) && !ahead.has(id)); if (i < 0) i = Math.max(0, queue.findIndex((id) => !folk.has(id)));
+    const id = queue.splice(i, 1)[0], p = S.people.find((q) => q.id === id), old = folk.get(id);
+    if (!p || p.age < WALKS || p.in || (old && old.lk === p.lk && old.cold === coldDay) || (ahead.has(id) && folk.size >= (K.people || CAP) - 1)) { ahead.delete(id); continue; }
+    ahead.delete(id); folk.delete(id); stage.later = take;
+    try { bakePerson(p); } finally { stage.later = null; }
+    const e = folk.get(id); if (old) folk.set(id, old); else folk.delete(id);
+    e.sprite.off = true; e.sprite.object.visible = false; e.model.object.removeFromParent();          // not shown, nor its shadow, till its sheet is whole
+    baking = { id, e, job, sim }; return true;
+  }
+  while (wanted.length && !fast) {
+    const [id, name] = wanted.shift(), e = folk.get(id);
+    if (!e || e.acts.has(name) || !(e.sprite.object.visible || name.startsWith('duck'))) continue;
+    stage.later = take;
+    try { bakeAct(e, name); } finally { stage.later = null; }
+    const a = e.acts.get(name); e.acts.delete(name);
+    baking = { id, e, name, a, job, sim }; return true;
+  }
+  return false;
+}
+function doneJob() {
+  const b = baking; baking = null;
+  if (!b.e) { b.job.sheet.pending = false; return; }
+  if (b.name) { b.a.used = performance.now(); b.e.acts.set(b.name, b.a); return; }
+  if (!S.people.some((q) => q.id === b.id)) { kill(b.e.sprite); b.e.base.dispose(); b.e.model.dispose(); return; }
+  if (folk.has(b.id)) dropPerson(b.id);
+  stage.casters.add(b.e.model.object); b.e.sprite.off = false; b.e.used = performance.now(); folk.set(b.id, b.e);
+}
+function dropJob() {
+  const b = baking; baking = null; b.job.cancel();
+  if (b.name) { b.a.sheet.dispose(); actTotal--; } else { kill(b.e.sprite); b.e.base.dispose(); b.e.model.dispose(); }
+}
 // A mother with a child too small to walk has it with her.
 const nursing = (p, e, now) => { if (p.sex !== 'f' || !p.kids.length) return false; if (!(now - e.babyAt < 2000)) { e.babyAt = now; e.baby = p.kids.some((id) => { const k = S.people.find((q) => q.id === id); return k && k.age < WALKS; }); } return e.baby; };
 // Which animation shows what this person is doing at this instant.
@@ -524,7 +634,19 @@ function tally(least = 1000) {
   if (!(gone > least && keeper && state.away && state.rate > 0) || (state.skip && !state.skip.away)) return false;
   owed = Math.min(owed + gone * state.rate, MOST); return true;
 }
-function repay(budget) { const t0 = performance.now(); while (owed > 0 && performance.now() - t0 < budget) { const n = Math.min(owed, 60000); sim.stepMs(n); owed -= n; } }
+// Live through what is owed, a minute at a time, until `budget` ms have gone by; returns the time it took. The turn of an
+// hour brings that hour's work (at 05:00 the whole day's), so in a frame it goes first, in a stride that ends just past
+// it, or waits for the next frame, rather than land on a frame already spent (unless `any`: nobody is looking).
+function repay(budget, any = false) {
+  const t0 = performance.now();
+  for (let first = true; owed > 0; first = false) {
+    let n = Math.min(owed, 60000);
+    if (!any && Math.floor((S.ms + n) / MS) !== Math.floor(S.ms / MS)) { if (!first) break; n = Math.min(n, MS - (S.ms % MS) + 1); }
+    sim.stepMs(n); owed -= n;
+    if (performance.now() - t0 >= budget) break;
+  }
+  return performance.now() - t0;
+}
 const lapse = (ms) => { const m = Math.round(ms / 60000), h = Math.round(m / 60), d = Math.round(h / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : h < 48 ? `${h} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
 // Back after time away: how long the world went on by itself, and who came and went meanwhile.
 function welcome(k) {
@@ -541,7 +663,7 @@ function setAway(on) { tally(); state.away = !!on; if (!on) owed = 0; unkept = t
 if (keeper) {
   setInterval(() => {
     if (!started) return;
-    if (document.hidden) { tally(0); if (state.skip) leap(250); else repay(250); }      // nobody is looking: the world goes on all the same
+    if (document.hidden) { tally(0); if (state.skip) leap(250); else repay(250, true); }      // nobody is looking: the world goes on all the same
     const since = Date.now() - keptAt;
     if ((unkept || (since >= 30000 && S.ms - keptMs >= MS / 6) || (since >= 300000 && S.ms !== keptMs)) && !state.pan && !state.pinch) keep();
   }, 1000);
@@ -563,7 +685,7 @@ let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, snapA
 const target = new THREE.Vector3(), tmp = new THREE.Color(), at = [0, 0, -1], doors = new Set();
 const FALL = 2.1;                                                                        // seconds a cut tree takes to come down
 function frame(now) {
-  frameT0 = performance.now();
+  frameT0 = performance.now(); const own = Math.max(0, lastWork - repayMs - bakeMs); repayMs = 0; stepped = false;      // (own: what the last frame took for itself)
   // What is drawn moves by at most a tenth of a second a frame, so that nothing leaps after a stutter. The world itself
   // keeps true time however slowly frames come: it is given all the time that has really gone by, up to a second, and
   // anything longer than that is counted below as time it is owed.
@@ -574,14 +696,14 @@ function frame(now) {
   // let pass the way a day or a season is, where it can be watched going by and stopped.
   let lived = real;
   if (keeper) {
-    if (tally()) lived = 0;
+    if (tally()) { lived = 0; backAt = performance.now(); }
     if (owed > 0 && !state.skip) {
-      // up to three hours: a few seconds at once, more a little each frame (as a skip is: up to six tenths of the time the
-      // last frame took, and never less than the whole of the frame aimed at, for what is drawn meanwhile is out of date
-      // and soon drawn again), so that a slow machine coming back is not stopped dead for as long as the world takes to
-      // live through them, nor kept waiting for it long
+      // up to three hours: a few seconds at once, more a little each frame (the whole of the frame aimed at, or less if what
+      // the frame takes for itself would leave less than 70 ms; an hour's turning goes first in a frame: see repay), so that
+      // a slow machine coming back is not stopped dead for as long as the world takes to live through them, nor kept
+      // waiting for it long, nor shown frames far apart meanwhile
       if (owed <= 3 * MS) {
-        if (owed < 10000) { paid += owed; sim.stepMs(owed); owed = 0; } else { const o = owed; repay(Math.min(250, Math.max(look.state.goal, 0.6 * lastWork))); paid += o - owed; noisy = true; }
+        if (owed < 10000) { paid += owed; sim.stepMs(owed); owed = 0; } else { const o = owed; repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
         if (owed <= 0 && paid) { if (paid >= MS / 2) say(`While you were away, ${lapse(paid)} went by.`); paid = 0; }
       } else {
         const n = owed; owed = 0; paid = 0; snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; panel?.update(true); }
@@ -622,8 +744,8 @@ function frame(now) {
     f.s.roll(f.to * (k < 0.92 ? (k / 0.92) ** 2.4 : 1 - 0.035 * Math.sin((k - 0.92) / 0.08 * Math.PI)));        // slow, then all at once, then a bounce
     if (k >= 1 || fast) { kill(f.s); hidden.delete(f.key); falling.splice(i, 1); resync = true; }
   }
-  if (resync || frames % (rate > 30 ? 6 : 14) === 1) { resync = false; syncStatics((x, z, m) => inRect(wx(x), wx(z), m + 3)); }
-  for (const s of sprites) s.object.visible = !s.off && inRect(s.position.x, s.position.z, 4);
+  if (resync || frames % (rate > 30 ? 6 : 14) === 1) { resync = false; syncStatics((x, z, m) => inRect(wx(x), wx(z), m + 3), K.bakeShare === Infinity ? Infinity : 0.5 * look.state.goal); }
+  for (const s of sprites) s.object.visible = !s.off && !s.sheet.pending && inRect(s.position.x, s.position.z, 4);
 
   // people: where each one is at this instant, and the animation of what they are doing
   bubbleCount = 0; doors.clear(); const living = new Set(), shownFolk = [];
@@ -646,6 +768,7 @@ function frame(now) {
     }
     const shown = p.age >= WALKS && !p.in && inRect(wx(at[0]), wx(at[1]), 3);
     if (shown && (!e || e.lk !== p.lk || e.cold !== coldDay) && !queue.includes(p.id)) queue.push(p.id);
+    if (shown && ahead.size) ahead.delete(p.id);
     if (!e) continue; e.sprite.object.visible = shown; if (!shown) { e.x = at[0]; e.z = at[1]; continue; } e.used = now; shownFolk.push(e);
     const d = Math.hypot(at[0] - e.x, at[1] - e.z), moving = !!(p.leg || p.io); e.x = at[0]; e.z = at[1]; e.t += adv;
     let name = door >= 0 ? stoop : animOf(p, e, now), sh = e.base, pose = e.pose, from = 0, n = 1, loop = 0;
@@ -673,22 +796,17 @@ function frame(now) {
     for (const e of shownFolk) { const dx = tx - wx(e.x), dz = tz - wx(e.z), b = dx * ground2.x + dz * ground2.z; if (b <= 0.05 || b * sinP > H * cosP) continue; if (Math.abs(dx * stage.right.x + dz * stage.right.z) < r + 0.35 && b * sinP + 1.5 > 0.3 * H * cosP) { hide = 0.75; break; } }
     w.fadeTo = hide; if (w.fade !== hide) { w.fade += (hide - w.fade) * Math.min(1, dt * 7); if (Math.abs(w.fade - hide) < 0.02) w.fade = hide; w.sprites[0].fade(w.fade); }
   }
-  // draw whoever is new, then whatever action somebody has begun that has not been drawn for them yet
-  // (On a lighter picture step: one sheet a frame, a new person before a new action, and no new action once the frame has
-  // used its share of time, unless nothing has been drawn for the last seventh of a second, so that a crowd's doings
-  // still come in several a second. Somebody on screen who is not drawn at all yet, and so is not there, does not wait.)
-  const room = () => K.bakeShare === Infinity || performance.now() - frameT0 < K.bakeShare * look.state.goal || now - bakedAt > 140, b0 = stage.bakes;
-  let roomy = room(); if (!roomy) { const i = queue.findIndex((id) => !folk.has(id)); if (i >= 0) { roomy = true; queue.unshift(queue.splice(i, 1)[0]); } }
-  // (A second at once while more than six are still waiting, as build 19 does; on a lighter step, when two or more on
-  // screen are not there at all, the next two of those.)
+  // draw whoever is new, then whatever action somebody has begun that has not been drawn for them yet (a second at once
+  // while more than six are still waiting); on a lighter picture step, a few tiles of a sheet at a time instead (bakeBit)
   const tb = performance.now();
-  if (!state.skip && roomy) {
-    const two = K.bakes < 2 && queue.filter((id) => !folk.has(id)).length >= 2;
-    for (let i = 0; i < (two || (K.bakes >= 2 && queue.length > 6) ? 2 : 1) && queue.length; i++) { if (i && K.bakes < 2) { const j = queue.findIndex((id) => !folk.has(id)); if (j < 0) break; queue.unshift(queue.splice(j, 1)[0]); } const id = queue.shift(), p = S.people.find((q) => q.id === id); if (p && p.age >= WALKS && !p.in) bakePerson(p); }
-    for (let i = 0; i < K.bakes && wanted.length && !fast && room() && (K.bakes >= 2 || stage.bakes === b0); i++) { const [id, name] = wanted.shift(), e = folk.get(id); if (e && !e.acts.has(name) && (e.sprite.object.visible || name.startsWith('duck'))) bakeAct(e, name); }
-  } else if (state.skip) wanted.length = 0;
-  bakeMs = performance.now() - tb;
-  if (folk.size > (K.people || CAP)) { let oldest = null; for (const [id, e] of folk) if (!e.sprite.object.visible && (!oldest || e.used < oldest[1].used)) oldest = [id, e]; if (oldest) dropPerson(oldest[0]); }
+  if (state.skip) wanted.length = 0;
+  if (K.bakeShare !== Infinity) { if (!owed && !repayMs) bakeBit(fast); }
+  else if (!state.skip) {
+    for (let i = 0; i < (queue.length > 6 ? 2 : 1) && queue.length; i++) { const id = queue.shift(), p = S.people.find((q) => q.id === id); if (p && p.age >= WALKS && !p.in) bakePerson(p); }
+    for (let i = 0; i < 2 && wanted.length && !fast; i++) { const [id, name] = wanted.shift(), e = folk.get(id); if (e && !e.acts.has(name) && (e.sprite.object.visible || name.startsWith('duck'))) bakeAct(e, name); }
+  }
+  bakeMs = performance.now() - tb; bakeEnd = performance.now() - frameT0;
+  if (folk.size > (K.people || CAP)) { let oldest = null; for (const [id, e] of folk) if (!e.sprite.object.visible && e.used < frameT0 && (!oldest || e.used < oldest[1].used)) oldest = [id, e]; if (oldest) dropPerson(oldest[0]); }   // (not whoever was drawn just now, not yet shown)
 
   // buildings: the step they have reached, and a door standing open while somebody goes through it
   for (const [k, e] of statics) {
@@ -731,7 +849,7 @@ function frame(now) {
   drops.visible = rainAmt > 0.03; drops.material.opacity = Math.min(1, rainAmt) * (snowing ? 0.9 : 0.55);
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
 
-  repaint();
+  repaint(K.bakeShare === Infinity ? Infinity : 0.15 * look.state.goal);
   stage.render(time); wiped = false;
   // each midnight, and each new year, leave a marker to come back to; and one where the watcher came in
   if (cal.day !== state.lastDay) {
@@ -752,7 +870,7 @@ const cardLater = () => { if (cardDue) return; cardDue = true; const go = () => 
 // a time, so that a press of Stop is still felt). Each drawn frame tells the look how long it took.
 let quietSince = 0, rafDue = false, nap = 0, skipHeld = false;
 function tick(now) {
-  const since = now - drawnAt, quiet = state.rate === 0 && !state.skip && !settling && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !noisy && !owed;
+  const since = now - drawnAt, quiet = state.rate === 0 && !state.skip && !settling && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !noisy && !owed;
   if (!quiet) quietSince = 0; else if (!quietSince) quietSince = now;
   const stillFor = quiet ? now - Math.max(lastInput, quietSince) : 0, still = stillFor > 3000;
   if (stillFor > 6000) return false;                                        // asleep: see wake()
@@ -760,23 +878,23 @@ function tick(now) {
   if (still) { every = Math.max(every, 100); held = true; }
   if (state.skip?.behind) { if (since < Math.max(250, 4 * lastWork)) { leap(200, true); return; } held = true; }
   if (every && since < every - 2) return;
-  const b0 = stage.bakes || 0, t0 = performance.now();
+  const b0 = stage.bakes || 0, t0 = performance.now(); idleMs = since < 1000 ? Math.max(0, since - lastWork) : 0;
   frame(now);
-  lastWork = performance.now() - t0; drawnAt = now;
-  const baked = (stage.bakes || 0) !== b0; if (baked) bakedAt = now;
-  if (!firstAt) firstAt = now;                                              // the first seconds (shaders built, maps sent) are not judged
+  lastWork = performance.now() - t0; drawnAt = now; postMs = Math.max(0, lastWork - bakeEnd);
+  const baked = (stage.bakes || 0) !== b0 || stepped;
+  if (!firstAt) firstAt = now;                                              // the first seconds (shaders built, maps sent) are not judged (one, if the first picture was rehearsed)
   if (!!state.skip !== skipHeld) { skipHeld = !!state.skip; look.freeze(skipHeld); }   // nor a skip's frames, nor those from before it
   // (A frame that drew new sheets is judged only if it was far too slow even without the time they took, and then
   // without it: so that while a crowd is being drawn a machine that cannot keep up is still seen to, and the picture
   // lightened before more of them are drawn at a view it would leave.)
   const net = since - bakeMs, unclear = baked && net < 2.5 * look.state.goal;
-  look.frame(lastWork - (baked ? bakeMs : 0), baked ? net : since, held || noisy || unclear || !!state.skip || now - firstAt < 3000, now); noisy = false;
+  look.frame(lastWork - (baked ? bakeMs : 0), baked ? net : since, held || noisy || unclear || !!state.skip || now - firstAt < calm, now); noisy = false;
 }
 // Asleep, the loop looks in four times a second (and at once when something is touched, resized or chosen).
 const loop = (now) => { rafDue = false; if (tick(now) === false) { if (!nap) nap = setTimeout(() => { nap = 0; wake(); }, 250); } else wake(); };
 function wake() { if (!rafDue) { rafDue = true; requestAnimationFrame(loop); } }
 for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(type, () => { lastInput = performance.now(); if (!manual) wake(); }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => { noisy = true; if (!manual) wake(); });
+document.addEventListener('visibilitychange', () => { noisy = true; backAt = performance.now(); if (!manual) wake(); });
 
 // --- input ---------------------------------------------------------------------------
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -934,16 +1052,26 @@ if (kept) {
   if (view.sel && sim.person(view.sel)) { state.sel = view.sel; state.follow = !!view.follow; }
   if (kept.away === false) state.away = false;
 }
-say('Carving the trees…'); await next();
-for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1));
+// (On a lighter picture step a tree's sheet is drawn when a tree of its kind first comes into view instead, a few a frame:
+// see syncStatics.)
+const lighter = K.bakeShare !== Infinity, gl = stage.renderer.getContext();
+if (!lighter) { say('Carving the trees…'); await next(); for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1)); }
 say('Waking the people…'); await next();
 {
   // Before the first frame, only those who will be in it are drawn, nearest first; anybody else is drawn on the frame they
-  // come into view, as a newcomer is. (Frames drawn by hand draw everybody here, as before.)
+  // come into view, as a newcomer is. (Frames drawn by hand draw everybody here, as before.) On a lighter step, nobody: the
+  // first frames draw them, a few tiles at a time, whoever is in view and not there yet first (bakeBit), and then the
+  // rest of these, so that a look round soon after finds them there (unless that would leave no room under the number of
+  // people kept drawn for those who come into view).
   const near = (p) => { const at = sim.pos(p); return Math.hypot(wx(at[0]) - stage.focus.x, wx(at[1]) - stage.focus.z); }, reach = Math.hypot(stage.width, stage.height / stage.back.y) * stage.texel / 2 + 4;
   const walkers = S.people.filter((p) => p.age >= WALKS && !p.in).map((p) => [p, manual ? 0 : near(p)]).filter(([, d]) => d <= reach || manual);
   if (!manual) walkers.sort((a, b) => a[1] - b[1]);
-  for (const [p] of walkers) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
+  if (lighter && !manual) {
+    const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
+    const seen = (p) => { const at = sim.pos(p), dx = wx(at[0]) - stage.focus.x, dz = wx(at[1]) - stage.focus.z; return Math.abs(dx * stage.right.x + dz * stage.right.z) < hw + 3 && Math.abs(dx * ground2.x + dz * ground2.z) < hh + 6; };
+    for (const [p] of walkers) { queue.push(p.id); if (!seen(p)) ahead.add(p.id); }
+  }
+  else for (const [p] of walkers) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
 }
 panel = createPanel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; } });
 if (kept) panel.fold();                                                             // no title page for somebody coming back
@@ -955,15 +1083,49 @@ function applyLook(st = null) {
   const closer = K.zoomUp > zoomUp; zoomUp = K.zoomUp;
   if (zoom < kMin()) { settling = null; zoomTo(kMin()); }
   if (!st) return;
-  const name = look.rungs[st.rung].name, mine = st.why === 'chosen' || st.why === 'auto';
-  if (!mine && st.rung >= 2 && look.tell()) aside(`To keep up on this machine, the picture is drawn more lightly: ${name}. The button by the zoom buttons changes it.`);
-  else if (closer) aside(`The view came a step closer to keep up (${name}): zooming out stops sooner.`);
+  // (Each line names the step the picture is at when the line is shown, as the button does, and is not shown if the
+  // picture has gone back meanwhile.)
+  const mine = st.why === 'chosen' || st.why === 'auto', name = () => look.rungs[look.state.rung].name;
+  if (!mine && st.rung >= 2 && look.tell()) aside(() => (look.state.rung >= 2 ? `To keep up on this machine, the picture is drawn more lightly: ${name()}. The button by the zoom buttons changes it.` : null));
+  else if (closer) aside(() => (look.knobs().zoomUp > 0 ? `The view came a step closer to keep up (${name()}): zooming out stops sooner.` : null));
 }
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
 Object.assign(window.saga, { look, chip, applyLook, tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 say(HINT);
-// From here on the world is kept. Whatever time has gone by since it was last put away is counted on the first frame.
+// From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has
+// gone by since it was last put away is counted on the first frame.
 seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); started = true;
+// On a lighter step the first picture is rehearsed before it is shown (stage.rehearse), with what is in view and quickest
+// to make (the rest comes on the first frames); the first marker is taken (a new world's; a kept one's is the first
+// frame's, after what it is owed); and the graphics card is let finish all it has been given, working meanwhile with the
+// page free, rather than the first frame waiting for it inside one long task. Meanwhile (and for up to a second more), what
+// a kept world is owed for the time it was away, up to three hours, is lived through a little at a time, so that the
+// first frames draw the world as it is now rather than wait on it.
+if (lighter && !manual) {
+  const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
+  const view = (x, z, m) => { const dx = wx(x) - stage.focus.x, dz = wx(z) - stage.focus.z; return Math.abs(dx * stage.right.x + dz * stage.right.z) < hw + m + 3 && Math.abs(dx * ground2.x + dz * ground2.z) < hh + m + 6; };
+  syncStatics(view, 0.5 * look.state.goal);
+  const drawn = stage.rehearse(time); calm = 1000;
+  if (!kept) snapshot(`${sim.calendar().label}, ${hhmm(S.t % 24)}`);
+  if (keeper) tally();
+  // (and meanwhile the rest of what stands in view is made, its sheets left to the first frames: until the graphics card is done, or
+  // for a world coming back, which has more to make ready, for up to a second more)
+  const f = gl.fenceSync ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null, t = performance.now(); let busy = 0; gl.flush();
+  for (let done = !f; ;) {
+    done ||= gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED;
+    const due = owed > 0 && owed <= 3 * MS && !state.skip && busy < (done ? 1000 : 4000), more = resync && busy < (done ? (kept ? 1000 : 0) : 4000);
+    if ((done && !due && !more) || performance.now() - t > 4000) break;
+    const t1 = performance.now();
+    if (due) { const o = owed; repay(25, true); paid += o - owed; if (owed <= 0) { if (paid >= MS / 2) say(`While you were away, ${lapse(paid)} went by.`); paid = 0; } }
+    else if (more) { resync = false; syncStatics(view, 25); }
+    busy += performance.now() - t1;
+    await new Promise((r) => setTimeout(r, due || more ? 0 : 20));
+  }
+  if (f) gl.deleteSync(f);
+  drawn.dispose();
+  if (keeper) tally();                                                            // (the time this took is the world's too)
+}
+last = performance.now();                                                         // (and the first frame lives through its own moment only)
 if (!manual) wake();
