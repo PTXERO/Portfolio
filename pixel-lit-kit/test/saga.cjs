@@ -3,33 +3,86 @@
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { execFile } = require('child_process');
 // The shape of the worn ground about the first village's fire on a given day: how much of the open grass within 9 m
 // of it is worn bare, and how many separate worn lines lead out of that circle. Bare and worn are what the ground
-// shows: bare is earth showing through at least half (world.js bareOf, the ramp the ground is painted with), worn is a
-// beaten line at least a tenth firm underfoot (firmOf), or stone laid. A line out is a piece of worn ground, cells
-// touching corner to corner, in the band 9 to 12 m from the fire, that reaches across it from the inside edge to the
-// outside. Measured in a process of its own: `node test/saga.cjs --wear <seed> [day]` prints it.
+// shows. Bare is earth showing through at least half as the page paints it (demo/saga.js paintTile and soften: the
+// footprints as 0..100 over TROD[0]..BARE[1], worn through from BARE[0] to BARE[1] on that scale divided by STEEP, so
+// that a line one cell wide, halved by the softening, still shows; on a broad patch, which the softening leaves as it
+// is, that is half bare from a reading of about 88, where world.js bareOf says 120). Worn is a beaten line at least a
+// tenth firm underfoot (firmOf), or stone laid. Lines out are counted where they leave: take each piece of worn
+// ground, cells touching corner to corner, in the band 9 to 12 m from the fire, that reaches across it from the inside
+// edge to the outside, and count the separate places where it crosses the outside edge (the last half metre). (A lane
+// along the fronts of the huts, which stand in that band, joins the ways to their doors and out beyond into one piece;
+// counted as pieces, the ways out of seed 11 on day 120 were 2 where the footprints show 7 separate ones.)
+// On the way there, from day 100 to day 106 (when the day asked for is past it), every ten minutes: how many pairs of
+// people standing still (not walking, not indoors or in a doorway, old enough to walk) are closer than 0.35 m, one
+// inside the other on the screen. Measured in a process of its own: `node test/saga.cjs --wear <seed> [day]` prints it.
+const sagaSrc = fs.readFileSync(path.join(__dirname, '../demo/saga.js'), 'utf8'), STEEP = +sagaSrc.match(/\bSTEEP = ([\d.]+)/)[1];
 async function wearShape(seed, day = 120) {
   const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
-  const { createSim, MS } = await import(at('sim.js')), { firmOf, bareOf, TRAIL, GRASS } = await import(at('world.js'));
-  const s = createSim({ seed }); s.stepMs(day * 24 * MS);
+  const { createSim, MS, WALKS } = await import(at('sim.js')), { firmOf, TROD, BARE, TRAIL, GRASS } = await import(at('world.js'));
+  const FOOT = BARE[1] - TROD[0], BARE0 = (BARE[0] - TROD[0]) / FOOT * 100 / STEEP, BARE1 = 100 / STEEP, shown = (w) => Math.min(1, Math.max(0, (100 * Math.min(1, Math.max(0, (w - TROD[0]) / FOOT)) - BARE0) / (BARE1 - BARE0)));
+  const s = createSim({ seed }); let samples = 0, close = 0, crowded = 0;
+  if (day >= 106) {
+    s.stepMs(100 * 24 * MS);
+    for (let k = 0; k < 6 * 24 * 6; k++) {
+      s.stepMs(10 * 60000); samples++; let n = 0;
+      const still = s.S.people.filter((p) => !p.gone && !p.in && !p.io && !p.leg && p.age >= WALKS).map((p) => s.pos(p));
+      for (let i = 0; i < still.length; i++) for (let j = i + 1; j < still.length; j++) if (Math.hypot(still[i][0] - still[j][0], still[i][1] - still[j][1]) < 0.35) n++;
+      close += n; if (n) crowded++;
+    }
+  }
+  s.stepMs(day * 24 * MS - (s.S.ms - 6 * MS));
   const S = s.S, L = S.land, N = S.N, M = TRAIL * N, v = S.villages[0], fx = v.x + 0.5, fz = v.z + 0.5, worn = new Map(); let open = 0, bare = 0;
   for (let cz = Math.max(0, Math.floor((fz - 12) * TRAIL)); cz < Math.min(M, (fz + 12) * TRAIL); cz++) for (let cx = Math.max(0, Math.floor((fx - 12) * TRAIL)); cx < Math.min(M, (fx + 12) * TRAIL); cx++) {
     const r = Math.hypot((cx + 0.5) / TRAIL - fx, (cz + 0.5) / TRAIL - fz), i = ((cz / TRAIL) | 0) * N + ((cx / TRAIL) | 0), j = cz * M + cx, w = L.trail[j];
     if (L.kind[i] !== GRASS) continue;
-    if (r <= 9 && L.occ[i] === 0 && !L.paved[j]) { open++; if (bareOf(w) >= 0.5) bare++; }
+    if (r <= 9 && L.occ[i] === 0 && !L.paved[j]) { open++; if (shown(w) >= 0.5) bare++; }
     if (r >= 9 && r <= 12 && L.occ[i] <= 0 && (firmOf(w) >= 0.1 || L.paved[j])) worn.set(j, r);
   }
+  const nb = (j, f) => { const cx = j % M, cz = (j / M) | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (a || b) f((cz + b) * M + cx + a); };
   const seen = new Set(); let lines = 0;
   for (const [j0] of worn) {
-    if (seen.has(j0)) continue; const q = [j0]; seen.add(j0); let lo = 99, hi = 0;
-    while (q.length) { const j = q.pop(), r = worn.get(j), cx = j % M, cz = (j / M) | 0; lo = Math.min(lo, r); hi = Math.max(hi, r); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const k = (cz + b) * M + cx + a; if (worn.has(k) && !seen.has(k)) { seen.add(k); q.push(k); } } }
-    if (lo < 9.5 && hi > 11.5) lines++;
+    if (seen.has(j0)) continue; const q = [j0], piece = [j0]; seen.add(j0); let lo = 99, hi = 0;
+    while (q.length) { const j = q.pop(), r = worn.get(j); lo = Math.min(lo, r); hi = Math.max(hi, r); nb(j, (k) => { if (worn.has(k) && !seen.has(k)) { seen.add(k); q.push(k); piece.push(k); } }); }
+    if (lo >= 9.5 || hi <= 11.5) continue;
+    const rim = new Set(piece.filter((j) => worn.get(j) > 11.5)), out = new Set();
+    for (const j of rim) { if (out.has(j)) continue; lines++; const q2 = [j]; out.add(j); while (q2.length) nb(q2.pop(), (k) => { if (rim.has(k) && !out.has(k)) { out.add(k); q2.push(k); } }); }
   }
-  return { seed, day, pop: S.people.length, bare: bare / open, lines };
+  return { seed, day, pop: S.people.length, bare: bare / open, lines, close: samples ? close / samples : 0, crowded: samples ? crowded / samples : 0 };
+}
+// What every way costs is worked out from the day's reading of the ground and kept outside the world (tiles: costs),
+// so a world that ran on and the same world saved and loaded, or forked, must be choosing by the same reading. The hard
+// day for that is one when the reading moved only a little, no stretch passing into another fifth of firm or quarter of
+// trodden: build 18 and the first try at build 19 did not work the costs out again on such a day, and a world saved
+// after one went another way from the one that ran on (seed 3, day 166 of that try, for instance). The world is lived
+// a day at a time from day 60 until such a day comes on which some step does cost differently, with nothing else on it
+// that would have the ways thought out again (a road laid, a building begun). There the costs it is choosing by are
+// compared with those worked out afresh from the world as saved, and it is saved, forked and compared three days on.
+// (Days like that are rarer now that more of the ground is walked; the seeds are tried in turn until one has one.)
+// `node test/saga.cjs --quiet <seed>...` prints it.
+async function quietDay(seeds) {
+  const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
+  const { createSim, MS } = await import(at('sim.js')), { firmOf, trodOf, tiles } = await import(at('world.js'));
+  for (const seed of seeds) {
+    const s = createSim({ seed }), L = s.S.land, T = s.C.T, flush = T.flush, NN = s.S.N ** 2, costs = () => { const f = tiles(s.S), c = new Float32Array(NN); for (let i = 0; i < NN; i++) c[i] = f.cost(i); return c; }; let other = 0, tick = 0;
+    T.flush = () => { if (s.S.ms !== tick) other++; flush(); };
+    for (let d = 60; d < 340; d++) {
+      s.stepMs((d * 24 + 4) * MS - s.S.ms); const was = L.wear.slice(), c0 = costs(); other = 0; tick = (d * 24 + 5) * MS; s.stepMs(4 * MS);
+      let crossed = 0; for (let i = 0; i < NN; i++) { const a = was[i], b = L.wear[i]; if (a !== b && (Math.floor(firmOf(a) * 5) !== Math.floor(firmOf(b) * 5) || Math.floor(trodOf(a) * 4) !== Math.floor(trodOf(b) * 4))) crossed++; }
+      if (crossed || other) continue;
+      const c1 = costs(); let dearer = 0; for (let i = 0; i < NN; i++) if (c1[i] !== c0[i]) dearer++; if (!dearer) continue;
+      let stale = 0; for (let i = 0; i < NN; i++) if (T.cost(i) !== c1[i]) stale++;
+      const c = createSim({ state: s.save() }), f = s.fork(); for (const w of [s, c, f]) w.stepMs(3 * 24 * MS);
+      return { seed, day: d, dearer, stale, loadSame: s.save() === c.save(), forkSame: s.save() === f.save() };
+    }
+  }
+  return { seed: seeds.join(), day: -1 };
 }
 if (process.argv[2] === '--wear') wearShape(+process.argv[3], +(process.argv[4] || 120)).then((r) => console.log(JSON.stringify(r)));
+else if (process.argv[2] === '--quiet') quietDay(process.argv.slice(3).map(Number)).then((r) => console.log(JSON.stringify(r)));
 else (async () => {
-  // (three worlds lived to day 120 for the shape of their paths, alongside everything else)
-  const shapes = [3, 7, 11].map((seed) => new Promise((done) => execFile(process.execPath, [__filename, '--wear', String(seed)], (err, out) => done(err ? { seed, err: String(err).slice(0, 200) } : JSON.parse(out)))));
+  // (three worlds lived to day 120 for the shape of their paths, and one lived to a quiet day, alongside everything else)
+  const apart = (args, seed) => new Promise((done) => execFile(process.execPath, [__filename, ...args], (err, out) => done(err ? { seed, err: String(err).slice(0, 200) } : JSON.parse(out))));
+  const shapes = [3, 7, 11].map((seed) => apart(['--wear', String(seed)], seed)), quiet = apart(['--quiet', '11', '1', '3'], 11);
   const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
   const { createSim, SPEEDS, MS, DAY, YEAR, ADULT, WALKS } = await import(at('sim.js'));
   const { BUILD, hoursOf } = await import(at('build.js'));
@@ -60,6 +113,8 @@ else (async () => {
   check('a forked world foresees the real future', a.save() === f.save());
   const g = a.fork(), had = g.S.events.length; g.god('lightning', g.S.villages[0].x + 3, g.S.villages[0].z + 3); g.stepMs(20 * DAYMS); a.stepMs(20 * DAYMS);
   check('an act of god changes the future', g.save() !== a.save() && g.S.events.length > had);
+  { const q = await quiet; check('a world saved or forked the morning after the ground changed only a little chooses its ways by the same costs, and continues identically', !q.err && q.day > 0 && q.stale === 0 && q.loadSame && q.forkSame,
+    q.err || (q.day > 0 ? `seed ${q.seed}, day ${q.day}: ${q.dearer} tiles cost a little differently, none by enough to have mattered before; ${q.stale} costs out of date; compared three days on` : 'no such day found')); }
 
   // --- people move like people, and things take the time they take ------------------------------
   const w = createSim({ seed: 7 }), S = w.S, steps = new Map(), seenAct = new Set(), spot = new Map(); let fastest = 0, walked = 0, moving = 0, skipped = '', early = '', inside = 0;
@@ -214,11 +269,18 @@ else (async () => {
   }
   {
     // Paths, not a yard. Build 18 wore one solid bare yard round the fire: by day 120, 91%, 88% and 90% of the open grass
-    // within 9 m was bare (seeds 3, 7, 11), with 2, 4 and 2 lines out of the circle by this measure. People now go to
+    // within 9 m was bare (seeds 3, 7, 11), with 3, 7 and 2 lines out of the circle by this measure. People now go to
     // real places (doors, seats, the store, the water, the green, the edge of the wood) and keep to the lines they wear.
     const got = await Promise.all(shapes), ok = got.every((g) => !g.err && g.bare <= 0.5 && g.lines >= 3);
     check('paths, not a yard: at day 120 at most half the open grass within 9 m of the fire is worn bare, and three or more worn lines lead out of that circle', ok,
       got.map((g) => (g.err ? `seed ${g.seed}: ${g.err}` : `seed ${g.seed}: ${Math.round(g.bare * 100)}% bare, ${g.lines} lines out`)).join('; '));
+    // Nobody is sent to stand inside anybody else. Places to sit or stand a while (the fire, the bank, doors, gates, the
+    // well, the store, the edge of the green and of the wood) are handed out one person to each. Build 18 had 0.07,
+    // 0.40 and 0.29 pairs of still people closer than 0.35 m in every look on these seeds, days 100 to 106 (fishers on
+    // one spot of the bank); the first try at build 19, which sent everybody with time to the same few places, 1.16 on
+    // seed 3. What is left is passing: a child at play running up to someone, people fighting a fire.
+    check('nobody stands inside anybody else: fewer than one look in eight finds two people standing still within 0.35 m of each other', got.every((g) => !g.err && g.close < 0.125),
+      got.map((g) => (g.err ? `seed ${g.seed}: ${g.err}` : `seed ${g.seed}: ${g.close.toFixed(3)} pairs a look, ${Math.round(g.crowded * 100)}% of looks`)).join('; '));
   }
   {
     // the first year's world: stone on the busiest paths once the village builds in stone, then lights beside them

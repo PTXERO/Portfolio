@@ -111,20 +111,30 @@ export function installWork(C) {
     }
     return v.shore;
   }
-  // (From in or near the village, water is drawn at the landing, the place on the bank nearest the fire, so the way
-  // down to the water is one way; from out in the fields or the wood, wherever on the bank is nearest.)
-  C.waterFor = (p, v) => {
-    const well = C.built(v, 'well')[0]; if (well) return { x: well.x + 0.5, z: well.z + 1.4, fx: well.x + 0.5, fz: well.z + 0.5, well: true };
-    const s = dist(p.x, p.z, v.x, v.z) < 20 ? C.landing(v) : best(shores(v), (q) => -dist(q[0], q[1], p.x, p.z)); return s ? { x: s[0] + 0.5, z: s[1] + 0.5, fx: s[2] + 0.5, fz: s[3] + 0.5 } : null;
-  };
-  // A village fishes from the two places on the bank nearest its fire, turn and turn about, so that one path goes down
-  // to the water and not six.
+  // Room on the bank, for one person each: at every place the village goes down to the water, the middle of it and 0.9 m
+  // either way along the bank (room for a rod each), a step out towards the water. Whoever draws water, fishes or sits by the water is handed
+  // the first of these nobody else holds (C.claim), along the places in the order given. [slot, x, z, water x, water z]
+  const bankSlots = (list) => { const out = []; for (const s of list) { const ux = s[2] - s[0], uz = s[3] - s[1]; for (const r of C.row(s[0] + 0.5 + ux * 0.2, s[1] + 0.5 + uz * 0.2, -uz, ux, 0.9, 3, (s[1] * N + s[0]) * 3)) out.push([r[0], r[1], r[2], r[1] + ux, r[2] + uz]); } return out; };
+  const toBank = (p, list) => { const s = C.claim(p, 'bank', bankSlots(list)); return s ? { x: s[1], z: s[2], fx: s[3], fz: s[4] } : list.length ? { x: list[0][0] + 0.5, z: list[0][1] + 0.5, fx: list[0][2] + 0.5, fz: list[0][3] + 0.5 } : null; };
   const nearFire = (v, list) => list.slice().sort((a, b) => dist(a[0], a[1], v.x, v.z) - dist(b[0], b[1], v.x, v.z) || a[0] - b[0] || a[1] - b[1]);
-  const fishing = (v, p) => { const ok = nearFire(v, shores(v).filter((s) => !C.taboo(v, 'fish', s[0], s[1]))).slice(0, 2); return ok.length ? ok[(p.id + calendar().day) % ok.length] : null; };
+  // From in or near the village, down to the landing, the place on the bank nearest the fire, so the way down to the
+  // water is one way; the next place along only when there is no room left there. From out in the fields or the wood,
+  // wherever on the bank is nearest. A well, once there is one, is closer than any of it.
+  C.toWater = (p, v) => toBank(p, nearFire(v, shores(v)));
+  C.atWell = (p, w) => { const s = C.claim(p, `well:${w.id}`, C.row(w.x + 0.5, w.z + 1.45, 1, 0, 0.6, 5)); return { x: s ? s[1] : w.x + 0.5, z: s ? s[2] : w.z + 1.45, fx: w.x + 0.5, fz: w.z + 0.5, well: true }; };
+  C.waterFor = (p, v) => {
+    const well = C.built(v, 'well')[0]; if (well) return C.atWell(p, well);
+    return dist(p.x, p.z, v.x, v.z) < 20 ? C.toWater(p, v) : toBank(p, shores(v).slice().sort((a, b) => dist(a[0], a[1], p.x, p.z) - dist(b[0], b[1], p.x, p.z) || a[0] - b[0] || a[1] - b[1]));
+  };
+  // A village fishes from the landing, and from the next places along the bank when there is no room left there, so
+  // that one path goes down to the water and not six.
+  const fishing = (v, p) => { const ok = nearFire(v, shores(v).filter((s) => !C.taboo(v, 'fish', s[0], s[1]))); return ok.length ? toBank(p, ok) : null; };
   // The places free time and errands go to. The landing: the place on the bank nearest the fire.
   C.landing = (v) => { let top = null, td = 0; for (const s of shores(v)) { const d = dist(s[0], s[1], v.x, v.z); if (!top || d < td || (d === td && (s[0] - top[0] || s[1] - top[1]) < 0)) { top = s; td = d; } } return top; };
-  // A field or a pen is gone into from the side that faces the fire, at the middle of that side.
+  // A field or a pen is gone into from the side that faces the fire, at the middle of that side; whoever stops there
+  // stands along that side, one beside the other.
   C.gateOf = (v, b) => { const fx = v.x + 0.5, fz = v.z + 0.5, cx = b.x + b.w / 2, cz = b.z + b.d / 2, dx = fx - cx, dz = fz - cz; return Math.abs(dx) * b.d > Math.abs(dz) * b.w ? [dx > 0 ? b.x + b.w + 0.4 : b.x - 0.4, cz] : [cx, dz > 0 ? b.z + b.d + 0.4 : b.z - 0.4]; };
+  C.gateAt = (p, v, b) => { const g = C.gateOf(v, b), side = g[0] < b.x || g[0] > b.x + b.w, s = C.claim(p, `gate:${b.id}`, C.row(g[0], g[1], side ? 0 : 1, side ? 1 : 0, 0.6, 5)); return s ? [s[1], s[2]] : null; };
   // Where the wood begins: up to three places 14 to 45 m out (past the huts) where a grown tree stands among others, the nearest in
   // their part of the compass, looked at again each month. [x, z, tree x, tree z]
   function woodEdges(v) {
@@ -137,7 +147,14 @@ export function installWork(C) {
     }
     v.edges = sector.filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 3).map((e) => e.slice(1)); v.edgesAt = S.t; return v.edges;
   }
-  C.woodEdge = (v, p) => { const e = woodEdges(v); return e.length ? e[(p.id + calendar().day) % e.length] : null; };
+  // Where somebody walking out there stops: the place their turn of the days gives them, or the next, with room for
+  // three side by side at each. [x, z, tree x, tree z]
+  C.woodEdges = woodEdges;
+  C.woodEdge = (v, p) => {
+    const e = woodEdges(v), slots = [];
+    for (let j = 0; j < e.length; j++) { const k = (p.id + calendar().day + j) % e.length, [x, z, tx, tz] = e[k], d = dist(x, z, tx, tz) || 1; for (const r of C.row(x, z, (z - tz) / d, (tx - x) / d, 0.7, 3, k * 3)) slots.push([r[0], r[1], r[2], tx, tz]); }
+    const s = C.claim(p, `edge:${v.id}`, slots); return s ? [s[1], s[2], s[3], s[4]] : null;
+  };
   function noTrees(v) { if (v.cond.bare && S.t - v.cond.bareAt < YEAR) return; v.cond.bareAt = S.t; v.cond.bare = emit('scarcity', `${v.name} has cut down every tree within easy reach.`, { v: v.id, w: 3 }); if (!v.customs.some((c) => c.k === 'plant')) { v.customs.push({ k: 'plant', since: S.t, text: 'A sapling is planted for every child born.' }); v.plantDue = 6; emit('custom', `${v.name} resolved to plant a sapling for every child born.`, { v: v.id, because: [v.cond.bare], w: 2 }); } }
   function graveSpot(v) {
     if (v.gx == null) { const s = C.ringSite(v, 'pen', 7, 22) || [v.x + 8, v.z - 8]; v.gx = s[0]; v.gz = s[1]; for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 4; dx++) if (T.inside(s[0] + dx, s[1] + dz) && L.occ[(s[1] + dz) * N + s[0] + dx] === 0) L.occ[(s[1] + dz) * N + s[0] + dx] = -1; }
@@ -171,7 +188,7 @@ export function installWork(C) {
       case 'quarry': { const n = nearest(S.nodes, 62, (o) => o.type === job.res && o.n > 0 && !C.taboo(v, 'mine', o.x, o.z)); if (!n) return null; return [go(n.x + ((p.id % 2) ? 0.55 : -0.55), n.z + 0.5), ['face', n.x, n.z], ['do', quick(v, p, 'mine', 780), 'mine'], ['fx', 'mine', n.id]]; }
       case 'reeds': { const n = nearest(S.nodes, 60, (o) => o.type === 'reed' && o.n >= 1); if (!n) return null; n.res = S.t + 0.4; const cut = [['do', 420, 'reap'], ['fx', 'cut', n.id]]; return [go(n.x + 0.1, n.z + 0.45), ['face', n.x, n.z], ...cut, ...(n.n >= 2 ? cut : []), ['fx', 'bring']]; }
       case 'forage': { const n = nearest(S.nodes, 44, (o) => o.type === 'bush' && o.n >= 3); if (!n) return null; n.res = S.t + 0.5; const k = Math.min(Math.floor(n.n), p.age < ADULT ? 5 : 8); return [go(n.x + 0.1, n.z + 0.5), ['face', n.x, n.z], ['do', 150 * k, 'pick'], ['fx', 'gather', n.id, k], ['fx', 'bring']]; }
-      case 'fish': { const s = fishing(v, p); if (!s) return null; const bout = [['do', 2700, 'fish'], ['fx', 'fish']]; return [go(s[0] + 0.5 + ((p.id % 3) - 1) * 0.3, s[1] + 0.5), ['face', s[2] + 0.5, s[3] + 0.5], ...bout, ...bout, ['fx', 'bring']]; }
+      case 'fish': { const s = fishing(v, p); if (!s) return null; const bout = [['do', 2700, 'fish'], ['fx', 'fish']]; return [go(s.x, s.z), ['face', s.fx, s.fz], ...bout, ...bout, ['fx', 'bring']]; }
       case 'hunt': { const d = nearest(S.animals, 55, (o) => o.type === 'deer' && !o.gone && C.ageOf(o) >= 0.6 && !C.taboo(v, 'hunt', o.x, o.z)); if (!d) return null; d.res = S.t + 2; return [['fx', 'stalk', d.id, 0]]; }
       case 'meat': { const it = item(job.id); if (!it || it.n < 1) return null; it.res = S.t + 0.3; return it.stage ? [go(it.x + 0.3, it.z + 0.5), lift, ['fx', 'meat', it.id]] : [go(it.x + 0.3, it.z + 0.5), ['face', it.x, it.z], ['do', quick(v, p, 'hunt', 2400), 'carve'], ['fx', 'butcher', it.id], ['fx', 'meat', it.id]]; }
       case 'water': { const w = C.waterFor(p, v); if (!w || v.stock.water >= Math.max(8, v.pop) + 6) return null; return [at('water'), ['fx', 'bucket'], go(w.x, w.z), ['face', w.fx, w.fz], ['do', 25, 'lift'], ['fx', 'fill'], at('water'), ['do', 6, 'lift'], ['fx', 'pour']]; }
@@ -198,8 +215,8 @@ export function installWork(C) {
       case 'stoke': if (v.fuel >= 1.2) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1], go(...C.seat(p, v, 1.2)), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']];
       case 'bury': { const b = S.bodies.find((x) => x.id === job.id); if (!b || b.held) return null; b.held = p.id; const g = graveSpot(v); return [go(b.x, b.z + 0.3), ['do', 8, 'lift'], ['fx', 'lift', b.id], go(g[0] + 0.5, g[1] + 1.2), ['face', g[0] + 0.5, g[1] + 0.5], ['do', quick(v, p, null, 3000), 'dig'], ['fx', 'bury', b.id, g[0], g[1]], ['do', 240, 'pray']]; }
       case 'heal': { const q = C.living(job.id); if (!q || q.id === p.id) return null; C.locate(q); const hb = q.in && building(q.in); q.tended = calendar().day; return hb ? [go(...C.door(hb)), ['in', hb.id], ['do', 1200, 'tend'], ['fx', 'heal', q.id], ['out']] : [go(q.x + 0.6, q.z + 0.3), ['face', q.x, q.z], ['do', 1200, 'tend'], ['fx', 'heal', q.id]]; }
-      case 'guard': { const w = ['do', 1800, 'guard'], f = ['fx', 'guard']; return [go(job.x + (p.id % 3) - 1, job.z), w, f, w, f]; }
-      case 'douse': return [go(job.x + 0.5, job.z + 1.2, 'run'), ['face', job.x + 0.5, job.z + 0.5], ['do', 60, 'throw'], ['fx', 'douse', job.x, job.z]];
+      case 'guard': { const w = ['do', 1800, 'guard'], f = ['fx', 'guard'], s = C.claim(p, `guard:${v.id}`, C.row(job.x, job.z, 1, 0, 1, 3)); return [go(s ? s[1] : job.x + (p.id % 3) - 1, s ? s[2] : job.z), w, f, w, f]; }
+      case 'douse': { const s = C.claim(p, `douse:${v.id}`, C.row(job.x + 0.5, job.z + 1.2, 1, 0, 0.7, 5)); return [go(s ? s[1] : job.x + 0.5, s ? s[2] : job.z + 1.2, 'run'), ['face', job.x + 0.5, job.z + 0.5], ['do', 60, 'throw'], ['fx', 'douse', job.x, job.z]]; }
       case 'teach': return [go(...C.seat(p, v, 2.6)), ['face', v.x + 0.5, v.z + 0.5], ['fx', 'lesson'], ['do', 2700, 'tell'], ['fx', 'teach']];
       case 'plant': { const s = T.near(v.x + between(S, -14, 14), v.z + between(S, -14, 14), 6, (x, z) => L.kind[z * N + x] === GRASS && L.occ[z * N + x] === 0 && L.wear[z * N + x] < 30, 0); if (!s) return null; return [go(s[0] + 0.5, s[1] + 0.8), ['face', s[0] + 0.5, s[1] + 0.5], ['do', 600, 'dig'], ['fx', 'plant', s[0] + 0.5, s[1] + 0.5]]; }
       case 'pave': { const r = v.pave; if (!r || L.road[r.z * N + r.x] >= r.level || v.stock.stone < 1) return null; return [at('stone'), lift, ['fx', 'take', 'stone', 1], go(r.x + 0.5, r.z + 0.5), ['do', quick(v, p, 'build', r.level > 1 ? 4200 : 2400), 'dig'], ['fx', 'pave', r.x, r.z, r.level]]; }
@@ -221,7 +238,7 @@ export function installWork(C) {
   C.selfFeed = (p, v) => {
     const c = C.sun(), n = c.doy >= 75 && c.doy <= 215 && best(S.nodes.filter((o) => o.type === 'bush' && o.n >= 2 && Math.abs(o.x - v.x) < 40 && Math.abs(o.z - v.z) < 40), (o) => -dist(o.x, o.z, p.x, p.z));
     if (n) return () => plan(p, 'forage', [['go', n.x + 0.1, n.z + 0.5], ['face', n.x, n.z], ['do', 240, 'pick'], ['fx', 'gather', n.id, 5], ['do', 300, 'eat'], ['fx', 'snack']], 'The store is empty. Looking for anything to eat.');
-    const s = fishing(v, p); if (s) return () => plan(p, 'fish', [['go', s[0] + 0.5, s[1] + 0.5], ['face', s[2] + 0.5, s[3] + 0.5], ['do', 2700, 'fish'], ['fx', 'fish'], ['do', 600, 'eat'], ['fx', 'snack']], 'The store is empty. Trying the water.');
+    if (shores(v).some((s) => !C.taboo(v, 'fish', s[0], s[1]))) return () => { const s = fishing(v, p); if (!s) return false; plan(p, 'fish', [['go', s.x, s.z], ['face', s.fx, s.fz], ['do', 2700, 'fish'], ['fx', 'fish'], ['do', 600, 'eat'], ['fx', 'snack']], 'The store is empty. Trying the water.'); };
     return null;
   };
 

@@ -118,31 +118,36 @@ export function installTown(C) {
   }
   Object.assign(C, { raise, razed, fits, ringSite, chooseSite, homes });
 
-  // --- benches and the green ------------------------------------------------------------
-  // The ways into the middle of a village, as bearings from its fire: to the store, and to each door and gate.
+  // --- sitting places and the green ----------------------------------------------------
+  // The ways into the middle of a village, as bearings from its fire: to the store, and to each door and gate. (The key
+  // changes whenever a building is begun or finished, so whatever is placed off these ways is looked at again then.)
   const TAU = Math.PI * 2, ang = (a, b) => { const d = Math.abs(a - b) % TAU; return d > Math.PI ? TAU - d : d; };
   function lanes(v) {
     const fx = v.x + 0.5, fz = v.z + 0.5, out = [Math.atan2(v.sz - fz, v.sx - fx)]; let key = 1;
-    for (const b of S.buildings) { if (b.v !== v.id || b.prog < 1 || b.kind === 'hearth') continue; const d = BUILD[b.kind].block ? C.door(b) : C.gateOf(v, b); out.push(Math.atan2(d[1] - fz, d[0] - fx)); key = (key * 31 + b.id) % 1000003; }
+    for (const b of S.buildings) {
+      if (b.v !== v.id || b.kind === 'hearth') continue; key = (key * 31 + b.id * 2 + (b.prog < 1 ? 1 : 0)) % 1000003; if (b.prog < 1) continue;
+      const d = BUILD[b.kind].block ? C.door(b) : C.gateOf(v, b); out.push(Math.atan2(d[1] - fz, d[0] - fx));
+    }
     out.key = key * 64 + Math.min(63, out.length); return out;
   }
-  // Logs to sit on round the fire, 2.3 m out: five of them (six in a big village), each with room for three, set where
-  // nobody's way to the fire runs. They are set once; one is moved only if a new door or gate puts a way through it.
-  // [bearing, x, z] each.
+  // The places round the fire where people sit, 2.3 m out: five of them (six in a village of more than 24), each with
+  // room for three side by side, set where nobody's way to the fire runs. They are places on the grass, nothing built
+  // (nothing is drawn there yet). They are set once; one is moved only if a new door or gate puts a way through it, or
+  // something is built on it. [bearing, x, z] each.
   function benches(v) {
-    const ways = lanes(v); if (v.benches && v.benchKey === ways.key) return v.benches;
+    const ways = lanes(v), key = ways.key * 2 + (v.pop > 24 ? 1 : 0); if (v.benches && v.benchKey === key) return v.benches;
     const fx = v.x + 0.5, fz = v.z + 0.5, R = 2.3, want = v.pop > 24 ? 6 : 5, off = (a) => { let m = Math.PI; for (const l of ways) m = Math.min(m, ang(a, l)); return m; };
-    const fitsAt = (a) => { for (const s of [-0.55, 0, 0.55]) { const x = fx + Math.cos(a) * R - Math.sin(a) * s, z = fz + Math.sin(a) * R + Math.cos(a) * s; if (!T.open(x, z) || L.kind[T.idx(x, z)] === SHALLOW) return false; } return true; };
-    const set = (v.benches || []).filter((b) => off(b[0]) > 0.35 && fitsAt(b[0]));
+    const fitsAt = (a) => { for (const s of [-0.55, 0, 0.55]) if (!C.roomAt(fx + Math.cos(a) * R - Math.sin(a) * s, fz + Math.sin(a) * R + Math.cos(a) * s)) return false; return true; };
+    const set = (v.benches || []).filter((b) => off(b[0]) > 0.35 && fitsAt(b[0])).slice(0, want);
     while (set.length < want) {
       let top = null, ts = -1e9;
-      for (let k = 0; k < 12; k++) {
-        const a = k * Math.PI / 6 - Math.PI; if (!fitsAt(a)) continue; let near = Math.PI; for (const b of set) near = Math.min(near, ang(a, b[0])); if (near < 0.4) continue;
+      for (let k = 0; k < 24; k++) {                                       // (far enough apart that the end places of two are 0.7 m apart)
+        const a = k * Math.PI / 12 - Math.PI; if (!fitsAt(a)) continue; let near = Math.PI; for (const b of set) near = Math.min(near, ang(a, b[0])); if (near < 0.8) continue;
         const s = Math.min(off(a), 0.9) + 0.3 * Math.min(near, 1.2); if (s > ts) { ts = s; top = a; }
       }
       if (top === null) break; set.push([top, fx + Math.cos(top) * R, fz + Math.sin(top) * R]);
     }
-    v.benches = set; v.benchKey = ways.key; return set;
+    v.benches = set; v.benchKey = key; return set;
   }
   // The green: a patch of open grass five to seven metres across, 7 to 13 m from the fire (best about 10, just past the huts), off the ways into the village and
   // clear of doors and trees, where the children play and whoever has time lies in the sun. It is set once, and again
@@ -165,8 +170,14 @@ export function installTown(C) {
     } if (top) break; }
     v.green = top || 0; v.greenAt = S.t; return top;
   }
-  // Somewhere to lie in the sun: the far edge of the green, each person a little along it from the next.
-  const sunAt = (v, p) => { const g = green(v); if (!g) return [v.x + 0.5, v.z + 4]; const fx = v.x + 0.5, fz = v.z + 0.5, d = dist(g[0], g[1], fx, fz) || 1, ux = (g[0] - fx) / d, uz = (g[1] - fz) / d, s = (((Math.imul(p.id, 2654435761) >>> 8) & 255) / 255 - 0.5) * 2.4; return [g[0] + ux * (g[2] - 0.7) - uz * s, g[1] + uz * (g[2] - 0.7) + ux * s]; };
+  // Somewhere to lie in the sun: in a row across the far edge of the green, six places a metre apart, the middle ones
+  // first, all lying the same way so that nobody lies across anybody else. Each is handed to one person at a time
+  // (C.claim); null when all six are taken. [x, z, and a point to face]
+  const sunAt = (v, p) => {
+    const g = green(v); if (!g) return null; const d = dist(g[0], g[1], v.x + 0.5, v.z + 0.5) || 1, ux = (g[0] - v.x - 0.5) / d, uz = (g[1] - v.z - 0.5) / d, R = g[2] - 0.7;
+    const slots = []; for (let k = 0; k < 6; k++) { const o = (k & 1 ? -1 : 1) * (0.5 + (k >> 1)), x = g[0] + ux * R - uz * o, z = g[1] + uz * R + ux * o; if (C.roomAt(x, z)) slots.push([k, x, z]); }
+    const s = C.claim(p, `sun:${v.id}`, slots); return s ? [s[1], s[2], s[1] + ux, s[2] + uz] : null;          // (a body lies along the way it faces: so across the row)
+  };
   Object.assign(C, { benches, green, sunAt });
 
   function begin() {
