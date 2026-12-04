@@ -256,7 +256,10 @@ export function tiles(S) {
     }
     return smooth;
   }
-  const flush = () => { routes.clear(); costs = null; };
+  // The ground changed: every remembered way is forgotten. flush() works out what every tile costs afresh when next asked;
+  // flush(changed) says only those tiles changed underfoot, so only they are priced again (a tile's price reads nothing
+  // but its own kind, road and wear, so the costs come out exactly as worked out afresh).
+  const flush = (changed) => { routes.clear(); if (!changed || !costs) costs = null; else for (let k = 0; k < changed.length; k++) costs[changed[k]] = price(changed[k]); };
   // The nearest tile to (cx, cz) that passes the test, searching outward in rings.
   function near(cx, cz, maxR, test, minR = 0) {
     cx = Math.floor(cx); cz = Math.floor(cz);

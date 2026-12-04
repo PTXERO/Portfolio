@@ -118,10 +118,10 @@ export function installWild(C) {
     // (The ways people know are thought out again whenever the day's reading has changed anywhere at all. What a way
     // costs is worked out from the reading and kept outside the world (tiles: costs), so it must never lag behind it:
     // a world saved and loaded, or forked, works it out afresh from today's reading, and the one that ran on has to
-    // be choosing by the same.)
-    let moved = false;
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, was = L.wear[i], now = trodden(L, N, i); L.wear[i] = now; if (was !== now) moved = true; if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
-    if (moved) T.flush();
+    // be choosing by the same: it prices again the tiles whose reading changed.)
+    const changed = [];
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, was = L.wear[i], now = trodden(L, N, i); L.wear[i] = now; if (was !== now) changed.push(i); if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
+    if (changed.length) T.flush(changed);
     // Deer drift in from beyond the hills while the woods have room for them: the valley is a small part of their range.
     if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 14) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
     const stale = S.items.filter((it) => it.type === 'carcass' && S.t - it.t > (W.base < 3 ? 6 : 2) * DAY); if (stale.length) { S.items = S.items.filter((it) => !stale.includes(it)); C.treeRev++; }
