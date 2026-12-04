@@ -1,7 +1,35 @@
 // Headless checks of the Emberwick Saga core: no browser needed.
 // Run: node test/saga.cjs            (about a minute: it lives through most of a year)
-const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
-(async () => {
+const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { execFile } = require('child_process');
+// The shape of the worn ground about the first village's fire on a given day: how much of the open grass within 9 m
+// of it is worn bare, and how many separate worn lines lead out of that circle. Bare and worn are what the ground
+// shows: bare is earth showing through at least half (world.js bareOf, the ramp the ground is painted with), worn is a
+// beaten line at least a tenth firm underfoot (firmOf), or stone laid. A line out is a piece of worn ground, cells
+// touching corner to corner, in the band 9 to 12 m from the fire, that reaches across it from the inside edge to the
+// outside. Measured in a process of its own: `node test/saga.cjs --wear <seed> [day]` prints it.
+async function wearShape(seed, day = 120) {
+  const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
+  const { createSim, MS } = await import(at('sim.js')), { firmOf, bareOf, TRAIL, GRASS } = await import(at('world.js'));
+  const s = createSim({ seed }); s.stepMs(day * 24 * MS);
+  const S = s.S, L = S.land, N = S.N, M = TRAIL * N, v = S.villages[0], fx = v.x + 0.5, fz = v.z + 0.5, worn = new Map(); let open = 0, bare = 0;
+  for (let cz = Math.max(0, Math.floor((fz - 12) * TRAIL)); cz < Math.min(M, (fz + 12) * TRAIL); cz++) for (let cx = Math.max(0, Math.floor((fx - 12) * TRAIL)); cx < Math.min(M, (fx + 12) * TRAIL); cx++) {
+    const r = Math.hypot((cx + 0.5) / TRAIL - fx, (cz + 0.5) / TRAIL - fz), i = ((cz / TRAIL) | 0) * N + ((cx / TRAIL) | 0), j = cz * M + cx, w = L.trail[j];
+    if (L.kind[i] !== GRASS) continue;
+    if (r <= 9 && L.occ[i] === 0 && !L.paved[j]) { open++; if (bareOf(w) >= 0.5) bare++; }
+    if (r >= 9 && r <= 12 && L.occ[i] <= 0 && (firmOf(w) >= 0.1 || L.paved[j])) worn.set(j, r);
+  }
+  const seen = new Set(); let lines = 0;
+  for (const [j0] of worn) {
+    if (seen.has(j0)) continue; const q = [j0]; seen.add(j0); let lo = 99, hi = 0;
+    while (q.length) { const j = q.pop(), r = worn.get(j), cx = j % M, cz = (j / M) | 0; lo = Math.min(lo, r); hi = Math.max(hi, r); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const k = (cz + b) * M + cx + a; if (worn.has(k) && !seen.has(k)) { seen.add(k); q.push(k); } } }
+    if (lo < 9.5 && hi > 11.5) lines++;
+  }
+  return { seed, day, pop: S.people.length, bare: bare / open, lines };
+}
+if (process.argv[2] === '--wear') wearShape(+process.argv[3], +(process.argv[4] || 120)).then((r) => console.log(JSON.stringify(r)));
+else (async () => {
+  // (three worlds lived to day 120 for the shape of their paths, alongside everything else)
+  const shapes = [3, 7, 11].map((seed) => new Promise((done) => execFile(process.execPath, [__filename, '--wear', String(seed)], (err, out) => done(err ? { seed, err: String(err).slice(0, 200) } : JSON.parse(out)))));
   const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
   const { createSim, SPEEDS, MS, DAY, YEAR, ADULT, WALKS } = await import(at('sim.js'));
   const { BUILD, hoursOf } = await import(at('build.js'));
@@ -185,6 +213,14 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
       `a bare path fell from ${was} to ${L.trail[bare]} in 100 days; ${laid.length} cells of gravel, ${wide * 25} cm across, still firm`);
   }
   {
+    // Paths, not a yard. Build 18 wore one solid bare yard round the fire: by day 120, 91%, 88% and 90% of the open grass
+    // within 9 m was bare (seeds 3, 7, 11), with 2, 4 and 2 lines out of the circle by this measure. People now go to
+    // real places (doors, seats, the store, the water, the green, the edge of the wood) and keep to the lines they wear.
+    const got = await Promise.all(shapes), ok = got.every((g) => !g.err && g.bare <= 0.5 && g.lines >= 3);
+    check('paths, not a yard: at day 120 at most half the open grass within 9 m of the fire is worn bare, and three or more worn lines lead out of that circle', ok,
+      got.map((g) => (g.err ? `seed ${g.seed}: ${g.err}` : `seed ${g.seed}: ${Math.round(g.bare * 100)}% bare, ${g.lines} lines out`)).join('; '));
+  }
+  {
     // the first year's world: stone on the busiest paths once the village builds in stone, then lights beside them
     const L = S.land, N = S.N, M = TRAIL * N, v = S.villages[0]; let gravel = 0, bad = 0; for (let i = 0; i < N * N; i++) if (L.road[i]) { gravel++; if (L.kind[i] !== 3 || L.occ[i] > 0) bad++; }
     const road = S.events.find((e) => e.type === 'road'), lamp = S.events.find((e) => e.type === 'lamp'), stone = S.buildings.find((b) => b.v === v.id && (b.kind === 'store' || b.kind === 'well' || b.kind === 'oven') && b.prog >= 1);
@@ -206,11 +242,13 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
     ewe.due = QS.t + 30; doe.due = QS.t + 30; elder.born = QS.t - 17 * YEAR; const had = QS.animals.length;
     const snag = QS.trees.find((t) => t.age >= 30 && t.kind === 1), pine = QS.trees.find((t) => t.age >= 30 && t.kind === 0), oak = QS.trees.find((t) => t.age >= 30 && t.kind === 1 && t !== snag);
     snag.dead = QS.t - 9 * YEAR; snag.fall = 3; pine.stump = QS.t - 5 * YEAR; pine.age = 0; oak.stump = QS.t; oak.age = 1.49; oak.rot = 0; const trees = QS.trees.length;
-    q.stepMs(3 * DAYMS);
+    // (the village's hunters may bring down a deer or two in these days, as they now do on this seed: those are counted
+    // apart, so that what is checked is still that the herd is not dying off but for the one too old to live)
+    const shot = new Set(), t0 = QS.t; for (let hr = 0; hr < 72; hr++) { q.stepMs(HOUR); for (const it of QS.items) if (it.type === 'carcass' && !it.wild && it.t >= t0) shot.add(it.id); }
     const lamb = QS.animals.find((a) => a.mum === ewe.id), fawn = QS.animals.find((a) => a.mum === doe.id), lp = lamb && q.pos(lamb).slice(), ep = q.pos(ewe).slice();
     check('every animal has a sex and an age; a ewe in lamb lambs and a doe drops her fawn, and the young keep by their mothers', all && flock.filter((a) => a.sex === 'm').length === 1 && !!lamb && !!fawn && age(lamb) < 0.01 && lamb.v === ewe.v && lamb.shorn === true && !ewe.due && Math.hypot(lp[0] - ep[0], lp[1] - ep[1]) < 6,
       lamb ? `a ${lamb.sex === 'f' ? 'ewe' : 'ram'} lamb ${Math.round(age(lamb) * 365)} days old, ${Math.hypot(lp[0] - ep[0], lp[1] - ep[1]).toFixed(1)} m from its mother` : 'no lamb');
-    check('the old die of their years', (elder.gone || !QS.animals.includes(elder)) && QS.animals.length >= had, `a deer of seventeen was gone within three days`);
+    check('the old die of their years', (elder.gone || !QS.animals.includes(elder)) && QS.animals.length + shot.size >= had, `a deer of seventeen was gone within three days${shot.size ? ` (and ${shot.size} shot by hunters)` : ''}`);
     check('a dead tree stands for years and then comes down; a pine stump rots away', !QS.trees.includes(snag) && !QS.trees.includes(pine) && QS.trees.includes(oak) && QS.trees.every((t) => t.span > 100) && QS.trees.length <= trees - 2, `${trees - QS.trees.length} trees gone in three days`);
     // spring: the oak stool sprouts
     q.stepMs(40 * DAYMS);

@@ -1,7 +1,7 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, lifeOf, firmOf, SHALLOW, GRASS, TRAIL } from './world.js?b=18';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, trodden, lifeOf, firmOf, trodOf, SHALLOW, GRASS, TRAIL } from './world.js?b=18';
 import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=18';
 
 export function installWild(C) {
@@ -108,14 +108,16 @@ export function installWild(C) {
       } else if (b.stage === 'stubble' && doy >= 330) { b.stage = 'fallow'; b.sown = 0; b.reaped = 0; b.next = 0; C.treeRev++; }
       if (b.sheaves > 0 && W.rained) b.sheaves = Math.max(0, b.sheaves - 0.05 * b.sheaves);
     }
-    // Grass comes back where nobody walks: through the growing season, faster for rain, and not at all in the cold.
-    // (A path walked a couple of times a day holds its own; one left alone is gone by the end of a summer.) What is
-    // laid with stone stays. What people can feel underfoot, and so choose to walk on, is the day's reading of it.
-    const regrow = growing ? (moist === 1 ? 2 : 1) : 0;
-    if (regrow) { const M = TRAIL * N; for (let j = 0; j < M * M; j++) { const w = L.trail[j]; if (w && !L.paved[j]) { const to = w > regrow ? w - regrow : 0; L.trail[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(((((j / M) | 0) / TRAIL) | 0) * N + (((j % M) / TRAIL) | 0)); } } }
+    // Grass comes back where nobody walks. Each growing day it takes back a twelfth of the wear (an eighteenth in a dry
+    // spell); out of the growing season a twelfth every fifth day, and nothing while the ground is frozen. So wear
+    // settles where the traffic keeps it, about 22 for every pass a day: a line walked twice a day shows as pressed
+    // grass, ten times a day as bare earth, and one left alone is half gone in eight summer days. What is laid with
+    // stone stays. What people can feel underfoot, and so choose to walk on, is the day's reading of it.
+    const tau = growing ? (moist === 1 ? 12 : 18) : W.base > 0 && cal.day % 5 === 0 ? 12 : 0;
+    if (tau) { const M = TRAIL * N, t = L.trail, pv = L.paved; for (let j = 0; j < M * M; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(((((j / M) | 0) / TRAIL) | 0) * N + (((j % M) / TRAIL) | 0)); } } }
     // (The ways people know are thought out again only when some stretch has become plainly firmer or softer.)
     let moved = false;
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, was = L.wear[i], now = trodden(L, N, i); L.wear[i] = now; if (was !== now && Math.floor(firmOf(was) * 5) !== Math.floor(firmOf(now) * 5)) moved = true; if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, was = L.wear[i], now = trodden(L, N, i); L.wear[i] = now; if (was !== now && (Math.floor(firmOf(was) * 5) !== Math.floor(firmOf(now) * 5) || Math.floor(trodOf(was) * 4) !== Math.floor(trodOf(now) * 4))) moved = true; if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } } }
     if (moved) T.flush();
     // Deer drift in from beyond the hills while the woods have room for them: the valley is a small part of their range.
     if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 14) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }

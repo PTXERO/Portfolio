@@ -111,11 +111,33 @@ export function installWork(C) {
     }
     return v.shore;
   }
+  // (From in or near the village, water is drawn at the landing, the place on the bank nearest the fire, so the way
+  // down to the water is one way; from out in the fields or the wood, wherever on the bank is nearest.)
   C.waterFor = (p, v) => {
     const well = C.built(v, 'well')[0]; if (well) return { x: well.x + 0.5, z: well.z + 1.4, fx: well.x + 0.5, fz: well.z + 0.5, well: true };
-    const s = best(shores(v), (q) => -dist(q[0], q[1], p.x, p.z)); return s ? { x: s[0] + 0.5, z: s[1] + 0.5, fx: s[2] + 0.5, fz: s[3] + 0.5 } : null;
+    const s = dist(p.x, p.z, v.x, v.z) < 20 ? C.landing(v) : best(shores(v), (q) => -dist(q[0], q[1], p.x, p.z)); return s ? { x: s[0] + 0.5, z: s[1] + 0.5, fx: s[2] + 0.5, fz: s[3] + 0.5 } : null;
   };
-  const fishing = (v, p) => { const ok = shores(v).filter((s) => !C.taboo(v, 'fish', s[0], s[1])); return ok.length ? ok[(p.id + calendar().day) % ok.length] : null; };
+  // A village fishes from the two places on the bank nearest its fire, turn and turn about, so that one path goes down
+  // to the water and not six.
+  const nearFire = (v, list) => list.slice().sort((a, b) => dist(a[0], a[1], v.x, v.z) - dist(b[0], b[1], v.x, v.z) || a[0] - b[0] || a[1] - b[1]);
+  const fishing = (v, p) => { const ok = nearFire(v, shores(v).filter((s) => !C.taboo(v, 'fish', s[0], s[1]))).slice(0, 2); return ok.length ? ok[(p.id + calendar().day) % ok.length] : null; };
+  // The places free time and errands go to. The landing: the place on the bank nearest the fire.
+  C.landing = (v) => { let top = null, td = 0; for (const s of shores(v)) { const d = dist(s[0], s[1], v.x, v.z); if (!top || d < td || (d === td && (s[0] - top[0] || s[1] - top[1]) < 0)) { top = s; td = d; } } return top; };
+  // A field or a pen is gone into from the side that faces the fire, at the middle of that side.
+  C.gateOf = (v, b) => { const fx = v.x + 0.5, fz = v.z + 0.5, cx = b.x + b.w / 2, cz = b.z + b.d / 2, dx = fx - cx, dz = fz - cz; return Math.abs(dx) * b.d > Math.abs(dz) * b.w ? [dx > 0 ? b.x + b.w + 0.4 : b.x - 0.4, cz] : [cx, dz > 0 ? b.z + b.d + 0.4 : b.z - 0.4]; };
+  // Where the wood begins: up to three places 14 to 45 m out (past the huts) where a grown tree stands among others, the nearest in
+  // their part of the compass, looked at again each month. [x, z, tree x, tree z]
+  function woodEdges(v) {
+    if (v.edges && S.t - v.edgesAt < 30 * DAY) return v.edges;
+    const fx = v.x + 0.5, fz = v.z + 0.5, grown = S.trees.filter((t) => !t.stump && !t.dead && t.age >= 10 && Math.abs(t.x - fx) < 46 && Math.abs(t.z - fz) < 46), sector = [];
+    for (const t of grown) {
+      const d = dist(t.x, t.z, fx, fz); if (d < 14 || d > 45) continue; const s = Math.floor((Math.atan2(t.z - fz, t.x - fx) + Math.PI) / (Math.PI / 4)) & 7; if (sector[s] && sector[s][0] <= d) continue;
+      let k = 0; for (const o of grown) if (o !== t && Math.abs(o.x - t.x) < 4 && Math.abs(o.z - t.z) < 4) k++; if (k < 3) continue;
+      const x = t.x + (fx - t.x) / d * 1.5, z = t.z + (fz - t.z) / d * 1.5; if (T.open(x, z)) sector[s] = [d, x, z, t.x, t.z];
+    }
+    v.edges = sector.filter(Boolean).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 3).map((e) => e.slice(1)); v.edgesAt = S.t; return v.edges;
+  }
+  C.woodEdge = (v, p) => { const e = woodEdges(v); return e.length ? e[(p.id + calendar().day) % e.length] : null; };
   function noTrees(v) { if (v.cond.bare && S.t - v.cond.bareAt < YEAR) return; v.cond.bareAt = S.t; v.cond.bare = emit('scarcity', `${v.name} has cut down every tree within easy reach.`, { v: v.id, w: 3 }); if (!v.customs.some((c) => c.k === 'plant')) { v.customs.push({ k: 'plant', since: S.t, text: 'A sapling is planted for every child born.' }); v.plantDue = 6; emit('custom', `${v.name} resolved to plant a sapling for every child born.`, { v: v.id, because: [v.cond.bare], w: 2 }); } }
   function graveSpot(v) {
     if (v.gx == null) { const s = C.ringSite(v, 'pen', 7, 22) || [v.x + 8, v.z - 8]; v.gx = s[0]; v.gz = s[1]; for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 4; dx++) if (T.inside(s[0] + dx, s[1] + dz) && L.occ[(s[1] + dz) * N + s[0] + dx] === 0) L.occ[(s[1] + dz) * N + s[0] + dx] = -1; }

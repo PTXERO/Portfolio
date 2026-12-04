@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createStage, bakeSprite, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=18';
 import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=18';
-import { firmOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=18';
+import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=18';
 import { BUILD, needBy } from './saga/build.js?b=18';
 import { PILE, pileAt } from './saga/work.js?b=18';
 import { NAME } from './saga/town.js?b=18';
@@ -64,6 +64,11 @@ const village = (id) => S.villages.find((u) => u.id === id);
 // there every tile and every footprint showed as a square.
 const MR = 8, BAND = 8, BLOCK = 4;                 // map pixels to a tile; tile rows softened in one go; tiles along a block of repainting
 const PATH = [104, 82, 56], GRAVEL = [126, 117, 100], COBBLE = [88, 90, 100];      // trodden earth, gravel, cobbles
+const BENT = [128, 132, 78];                                                         // grass trodden flat: pale, the straw showing
+// How footprints show, in the numbers the world keeps them in (world.js): the grass is bent and thinned from TROD[0]
+// to TROD[1], and worn through to earth from BARE[0] to BARE[1]. The map carries a cell's number as 0..100 over
+// TROD[0]..BARE[1]; softening halves a line one cell wide, so the ramp is read that much steeper than the numbers.
+const FOOT = BARE[1] - TROD[0], STEEP = 1.4, BENT1 = (TROD[1] - TROD[0]) / FOOT * 100 / STEEP, BARE0 = (BARE[0] - TROD[0]) / FOOT * 100 / STEEP, BARE1 = 100 / STEEP;
 let ground, maps = null, paintedAll = -1;
 function makeMaps() {
   const P = N * MR, M = N * TRAIL, most = P * BAND * MR, nb = Math.ceil(N / BLOCK);
@@ -92,10 +97,10 @@ function paintTile(i) {
   }
   look[i * 3] = r; look[i * 3 + 1] = g; look[i * 3 + 2] = b;
   earth[i * 4] = tr * ta; earth[i * 4 + 1] = tg * ta; earth[i * 4 + 2] = tb * ta; earth[i * 4 + 3] = ta;
-  // Footprints tell on open grass, slowly: the first dozen passes leave no mark, thirty a faint line of bent grass, a
-  // hundred a bare path (0 to 100 here). Where stone has been laid, which kind.
+  // Footprints tell on open grass, slowly: a few passes leave no mark, a dozen or two a line of bent grass, sixty or
+  // so a bare path (0 to 100 here, over TROD[0]..BARE[1]). Where stone has been laid, which kind.
   const open = k === GRASS && occ <= 0 && burnt <= 30 && !soil;
-  for (let q = 0; q < TRAIL; q++) for (let n = 0, j = (z * TRAIL + q) * M + x * TRAIL; n < TRAIL; n++, j++) { worn[j] = open ? 100 * firmOf(L.trail[j]) ** 0.8 : 0; const lv = open ? L.paved[j] : 0; stone[j] = lv; if (lv) maps.laid = true; }
+  for (let q = 0; q < TRAIL; q++) for (let n = 0, j = (z * TRAIL + q) * M + x * TRAIL; n < TRAIL; n++, j++) { worn[j] = open ? 100 * clamp((L.trail[j] - TROD[0]) / FOOT) : 0; const lv = open ? L.paved[j] : 0; stone[j] = lv; if (lv) maps.laid = true; }
 }
 // Work out the maps over a rectangle of tiles: the tiles softened into one another, and the footprints laid over them
 // as a smooth ribbon (a line of trodden cells, straight or slanting, comes out as one even path).
@@ -110,14 +115,16 @@ function soften(x0, z0, x1, z1) {
     for (let z = 0, i = 0; z < h; z++) for (let x = 0, o = ((az + z) * P + ax) * 4; x < w; x++, i++, o += 4) {
       const r = a[i * 3], g = a[i * 3 + 1], wet = a[i * 3 + 2], F = trod ? f[i] : 0; let sr = b[i * 4], sg = b[i * 4 + 1], sb = b[i * 4 + 2], sa = b[i * 4 + 3];
       if (F > 0.5) {
-        // trodden: the grass thins to nothing, no flowers, and the earth shows the colour of a path; or of the stone laid on it
-        const p = Math.min(1, F / 70) * (1 - wet / 255), q = 1 - p, G = maps.laid ? gv[i] : 0; let pr = PATH[0], pg = PATH[1], pb = PATH[2];
+        // trodden: first the grass is bent and thinned, its flowers gone and its straw showing; then it wears through to
+        // the colour of a path, or of the stone laid on it
+        const dry = 1 - wet / 255, bent = clamp(F / BENT1), thru = clamp((F - BARE0) / (BARE1 - BARE0)), p = thru * dry, q = 1 - p, G = maps.laid ? gv[i] : 0; let pr = PATH[0], pg = PATH[1], pb = PATH[2];
         if (G > 0.02) {
           // gravel is speckled pebble by pebble; cobbles are set in courses, each stone a little lighter or darker than the next
           const px = ax + x, pz = az + z, k1 = Math.min(1, G), k2 = clamp(G - 1), row = pz >> 1, n1 = hash(pz * 8191 + px) - 0.5, n2 = hash(row * 4099 + ((px + (row & 1) * 2) >> 2)) - 0.5, tone = 1 + (n1 * 0.34 * (1 - k2) + (n2 * 0.3 + n1 * 0.08) * k2) * k1;
           pr = (PATH[0] + (GRAVEL[0] - PATH[0]) * k1 + (COBBLE[0] - GRAVEL[0]) * k2) * tone; pg = (PATH[1] + (GRAVEL[1] - PATH[1]) * k1 + (COBBLE[1] - GRAVEL[1]) * k2) * tone; pb = (PATH[2] + (GRAVEL[2] - PATH[2]) * k1 + (COBBLE[2] - GRAVEL[2]) * k2) * tone;
         }
-        md[o] = Math.max(Math.min(r, 8) * (1 - Math.min(1, G)), r - 3.2 * F); md[o + 1] = g * (1 - clamp((F - 10) / 25));       // (a weed or two in a dirt path; none in stone)
+        const short = r * (1 - 0.45 * bent), bare = Math.min(r, 8) * (1 - Math.min(1, G)); md[o] = short + (bare - short) * thru; md[o + 1] = g * (1 - bent);       // (a weed or two in a dirt path; none in stone)
+        const s = bent * 0.8 * dry * (1 - thru), u = 1 - s; sr = BENT[0] * s + sr * u; sg = BENT[1] * s + sg * u; sb = BENT[2] * s + sb * u; sa = s + sa * u;
         sr = pr * p + sr * q; sg = pg * p + sg * q; sb = pb * p + sb * q; sa = p + sa * q;
       } else { md[o] = r; md[o + 1] = g; }
       md[o + 2] = wet; md[o + 3] = 255;

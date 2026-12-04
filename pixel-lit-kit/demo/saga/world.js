@@ -6,12 +6,22 @@ export const WATER = 0, SHALLOW = 1, SAND = 2, GRASS = 3, ROCK = 4;
 // Footprints are kept on a grid this many times as fine as the tiles (a quarter of a metre): fine enough for a trodden
 // line to be drawn as a line.
 export const TRAIL = 4;
-// The most worn footprint cell of a tile.
+// How worn a tile reads underfoot: the mean of its four most worn footprint cells. One walker crossing a tile treads
+// four to six of its cells, so a line reads at its full value; one stray deep footprint does not make the tile a path.
 export function trodden(L, N, i) {
-  const M = TRAIL * N, row = ((i / N) | 0) * TRAIL * M + (i % N) * TRAIL; let m = 0;
-  for (let b = 0; b < TRAIL; b++) for (let a = 0, j = row + b * M; a < TRAIL; a++, j++) if (L.trail[j] > m) m = L.trail[j];
-  return m;
+  const M = TRAIL * N, row = ((i / N) | 0) * TRAIL * M + (i % N) * TRAIL, t = L.trail; let a = 0, b = 0, c = 0, d = 0;      // the four largest, a >= b >= c >= d
+  for (let q = 0; q < TRAIL; q++) for (let n = 0, j = row + q * M; n < TRAIL; n++, j++) {
+    const w = t[j]; if (w <= d) continue;
+    if (w > c) { d = c; if (w > b) { c = b; if (w > a) { b = a; a = w; } else b = w; } else c = w; } else d = w;
+  }
+  return (a + b + c + d) >> 2;
 }
+// How worn ground looks, for whoever draws it: grass pressed flat from a wear of 8 (fully by 68, about three passes a
+// day kept up), then bare earth from 30 to 210 (about ten passes a day). A walk adds 2 (3 in the wet) and grass takes a
+// twelfth back each growing day, so the look follows how many feet go that way, not how many ever did.
+export const TROD = [8, 68], BARE = [30, 210];
+export const trodOf = (w) => (w <= TROD[0] ? 0 : w >= TROD[1] ? 1 : (w - TROD[0]) / (TROD[1] - TROD[0]));
+export const bareOf = (w) => (w <= BARE[0] ? 0 : w >= BARE[1] ? 1 : (w - BARE[0]) / (BARE[1] - BARE[0]));
 // Footprints from an older world, kept on a coarser grid, carried over to this one. Each worn cell becomes the fine cell
 // at its middle, and neighbours that were both worn are joined, so that a trodden line stays a line and does not turn
 // into a row of squares.
@@ -124,8 +134,10 @@ export function tiles(S) {
   // What a step on a tile costs somebody choosing a way: the time it takes, and less again where there is a path to
   // follow (nobody wades through long grass beside a road).
   // (Worked out for every tile at once, and again only when the ground has changed: see flush.)
+  // (Grass pressed flat by others is taken as a way too, before it is firm: people follow a line they can see. That
+  // is what draws scattered walkers onto one line instead of side by side.)
   let costs = null;
-  const price = (i) => { const k = L.kind[i], r = L.road[i], f = r ? 0 : firmOf(L.wear[i]); return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (r === 2 ? 0.29 : r === 1 ? 0.36 : (1 - 0.45 * f) / (1 + 0.2 * f)); };
+  const price = (i) => { const k = L.kind[i], r = L.road[i], w = r ? 0 : L.wear[i], f = firmOf(w), g = trodOf(w); return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (r === 2 ? 0.29 : r === 1 ? 0.36 : (1 - 0.2 * g - 0.3 * f) / (1 + 0.2 * f)); };
   const cost = (i) => { if (!costs) { costs = new Float32Array(N * N); for (let j = 0; j < N * N; j++) costs[j] = price(j); } return costs[i]; };
   // What a straight walk costs: the same sum, along the line.
   function lineCost(ax, az, bx, bz) { const d = dist(ax, az, bx, bz), n = Math.max(1, Math.ceil(d * 2)); let c = 0; for (let q = 0; q < n; q++) { const f = (q + 0.5) / n, x = ax + (bx - ax) * f, z = az + (bz - az) * f; c += inside(x, z) ? cost(idx(x, z)) : 1; } return c * d / n; }
@@ -171,11 +183,38 @@ export function tiles(S) {
   }
   // Nobody walks off the edge of the world: a place outside it is taken to mean the nearest place inside.
   const keep = (a) => (a < 0.05 ? 0.05 : a > N - 0.05 ? N - 0.05 : a);
+  // Is there a worn way (a tile read at 40 or more) within a metre or so of the straight line?
+  const PATHY = 40;
+  function wornNear(ax, az, bx, bz) {
+    const d = dist(ax, az, bx, bz), n = Math.max(1, Math.ceil(d * 2));
+    for (let s = 0; s <= n; s++) {
+      const x = Math.floor(ax + (bx - ax) * s / n), z = Math.floor(az + (bz - az) * s / n);
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const tx = x + a, tz = z + b; if (tx >= 0 && tz >= 0 && tx < N && tz < N && L.wear[tz * N + tx] >= PATHY) return true; }
+    }
+    return false;
+  }
+  // Where on a tile somebody turning there puts their feet: on the line already worn through it if there is one (the
+  // middle of its worn footprints, the deepest counting most), so that walkers keep to one line and it deepens instead
+  // of spreading; on grass nobody walks, a little off the middle, the same for everyone.
+  function turnAt(x, z) {
+    const tx = Math.floor(x), tz = Math.floor(z), i = tz * N + tx;
+    if (L.wear[i] > PATHY) {
+      const M = TRAIL * N, t = L.trail; let sw = 0, sx = 0, sz = 0;
+      for (let cz = tz * TRAIL - 1; cz <= tz * TRAIL + TRAIL; cz++) for (let cx = tx * TRAIL - 1; cx <= tx * TRAIL + TRAIL; cx++) {
+        if (cx < 0 || cz < 0 || cx >= M || cz >= M) continue; const w = t[cz * M + cx] - 16; if (w <= 0) continue;
+        const k = w * w; sw += k; sx += k * (cx + 0.5); sz += k * (cz + 0.5);
+      }
+      if (sw > 0) { const px = sx / sw / TRAIL, pz = sz / sw / TRAIL; if (open(px, pz)) return [px, pz]; }
+    }
+    const h = Math.imul(i + 1, 2654435761) >>> 0; return [x + ((h & 255) / 255 - 0.5) * 0.6, z + (((h >>> 8) & 255) / 255 - 0.5) * 0.6];
+  }
   function path(ax, az, bx, bz) {
     bx = keep(bx); bz = keep(bz);
-    // A short walk over open ground goes straight there, unless a path that leads the same way is worth the bend.
-    const straight = clear(ax, az, bx, bz) && dist(ax, az, bx, bz) < 14;
-    if (straight && dist(ax, az, bx, bz) < 5) return [bx, bz];
+    // A short walk over open ground goes straight there; so does a longer one where no worn way runs near the line (the
+    // first feet across fresh grass go the direct way). Otherwise the way is thought out, and the straight line kept
+    // only if it is as good going as the way found, to within a fiftieth.
+    const d = dist(ax, az, bx, bz), straight = d < 14 && clear(ax, az, bx, bz);
+    if (straight && (d < 2.5 || !wornNear(ax, az, bx, bz))) return [bx, bz];
     const start = idx(keep(ax), keep(az)); let goal = idx(bx, bz); const exact = open(bx, bz);
     if (!exact) {                                                         // aim beside a blocked target
       let found = -1;
@@ -183,20 +222,21 @@ export function tiles(S) {
       if (found < 0) return [bx, bz]; goal = found;
     }
     const r = start === goal ? [] : route(start, goal); if (!r) return [bx, bz];
-    if (straight && (!r.length || lineCost(ax, az, bx, bz) <= 1.15 * r.cost)) return [bx, bz];
+    if (straight && !r.length) return [bx, bz];
     const n = r.length, pts = new Array(n * 2);
-    for (let k = 0; k < n; k++) { pts[k * 2] = r[k] % N + 0.5; pts[k * 2 + 1] = ((r[k] / N) | 0) + 0.5; }
+    // (each turning point put on the worn line through its tile; the last is where the walk is going, if it can be stood on)
+    for (let k = 0; k < n; k++) { const [x, z] = k < n - 1 ? turnAt(r[k] % N + 0.5, ((r[k] / N) | 0) + 0.5) : [r[k] % N + 0.5, ((r[k] / N) | 0) + 0.5]; pts[k * 2] = x; pts[k * 2 + 1] = z; }
     if (exact && n) { pts[n * 2 - 2] = bx; pts[n * 2 - 1] = bz; } else if (exact) return [bx, bz];
-    // Cut corners where the way is open and let each turning point sit off-centre, so routes bend like footpaths, not like a grid.
+    if (straight) { let c = 0, px = ax, pz = az; for (let k = 0; k < n; k++) { c += lineCost(px, pz, pts[k * 2], pts[k * 2 + 1]); px = pts[k * 2]; pz = pts[k * 2 + 1]; } if (lineCost(ax, az, bx, bz) <= 1.02 * c) return [bx, bz]; }
+    // Cut corners where the short way is open, no more than six metres, and hardly worse going than the way round; but a
+    // turn on a worn way is never cut: a path is followed round its bends.
     const smooth = []; let cx = ax, cz = az;
     for (let k = 0; k < n;) {
-      // (a corner is cut only where the short way is not much worse going than the way round: a path is followed round its bends)
       let j = k, round = 0, px = cx, pz = cz;
       const upto = Math.min(n - 1, k + 5), legs = []; for (let q = k; q <= upto; q++) { round += lineCost(px, pz, pts[q * 2], pts[q * 2 + 1]); legs.push(round); px = pts[q * 2]; pz = pts[q * 2 + 1]; }
-      for (let q = upto; q > k; q--) if (dist(cx, cz, pts[q * 2], pts[q * 2 + 1]) < 9 && clear(cx, cz, pts[q * 2], pts[q * 2 + 1]) && lineCost(cx, cz, pts[q * 2], pts[q * 2 + 1]) <= 1.12 * legs[q - k]) { j = q; break; }
-      let x = pts[j * 2], z = pts[j * 2 + 1];
-      if (j < n - 1) { const h = Math.imul(idx(x, z) + 1, 2654435761) >>> 0; x += ((h & 255) / 255 - 0.5) * 0.6; z += (((h >>> 8) & 255) / 255 - 0.5) * 0.6; }
-      smooth.push(x, z); cx = x; cz = z; k = j + 1;
+      let reach = upto; for (let q = k; q < upto; q++) if (L.wear[idx(pts[q * 2], pts[q * 2 + 1])] >= PATHY) { reach = q; break; }
+      for (let q = reach; q > k; q--) if (dist(cx, cz, pts[q * 2], pts[q * 2 + 1]) <= 6 && clear(cx, cz, pts[q * 2], pts[q * 2 + 1]) && lineCost(cx, cz, pts[q * 2], pts[q * 2 + 1]) <= 1.05 * legs[q - k]) { j = q; break; }
+      smooth.push(pts[j * 2], pts[j * 2 + 1]); cx = pts[j * 2]; cz = pts[j * 2 + 1]; k = j + 1;
     }
     return smooth;
   }
