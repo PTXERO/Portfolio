@@ -10,6 +10,9 @@ export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, 
 // Where each pile sits beside the store, and where materials are stacked beside a building site.
 export const PILE = { wood: [0.95, 0.3], stone: [1.05, -0.5], thatch: [-0.35, 0.95], food: [0, 0.15], water: [-0.9, 0.45], sheaf: [1.3, 1.0] };
 export const pileAt = (b) => [b.x + b.w + 0.42, b.z + b.d - 0.25];
+// Where one heap of the village's goods lies: PILE is laid out for a yard in front of the storehouse, the far side from
+// it being +z; a yard on another side of it (v.yr: 1 to the right, 2 behind, 3 to the left) turns the layout with it.
+export const yardSpot = (v, o, dx = 0, dz = 0) => { const a = o[0] + dx, b = o[1] + 0.3 + dz, r = v.yr || 0; return r === 1 ? [v.sx + b, v.sz - a] : r === 2 ? [v.sx - a, v.sz - b] : r === 3 ? [v.sx - b, v.sz + a] : [v.sx + a, v.sz + b]; };
 const SURPLUS = { wood: 2.2, thatch: 1.5, stone: 0.8, wool: 0.4, cloth: 0.3, tools: 0.6, bread: 20, grain: 150, meat: 10, fish: 10, berries: 6, ore: 0.3 };
 
 export function installWork(C) {
@@ -21,7 +24,7 @@ export function installWork(C) {
   const pace = (v, p, skill) => { let f = 0.7 + 0.07 * (skill ? p.skill[skill] : 3); if (v.stock.tools >= 1) { f *= 1.35; v.stock.tools = Math.max(0, v.stock.tools - 0.0001); } else gripe(p, 'tools', 0.02); if (p.marks.includes('arm') || p.marks.includes('hand')) f *= 0.75; return f; };
   const quick = (v, p, skill, secs) => Math.round(secs / pace(v, p, skill));
   const mishap = (p, skill, base) => chance(S, base * (1.3 - 0.1 * p.skill[skill]) * (p.need.rest < 0.25 ? 2 : 1));
-  const spot = (v, res) => { const o = PILE[res] || PILE.food; return [v.sx + o[0], v.sz + o[1] + 0.3]; };
+  const spot = (v, res) => yardSpot(v, PILE[res] || PILE.food);
   const whose = (b) => { const o = C.living(b.owner); return o ? `${o.name}'s ${b.kind}` : `the ${b.kind}`; };
   const bed = (b, i) => [b.x + (i % b.w) + 0.5, b.z + Math.floor(i / b.w) % b.d + 0.6];
   Object.assign(C, { learn, quick });
@@ -235,7 +238,7 @@ export function installWork(C) {
     b.prog = 1; b.work = 0; b.t = S.t; v.has[b.kind] = (v.has[b.kind] || 0) + 1; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add((b.z + dz) * N + b.x + dx);
     const top = C.living(+best(Object.keys(b.by), (k) => b.by[k])) || p, n = Object.keys(b.by).length, first = !v.firsts[b.kind]; v.firsts[b.kind] = v.firsts[b.kind] || 1;
     for (const q of S.people) if (q.proj === b.id) q.proj = 0;
-    if (b.kind === 'store') { v.sx = b.x + 1.5; v.sz = b.z + b.d + 0.6; C.treeRev++; }
+    if (b.kind === 'store') { C.settleYard(v, b); C.treeRev++; }
     if (b.kind === 'field') b.stage = 'fallow';
     if (b.kind === 'hearth') { emit('built', `${nm(top)} ringed the first fire of ${v.name} with stones.`, { who: [top.id], v: v.id, x: b.x, z: b.z, because: [b.ev], w: 2 }); return C.postJobs(v); }
     let extra = ''; if (BUILD[b.kind].home) { const who = C.moveIn(v, b), sp = who && C.living(who.spouse); if (who) extra = b.kind === 'tent' ? '' : ` ${who.name}${sp ? ` and ${sp.name}` : ''} moved in.`; }

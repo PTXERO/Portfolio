@@ -189,10 +189,14 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
     const L = S.land, N = S.N, M = TRAIL * N, v = S.villages[0]; let gravel = 0, bad = 0; for (let i = 0; i < N * N; i++) if (L.road[i]) { gravel++; if (L.kind[i] !== 3 || L.occ[i] > 0) bad++; }
     const road = S.events.find((e) => e.type === 'road'), lamp = S.events.find((e) => e.type === 'lamp'), stone = S.buildings.find((b) => b.v === v.id && (b.kind === 'store' || b.kind === 'well' || b.kind === 'oven') && b.prog >= 1);
     check('gravel is laid on the worn paths once the village builds in stone, a little each day', gravel > 40 && gravel < 400 && bad === 0 && !!road && !!stone && road.t > stone.t && L.paved.some((c) => c === 1), `${gravel} tiles gravelled by day 280; first on day ${road ? Math.floor(road.t / 24) : '-'}: ${road?.text}`);
-    const beside = S.lamps.every((l) => !L.road[Math.floor(l.z) * N + Math.floor(l.x)] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => L.road[(Math.floor(l.z) + b) * N + Math.floor(l.x) + a]));
-    const apart = S.lamps.every((l) => S.lamps.every((o) => o === l || Math.hypot(o.x - l.x, o.z - l.z) >= 6));
-    const k = w.fork(); k.stepMs(Math.round((24 - k.S.t % 24 + 21.5) % 24 * HOUR)); const night = k.S.lamps.filter((l) => l.lit).length, evening = k.sun().dark; k.stepMs(15 * HOUR); const noon = k.S.lamps.filter((l) => l.lit).length;
-    check('lights are set beside the roads, lit at dusk by somebody with a brand from the fire, and out by day', S.lamps.length >= 1 && S.lamps.length <= 14 && beside && apart && !!lamp && lamp.t > road.t && evening && night >= 1 && noon === 0, `${S.lamps.length} torches by day 280, ${night} alight at half past nine at night, ${noon} at noon`);
+    // Lights come a season or so after the first road. If the road came late in this world's history, let a copy of it
+    // run on (up to ninety days) until somebody sets one, and look at that.
+    let LW = w; if (!S.lamps.length && road) { LW = w.fork(); for (let d = 0; d < 90 && !LW.S.lamps.length; d++) LW.stepMs(DAYMS); }
+    const LS = LW.S, lit = LS.events.find((e) => e.type === 'lamp');
+    const beside = LS.lamps.every((l) => !LS.land.road[Math.floor(l.z) * N + Math.floor(l.x)] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => LS.land.road[(Math.floor(l.z) + b) * N + Math.floor(l.x) + a]));
+    const apart = LS.lamps.every((l) => LS.lamps.every((o) => o === l || Math.hypot(o.x - l.x, o.z - l.z) >= 6));
+    const k = LW.fork(); k.stepMs(Math.round((24 - k.S.t % 24 + 21.5) % 24 * HOUR)); const night = k.S.lamps.filter((l) => l.lit).length, evening = k.sun().dark; k.stepMs(15 * HOUR); const noon = k.S.lamps.filter((l) => l.lit).length;
+    check('lights are set beside the roads, lit at dusk by somebody with a brand from the fire, and out by day', LS.lamps.length >= 1 && LS.lamps.length <= 14 && beside && apart && !!lit && lit.t > road.t && evening && night >= 1 && noon === 0, `${LS.lamps.length} torches by day ${Math.floor(LS.t / 24)} (the first road on day ${road ? Math.floor(road.t / 24) : '-'}), ${night} alight at half past nine at night, ${noon} at noon`);
     // houses stand beside the paths, never across them
     const huts = S.buildings.filter((b) => b.kind === 'hut' && b.prog >= 1); let on = 0, by = 0;
     for (const b of huts) { let near = false; for (let dz = -2; dz < b.d + 2; dz++) for (let dx = -2; dx < b.w + 2; dx++) { const i = (b.z + dz) * N + b.x + dx, inside = dx >= 0 && dz >= 0 && dx < b.w && dz < b.d; if (inside) { if (L.road[i]) on++; } else if (L.road[i] || L.wear[i] >= 200) near = true; } if (near) by++; }
