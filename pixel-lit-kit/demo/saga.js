@@ -458,14 +458,15 @@ function dropPerson(id) { const e = folk.get(id); if (!e) return; kill(e.sprite)
 // owed paid back: those frames stay short, as far as 70 ms). A new person goes before a new action. Whoever is being
 // drawn is shown as before meanwhile (or not yet, if they are new), and the new sheet takes over once it is whole.
 // From the first frame until all that the start asked for is drawn (the people within reach, what stands in view and
-// the actions begun meanwhile: see starting), each frame takes up to half a second for it, whatever the frame's
+// the actions begun meanwhile: see starting), and for three seconds after (actions begun then are drawn in one go, as
+// build 19 draws them, rather than over several frames), each frame takes up to half a second for it, whatever the frame's
 // own work: on a machine whose page is the slow part (a busy or throttled one) that share would otherwise come to a
 // tile or two a frame, and the start would drag on over hundreds of frames, each drawing the whole scene again.
 let baking = null; const ahead = new Set();                                       // ahead: queued before they come into view (see the start)
-let starting = true, shownAt = -Infinity;                                         // (see tick, where it ends); when the picture was last drawn
+let starting = true, startEnd = -Infinity, shownAt = -Infinity, blind = false;   // (see tick, where it ends, and when); when the picture was last drawn; whether this frame draws none (see the catch-up)
 function bakeBit(fast) {
   const own = performance.now() - frameT0 + postMs, missing = queue.reduce((n, id) => n + (!folk.has(id) && !ahead.has(id)), +!!(baking?.e && !baking.name && !folk.has(baking.id))), waiting = sheetJobs.length > 0 || (baking && !baking.e) || missing > 0, t0 = performance.now();
-  const back = t0 - backAt < 3000, cap = back ? 70 : 85, spare = Math.max(look.state.goal - own, missing ? cap - own : Math.min((waiting ? 2 : 1) * own, cap - own), idleMs > 2 * look.state.goal && !back ? Math.min(own + idleMs, missing > 2 ? 400 : waiting ? 200 : 150) - own : 0, starting && !back ? 500 : 0);
+  const back = t0 - backAt < 3000, cap = back ? 70 : 85, spare = Math.max(look.state.goal - own, missing ? cap - own : Math.min((waiting ? 2 : 1) * own, cap - own), idleMs > 2 * look.state.goal && !back ? Math.min(own + idleMs, missing > 2 ? 400 : waiting ? 200 : 150) - own : 0, (starting || t0 - startEnd < 3000) && !back ? 500 : 0);
   do {
     if (baking && baking.e && (baking.sim !== sim || (baking.name && folk.get(baking.id) !== baking.e))) dropJob();       // (another world, or they have gone)
     if (!baking && !nextJob(fast)) break;
@@ -722,7 +723,7 @@ let last = performance.now(), time = 0, frames = 0, snow = 0, rainAmt = 0, snapA
 const target = new THREE.Vector3(), tmp = new THREE.Color(), at = [0, 0, -1], doors = new Set();
 const FALL = 2.1;                                                                        // seconds a cut tree takes to come down
 function frame(now) {
-  frameT0 = performance.now(); const own = Math.max(0, lastWork - repayMs - bakeMs); repayMs = 0; stepped = false;      // (own: what the last frame took for itself)
+  frameT0 = performance.now(); const own = Math.max(0, lastWork - repayMs - bakeMs); repayMs = 0; stepped = false; blind = false;      // (own: what the last frame took for itself)
   // (Sheets are drawn whole, as build 19 draws them, on Full; and at any step when frames are drawn by hand (manual=1),
   // where no frame has a time to keep to, so that a scene drawn by hand comes out the same at every step but in quality.)
   const whole = K.bakeShare === Infinity || manual;
@@ -736,14 +737,15 @@ function frame(now) {
   // let pass the way a day or a season is, where it can be watched going by and stopped.
   let lived = real;
   if (keeper) {
-    if (tally()) { lived = 0; backAt = performance.now(); }
+    if (tally()) { lived = 0; if (kept || !starting) backAt = performance.now(); }      // (the slow first frames of a new world are not a coming back)
     if (owed > 0 && !state.skip) {
       // up to three hours: a few seconds at once, more a little each frame (the whole of the frame aimed at, or less if what
       // the frame takes for itself would leave less than 70 ms; an hour's turning goes first in a frame: see repay), so that
       // a slow machine coming back is not stopped dead for as long as the world takes to live through them, nor kept
-      // waiting for it long, nor shown frames far apart meanwhile
+      // waiting for it long, nor shown frames far apart meanwhile (a frame that turns an hour, the world's heaviest step,
+      // draws no picture: the last one stays up a frame longer)
       if (owed <= 3 * MS) {
-        if (owed < 10000) { paid += owed; sim.stepMs(owed); owed = 0; } else { const o = owed; repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
+        if (owed < 10000) { paid += owed; sim.stepMs(owed); owed = 0; } else { const o = owed; blind = Math.floor((S.ms + Math.min(owed, 60000)) / MS) !== Math.floor(S.ms / MS); repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
       } else {
         const n = owed; owed = 0; snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, before: paid, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; paid = 0; panel?.update(true); }
     }
@@ -897,10 +899,10 @@ function frame(now) {
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
 
   repaint(whole ? Infinity : 0.15 * look.state.goal);
-  // Until the start is drawn, on a lighter step, the picture is drawn once a second (and whenever the view is being moved):
+  // Until the start is drawn, on a lighter step, the picture is drawn every two seconds (and whenever the view is being moved):
   // each picture costs the graphics as much as a great many tiles of sheets, and on a slow machine they are what the start
   // waits on, while the page (time, people, sheets) goes on between them as ever.
-  if (!(starting && !whole && now - shownAt < 1000 && performance.now() - lastInput > 1000 && !state.pan && !state.pinch && !settling)) { stage.render(time); wiped = false; shownAt = now; }
+  if (!blind && !(starting && !whole && now - shownAt < 2000 && performance.now() - lastInput > 1000 && !state.pan && !state.pinch && !settling)) { stage.render(time); wiped = false; shownAt = now; }
   // each midnight, and each new year, leave a marker to come back to; and one where the watcher came in
   if (cal.day !== state.lastDay) {
     state.lastDay = cal.day; const yearly = cal.year !== state.lastYear; state.lastYear = cal.year;
@@ -938,7 +940,7 @@ function tick(now) {
   if (!firstAt) firstAt = now;                                              // the first seconds (shaders built, maps sent) are not judged (one, if the first picture was rehearsed)
   // the start is over once nothing it asked for is left to draw (or after half a minute whatever); until then no frame is
   // judged (its frames are slow because the start is being drawn, not because the picture is too heavy for the machine)
-  if (starting && ((!queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !owed) || now - firstAt > 30000)) starting = false;
+  if (starting && ((!queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !owed) || now - firstAt > 30000)) { starting = false; startEnd = performance.now(); }
   if (!!state.skip !== skipHeld) { skipHeld = !!state.skip; look.freeze(skipHeld); }   // nor a skip's frames, nor those from before it
   // (A frame that drew new sheets is judged only if it was far too slow even without the time they took, and then
   // without it: so that while a crowd is being drawn a machine that cannot keep up is still seen to, and the picture
