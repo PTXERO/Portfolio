@@ -303,6 +303,7 @@ export function installLegends(C) {
     if (late || p.age < 10 || c.h < Math.min(18, c.down)) return;
     const tg = v.telling, g = v.gather, feast = g && S.t >= g.at && S.t < g.until ? g : null, day = Math.floor(S.t / DAY);
     if (tg && (tg.until > S.t || S.t - tg.until < 0.12)) return;                 // someone has the floor, or has only just sat down
+    if (S.weather.kind !== 'clear' && !feast) return;                           // (out of doors by the fire: not in the wet, when nobody sits out to listen; a feast is out in it already)
     if ((v.tellDay === day && v.tellN >= (feast ? 3 : 2)) || p.toldDay === day || !known(p)) return;
     if (Math.abs(p.x - v.x) > 30 || Math.abs(p.z - v.z) > 30) return;
     const folk = audience(v, p); if (folk.length < 2) return;

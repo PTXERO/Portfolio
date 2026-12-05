@@ -64,7 +64,7 @@ export function installTown(C) {
     if (kind === 'store' || (kind === 'hearth' && !v.has.store)) markYard(yardRect(kind, x, z), b.id, true);
     T.flush(); return b;
   }
-  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }
+  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id || (p.io && p.io[0] === b.id)) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }      // (in it, or in its doorway: out of doors now)
   // --- the goods yard -------------------------------------------------------------
   // Where a village piles its goods: before it has a storehouse, on the ground beside the fire; after, in front of the
   // storehouse door. That ground is kept: anyone may walk over it, but nothing is built, sown, planted or grown on it.
@@ -293,8 +293,14 @@ export function installTown(C) {
   function moveIn(v, b) {
     const who = C.living(b.owner); if (!who || who.village !== v.id) { rehouse(v); return null; }
     const old = new Set(); for (const p of household(who)) { if (p.home) old.add(p.home); p.home = b.id; p.hh = who.hh || who.id; p.lk++; }
-    if (b.kind === 'hut') for (const id of old) { const h = building(id); if (h && h.kind === 'tent' && !dwellers(h)) razed(h); }      // strike the empty tent
+    if (b.kind === 'hut') for (const id of old) { const h = building(id); if (h && h.kind === 'tent' && !dwellers(h)) strike(h); }      // strike the empty tent
     return who;
+  }
+  // (a tent nobody lives in any more is struck; whoever is still in it, or in its doorway, finds themselves out of doors and
+  // thinks again, so that nobody sits on under the open sky saying they sit indoors)
+  function strike(h) {
+    const inside = S.people.filter((p) => !p.gone && (p.in === h.id || (p.io && p.io[0] === h.id))); razed(h);
+    for (const p of inside) { if (p.gone || p.age < WALKS) continue; note(p, 'The tent has been taken down.'); C.drop(p); }
   }
   Object.assign(C, { rehouse, moveIn, dwellers, household });
 
