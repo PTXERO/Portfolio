@@ -2,20 +2,20 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, freeScratch, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=20';
-import { kitWind } from '../src/glsl.js?b=20';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS } from './saga/sim.js?b=20';
-import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=20';
-import { BUILD, needBy } from './saga/build.js?b=20';
-import { PILE, pileAt, yardSpot } from './saga/work.js?b=20';
-import { NAME } from './saga/town.js?b=20';
-import { ACTS, equip } from './saga/acts.js?b=20';
-import * as P from './saga/props.js?b=20';
-import * as G from './saga/stages.js?b=20';
-import { createPanel } from './saga/panel.js?b=20';
-import { createKeeper } from './saga/keep.js?b=20';
-import { createLook } from './saga/page/look.js?b=20';
-import { createChip } from './saga/page/chip.js?b=20';
+import { createStage, bakeSprite, freeScratch, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=21';
+import { kitWind } from '../src/glsl.js?b=21';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS, DAY } from './saga/sim.js?b=21';
+import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=21';
+import { BUILD, needBy } from './saga/build.js?b=21';
+import { PILE, pileAt, yardSpot } from './saga/work.js?b=21';
+import { NAME } from './saga/town.js?b=21';
+import { ACTS, equip } from './saga/acts.js?b=21';
+import * as P from './saga/props.js?b=21';
+import * as G from './saga/stages.js?b=21';
+import { createPanel } from './saga/panel.js?b=21';
+import { createKeeper } from './saga/keep.js?b=21';
+import { createLook } from './saga/page/look.js?b=21';
+import { createChip } from './saga/page/chip.js?b=21';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -23,7 +23,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 20,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 21,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
@@ -434,8 +434,12 @@ const basePose = (kit) => { const fns = BASE.map(([name]) => kit.pose(name)); re
 const actPose = (kit, name) => { const n = ACTS[name][0], f = kit.pose(name); return (object, t) => f(object, ((Math.round(t * n) % n) + 0.25) / n); };
 const CARRIED = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', sheaf: 'carry_bundle', water: 'carry_bucket', pot: 'carry_bucket', body: 'carry_body' };
 const folk = new Map(), queue = [], wanted = [], CAP = wide ? 64 : 28, ACT_MAX = wide ? 96 : 36; let actTotal = 0;
+// How high somebody leaves the ground when they jump for joy, as a share of a grown body's leap: all of it from about
+// fifteen, less and less below that, and for a toddler a hop of a few fingers (rig.hop, src/character.js).
+const hopOf = (H) => Math.max(0.2, clamp((H - 0.5) / 0.36) ** 1.5);
 function bakePerson(p) {
-  const old = folk.get(p.id), model = createCharacter(lookOf(p)), kit = equip(model), pose = basePose(kit), base = bakeSprite(stage, model.object, { cell: 64, directions: 8, frames: BASE_COLS, pose });
+  const old = folk.get(p.id), model = createCharacter(lookOf(p)); model.rig.hop = hopOf(model.rig.d.H);
+  const kit = equip(model), pose = basePose(kit), base = bakeSprite(stage, model.object, { cell: 64, directions: 8, frames: BASE_COLS, pose });
   const at = sim.pos(p), sprite = place(base, at[0], at[1], { caster: model.object, casterPose: pose });
   if (old) dropPerson(p.id);
   folk.set(p.id, { sprite, model, kit, base, pose, acts: new Map(), lk: p.lk, cold: coldDay, t: Math.random() * 3, stride: Math.random(), x: at[0], z: at[1], used: performance.now(), tall: model.rig.d.H });
@@ -563,15 +567,31 @@ const atlasTexture = new THREE.CanvasTexture(atlas); atlasTexture.magFilter = at
 const bubbleMaterial = new THREE.MeshBasicMaterial({ map: atlasTexture, transparent: true, depthTest: false, depthWrite: false });
 const bubbles = Array.from({ length: 40 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(CELL * stage.texel, CELL * stage.texel), bubbleMaterial); m.renderOrder = 1000; m.frustumCulled = false; m.visible = false; stage.scene.add(m); return m; });
 let bubbleCount = 0; const snapped = new THREE.Vector3(), emotes = new Map();
+// A bubble over somebody for 1.6 s, starting `after` seconds from now: [icon, until, from]. None above 20x, and none
+// again for anyone who had one in the last few seconds. A quarrel is drawn as talk.
+function emote(id, icon, after, rate) { const was = emotes.get(id); if (rate <= 20 && !(was && was[1] > time - 5)) emotes.set(id, [icon === 'cross' ? 'talk' : icon, time + after + 1.6, time + after]); }
 function bubble(icon, x, y, z) {
   const m = bubbles[bubbleCount++]; if (!m) return; const i = ICONS.indexOf(icon), uv = m.geometry.attributes.uv, u0 = i / ICONS.length, u1 = (i + 1) / ICONS.length;
   uv.setXY(0, u0, 1); uv.setXY(1, u1, 1); uv.setXY(2, u0, 0); uv.setXY(3, u1, 0); uv.needsUpdate = true; snapped.set(x, y, z);
   for (const axis of [stage.right, stage.up]) { const a = snapped.dot(axis); snapped.addScaledVector(axis, Math.round(a / stage.texel) * stage.texel - a); }
   m.position.copy(snapped); m.quaternion.copy(stage.camera.quaternion); m.visible = true;
 }
-const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 20 }, (_, i) => new THREE.Vector3(Math.cos(i / 20 * TAU) * 0.5, 0.03, Math.sin(i / 20 * TAU) * 0.5))), new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, 1.3, 0.5), depthTest: false, transparent: true }));
-ring.renderOrder = 998; ring.frustumCulled = false; stage.scene.add(ring);
-const aim = ring.clone(); aim.material = new THREE.LineBasicMaterial({ color: new THREE.Color(0.6, 1.4, 1.8), depthTest: false, transparent: true }); aim.scale.setScalar(3); aim.visible = false; stage.scene.add(aim);
+// The ring under whoever is chosen. It lies on the ground where their figure is drawn, as wide as they are, and it is
+// drawn in two halves: the far half before anybody stands on it (after the ground: see bind()), so their figure hides
+// it as it would a ring painted on the ground; the near half last of all, tested against what is drawn in front of it,
+// so a house or a wall between it and the eye hides it as it hides them. That half is drawn a little nearer the eye than
+// it lies (0.6 m along the line of sight: the view is square-on, so it is drawn on the same pixels), so the grass at
+// their feet and their own figure do not hide it; anything further in front, a house they stand behind, does.
+const circle = (from, n) => new THREE.BufferGeometry().setFromPoints(Array.from({ length: n }, (_, i) => { const a = (from + i / 20) * TAU; return new THREE.Vector3(Math.cos(a) * 0.5, 0.03, Math.sin(a) * 0.5); }));
+const ring = new THREE.Group(); ring.name = 'selection'; ring.rotation.y = Math.atan2(ground2.x, ground2.z);       // local +z towards the camera
+const nearer = new THREE.Vector3(0, stage.back.y, Math.hypot(stage.back.x, stage.back.z)).multiplyScalar(0.6);      // (towards the eye, in the ring's own frame)
+for (const [from, order, front] of [[0.5, -1, false], [0, 998, true]]) {
+  const half = new THREE.Line(circle(from, 11), new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, 1.3, 0.5), depthTest: front, depthWrite: false, transparent: front }));
+  if (front) half.position.copy(nearer);
+  half.renderOrder = order; half.frustumCulled = false; ring.add(half);
+}
+stage.scene.add(ring);
+const aim = new THREE.LineLoop(circle(0, 20), new THREE.LineBasicMaterial({ color: new THREE.Color(0.6, 1.4, 1.8), depthTest: false, transparent: true })); aim.renderOrder = 998; aim.frustumCulled = false; aim.scale.setScalar(3); aim.visible = false; stage.scene.add(aim);
 // Rain and snow: a cloud of points that follows the camera.
 const DROPS = 420, drops = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3)), new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, color: new THREE.Color(0.75, 0.85, 1), transparent: true, depthTest: false }));
 drops.frustumCulled = false; drops.renderOrder = 996; stage.scene.add(drops);
@@ -583,7 +603,7 @@ function bind(next) {
   for (const f of falling) kill(f.s); falling.length = 0; hidden.clear();
   for (const id of [...folk.keys()]) dropPerson(id); for (const [, s] of beasts) kill(s); beasts.clear(); queue.length = 0; wanted.length = 0; emotes.clear();
   sim = next; S = sim.S; L = S.land; N = S.N; HALF = N / 2; window.saga.sim = sim;
-  if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a' }); stage.scene.add(ground.object); }
+  if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a' }); ground.object.renderOrder = -2; stage.scene.add(ground.object); }      // first: the far half of the ring is laid on it before anything stands there
   sim.dirty.clear(); sim.flash.length = 0; paintAll(); lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0;
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; resync = true; snow = S.weather.base < 0 ? 0.62 : 0; coldDay = S.weather.base < 4;
   if (state.sel && !sim.person(state.sel)) state.sel = 0;
@@ -784,8 +804,9 @@ function frame(now) {
   const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
   const inRect = (x, z, margin) => { const dx = x - stage.focus.x, dz = z - stage.focus.z, a = dx * stage.right.x + dz * stage.right.z, b = dx * ground2.x + dz * ground2.z; return Math.abs(a) < hw + margin && Math.abs(b) < hh + margin + 3; };
 
-  // what has just happened: a word exchanged, a step of building finished, a tree cut through, lightning
-  for (const f of sim.flash) { if (f.p) { const was = emotes.get(f.p); if (rate <= 20 && !(was && was[1] > time - 5)) emotes.set(f.p, [f.icon === 'cross' ? 'talk' : f.icon, time + 1.6]); } else if (f.fell) fell(f); else if (f.b) resync = true; } sim.flash.length = 0;
+  // what has just happened: a word exchanged (by both of them: a flash that names the one spoken to as q shows them
+  // answering a moment later), a step of building finished, a tree cut through, lightning
+  for (const f of sim.flash) { if (f.p) { emote(f.p, f.icon, 0, rate); if (f.q) emote(f.q, f.icon, 0.7, rate); } else if (f.fell) fell(f); else if (f.b) resync = true; } sim.flash.length = 0;
   for (let i = S.events.length - 1; i >= 0 && S.events[i].id > lastEvent; i--) { const e = S.events[i]; if (e.type === 'storm' || (e.type === 'omen' && e.text.startsWith('Lightning'))) flashLight = 1; }
   if (S.events.length) lastEvent = S.events[S.events.length - 1].id;
   for (let i = falling.length - 1; i >= 0; i--) {
@@ -841,8 +862,8 @@ function frame(now) {
     const f = door >= 0 ? Math.min(n - 1, Math.floor(door * n))
       : loop < 0 ? Math.min(n - 1, Math.floor((p.task && p.task.t1 > p.task.t0 ? clamp((S.ms - p.task.t0) / (p.task.t1 - p.task.t0)) : 0) * n))      // done once, over the length of the deed
         : moving || !loop ? Math.floor(e.stride * n) % n : Math.floor(e.t / loop * n) % n;
-    e.sprite.use(sh, pose).fade(gone); e.sprite.position.set(wx(at[0]), 0, wx(at[1])); e.sprite.face(turn).frame(from + f); e.sprite.uniforms.uOwnLight.value = -1;
-    const em = emotes.get(p.id), icon = em && em[1] > time ? em[0] : p.act === 'tell' && p.task?.k === 'tell' ? 'tale' : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
+    e.sprite.use(sh, pose).fade(e.fade = gone); e.sprite.position.set(wx(at[0]), 0, wx(at[1])); e.sprite.face(turn).frame(from + f); e.sprite.uniforms.uOwnLight.value = -1;
+    const em = emotes.get(p.id), icon = em && em[1] > time && !(em[2] > time) ? em[0] : p.act === 'tell' && p.task?.k === 'tell' ? 'tale' : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
     if (icon) bubble(icon, wx(at[0]), (name === 'sleep' ? 0.9 : name === 'sit' || name === 'warm' ? 1.5 : 2.3) * (0.4 + 0.6 * e.tall), wx(at[1]));
   }
   for (const id of folk.keys()) if (!living.has(id)) dropPerson(id);
@@ -902,7 +923,11 @@ function frame(now) {
   for (; slot < 6; slot++) stage.setLight(slot, [0, -50, 0], [0, 0, 0], 1);
   shownFolk.sort((a, b) => (wx(a.x) - stage.focus.x) ** 2 + (wx(a.z) - stage.focus.z) ** 2 - (wx(b.x) - stage.focus.x) ** 2 - (wx(b.z) - stage.focus.z) ** 2);
   ground.press.forEach((d, i) => { const e = shownFolk[i]; if (e) d.set(wx(e.x), wx(e.z), 0.5, snow > 0.3 ? 0 : 1); else d.set(0, 0, 1, 0); });
-  ring.visible = !!who && !who.in && who.age >= WALKS; if (ring.visible) { sim.pos(who, at); ring.position.set(wx(at[0]), 0, wx(at[1])); }
+  // The ring goes where the figure is drawn (through a doorway, on the door's path, not the room's middle) and is as wide
+  // as they are; once the doorway has taken them it marks nothing, so it goes too.
+  const we = who && folk.get(who.id);
+  ring.visible = !!who && !who.in && who.age >= WALKS && !(we && we.sprite.object.visible && we.fade >= 1);
+  if (ring.visible) { if (we) ring.position.set(wx(we.x), 0, wx(we.z)); else { sim.pos(who, at); ring.position.set(wx(at[0]), 0, wx(at[1])); } ring.scale.setScalar(we ? Math.max(0.5, Math.min(1, we.tall / 0.95)) : 1); }
   // rain and snow
   drops.visible = rainAmt > 0.03; drops.material.opacity = Math.min(1, rainAmt) * (snowing ? 0.9 : 0.55);
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
@@ -998,12 +1023,28 @@ function describe(b) {
 // What a touch on something that is neither a person nor a building says: an animal's sex and age and whether she is
 // carrying, a tree's kind and years, a lamp, the path underfoot.
 const years = (y) => { const m = Math.round(y * 12); return y < 1 / 12 ? 'newborn' : y < 1 ? `${m} month${m === 1 ? '' : 's'} old` : `${Math.floor(y)} year${Math.floor(y) === 1 ? '' : 's'} old`; };
+// A young one keeps by its mother only while it is at heel, as wild.js heel() has it: a lamb to four months, a fawn to
+// eight. Wolf cubs run with the pack, not at their mother's heel.
+const HEEL = { sheep: 4, deer: 8 };
+// A grown sheep's fleece, from what is known of it. The flock is reckoned on the morning of the 40th day of the year
+// (town.js): every sheep grown by then is to be shorn, and is in full fleece until it is. Shearing (work.js FX.shear)
+// leaves held at 0. A lamb is marked shorn so that nobody shears it, and so is a sheep bought from a drover: neither has
+// been shorn here, so neither is 'shorn this year'. Of a drover's sheep nothing is said: nobody here knows. A sheep the
+// reckoning has never touched is the first flock before its first shearing, or else a ram from a drover.
+function fleece(a, y, v) {
+  if (a.type !== 'sheep' || y < 0.8) return '';
+  if (a.shorn === undefined) return S.t < 40 * DAY + 5 ? ', in full fleece' : '';
+  if (!a.shorn) return ', in full fleece';
+  const since = S.t % YEAR - (40 * DAY + 5);                                 // hours since this year's reckoning; below 0, not yet
+  if (a.held === 0) return !v?.pop ? '' : since < 0 ? ', shorn last year' : y - since / YEAR >= 0.8 ? ', shorn this year' : '';
+  return a.mum ? ', in its first fleece' : '';
+}
 function tell(x, z) {
   let a = null, bd = 1.0; for (const o of S.animals) { if (o.gone) continue; sim.pos(o, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.2); if (d < bd) { bd = d; a = o; } }
   if (a) {
     const y = (S.t - a.born) / YEAR, f = a.sex === 'f', small = y < 0.75, v = a.v && village(a.v), due = a.due ? Math.max(1, Math.round((a.due - S.t) / 24)) : 0;
     const name = a.type === 'sheep' ? (small ? `A ${f ? 'ewe' : 'ram'} lamb` : f ? 'A ewe' : 'A ram') : a.type === 'deer' ? (small ? `A ${f ? 'doe' : 'buck'} fawn` : f ? 'A doe' : 'A stag') : small ? `A wolf cub, ${f ? 'female' : 'male'}` : f ? 'A she-wolf' : 'A dog wolf';
-    return `${name}, ${years(y)}${due ? `, ${a.type === 'sheep' ? 'in lamb' : 'carrying a fawn'}, due in ${due > 13 ? `${Math.round(due / 7)} weeks` : `${due} day${due === 1 ? '' : 's'}`}` : ''}${small && a.mum && S.animals.some((m) => m.id === a.mum && !m.gone) ? ', keeping by its mother' : ''}${a.type === 'sheep' && y >= 0.8 ? (a.shorn ? ', shorn this year' : ', in full fleece') : ''}${v ? `. One of ${v.name}'s flock` : ''}.`;
+    return `${name}, ${years(y)}${due ? `, ${a.type === 'sheep' ? 'in lamb' : 'carrying a fawn'}, due in ${due > 13 ? `${Math.round(due / 7)} weeks` : `${due} day${due === 1 ? '' : 's'}`}` : ''}${HEEL[a.type] && y * 12 < HEEL[a.type] && a.mum && S.animals.some((m) => m.id === a.mum && !m.gone) ? ', keeping by its mother' : ''}${fleece(a, y, v)}${v ? `. One of ${v.name}'s flock` : ''}.`;
   }
   const l = S.lamps.find((q) => Math.hypot(q.x - x, q.z - z - 0.3) < 0.8);
   if (l) { const by = sim.person(l.by); return `${l.kind ? 'An iron lantern' : 'A torch on a post'} beside the path${by ? `, set there by ${by.name}` : ''}. ${l.lit ? (l.kind ? 'It will burn till morning.' : 'It is lit: a torch lasts about six hours.') : 'Somebody lights it at dusk with a brand from the fire.'}`; }

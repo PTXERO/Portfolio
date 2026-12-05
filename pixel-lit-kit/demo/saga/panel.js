@@ -1,10 +1,10 @@
 // Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
 // people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
-import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=20';
-import { BUILD } from './build.js?b=20';
-import { NAME } from './town.js?b=20';
-import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=20';
-import { MOTIVE, STAGE } from './legends.js?b=20';
+import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=21';
+import { BUILD } from './build.js?b=21';
+import { NAME } from './town.js?b=21';
+import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=21';
+import { MOTIVE, STAGE } from './legends.js?b=21';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -204,14 +204,16 @@ export function createPanel(ctx) {
     const loreLi = ([t, L]) => { const from = L[3] ? sim().person(L[3]) : null; return `<li><span>${tLink(t)}<small>${L[4] === 0 ? 'was there' : from ? `had it from ${esc(from.name)}` : t.far ? 'brought it from over the hills' : 'heard it told'}${L[0] ? ` · tells it: ${quote(sim().taleText(t, L[0]))}` : ''}</small></span><b>${L[5] ? `told ${L[5]}×` : `heard ${L[2]}×`}</b></li>`; };
     // what they are doing this minute: the plan they made, the step of it they are on, and how long it has left
     const task = p.task, step = task && task.steps[task.i], left = task && task.t1 > st.ms ? (task.t1 - st.ms) / 1000 : 0, hands = p.carry ? `, carrying ${p.carry[0] === 'pot' ? 'food for the pot' : `${p.carry[1] > 1 ? Math.round(p.carry[1]) + ' ' : ''}${p.carry[0]}`}` : '';
-    const now = p.asleep ? 'Asleep' : task && task.k === 'listen' && step && step[0] === 'do' ? 'Listening to a tale' : p.leg ? (p.act === 'run' ? 'Running' : p.act === 'sneak' ? 'Creeping up' : 'Walking') : step && step[0] === 'do' ? cap(ACT_WORD[p.act] || p.act) : step ? cap(DOING[step[0]] || 'busy') : 'Deciding what to do';
+    const now = p.asleep ? 'Asleep' : task && task.k === 'listen' && step && step[0] === 'do' ? (task.lesson && task.held ? 'At a lesson' : 'Listening to a tale') : task && step && step[0] === 'do' && task.k === 'teach' && p.act === 'tell' ? 'Teaching the children' : task && step && step[0] === 'do' && task.k === 'tended' && task.held ? 'Being seen to' : p.leg ? (p.act === 'run' ? 'Running' : p.act === 'sneak' ? 'Creeping up' : 'Walking') : step && step[0] === 'do' ? (task.k === 'play' ? 'Playing' : cap(ACT_WORD[p.act] || p.act)) : step ? cap(DOING[step[0]] || 'busy') : 'Deciding what to do';
     const doing = `<p class="doing"><b>${esc(now)}</b>${hands}${left > 20 ? ` · about ${span(left)} more` : ''}${task && task.steps.length > 1 ? ` · step ${Math.min(task.i + 1, task.steps.length)} of ${task.steps.length}` : ''}${p.in ? ' · indoors' : ''}</p>`;
+    // (when they chose: the reasons are kept as they stood then, in the past tense, and the card says when that was)
+    const chose = (t) => { if (t == null) return ''; const d = Math.floor(st.t / 24) - Math.floor(t / 24); return ` ${d <= 0 ? 'at' : d === 1 ? 'yesterday at' : `on ${when(t)}, at`} ${hhmm(t % 24)}`; };
     const stream = p.mind.slice().reverse().map(([ms, text]) => `<li><time>${hhmm((ms / MS) % 24)}</time><span>${esc(text)}</span></li>`).join('');
     return `<div class="card"><header><div><strong>${esc(p.name)} ${esc(p.family)}${p.epithet ? ` <em>${esc(p.epithet)}</em>` : ''}</strong><span>${esc(p.role || 'Villager')} of <button class="link" data-v="${v?.id}">${esc(v?.name ?? '?')}</button> · ${sim().years(p)}${v && v.head === p.id ? ' · head of the village' : ''}</span></div><i style="background:${mood > 0.6 ? '#7fd15a' : mood > 0.35 ? '#e2b93b' : '#e5484d'}"></i></header>
       <blockquote>${esc(p.say || '…')}</blockquote>${doing}
       ${rumour ? `<p class="warn">The village believes ${esc(p.name)} is a thief. ${rumour.truth === p.id ? 'They are right.' : `They are wrong: it was ${pLink(rumour.truth)}.`}</p>` : ''}
       <div class="needs">${bar('Mood', mood, 0.3)}${bar('Fed', p.need.food)}${bar('Watered', p.need.thirst)}${bar('Rested', p.need.rest)}${bar('Warm', p.need.warm)}${bar('Company', p.need.social)}${bar('Joy', p.need.joy)}</div>
-      <h3>What they chose, and what else they weighed</h3><ul class="weigh">${p.why.map(([l, s, why], i) => `<li class="${i ? '' : 'pick'}"><span>${esc(l)}${why ? `<small>${esc(why)}</small>` : ''}</span><b><i style="width:${Math.round(Math.max(0, Math.min(1, s / 1.6)) * 100)}%"></i></b></li>`).join('') || '<li><span>Nothing yet.</span></li>'}</ul>
+      <h3>What they chose${chose(p.whyT)}, and what else they weighed</h3><ul class="weigh">${p.why.map(([l, s, why], i) => `<li class="${i ? '' : 'pick'}"><span>${esc(l)}${why ? `<small>${esc(why)}</small>` : ''}</span><b><i style="width:${Math.round(Math.max(0, Math.min(1, s / 1.6)) * 100)}%"></i></b></li>`).join('') || '<li><span>Nothing yet.</span></li>'}</ul>
       <h3>Going through their mind</h3><ol class="stream">${stream || '<li><span>Nothing in particular.</span></li>'}</ol>
       <h3>Weighing on them</h3><ul class="thoughts">${thoughts || '<li><span>Nothing in particular.</span></li>'}</ul>
       ${lore.length ? `<h3>Tales they carry</h3><ul class="lore">${lore.map(loreLi).join('')}</ul>` : ''}
@@ -240,7 +242,7 @@ export function createPanel(ctx) {
     const st = S(), lt = v.lastTold, live = v.telling && v.telling.until > st.t ? v.telling : null, cur = live || lt, by = cur && sim().person(cur.by), tale = cur && st.tales.find((t) => t.id === cur.tale);
     let out = `<div class="fire${live ? ' live' : ''}"><span><i class="dot" style="background:${VCOL[v.color]}"></i><button class="link" data-v="${v.id}">${esc(v.name)}</button>${live ? ' · a tale is being told now' : lt ? ` · last told ${when(lt.t)}` : ''}</span>`;
     if (!by || !tale) return out + '<p class="hint">No tale has been told at this fire yet.</p></div>';
-    out += `<p>${pLink(by.id)} ${live ? 'is telling' : 'told'} ${tLink(tale)}${live ? '' : ` to ${many(cur.n, 'listener')}`}. <small>${quote(cap(cur.why) + '.')}</small></p>`;
+    out += `<p>${pLink(by.id)} ${live ? 'is telling' : 'told'} ${tLink(tale)}${live ? '' : ` to ${many(cur.sat ?? cur.n, 'listener')}${cur.n > (cur.sat ?? cur.n) ? ` (${cur.n} heard it in all)` : ''}`}. <small>${quote(cap(cur.why) + '.')}</small></p>`;
     if (live) out += `<blockquote>${esc(sim().taleText(tale, cur.ver))}</blockquote>`;
     if (cur.note) out += `<p class="drift">${esc(by.name)} ${esc(cur.note)} <small>· ${esc(MOTIVE[cur.how] || cur.how)}</small></p>`;
     if (!live && cur.obj) out += `<p class="warn">${pLink(cur.obj)} would not let that pass, and said so.</p>`;
