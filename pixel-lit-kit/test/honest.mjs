@@ -33,9 +33,9 @@
 // How it looks without changing anything: each person's mind log gets its own push (so a new thought is checked at the
 // instant it is written), and `why` and `seen` get setters (so the reasons are checked at the instant they are weighed,
 // and a sighting of the store is known to be the person's own look or something they were told). A few effects are
-// wrapped to watch them happen (healing, cooking, putting down, the daily round of incidents); each wrapper only reads
-// and then calls the real one. The card's line is checked every few minutes. Only sim.pos() is used for where people
-// are (locate() and settle() would change the world). No random number is drawn here.
+// wrapped to watch them happen (healing, cooking, putting down, the daily round of incidents, a fallen star reached by
+// its finder); each wrapper only reads and then calls the real one. The card's line is checked every few minutes. Only
+// sim.pos() is used for where people are (locate() and settle() would change the world). No random number is drawn here.
 // Imported (test/scenes.mjs does), it runs nothing: watch(sim) hooks one world the same way and hands back the run's counts
 // and look(), so that a staged scene is held to the same rules (see watch below).
 // When the sim's lines change form, the rules below must learn the new form, or those lines pass unchecked (RE_PLAY,
@@ -138,7 +138,7 @@ rule('roof-motive', { kind: 'mind', sev: 'false', tpl: 'I am tired of sleeping u
 // deeds and the chronicle (fixes 11, 13, 15, 17)
 rule('heal-reach', { kind: 'mind', sev: 'false', tpl: '{H} came and saw to me. (when the tending is done)', claim: 'the healer is with the patient when the tending takes effect: both out of doors within 2.5 m, or in the same building' });
 rule('guest-hour', { kind: 'mind', sev: 'false', tpl: 'Walking to {V} for the festival.', claim: 'set out no earlier than 3 h before the festival begins, and reach the host fire between its start (15 min early at most) and its end' });
-rule('witness-awake', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} was first to reach it / the trader left {P} a tale / {P} caught {T} ... by night', claim: 'the named witness was awake and out of doors within sight (star 60 m, which wakes a sleeper; cart 15 m; store 30 m), and "first to reach it" is said once they have reached it' });
+rule('witness-awake', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} was first to reach the star that fell ... / the trader left {P} a tale / {P} caught {T} ... by night', claim: 'the named witness was there to see it, as it happened: a falling star, awake and out of doors within 30 m (they saw it come down) or asleep or indoors within 60 m (the crash woke them or brought them out); the cart, awake and out of doors within 15 m; the store, within 30 m; and "first to reach the star" is written once they have reached it (the finder\'s entry is written when they get there, outside the day\'s round, and is read then)' });
 rule('wedding-dead', { kind: 'say', sev: 'false', tpl: 'Celebrating the wedding of {A} and {B}.', claim: 'both of them are alive' });
 rule('body-store', { kind: 'say', sev: 'false', tpl: 'Carrying this back to the store. (with a body) / a body put down at the store', claim: 'nobody carries a body to the store or puts one down there' });
 rule('grave-grief', { kind: 'mind', sev: 'false', tpl: "Going to {P}'s grave.", claim: '{P} is the death I am grieving' });
@@ -169,7 +169,7 @@ rule('play-apart', { kind: 'say', sev: 'odd', tpl: 'Playing with {P}, ...', clai
 rule('gift-need', { kind: 'event', sev: 'false', tpl: '(chronicle) A, B and N others carried food from {V} to starving {U}.', claim: 'food is taken for a starving village only while it is in famine and short of ten days\' food at the next morning round (05:00, when the hunger is judged over or not) and what it eats until then, counting what others are already carrying (40 a trip), and the giving village has 40 days\' food left after it; the trip walks there and back; renown and the two villages\' regard rise only for food that met a need still open as it came; one chronicle entry a day for each giving and starving village, naming every carrier' });
 rule('begun-tale', { kind: 'mind', sev: 'false', tpl: '{P} has begun a tale. Mine can wait.', claim: 'when thought: {P} is telling a tale at this village\'s fire' });
 rule('woodpile-low', { kind: 'why', sev: 'odd', tpl: '<job> · the woodpile was down to N when I looked ...', claim: '"down to" only when N is short of what the fire wants laid by for the season (C.woodFor); a bigger pile is said "at N"' });
-rule('named-near', { kind: 'say', sev: 'false', tpl: '(any other line naming a living person, present tense)', claim: 'that person is within 10 m (or where I am going is); lines the rules above check are left to them; quotes are skipped; a past ask ("X asked me to play.", "Asked X to play.") is checked once, when written' });
+rule('named-near', { kind: 'say', sev: 'false', tpl: '(any other line naming a living person, present tense)', claim: 'that person is within 10 m (or where I am going is); lines the rules above check are left to them; quotes are skipped; a past ask ("X asked me to play.", "Asked X to play.") is checked once, when written; a healer\'s job line ("Tend X: X is in a bad way.") names the patient wherever they are, and is read as what it says: my plan is to tend X, and X has a fever or a wound' });
 rule('pick-mismatch', { kind: 'card', sev: 'false', tpl: '(highlighted pick in "what they chose")', claim: 'what they are doing is the highlighted choice' });
 rule('one-sided-talk', { kind: 'scene', sev: 'false', tpl: '(talking animation)', claim: 'someone is there talking back' });
 rule('play-in-fire', { kind: 'scene', sev: 'false', tpl: '(a child at a go of a game)', claim: 'a child at play is not drawn in among the fire and its seats: 3.6 m or more from the hearth of their own village' });
@@ -213,7 +213,8 @@ function warmWorld(seed, warm) {
 // The checker, watching one world: its people hooked and the deeds it watches wrapped (unless hooks is false), as a run of
 // this program does. Returns the run's counts (run: each rule's looks, breaches and examples), look() (a look at everyone,
 // as a watcher would see their cards: call it every few minutes of the world's time), and the parts the selftest and the
-// staged scenes use (witness and whoWasAbout: an incident read against who was about just before it).
+// staged scenes use (witness, whoWasAbout and incident: an incident's entries read against who was about just before it,
+// and a falling star kept for its finder's entry, read when they get there).
 function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}) {
   const S = w.S, C = w.C;
   const run = { seed, warm, days, stage, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
@@ -623,7 +624,23 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     }
     return null;
   }
+  // "Tend Asa: Asa is in a bad way.": a healer's job line, said as they set out and shown until the tending is done. It
+  // names the patient wherever they are (the healer goes to where they are now, and after them if they walk off: heal-reach
+  // checks the tending happens at their side), so it is no claim that they are near. What it says: my plan is to tend
+  // them, and they are in a bad way. Read as a fever or a wound at all (the daily mending can take one a little under the
+  // bar the job was posted at while the healer is on the way, never all the way to well); the dead are not read here
+  // (the healer finds them so on getting there: "Asa is dead.").
+  const RE_TEND = /^Tend (\S+): (\S+) is in a bad way\.$/;
+  function chkTend(p, name) {
+    const t = p.task, st = t && t.k === 'heal' ? t.steps.find((x) => x[0] === 'fx' && (x[1] === 'tendee' || x[1] === 'heal')) : null;
+    if (!st) return ['tend-no-plan', `${p.name} is ${doingOf(p)}, not tending anyone`];
+    const q = S.people.find((x) => x.id === st[2]) || C.anyone(st[2]);
+    if (!q || q.name !== name) return ['tend-other', `${p.name}'s plan is to tend ${q ? q.name : '#' + st[2]}`];
+    if (q.gone) return null;
+    return !q.sick && !q.wounds.length ? ['tend-well', `${q.name} has no fever and no wound`] : null;
+  }
   function chkNamed(p, m, text) {
+    const tm = text.match(RE_TEND); if (tm && tm[1] === tm[2]) return chkTend(p, tm[1]);
     if (REMOTE.test(text) || COVERED.test(text) || ASKED.test(text)) return null;
     return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.'));      // (a tale's title is no claim about where the one it names is now)
   }
@@ -968,23 +985,47 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     const daily = C.daily; if (daily) C.daily = (...a) => {
       const before = whoWasAbout(), first = S.next;
       const r = daily(...a);
-      for (const ev of S.events) if (ev.id >= first && ev.who) witness(ev, before);
+      incident(S.events.filter((ev) => ev.id >= first), before);
       return r;
     };
+    // a falling star's finder, named in the chronicle when they get there (FX.star: a moment of its own, outside the day's
+    // round), read at that instant against who was about when it fell
+    const star = F.star; if (star) F.star = (p, ...rest) => { const first = S.next, r = star(p, ...rest); for (let i = S.events.length - 1; i >= 0 && S.events[i].id >= first; i--) followUp(S.events[i]); return r; };
   }
   // (who was awake, and where, just before the day's round; and one incident's witness read against it: kept apart from the
   // wrapper so the selftest can try them on incidents it stages)
   function whoWasAbout() { return new Map(S.people.filter((q) => !q.gone).map((q) => [q.id, { asleep: q.asleep, in: q.in, at: at(q) }])); }
+  // The entries an incident wrote (the day's round, or one staged), read now; a star that fell with nobody named yet is kept
+  // with who was about as it fell, for its finder's entry when they get there (followUp; the last few stars only)
+  const fell = new Map();
+  function incident(evs, before) {
+    for (const ev of evs) {
+      if (ev.who && ev.who.length) witness(ev, before);
+      else if (ev.type === 'starfall') { fell.set(ev.id, before); if (fell.size > 12) fell.delete(fell.keys().next().value); }
+    }
+  }
+  // (an entry that follows from a star kept above; one whose star fell before the checker was watching is read for where the
+  // finder is as it is written, with no "who was about" to read the rest against)
+  function followUp(ev) {
+    if (ev.type !== 'starfall' || !ev.who || !ev.who.length) return;
+    const id = ev.because.find((b) => fell.has(b)); witness(ev, id != null ? fell.get(id) : null);
+  }
   function witness(ev, before) {
     let wid = 0, place = null, reach = 0;
     if (ev.type === 'starfall' && ev.who.length) { wid = ev.who[0]; place = [ev.x + 0.5, ev.z + 0.5]; reach = 60; }
     else if (ev.type === 'trader' && ev.who.length) { wid = ev.who[0]; place = S.cart ? [S.cart.x, S.cart.z] : null; reach = 15; }
     else if (ev.type === 'theft' && ev.who.length > 1) { const v = S.villages.find((u) => u.id === ev.v); wid = ev.who[1]; place = v ? [v.sx, v.sz] : null; reach = 30; }
     if (!wid || !place) return undefined;
-    const b = before.get(wid), q = C.anyone(wid), nm = q ? q.name : '#' + wid, d = b ? Math.hypot(b.at[0] - place[0], b.at[1] - place[1]) : 1e9;
+    const b = before ? before.get(wid) : null, q = C.anyone(wid), nm = q ? q.name : '#' + wid, d = b ? Math.hypot(b.at[0] - place[0], b.at[1] - place[1]) : 1e9;
     let res = null;
-    if (!b) res = ['not-there', `${nm} was not about`];
-    else if (ev.type === 'starfall') { if (d > reach) res = ['too-far', `${nm} was ${f1(d)} m away${b.asleep ? ', asleep' : ''}`]; else if (/first to reach it/.test(ev.text) && q && !q.gone && dist(q, place) > 3) res = ['said-before-reaching', `"first to reach it" written as it fell; ${nm} was ${f1(dist(q, place))} m away${b.asleep ? ', asleep' : b.in ? ', indoors' : ''}`]; }
+    if (before && !b) res = ['not-there', `${nm} was not about`];
+    else if (ev.type === 'starfall') {
+      // (a star is seen to fall from 30 m by one awake and out of doors; its crash wakes a sleeper, or brings one out of doors, from 60 m)
+      const r = b && !b.asleep && !b.in ? 30 : reach;
+      if (b && d > r) res = ['too-far', `${nm} was ${f1(d)} m away${b.asleep ? ', asleep' : b.in ? ', indoors' : ', awake and out of doors'}`];
+      else if (/first to reach (?:it|the star)\b/.test(ev.text) && q && !q.gone && dist(q, place) > 3) res = ['said-before-reaching', `"first to reach the star" written ${f1(dist(q, place))} m from it${b ? `; ${nm} was ${b.asleep ? 'asleep' : b.in ? 'indoors' : 'awake'} as it fell` : ''}`];
+    }
+    else if (!b) return undefined;
     else if (b.asleep || b.in || d > reach) res = [b.asleep ? 'asleep' : b.in ? 'indoors' : 'too-far', `${nm} was ${b.asleep ? 'asleep' : b.in ? 'indoors' : 'awake'}, ${f1(d)} m away, at ${clock(S.t)}`];
     event('witness-awake', q && !q.gone ? q : { name: nm, family: '', age: 30, id: wid }, ev.text.length > 140 ? ev.text.slice(0, 137) + '...' : ev.text, res, null);
     return res;
@@ -1092,7 +1133,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
 
   // ---- live ----
   if (hooks) { for (const q of S.people) hook(q); }
-  return { w, run, look, hook, onNote, staging, selftest, witness, whoWasAbout };
+  return { w, run, look, hook, onNote, staging, selftest, witness, whoWasAbout, incident };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
   // The same in a hooked and an unhooked run (nothing here reads the checker's hooks or draws a random number; --verify
@@ -1189,7 +1230,15 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
         S.cart = { ...(cart || {}), x: qa[0] + 2, z: qa[1] }; let t1, t2, t3, t4;
         try { t1 = tr(b); const b2 = new Map(b); b2.set(q.id, { ...b.get(q.id), asleep: true }); t2 = tr(b2); S.cart.x = qa[0] + 40; t3 = tr(b); } finally { S.cart = cart; }
         t4 = witness({ type: 'starfall', who: [q.id], x: Math.floor(qa[0] + 20), z: Math.floor(qa[1]), text: `A star fell by ${v.name}. ${q.name} was first to reach it.` }, b);
-        ok('witness-awake: an awake witness by the cart passes; asleep, too far, and "first to reach it" before reaching it fail', t1 === null && t2?.[0] === 'asleep' && t3?.[0] === 'too-far' && t4?.[0] === 'said-before-reaching', JSON.stringify([t1, t2, t3, t4].map((x) => x && x[0]))); }
+        ok('witness-awake: an awake witness by the cart passes; asleep, too far, and "first to reach it" before reaching it fail', t1 === null && t2?.[0] === 'asleep' && t3?.[0] === 'too-far' && t4?.[0] === 'said-before-reaching', JSON.stringify([t1, t2, t3, t4].map((x) => x && x[0])));
+        // the finder's entry in the sim's own words (FX.star); and a star seen fall from 30 m awake, its crash heard from 60 m asleep
+        const sz = Math.floor(qa[1]), t5 = witness({ type: 'starfall', who: [q.id], x: Math.floor(qa[0] + 20), z: sz, text: `${q.name} was first to reach the star that fell near ${v.name}: a lump of sky-iron, still warm.` }, b);
+        const fell45 = (o) => witness({ type: 'starfall', who: [q.id], x: Math.floor(qa[0] + 45), z: sz, text: `A star fell out of the night near ${v.name}.` }, o), t6 = fell45(b), bs = new Map(b); bs.set(q.id, { ...b.get(q.id), asleep: true }); const t7 = fell45(bs);
+        ok('witness-awake: the finder\'s entry in the sim\'s words ("was first to reach the star that fell ...") written before they reach it fails; one awake 45 m off did not see it fall (30 m), one asleep there was woken (60 m)', t5?.[0] === 'said-before-reaching' && t6?.[0] === 'too-far' && t7 === null, JSON.stringify([t5, t6, t7].map((x) => x && x[0]))); }
+      // named-near and the healer's job line: the patient is named wherever they are; the line is read as what it says
+      { const line = `Tend ${far.name}: ${far.name} is in a bad way.`, plan = { k: 'heal', i: 0, t0: S.ms, steps: [['go', p.x + 0.5, p.z], ['fx', 'tendee', far.id]] }, hurt = [{ sev: 0.6, ev: 0 }];      // (walking to where X was: X has walked off since)
+        const a = tweaks([[p, { task: plan }], [far, { wounds: hurt }]], () => chkNamed(p, null, line)), b = tweaks([[p, { task: plan }], [far, { wounds: [], sick: null }]], () => chkNamed(p, null, line)), c = tweak(far, { wounds: hurt }, () => chkNamed(p, null, line));
+        ok('named-near: a healer\'s "Tend X: X is in a bad way." passes with X walked off far from where the healer is going, while their plan is to tend X and X is hurt; with X well, or no tending under way, it fails', a === null && b?.[0] === 'tend-well' && c?.[0] === 'tend-no-plan' && chkNamed(p, null, `${far.name} is in a bad way.`) !== null, JSON.stringify([a, b, c].map((x) => x && x[0]))); }
       // begun-tale: a thought of a tale begun, with a telling at this fire and with none
       { const t = `${q.name} has begun a tale. Mine can wait.`, a = ev('begun-tale', () => tweak(v, { telling: { by: q.id, until: S.t + 1, tale: 0 } }, () => onNote(p, [S.ms, t]))), b = ev('begun-tale', () => tweak(v, { telling: null }, () => onNote(p, [S.ms, t])));
         ok('begun-tale: a telling under way passes, none fails', a[0] === 1 && a[1] === 0 && b[1] === 1 && b[2] === 'not-telling', JSON.stringify([a, b])); }
@@ -1390,6 +1439,13 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       v.gather = null; const wb1 = we.badEvents; q.why = [['join the festival', 1.6, 'the whole village was gathering']];
       ok('why-everyone-there: the reason with nothing kept fails', we.badEvents === wb1 + 1);
     }
+    // witness-awake: a star's finder is named when they get there, outside the day's round (FX.star, as their plan reaches
+    // it), and read then against who was about as it fell: here two stars kept as fallen (one while the finder stood where it
+    // came down, one while they stood awake 45 m off) and the finder's entry written for each with them at the spot
+    { const R = run.rules['witness-awake'], q = S.people.find((x) => !x.gone && x.age >= ADULT && !x.in && hookedP.has(x)), qa = at(q), e0 = R.events, b0 = R.badEvents, f0 = R.subs['too-far'] || 0;
+      incident([{ id: -7, type: 'starfall', who: [] }], new Map([[q.id, { asleep: false, in: 0, at: qa }]])); incident([{ id: -8, type: 'starfall', who: [] }], new Map([[q.id, { asleep: false, in: 0, at: [qa[0] + 45, qa[1]] }]]));
+      const old = { say: q.say, renown: q.renown }; try { C.FX.star(q, Math.floor(qa[0]), Math.floor(qa[1]), -7); C.FX.star(q, Math.floor(qa[0]), Math.floor(qa[1]), -8); } finally { Object.assign(q, old); }
+      ok('witness-awake: a star\'s finder, named outside the day\'s round when they get there, is read then: there as it fell passes, awake 45 m off fails', R.events - e0 === 2 && R.badEvents - b0 === 1 && (R.subs['too-far'] || 0) - f0 === 1, `${R.events - e0} read, ${R.badEvents - b0} bad: ${JSON.stringify(R.subs)}`); }
     return out;
   }
 }
