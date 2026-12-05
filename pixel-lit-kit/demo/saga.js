@@ -27,6 +27,7 @@ const look = createLook({
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
+  held: () => own !== null,                                         // (the view held closer than the watcher left it: see own)
 });
 let K = look.knobs(), zoomUp = K.zoomUp;
 // the frame clock's own (see loop, below the frame)
@@ -513,6 +514,13 @@ function dropJob() {
   const b = baking; baking = null; b.job.cancel();
   if (b.name) { b.a.sheet.dispose(); actTotal--; } else { kill(b.e.sprite); b.e.base.dispose(); b.e.model.dispose(); }
 }
+// Once sheets are drawn whole again (Full chosen, or climbed back to, while a lighter step had some half drawn), whatever
+// is still left of them is drawn at once: nothing waits for a few tiles a frame any more, and a sheet left waiting would
+// keep everything that uses it from being shown.
+function finishJobs() {
+  if (baking) { if (baking.e && (baking.sim !== sim || (baking.name && folk.get(baking.id) !== baking.e))) dropJob(); else { baking.job.step(); doneJob(); } }
+  while (sheetJobs.length) { const job = sheetJobs.shift(); job.step(); job.sheet.pending = false; }
+}
 // A mother with a child too small to walk has it with her.
 const nursing = (p, e, now) => { if (p.sex !== 'f' || !p.kids.length) return false; if (!(now - e.babyAt < 2000)) { e.babyAt = now; e.baby = p.kids.some((id) => { const k = S.people.find((q) => q.id === id); return k && k.age < WALKS; }); } return e.baby; };
 // Which animation shows what this person is doing at this instant.
@@ -786,6 +794,7 @@ function frame(now) {
     f.s.roll(f.to * (k < 0.92 ? (k / 0.92) ** 2.4 : 1 - 0.035 * Math.sin((k - 0.92) / 0.08 * Math.PI)));        // slow, then all at once, then a bounce
     if (k >= 1 || fast) { kill(f.s); hidden.delete(f.key); falling.splice(i, 1); resync = true; }
   }
+  if (whole && (baking || sheetJobs.length)) finishJobs();
   if (resync || frames % (rate > 30 ? 6 : 14) === 1) { resync = false; syncStatics((x, z, m) => inRect(wx(x), wx(z), m + 3), whole ? Infinity : starting ? 150 : 0.5 * look.state.goal); }
   for (const s of sprites) s.object.visible = !s.off && !s.sheet.pending && inRect(s.position.x, s.position.z, 4);
 
@@ -915,14 +924,15 @@ function frame(now) {
 let cardDue = false;
 const cardLater = () => { if (cardDue) return; cardDue = true; const go = () => { cardDue = false; panel?.update(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 0); };
 // --- the frame clock ------------------------------------------------------------------
-// A frame is drawn whenever the screen shows one, but no oftener than the picture's step allows (look.js: cap); ten a
-// second while time stands still and nobody has touched anything for three seconds, and after six none at all (the
-// picture holds as it was, the grass with it) until something is touched or changes; and while a skip runs that the
-// world cannot keep up with, four a second at most, the time between spent running the world on (a fifth of a second at
-// a time, so that a press of Stop is still felt). Each drawn frame tells the look how long it took.
+// A frame is drawn whenever the screen shows one, but no oftener than the picture's step allows (look.js: cap); on a
+// lighter step, ten a second while time stands still and nobody has touched anything for three seconds, and after six
+// none at all (the picture holds as it was, the grass with it) until something is touched or changes (Full draws every
+// frame as build 19 does, the grass swaying on while time stands still); and while a skip runs that the world cannot keep
+// up with, four a second at most, the time between spent running the world on (a fifth of a second at a time, so that a
+// press of Stop is still felt). Each drawn frame tells the look how long it took.
 let quietSince = 0, rafDue = false, nap = 0, skipHeld = false;
 function tick(now) {
-  const since = now - drawnAt, quiet = state.rate === 0 && !state.skip && !settling && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !noisy && !owed;
+  const since = now - drawnAt, quiet = K.rung > 0 && state.rate === 0 && !state.skip && !settling && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !noisy && !owed;
   if (!quiet) quietSince = 0; else if (!quietSince) quietSince = now;
   const stillFor = quiet ? now - Math.max(lastInput, quietSince) : 0, still = stillFor > 3000;
   if (stillFor > 6000) return false;                                        // asleep: see wake()
@@ -1147,12 +1157,21 @@ if (kept) panel.fold();                                                         
 // while the line is still up, it is written again for the step it is at by then.)
 const stepName = () => look.rungs[look.state.rung].name;
 // What the status line says of a change of step, naming the step the button now shows: lighter (and, when it is the
-// first time on this machine, where to change it), a step closer, back to the view the watcher had, or fuller again.
-const pictureLine = (kind) => () => {
-  const r = look.state.rung, name = stepName();
+// first time on this machine, where to change it), closer, back to the view the watcher had, or fuller again. The reason
+// it gives is the true one: this machine keeping up, or the watcher's own choice (chosen). (pulled: the view itself came
+// closer, by `steps`, and not only how far out it may go.)
+const pictureLine = (kind, chosen = false, pulled = true, steps = 1) => () => {
+  const r = look.state.rung, name = stepName(), by = steps > 1 ? 'two steps' : 'a step';
+  if (chosen) {
+    if (r <= 1) return `The picture is drawn in full${r ? ', at most 30 frames a second' : ''}, as you chose: ${name}.${kind === 'back' ? ' The view is back where you had it.' : ''}`;
+    if (kind === 'held') return `The picture stays at ${name}, as you chose.`;
+    if (kind === 'closer' && look.knobs().zoomUp > 0) return pulled ? `The view is ${by} closer, as you chose (${name}): zooming out stops sooner.` : `Zooming out stops ${by} sooner, as you chose: ${name}.`;
+    if (kind === 'back') return `The picture is drawn at ${name}, as you chose: the view is back where you had it.`;
+    return kind === 'up' ? `The picture is drawn at ${name}, as you chose.` : `The picture is drawn more lightly, as you chose: ${name}.`;
+  }
   if (r === 0) return `The picture is drawn in full again: ${name}.`;
   if (r === 1) return `The picture is drawn in full again, at most 30 frames a second: ${name}.`;
-  if (kind === 'closer' && look.knobs().zoomUp > 0) return `The view came a step closer to keep up (${name}): zooming out stops sooner.`;
+  if (kind === 'closer' && look.knobs().zoomUp > 0) return pulled ? `The view came ${by} closer to keep up (${name}): zooming out stops sooner.` : `To keep up, zooming out stops ${by} sooner (${name}).`;
   if (kind === 'back') return `There is time to spare again (${name}): the view is back where you had it.`;
   if (kind === 'up') return `There is time to spare again: the picture is drawn at ${name}.`;
   if (kind === 'light') return `To keep up on this machine, the picture is drawn more lightly: ${name}. The button by the zoom buttons changes it.`;
@@ -1162,21 +1181,23 @@ let lookWas = look.state.rung;
 function applyLook(st = null) {
   K = look.knobs();
   stage.setTier({ sunSize: K.sunSize, cubeSize: K.cubeSize, taps: K.taps, cubesPerFrame: K.cubesPerFrame, shadowLamps: K.shadowLamps, sway: K.casterSway, sunHold: K.sunHold, sunBits: K.sunBits }); stage.lean = K.lean;
-  const was = zoomUp, closer = K.zoomUp > was; zoomUp = K.zoomUp; let back = false;
+  const was = zoomUp, closer = K.zoomUp > was, z0 = zoom; zoomUp = K.zoomUp; let back = false;
   steering = true;
   try {
     if (zoom < kMin()) { if (own === null) own = Math.round(zoom); settling = null; zoomTo(kMin()); }
     else if (own !== null && zoomUp < was) { const to = Math.max(kMin(), own); if (to < zoom) { settling = null; zoomTo(to); back = true; } if (to === own) own = null; }
   } finally { steering = false; }
-  const up = look.state.rung < lookWas; lookWas = look.state.rung;
+  const up = look.state.rung < lookWas, moved = look.state.rung !== lookWas; lookWas = look.state.rung;
   if (!st) return;
   // A line about the picture still up is replaced at once by one about this change, so that it and the button always
   // agree; otherwise the change is told only if it is news (the first lightening, a closer view, the view given back).
-  const mine = st.why === 'chosen' || st.why === 'auto', kind = up ? (back ? 'back' : 'up') : closer ? 'closer' : 'down';
-  if (lookLine && status) { const f = pictureLine(kind); clearTimeout(asideDue); say(f()); lookLine = f; }
+  // (Auto chosen again with the step as it was leaves such a line as it is: it still names the step, and why.)
+  const chosen = st.why === 'chosen', mine = chosen || st.why === 'auto', kind = !moved ? 'held' : up ? (back ? 'back' : 'up') : closer ? 'closer' : 'down';
+  const line = pictureLine(kind, chosen, zoom > z0, K.zoomUp - was);
+  if (lookLine && status) { if (moved || chosen) { clearTimeout(asideDue); say(line()); lookLine = line; } }
   else if (!mine && !up && st.rung >= 2 && look.tell()) aside(pictureLine('light'), () => look.state.rung >= 2);
-  else if (closer) aside(pictureLine('closer'), () => look.knobs().zoomUp > 0);
-  else if (back && !mine) aside(pictureLine('back'), () => look.state.rung < st.rung + 1 && own === null);
+  else if (closer) aside(line, () => look.knobs().zoomUp > 0);
+  else if (back && !mine) aside(line, () => look.state.rung < st.rung + 1 && own === null);
 }
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
@@ -1216,5 +1237,7 @@ if (lighter) {
   drawn.dispose();
   if (keeper) tally();                                                            // (the time this took is the world's too)
 }
-last = performance.now();                                                         // (and the first frame lives through its own moment only)
+// (and after a lighter start the first frame lives through its own moment only; on Full it lives through what build 19's
+// does, the time since the page's frame clock was made, up to a second)
+if (lighter) last = performance.now();
 if (!manual) wake();

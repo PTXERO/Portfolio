@@ -11,7 +11,7 @@
 //   graphics card's (gpu), or both, so that a step that cannot help is passed over.
 export const RUNGS = [
   { id: 0, name: 'Full', what: 'Everything, at every frame the screen shows.', helps: 'none', cap: 0 },
-  { id: 1, name: 'Steady', what: 'At most 30 frames a second; the card redrawn once a second; one new person drawn a frame.', helps: 'both', cap: 30 },
+  { id: 1, name: 'Steady', what: 'At most 30 frames a second, and while time is stopped and nothing touched, ten, then none; the card redrawn once a second; one new person drawn a frame.', helps: 'both', cap: 30 },
   { id: 2, name: 'Light shadows', what: 'Smaller shadow maps: lamp shadows a little softer and now and then a frame late, shadows from the four nearest lamps only, none by moonlight, and plants’ shadows still in the wind; colours kept a shade coarser, and less kept drawn ahead.', helps: 'both', cap: 30 },
   { id: 3, name: 'Short grass', what: 'Shorter, stiffer grass.', helps: 'gpu', cap: 30 },
   { id: 4, name: 'Closer', what: 'The view one step closer, with the same crisp pixels: zooming out stops a step sooner.', helps: 'both', cap: 30 },
@@ -49,8 +49,9 @@ const pct = (a, p) => { if (!a.length) return NaN; const s = [...a].sort((x, y) 
 // coarse: a touch screen (a phone or tablet); memory, cores: navigator.deviceMemory and hardwareConcurrency, if known
 // (taken, but no longer used: see first);
 // stored: what was remembered last time (see save), or null; ask: the address's ?look= (a number 0-6, 'auto' or
-// 'debug'), or null; save(obj): where to remember the choice (the page puts it in localStorage); build: the page's build.
-export function createLook({ coarse = false, stored = null, ask = null, save = () => {}, build = 0 } = {}) {
+// 'debug'), or null; save(obj): where to remember the choice (the page puts it in localStorage); build: the page's build;
+// held(): whether the view is held closer than the watcher left it, so that a climb would move it back out.
+export function createLook({ coarse = false, stored = null, ask = null, save = () => {}, build = 0, held = () => true } = {}) {
   const listeners = new Set();
   const base = coarse ? 1000 / 30 : 1000 / 60;                          // the frame time aimed at: 30 fps on a phone, 60 elsewhere
   const floor = coarse ? 1 : 0;                                         // Auto never climbs above this (phones keep their 30 fps cap)
@@ -69,6 +70,15 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
   // held six seconds); climbWork, failWork: the page's own work per frame (p75) when it last climbed, and when a climb last
   // failed (0: none since)
   let seen = [], changedAt = -Infinity, quietUntil = 0, upWait = 10000, triedUpAt = -Infinity, upAt = -Infinity, frozen = false, fpsIv = [], climbWork = 0, failWork = 0;
+  // A climb that would take the view back out (from a step that holds it closer) and could not hold is not tried again on
+  // the clock, so that the view is not moved out and back in over and over on a machine at the edge: no climb that would
+  // take the view as far out as that one did (heldOut: its zoomUp; -1, none) until the page's own work has fallen to half
+  // what it was then, or the step has held for five minutes (ten after a second such failure, twenty after a third, at
+  // most half an hour), or Auto is chosen again; or the view is no longer held closer than the watcher's own (they zoomed in
+  // by hand), so that a climb would not move it. (climbZoom: the zoomUp of the step the last climb left; climbOut: whether
+  // that climb moved the view back out.)
+  let heldOut = -1, outFails = 0, climbZoom = 0, climbOut = false;
+  const outWait = () => Math.min(1800000, 300000 * 2 ** Math.max(0, outFails - 1));
   const goalOf = (r) => Math.max(base, RUNGS[r].cap ? 1000 / RUNGS[r].cap : 0);
   const state = { auto, rung, goal: goalOf(rung), bound: 'cpu', fps: 0, floor, pinned, debug, why: '' };
   const emit = (why) => { state.why = why; for (const fn of listeners) fn(state); };
@@ -76,7 +86,11 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
   function go(to, now, why) {
     to = Math.max(0, Math.min(TOP, to)); if (to === rung) return false;
     const down = to > rung;
-    if (down && now - triedUpAt < 6000) { upWait = Math.min(160000, upWait * 2); failWork = climbWork; }   // it went up and could not hold it: wait longer before the next try
+    if (down && now - triedUpAt < 6000) {                                // it went up and could not hold it: wait longer before the next try
+      upWait = Math.min(160000, upWait * 2); failWork = climbWork;
+      if (climbOut) { heldOut = knobsOf(rung).zoomUp; outFails++; }
+    }
+    if (!down) { climbZoom = knobsOf(rung).zoomUp; climbOut = knobsOf(to).zoomUp < climbZoom && held(); }
     triedUpAt = down ? -Infinity : now;
     rung = to; changedAt = now; quietUntil = now + 1000; seen = [];
     Object.assign(state, { rung, goal: goalOf(rung) });
@@ -91,7 +105,7 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
     // Choose a step (the watcher's choice holds until they choose Auto again), or 'auto'.
     set(choice, now = 0) {
       pinned = false; state.pinned = false;
-      if (choice === 'auto') { auto = true; state.auto = true; upWait = 10000; failWork = 0; seen = []; quietUntil = now + 1000; if (rung < floor) go(floor, now, 'auto'); else { remember(); emit('auto'); } return; }
+      if (choice === 'auto') { auto = true; state.auto = true; upWait = 10000; failWork = 0; heldOut = -1; outFails = 0; seen = []; quietUntil = now + 1000; if (rung < floor) go(floor, now, 'auto'); else { remember(); emit('auto'); } return; }
       if (!valid(+choice)) return;
       auto = false; state.auto = false;
       if (!go(+choice, now, 'chosen')) { remember(); emit('chosen'); }
@@ -122,11 +136,13 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
       // has held six seconds was no failed try: the wait comes back down by half. And where the page's own work has fallen
       // to half what it was when a climb last failed (whatever slowed the machine has stopped), or to a quarter of the frame
       // aimed at with no failure since, the next step up is tried after five steady seconds, whatever the wait had grown to.
-      if (triedUpAt > -Infinity && now - triedUpAt >= 6000) { upWait = Math.max(10000, upWait / 2); triedUpAt = -Infinity; }
+      if (triedUpAt > -Infinity && now - triedUpAt >= 6000) { upWait = Math.max(10000, upWait / 2); triedUpAt = -Infinity; outFails = 0; }
       if (now - changedAt > 300000) { upWait = 10000; failWork = 0; }               // five quiet minutes forgive a failed try
+      if (heldOut >= 0 && now - changedAt > outWait()) heldOut = -1;                 // (and one that took the view out, in time)
       if (rung > floor && now - upAt >= 1000 && now - seen[0][0] >= 4500) {
         upAt = now; const to = Math.max(floor, next(rung, -1, state.bound)), w75 = pct(seen.map((s) => s[1]), 75);
-        if (failWork && w75 <= 0.5 * failWork) { upWait = 10000; failWork = 0; }
+        if (failWork && w75 <= 0.5 * failWork) { upWait = 10000; failWork = 0; heldOut = -1; }
+        if (heldOut >= 0 && knobsOf(to).zoomUp <= heldOut && knobsOf(to).zoomUp < knobsOf(rung).zoomUp && held()) return false;
         const roomy = !failWork && w75 <= 0.25 * goalOf(to);
         if ((roomy ? now - changedAt >= 5000 : now - changedAt >= upWait && now - seen[0][0] >= 9500) && seen.length >= 8 && pct(seen.map((s) => s[2]), 90) <= 1.05 * goal && w75 <= 0.6 * goalOf(to)) { climbWork = w75; return go(to, now, 'time to spare'); }
       }

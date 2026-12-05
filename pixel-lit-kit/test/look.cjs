@@ -107,6 +107,32 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     const low2 = same.state.rung; w = feed(same, w, 15 * 30, 33.4, 15);
     check('but one as slow as when the climb failed waits it out', same.state.rung === low2, `low ${low2} then ${same.state.rung}`);
   }
+  // 7b. a machine at the edge: a climb that takes the view back out and cannot hold is not tried again on the clock (the
+  // view would go out and back in every minute or two), only once the page's work has halved, or after five minutes with
+  // no change (ten after a second failure), or at once if the view is no longer held closer (the watcher zoomed in)
+  {
+    // feed easy frames until it climbs (or `most` ms go by), then frames it cannot keep up with until it is back down
+    const tryOut = (look, t, most, work = 6) => { const from = look.state.rung, end = t + most; while (t < end && look.state.rung === from) { t += 33.4; look.frame(work, 33.4, false, t); } const out = look.state.rung; if (out !== from) for (let i = 0; i < 40 && look.state.rung === out; i++) { t += 70; look.frame(60, 70, false, t); } return [t, out, look.state.rung]; };
+    let isHeld = true; const edge = createLook({ held: () => isHeld }); let t = 0, out, back;
+    edge.set(4, t); edge.set('auto', t);
+    [t, out, back] = tryOut(edge, t, 30000);
+    const first = [out, back];
+    [t, out, back] = tryOut(edge, t, 290000);
+    check('a failed climb that took the view out is not tried again on the clock', first[0] < 4 && first[1] === 4 && out === 4, `first ${first}, then ${out} within 290 s`);
+    [t, out, back] = tryOut(edge, t, 20000);
+    check('after five quiet minutes it tries once more', out < 4 && back === 4, `out ${out} back ${back}`);
+    [t, out, back] = tryOut(edge, t, 590000);
+    const ten = out; [t, out, back] = tryOut(edge, t, 20000);
+    check('and after a second failure waits ten', ten === 4 && out < 4, `within 590 s ${ten}, then ${out}`);
+    [t, out] = tryOut(edge, t, 30000, 2);                                       // the page's work halves (what slowed it has stopped)
+    check('once the page is quicker by half, it climbs within seconds', out < 4, `out ${out}`);
+    const hand = createLook({ held: () => isHeld }); let u = 0;
+    hand.set(4, u); hand.set('auto', u);
+    [u, out, back] = tryOut(hand, u, 30000);
+    isHeld = false;                                                             // the watcher zooms in by hand: a climb moves nothing now
+    const low = back; [u, out] = tryOut(hand, u, 30000);
+    check('with the view the watcher\'s own, the climb is tried on the clock as before', low === 4 && out < 4, `low ${low} then ${out}`);
+  }
   // 8. remembered, and the address overrides
   {
     let kept = null; const look = createLook({ save: (o) => { kept = o; }, build: 19 }); let t = 0;
