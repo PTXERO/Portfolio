@@ -18,7 +18,7 @@ export default {
     const { p, f, out, why } = api.my;
     return [
       [`${f.name} stood at ease ${out.inSight.toFixed(1)} m outside ${p.name}'s door`, out.inSight < 3, ''],
-      [`${p.name} did not set out to call on ${f.name} at ${f.name}'s home (but went over to them, or did something else)`, !out.called, why ? `${why[0]} · ${why[2]}` : ''],
+      [`${p.name} did not set out to call on ${f.name} at ${f.name}'s home (but went over to them, or did something else)`, !out.called, why ? `${why[0]} · ${why[2]}` : '', 'known'],
       ['call-in-sight was read', api.rule('call-in-sight').looks > 0, JSON.stringify(api.rule('call-in-sight'))],
     ];
   },

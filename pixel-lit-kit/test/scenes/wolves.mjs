@@ -13,13 +13,15 @@ export default {
     api.wolves(v.x + 30, v.z + 6, { stalk: v });
     // (who was out of doors within 14 m of a wolf as it came in among the huts: the sim's alarm, watched)
     const alarms = [], al = api.C.alarm;
-    api.C.alarm = (vv, wolf) => { if (vv === v) alarms.push({ at: api.minute(), x: wolf.x, z: wolf.z, near: up.filter((q) => !q.in && !q.asleep && api.dist(q, [wolf.x, wolf.z]) <= 14).map((q) => q.id) }); return al(vv, wolf); };
+    // (and what each of them says the instant the alarm has turned them: a run home of a few strides is over before a look)
+    api.C.alarm = (vv, wolf) => { if (vv !== v) return al(vv, wolf); const x = { at: api.minute(), x: wolf.x, z: wolf.z, near: up.filter((q) => !q.in && !q.asleep && api.dist(q, [wolf.x, wolf.z]) <= 14).map((q) => q.id) }; alarms.push(x); const r = al(vv, wolf); x.said = Object.fromEntries(x.near.map((id) => [id, api.C.living(id)?.say || ''])); return r; };
     Object.assign(api.my, { v, up, alarms });
   },
   minutes: 25,                                                            // (to ten past ten: the raid comes at ten)
   check(api) {
     const { up, alarms } = api.my, fight = 'A wolf. Somebody has to face it.', run = 'Wolves! Running for shelter.';
-    const ran = up.filter((q) => api.said(q, run)), faced = up.filter((q) => api.said(q, fight)), close = up.filter((q) => alarms.some((x) => x.near.includes(q.id)));
+    const once = (q, line) => !!api.said(q, line) || alarms.some((x) => x.said && x.said[q.id] === line);
+    const ran = up.filter((q) => once(q, run)), faced = up.filter((q) => once(q, fight)), close = up.filter((q) => alarms.some((x) => x.near.includes(q.id)));
     const sitting = close.filter((q) => !q.in && q.task && /^(idle|social)$/.test(q.task.k));
     return [
       ['the pack came in among the huts, with people near', alarms.length >= 1 && close.length > 0, `${api.events().filter((e) => /wolves|attack/.test(e.type)).map((e) => e.text).join(' | ')}; within 14 m: ${close.map((q) => q.name).join(', ')}`],

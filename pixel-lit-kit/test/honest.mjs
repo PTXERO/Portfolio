@@ -52,9 +52,9 @@ const real = (f) => { try { return fs.realpathSync(f); } catch { return path.res
 const MAIN = !!process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url));
 const arg = MAIN ? Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; })) : {};
 const QUICK = '7:0:20,1:912:20,1:1010:15', FULL = '1:0:60,7:0:60,13:0:60,7:912:60,13:912:60,1:912:190,1:1010:20:1';
-const DIR = path.resolve(arg.dir || path.join(HERE, '../demo/saga'));
+const DIR = path.resolve(arg.dir || (!MAIN && process.env.SAGA_DIR) || path.join(HERE, '../demo/saga'));   // (imported: SAGA_DIR, see test/scenes.mjs --dir)
 const EVERY = +(arg.every ?? 3), RUNS = (arg.runs ?? (arg.full ? FULL : QUICK)).split(',').filter(Boolean).map((x) => x.split(':').map(Number));
-const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
+const CACHE = path.resolve(arg.cache || (!MAIN && process.env.SAGA_CACHE) || path.join(HERE, '.honest-cache'));
 const SIMHASH = crypto.createHash('sha1').update(fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n')).digest('hex').slice(0, 10);
 const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.join(DIR, 'sim.js')).href);
 const { sunrise, sunset } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);

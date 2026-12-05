@@ -8,7 +8,7 @@ import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const DIR = path.resolve(HERE, '../../demo/saga');
+export const DIR = path.resolve(process.env.SAGA_DIR || path.join(HERE, '../../demo/saga'));   // (test/scenes.mjs --dir sets SAGA_DIR)
 const url = (f) => pathToFileURL(path.join(DIR, f)).href;
 const SIM = await import(url('sim.js'));
 const { hourTemp } = await import(url('clock.js'));
@@ -20,13 +20,23 @@ export const { watch, warmWorld, hardBreaks, RULES, SIMHASH } = H;
 // A world to stage a scene in: a seed (a fresh world, day 0, six in the morning of the first spring: one village round a
 // bare hearth, eleven people and no roofs), a kept lived-in world by name ('s1_w912': seed 1 after 912 days unwatched, the
 // third summer, two villages, children about; 's1_w1010': the same world in its third winter), or a .save file.
+// A kept world by name is pinned: test/.honest-cache/<name>.save, with no sim hash in its name, made the first time from
+// the honesty checker's kept world of the sim then (<name>_<simhash>.save, lived once when missing) and staged from ever
+// after, whatever the sim has become since (the sim loads older saves). The people, homes, villages and tales a scene names
+// are in that world; a world lived again by a changed sim is another world, without them. Delete the pin to make it again
+// (and expect the scenes that name people to need new names). Copy it with the cache to another checkout.
 export function world(base) {
   if (typeof base === 'number') return createSim({ seed: base });
-  const m = String(base).match(/^s(\d+)_w(\d+)$/);
-  if (m) return warmWorld(+m[1], +m[2]);                                  // (kept in test/.honest-cache; lived and kept the first time)
+  const f = keptFile(base);
+  if (f) {
+    if (!fs.existsSync(f)) { const [, seed, warm] = String(base).match(/^s(\d+)_w(\d+)$/); warmWorld(+seed, +warm); const tmp = `${f}.${process.pid}`; fs.copyFileSync(livedFile(base), tmp); fs.renameSync(tmp, f); }
+    return createSim({ state: fs.readFileSync(f, 'utf8') });
+  }
   return createSim({ state: fs.readFileSync(path.resolve(base), 'utf8') });
 }
-export const keptFile = (base) => { const m = String(base).match(/^s(\d+)_w(\d+)$/); return m ? path.join(H.CACHE, `s${m[1]}_w${m[2]}_${H.SIMHASH}.save`) : null; };
+export const keptFile = (base) => { const m = String(base).match(/^s(\d+)_w(\d+)$/); return m ? path.join(H.CACHE, `s${m[1]}_w${m[2]}.save`) : null; };
+// (the honesty checker's kept world of this sim, that a missing pin is made from)
+export const livedFile = (base) => { const m = String(base).match(/^s(\d+)_w(\d+)$/); return m ? path.join(H.CACHE, `s${m[1]}_w${m[2]}_${H.SIMHASH}.save`) : null; };
 
 // The helpers for one world. chk: the honesty checker watching it (watch(w)), or null (a world tried on the side, see luck).
 export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
@@ -141,7 +151,8 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   const fireSteps = (v, s, secs, act = 'sit', kind = 'fire') => [['go', ...s], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'company', kind], ['do', secs, act]];
   // where: [x, z] (standing there), 'fire' (a seat by the fire, as one who sat down there a while: "Sitting by the fire ..."),
   // 'door' (a place at their own door, or o.at's door; o.caller: a caller's place), 'doorway' (stepping out of their door
-  // this instant), 'indoors' (sitting in at home), 'asleep' (asleep at home, or by the fire with no roof).
+  // this instant), 'indoors' (sitting in at home), 'asleep' (asleep at home, or by the fire with no roof; o.out: out of
+  // doors though they have a roof, by the fire (true) or at [x, z]).
   // place() sets them there now; send() has them walk there from where they are. o.secs: how long they stay (default
   // half an hour), o.say: the line they set out with.
   function plant(p, where, o, walk) {
@@ -156,7 +167,7 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
     }
     else if (where === 'indoors' || where === 'asleep' || where === 'doorway') {
       const hm = o.at || C.home(p);
-      if (where === 'asleep' && !hm) { stand(p); const s = C.seat(p, v, 2.4); if (!walk) { p.in = 0; p.x = s[0]; p.z = s[1]; } C.plan(p, 'sleep', [['go', ...s], ['sleep']], v.fuel > 0 ? 'No roof of my own. Sleeping by the fire.' : 'No roof of my own. Sleeping by the cold hearth.'); }
+      if (where === 'asleep' && (!hm || o.out)) { stand(p); const s = Array.isArray(o.out) ? o.out : C.seat(p, v, 2.4); if (!walk) { p.in = 0; p.x = s[0]; p.z = s[1]; } C.plan(p, 'sleep', [['go', ...s], ['sleep']], hm ? '' : v.fuel > 0 ? 'No roof of my own. Sleeping by the fire.' : 'No roof of my own. Sleeping by the cold hearth.'); }
       else {
         if (!hm) throw new Error(`${p.name} has no home`);
         const inside = where === 'asleep' ? [['sleep']] : where === 'doorway' ? [['out'], ['do', secs, o.act || 'idle']] : [['fx', 'company', o.kind || 'dry'], ['do', secs, o.act || 'sit']];

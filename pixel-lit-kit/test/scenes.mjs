@@ -7,11 +7,16 @@
 //
 // Run from the pixel-lit-kit folder:
 //   node test/scenes.mjs                     every scene, in parallel (one process each)
-//   options: [--only=a,b] [--list] [--jobs=N (default: the cores)] [--json=out.json] [--quiet] [--verbose]
+//   options: [--only=a,b] [--list] [--jobs=N (default: the cores)] [--json=out.json] [--quiet] [--verbose] [--dir=D] [--cache=D]
+//            [--timeout=S (each scene, default 300; one at a time, --jobs=1, there is none)]
 //   --only     just these scenes (by name)          --list     name each scene and what it proves, and exit
 //   --verbose  every check of every scene, not only the failing ones
-// One line per scene: pass, FAIL, KNOWN (shows a known open bug, as expected), FIXED (a known bug no longer shows: clear
-// its `known`), or ERROR (the scene could not be staged), with the time it took. Exit 1 on any FAIL or ERROR.
+//   --dir      the sim to run them against (default demo/saga): a copy with a bug put in, to see the scene that covers it
+//              catch it; staged in the same pinned kept worlds (see base below). --cache: where those are (default
+//              test/.honest-cache)
+// One line per scene: pass, FAIL, KNOWN (shows a known open bug, as expected, and nothing else fails), FIXED (a known bug
+// no longer shows: clear its `known`), or ERROR (the scene could not be staged, or took longer than --timeout seconds,
+// default 300), with the time it took. Exit 1 on any FAIL or ERROR, 2 on a scene name there is no scene for.
 //
 // Writing a scene: a module in test/scenes/<name>.mjs whose default export is a plain object:
 //   export default {
@@ -20,12 +25,15 @@
 //     base: 7,                    // a fresh world of this seed (well under a second: eleven people round a bare hearth, no
 //                                 // roofs, day 0, 06:00, spring), or a kept lived-in world by name: 's1_w912' (seed 1, its
 //                                 // third summer: two villages, roofs, children) or 's1_w1010' (the same, its third winter);
-//                                 // kept in test/.honest-cache, lived once (a few minutes) when missing
+//                                 // pinned in test/.honest-cache as <name>.save, so that it stays the same world (with the
+//                                 // same people) when the sim changes: see world() in api.mjs
 //     setup(api) { ... },         // stage it: who is where, the hour, the weather, the store; keep what check needs on api.my
 //     minutes: 20,                // then the world lives this many minutes, a look at everyone every ten seconds
 //     check(api) { return [[label, pass, detail], ...]; },
-//     known: 'medium 1: ...',     // optional: a scene showing a known open bug. Reported KNOWN while it fails, FIXED
-//   };                            // once it passes; never a failure
+//     known: 'medium 1: ...',     // optional: a scene showing a known open bug. Mark the checks that show it with a fourth
+//                                 // element 'known' ([label, pass, detail, 'known']), or name the honesty rules whose HARD
+//     knownRules: ['named-near'], // breaks are it. Reported KNOWN while only those fail, FIXED once they pass (clear its
+//   };                            // known then); any other check failing is a FAIL, as in any scene
 // Prefer a fresh world with people placed over a lived one; one situation a scene, with its own expectations; and say
 // in check what the rule under test was given to read (api.rule(id).looks), so a scene cannot pass by never showing it.
 // The same scene gives the same result every run: nothing may read a clock or draw a random number outside the sim's
@@ -55,6 +63,9 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SCENES = path.join(HERE, 'scenes');
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
 const say = (...a) => { if (!arg.quiet) console.log(...a); };
+// (read by test/scenes/api.mjs and test/honest.mjs when imported, here and in each scene's own process)
+if (arg.dir) process.env.SAGA_DIR = path.resolve(arg.dir);
+if (arg.cache) process.env.SAGA_CACHE = path.resolve(arg.cache);
 const all = fs.readdirSync(SCENES).filter((f) => f.endsWith('.mjs') && f !== 'api.mjs').map((f) => f.slice(0, -4)).sort();
 const load = async (name) => (await import(pathToFileURL(path.join(SCENES, `${name}.mjs`)).href)).default;
 
@@ -67,12 +78,16 @@ async function runScene(name) {
     const w = A.world(sc.base), chk = A.watch(w, { seed: typeof sc.base === 'number' ? sc.base : 0 }), api = A.makeApi(w, chk);
     sc.setup(api); api.begin(); api.step(sc.minutes || 0);
     const mine = sc.check(api) || [];
-    out.checks = [...api.results, ...mine].map(([label, pass, detail]) => [label, !!pass, detail == null ? '' : String(detail)]);
+    out.checks = [...api.results, ...mine].map(([label, pass, detail, known]) => [label, !!pass, detail == null ? '' : String(detail), known === 'known' ? 'known' : '']);
     out.breaks = api.breaks().map((b) => ({ rule: b.rule, n: b.n, ex: b.ex.slice(0, 2).map((e) => `${e.when}, ${e.who}: "${e.line}" -- ${e.truth}`) }));
-    out.checks.push(['no HARD break of the honesty rules', !out.breaks.length, out.breaks.map((b) => `${b.rule} x${b.n}: ${b.ex[0] || ''}`).join(' | ')]);
-    if (chk.run.errors.length) out.checks.push(['the honesty checker ran without error', false, chk.run.errors[0].split('\n').slice(0, 3).join(' ')]);
-    const ok = out.checks.every((c) => c[1]);
-    out.status = ok ? (sc.known ? 'FIXED' : 'pass') : sc.known ? 'KNOWN' : 'FAIL';
+    // (the HARD breaks of a known scene's knownRules are its known bug; any other is a failure, in a known scene as in any)
+    const kr = new Set(sc.knownRules || []), brk = (l) => l.map((b) => `${b.rule} x${b.n}: ${b.ex[0] || ''}`).join(' | ');
+    const other = out.breaks.filter((b) => !kr.has(b.rule)), knownBreaks = out.breaks.filter((b) => kr.has(b.rule));
+    out.checks.push([`no HARD break of the honesty rules${kr.size ? ` (but ${[...kr].join(', ')})` : ''}`, !other.length, brk(other), '']);
+    if (kr.size) out.checks.push([`no HARD break of ${[...kr].join(', ')}`, !knownBreaks.length, brk(knownBreaks), 'known']);
+    if (chk.run.errors.length) out.checks.push(['the honesty checker ran without error', false, chk.run.errors[0].split('\n').slice(0, 3).join(' '), '']);
+    const failing = out.checks.filter((c) => !c[1]), unknown = failing.filter((c) => !sc.known || c[3] !== 'known');
+    out.status = !failing.length ? (sc.known ? 'FIXED' : 'pass') : unknown.length ? 'FAIL' : 'KNOWN';
   } catch (e) { out.status = 'ERROR'; out.error = String(e && e.stack || e).split('\n').slice(0, 4).join('\n'); }
   out.secs = Number(process.hrtime.bigint() - t0) / 1e9;
   return out;
@@ -91,7 +106,7 @@ if (arg.list) {
 const A = await import(pathToFileURL(path.join(SCENES, 'api.mjs')).href);
 for (const base of new Set(await Promise.all(pickd.map(async (n) => (await load(n)).base)))) {
   const f = A.keptFile(base); if (!f || fs.existsSync(f)) continue;
-  say(`  living ${base} once (kept in ${path.relative(process.cwd(), f)}): a few minutes`); A.world(base);
+  say(`  pinning ${base} as ${path.relative(process.cwd(), f)}${fs.existsSync(A.livedFile(base)) ? '' : ': living it first, a few minutes'}`); A.world(base);
 }
 
 const jobs = Math.max(1, Math.min(+(arg.jobs ?? os.availableParallelism?.() ?? os.cpus().length), pickd.length));
@@ -101,13 +116,14 @@ const line = (r) => {
   const tag = { pass: 'pass ', FAIL: 'FAIL ', KNOWN: 'KNOWN', FIXED: 'FIXED', ERROR: 'ERROR' }[r.status];
   say(`${tag} ${r.secs.toFixed(1).padStart(5)} s  ${r.name}${r.known ? `  (known: ${r.known})` : ''}`);
   if (r.error) say(`        ${r.error.replace(/\n/g, '\n        ')}`);
-  for (const [label, pass, detail] of r.checks) if (!pass || arg.verbose) say(`        ${pass ? 'ok  ' : 'no  '} ${label}${detail && (!pass || arg.verbose) ? `: ${detail}` : ''}`);
+  for (const [label, pass, detail, known] of r.checks) if (!pass || arg.verbose) say(`        ${pass ? 'ok  ' : 'no  '} ${known && r.known ? '(the known bug) ' : ''}${label}${detail && (!pass || arg.verbose) ? `: ${detail}` : ''}`);
 };
 const flush = () => { while (shown < results.length && results[shown]) line(results[shown++]); };
 const child = (name) => new Promise((ok) => {
   const k = spawn(process.execPath, [fileURLToPath(import.meta.url), `--one=${name}`], { stdio: ['ignore', 'pipe', 'pipe'] });
   let so = '', se = ''; k.stdout.on('data', (d) => { so += d; }); k.stderr.on('data', (d) => { se += d; });
-  k.on('exit', (code) => { const m = so.match(/@@SCENE@@(.*)\n?$/); ok(m ? JSON.parse(m[1]) : { name, status: 'ERROR', secs: 0, checks: [], error: `exit ${code}: ${(se || so).trim().split('\n').slice(-4).join('\n')}` }); });
+  const t0 = Date.now(), limit = +(arg.timeout ?? 300), timer = setTimeout(() => k.kill('SIGKILL'), limit * 1000);
+  k.on('exit', (code, sig) => { clearTimeout(timer); const m = so.match(/@@SCENE@@(.*)\n?$/); ok(m ? JSON.parse(m[1]) : { name, status: 'ERROR', secs: (Date.now() - t0) / 1000, checks: [], error: sig === 'SIGKILL' ? `took longer than ${limit} s (--timeout): stopped` : `exit ${code}: ${(se || so).trim().split('\n').slice(-4).join('\n')}` }); });
 });
 if (jobs === 1) for (let i = 0; i < pickd.length; i++) { results[i] = await runScene(pickd[i]); flush(); }
 else {
@@ -117,5 +133,5 @@ else {
 const secs = Number(process.hrtime.bigint() - T0) / 1e9, n = (s) => results.filter((r) => r.status === s).length;
 const bad = n('FAIL') + n('ERROR');
 say(`\n${results.length} scenes in ${secs.toFixed(1)} s (${jobs} at once): ${n('pass')} pass${n('FAIL') ? `, ${n('FAIL')} FAIL` : ''}${n('ERROR') ? `, ${n('ERROR')} ERROR` : ''}${n('KNOWN') ? `, ${n('KNOWN')} known open bugs shown` : ''}${n('FIXED') ? `, ${n('FIXED')} known bugs no longer shown (FIXED: clear their known)` : ''}`);
-if (arg.json) { fs.writeFileSync(arg.json, JSON.stringify({ simhash: A.SIMHASH ?? null, secs, jobs, scenes: results }, null, 1)); say(`details: ${arg.json}`); }
+if (arg.json) { fs.writeFileSync(arg.json, JSON.stringify({ dir: A.DIR, simhash: A.SIMHASH ?? null, secs, jobs, scenes: results }, null, 1)); say(`details: ${arg.json}`); }
 process.exit(bad ? 1 : 0);

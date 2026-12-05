@@ -24,7 +24,7 @@ export default {
     return [
       ['the children were at play out of doors as it came on to rain', playing.length >= 2, playing.map((q) => q.name).join(', ')],
       ['the mothers sitting out went in', [bri, pika].every((q) => q.in || q.io || api.thought(q, 'It has come on to rain.')), [bri, pika].map((q) => api.brief(q)).join('; ')],
-      ['no child was still at play out of doors three minutes into the rain', !after.length, after.map(([n, m]) => `${n}: ${m.toFixed(1)} min`).join(', ') + ' | ' + kids.map((q) => api.brief(q)).join('; ')],
+      ['no child was still at play out of doors three minutes into the rain', !after.length, after.map(([n, m]) => `${n}: ${m.toFixed(1)} min`).join(', ') + ' | ' + kids.map((q) => api.brief(q)).join('; '), 'known'],
     ];
   },
 };

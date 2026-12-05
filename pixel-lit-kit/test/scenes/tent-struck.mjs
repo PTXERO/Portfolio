@@ -9,7 +9,10 @@ export default {
     api.step(1);
     api.expect('they sit in the tent first', h.in === tent.id && /indoors/i.test(h.say || '') || h.in === tent.id, `${api.brief(h)}, in ${h.in}`);
     const hut = api.build(h);
-    Object.assign(api.my, { h, tent, hut });
+    // (at the strike and at every look after: a line saying indoors while not inside a building still standing)
+    const wrong = [], see = () => { if (/indoors/i.test(h.say || '') && !(h.in && api.S.buildings.some((b) => b.id === h.in))) wrong.push(`${api.minute().toFixed(2)} min: "${h.say}" (in ${h.in})`); };
+    see(); api.each(see);
+    Object.assign(api.my, { h, tent, hut, wrong });
   },
   minutes: 3,
   check(api) {
@@ -17,7 +20,7 @@ export default {
     return [
       ['the tent is gone', !api.S.buildings.includes(tent), ''],
       ['the one inside thought "The tent has been taken down."', !!api.thought(h, 'The tent has been taken down.', 0), api.mind(h, 0).map((e) => e.text).join(' / ')],
-      ['no line after says they are indoors while out under the sky', !api.lines(h).some((l) => /indoors/i.test(l.say)) || h.in !== 0, api.lines(h).map((l) => l.say).join(' / ')],
+      ['no line after says they are indoors while out under the sky', !api.my.wrong.length, `${api.my.wrong.slice(0, 3).join('; ')} | ${api.lines(h).map((l) => l.say).join(' / ')}`],
       ['indoors-line was read', api.rule('indoors-line').looks > 0, JSON.stringify(api.rule('indoors-line'))],
     ];
   },

@@ -22,7 +22,7 @@ export default {
     return [
       [`${host.name}'s door is in among the fire's seats`, Math.hypot(d[0] - hearth[0], d[1] - hearth[1]) < 3.6, `${Math.hypot(d[0] - hearth[0], d[1] - hearth[1]).toFixed(1)} m from the hearth`],
       [`${caller.name} called on ${host.name}, and ${host.name} came out`, called && !!api.thought(host, `${caller.name} came to call.`), api.mind(host).map((m) => m.text).join(' / ')],
-      ['side by side, each names the other', together.length > 0 && !unnamed.length, unnamed.slice(0, 2).map((x) => `${x.min.toFixed(2)} min: ${caller.name} "${x.c}", ${host.name} "${x.h}"`).join('; ')],
+      ['side by side, each names the other', together.length > 0 && !unnamed.length, unnamed.slice(0, 2).map((x) => `${x.min.toFixed(2)} min: ${caller.name} "${x.c}", ${host.name} "${x.h}"`).join('; '), 'known'],
     ];
   },
 };
