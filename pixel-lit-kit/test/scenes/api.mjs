@@ -106,7 +106,9 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   // HARD breaks that fail it (breaks()); what the checker found while the scene was being staged (people set down where
   // they were not, the hour moved on) is kept apart (breaks({ staging: true })), shown but not failed on
   api.begin = () => { begin = S.ms; observe(); mark = counts(); staged = true; return begin; };
-  const counts = () => (chk ? Object.fromEntries(Object.entries(chk.run.rules).map(([k, r]) => [k, { n: r.bad + r.badEvents, ex: r.ex.length }])) : null);
+  // (the checker keeps a rule's first six examples, and no line twice: those found while staging are set aside here, so
+  // that a break after begin still comes with its own examples)
+  const counts = () => (chk ? Object.fromEntries(Object.entries(chk.run.rules).map(([k, r]) => [k, { n: r.bad + r.badEvents, ex: r.ex.splice(0) }])) : null);
   api.clockText = (t = S.t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 
   // ---- people -------------------------------------------------------------------------------------------------------------
@@ -403,11 +405,12 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   api.events = (type, since = begin) => S.events.filter((e) => e.t * MS >= since && (!type || e.type === type));
   // the checker's counts for a rule over the whole scene, its staging too (looks: lines shown or things done; bad: breaches):
   // a scene whose happening is staged in setup (a theft, the trader) reads its rule's bad here
-  api.rule = (id) => { const r = chk.run.rules[id]; return { looks: r.shown + r.events, bad: r.bad + r.badEvents, subs: r.subs, ex: r.ex }; };
-  // the HARD breaches since the end of staging (begin), or, o.staging, those found while the scene was staged
+  api.rule = (id) => { const r = chk.run.rules[id], m = mark ? mark[id] : null; return { looks: r.shown + r.events, bad: r.bad + r.badEvents, subs: r.subs, ex: m ? [...m.ex, ...r.ex] : r.ex }; };
+  // the HARD breaches since the end of staging (begin), or, o.staging, those found while the scene was staged (before
+  // begin: all of them, either way)
   api.breaks = (o = {}) => hardBreaks(chk.run).map((b) => {
-    const m = mark ? mark[b.rule] : null, n0 = m ? m.n : o.staging ? b.n : 0, e0 = m ? m.ex : o.staging ? b.ex.length : 0;
-    return o.staging ? { ...b, n: n0, ex: b.ex.slice(0, e0) } : { ...b, n: b.n - n0, ex: b.ex.slice(e0) };
+    const m = mark ? mark[b.rule] : null;
+    return !m ? b : o.staging ? { ...b, n: m.n, ex: m.ex } : { ...b, n: b.n - m.n };
   }).filter((b) => b.n > 0);
   // a check made while the scene runs (reported with check()'s): [label, pass, detail]
   api.expect = (label, pass, detail = '') => { results.push([label, !!pass, detail]); return !!pass; };
