@@ -161,6 +161,10 @@ body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothin
 .saga .ev.open{border-left:2px solid var(--ember);padding-left:8px}
 .saga .ev.cause{border-left:2px solid var(--grain);margin-left:calc(var(--d,1)*10px);padding-left:8px}
 .saga .ev.cause::before{content:"because ";color:var(--ember)}
+.saga .ev.cause.sick>span{display:block;margin-top:4px;overflow-wrap:anywhere}
+.saga .ev.cause.sick>span:first-of-type{display:inline;margin-top:0}
+.saga .ev.cause.sick>small,.saga .ev.say>small{display:block;margin-top:4px;color:var(--lip)}
+.saga .ev.say{border-left:2px solid var(--grain);margin-left:10px;padding-left:8px}
 .saga .ev.fresh>span{color:var(--moss)}
 .saga .ev.gone>span{color:var(--straw);text-decoration:line-through;text-decoration-thickness:2px}
 

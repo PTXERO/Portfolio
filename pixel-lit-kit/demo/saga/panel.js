@@ -5,11 +5,12 @@ import { BUILD } from './build.js?b=21';
 import { NAME } from './town.js?b=21';
 import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=21';
 import { MOTIVE, STAGE } from './legends.js?b=21';
+import { ILL } from './sick.js?b=21';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'];
-const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', corrected: 'Set right in front of everyone', slighted: 'Made little of in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Over the fever', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
+const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', corrected: 'Set right in front of everyone', slighted: 'Made little of in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Got well again', sick: 'Sick', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
 // How long something takes, said the way a person would say it.
 const span = (secs) => (secs < 90 ? `${Math.max(1, Math.round(secs))} s` : secs < 5400 ? `${Math.round(secs / 60)} min` : secs < 129600 ? `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0)} h` : `${(secs / 86400).toFixed(secs < 864000 ? 1 : 0)} days`);
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -181,8 +182,17 @@ export function createPanel(ctx) {
   function chronicle() {
     const st = S(), min = ui.major ? 3 : 2, list = []; for (let i = st.events.length - 1; i >= 0 && list.length < 70; i--) if (st.events[i].w >= min || st.events[i].id === ui.open) list.push(st.events[i]);
     let out = `<div class="row"><label class="check"><input type="checkbox" data-act="major" ${ui.major ? 'checked' : ''}>Only the great events</label><span class="hint">Pick an event to see why it happened.</span></div><ol class="chron">`;
-    for (const e of list) { out += eventLi(e, 0, e.id === ui.open ? 'open' : ''); if (e.id === ui.open) { const chain = sim().why(e.id).slice(1); out += chain.length ? chain.map(([c, d]) => eventLi(c, d, 'cause')).join('') : '<li class="ev cause" style="--d:1"><span>No cause on record: it simply happened.</span></li>'; } }
+    for (const e of list) { out += eventLi(e, 0, e.id === ui.open ? 'open' : ''); if (e.id === ui.open) { const b = SICK.has(e.type) && sim().C.sickBecause?.(e); if (b) { out += because(b); continue; } const chain = sim().why(e.id).slice(1); out += chain.length ? chain.map(([c, d]) => eventLi(c, d, 'cause')).join('') : '<li class="ev cause" style="--d:1"><span>No cause on record: it simply happened.</span></li>'; } }
     return out + '</ol>';
+  }
+  // A sickness's true chain, as the events recorded it when each case began (up to three links), then what the village says
+  // of it, and whether that is right. The village does not know the chain; the card says so.
+  const SICK = new Set(['sick', 'ill', 'outbreak']);
+  const named = (text, ids) => { let t = esc(text); for (const id of ids) { const p = id && sim().person(id); if (p && t.includes(esc(p.name))) t = t.replace(esc(p.name), `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(p.name)}</button>`); } return t; };
+  function because(b) {
+    const lines = b.lines.map((l) => `<span>${named(l.text, l.ids)}</span>`).join('');
+    const say = b.say ? `<li class="ev say" style="--d:1"><span>They say: ${named(b.say.text, b.say.ids)}</span>${b.say.k === 'none' ? '' : `<small>${b.say.right ? 'right, by accident' : 'wrong'}</small>`}</li>` : '';
+    return `<li class="ev cause sick" style="--d:1">${lines}<small>(${esc(b.village)} does not know this.)</small></li>${say}`;
   }
   const bar = (label, v, bad = 0.25) => `<div class="need"><span>${label}</span><b><i class="${v < bad ? 'low' : ''}" style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></b></div>`;
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
@@ -195,7 +205,7 @@ export function createPanel(ctx) {
     if (p.dead) return `<div class="card"><header><div><strong>${esc(p.name)} ${esc(p.family)}${p.epithet ? ` <em>${esc(p.epithet)}</em>` : ''}</strong><span>${p.left ? 'Left' : 'Died'} ${cal(p.died)} · ${sim().years(p)} · ${esc(p.role || '')}</span></div></header><p>${p.left ? 'Walked away and was not seen again.' : `Died ${esc(p.cause)}.`}${p.grave ? ' Buried in ' + esc(v?.name ?? '') + '.' : ''}</p>${fam}${told}<h3>A life</h3><ol class="chron">${bio}</ol></div>`;
     const mood = sim().moodOf(p), thoughts = p.th.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map((t) => `<li class="${t[1] < 0 ? 'neg' : 'pos'}"${t[3] ? ` data-e="${t[3]}"` : ''}><span>${THOUGHT[t[0]] ?? (t[0] === 'meal' ? (t[1] > 0 ? 'Ate well' : 'Plain food') : t[0])}</span><b>${t[1] > 0 ? '+' : ''}${Math.round(t[1] * 100)}</b></li>`).join('');
     const skills = Object.entries(p.skill).sort((a, b) => b[1] - a[1]).slice(0, 4).filter((x) => x[1] >= 1).map(([k, x]) => `${k} ${x.toFixed(1)}`).join(' · ');
-    const bodyBits = [...p.wounds.map((w) => `wounded ${w.part}`), ...p.marks.map((m) => `scarred ${m}`), p.sick ? 'feverish' : '', p.preg ? 'with child' : '', p.coat > 0 ? 'has a winter coat' : ''].filter(Boolean).join(', ');
+    const bodyBits = [...p.wounds.map((w) => `wounded ${w.part}`), ...p.marks.map((m) => `scarred ${m}`), p.sick ? ILL[p.sick.k]?.ing ?? 'sick' : '', p.preg ? 'with child' : '', p.coat > 0 ? 'has a winter coat' : ''].filter(Boolean).join(', ');
     const rel = Object.entries(p.rel).map(([id, r]) => [sim().person(+id), r.a]).filter((x) => x[0] && !x[0].dead).sort((a, b) => b[1] - a[1]);
     const relLi = ([q, a]) => `<li>${pLink(q.id)}<span>${a > 0.6 ? 'dear to them' : a > 0.3 ? 'friend' : a > 0.08 ? 'gets along' : a > -0.2 ? 'neutral' : a > -0.5 ? 'dislikes' : 'enemy'}</span></li>`;
     const rumour = st.rumours.find((r) => r.open && r.about === p.id);
