@@ -74,8 +74,8 @@ rule('with-the-others-said', { kind: 'mind', sev: 'false', tpl: 'Going to sit by
 rule('fire-names', { kind: 'say', sev: 'false', tpl: 'Sitting by the fire with {P}, {Q} and N others. (also "Eating ...", "at the hearth")', claim: 'each {P} is seated at the fire (no walk under way, sitting, warming, eating, listening or talking, awake, within 3.6 m, and not holding a place of another kind there, a seat at a house door, say); at least names + N are seated; and I am there myself' });
 rule('door-names', { kind: 'say', sev: 'false', tpl: 'Sitting at my door with {P}, {Q} and N others. / Sitting at {H}\'s door with {P} ...', claim: 'each {P} holds a place at the same door, is at something done in place there and within 3.4 m of me; at least names + N are there' });
 rule('door-all', { kind: 'say', sev: 'odd', tpl: 'Sitting at {H}\'s door with {P}. / Sitting at my own door.', claim: 'the line names (or counts) everyone sitting at that door beside me' });
-rule('row-names', { kind: 'say', sev: 'false', tpl: 'Lying in the grass at the edge of the green with {P}, {Q} and N others. / Sitting by the water with {P}.', claim: 'each {P} holds a place in the same row (the sun row on the green, the bank), is at the same thing there (lying in the sun, sitting by the water) and within 3.4 m of me; at least names + N are there' });
-rule('row-all', { kind: 'say', sev: 'odd', tpl: 'Lying in the grass at the edge of the green. / Sitting by the water.', claim: 'the line names (or counts) everyone at the same thing in that row beside me' });
+rule('row-names', { kind: 'say', sev: 'false', tpl: 'Lying in the grass at the edge of the green with {P}, {Q} and N others. / Sitting by the water with {P}. / Passing the time at the well (Looking over the corn, Seeing what is left in the store, Standing at the edge of the wood) with {P}.', claim: 'each {P} is at the same thing there (lying in the sun, sitting by the water, at the well...: the arrival step their plan went through), whatever place they hold (a place in the row, or one beside a friend gone over to), at something done in place, and within 3.4 m of me; at least names + N are there' });
+rule('row-all', { kind: 'say', sev: 'odd', tpl: 'Lying in the grass at the edge of the green. / Sitting by the water. / Passing the time at the well. ...', claim: 'the line names (or counts) everyone at the same thing beside me (within 3.4 m), whatever place they hold' });
 rule('by-the-fire', { kind: 'say', sev: 'false', tpl: '... by the fire ...', claim: 'the fire is lit, and (once there) I am within 4.6 m of it' });
 rule('fire-lit-said', { kind: 'mind', sev: 'false', tpl: '... by the fire ... (when said)', claim: 'when said: the fire is lit' });
 rule('cold-line', { kind: 'say', sev: 'stale', tpl: 'Cold to the bone. Going to the fire.', claim: 'I am still cold (warm < 0.85) and the fire is lit' });
@@ -122,6 +122,11 @@ rule('why-nothing-presses', { kind: 'why', sev: 'false', tpl: 'take it easy · n
 rule('company-water', { kind: 'why', sev: 'false', tpl: 'walk down to the water · there was company down by the water', claim: 'at least two others are within 6 m of the landing and not of the fire\'s circle (3.6 m from the hearth): those sitting at a fire close by the landing are not company by the water' });
 rule('day-done-said', { kind: 'mind', sev: 'false', tpl: 'The day is done. Going home to sleep. / The day is done. Time to sleep. (when said)', claim: 'said in the evening or the night after it, not in the small hours before dawn (then the day has not begun)' });
 rule('quiet-water', { kind: 'why', sev: 'false', tpl: 'walk down to the water · it was quiet by the water', claim: 'at most one other person is within 6 m of the landing' });
+rule('quiet-door', { kind: 'why', sev: 'false', tpl: 'sit at my own door · it was quiet at my own door', claim: 'as it is weighed, nobody is at that door: holding a place at it, or within 3 m of it, at something done in place, awake and out of doors' });
+rule('door-company', { kind: 'why', sev: 'false', tpl: 'sit at my own door · {P} and {Q} were at my door', claim: 'as it is weighed, each {P} is at that door (as for quiet-door), and as many as are named (up to three, then a count) are there' });
+rule('door-seen', { kind: 'why', sev: 'unknowable', tpl: 'sit at my own door · it was quiet at my own door / {P} was at my door', claim: 'as it is weighed, I can see that door (out of doors and within sight of it: 30 m by day, 15 m in the dark) or am in that house; otherwise the reason says no more than "to sit a while at my own door"' });
+rule('play-waiting', { kind: 'say', sev: 'false', tpl: 'Waiting for {P} to play.', claim: 'each {P} is in my game, not there yet (walking over), and within 10 m of me' });
+rule('play-moving', { kind: 'say', sev: 'false', tpl: 'Going over by Mother (by {C}, by the fire) to play on.', claim: 'I am at play and on my way, and where I am going is within 8 m of that carer, settled there (or within 6 m of the fire\'s side); said only by a little one whose game moves' });
 rule('alone-edge', { kind: 'why', sev: 'odd', tpl: 'walk out to the edge of the wood · to be on my own a while', claim: 'when the plan is made, nobody else is at, or bound for, that stretch of the edge (within 6 m)' });
 rule('roof-motive', { kind: 'mind', sev: 'false', tpl: 'I am tired of sleeping under canvas (thoughts and reasons)', claim: '"sleeping under canvas" only from someone whose home is a tent; and no reason starts with a lower-case "i "' });
 // deeds and the chronicle (fixes 11, 13, 15, 17)
@@ -132,13 +137,13 @@ rule('wedding-dead', { kind: 'say', sev: 'false', tpl: 'Celebrating the wedding 
 rule('body-store', { kind: 'say', sev: 'false', tpl: 'Carrying this back to the store. (with a body) / a body put down at the store', claim: 'nobody carries a body to the store or puts one down there' });
 rule('grave-grief', { kind: 'mind', sev: 'false', tpl: "Going to {P}'s grave.", claim: '{P} is the death I am grieving' });
 // the rest
-rule('had-to-go', { kind: 'mind', sev: 'false', tpl: '{H} had to go.', claim: 'when thought: {H} has gone, is going in, is 3.4 m or more from me, or is walking off to somewhere 3.4 m or more from me (one who sits on at the same door, or stands there, has not gone)' });
-rule('not-home-in-sight', { kind: 'mind', sev: 'false', tpl: '{P} was not at home. / Waited, but {P} did not come.', claim: 'when thought: {P} is not in plain sight (awake, out of doors, within 15 m): a friend in sight is gone to, not said to be away' });
+rule('went-off', { kind: 'mind', sev: 'false', tpl: '{H} went off. / {H} went in.', claim: 'when thought: {H} has gone, is going in, is 3.4 m or more from me, or is walking off to somewhere 3.4 m or more from me (one who sits on at the same door, or stands there, has not gone); "went in": {H} is indoors, going in, or bound in at a door a few steps off; and what was seen is said, not why: never "{H} had to go."' });
+rule('not-home-in-sight', { kind: 'mind', sev: 'false', tpl: '{P} was not at home. / Waited, but {P} did not come.', claim: 'when thought: {P} is not in plain sight (awake, out of doors, within 30 m by day, 15 m in the dark): a friend in sight is gone to, not said to be away' });
 rule('coming-home', { kind: 'say', sev: 'false', tpl: '{P} is coming home.', claim: 'the caller waits at {P}\'s door and {P} is on the way to it: walking a walk that ends by that door or goes in at it, or going in at it this moment (that it was seen is read when it is thought: coming-home-said; a path that takes {P} a moment behind a house does not make it untrue)' });
-rule('coming-home-said', { kind: 'mind', sev: 'false', tpl: '{P} is coming home.', claim: 'when thought: {P} is in sight (awake, out of doors, within 15 m) and on the way to that door, as for coming-home' });
-rule('waiting-in-sight', { kind: 'say', sev: 'false', tpl: 'Waiting for {P} at her door.', claim: '{P} is not in plain sight (awake, out of doors, within 15 m): one who comes into sight is gone to at once' });
-rule('call-in-sight', { kind: 'why', sev: 'false', tpl: 'call on {P} · {P} was a friend(, and at home)', claim: 'as it is weighed, {P} is not in plain sight (awake, out of doors, within 15 m), unless the reason says {P} was sitting out at their own door and they are' });
-rule('why-in-sight', { kind: 'why', sev: 'unknowable', tpl: 'go over to {P} · {P} was a friend, and she was sitting by the water / I saw {P} ...', claim: 'as it is weighed, {P} is in plain sight (awake, out of doors, within 15 m)' });
+rule('coming-home-said', { kind: 'mind', sev: 'false', tpl: '{P} is coming home.', claim: 'when thought: {P} is in sight (awake, out of doors, within 30 m by day, 15 m in the dark) and on the way to that door, as for coming-home' });
+rule('waiting-in-sight', { kind: 'say', sev: 'false', tpl: 'Waiting for {P} at her door.', claim: '{P} is not in plain sight (awake, out of doors, within 30 m by day, 15 m in the dark): one who comes into sight is gone to at once' });
+rule('call-in-sight', { kind: 'why', sev: 'false', tpl: 'call on {P} · {P} was a friend(, and at home)', claim: 'as it is weighed, {P} is not in plain sight (awake, out of doors, within 30 m by day, 15 m in the dark), unless the reason says {P} was sitting out at their own door and they are' });
+rule('why-in-sight', { kind: 'why', sev: 'unknowable', tpl: 'go over to {P} · {P} was a friend, and she was sitting by the water / I saw {P} ...', claim: 'as it is weighed, {P} is in plain sight (awake, out of doors, within 30 m by day, 15 m in the dark)' });
 rule('call-end', { kind: 'mind', sev: 'false', tpl: '{P} was asleep. / {P} could not come out. / {P} was busy. / {P} was out, and busy. / {P} had gone off. / {P} had gone in.', claim: 'when thought: asleep, {P} is asleep; could not come out, {P} is indoors; busy, {P} is within 3.5 m; out and busy, {P} is in plain sight; gone off, {P} is not within 3.4 m of me; gone in, {P} is indoors' });
 rule('play-solo-false', { kind: 'say', sev: 'false', tpl: 'Playing on my own. / Playing by Mother. / Playing with {P}.', claim: 'no child within 3 m of me whose own line names me among their playmates is left out of mine' });
 rule('play-solo-said', { kind: 'mind', sev: 'false', tpl: 'Playing on my own. / Playing with {P}. (when thought)', claim: 'when thought: no child within 3 m of me whose own line names me among their playmates is left out of it' });
@@ -158,7 +163,7 @@ const KINDS = () => ({ say: 0, why: 0, mind: 0, card: 0, scene: 0, event: 0 });
 const TOT = { runs: [], samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])) };
 const SEASON = ['spring', 'summer', 'autumn', 'winter'];
 // rules the selftest also tries on scenes it stages (a festival with guests; the fire, a call, a game, a row, an incident)
-const STAGED = new Set(['guest-hour', 'why-everyone-there', 'with-the-others', 'with-the-others-said', 'sitting-with-others', 'witness-awake', 'begun-tale', 'had-to-go',
+const STAGED = new Set(['guest-hour', 'why-everyone-there', 'with-the-others', 'with-the-others-said', 'sitting-with-others', 'witness-awake', 'begun-tale', 'went-off', 'quiet-door', 'door-company', 'door-seen', 'play-waiting',
   'not-home-in-sight', 'waiting-in-sight', 'call-in-sight', 'call-end', 'good-talk-real', 'blows-said', 'word-near', 'play-solo-false', 'play-solo-said', 'woodpile-low', 'cold-line', 'cold-fire-out', 'grave-grief', 'row-names', 'row-all', 'coming-home', 'coming-home-said']);
 const looksAt = (id) => ['say', 'card', 'scene'].includes(RULES[id].kind);       // counted per look, not per thing written or done
 
@@ -213,7 +218,9 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     else n.warm = Math.min(1, n.warm + dt * 0.3);
     return n;
   };
-  const pressing = (n) => [n.food < 0.2 ? `food ${f1(n.food)}` : '', n.thirst < 0.15 ? `water ${f1(n.thirst)}` : '', n.warm < 0.25 ? `warmth ${f1(n.warm)}` : ''].filter(Boolean);
+  // (hurt: in a bad way, as the sim's healers see it: a fever past 0.3, or a wound past 0.35)
+  const hurtOf = (p) => (!!p.sick && p.sick.sev > 0.3) || p.wounds.some((x) => x.sev > 0.35);
+  const pressing = (n, p = null) => [n.food < 0.2 ? `food ${f1(n.food)}` : '', n.thirst < 0.15 ? `water ${f1(n.thirst)}` : '', n.warm < 0.25 ? `warmth ${f1(n.warm)}` : '', p && hurtOf(p) ? 'hurt' : ''].filter(Boolean);
   // Who is at a village's fire: awake, out of doors, within 4.6 m of it and not just walking past.
   const atFire = (v, but, heading = false) => { const h = hearth(v); return S.people.filter((q) => q !== but && !q.gone && q.age >= WALKS && !q.in && !q.asleep && q.village === v.id && (() => { const g = q.leg ? goal(q) : null; if (dist(q, h) < 4.6) return !q.leg || (g && Math.hypot(g[0] - h[0], g[1] - h[1]) < 4.6); return heading && q.leg && g && Math.hypot(g[0] - h[0], g[1] - h[1]) < 4.6; })()); };
 
@@ -314,14 +321,16 @@ function runWorld(seed, days, hooks = true, warm = 0) {
   const doorKeyOf = (q, pre = 'door:') => { const s = q.task && q.task.spot; return s && s[0].startsWith(pre) ? s[0] : null; };
   // (in a row, only those at the same thing: the company step their plan went through, 'sun' or 'water')
   const companyStep = (q) => { const t = q.task; if (!t) return ''; for (let i = Math.min(t.i, t.steps.length - 1); i >= 0; i--) { const s = t.steps[i]; if (s[0] === 'fx' && s[1] === 'company') return s[2]; } return ''; };
-  const atDoorWith = (p, pre = 'door:') => { const k = doorKeyOf(p, pre); if (!k) return []; const kind = pre === 'door:' ? null : companyStep(p); return S.people.filter((q) => q !== p && !q.gone && !q.leg && !q.in && !q.io && doorKeyOf(q, pre) === k && stepOf(q) && stepOf(q)[0] === 'do' && dist(p, q) < 3.4 && (!kind || companyStep(q) === kind)); };
+  // (beside me at the same thing, whatever place each holds: pre 'row:<kind>', the arrival step their plan went through)
+  const atRowWith = (p, kind) => S.people.filter((q) => q !== p && !q.gone && !q.leg && !q.in && !q.io && stepOf(q) && stepOf(q)[0] === 'do' && dist(p, q) < 3.4 && companyStep(q) === kind);
+  const atDoorWith = (p, pre = 'door:') => { if (pre.startsWith('row:')) return atRowWith(p, pre.slice(4)); const k = doorKeyOf(p, pre); if (!k) return []; const kind = pre === 'door:' ? null : companyStep(p); return S.people.filter((q) => q !== p && !q.gone && !q.leg && !q.in && !q.io && doorKeyOf(q, pre) === k && stepOf(q) && stepOf(q)[0] === 'do' && dist(p, q) < 3.4 && (!kind || companyStep(q) === kind)); };
   const RE_DOOR = /^Sitting at (?:my|(\S+)'s|a friend's) (?:own )?door(?: with (.+?))?\.$/;
   function chkDoorNames(p, m, pre = 'door:') {
     if (!m[2]) return null; const there = atDoorWith(p, pre); let names = 0, more = 0;
     for (const it of listOf(m[2])) {
       const k = count(it); if (k >= 0) { more += k; continue; }
       const q = named(it, p); names++; if (!q) return ['no-such-person', `nobody called ${it} is alive`];
-      if (!there.includes(q)) return [doorKeyOf(q, pre) === doorKeyOf(p, pre) ? 'not-beside' : pre === 'door:' ? 'not-at-this-door' : 'not-in-this-row', `${brief(q, p)}${q.task && q.task.spot ? ` (holds ${q.task.spot[0]})` : ''}`];
+      if (!there.includes(q)) return [pre.startsWith('row:') ? (companyStep(q) === pre.slice(4) ? 'not-beside' : 'not-at-this') : doorKeyOf(q, pre) === doorKeyOf(p, pre) ? 'not-beside' : 'not-at-this-door', `${brief(q, p)}${q.task && q.task.spot ? ` (holds ${q.task.spot[0]})` : ''}`];
     }
     return there.length < names + more ? ['fewer-than-said', `${there.length} ${pre === 'door:' ? 'at the door' : 'in the row'} with me (${there.map((x) => x.name).join(', ') || 'nobody'})`] : null;
   }
@@ -330,16 +339,32 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     const items = m[2] ? listOf(m[2]) : [], said = items.reduce((n, it) => n + (count(it) >= 0 ? count(it) : 1), 0);
     return said < there.length ? ['left-out', `${there.length} ${pre === 'door:' ? 'at the door' : 'in the row'} with me: ${there.map((x) => `${x.name} "${x.say}"`).join('; ')}`] : null;
   }
-  // "Lying in the grass at the edge of the green with A and B." / "Sitting by the water with A.": a row is read as a door is
-  // (m[2]: the names; the sun row is keyed sun:<village>, the bank is one key, 'bank')
-  const RE_ROW = /^(Lying in the grass at the edge of the green|Sitting by the water)(?: with (.+?))?\.$/;
-  const rowPre = (m, p) => m[1].startsWith('Lying') ? 'sun:' : (p.task && p.task.spot && p.task.spot[0].startsWith('by:') ? p.task.spot[0] : 'bank');      // (one gone over to sit by somebody on the bank holds a place beside them: by:<id>)
+  // "Lying in the grass at the edge of the green with A and B." / "Sitting by the water with A." / "Passing the time at the well
+  // with A.": read as a door is, those beside me being whoever is at the same thing within 3.4 m, whatever place they hold
+  // (one in the row, or one beside a friend gone over to: by:<id>). (m[2]: the names)
+  const ROWKIND = { 'Lying in the grass at the edge of the green': 'sun', 'Sitting by the water': 'water', 'Passing the time at the well': 'well', 'Looking over the corn': 'crops', 'Seeing what is left in the store': 'store', 'Standing at the edge of the wood': 'wood' };
+  const RE_ROW = new RegExp(`^(${Object.keys(ROWKIND).join('|')})(?: with (.+?))?\\.$`);
+  const rowPre = (m) => `row:${ROWKIND[m[1]]}`;
   function chkTalking(p, m) {
     const q = named(m[2], p); if (!q) return ['no-such-person', `nobody called ${m[2]} is alive`];
     if (dist(p, q) > 3.5) return ['partner-gone', brief(q, p)];
     return q.act === 'talk' || q.act === 'fight' || (q.say || '').includes(p.name) ? null : ['partner-not-at-it', brief(q, p)];
   }
-  function chkPressing(p) { const n = needNow(p), x = pressing(n); return x.length ? ['need', x.join(', ')] : null; }
+  // "Waiting for Ivo to play.": each named is in my game, still on the way over, and close
+  function chkPlayWaiting(p, m) {
+    if (!playing(p)) return ['not-playing', doingOf(p)];
+    for (const name of listOf(m[1])) { const q = named(name, p); if (!q) return ['no-such-person', name]; if (!playing(q) || q.task.game !== p.task.game) return ['not-in-my-game', brief(q, p)]; if (q.task.here) return ['already-there', brief(q, p)]; if (dist(p, q) > 10) return ['far', brief(q, p)]; }
+    return null;
+  }
+  // "Going over by Mother to play on." / "... by the fire ...": a game moving over, and where I am going is by them
+  function chkPlayMoving(p, m) {
+    if (!playing(p)) return ['not-playing', doingOf(p)]; const g = goal(p); if (!g) return ['not-going', doingOf(p)];
+    if (m[1] === 'the fire') { const v = vil(p), f = v && [v.x + 0.5, v.z + 2]; return f && Math.hypot(g[0] - f[0], g[1] - f[1]) < 7.5 ? null : ['not-by-the-fire', `going to (${f1(g[0])}, ${f1(g[1])})`]; }
+    const c = m[1] === 'Mother' ? S.people.find((x) => x.id === p.mother && !x.gone) : m[1] === 'Father' ? S.people.find((x) => x.id === p.father && !x.gone) : named(m[1], p);
+    if (!c) return ['no-such-person', m[1]];
+    return dist(g, c) < 8 ? null : ['carer-elsewhere', `${brief(c, p)}; I am going to (${f1(g[0])}, ${f1(g[1])}), ${f1(dist(g, c))} m from them`];
+  }
+  function chkPressing(p) { const n = needNow(p), x = pressing(n, p); return x.length ? ['need', x.join(', ')] : null; }
   function chkSun(p) { const c = w.sun(), wt = S.weather; if (c.dark) return ['dark', `it was dark (${f1(c.h)} h, sunset ${f1(c.down)})`]; if (wt.kind !== 'clear') return ['weather', `the weather was ${wt.kind}`]; if (wt.temp < 11) return ['cool', `${f1(wt.temp)} degrees`]; return null; }
   // a line that says I am on my way, while I am already doing what I went for
   const RE_GOING = /(?:^|[.!?] )(?:Going (?:over to|to|home|indoors)|Walking (?:down |out )?to|Running (?:to|for))\b/;
@@ -465,7 +490,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     [/'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/, 'a possessive place ("Asa\'s house") names an owner, not someone to be near'],
   ];
   const REMOTE = new RegExp(REMOTE_WHY.map(([re]) => re.source).join('|'));
-  const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ had to go\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b/;
+  const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water|Passing the time at the well|Looking over the corn|Seeing what is left in the store|Standing at the edge of the wood) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ (?:had to go|went off|went in)\.$|^Waiting for .+ to play\.$|^Going over by \S+(?: \S+)? to play on\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b/;
   const ASKED = /^(\S+) asked me to (?:play|join)\b|^Asked (.+?) to play\./;           // a past ask: checked once, when written
   const nameRe = new Map(), reName = (n) => nameRe.get(n) || nameRe.set(n, new RegExp(`(^|[^A-Za-z])${n}(?!'s)([^A-Za-z]|$)`)).get(n);
   function farNamed(p, text, reach = 10) {
@@ -480,13 +505,22 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     if (REMOTE.test(text) || COVERED.test(text) || ASKED.test(text)) return null;
     return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.'));      // (a tale's title is no claim about where the one it names is now)
   }
-  // In plain sight of p: awake, out of doors, within 15 m (a centimetre inside it: one crossing into sight this very
-  // millisecond has not been seen by the sim yet either; the "seen" claims are read with a centimetre to spare the other way)
-  const inSightOf = (q, p, r = 14.99) => !!q && !q.gone && !q.asleep && !q.in && !q.io && q.age >= WALKS && dist(p, q) < r;
+  // In plain sight of p: awake, out of doors, within 30 m by day and 15 m in the dark (a centimetre inside it: one crossing
+  // into sight this very millisecond has not been seen by the sim yet either; the "seen" claims are read with a centimetre
+  // to spare the other way)
+  const sightR = () => (w.sun().dark ? 15 : 30);
+  const inSightOf = (q, p, r = sightR() - 0.01) => !!q && !q.gone && !q.asleep && !q.in && !q.io && q.age >= WALKS && dist(p, q) < r;
   // (the friend a call is about: the one the plan holds, if the name is theirs)
   const callTarget = (p, name) => { const id = p.task && p.task.friend, f = id ? S.people.find((q) => q.id === id && !q.gone) : null; return f && f.name === name ? f : named(name, p); };
   const nearestNamed = (p, name) => { let b = null, bd = 1e9; for (const q of S.people) if (!q.gone && q !== p && q.name === name) { const d = dist(p, q); if (d < bd) { bd = d; b = q; } } return b; };
-  // "Ivo had to go.": Ivo has gone in, or off (as the sim's leaving() reads it: his walk, or where his plan takes him, 3.4 m or more off)
+  // "Ivo went off." / "Ivo went in.": Ivo has gone in, or off (as the sim's leaving() reads it: his walk, or where his plan takes
+  // him, 3.4 m or more off); "went in": he is indoors, going in, or his plan takes him in at a door with no walk away first
+  function chkWentOff(p, name, inn) {
+    const r = chkHadToGo(p, name); if (r || !inn) return r; const h = nearestNamed(p, name); if (!h) return null;
+    if (h.in || (h.io && h.io[1] > 0)) return null; const t = h.task, a = at(h);
+    if (t) for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] === 'in') return null; if (st[0] === 'go' && Math.hypot(st[1] - a[0], st[2] - a[1]) >= 4) break; }
+    return ['not-in', brief(h, p)];
+  }
   function chkHadToGo(p, name) {
     const h = nearestNamed(p, name); if (!h) return null;
     const me = at(p), lg = h.leg ? [h.leg[3], h.leg[4]] : null, g = goal(h), inOut = h.task && h.task.steps.slice(h.task.i).some((st) => st[0] === 'in' || st[0] === 'out');
@@ -499,7 +533,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     const q = callTarget(p, name); if (!q) return ['no-such-person', `nobody called ${name} is alive`];
     const t = p.task, c = t && t.steps.find((st) => st[0] === 'fx' && st[1] === 'call'), hid = c ? c[3] : null, me = at(p);
     if (q.io && q.io[0] === hid) return null;
-    if (seen && !inSightOf(q, p, 15.01)) return ['not-in-sight', brief(q, p)];
+    if (seen && !inSightOf(q, p, sightR() + 0.01)) return ['not-in-sight', brief(q, p)];
     const qt = q.task, st = q.leg && qt && qt.steps[qt.i], nx = qt && qt.steps[qt.i + 1];
     return st && st[0] === 'go' && (Math.hypot(st[1] - me[0], st[2] - me[1]) < 3.4 || (nx && nx[0] === 'in' && nx[1] === hid)) ? null : ['not-homeward', `${brief(q, p)}${st && st[0] === 'go' ? `; walking to (${f1(st[1])}, ${f1(st[2])}), ${f1(Math.hypot(st[1] - me[0], st[2] - me[1]))} m from me` : ''}`];
   }
@@ -516,7 +550,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     { id: 'fire-names', re: RE_FIRENAMES, f: chkFireNames },
     { id: 'by-the-fire', re: /^(?!Told |Taught |“).*by the fire|^Warming my hands at the fire\.$/i, f: chkByFire },      // (a quoted tale is not a claim about now: tale-quote has it)
     { id: 'door-names', re: RE_DOOR, f: (p, m) => chkDoorNames(p, m) }, { id: 'door-all', re: RE_DOOR, f: (p, m) => chkDoorAll(p, m) },
-    { id: 'row-names', re: RE_ROW, f: (p, m) => chkDoorNames(p, m, rowPre(m, p)) }, { id: 'row-all', re: RE_ROW, f: (p, m) => chkDoorAll(p, m, rowPre(m, p)) },
+    { id: 'row-names', re: RE_ROW, f: (p, m) => chkDoorNames(p, m, rowPre(m)) }, { id: 'row-all', re: RE_ROW, f: (p, m) => chkDoorAll(p, m, rowPre(m)) },
     { id: 'cold-line', re: /^Cold to the bone\./, f: chkCold }, { id: 'cold-fire-out', re: /^Cold, and the fire is out\./, f: chkColdOut },
     { id: 'sitting-with-others', re: /^Nothing pressing\. Sitting by the fire with the others\./, f: chkSitting },
     { id: 'waiting-for', re: /^Waiting for (\S+) at (?:his|her) door\.$/, f: (p, m) => { const q = named(m[1], p), t = p.task, st = t && t.steps.find((x) => x[0] === 'fx' && x[1] === 'call'); if (!q || !st) return null; return q.in === st[3] && !q.io ? ['at-home', `${brief(q, p)}, in at home`] : !q.in && !q.leg && dist(p, q) < 3.4 ? ['at-the-door', brief(q, p)] : null; } },
@@ -524,6 +558,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     { id: 'waiting-in-sight', re: /^Waiting for (\S+) at (?:his|her) door\.$/, f: (p, m) => { const q = callTarget(p, m[1]); return !p.in && !p.io && inSightOf(q, p) ? ['in-sight', brief(q, p)] : null; } },
     { id: 'play-solo-false', re: RE_SOLO, f: (p, m, text) => chkSolo(p, text) },
     { id: 'calling-on-empty', re: /^(?:Nothing pressing\. )?Calling on (\S+)\.$/, f: (p, m) => { const q = named(m[1], p); if (!q || phase(p) !== 'do') return null; return q.in || dist(p, q) < 6 ? null : ['not-there', brief(q, p)]; } },
+    { id: 'play-waiting', re: /^Waiting for (.+) to play\.$/, f: chkPlayWaiting }, { id: 'play-moving', re: /^Going over by (\S+(?: \S+)?) to play on\.$/, f: chkPlayMoving },
     { id: 'nothing-pressing', re: /nothing pressing/i, f: chkPressing }, { id: 'warm-sun', re: /^Warm sun/, f: chkSun },
     { id: 'going-at', re: RE_GOING, f: chkGoing },
     { id: 'listen-teller', re: RE_LISTEN, f: (p, m) => { const r = tellerOf(p, m[1] || m[2] || m[3]); return r && r[0] !== 'just-ended' ? r : null; } },
@@ -572,7 +607,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       else event('talk-while-busy', p, text, busy ? [busy, `${p.name} (who was talked to) was ${doingOf(p)}`] : null, e);
     }
     // a call's end, and the waiting: what is said of the friend is so, and one in plain sight is not said to be away
-    if ((m = text.match(/^(\S+) had to go\.$/))) event('had-to-go', p, text, chkHadToGo(p, m[1]), e);
+    if ((m = text.match(/^(\S+) (had to go|went off|went in)\.$/))) event('went-off', p, text, m[2] === 'had to go' ? ['necessity', `why ${m[1]} went is said as if known`] : chkWentOff(p, m[1], m[2] === 'went in'), e);
     if ((m = text.match(/^(\S+) is coming home\.$/))) event('coming-home-said', p, text, chkComing(p, m[1]), e);
     if ((m = text.match(/^(?:(\S+) was not at home|Waited, but (\S+) did not come)\.$/))) {
       const q = callTarget(p, m[1] || m[2]), c = p.task && p.task.steps.find((st) => st[0] === 'fx' && st[1] === 'call'), hid = c ? c[3] : null;      // (one in their own doorway, coming out or going in, is at home)
@@ -581,7 +616,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     if ((m = text.match(/^(\S+) (was asleep|could not come out|was busy|was out, and busy|had gone off|had gone in)\.$/))) {
       const q = m[2] === 'had gone off' || m[2] === 'had gone in' ? nearestNamed(p, m[1]) : callTarget(p, m[1]), k = m[2];
       const res = !q ? null : k === 'was asleep' ? (q.asleep ? null : ['awake', brief(q, p)]) : k === 'could not come out' || k === 'had gone in' ? (q.in ? null : ['not-indoors', brief(q, p)]) : k === 'was busy' ? (dist(p, q) <= 3.5 ? null : ['not-there', brief(q, p)])
-        : k === 'was out, and busy' ? (inSightOf(q, p, 15.01) ? null : ['not-in-sight', brief(q, p)]) : (!q.in && !q.io && dist(p, q) < 3.4 ? ['still-here', brief(q, p)] : null);
+        : k === 'was out, and busy' ? (inSightOf(q, p, sightR() + 0.01) ? null : ['not-in-sight', brief(q, p)]) : (!q.in && !q.io && dist(p, q) < 3.4 ? ['still-here', brief(q, p)] : null);
       event('call-end', p, text, res, e);
     }
     if ((m = text.match(/^Had a good talk with (\S+)\.$/))) {
@@ -628,8 +663,21 @@ function runWorld(seed, days, hooks = true, warm = 0) {
   const weighed = new WeakMap();
   function weigh(p) {
     const f = new Map(), sees = !p.in && !p.io;
-    for (const id in p.rel || {}) { if (!(p.rel[id].a > 0.3)) continue; const q = S.people.find((x) => x.id === +id && !x.gone); if (q) f.set(q.id, { door: doorKeyOf(q), seen: sees && inSightOf(q, p), seen15: sees && inSightOf(q, p, 15.01), brief: brief(q, p) }); }
+    for (const id in p.rel || {}) { if (!(p.rel[id].a > 0.3)) continue; const q = S.people.find((x) => x.id === +id && !x.gone); if (q) f.set(q.id, { door: doorKeyOf(q), seen: sees && inSightOf(q, p), seen15: sees && inSightOf(q, p, sightR() + 0.01), brief: brief(q, p) }); }
     weighed.set(p, { ms: S.ms, f });
+  }
+  // "sit at my own door · it was quiet at my own door / Kala and Dugar were at my door": who is at that door as it is weighed
+  // (holding a place at it, or within 3 m of it, at something done in place, awake, out of doors), and whether I can see it
+  function chkDoorWhy(p, why) {
+    const hm = C.home(p), d = hm && C.door(hm); if (!d) return null;
+    const seen = (p.in ? p.in === hm.id : !p.io && dist(p, d) <= sightR() + 0.01) ? null : ['out-of-sight', p.in ? 'indoors in another house' : p.io ? 'in a doorway' : `${f1(dist(p, d))} m from my door, in ${w.sun().dark ? 'the dark' : 'daylight'}`];
+    const k = `door:${hm.id}`, there = S.people.filter((q) => q !== p && !q.gone && !q.asleep && !q.in && !q.io && !q.leg && q.age >= WALKS && stepOf(q) && stepOf(q)[0] === 'do' && ((q.task.spot && q.task.spot[0] === k) || dist(q, d) < 3));
+    const list = () => there.map((q) => `${q.name} (${doingOf(q)})`).join(', ') || 'nobody';
+    if (/^it (?:is|was) quiet at my own door$/.test(why)) return { seen, quiet: there.length ? ['company', list()] : null };
+    const m = why.match(/^(.+?) (?:is|are|was|were) at my door$/); if (!m) return { seen, named: ['unread', why] };
+    let names = 0, more = 0;
+    for (const it of listOf(m[1])) { const c = count(it); if (c >= 0) { more += c; continue; } const q = named(it, p); names++; if (!q) return { seen, named: ['no-such-person', it] }; if (!there.includes(q)) return { seen, named: ['not-there', `${brief(q, p)}; at the door: ${list()}`] }; }
+    return { seen, named: there.length < names + more ? ['fewer-than-said', list()] : null };
   }
   const asWeighed = (p, q) => { const w = q && weighed.get(p); return w && w.ms === S.ms ? w.f.get(q.id) || null : null; };
   function onWhy(p, list) {
@@ -653,9 +701,12 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       else if (/^I (?:have|had) hardly spoken to anyone$/.test(why)) { const last = [...p.mind].reverse().find((x) => TALKED.test(x[1])), ago = last ? (S.ms - last[0]) / MS : 1e9; event('why-hardly-spoken', p, line, n.social > 0.7 ? ['company-full', `company ${f1(n.social)}${last ? `; "${last[1]}" ${f1(ago)} h ago` : ''}`] : ago < 2 ? ['talked-lately', `"${last[1]}" ${f1(ago)} h ago`] : null, list); }
       else if (why === 'I could do with company') event('why-company', p, line, n.social >= 0.7 ? ['company-full', `company ${f1(n.social)}`] : null, list);
       else if ((m = why.match(/^(\d+) (?:is|are|was|were) sitting (?:by the fire|at the hearth)$/))) { const v = vil(p), k = +m[1], o = v ? seatedAt(v, p) : []; event('why-n-sitting', p, line, o.length < k ? [o.length ? 'fewer' : 'none-seated', `${o.length} seated${o.length ? ` (${o.map((q) => q.name).join(', ')})` : ''}; counted but not sitting: ${whyNot(v, p) || '(seat taken by a plan that ended)'}`] : null, list); }
-      else if (/^nothing (?:presses|pressed)$/.test(why)) { const x = pressing(n); event('why-nothing-presses', p, line, x.length ? ['need', x.join(', ')] : null, list); }
+      else if (/^nothing (?:presses|pressed)$/.test(why)) { const x = pressing(n, p); event('why-nothing-presses', p, line, x.length ? ['need', x.join(', ')] : null, list); }
       else if ((m = why.match(/^the fire (?:is|was) (out|burning low)$/))) { const v = vil(p), f = v ? v.fuel : 0; event('why-fire', p, line, m[1] === 'out' ? (f > 0 ? ['burning', `the fire had fuel ${f1(f)}`] : null) : !(f > 0) ? ['out', 'the fire was out'] : f >= 1.2 ? ['burning-well', `the fire had fuel ${f1(f)}`] : null, list); }
       else if ((m = why.match(/^(\S+) (?:is|was) there at the fire$/))) { const q = named(m[1], p), v = vil(p), h = v && hearth(v), a = q && at(q); event('why-at-fire', p, line, !q ? ['no-such-person', m[1]] : q.asleep || q.in ? ['not-about', brief(q, p)] : Math.abs(a[0] - h[0]) >= 6.6 || Math.abs(a[1] - h[1]) >= 6.6 ? ['not-at-fire', `${brief(q, p)}; ${f1(dist(q, h))} m from the hearth`] : null, list); }
+      else if (label === 'sit at my own door' && why !== 'to sit a while at my own door') {
+        const res = chkDoorWhy(p, why); if (res) { event('door-seen', p, line, res.seen, list); if (res.quiet !== undefined) event('quiet-door', p, line, res.quiet, list); else event('door-company', p, line, res.named, list); }
+      }
       else if (why === 'to be on my own a while' && /^walk out to the edge of the wood$/.test(label) && p.task && p.task.k === 'idle' && list[0] && list[0][0] === label) {
         const s = p.task.spot, me = s && s.length > 3 ? [s[2], s[3]] : null, near = me ? S.people.filter((q) => q !== p && !q.gone && !q.asleep && !q.in && (() => { const t = q.task && q.task.spot; const b = t && t.length > 3 && t[0] === s[0] ? [t[2], t[3]] : at(q); return Math.hypot(b[0] - me[0], b[1] - me[1]) < 6; })()) : [];
         event('alone-edge', p, line, near.length ? ['company', `at that stretch of the edge, or bound for it: ${near.map((q) => `${q.name} (${doingOf(q)})`).join(', ')}`] : null, list);
@@ -670,7 +721,7 @@ function runWorld(seed, days, hooks = true, warm = 0) {
         const q = named(m[1], p), h = q && C.home(q), w = asWeighed(p, q), out = q && h && (w ? w.door : doorKeyOf(q)) === `door:${h.id}` && /sitting out at (?:her|his) door/.test(why);
         event('call-in-sight', p, line, !out && (w ? w.seen : !p.in && !p.io && inSightOf(q, p)) ? ['in-sight', `${w ? `as weighed: ${w.brief}` : brief(q, p)}`] : null, list);
       }
-      else if ((m = label.match(/^go over to (\S+)$/))) { const q = named(m[1], p), w = asWeighed(p, q); event('why-in-sight', p, line, (w ? w.seen15 : inSightOf(q, p, 15.01)) ? null : ['not-in-sight', q ? (w ? `as weighed: ${w.brief}` : brief(q, p)) : `nobody called ${m[1]}`], list); }
+      else if ((m = label.match(/^go over to (\S+)$/))) { const q = named(m[1], p), w = asWeighed(p, q); event('why-in-sight', p, line, (w ? w.seen15 : inSightOf(q, p, sightR() + 0.01)) ? null : ['not-in-sight', q ? (w ? `as weighed: ${w.brief}` : brief(q, p)) : `nobody called ${m[1]}`], list); }
       else if (STORE.some(([re]) => re.test(why))) event('why-store', p, line, chkStore(p, why, true), list);
       if ((m = why.match(/the woodpile was down to (\d+)/)) && C.woodFor) event('woodpile-low', p, line, +m[1] < C.woodFor() ? null : ['big-pile', `${m[1]} is not short of the ${f1(C.woodFor())} the fire wants laid by now`], list);
       if (AGO.test(why) && STOREISH.test(why)) { event('ago-true', p, line, chkAgo(p, why), list); keepSaid(p, why); }
@@ -690,9 +741,9 @@ function runWorld(seed, days, hooks = true, warm = 0) {
     'walk down to the water': ['idle'], 'see what is in the store': ['idle'], 'pass the time at the well': ['idle'], 'walk out to the edge of the wood': ['idle'],
     // a plan set going by someone or something else (the honest-lines plan, fix 4: SETBY), and the row when nothing could be done
     'go and listen': ['listen'], 'run for shelter': ['flee'], 'face the wolf': ['fight'], 'go and see what fell': ['star'], 'go visiting': ['trade'], 'go and settle': ['found', 'settle'],
-    'go off alone': ['sulk'], 'join in': ['feast'], 'stand a moment and think again': ['idle'], 'be seen to': ['tended'],
+    'go off alone': ['sulk'], 'join in': ['feast'], 'stand a moment and think again': ['idle'], 'be seen to': ['tended'], 'run from the wolves': ['flee'],
   };
-  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
+  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
 
   // ---- deeds, watched as they happen (each wrapper reads, then calls the real one with the same arguments) ----
@@ -904,11 +955,34 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       // begun-tale: a thought of a tale begun, with a telling at this fire and with none
       { const t = `${q.name} has begun a tale. Mine can wait.`, a = ev('begun-tale', () => tweak(v, { telling: { by: q.id, until: S.t + 1, tale: 0 } }, () => onNote(p, [S.ms, t]))), b = ev('begun-tale', () => tweak(v, { telling: null }, () => onNote(p, [S.ms, t])));
         ok('begun-tale: a telling under way passes, none fails', a[0] === 1 && a[1] === 0 && b[1] === 1 && b[2] === 'not-telling', JSON.stringify([a, b])); }
-      // had-to-go: the host stays at the spot (fails), goes in (passes), is walking off (passes)
-      { const t = `${near.name} had to go.`, stay = ev('had-to-go', () => tweak(near, { ...by, task: doing(600, 'sit') }, () => onNote(p, [S.ms, t]))),
-          goIn = ev('had-to-go', () => tweak(near, { ...by, task: { ...doing(5, 'idle'), steps: [['do', 5, 'idle'], ['in', 0]] } }, () => onNote(p, [S.ms, t]))),
-          off = ev('had-to-go', () => tweak(near, { ...by, task: { ...doing(5, 'idle'), steps: [['do', 5, 'idle'], ['go', p.x + 20, p.z]] } }, () => onNote(p, [S.ms, t])));
-        ok('had-to-go: a host who stays fails; one going in or walking off passes', stay[1] === 1 && stay[2] === 'host-stayed' && goIn[0] === 1 && goIn[1] === 0 && off[0] === 1 && off[1] === 0, JSON.stringify([stay, goIn, off])); }
+      // went-off: the host stays at the spot (fails), goes in (passes, as "went in"), is walking off (passes as "went off", fails
+      // as "went in"); "had to go" (a reason the caller cannot know) fails
+      { const t = `${near.name} went off.`, ti = `${near.name} went in.`, stay = ev('went-off', () => tweak(near, { ...by, task: doing(600, 'sit') }, () => onNote(p, [S.ms, t]))),
+          goIn = ev('went-off', () => tweak(near, { ...by, task: { ...doing(5, 'idle'), steps: [['do', 5, 'idle'], ['in', 0]] } }, () => onNote(p, [S.ms, ti]))),
+          off = ev('went-off', () => tweak(near, { ...by, task: { ...doing(5, 'idle'), steps: [['do', 5, 'idle'], ['go', p.x + 20, p.z]] } }, () => onNote(p, [S.ms, t]))),
+          offIn = ev('went-off', () => tweak(near, { ...by, task: { ...doing(5, 'idle'), steps: [['do', 5, 'idle'], ['go', p.x + 20, p.z]] } }, () => onNote(p, [S.ms, ti]))),
+          must = ev('went-off', () => tweak(near, { ...by, task: { ...doing(5, 'idle'), steps: [['do', 5, 'idle'], ['go', p.x + 20, p.z]] } }, () => onNote(p, [S.ms, `${near.name} had to go.`])));
+        ok('went-off: a host who stays fails; going in passes as "went in"; walking off passes as "went off" and fails as "went in"; "had to go" fails', stay[1] === 1 && stay[2] === 'host-stayed' && goIn[0] === 1 && goIn[1] === 0 && off[0] === 1 && off[1] === 0 && offIn[2] === 'not-in' && must[2] === 'necessity', JSON.stringify([stay, goIn, off, offIn, must])); }
+      // quiet-door / door-company / door-seen: who sits at my door, as the reason is weighed, and whether I can see it
+      { const hm = C.home(p), d = hm && C.door(hm);
+        if (d) {
+          const me = { x: d[0] + 2, z: d[1] + 1, leg: null, in: 0, io: null, asleep: false }, atDoor = { x: d[0] + 0.6, z: d[1] + 0.3, leg: null, in: 0, io: null, asleep: false, task: doing(600, 'sit') }, away = { ...atDoor, x: d[0] + 40 };
+          const why = (text) => [['sit at my own door', 0.6, text]], q1 = ev('quiet-door', () => tweaks([[p, me], [near, atDoor]], () => onWhy(p, why('it was quiet at my own door')))), q2 = ev('quiet-door', () => tweaks([[p, me], [near, away]], () => { const keep = S.people.filter((x) => x !== p && x !== near && !x.gone && !x.in && Math.hypot(at(x)[0] - d[0], at(x)[1] - d[1]) < 3.5); return tweaks(keep.map((x) => [x, { asleep: true }]), () => onWhy(p, why('it was quiet at my own door'))); }));
+          const c1 = ev('door-company', () => tweaks([[p, me], [near, atDoor]], () => onWhy(p, why(`${near.name} was at my door`)))), c2 = ev('door-company', () => tweaks([[p, me], [near, away]], () => onWhy(p, why(`${near.name} was at my door`))));
+          const s1 = ev('door-seen', () => tweaks([[p, { ...me, x: d[0] + 45 }], [near, atDoor]], () => onWhy(p, why(`${near.name} was at my door`))));
+          ok('quiet-door: quiet with somebody at my door fails, with nobody passes', q1[1] === 1 && q1[2] === 'company' && q2[0] === 1 && q2[1] === 0, JSON.stringify([q1, q2]));
+          ok('door-company: naming one at my door passes, one 40 m off fails', c1[0] === 1 && c1[1] === 0 && c2[2] === 'not-there', JSON.stringify([c1, c2]));
+          ok('door-seen: a reason about my door from 45 m off is beyond what I can see', s1[1] === 1 && s1[2] === 'out-of-sight', JSON.stringify(s1));
+        } else ok('quiet-door: a homed person to try it on', false, `${p.name} has no home`);
+      }
+      // play-waiting / play-moving: waiting for one in my game still walking over, close by, passes; one already there, or in
+      // another game, fails; a game moving over by the fire passes going there and fails going elsewhere
+      { const g = (x, extra) => [x, { ...(x === near ? by : {}), leg: null, task: { ...doing(120, 'cheer'), k: 'play', game: 'test-w', ...extra } }];
+        const w1 = tweaks([g(p, { here: 1 }), g(near, { here: 0 })], () => sayF('play-waiting', p, `Waiting for ${near.name} to play.`)), w2 = tweaks([g(p, { here: 1 }), g(near, { here: 1 })], () => sayF('play-waiting', p, `Waiting for ${near.name} to play.`)), w3 = tweaks([g(p, { here: 1 }), g(near, { here: 0, game: 'other' })], () => sayF('play-waiting', p, `Waiting for ${near.name} to play.`));
+        const vv = vil(p), fire = [vv.x + 0.5, vv.z + 2], walk = (x, z) => [p, { leg: null, task: { k: 'play', game: 'test-m', i: 0, t0: 0, t1: 0, steps: [['go', x, z], ['fx', 'playing'], ['do', 60, 'cheer']] } }];
+        const m1 = tweaks([walk(fire[0] + 1, fire[1])], () => sayF('play-moving', p, 'Going over by the fire to play on.')), m2 = tweaks([walk(fire[0] + 30, fire[1])], () => sayF('play-moving', p, 'Going over by the fire to play on.'));
+        ok('play-waiting: one of my game walking over beside me passes; one there already, or of another game, fails', w1 === null && w2?.[0] === 'already-there' && w3?.[0] === 'not-in-my-game', JSON.stringify([w1, w2, w3]));
+        ok('play-moving: going over to the fire\'s side passes; going 30 m off fails', m1 === null && m2?.[0] === 'not-by-the-fire', JSON.stringify([m1, m2])); }
       // not-home-in-sight / waiting-in-sight / call-end: the friend in plain sight is not "not at home", nor waited for; "had gone off" of one still here fails
       { const nh = ev('not-home-in-sight', () => tweak(near, by, () => onNote(p, [S.ms, `${near.name} was not at home.`]))), nh2 = ev('not-home-in-sight', () => tweak(near, { ...by, in: 1 }, () => onNote(p, [S.ms, `${near.name} was not at home.`])));
         ok('not-home-in-sight: a friend out and awake in sight fails, one indoors passes', nh[1] === 1 && nh[2] === 'in-sight' && nh2[0] === 1 && nh2[1] === 0, JSON.stringify([nh, nh2]));
@@ -923,9 +997,9 @@ function runWorld(seed, days, hooks = true, warm = 0) {
         const home = tweaks([[p, { task: call }], [near, walk(me[0] + 1, me[1])]], () => [sayF('coming-home', p, `${near.name} is coming home.`), ev('coming-home-said', () => onNote(p, [S.ms, `${near.name} is coming home.`]))]);
         const away = tweaks([[p, { task: call }], [near, walk(me[0] + 30, me[1])]], () => [sayF('coming-home', p, `${near.name} is coming home.`), ev('coming-home-said', () => onNote(p, [S.ms, `${near.name} is coming home.`]))]);
         ok('coming-home: walking home to this door passes, walking off elsewhere fails, as line and as thought', home[0] === null && home[1][0] === 1 && home[1][1] === 0 && away[0]?.[0] === 'not-homeward' && away[1][2] === 'not-homeward', JSON.stringify([home, away]));
-        // (20 m off on a walk home: the line holds, the thought, which needs them seen, fails)
-        const hid2 = tweaks([[p, { task: call }], [near, { ...walk(me[0] + 1, me[1]), x: p.x + 20, leg: [p.x + 22, p.z, S.ms - 1000, me[0] + 1, me[1], S.ms + 9000] }]], () => [sayF('coming-home', p, `${near.name} is coming home.`), ev('coming-home-said', () => onNote(p, [S.ms, `${near.name} is coming home.`]))]);
-        ok('coming-home: 20 m off and walking home, the line holds and the thought (not seen) fails', hid2[0] === null && hid2[1][2] === 'not-in-sight', JSON.stringify(hid2)); }
+        // (40 m off on a walk home, out of sight by day or night: the line holds, the thought, which needs them seen, fails)
+        const hid2 = tweaks([[p, { task: call }], [near, { ...walk(me[0] + 1, me[1]), x: p.x + 40, leg: [p.x + 44, p.z, S.ms - 1000, me[0] + 1, me[1], S.ms + 9000] }]], () => [sayF('coming-home', p, `${near.name} is coming home.`), ev('coming-home-said', () => onNote(p, [S.ms, `${near.name} is coming home.`]))]);
+        ok('coming-home: 40 m off and walking home, the line holds and the thought (not seen) fails', hid2[0] === null && hid2[1][2] === 'not-in-sight', JSON.stringify(hid2)); }
       // call-in-sight: read as weighed (the weighing empties p.why first): a friend indoors when weighed and out beside me by the
       // time the reasons are written passes; one out beside me when weighed (not sitting out at their own door) fails
       { const rel = { ...p.rel, [near.id]: { ...(p.rel[near.id] || {}), a: 0.9 } }, r = [[`call on ${near.name}`, 1, `${near.name} was a friend, and at home`]];
@@ -963,7 +1037,11 @@ function runWorld(seed, days, hooks = true, warm = 0) {
       // row-names / row-all: two lying side by side in the sun row name each other; a name not in the row, or one left out, is caught
       { const row = (x) => [x, { ...(x === near ? by : {}), task: { ...doing(600, 'sleep'), spot: [`sun:${v.id}`, 0, x.x, x.z], steps: [['fx', 'company', 'sun'], ['do', 600, 'sleep']], i: 1 }, leg: null }];
         const L = 'Lying in the grass at the edge of the green', res = tweaks([row(p), row(near)], () => [sayF('row-names', p, `${L} with ${near.name}.`), sayF('row-names', p, `${L} with ${far.name}.`), sayF('row-all', p, `${L}.`)]);
-        ok('row: naming the one beside me in the sun row passes; a name not in it fails; leaving them out is odd', res[0] === null && res[1]?.[0] === 'not-in-this-row' && res[2]?.[0] === 'left-out', JSON.stringify(res)); }
+        ok('row: naming the one beside me in the sun row passes; a name not in it fails; leaving them out is odd', res[0] === null && res[1]?.[0] === 'not-at-this' && res[2]?.[0] === 'left-out', JSON.stringify(res));
+        // (one gone over to a friend by the water holds a place beside them, by:<id>: the two name each other all the same)
+        const bank = (x, key) => [x, { ...(x === near ? by : {}), task: { ...doing(600, 'sit'), spot: [key, 0, x.x, x.z], steps: [['fx', 'company', 'water'], ['do', 600, 'sit']], i: 1 }, leg: null }];
+        const W = 'Sitting by the water', rb = tweaks([bank(p, `by:${near.id}`), bank(near, 'bank')], () => [sayF('row-names', p, `${W} with ${near.name}.`), sayF('row-all', near, `${W}.`)]);
+        ok('row: one sitting beside a friend by the water (by:<id>) and the friend name each other; leaving them out is odd', rb[0] === null && rb[1]?.[0] === 'left-out', JSON.stringify(rb)); }
     }
     { // A festival with guests, staged on this world at its end (nothing uses it after): the guest-hour and why-everyone-there parts
       // read on the sim's own walk and choices, since a lived run may see no guests at all. A fresh valley has no second village to

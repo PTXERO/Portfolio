@@ -89,7 +89,7 @@ export function installWork(C) {
     for (const b of S.bodies) if (b.v === v.id && !b.held) add('bury', 0.97, b.x, b.z, `bury ${C.anyone(b.id)?.name ?? 'the dead'}`, { id: b.id, adult: true, why: 'the dead cannot be left lying' });
     for (const p of S.people) if (p.village === v.id && !p.gone && (p.sick?.sev > 0.3 || p.wounds.some((w) => w.sev > 0.35)) && !p.sick?.tended && p.tended !== day) add('heal', 0.7, p.x, p.z, `tend ${p.name}`, { id: p.id, skill: 'heal', night: true, adult: true, why: `${p.name} is in a bad way` });
     if ((v.alert > S.t || v.customs.some((cu) => cu.k === 'watch')) && dark) { const t = C.built(v, 'tower')[0]; add('guard', v.alert > S.t ? 0.8 : 0.45, t ? t.x + 0.5 : v.px, t ? t.z + 1.6 : v.pz + 2.5, 'keep watch', { n: v.alert > S.t ? 2 : 1, night: true, adult: true, why: v.alert > S.t ? 'the wolves may come back tonight' : 'a watch is always kept' }); }
-    for (const f of S.fires) if (dist(f.x, f.z, v.x, v.z) < 26) { add('douse', 1.25, f.x, f.z, 'fight the fire', { n: 5, night: true, light: true, why: 'fire!' }); break; }
+    for (const f of S.fires) if (dist(f.x, f.z, v.x, v.z) < 26) { add('douse', 1.25, f.x, f.z, 'fight the fire', { n: 5, night: true, light: true, why: 'it is close to the village' }); break; }
     if (h > 9 && h < 15 && v.taught !== day && S.people.some((p) => p.village === v.id && p.age >= 4 && p.age < ADULT)) add('teach', 0.36, v.x, v.z, 'teach the children', { skill: 'lore', adult: true, why: 'the children should learn something today' });
     // streets: stone on the busiest paths when there is some to spare and daylight to work by; a light beside them; and somebody to light it at dusk
     if (v.pave && !dark && st.stone >= 1 + lack.stone) add('pave', 0.42, v.pave.x, v.pave.z, v.pave.level > 1 ? 'cobble the road' : 'lay gravel on the path', { skill: 'build', adult: true, why: v.pave.level > 1 ? 'gravel washes out, and we can dress stone now' : 'the path is mud every time it rains' });
@@ -162,14 +162,21 @@ export function installWork(C) {
   // three side by side at each. [x, z, tree x, tree z]
   C.woodEdges = woodEdges;
   // (alone: one who wants to be on their own goes only to a stretch of the edge with nobody there, or on the way there, within
-  // 6 m; with none such, they do not go)
+  // 6 m: where anyone is, the place they hold, whatever it is for (a child's place at play, a place at the edge), and where
+  // the walk they are on ends; with none such, they do not go)
   C.woodEdge = (v, p, alone = false) => {
     const e = woodEdges(v), slots = [], by = [];
-    if (alone) for (const q of S.people) { if (q === p || q.gone || q.asleep || q.in) continue; const s = q.task && q.task.spot; by.push(s && s.length > 3 && s[0] === `edge:${v.id}` ? [s[2], s[3]] : C.pos(q)); }
+    if (alone) for (const q of S.people) {
+      if (q === p || q.gone || q.asleep || q.in) continue; const t = q.task, s = t && t.spot; by.push(C.pos(q));
+      if (s && s.length > 3) by.push([s[2], s[3]]); const st = q.leg && t && t.steps[t.i]; if (st && st[0] === 'go') by.push([st[1], st[2]]);
+    }
     for (let j = 0; j < e.length; j++) {
       const k = (p.id + calendar().day + j) % e.length, [x, z, tx, tz] = e[k], d = dist(x, z, tx, tz) || 1;
-      if (alone && by.some((b) => Math.abs(b[0] - x) < 6 && Math.abs(b[1] - z) < 6 && dist(b[0], b[1], x, z) < 6)) continue;
-      for (const r of C.row(x, z, (z - tz) / d, (tx - x) / d, 0.7, 3, k * 3)) slots.push([r[0], r[1], r[2], tx, tz]);
+      // (each place in the stretch is looked at for itself: one 6 m from the middle of it can be nearer one end)
+      for (const r of C.row(x, z, (z - tz) / d, (tx - x) / d, 0.7, 3, k * 3)) {
+        if (alone && by.some((q) => Math.abs(q[0] - r[1]) < 6 && Math.abs(q[1] - r[2]) < 6 && dist(q[0], q[1], r[1], r[2]) < 6)) continue;
+        slots.push([r[0], r[1], r[2], tx, tz]);
+      }
     }
     const s = C.claim(p, `edge:${v.id}`, slots); return s ? [s[1], s[2], s[3], s[4]] : null;
   };

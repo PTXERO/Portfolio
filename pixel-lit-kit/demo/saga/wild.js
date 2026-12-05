@@ -27,7 +27,7 @@ export function installWild(C) {
   }
   function weatherHourly() {
     const W = S.weather, se = calendar().season, snow = W.base < 0.5;
-    if (W.kind === 'clear') { if (chance(S, W.settled > 0 ? 0.0015 : [0.026, 0.016, 0.03, 0.025][se])) { W.kind = chance(S, 0.12) && se < 3 && !snow ? 'storm' : snow ? 'snow' : 'rain'; wet(); } }
+    if (W.kind === 'clear') { if (chance(S, W.settled > 0 ? 0.0015 : [0.026, 0.016, 0.03, 0.025][se])) { W.kind = chance(S, 0.12) && se < 3 && !snow ? 'storm' : snow ? 'snow' : 'rain'; wet(); C.rainCame(); } }
     else { W.wet = true; if (chance(S, 0.28)) W.kind = 'clear'; }
     W.temp = W.base + hourTemp(S.t % DAY) - (W.kind === 'clear' ? 0 : 1.5);
   }
@@ -196,7 +196,7 @@ export function installWild(C) {
     } else if (prey && dist(prey.x, prey.z, a.x, a.z) < 1.8 && prey.task?.k !== 'fight' && chance(S, 0.15)) {
       v.attacks++; v.alert = S.t + 12 * DAY; side(); v.lastAttack = emit('attack', `A wolf set on ${prey.name} in the dark.`, { who: [prey.id], v: v.id, x: prey.x, z: prey.z, because: [pk.ev], w: 3 });
       for (const p of C.adults(v)) gripe(p, 'wolves', 0.6 + (1 - p.g.nerve) * 0.5, v.lastAttack);
-      C.wound(prey, between(S, 0.25, 1.02), 'by wolves', v.lastAttack);
+      C.wound(prey, between(S, 0.25, 1.02), 'by wolves', v.lastAttack); if (!prey.gone) C.mauled(prey, a);      // (woken by it, if asleep, and running)
     }
     const goal = ewe && !ewe.gone ? ewe : prey && !prey.gone ? prey : { x: v.px, z: v.pz }, d = dist(a.x, a.z, goal.x, goal.z);
     if (d > 1.2) { const r = Math.min(1, 7 / d); if (amble(a, a.x + (goal.x - a.x) * r + between(S, -0.6, 0.6), a.z + (goal.z - a.z) * r + between(S, -0.6, 0.6), true)) return; }
@@ -330,7 +330,7 @@ export function installWild(C) {
     wolves: (v) => { let pk = best(S.packs, (p) => -dist(p.x, p.z, v.x, v.z)); if (!pk) { const s = edge(v); pk = spawnPack(s[0], s[1], 3 + Math.floor(rnd(S) * 2)); } pk.hunger = 4; return 1; },
     fever: (v) => { const sick = C.members(v).filter((p) => !p.sick && p.age >= WALKS).map((p) => [p, rnd(S) + (p.age > ELDER || p.age < 6 ? 0.35 : 0) + (1 - p.need.food) * 0.3 + (1 - p.need.warm) * 0.3]).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).slice(0, 1 + Math.floor(rnd(S) * 2)).map((x) => x[0]); if (!sick.length) return 0; v.cond.fever = emit('fever', `Fever has come to ${v.name}. ${sick.map((p) => p.name).join(' and ')} took to bed.`, { who: sick.map((p) => p.id), v: v.id, w: 2 }); for (const p of sick) { p.sick = { sev: 0.3, ev: v.cond.fever, d: 0 }; note(p, 'I am burning up.'); } return v.cond.fever; },
     blight: (v) => { const f = S.buildings.find((b) => b.kind === 'field' && b.v === v.id && b.stage === 'grow' && !b.blight); if (!f) return 0; f.blight = 1; v.cond.blight = emit('blight', `Blight has got into a field at ${v.name}. The leaves are spotting black.`, { v: v.id, x: f.x, z: f.z, w: 2 }); return v.cond.blight; },
-    storm: (v) => { const t = best(S.trees.filter((x) => !x.stump && dist(x.x, x.z, v.x, v.z) < 26 && dist(x.x, x.z, v.x, v.z) > 7), () => rnd(S)); if (!t) return 0; S.weather.kind = 'storm'; const e = emit('storm', `A dry storm broke over ${v.name}. Lightning struck the trees.`, { v: v.id, x: t.x, z: t.z, w: 2 }); ignite(t.x, t.z, e); C.omen('lightning', t.x, t.z, e); return e; },
+    storm: (v) => { const t = best(S.trees.filter((x) => !x.stump && dist(x.x, x.z, v.x, v.z) < 26 && dist(x.x, x.z, v.x, v.z) > 7), () => rnd(S)); if (!t) return 0; const was = S.weather.kind; S.weather.kind = 'storm'; if (was === 'clear') C.rainCame(); const e = emit('storm', `A dry storm broke over ${v.name}. Lightning struck the trees.`, { v: v.id, x: t.x, z: t.z, w: 2 }); ignite(t.x, t.z, e); C.omen('lightning', t.x, t.z, e); return e; },
     frost: () => { S.weather.cold = 5; const e = emit('frost', 'A killing frost came down out of the north.', { w: 2 }); for (const u of S.villages) u.cond.cold = e; return e; },
     star: (v) => { const s = T.near(v.x + between(S, -22, 22), v.z + between(S, -22, 22), 8, (x, z) => T.open(x, z) && dist(x, z, v.x, v.z) > 9); if (!s) return 0; const e = starfall(s[0], s[1], v); C.omen('star', s[0], s[1], e); return e; },
   });
@@ -339,7 +339,7 @@ export function installWild(C) {
     x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3); S.gods++;
     const v = best(S.villages.filter((u) => u.pop > 0), (u) => -dist(u.x, u.z, x, z)), near = v && dist(v.x, v.z, x, z) < 45 ? ` near ${v.name}` : '';
     let e = 0;
-    if (kind === 'rain') { e = emit('omen', `Rain came out of a clear sky${near}.`, { v: v?.id, x, z, w: 2 }); S.weather.kind = 'rain'; S.weather.wet = true; S.weather.dry = 0; for (const f of S.fires) C.dirty.add(f.z * N + f.x); S.fires = []; if (S.cond?.drought) { emit('rain', 'The drought is broken.', { because: [S.cond.drought, e], w: 2 }); S.cond.drought = 0; for (const u of S.villages) u.cond.drought = 0; } for (const b of S.buildings) if (b.kind === 'field' && b.stage === 'grow') b.health = Math.min(1.3, b.health + 0.04); }
+    if (kind === 'rain') { e = emit('omen', `Rain came out of a clear sky${near}.`, { v: v?.id, x, z, w: 2 }); const was = S.weather.kind; S.weather.kind = 'rain'; if (was === 'clear') C.rainCame(); S.weather.wet = true; S.weather.dry = 0; for (const f of S.fires) C.dirty.add(f.z * N + f.x); S.fires = []; if (S.cond?.drought) { emit('rain', 'The drought is broken.', { because: [S.cond.drought, e], w: 2 }); S.cond.drought = 0; for (const u of S.villages) u.cond.drought = 0; } for (const b of S.buildings) if (b.kind === 'field' && b.stage === 'grow') b.health = Math.min(1.3, b.health + 0.04); }
     else if (kind === 'lightning') { e = emit('omen', `Lightning struck out of nowhere${near}.`, { v: v?.id, x, z, w: 2 }); const t = best(S.trees.filter((o) => !o.stump && Math.abs(o.x - x) < 2.5 && Math.abs(o.z - z) < 2.5), (o) => -dist(o.x, o.z, x, z)); ignite(t ? t.x : x, t ? t.z : z, e); const hit = S.people.find((p) => !p.in && !p.gone && dist(C.locate(p).x, p.z, x, z) < 1.2); if (hit) C.wound(hit, between(S, 0.6, 1.05), 'by lightning', e, 'chest'); L.burnt[Math.floor(z) * N + Math.floor(x)] = 255; C.dirty.add(Math.floor(z) * N + Math.floor(x)); }
     else if (kind === 'wolves' && v) { e = emit('omen', `A wolf pack appeared${near} as if called.`, { v: v.id, x, z, w: 2 }); const pk = spawnPack(x, z, 3); pk.hunger = 4; pk.sent = e; }
     else if (kind === 'stranger' && v) e = arrive(v, x, z, 1, emit('omen', `Someone walked out of the empty wild${near}.`, { v: v.id, x, z, w: 1 }));
