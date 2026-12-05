@@ -314,7 +314,7 @@ body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothin
   .mast .lede{text-shadow:none;color:var(--straw)}
   .mast .begin{display:block}
   body.mast-off .mast{display:none}
-  .saga #status{left:max(10px,env(safe-area-inset-left,0px));right:calc(var(--cover-r) + 62px);bottom:calc(var(--cover-b) + 10px)}
+  .saga #status{left:max(10px,env(safe-area-inset-left,0px));right:calc(var(--cover-r) + max(62px,var(--chip-w,40px) + 22px));bottom:calc(var(--cover-b) + 10px)}
   .saga #status.said{animation:said 9s steps(1) forwards}
   .saga .tools{right:calc(var(--cover-r) + max(8px,env(safe-area-inset-right,0px)));bottom:calc(var(--cover-b) + 10px);flex-direction:column;align-items:flex-end}
 }

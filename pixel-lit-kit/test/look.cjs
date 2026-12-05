@@ -133,6 +133,20 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     const low = back; [u, out] = tryOut(hand, u, 30000);
     check('with the view the watcher\'s own, the climb is tried on the clock as before', low === 4 && out < 4, `low ${low} then ${out}`);
   }
+  // 7c. a machine at the edge that holds a step for a few seconds and then falls back (a phone whose frames slow once it
+  // warms to a step): the climbs must not change the shadows and grass every ten seconds for as long as it runs
+  {
+    // frames as such a machine draws them: Slow holds; Short grass to Closest look easy for 8 s after arriving, then fall
+    // behind; Light shadows and above are too slow at once
+    const edge = createLook({ coarse: true }); let t = 0, changes = 0, since = 0; edge.on('change', () => { if (t > 60000) changes++; since = t; });
+    edge.set(6, t); edge.set('auto', t);
+    for (let end = 520000; t < end;) {
+      const r = edge.state.rung, warm = t - since;
+      const [iv, work] = r === 6 ? [50, 10] : r >= 3 ? (warm < 8000 ? [33.4, 6] : [60, 20]) : [70, 30];
+      t += iv; edge.frame(work, iv, false, t);
+    }
+    check('a machine that falls back after a few seconds is not stepped up and down all the while', changes <= 8, `${changes} changes from the first minute to 520 s (rung ${edge.state.rung}); build 19's governor-free page has none, the first cut had about 50`);
+  }
   // 8. remembered, and the address overrides
   {
     let kept = null; const look = createLook({ save: (o) => { kept = o; }, build: 19 }); let t = 0;

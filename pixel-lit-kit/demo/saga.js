@@ -1160,8 +1160,9 @@ const stepName = () => look.rungs[look.state.rung].name;
 // first time on this machine, where to change it), closer, back to the view the watcher had, or fuller again. The reason
 // it gives is the true one: this machine keeping up, or the watcher's own choice (chosen). (pulled: the view itself came
 // closer, by `steps`, and not only how far out it may go.)
-const pictureLine = (kind, chosen = false, pulled = true, steps = 1) => () => {
+const pictureLine = (kind, chosen = false, pulled = true, steps = 1, auto = false) => () => {
   const r = look.state.rung, name = stepName(), by = steps > 1 ? 'two steps' : 'a step';
+  if (auto && kind === 'held') return `The picture is chosen for this machine again (Auto): ${name} for now.`;
   if (chosen) {
     if (r <= 1) return `The picture is drawn in full${r ? ', at most 30 frames a second' : ''}, as you chose: ${name}.${kind === 'back' ? ' The view is back where you had it.' : ''}`;
     if (kind === 'held') return `The picture stays at ${name}, as you chose.`;
@@ -1170,7 +1171,7 @@ const pictureLine = (kind, chosen = false, pulled = true, steps = 1) => () => {
     return kind === 'up' ? `The picture is drawn at ${name}, as you chose.` : `The picture is drawn more lightly, as you chose: ${name}.`;
   }
   if (r === 0) return `The picture is drawn in full again: ${name}.`;
-  if (r === 1) return `The picture is drawn in full again, at most 30 frames a second: ${name}.`;
+  if (r === 1) return kind === 'down' ? `Everything is still drawn, at most 30 frames a second: ${name}.` : `The picture is drawn in full again, at most 30 frames a second: ${name}.`;
   if (kind === 'closer' && look.knobs().zoomUp > 0) return pulled ? `The view came ${by} closer to keep up (${name}): zooming out stops sooner.` : `To keep up, zooming out stops ${by} sooner (${name}).`;
   if (kind === 'back') return `There is time to spare again (${name}): the view is back where you had it.`;
   if (kind === 'up') return `There is time to spare again: the picture is drawn at ${name}.`;
@@ -1191,10 +1192,10 @@ function applyLook(st = null) {
   if (!st) return;
   // A line about the picture still up is replaced at once by one about this change, so that it and the button always
   // agree; otherwise the change is told only if it is news (the first lightening, a closer view, the view given back).
-  // (Auto chosen again with the step as it was leaves such a line as it is: it still names the step, and why.)
+  // (Auto chosen again with the step as it was rewrites such a line too, so that it no longer says the step was chosen.)
   const chosen = st.why === 'chosen', mine = chosen || st.why === 'auto', kind = !moved ? 'held' : up ? (back ? 'back' : 'up') : closer ? 'closer' : 'down';
-  const line = pictureLine(kind, chosen, zoom > z0, K.zoomUp - was);
-  if (lookLine && status) { if (moved || chosen) { clearTimeout(asideDue); say(line()); lookLine = line; } }
+  const pulled = zoom > z0, line = pictureLine(kind, chosen, pulled, pulled ? Math.round(zoom - z0) : K.zoomUp - was, st.why === 'auto');
+  if (lookLine && status) { if (moved || mine) { clearTimeout(asideDue); say(line()); lookLine = line; } }
   else if (!mine && !up && st.rung >= 2 && look.tell()) aside(pictureLine('light'), () => look.state.rung >= 2);
   else if (closer) aside(line, () => look.knobs().zoomUp > 0);
   else if (back && !mine) aside(line, () => look.state.rung < st.rung + 1 && own === null);

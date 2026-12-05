@@ -42,9 +42,12 @@ export function createChip(look, { tools, debug = false, now = () => performance
     chip.title = `Picture: ${name}${s.auto ? ' (Auto)' : ''}. ${look.rungs[s.rung].what}`;
     chip.setAttribute('aria-label', `Picture: ${name}${s.auto ? ', chosen automatically' : ''}. Change`);
     for (const b of items) b.setAttribute('aria-checked', String(b.dataset.id === 'auto' ? s.auto : !s.auto && +b.dataset.id === s.rung));
+    fit();
   }
+  // how wide the button is now, so that the status line beside it on a phone stops short of it whatever step it names
+  function fit() { if (chip.isConnected) document.documentElement.style.setProperty('--chip-w', `${chip.offsetWidth}px`); }
   look.on('change', show); show();
   if (debug) setInterval(show, 1000);
-  tools.append(chip); (tools.closest('.saga') || document.body).append(menu);
+  tools.append(chip); (tools.closest('.saga') || document.body).append(menu); fit();
   return { el: chip, menu, show, open, remove() { chip.remove(); menu.remove(); } };
 }

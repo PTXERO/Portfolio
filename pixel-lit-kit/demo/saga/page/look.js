@@ -79,6 +79,15 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
   // that climb moved the view back out.)
   let heldOut = -1, outFails = 0, climbZoom = 0, climbOut = false;
   const outWait = () => Math.min(1800000, 300000 * 2 ** Math.max(0, outFails - 1));
+  // failFrom: the step the failed climb was made from. Only there does work fallen to half say for sure that the machine
+  // is freed (on a lighter step the work is lighter anyway), so only there does it lift the bar below.
+  // A step that has to be left again within a minute of climbing to it did not hold either, even if it lasted past the
+  // six seconds above: on a machine at the edge, climbs that each last a while and then fall back one after another would
+  // otherwise change the shadows and grass every ten seconds. Such a step, and every one above it, is barred from climbs
+  // for barWait (40 s the first time, doubling to ten minutes; a run of falls within half a minute counts once), and a
+  // climb that holds a minute halves the wait again. (climbedAt[r]: when Auto last climbed to step r.)
+  let bar = -1, barUntil = 0, barWait = 20000, barMarked = -Infinity, failFrom = -1, climbFrom = -1, holdFrom = -Infinity;
+  const climbedAt = RUNGS.map(() => -Infinity);
   const goalOf = (r) => Math.max(base, RUNGS[r].cap ? 1000 / RUNGS[r].cap : 0);
   const state = { auto, rung, goal: goalOf(rung), bound: 'cpu', fps: 0, floor, pinned, debug, why: '' };
   const emit = (why) => { state.why = why; for (const fn of listeners) fn(state); };
@@ -86,11 +95,16 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
   function go(to, now, why) {
     to = Math.max(0, Math.min(TOP, to)); if (to === rung) return false;
     const down = to > rung;
-    if (down && now - triedUpAt < 6000) {                                // it went up and could not hold it: wait longer before the next try
-      upWait = Math.min(160000, upWait * 2); failWork = climbWork;
+    const quick = down && now - triedUpAt < 6000;
+    if (quick) {                                                         // it went up and could not hold it: wait longer before the next try
+      upWait = Math.min(160000, upWait * 2); failWork = climbWork; failFrom = climbFrom;
       if (climbOut) { heldOut = knobsOf(rung).zoomUp; outFails++; }
     }
-    if (!down) { climbZoom = knobsOf(rung).zoomUp; climbOut = knobsOf(to).zoomUp < climbZoom && held(); }
+    if (down && !quick && now - climbedAt[rung] < 60000) {               // held past six seconds, but left within a minute: barred for a while
+      if (now - barMarked > 30000) barWait = Math.min(600000, barWait * 2);
+      barMarked = now; bar = Math.max(bar, rung); barUntil = now + barWait; holdFrom = -Infinity;
+    }
+    if (!down) { climbZoom = knobsOf(rung).zoomUp; climbOut = knobsOf(to).zoomUp < climbZoom && held(); if (why === 'time to spare') { climbedAt[to] = now; holdFrom = now; climbFrom = rung; } }
     triedUpAt = down ? -Infinity : now;
     rung = to; changedAt = now; quietUntil = now + 1000; seen = [];
     Object.assign(state, { rung, goal: goalOf(rung) });
@@ -105,7 +119,7 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
     // Choose a step (the watcher's choice holds until they choose Auto again), or 'auto'.
     set(choice, now = 0) {
       pinned = false; state.pinned = false;
-      if (choice === 'auto') { auto = true; state.auto = true; upWait = 10000; failWork = 0; heldOut = -1; outFails = 0; seen = []; quietUntil = now + 1000; if (rung < floor) go(floor, now, 'auto'); else { remember(); emit('auto'); } return; }
+      if (choice === 'auto') { auto = true; state.auto = true; upWait = 10000; failWork = 0; heldOut = -1; outFails = 0; bar = -1; barWait = 20000; climbedAt.fill(-Infinity); seen = []; quietUntil = now + 1000; if (rung < floor) go(floor, now, 'auto'); else { remember(); emit('auto'); } return; }
       if (!valid(+choice)) return;
       auto = false; state.auto = false;
       if (!go(+choice, now, 'chosen')) { remember(); emit('chosen'); }
@@ -139,9 +153,12 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
       if (triedUpAt > -Infinity && now - triedUpAt >= 6000) { upWait = Math.max(10000, upWait / 2); triedUpAt = -Infinity; outFails = 0; }
       if (now - changedAt > 300000) { upWait = 10000; failWork = 0; }               // five quiet minutes forgive a failed try
       if (heldOut >= 0 && now - changedAt > outWait()) heldOut = -1;                 // (and one that took the view out, in time)
+      if (holdFrom > -Infinity && now - holdFrom >= 60000) { barWait = Math.max(20000, barWait / 2); holdFrom = -Infinity; }  // a climb that held a minute
+      if (bar >= 0 && now >= barUntil) bar = -1;
       if (rung > floor && now - upAt >= 1000 && now - seen[0][0] >= 4500) {
         upAt = now; const to = Math.max(floor, next(rung, -1, state.bound)), w75 = pct(seen.map((s) => s[1]), 75);
-        if (failWork && w75 <= 0.5 * failWork) { upWait = 10000; failWork = 0; heldOut = -1; }
+        if (failWork && w75 <= 0.5 * failWork) { upWait = 10000; failWork = 0; heldOut = -1; if (rung === failFrom) bar = -1; }
+        if (bar >= 0 && to <= bar) return false;
         if (heldOut >= 0 && knobsOf(to).zoomUp <= heldOut && knobsOf(to).zoomUp < knobsOf(rung).zoomUp && held()) return false;
         const roomy = !failWork && w75 <= 0.25 * goalOf(to);
         if ((roomy ? now - changedAt >= 5000 : now - changedAt >= upWait && now - seen[0][0] >= 9500) && seen.length >= 8 && pct(seen.map((s) => s[2]), 90) <= 1.05 * goal && w75 <= 0.6 * goalOf(to)) { climbWork = w75; return go(to, now, 'time to spare'); }
