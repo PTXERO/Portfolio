@@ -410,11 +410,16 @@ function bubble(icon, x, y, z) {
 }
 // The ring under whoever is chosen. It lies on the ground where their figure is drawn, as wide as they are, and it is
 // drawn in two halves: the far half before anybody stands on it (after the ground: see bind()), so their figure hides
-// it as it would a ring painted on the ground; the near half last of all, so the grass or a passer-by never hides it.
+// it as it would a ring painted on the ground; the near half last of all, tested against what is drawn in front of it,
+// so a house or a wall between it and the eye hides it as it hides them. That half is drawn a little nearer the eye than
+// it lies (0.6 m along the line of sight: the view is square-on, so it is drawn on the same pixels), so the grass at
+// their feet and their own figure do not hide it; anything further in front, a house they stand behind, does.
 const circle = (from, n) => new THREE.BufferGeometry().setFromPoints(Array.from({ length: n }, (_, i) => { const a = (from + i / 20) * TAU; return new THREE.Vector3(Math.cos(a) * 0.5, 0.03, Math.sin(a) * 0.5); }));
 const ring = new THREE.Group(); ring.name = 'selection'; ring.rotation.y = Math.atan2(ground2.x, ground2.z);       // local +z towards the camera
+const nearer = new THREE.Vector3(0, stage.back.y, Math.hypot(stage.back.x, stage.back.z)).multiplyScalar(0.6);      // (towards the eye, in the ring's own frame)
 for (const [from, order, front] of [[0.5, -1, false], [0, 998, true]]) {
-  const half = new THREE.Line(circle(from, 11), new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, 1.3, 0.5), depthTest: false, depthWrite: false, transparent: front }));
+  const half = new THREE.Line(circle(from, 11), new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, 1.3, 0.5), depthTest: front, depthWrite: false, transparent: front }));
+  if (front) half.position.copy(nearer);
   half.renderOrder = order; half.frustumCulled = false; ring.add(half);
 }
 stage.scene.add(ring);

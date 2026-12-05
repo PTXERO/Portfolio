@@ -142,7 +142,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const seer = (p, seen) => (told(p, seen) ? C.anyone(seen.by)?.name ?? 'someone' : 'I');
   // (and who told me: the one I had it from, who may have had it from someone else again; seen.from, else the one who looked)
   const teller = (seen) => C.anyone(seen.from ?? seen.by)?.name ?? 'someone';
-  const looked = (p, seen) => `when ${seer(p, seen)} looked ${agoDay(seen.t)}`;
+  // (a look made as they chose, a few minutes ago at most, is "when I looked", with no day word: the card says when they
+  // chose, and "earlier today" of a look made that same minute misleads)
+  const looked = (p, seen) => `when ${seer(p, seen)} looked${S.t - seen.t < 0.05 ? '' : ` ${agoDay(seen.t)}`}`;
   const never = (seen) => !seen || seen.t < -1e8;
   // A job's reason about the store, worded from this person's own sighting and in the past tense, so that it stays true
   // for the whole job ("the woodpile was down to 6 when I looked this morning"). A sighting older than yesterday, or one
@@ -222,6 +224,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = p.x + dx * f, z = p.z + dz * f, i = T.inside(x, z) ? T.idx(x, z) : -1, kd = i < 0 ? GRASS : L.kind[i]; secs += d / n / (v * (kd === SHALLOW ? 0.45 : kd === ROCK ? 0.8 : i < 0 ? 1 : paceOn(L, i, mud))); }
     p.heading = Math.atan2(dx, dz); p.leg = [p.x, p.z, S.ms, x1, z1, S.ms + Math.max(1, Math.round(secs * 1000))]; p.act = mode === 'run' ? 'run' : mode === 'sneak' ? 'sneak' : 'walk'; wake(p, 0, p.leg[5]);
     if (waiting.size) watchFor(p);                                       // (anyone waiting at their door sees them come into sight)
+    { const t = p.task; if (t && t.game && !t.here) gamesStirred.add(t.game); }      // (one walking over to a game: those there waiting for them look again; see playLine)
     return true;
   }
   Object.assign(C, { locate, halt, tread });
@@ -237,7 +240,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // [slot, x, z, ...] in the order they are wanted; the first that nobody else holds, and that is not within three
   // quarters of a metre of a place somebody holds of another kind (a door beside a bench, say: two bodies sitting
   // closer than that read as one heap), is handed out; or null when there is none. (Places of one kind are laid out
-  // apart already, some as close as 0.6 m in a row at a door; half a metre still guards those.)
+  // apart already, 0.9 m in a row at a door or on a bench, some closer; half a metre still guards those.)
   let spotNext = null;                                                     // (the place just handed out, for the plan being made)
   // (clear: how far a place must be from one of another kind; a child at play wants a metre. same: from one of the same kind)
   function claim(p, key, slots, clear = 0.75, same = 0.5) {
@@ -279,11 +282,14 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const a = p.id * 2.399, rr = Math.min(3.4, Math.max(3, r)); return [fx + Math.cos(a) * rr, fz + Math.sin(a) * rr];
   }
   const door = (b) => [b.x + b.w / 2, b.z + b.d + 0.45];
-  // Places to sit at a door: three side by side just in front of it for those who live there (two more further along),
-  // and two a step further out, facing it, for whoever has come to call; and one at each front corner, for when
+  // Places to sit at a door: two side by side just in front of it, either side of the doorway, for those who live there
+  // (three more further along), and two a step further out, facing it, for whoever has come to call; and one at each front corner, for when
   // something (a field, say) has been laid right up to the door. [x, z], or null when all are taken.
   function atDoor(p, b, caller = false) {
-    const cx = b.x + b.w / 2, z0 = b.z + b.d + 0.7, own = row(cx, z0, 1, 0, 0.6, 5), call = row(cx, z0 + 0.6, 1, 0, 0.6, 3, 10).filter((s) => s[0] !== 10), sides = row(cx, b.z + b.d - 0.3, 1, 0, b.w / 2 + 0.6, 3, 20).filter((s) => s[0] !== 20);
+    // (0.9 m apart, as at the benches: two sitting side by side closer than that are drawn one inside the other. Those who live
+    // there sit either side of the doorway first, then further along; a caller a step further out, between and in front)
+    const cx = b.x + b.w / 2, z0 = b.z + b.d + 0.7, own = [[0, -0.45], [1, 0.45], [2, -1.35], [3, 1.35], [4, -2.25]].filter(([, o]) => roomAt(cx + o, z0)).map(([k, o]) => [k, cx + o, z0]);
+    const call = [[11, 0.9], [12, -0.9]].filter(([, o]) => roomAt(cx + o, z0 + 0.9)).map(([k, o]) => [k, cx + o, z0 + 0.9]), sides = row(cx, b.z + b.d - 0.3, 1, 0, b.w / 2 + 0.6, 3, 20).filter((s) => s[0] !== 20);
     const s = claim(p, `door:${b.id}`, caller ? [...call, ...own.filter((o) => o[0] >= 3), ...sides] : [...own, ...sides]); return s ? [s[1], s[2]] : null;
   }
   const home = (p) => { const b = p.home && building(p.home); return b && b.prog >= 1 ? b : null; };
@@ -309,6 +315,11 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // (how many, when only the number is wanted)
   function seatedN(v, but = null) { const fx = v.x + 0.5, fz = v.z + 0.5; let n = 0; for (const q of S.people) if (q !== but && seatedHere(q, v, fx, fz)) n++; return n; }
   const listed = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
+  // How somebody names another in their lines: a child calls their own mother and father "Mother" and "Father" in every
+  // line that names them (at play, by the fire, at the door, in talk, at a tale or a lesson), the same word each time, so
+  // a watcher reading one line after another can tell it is the same person; anyone else by name.
+  const callName = (p, q) => (p.age < ADULT && q.id === p.mother ? 'Mother' : p.age < ADULT && q.id === p.father ? 'Father' : q.name);
+  C.callName = callName;
   // "Sitting by the fire with Asa and Ivo." / "... with Asa, Ivo and three others." / "Sitting by the fire." (alone), and
   // "at the hearth" while the fire is out. Those named first are the ones this person cares for most.
   // (one sat further out than the circle, at the end of a bench, is near it, and names nobody: from there they are not of the circle)
@@ -325,9 +336,10 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
       else if (!q3 || a > a3 || (a === a3 && q.id < q3.id)) { q3 = q; a3 = a; }
     }
     if (!n) return `${verb} ${where}.`;
-    if (n === 1) return `${verb} ${where} with ${q1.name}.`;
-    if (n === 2) return `${verb} ${where} with ${q1.name} and ${q2.name}.`;
-    return n === 3 ? `${verb} ${where} with ${q1.name}, ${q2.name} and ${q3.name}.` : `${verb} ${where} with ${q1.name}, ${q2.name} and ${num(n - 2)} others.`;
+    const n1 = callName(p, q1), n2 = q2 && callName(p, q2);
+    if (n === 1) return `${verb} ${where} with ${n1}.`;
+    if (n === 2) return `${verb} ${where} with ${n1} and ${n2}.`;
+    return n === 3 ? `${verb} ${where} with ${n1}, ${n2} and ${callName(p, q3)}.` : `${verb} ${where} with ${n1}, ${n2} and ${num(n - 2)} others.`;
   }
   const SETOUT = /^(?:Going to sit (?:by the fire|at the hearth)\.|(?:Nothing pressing\. )?Going to sit (?:by the fire|at the hearth) a while\.|(?:Nothing pressing\. )?Going over to sit with \S+ (?:by the fire|at the hearth)\.)$/, SITTING = /^(Sitting|Eating) (?:by the fire|at the hearth|near the fire|near the hearth)(?: with .+)?\.$/, BEDDED = /^No roof of my own\. Sleeping by (?:the fire|the cold hearth)\.$/;
   const GATHER = /^(\S+ is teaching|Going to tell .+?) (?:by the fire|at the hearth)([.:].*)$/;      // (on the way to a lesson or a telling)
@@ -533,19 +545,22 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // going anywhere; the arrival step says where they are and who with, as at any arrival)
   const sitOn = (p, s, say) => (!p.leg && !p.in && !p.io && Math.abs(s[0] - p.x) < 0.05 && Math.abs(s[1] - p.z) < 0.05 ? '' : say);
   // Why sit at my own door: who is at it, if I can see it (or am inside, and hear them); or that it is quiet there. Those
-  // at it are those settled there this instant: holding a place at that door, or within 3 m of it, at something done in
-  // place, awake and out of doors. With the door out of sight nothing is claimed about it.
+  // at it are those settled there this instant: holding a place at that door, or holding no place at all and standing
+  // within 3 m of it (and not in the ring round the fire), at something done in place, awake and out of doors. One who holds
+  // a place of another kind close by, a seat at the fire a stride from a tent's door, say, is sitting there, not at my
+  // door: their own line says so, and the line I will have at my door will not name them either (see doorLine). With the
+  // door out of sight nothing is claimed about it.
   function doorWhy(p, hm) {
-    const d = door(hm), k = `door:${hm.id}`;
+    const d = door(hm), k = `door:${hm.id}`, v = village(p.village);
     if (p.in ? p.in !== hm.id : p.io || gapTo(p, d) > sight()) return 'to sit a while at my own door';
     const o = [];
     for (const c of S.people) {
       if (c === p || c.gone || c.asleep || c.in || c.io || c.leg || c.age < WALKS || !atDo(c)) continue;
-      const s = c.task.spot; if ((s && s[0] === k) || gapTo(c, d) < 3) o.push(c);
+      const s = c.task.spot; if (s ? s[0] === k : gapTo(c, d) < 3 && (!v || offFire(v, c.x, c.z))) o.push(c);
     }
     if (!o.length) return 'it is quiet at my own door';
     o.sort((a, b) => (p.rel[b.id]?.a ?? 0) - (p.rel[a.id]?.a ?? 0) || a.id - b.id);
-    return `${names3(o)} ${o.length > 1 ? 'are' : 'is'} at my door`;
+    return `${names3(o, p)} ${o.length > 1 ? 'are' : 'is'} at my door`;
   }
   function decide(p) {
     const v = village(p.village);
@@ -576,7 +591,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     // hunger: when the store is thin people put the meal off
     const thin = seen.food < v.pop * 12, eatAt = thin ? 0.4 : 0.6;
     if (n.food < eatAt) {
-      if (seen.food > 0) add((1 - n.food) * 1.5 + (n.food < 0.2 ? 0.5 : 0), 'eat', () => plan(p, 'eat', [...(seen.stew > 0 ? [['go', ...seat(p, v, 1.25)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'say', 'Taking a bowl from the pot.'], ['do', 20, 'lift'], ['fx', 'serve', 'pot']] : [['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store']]), ['go', ...seat(p, v, 2 + (p.id % 4) * 0.45)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'company', 'eat'], ['do', between(S, 700, 1080), 'eat'], ['fx', 'ate']], thin ? `Hungry, and I have waited as long as I can. Going to the ${seen.stew > 0 ? 'pot' : 'store'}.` : never(seen) ? 'Hungry. I think there is food in the store.' : told(p, seen) ? `Hungry. ${teller(seen)} said there was food in the store ${ago(seen.t)}.` : `Hungry. There was food in the store ${ago(seen.t)}.`), thin ? 'I cannot put it off longer' : 'I am hungry');
+      if (seen.food > 0) add((1 - n.food) * 1.5 + (n.food < 0.2 ? 0.5 : 0), 'eat', () => plan(p, 'eat', [...(seen.stew > 0 ? [['go', ...seat(p, v, 1.25)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'ladle'], ['do', 20, 'lift']] : [['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store']]), ['go', ...seat(p, v, 2 + (p.id % 4) * 0.45)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'company', 'eat'], ['do', between(S, 700, 1080), 'eat'], ['fx', 'ate']], thin ? `Hungry, and I have waited as long as I can. Going to the ${seen.stew > 0 ? 'pot' : 'store'}.` : never(seen) ? 'Hungry. I think there is food in the store.' : told(p, seen) ? `Hungry. ${teller(seen)} said there was food in the store ${ago(seen.t)}.` : `Hungry. There was food in the store ${ago(seen.t)}.`), thin ? 'I cannot put it off longer' : 'I am hungry');
       else if (p.age >= HELPS) { const j = C.selfFeed(p, v); if (j) add((1 - n.food) * 1.6, 'find food: the store is empty', j, `the store was empty ${looked(p, seen)}`); }
     }
     if (n.warm < 0.5) {
@@ -607,6 +622,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
           // (the jobs are looked at every ten minutes, and a fire can be fed in less: one fed since then wants nothing, and one
           // still wanting it is said as it is now, from the fire itself, which anyone in the village can see)
           if (job.k === 'stoke' && v.fuel >= 1.2) continue;
+          // (and the same for the jar and the pot: one filled, or cooked, since the jobs were looked at is no longer a job, as
+          // it would not be posted now; so nobody weighs filling a jar that somebody has just filled, they themselves even)
+          if ((job.k === 'water' && v.stock.water >= Math.max(8, v.pop)) || (job.k === 'cook' && v.stock.stew >= v.pop * 0.8)) continue;
           const jwhy = job.k === 'stoke' ? (v.fuel > 0 ? 'the fire is burning low' : 'the fire is out') : job.why;
           const sk = job.skill ? p.skill[job.skill] : 3, old = p.age > ELDER && !job.light ? 0.6 : 1, mine = job.owner ? C.cares(p, job) : 1;
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
@@ -661,7 +679,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     opt(0.55 + 0.45 * (1 - n.social), v.fuel > 0 ? 'sit by the fire a while' : 'sit at the hearth a while', () => { const s = seat(p, v, 2.3); plan(p, 'idle', [['go', ...s], ['face', fx, fz], ['fx', 'company', 'fire'], ['do', between(S, 600, 1800), 'sit']], sitOn(p, s, `${np}Going to sit ${where} a while.`)); }, sitWhy);
     // (whether it is quiet at my door is said only of a door I can see, or hear from inside it: who is there, by name,
     // when somebody is; with my door out of sight, no more than that I mean to sit there a while)
-    if (hm && !dark) opt(0.5 + 0.4 * (1 - p.g.zest), 'sit at my own door', () => { const d = atDoor(p, hm); if (!d) return false; plan(p, 'idle', [['go', d[0], d[1]], ['face', hm.x + hm.w / 2, hm.z + hm.d + 3], ['fx', 'company', 'door'], ['do', between(S, 900, 2400), 'sit']], sitOn(p, d, `${np}Going to sit at my own door a while.`)); }, () => doorWhy(p, hm));
+    // (in rain, snow or a storm, not out at the door: in at home a while instead, out of the wet; weighed the same)
+    if (hm && !dark && S.weather.kind === 'clear') opt(0.5 + 0.4 * (1 - p.g.zest), 'sit at my own door', () => { const d = atDoor(p, hm); if (!d) return false; plan(p, 'idle', [['go', d[0], d[1]], ['face', hm.x + hm.w / 2, hm.z + hm.d + 3], ['fx', 'company', 'door'], ['do', between(S, 900, 2400), 'sit']], sitOn(p, d, `${np}Going to sit at my own door a while.`)); }, () => doorWhy(p, hm));
+    else if (hm && !dark) { const wet = S.weather.kind === 'snow' ? 'snow' : 'rain'; opt(0.5 + 0.4 * (1 - p.g.zest), 'sit indoors a while', () => { const inside = p.in === hm.id; plan(p, 'idle', inside ? [['fx', 'company', 'dry'], ['do', between(S, 900, 2400), 'sit']] : [['go', ...door(hm)], ['in', hm.id], ['fx', 'company', 'dry'], ['do', between(S, 900, 2400), 'sit']], inside ? '' : `${np}Going in out of the ${wet}.`, inside); }, wet === 'snow' ? 'it is snowing' : S.weather.kind === 'storm' ? 'there is a storm' : 'it is raining'); }
     if (p.age < HELPS) return;
     const gr = C.green(v);
     if (warm && n.rest < 0.8 && gr) opt(0.4 + 0.6 * (1 - n.rest), 'lie in the sun on the green', () => { const s = C.sunAt(v, p); if (!s) return false; plan(p, 'idle', [['go', s[0], s[1]], ['face', s[2], s[3]], ['fx', 'company', 'sun'], ['do', between(S, 1200, 2700), 'sleep']], press || hurt(p) ? 'Warm sun. Lying down in the grass at the edge of the green.' : 'Warm sun and nothing pressing. Lying down in the grass at the edge of the green.'); }, 'the sun is warm');
@@ -706,15 +726,32 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
 
   // --- everyday effects -----------------------------------------------------------
   const FX = C.FX;
-  FX.serve = (p, where) => {                                             // a bowl from the pot, or whatever the store has
+  // (again: one sent on to the store by a pot found empty is not sent back to the pot from there)
+  FX.serve = (p, where, again = 0) => {                                  // a bowl from the pot, or whatever the store has
     const v = village(p.village), st = v.stock; look(p, v, true);
     // (at the store the pot is in sight: one who sees stew in it goes over and takes a bowl, as if they had gone to it first)
-    if (where === 'store' && st.stew >= 1 && p.task) { const t = C.tendAt(v), o = ((p.id % 3) - 1) * 0.3; p.task.steps.splice(p.task.i + 1, 0, ['go', t[0] - t[3] * o, t[1] + t[2] * o], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'say', 'Taking a bowl from the pot.'], ['do', 20, 'lift'], ['fx', 'serve', 'pot']); return; }
+    if (where === 'store' && !again && st.stew >= 1 && p.task) { const t = C.tendAt(v), o = ((p.id % 3) - 1) * 0.3; p.task.steps.splice(p.task.i + 1, 0, ['go', t[0] - t[3] * o, t[1] + t[2] * o], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'ladle'], ['do', 20, 'lift']); return; }
+    if (where === 'pot' && p.task && p.task.bowl) return;                // (a bowl already taken at the pot: see FX.ladle)
     let f = where !== 'store' && st.stew >= 1 ? 'stew' : null;
-    if (!f && where === 'pot' && EAT.some((k) => st[k] >= 1)) { note(p, 'The pot is empty.'); p.task.steps.splice(p.task.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store']); return; }
+    if (!f && where === 'pot' && EAT.some((k) => st[k] >= 1)) { note(p, 'The pot is empty.'); p.say = 'The pot is empty.'; p.task.steps.splice(p.task.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store', 1]); return; }
     if (!f) f = EAT.find((k) => st[k] >= 1);
     if (!f) { note(p, 'There is nothing left in the store.'); think(p, 'hungry', -0.12, 20, v.cond.famine); return false; }
     st[f]--; p.meal = f;
+  };
+  // At the pot (it is in plain sight from where it is served): a bowl is taken out there and then, if there is a bowl in it,
+  // and "Taking a bowl from the pot." is said while it is lifted out; so the line is never said over a pot with less than a
+  // bowl in it, nor left on the card while they go off to the store. A pot found empty is said so ("The pot is empty."), the
+  // lifting is not done, and they go on to the store for something that needs no cooking. (A plan made by an older build
+  // says the line with an fx say step and serves after the lifting: see FX.say, and FX.serve's task.bowl.)
+  const BOWL = 'Taking a bowl from the pot.';
+  FX.ladle = (p) => {
+    const v = village(p.village), st = v.stock, t = p.task; look(p, v, true);
+    let k = t.i + 1; const lift = [];
+    for (; k < t.steps.length; k++) { const s = t.steps[k]; if (s[0] === 'do' && s[2] === 'lift') lift.push(s); else if (!(s[0] === 'fx' && s[1] === 'serve' && s[2] === 'pot')) break; }
+    if (st.stew >= 1) { st.stew--; p.meal = 'stew'; t.bowl = 1; p.say = BOWL; t.steps.splice(t.i + 1, k - t.i - 1, ...lift); return; }
+    t.steps.splice(t.i + 1, k - t.i - 1);
+    if (!EAT.some((x) => st[x] >= 1)) { note(p, 'There is nothing left in the store.'); think(p, 'hungry', -0.12, 20, v.cond.famine); return false; }
+    note(p, 'The pot is empty.'); p.say = 'The pot is empty.'; t.steps.splice(t.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store', 1]);
   };
   FX.ate = (p) => {
     const v = village(p.village), f = p.meal || 'grain'; settle(p); p.meal = null;
@@ -758,14 +795,17 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   }
   const carerWord = (p, c) => (c.id === p.mother ? 'Mother' : c.id === p.father ? 'Father' : c.name);
   // (with nobody there yet, one of their own game still walking over, a few strides off, is waited for: one asked, or who
-  // asked, or who is plainly coming; they are named until they get there, and then played with)
+  // asked, or who is plainly coming; they are named until they get there, and then played with). A few strides off for the
+  // whole of the stretch they are walking: a leg is straight, so it is near enough if both its ends are, and each new leg
+  // of one walking over has the lines of those waiting worked out again (see startLeg), so that one whose way round a
+  // pond or a hut takes them off out of reach is not waited for by name while they are over there.
   function playLine(p, game = gameOf(p.task.game)) {
     const t = p.task, me = spot(p), mates = [];
     for (const q of game) if (q !== p && q.task.here && !q.leg && gapTo(q, me) < 4) mates.push(q);
     mates.sort((a, b) => (p.rel[b.id]?.a ?? 0) - (p.rel[a.id]?.a ?? 0) || a.id - b.id);
     const c = t.by ? C.living(t.by) : null, by = c && settledAt(c) && gapTo(c, me) < 6 ? ` by ${carerWord(p, c)}` : '';
     if (!mates.length) {
-      const coming = []; for (const q of game) if (q !== p && !q.task.here && !q.in && !q.io && gapTo(q, me) < 8) coming.push(q);
+      const coming = []; for (const q of game) if (q !== p && !q.task.here && !q.in && !q.io && gapTo(q, me) < 8 && (!q.leg || gap([q.leg[3], q.leg[4]], me) < 8)) coming.push(q);
       if (coming.length) return `Waiting for ${listed(coming.sort((a, b) => a.id - b.id).map((q) => q.name))} to play.`;
       return by ? `Playing${by}.` : 'Playing on my own.';
     }
@@ -800,6 +840,17 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // How long somebody's game has left to run (ms): what is left of the go they are at, and the goes after it. A game ends for
   // everyone in it at once: one who gets there after it has begun plays till it ends (FX.playing fits their goes to it),
   // so a game that is about to end is not one to join, and those in it are about to be free.
+  // A game's middle is kept out of the ring of seats round the fire: 4.8 m from it, so that every place in the game (1.2 m
+  // round its middle) is 3.6 m or more from it, outside the ring where people sit. One that would fall inside is moved out
+  // to the side of the fire where the game was meant to be (by the carer, or the fire's own side), so that nobody is drawn
+  // playing in the flames or in among the seated. (Worked out from where things are: nothing drawn at random.)
+  const FIRECLEAR = 4.8, offFire = (v, x, z) => (x - v.x - 0.5) ** 2 + (z - v.z - 0.5) ** 2 >= 12.96;
+  function clearOfFire(v, at, base) {
+    const fx = v.x + 0.5, fz = v.z + 0.5, dx = at[0] - fx, dz = at[1] - fz, d = Math.hypot(dx, dz); if (d >= FIRECLEAR) return at;
+    let ux = d > 1e-6 ? dx / d : 0, uz = d > 1e-6 ? dz / d : 0; const bx = base[0] - fx, bz = base[1] - fz, bd = Math.hypot(bx, bz);
+    if (bd > 1e-6) { ux += 2 * bx / bd; uz += 2 * bz / bd; } else if (d <= 1e-6) uz = 1;
+    const u = Math.hypot(ux, uz) || 1; return [fx + ux / u * FIRECLEAR, fz + uz / u * FIRECLEAR];
+  }
   const playLeft = (q) => { const t = q.task; let ms = 0; for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] === 'do') ms += i === t.i && t.t1 ? Math.max(0, t.t1 - S.ms) : Math.round(st[1] * 1000); } return ms; };
   function fitGoes(p, ms) {
     const t = p.task, dos = []; let sum = 0; for (let i = t.i + 1; i < t.steps.length; i++) if (t.steps[i][0] === 'do') { dos.push(t.steps[i]); sum += Math.round(t.steps[i][1] * 1000); }
@@ -867,8 +918,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
         for (const q of on) { const qt = q.task, w = end - playLeft(q); let act = 'cheer'; for (let i = qt.steps.length - 1; i >= 0; i--) if (qt.steps[i][0] === 'do') { act = qt.steps[i][2]; break; } qt.alignAt = S.ms + end; if (w > 0) qt.steps.push(['do', w / 1000, act]); qt.steps.push(['fx', 'played']); }
         return;
       }
-      const at = [where[0] + between(S, -3.5, 3.5), where[1] + between(S, -3.5, 3.5)], g2 = `${on[0].id}:${S.ms}`, key = `play:${g2}`;
-      const open = []; for (let k = 0; k < 6; k++) { const x = at[0] + HEX[k][0] * 1.2, z = at[1] + HEX[k][1] * 1.2; if (roomAt(x, z)) open.push([k, x, z]); }
+      const at = clearOfFire(v, [where[0] + between(S, -3.5, 3.5), where[1] + between(S, -3.5, 3.5)], where), g2 = `${on[0].id}:${S.ms}`, key = `play:${g2}`;
+      const open = []; for (let k = 0; k < 6; k++) { const x = at[0] + HEX[k][0] * 1.2, z = at[1] + HEX[k][1] * 1.2; if (roomAt(x, z) && offFire(v, x, z)) open.push([k, x, z]); }
       const ss = [], used = new Set();
       for (const q of on) { const s = claim(q, key, byNear(open.filter((o) => !used.has(o[0])), ...spot(q)), 1); if (!s) break; used.add(s[0]); ss.push(s); }
       spotNext = null; if (ss.length < on.length) return;                    // (no room there for them all: the game is over)
@@ -930,11 +981,11 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
       // a game is a few goes at one thing and another (each its own act: a cheer, a dance, a sit, a stand about), some
       // minutes in all, not a new game every minute or two; each go ends with the good of it (FX.play)
       const D = [between(S, 60, 300), between(S, 60, 300), between(S, 60, 300)], g = game || (useGreen ? green : null) || `${p.id}:${S.ms}`;
-      if (!at) at = [home[0] + between(S, -home[2], home[2]), home[1] + between(S, -home[2], home[2])];
+      if (!at) at = clearOfFire(v, [home[0] + between(S, -home[2], home[2]), home[1] + between(S, -home[2], home[2])], home);
       // (places a good stride apart, and clear of anyone else's place by a metre: children standing closer than that are
       // drawn one inside another. Only places a child can stand on: one sent to ground that cannot be stood on, a wall or a
       // field, stops on the nearest that can, in the middle of it, where any other sent there stops too. With none, no game here.)
-      const r = useGreen ? 1.3 : 1.2, open = []; for (let k = 0; k < 6; k++) { const x = at[0] + HEX[k][0] * r, z = at[1] + HEX[k][1] * r; if (roomAt(x, z)) open.push([k, x, z]); }
+      const r = useGreen ? 1.3 : 1.2, open = []; for (let k = 0; k < 6; k++) { const x = at[0] + HEX[k][0] * r, z = at[1] + HEX[k][1] * r; if (roomAt(x, z) && offFire(v, x, z)) open.push([k, x, z]); }
       const join = (q, say) => {
         if (!open.length) return false; const s = claim(q, `play:${g}`, byNear(open.slice(), ...spot(q)), 1); if (!s) return false;
         const cq = q.age < 5 ? carer(q) : null, goes = [];
@@ -983,7 +1034,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const later = []; const fought = chat(p, q, later, seen ? '' : busyAt(q) || 'near'), said = (x) => later.find((l) => l[0] === x)?.[1];
     if (!seen || p.gone || q.gone || !p.task || !q.task) { for (const [x, text] of later) if (!x.gone) note(x, seen ? text.replace(/^Had a good talk with /, 'Had a word with ').replace(/ stopped to talk\.$/, ' had a word with me.') : text); return; }      // (said in passing: thought of there and then; and a talk that could not be seen after all, a word)
     const secs = fought ? 4 : 10 + (p.id % 5) * 2, act = fought ? 'fight' : 'talk';
-    talkStep(p, secs, act, fought ? `Came to blows with ${q.name}.` : `Talking with ${q.name}.`, q, said(p)); talkStep(q, secs, act, fought ? `Came to blows with ${p.name}.` : `Talking with ${p.name}.`, p, said(q));
+    talkStep(p, secs, act, fought ? `Came to blows with ${callName(p, q)}.` : `Talking with ${callName(p, q)}.`, q, said(p)); talkStep(q, secs, act, fought ? `Came to blows with ${callName(q, p)}.` : `Talking with ${callName(q, p)}.`, p, said(q));
   }
   // the talk is over: what it came to, in the past tense (true once they have parted). The one who began it says so too.
   FX.talked = (p, text) => { if (/^Had /.test(text)) p.say = text; note(p, text); };
@@ -994,13 +1045,13 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const x = C.living(p.task.talk); p.task.talk = 0; if (!x || !x.task || x.task.talk !== p.id) return; x.task.talk = 0;
     const t = x.task, st = t.steps[t.i]; if (st && st[0] === 'do' && (st[2] === 'talk' || st[2] === 'fight') && t.t1 > S.ms) { t.t1 = S.ms; wake(x, 0, S.ms); }
   }
-  FX.say = (p, text) => { p.say = text; };
+  FX.say = (p, text) => { if (text === BOWL && p.task && p.task.k === 'eat') return FX.ladle(p); p.say = text; };      // (an older build's plan: the bowl is taken as the line is said)
   // --- arriving: the line a plan sets out with ("Going to ...") gives way, once there, to what they are doing there --------
   // Worked out from how things stand at that instant (positions read, nothing drawn at random, nobody moved). The same
   // step gives them their line back after a talk. ['fx', 'company', kind, ref] is the step CV1 will use to join them to a
   // conversation where they sit. Written into the mind only when it names somebody.
   const ARRIVED = { warm: 'Warming my hands at the fire.', indoors: 'Warming up indoors.', wood: 'Standing at the edge of the wood.', water: 'Sitting by the water.', crops: 'Looking over the corn.',
-    flock: 'Looking over the flock.', store: 'Seeing what is left in the store.', well: 'Passing the time at the well.', sun: 'Lying in the grass at the edge of the green.' };
+    flock: 'Looking over the flock.', store: 'Seeing what is left in the store.', well: 'Passing the time at the well.', sun: 'Lying in the grass at the edge of the green.', dry: 'Sitting indoors.' };
   FX.company = (p, kind, ref) => {
     const v = village(p.village); let s = ARRIVED[kind];
     if (kind === 'fire' || kind === 'eat') { if (!v) return; s = companyLine(p, v, seatedAt(v, p), kind === 'eat' ? 'Eating' : 'Sitting'); }
@@ -1014,23 +1065,25 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
       if (!p.task.met) { p.task.met = 1; const x = C.living(p.task.with); if (beside(x, p) && x.task.with === p.id) { p.say = s; return talk(x, p, canTalk(x)); } }
     }
     else if (kind === 'visit') { s = visitLine(p); stirDoor(p); }
-    else if (kind === 'lesson') { const t = C.living(ref); s = t && t.task && t.task.k === 'teach' ? `Listening to ${t.name} teach.` : `${t ? t.name : 'The teacher'} has stopped teaching.`; }
-    else if (kind === 'tale') { const t = C.living(ref), tg = v && v.telling, tale = tg && C.taleOf(tg.tale); s = t && tale && tg.by === ref && tg.until > S.t ? `Listening to ${t.name} tell ${C.title(tale)}.` : 'The tale was over when I got there.'; }
+    else if (kind === 'lesson') { const t = C.living(ref); s = t && t.task && t.task.k === 'teach' ? `Listening to ${callName(p, t)} teach.` : `${t ? callName(p, t) : 'The teacher'} has stopped teaching.`; }
+    else if (kind === 'tale') { const t = C.living(ref), tg = v && v.telling, tale = tg && C.taleOf(tg.tale); s = t && tale && tg.by === ref && tg.until > S.t ? `Listening to ${callName(p, t)} tell ${C.title(tale)}.` : 'The tale was over when I got there.'; }
     else if (kind === 'guest') { const u = village(ref); s = u ? `Come to ${u.name} for the festival.` : null; }
     if (s == null) return;
     p.say = s; if (s.includes(' with ')) note(p, s);
   };
-  // (at: 'door', a caller sitting at a friend's door turning to the others sitting there with them, the friend aside: the
-  // household of whoever they call on is met there, liked or not)
+  // (at: 'door', a caller sat down at a friend's door turning to whoever else is about there, the friend aside: the
+  // household of whoever they call on, a neighbour at the next door, one passing; liked or not, as at any other door)
   FX.mingle = (p, at = '') => {
-    const t = p.task, near = at === 'door' ? (t && t.with ? doorWith(p).filter((q) => q.id !== t.with && q.age >= HELPS && !q.asleep) : []) : around(p, 5, (q) => q.age >= HELPS && !q.asleep); settle(p);
+    const t = p.task, near = at === 'door' ? (t && t.with ? around(p, 5, (q) => q.id !== t.with && q.age >= HELPS && !q.asleep) : []) : around(p, 5, (q) => q.age >= HELPS && !q.asleep); settle(p);
     if (!near.length) { if (!at) p.need.social = clamp(p.need.social + 0.05); return; }
     // (whoever about they would most like a word with, as always, liked or not: who talks to whom is what makes friends
     // and quarrels; seen talking, both of them, when the other is beside them and free to stop, else a word in passing)
-    // (at a friend's door the others there are not sought out, only met: a word is had with one of them, liked or not, the
-    // best of them weighed as ever. A friend seen out of doors within sight is gone over to, not looked for at home, so
-    // fewer calls come to nothing than in build 19, and fewer callers are left at a door with whoever is about there; the
-    // household met at the door makes up those words, so that quarrels are about as common as they were)
+    // (at a friend's door the others about are not sought out, only met: a word is had with one of them, the best of them
+    // weighed as ever, from all within 5 m, as when a call comes to nothing. A friend seen out of doors within sight is
+    // gone over to, not looked for at home, so fewer calls come to nothing than in build 19; the word had at the door
+    // once sat down makes up those words. Only the household sitting out there was weighed in round 2: a caller met the
+    // one of them they could not abide every time they called, and quarrels came a third more often than in build 19;
+    // weighed among all about, as build 19 weighed a caller turned away, they come about as often as they did)
     const free = p.age >= ADULT && !p.spouse && !p.betrothed;
     const q = best(near, (x) => (p.rel[x.id]?.a ?? 0) + (x.id === p.spouse ? 0.5 : 0) + (free && x.age >= ADULT && !x.spouse && x.sex !== p.sex && !kin(p, x) && Math.abs(p.age - x.age) < 16 ? 0.9 : 0) + rnd(S) * 0.8);
     talk(p, q, canTalk(q) && gapTo(q, spot(p)) < 3.4);
@@ -1058,19 +1111,19 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const doorFolk = (k) => { const o = []; for (const c of S.people) { const t = c.task, s = t && t.spot; if (s && s[0] === k && !c.gone && !c.leg && atDo(c)) o.push(c); } return o; };      // (k is a door's key: see doorKey)
   // (those sitting at the same door beside me, the one named first first, then by how much I like them: up to three by name)
   const doorWith = (q, folk, first = null) => { const k = doorKey(q); if (!k) return []; return (folk || doorFolk(k)).filter((c) => c !== q && beside(c, q)).sort((a, b) => (b === first) - (a === first) || (q.rel[b.id]?.a ?? 0) - (q.rel[a.id]?.a ?? 0) || a.id - b.id); };
-  const names3 = (o) => listed(o.length <= 3 ? o.map((x) => x.name) : [o[0].name, o[1].name, `${num(o.length - 2)} others`]);
+  const names3 = (o, p) => listed(o.length <= 3 ? o.map((x) => callName(p, x)) : [callName(p, o[0]), callName(p, o[1]), `${num(o.length - 2)} others`]);      // (as p names them: see callName)
   // (lying in the sun, sitting by the water, at the well...: whoever is at the same thing beside me, within 3.4 m, there and
   // at it, up to three by name; one on the bank drawing water or fishing is at something else)
   const rowFolk = (kind) => { const o = []; for (const c of S.people) if (!c.gone && !c.leg && !c.in && !c.io && atDo(c) && companyOf(c) === kind) o.push(c); return o; };
   function rowLine(q, kind, folk = null) {
     const o = (folk || rowFolk(kind)).filter((c) => c !== q && beside(c, q) && companyOf(c) === kind).sort((a, b) => (q.rel[b.id]?.a ?? 0) - (q.rel[a.id]?.a ?? 0) || a.id - b.id);
-    return o.length ? `${ROWS[kind]} with ${names3(o)}.` : `${ROWS[kind]}.`;
+    return o.length ? `${ROWS[kind]} with ${names3(o, q)}.` : `${ROWS[kind]}.`;
   }
-  function doorLine(q, folk = null) { const o = doorWith(q, folk); return o.length ? `Sitting at my door with ${names3(o)}.` : 'Sitting at my own door.'; }
+  function doorLine(q, folk = null) { const o = doorWith(q, folk); return o.length ? `Sitting at my door with ${names3(o, q)}.` : 'Sitting at my own door.'; }
   // a caller names everyone sitting at the door with them, the friend they came to first (while that friend is out to them)
   const visitLine = (p, folk = null) => {
-    const t = p.task, x = t && t.with ? C.living(t.with) : null, f = C.anyone(t && t.friend), whose = f ? `${f.name}'s` : 'a friend\'s';
-    const o = doorWith(p, folk, x && x.task && x.task.host ? x : null); return o.length ? `Sitting at ${whose} door with ${names3(o)}.` : `Sitting at ${whose} door.`;
+    const t = p.task, x = t && t.with ? C.living(t.with) : null, f = C.anyone(t && t.friend), whose = f ? `${callName(p, f)}'s` : 'a friend\'s';
+    const o = doorWith(p, folk, x && x.task && x.task.host ? x : null); return o.length ? `Sitting at ${whose} door with ${names3(o, p)}.` : `Sitting at ${whose} door.`;
   };
   // the host has gone in or off: each caller sees so, and after a moment's pause thinks again ("Ivo went off.", "Ivo went
   // in.": what was seen, not why; nothing is said of one who has died: the village knows that otherwise)
@@ -1136,11 +1189,13 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // (settled at something done in place that a word can break into, and with nobody else: not calling on somebody, not at
   // somebody else's door)
   const joinable = (q, h) => settledAt(q) && TALKS.has(q.task.k) && STILL.has(q.act) && !(q.task.with && !q.task.host) && (!doorKey(q) || doorKey(q) === `door:${h.id}`);
-  // where they are, in the words of the reason ("Rurin was a friend, and she was sitting by the water")
+  // where they are, in the words of the reason ("Rurin was a friend, and she was sitting by the water"). One holding a
+  // seat at their own door is sitting out at it, whatever brought them there (sat out to be seen, or keeping a caller
+  // company there): not "not far off", which left out the door they were plainly to be found at.
   function placeOf(q) {
-    const k = companyOf(q), v = village(q.village), he = q.sex === 'f' ? 'she' : 'he';
+    const k = companyOf(q), v = village(q.village), he = q.sex === 'f' ? 'she' : 'he', h = doorKey(q) && home(q);
     if (q.leg) return `${he} was out walking`;
-    if (k === 'door') return `${he} was sitting out at ${q.sex === 'f' ? 'her' : 'his'} door`;
+    if (k === 'door' || (h && doorKey(q) === `door:${h.id}`)) return `${he} was sitting out at ${q.sex === 'f' ? 'her' : 'his'} door`;
     if (k === 'fire') return `${he} was sitting ${v && v.fuel > 0 ? 'by the fire' : 'at the hearth'}`;
     return PLACE[k] ? `${he} was ${PLACE[k]}` : `${he} was not far off`;
   }
@@ -1306,8 +1361,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const a = like(p, q, delta), b = like(q, p, delta * 0.9);
     const he = q.sex === 'f' ? 'she' : 'he', how = !busy || busy === 'near' ? '' : busy === 'walk' ? ' in passing' : busy === 'tell' ? ` as ${he} told a tale` : busy === 'listen' ? ` as ${he} listened to a tale` : ` at ${q.sex === 'f' ? 'her' : 'his'} work`;
     const me = !busy || busy === 'near' ? '' : busy === 'walk' ? ' in passing' : busy === 'tell' ? ' as I told a tale' : busy === 'listen' ? ' as I listened to a tale' : ' at my work';
-    const words = (cross) => [cross ? `Had words with ${q.name}${how}.` : busy ? `Had a word with ${q.name}${how}.` : `Had a good talk with ${q.name}.`,
-      busy ? `${p.name} had ${cross ? 'words' : 'a word'} with me${me}.` : cross ? `${p.name} and I did not see eye to eye.` : `${p.name} stopped to talk.`];
+    const qn = callName(p, q), pn = callName(q, p);      // (as each names the other: a child's "Mother")
+    const words = (cross) => [cross ? `Had words with ${qn}${how}.` : busy ? `Had a word with ${qn}${how}.` : `Had a good talk with ${qn}.`,
+      busy ? `${pn} had ${cross ? 'words' : 'a word'} with me${me}.` : cross ? `${pn} and I did not see eye to eye.` : `${pn} stopped to talk.`];
     let [ps, qs] = words(!(delta > 0)); p.say = ps;      // (said as done, so it stays true once they part)
     const icon = delta > 0.02 ? 'talk' : delta < -0.015 ? 'cross' : 'talk'; C.flash.push({ p: p.id, icon }); if (!q.asleep) C.flash.push({ p: q.id, icon });      // (both: the page shows each a bubble)
     // Talk carries news: what is in the store, and whatever each is sorest about.

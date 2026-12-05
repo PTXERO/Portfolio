@@ -626,7 +626,7 @@ export function installTown(C) {
   // build carries no place: the deed was written when it fell.)
   FX.star = (p, x, z, ev) => {
     p.renown += 2; if (x == null) return; const v = village(p.village);
-    note(p, 'A lump of iron out of the sky, still warm.');
+    note(p, 'A lump of iron out of the sky, still warm.'); p.say = 'Looking at the lump of iron that fell out of the sky.';      // (what they stand looking at a while: the line that sent them running is over)
     emit('starfall', `${nm(p)} was first to reach the star that fell${v ? ` near ${v.name}` : ''}: a lump of sky-iron, still warm.`, { who: [p.id], v: v?.id, x, z, because: [ev], w: 4, tale: { kind: 'starfall', tone: 'wonder', hero: p.id, all: true } });
   };
 }

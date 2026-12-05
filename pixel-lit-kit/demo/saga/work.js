@@ -435,7 +435,7 @@ export function installWork(C) {
   FX.lesson = (p) => { const v = village(p.village), day = calendar().day; if (v.taught === day) return false; v.taught = day;      // one lesson a day: whoever gets to the fire second finds it already begun
     for (const q of pupils(v, 30)) {
       const k = q.task && q.task.k; if (k !== 'play' && k !== 'idle' && k !== 'social') continue;
-      plan(q, 'listen', [['go', ...C.seat(q, v, 2.2 + (q.id % 3) * 0.5)], ['face', p.x, p.z], ['fx', 'company', 'lesson', p.id], ['do', 2700 + 150, 'sit']], `${p.name} is teaching ${v.fuel > 0 ? 'by the fire' : 'at the hearth'}. Going to listen.`);
+      plan(q, 'listen', [['go', ...C.seat(q, v, 2.2 + (q.id % 3) * 0.5)], ['face', p.x, p.z], ['fx', 'company', 'lesson', p.id], ['do', 2700 + 150, 'sit']], `${C.callName(q, p)} is teaching ${v.fuel > 0 ? 'by the fire' : 'at the hearth'}. Going to listen.`);
       if (q.task && q.task.k === 'listen') { q.task.lesson = p.id; C.hold(p, q); }
     } };
   FX.teach = (p) => {
@@ -443,7 +443,7 @@ export function installWork(C) {
     const kids = S.people.filter((q) => !q.gone && !q.leg && q.task && q.task.held === p.id && q.task.lesson === p.id && (q.task.steps[q.task.i] || [])[0] === 'do');
     for (const q of kids) { q.skill.lore = Math.min(10, q.skill.lore + 0.02); q.skill[top] = Math.min(6, q.skill[top] + 0.02); settle(q); q.need.joy = clamp(q.need.joy + 0.05); }
     const tale = C.teachTale(p, kids); learn(p, 'lore', 'lore', 0.75);
-    C.release(p, (q) => (!kids.includes(q) ? `${p.name} had finished teaching.` : tale ? `${p.name} taught us ${C.title(tale)}.` : `${p.name} has finished teaching.`));
+    C.release(p, (q) => (!kids.includes(q) ? `${C.callName(q, p)} had finished teaching.` : tale ? `${C.callName(q, p)} taught us ${C.title(tale)}.` : `${C.callName(q, p)} has finished teaching.`));
   };
   C.burial = (p, v, id) => { if (!S.bodies.some((x) => x.id === id)) return null; const g = graveSpot(v); return [['go', g[0] + 0.5, g[1] + 1.2], ['face', g[0] + 0.5, g[1] + 0.5], ['do', quick(v, p, null, 3000), 'dig'], ['fx', 'bury', id, g[0], g[1]], ['do', 240, 'pray']]; };
   FX.plant = (p, x, z) => { const v = village(p.village); S.trees.push(lifeOf({ id: S.next++, x, z, kind: chance(S, 0.5) ? 0 : 1, age: 0.5 })); C.treeRev++; if (v.plantDue > 0) v.plantDue--; };
