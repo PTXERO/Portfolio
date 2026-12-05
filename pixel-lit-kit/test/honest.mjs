@@ -36,6 +36,8 @@
 // wrapped to watch them happen (healing, cooking, putting down, the daily round of incidents); each wrapper only reads
 // and then calls the real one. The card's line is checked every few minutes. Only sim.pos() is used for where people
 // are (locate() and settle() would change the world). No random number is drawn here.
+// Imported (test/scenes.mjs does), it runs nothing: watch(sim) hooks one world the same way and hands back the run's counts
+// and look(), so that a staged scene is held to the same rules (see watch below).
 // When the sim's lines change form, the rules below must learn the new form, or those lines pass unchecked (RE_PLAY,
 // RE_FIRENAMES, RE_GOING, AGO, the FIXED label map...). For play, the floor under --strict catches it.
 import { pathToFileURL, fileURLToPath } from 'url';
@@ -45,7 +47,10 @@ import crypto from 'crypto';
 import { spawn } from 'child_process';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const arg = Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
+// (run as a program, or imported for its rules and watch(): imported, it reads no arguments and prints nothing)
+const real = (f) => { try { return fs.realpathSync(f); } catch { return path.resolve(f); } };
+const MAIN = !!process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url));
+const arg = MAIN ? Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; })) : {};
 const QUICK = '7:0:20,1:912:20,1:1010:15', FULL = '1:0:60,7:0:60,13:0:60,7:912:60,13:912:60,1:912:190,1:1010:20:1';
 const DIR = path.resolve(arg.dir || path.join(HERE, '../demo/saga'));
 const EVERY = +(arg.every ?? 3), RUNS = (arg.runs ?? (arg.full ? FULL : QUICK)).split(',').filter(Boolean).map((x) => x.split(':').map(Number));
@@ -53,7 +58,7 @@ const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
 const SIMHASH = crypto.createHash('sha1').update(fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n')).digest('hex').slice(0, 10);
 const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.join(DIR, 'sim.js')).href);
 const { sunrise, sunset } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
-const say = (...a) => { if (!arg.quiet) console.log(...a); };
+const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
 
 // ---- the rules ---------------------------------------------------------------------------------------------------------
 // kind: 'say' = the line on the card, checked whenever we look; 'mind' = a thought, checked when it is written and then
@@ -205,8 +210,12 @@ function warmWorld(seed, warm) {
   return createSim({ state: fs.readFileSync(file, 'utf8') });              // the same world a later run will load
 }
 
-function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
-  const w = warmWorld(seed, warm), S = w.S, C = w.C;
+// The checker, watching one world: its people hooked and the deeds it watches wrapped (unless hooks is false), as a run of
+// this program does. Returns the run's counts (run: each rule's looks, breaches and examples), look() (a look at everyone,
+// as a watcher would see their cards: call it every few minutes of the world's time), and the parts the selftest and the
+// staged scenes use (witness and whoWasAbout: an incident read against who was about just before it).
+function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}) {
+  const S = w.S, C = w.C;
   const run = { seed, warm, days, stage, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
   const clock = (t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
   const when = () => { const t = S.t, d = Math.floor(t / 24); return `day ${d} ${clock(t)} (${SEASON[Math.floor((d % 365) / 91.25)]})`; };
@@ -1083,18 +1092,7 @@ function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
 
   // ---- live ----
   if (hooks) { for (const q of S.people) hook(q); }
-  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage ? staging() : [];
-  // (a staged change is made at its own instant, between two looks, and the world then lives on to the next look, so
-  // that the lines it touches are worked out again as the sim does after any change made in a moment: see staging)
-  for (let k = 0; k < looks; k++) {
-    const end = S.ms + EVERY * 60000;
-    while (acts.length && Math.round(acts[0][0] * 3600000) < end) { w.stepMs(Math.max(0, Math.round(acts[0][0] * 3600000) - S.ms)); acts.shift()[1](); }
-    w.stepMs(end - S.ms);
-    if (hooks) look();
-  }
-  run.pop = S.people.length; run.kids = S.people.filter((q) => q.age >= WALKS && q.age < HELPS).length; run.secs = (Date.now() - t0) / 1000;
-  if (arg.selftest) run.selftest = selftest();
-  return { w, run };
+  return { w, run, look, hook, onNote, staging, selftest, witness, whoWasAbout };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
   // The same in a hooked and an unhooked run (nothing here reads the checker's hooks or draws a random number; --verify
@@ -1396,91 +1394,116 @@ function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
   }
 }
 
-// ---- a process of its own: one run, or the warm-ups for one seed ----
-const slim = (run) => ({ ...run, rules: Object.fromEntries(Object.entries(run.rules).map(([k, r]) => [k, r])) });
-if (arg.selftest) {
-  const { run } = runWorld(7, 1, true, 0); let fails = 0;
-  for (const [name, pass, detail] of run.selftest) { if (!pass) fails++; say(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail && !pass ? ` (${detail})` : ''}`); }
-  say(`\n${fails ? `${fails} of ${run.selftest.length} failed` : `all ${run.selftest.length} passed`}`); process.exit(fails ? 1 : 0);
-}
-if (arg.one) { const [seed, warm, days, stage = 0] = arg.one.split(':').map(Number); const { run } = runWorld(seed, days, true, warm, stage); fs.writeFileSync(arg.json, JSON.stringify(slim(run))); process.exit(0); }
-if (arg.warm) { const [seed, list] = arg.warm.split(':'); for (const d of list.split(',').map(Number)) warmWorld(+seed, d); process.exit(0); }
-
-// ---- the checker must not change the world ----
-if (arg.verify) {
-  for (const spec of (arg.verify === '1' ? '7:0:12,7:0:8:1' : arg.verify).split(',')) {
-    const [seed, warm, days, stage = 0] = spec.split(':').map(Number), t0 = Date.now();
-    const a = runWorld(seed, days, true, warm, stage).w.save(), b = runWorld(seed, days, false, warm, stage).w.save();
-    say(a === b ? `ok   the checker does not change the world (seed ${seed}${warm ? ` from day ${warm}` : ''}, ${days} days hooked and unhooked save the same; ${((Date.now() - t0) / 1000).toFixed(0)} s)` : `FAIL the checker changes the world (seed ${seed}${warm ? ` from day ${warm}` : ''}, ${days} days)`);
-    if (a !== b) process.exit(2);
+// One run: a world (lived first, if warm), watched for so many days, a look every few minutes.
+function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
+  const w = warmWorld(seed, warm), S = w.S;
+  const { run, look, staging, selftest } = watch(w, { seed, days, hooks, warm, stage });
+  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage ? staging() : [];
+  // (a staged change is made at its own instant, between two looks, and the world then lives on to the next look, so
+  // that the lines it touches are worked out again as the sim does after any change made in a moment: see staging)
+  for (let k = 0; k < looks; k++) {
+    const end = S.ms + EVERY * 60000;
+    while (acts.length && Math.round(acts[0][0] * 3600000) < end) { w.stepMs(Math.max(0, Math.round(acts[0][0] * 3600000) - S.ms)); acts.shift()[1](); }
+    w.stepMs(end - S.ms);
+    if (hooks) look();
   }
+  run.pop = S.people.length; run.kids = S.people.filter((q) => q.age >= WALKS && q.age < HELPS).length; run.secs = (Date.now() - t0) / 1000;
+  if (arg.selftest) run.selftest = selftest();
+  return { w, run };
 }
 
-// ---- the runs: each in its own process when there are several, then put together ----
-let runs = [];
-const jobs = Math.max(1, Math.min(+(arg.jobs ?? 2), RUNS.length));
-const label = (r) => `seed ${r.seed} (${r.warm ? `day ${r.warm}+, ` : 'fresh, '}${SEASON[Math.floor(((r.warm + 0.25) % 365) / 91.25)]}${r.stage ? ', staged' : ''})`;
-const tell = (run, secs) => say(`  ${label(run)}: ${run.days} days watched, ${run.samples} person-looks, ${run.pop} alive, ${run.kids} small children, ${secs.toFixed(0)} s`);
-const T0 = Date.now();
-if (jobs === 1) for (const [seed, warm, days, stage = 0] of RUNS) { const { run } = runWorld(seed, days, true, warm, stage); runs.push(run); tell(run, run.secs); }
-else {
-  fs.mkdirSync(CACHE, { recursive: true }); const me = fileURLToPath(import.meta.url);
-  const kid = (args) => new Promise((ok) => { const k = spawn(process.execPath, [me, ...args, `--dir=${DIR}`, `--every=${EVERY}`, `--cache=${CACHE}`, ...(arg.quiet ? ['--quiet'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] }); k.on('exit', (code) => ok(code)); });
-  const pool = async (items, fn) => { const q = items.slice(); await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) await fn(q.shift()); })); };
-  // warm-ups first, one process per seed (each seed's longer warm-ups go on from its shorter ones)
-  const bySeed = new Map(); for (const [seed, warm] of RUNS) if (warm && !fs.existsSync(kept(seed, warm))) bySeed.set(seed, [...new Set([...(bySeed.get(seed) || []), warm])].sort((a, b) => a - b));
-  await pool([...bySeed], async ([seed, list]) => { const code = await kid([`--warm=${seed}:${list.join(',')}`]); if (code) say(`  warm-up of seed ${seed} failed (${code})`); });
-  await pool(RUNS.slice().sort((a, b) => b[2] * (b[1] ? 3 : 1) - a[2] * (a[1] ? 3 : 1)), async ([seed, warm, days, stage = 0]) => {
-    const out = path.join(CACHE, `run_${process.pid}_${seed}_${warm}_${days}_${stage}.json`), t0 = Date.now();
-    const code = await kid([`--one=${seed}:${warm}:${days}:${stage}`, `--json=${out}`]);
-    if (code) { say(`  run ${seed}:${warm}:${days}:${stage} failed (${code})`); return; }
-    const run = JSON.parse(fs.readFileSync(out, 'utf8')); fs.unlinkSync(out); runs.push(run); tell(run, (Date.now() - t0) / 1000);
-  });
-  const at = (r) => RUNS.findIndex((x) => x[0] === r.seed && x[1] === r.warm && x[2] === r.days && (x[3] || 0) === (r.stage || 0));
-  runs.sort((a, b) => at(a) - at(b));
-}
-for (const run of runs) {
-  TOT.runs.push({ seed: run.seed, warm: run.warm, days: run.days, stage: run.stage || 0, from: run.from, samples: run.samples, awake: run.awake, anyBad: run.anyBad, anyHard: run.anyHard, byKind: run.byKind, play: run.play, pop: run.pop, kids: run.kids, secs: run.secs, errors: run.errors.slice(0, 3), rules: Object.fromEntries(Object.entries(run.rules).map(([k, r]) => [k, { shown: r.shown, bad: r.bad, events: r.events, badEvents: r.badEvents, visible: r.visible }])) });
-  TOT.samples += run.samples; TOT.awake += run.awake; TOT.anyBad += run.anyBad; TOT.anyHard += run.anyHard; for (const k in run.byKind) TOT.byKind[k] += run.byKind[k];
-  if (run.warm) { TOT.play.looks += run.play.looks; TOT.play.named += run.play.named; }
-  for (const [k, r] of Object.entries(run.rules)) { const t = TOT.rules[k]; for (const f of ['shown', 'bad', 'events', 'badEvents', 'visible']) t[f] += r[f]; for (const [s, n] of Object.entries(r.subs)) t.subs[s] = (t.subs[s] || 0) + n; t.pool = (t.pool || []).concat(r.ex.map((e) => ({ ...e, run: `${run.seed}:${run.warm}:${run.days}` }))); }
-  if (run.errors.length) say(`\n  ${run.errors.length} errors in the checker for seed ${run.seed}:\n${run.errors[0]}`);
-}
-// three examples a rule, from as many different runs as there are
-for (const t of Object.values(TOT.rules)) { const pool = t.pool || [], pickd = []; for (const e of pool) if (pickd.length < 3 && !pickd.some((x) => x.run === e.run)) pickd.push(e); for (const e of pool) if (pickd.length < 3 && !pickd.includes(e)) pickd.push(e); t.ex = pickd; t.more = pool.length; delete t.pool; }
+// what test/scenes.mjs uses: the rules, the checker for one world, and the kept worlds
+const hardBreaks = (run) => Object.entries(run.rules).filter(([k, r]) => RULES[k].hard && (r.bad || r.badEvents)).map(([k, r]) => ({ rule: k, sev: RULES[k].sev, n: r.bad + r.badEvents, ex: r.ex }));
+export { RULES, RETIRED, watch, warmWorld, hardBreaks, SIMHASH, CACHE, EVERY };
 
-// ---- report ----
-const pct = (a, b) => (b ? (100 * a / b) : 0);
-const fmt = (x) => (x === 0 ? '0' : x < 0.01 ? '<0.01' : x < 1 ? x.toFixed(2) : x.toFixed(1));
-const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-let hardFails = 0; const table = [];
-say(`\nHonest lines, sim at ${DIR} (source hash ${SIMHASH}), ${RUNS.map((r) => r.join(':')).join(', ')}, a look every ${EVERY} min, ${((Date.now() - T0) / 1000).toFixed(0)} s`);
-say(`${TOT.samples} person-looks (${(TOT.samples * EVERY / 60).toFixed(0)} person-hours), ${TOT.awake} of them awake.`);
-say(`Something false or unknowable visible on the card: ${fmt(pct(TOT.anyHard, TOT.samples))}% of person-hours (any finding incl. stale/odd: ${fmt(pct(TOT.anyBad, TOT.samples))}%).`);
-say(`  in the line itself ${fmt(pct(TOT.byKind.say, TOT.samples))}%, in the weighed reasons ${fmt(pct(TOT.byKind.why, TOT.samples))}%, in the mind log ${fmt(pct(TOT.byKind.mind, TOT.samples))}%, the highlighted pick ${fmt(pct(TOT.byKind.card, TOT.samples))}%, the picture ${fmt(pct(TOT.byKind.scene, TOT.samples))}%.`);
-say(`  children at their play spot naming a playmate, lived-in runs: ${TOT.play.named} of ${TOT.play.looks} looks (${fmt(pct(TOT.play.named, TOT.play.looks))}%; the joint-play fix must keep this at 40% or more).\n`);
-say(`looks: for a line, the card or the picture, how many looks found it shown; for a thought, a reason or a deed, how many were written, weighed or done.`);
-say(`%ph: share of person-hours with a false one visible (a thought for as long as it stays in the log, a reason while its list is on the card).\n`);
-say('rule'.padEnd(21), 'kind'.padEnd(5), 'sev'.padEnd(10), 'looks'.padStart(9), 'false'.padStart(8), '%'.padStart(6), '%ph'.padStart(6), ' result ', 'example');
-for (const [k, r] of Object.entries(TOT.rules)) {
-  const R0 = RULES[k], look = looksAt(k);
-  const n = look ? r.bad : r.badEvents, of = look ? r.shown : r.events, vis = look ? r.bad : r.visible;
-  const fail = R0.hard && n > 0; if (fail) hardFails++;
-  const ex = r.ex[0], exs = ex ? `${ex.who.split(' (')[0]}: "${ex.line}" — ${ex.truth}` : '';
-  table.push({ rule: k, kind: R0.kind, sev: R0.sev, hard: R0.hard, looks: of, false: n, pct: +pct(n, of).toFixed(3), pctPH: +pct(vis, TOT.samples).toFixed(3), result: fail ? 'FAIL' : n ? 'report' : 'ok', example: ex ? { ...ex } : null });
-  say(k.padEnd(21), R0.kind.padEnd(5), R0.sev.padEnd(10), String(of).padStart(9), String(n).padStart(8), fmt(pct(n, of)).padStart(6), fmt(pct(vis, TOT.samples)).padStart(6), (fail ? ' FAIL   ' : n ? ' report ' : ' ok     '), cut(exs, 120));
+if (MAIN) await cli();
+async function cli() {
+  // ---- a process of its own: one run, or the warm-ups for one seed ----
+  const slim = (run) => ({ ...run, rules: Object.fromEntries(Object.entries(run.rules).map(([k, r]) => [k, r])) });
+  if (arg.selftest) {
+    const { run } = runWorld(7, 1, true, 0); let fails = 0;
+    for (const [name, pass, detail] of run.selftest) { if (!pass) fails++; say(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail && !pass ? ` (${detail})` : ''}`); }
+    say(`\n${fails ? `${fails} of ${run.selftest.length} failed` : `all ${run.selftest.length} passed`}`); process.exit(fails ? 1 : 0);
+  }
+  if (arg.one) { const [seed, warm, days, stage = 0] = arg.one.split(':').map(Number); const { run } = runWorld(seed, days, true, warm, stage); fs.writeFileSync(arg.json, JSON.stringify(slim(run))); process.exit(0); }
+  if (arg.warm) { const [seed, list] = arg.warm.split(':'); for (const d of list.split(',').map(Number)) warmWorld(+seed, d); process.exit(0); }
+
+  // ---- the checker must not change the world ----
+  if (arg.verify) {
+    for (const spec of (arg.verify === '1' ? '7:0:12,7:0:8:1' : arg.verify).split(',')) {
+      const [seed, warm, days, stage = 0] = spec.split(':').map(Number), t0 = Date.now();
+      const a = runWorld(seed, days, true, warm, stage).w.save(), b = runWorld(seed, days, false, warm, stage).w.save();
+      say(a === b ? `ok   the checker does not change the world (seed ${seed}${warm ? ` from day ${warm}` : ''}, ${days} days hooked and unhooked save the same; ${((Date.now() - t0) / 1000).toFixed(0)} s)` : `FAIL the checker changes the world (seed ${seed}${warm ? ` from day ${warm}` : ''}, ${days} days)`);
+      if (a !== b) process.exit(2);
+    }
+  }
+
+  // ---- the runs: each in its own process when there are several, then put together ----
+  let runs = [];
+  const jobs = Math.max(1, Math.min(+(arg.jobs ?? 2), RUNS.length));
+  const label = (r) => `seed ${r.seed} (${r.warm ? `day ${r.warm}+, ` : 'fresh, '}${SEASON[Math.floor(((r.warm + 0.25) % 365) / 91.25)]}${r.stage ? ', staged' : ''})`;
+  const tell = (run, secs) => say(`  ${label(run)}: ${run.days} days watched, ${run.samples} person-looks, ${run.pop} alive, ${run.kids} small children, ${secs.toFixed(0)} s`);
+  const T0 = Date.now();
+  if (jobs === 1) for (const [seed, warm, days, stage = 0] of RUNS) { const { run } = runWorld(seed, days, true, warm, stage); runs.push(run); tell(run, run.secs); }
+  else {
+    fs.mkdirSync(CACHE, { recursive: true }); const me = fileURLToPath(import.meta.url);
+    const kid = (args) => new Promise((ok) => { const k = spawn(process.execPath, [me, ...args, `--dir=${DIR}`, `--every=${EVERY}`, `--cache=${CACHE}`, ...(arg.quiet ? ['--quiet'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] }); k.on('exit', (code) => ok(code)); });
+    const pool = async (items, fn) => { const q = items.slice(); await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) await fn(q.shift()); })); };
+    // warm-ups first, one process per seed (each seed's longer warm-ups go on from its shorter ones)
+    const bySeed = new Map(); for (const [seed, warm] of RUNS) if (warm && !fs.existsSync(kept(seed, warm))) bySeed.set(seed, [...new Set([...(bySeed.get(seed) || []), warm])].sort((a, b) => a - b));
+    await pool([...bySeed], async ([seed, list]) => { const code = await kid([`--warm=${seed}:${list.join(',')}`]); if (code) say(`  warm-up of seed ${seed} failed (${code})`); });
+    await pool(RUNS.slice().sort((a, b) => b[2] * (b[1] ? 3 : 1) - a[2] * (a[1] ? 3 : 1)), async ([seed, warm, days, stage = 0]) => {
+      const out = path.join(CACHE, `run_${process.pid}_${seed}_${warm}_${days}_${stage}.json`), t0 = Date.now();
+      const code = await kid([`--one=${seed}:${warm}:${days}:${stage}`, `--json=${out}`]);
+      if (code) { say(`  run ${seed}:${warm}:${days}:${stage} failed (${code})`); return; }
+      const run = JSON.parse(fs.readFileSync(out, 'utf8')); fs.unlinkSync(out); runs.push(run); tell(run, (Date.now() - t0) / 1000);
+    });
+    const at = (r) => RUNS.findIndex((x) => x[0] === r.seed && x[1] === r.warm && x[2] === r.days && (x[3] || 0) === (r.stage || 0));
+    runs.sort((a, b) => at(a) - at(b));
+  }
+  for (const run of runs) {
+    TOT.runs.push({ seed: run.seed, warm: run.warm, days: run.days, stage: run.stage || 0, from: run.from, samples: run.samples, awake: run.awake, anyBad: run.anyBad, anyHard: run.anyHard, byKind: run.byKind, play: run.play, pop: run.pop, kids: run.kids, secs: run.secs, errors: run.errors.slice(0, 3), rules: Object.fromEntries(Object.entries(run.rules).map(([k, r]) => [k, { shown: r.shown, bad: r.bad, events: r.events, badEvents: r.badEvents, visible: r.visible }])) });
+    TOT.samples += run.samples; TOT.awake += run.awake; TOT.anyBad += run.anyBad; TOT.anyHard += run.anyHard; for (const k in run.byKind) TOT.byKind[k] += run.byKind[k];
+    if (run.warm) { TOT.play.looks += run.play.looks; TOT.play.named += run.play.named; }
+    for (const [k, r] of Object.entries(run.rules)) { const t = TOT.rules[k]; for (const f of ['shown', 'bad', 'events', 'badEvents', 'visible']) t[f] += r[f]; for (const [s, n] of Object.entries(r.subs)) t.subs[s] = (t.subs[s] || 0) + n; t.pool = (t.pool || []).concat(r.ex.map((e) => ({ ...e, run: `${run.seed}:${run.warm}:${run.days}` }))); }
+    if (run.errors.length) say(`\n  ${run.errors.length} errors in the checker for seed ${run.seed}:\n${run.errors[0]}`);
+  }
+  // three examples a rule, from as many different runs as there are
+  for (const t of Object.values(TOT.rules)) { const pool = t.pool || [], pickd = []; for (const e of pool) if (pickd.length < 3 && !pickd.some((x) => x.run === e.run)) pickd.push(e); for (const e of pool) if (pickd.length < 3 && !pickd.includes(e)) pickd.push(e); t.ex = pickd; t.more = pool.length; delete t.pool; }
+
+  // ---- report ----
+  const pct = (a, b) => (b ? (100 * a / b) : 0);
+  const fmt = (x) => (x === 0 ? '0' : x < 0.01 ? '<0.01' : x < 1 ? x.toFixed(2) : x.toFixed(1));
+  const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  let hardFails = 0; const table = [];
+  say(`\nHonest lines, sim at ${DIR} (source hash ${SIMHASH}), ${RUNS.map((r) => r.join(':')).join(', ')}, a look every ${EVERY} min, ${((Date.now() - T0) / 1000).toFixed(0)} s`);
+  say(`${TOT.samples} person-looks (${(TOT.samples * EVERY / 60).toFixed(0)} person-hours), ${TOT.awake} of them awake.`);
+  say(`Something false or unknowable visible on the card: ${fmt(pct(TOT.anyHard, TOT.samples))}% of person-hours (any finding incl. stale/odd: ${fmt(pct(TOT.anyBad, TOT.samples))}%).`);
+  say(`  in the line itself ${fmt(pct(TOT.byKind.say, TOT.samples))}%, in the weighed reasons ${fmt(pct(TOT.byKind.why, TOT.samples))}%, in the mind log ${fmt(pct(TOT.byKind.mind, TOT.samples))}%, the highlighted pick ${fmt(pct(TOT.byKind.card, TOT.samples))}%, the picture ${fmt(pct(TOT.byKind.scene, TOT.samples))}%.`);
+  say(`  children at their play spot naming a playmate, lived-in runs: ${TOT.play.named} of ${TOT.play.looks} looks (${fmt(pct(TOT.play.named, TOT.play.looks))}%; the joint-play fix must keep this at 40% or more).\n`);
+  say(`looks: for a line, the card or the picture, how many looks found it shown; for a thought, a reason or a deed, how many were written, weighed or done.`);
+  say(`%ph: share of person-hours with a false one visible (a thought for as long as it stays in the log, a reason while its list is on the card).\n`);
+  say('rule'.padEnd(21), 'kind'.padEnd(5), 'sev'.padEnd(10), 'looks'.padStart(9), 'false'.padStart(8), '%'.padStart(6), '%ph'.padStart(6), ' result ', 'example');
+  for (const [k, r] of Object.entries(TOT.rules)) {
+    const R0 = RULES[k], look = looksAt(k);
+    const n = look ? r.bad : r.badEvents, of = look ? r.shown : r.events, vis = look ? r.bad : r.visible;
+    const fail = R0.hard && n > 0; if (fail) hardFails++;
+    const ex = r.ex[0], exs = ex ? `${ex.who.split(' (')[0]}: "${ex.line}" — ${ex.truth}` : '';
+    table.push({ rule: k, kind: R0.kind, sev: R0.sev, hard: R0.hard, looks: of, false: n, pct: +pct(n, of).toFixed(3), pctPH: +pct(vis, TOT.samples).toFixed(3), result: fail ? 'FAIL' : n ? 'report' : 'ok', example: ex ? { ...ex } : null });
+    say(k.padEnd(21), R0.kind.padEnd(5), R0.sev.padEnd(10), String(of).padStart(9), String(n).padStart(8), fmt(pct(n, of)).padStart(6), fmt(pct(vis, TOT.samples)).padStart(6), (fail ? ' FAIL   ' : n ? ' report ' : ' ok     '), cut(exs, 120));
+  }
+  const floorLow = TOT.play.looks >= 200 && TOT.play.named < 0.4 * TOT.play.looks;
+  say(`\n${hardFails} hard rule${hardFails === 1 ? '' : 's'} broken.${floorLow ? ` And only ${fmt(pct(TOT.play.named, TOT.play.looks))}% of play looks in the lived-in runs name a playmate (at least 40% wanted).` : ''}`);
+  // a rule nothing in these runs gave it a look at has tested nothing: name them, so a reworded line or a thing that stopped happening is seen
+  const untested = table.filter((t) => !t.looks).map((t) => t.rule);
+  if (untested.length) say(`Not tried in these runs (0 looks): ${untested.join(', ')}.${untested.some((k) => STAGED.has(k)) ? ` (${untested.filter((k) => STAGED.has(k)).join(', ')} ${untested.filter((k) => STAGED.has(k)).length === 1 ? 'is' : 'are'} also tried by --selftest on a staged scene.)` : ''}`);
+  const failing = table.filter((t) => t.false > 0 && t.example);
+  if (failing.length && !arg.brief) {
+    say('\nOne example of each finding, in full:');
+    for (const t of failing) { const e = t.example; say(`  ${t.rule} [${e.sub}] seed ${e.seed}, ${e.when}, ${e.who}: "${e.line}"\n      ${e.truth}`); }
+  }
+  say(`Retired (not run, with the reason): ${Object.entries(RETIRED).map(([k, r]) => `${k}: ${r}`).join('; ')}.`);
+  const out = { dir: DIR, simhash: SIMHASH, every: EVERY, runs: RUNS, untested, retired: RETIRED, mode: arg.runs ? 'custom' : arg.full ? 'full' : 'quick', when: new Date().toISOString(), secs: (Date.now() - T0) / 1000, hardFails, playFloor: { looks: TOT.play.looks, named: TOT.play.named, low: floorLow }, table, rules: RULES, totals: TOT };
+  if (arg.json) { fs.writeFileSync(arg.json, JSON.stringify(out, null, 1)); say(`details: ${arg.json}`); }
+  if (arg.strict && (hardFails || floorLow)) process.exit(1);
 }
-const floorLow = TOT.play.looks >= 200 && TOT.play.named < 0.4 * TOT.play.looks;
-say(`\n${hardFails} hard rule${hardFails === 1 ? '' : 's'} broken.${floorLow ? ` And only ${fmt(pct(TOT.play.named, TOT.play.looks))}% of play looks in the lived-in runs name a playmate (at least 40% wanted).` : ''}`);
-// a rule nothing in these runs gave it a look at has tested nothing: name them, so a reworded line or a thing that stopped happening is seen
-const untested = table.filter((t) => !t.looks).map((t) => t.rule);
-if (untested.length) say(`Not tried in these runs (0 looks): ${untested.join(', ')}.${untested.some((k) => STAGED.has(k)) ? ` (${untested.filter((k) => STAGED.has(k)).join(', ')} ${untested.filter((k) => STAGED.has(k)).length === 1 ? 'is' : 'are'} also tried by --selftest on a staged scene.)` : ''}`);
-const failing = table.filter((t) => t.false > 0 && t.example);
-if (failing.length && !arg.brief) {
-  say('\nOne example of each finding, in full:');
-  for (const t of failing) { const e = t.example; say(`  ${t.rule} [${e.sub}] seed ${e.seed}, ${e.when}, ${e.who}: "${e.line}"\n      ${e.truth}`); }
-}
-say(`Retired (not run, with the reason): ${Object.entries(RETIRED).map(([k, r]) => `${k}: ${r}`).join('; ')}.`);
-const out = { dir: DIR, simhash: SIMHASH, every: EVERY, runs: RUNS, untested, retired: RETIRED, mode: arg.runs ? 'custom' : arg.full ? 'full' : 'quick', when: new Date().toISOString(), secs: (Date.now() - T0) / 1000, hardFails, playFloor: { looks: TOT.play.looks, named: TOT.play.named, low: floorLow }, table, rules: RULES, totals: TOT };
-if (arg.json) { fs.writeFileSync(arg.json, JSON.stringify(out, null, 1)); say(`details: ${arg.json}`); }
-if (arg.strict && (hardFails || floorLow)) process.exit(1);
