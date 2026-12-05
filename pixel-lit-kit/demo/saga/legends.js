@@ -13,7 +13,9 @@ import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } fro
 import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=19';
 
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
-export const num = (n) => WORD[n] ?? (n === 40 ? 'forty' : n === 100 ? 'a hundred' : String(n));
+// (in words up to a hundred, as people say them: "twenty-one others", never "21 others" beside "twenty others")
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+export const num = (n) => WORD[n] ?? (Number.isInteger(n) && n > 20 && n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? `-${WORD[n % 10]}` : '') : n === 100 ? 'a hundred' : String(n));
 const LADDER = [1, 2, 3, 5, 7, 9, 12, 20, 40, 100];                  // the numbers stories like
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ORD = ['', '', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
@@ -224,9 +226,10 @@ export function installLegends(C) {
   const tired = (L) => Math.max(clamp(L[2] / 6) * clamp(1 - (S.t - L[1]) / (20 * DAY)), clamp(1 - (S.t - L[1]) / (4 * DAY)));
   const bent = (p) => 0.12 + 0.05 * p.skill.lore + (p.age > ELDER ? 0.25 : p.age < ADULT ? -0.1 : 0) + 0.2 * p.g.zest + 0.1 * p.g.warm;
   // How much somebody wants to hear this tale from this teller tonight. Under 0.2 they have no ear for it.
-  const keen = (q, p, v, tale) => {
+  // (fq: how full of tales they are, when already worked out for this evening: see evening)
+  const keen = (q, p, v, tale, fq = fill(q)) => {
     const L = q.lore[tale.id], hero = tale.truth.hero, hk = hero && hero !== q.id ? C.anyone(hero) : null;
-    return 0.45 + 0.3 * (q.rel[p.id]?.a ?? 0) + (L ? -0.55 * tired(L) : 0.35) - 0.35 * fill(q) + (q.age < ADULT ? 0.2 : 0) + (v.gather ? 0.2 : 0) + (hero === q.id ? 0.4 : hk && C.kin(q, hk) ? 0.25 : 0);
+    return 0.45 + 0.3 * (q.rel[p.id]?.a ?? 0) + (L ? -0.55 * tired(L) : 0.35) - 0.35 * fq + (q.age < ADULT ? 0.2 : 0) + (v.gather ? 0.2 : 0) + (hero === q.id ? 0.4 : hk && C.kin(q, hk) ? 0.25 : 0);
   };
   // Whose tale is it? Old tales belong to everybody. What happened at this fire is ours, and so is what happened at the fire our founders left, before they left it.
   // What happened at somebody else's fire is theirs: a great deed or a wonder is worth telling anywhere, the rest is news once and then let lie.
@@ -242,7 +245,7 @@ export function installLegends(C) {
   // (What is the same for every tale on one evening, worked out once.)
   function evening(p, v, folk) {
     const cal = calendar(); let most = 0; for (const k in p.lore) if (p.lore[k][5] > most) most = p.lore[k][5];      // how often they have told the tale they tell most
-    return { cal, doy: cal.doy, mourning: S.graves.some((g) => g.v === v.id && S.t - g.t < 7 * DAY), most, young: folk.some((q) => q.age < ADULT) };
+    return { cal, doy: cal.doy, mourning: S.graves.some((g) => g.v === v.id && S.t - g.t < 7 * DAY), most, young: folk.some((q) => q.age < ADULT), fills: folk.map(fill) };
   }
   function choose(p, v, folk, feast) {
     const X = evening(p, v, folk); let got = null, bw = 0;
@@ -269,7 +272,7 @@ export function installLegends(C) {
       const home = ours(tale, v) || L[4] === 0 || (!!h && !h.dead && h.village === v.id), reach = home ? 1 : TRAVELS.has(tale.kind) ? 0.7 : 0.35;
       if (!home && !TRAVELS.has(tale.kind) && age > 30 * DAY && tale.told[v.id]) return { tale, w: 0, why, own, top, skip: true };      // somebody else's news, and it has had its telling here
       let fresh = 0, kids = 0, one = null, weary = 0, away = 0, willing = 0;
-      for (const q of folk) { const Lq = q.lore[tale.id]; if (!Lq) { fresh++; one = q; if (q.age < ADULT) kids++; } else { weary += tired(Lq); if (Lq[4] !== 0) away++; } if (keen(q, p, v, tale) >= 0.2) willing++; }
+      for (let i = 0; i < folk.length; i++) { const q = folk[i], Lq = q.lore[tale.id]; if (!Lq) { fresh++; one = q; if (q.age < ADULT) kids++; } else { weary += tired(Lq); if (Lq[4] !== 0) away++; } if (keen(q, p, v, tale, X.fills[i]) >= 0.2) willing++; }
       if (willing < Math.max(2, Math.ceil(folk.length / 3))) return { tale, w: 0, why, own, top, skip: true };           // a teller can see when nobody wants it
       const others = (fresh + away) / folk.length;                               // how many of those here did not see it for themselves
       if (fresh) say(1.8 * fresh / folk.length + (kids ? 0.5 : 0), fresh === 1 ? `${one.name} has not heard it` : kids === fresh ? 'the children have not heard it' : fresh === folk.length ? 'nobody here has heard it' : `${num(fresh)} of those here have not heard it`);

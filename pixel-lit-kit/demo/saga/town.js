@@ -4,6 +4,7 @@
 import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, TRAIL } from './world.js?b=19';
 import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=19';
 import { BUILD } from './build.js?b=19';
+import { num } from './legends.js?b=19';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -36,7 +37,7 @@ export function installTown(C) {
   const foodOf = (v) => { let n = 0; for (const f of FOOD) n += v.stock[f] || 0; return n; };
   const eaters = (v) => Math.max(1, S.people.reduce((n, p) => n + (p.village === v.id && !p.gone && p.age >= WALKS ? 1 : 0), 0));
   const foodDays = (v) => foodOf(v) / (eaters(v) * 3.05);
-  Object.assign(C, { foodOf, foodDays, built, NAME });
+  Object.assign(C, { foodOf, foodDays, eaters, built, NAME });
 
   // How far every tile is from open water, in steps: worked out once.
   const dW = new Uint8Array(N * N).fill(255); { const q = []; for (let i = 0; i < N * N; i++) if (L.kind[i] <= SHALLOW) { dW[i] = 0; q.push(i); } for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, z = (i / N) | 0, d = dW[i] + 1; if (d > 80) continue; if (x > 0 && dW[i - 1] > d) { dW[i - 1] = d; q.push(i - 1); } if (x < N - 1 && dW[i + 1] > d) { dW[i + 1] = d; q.push(i + 1); } if (z > 0 && dW[i - N] > d) { dW[i - N] = d; q.push(i - N); } if (z < N - 1 && dW[i + N] > d) { dW[i + N] = d; q.push(i + N); } } }
@@ -368,6 +369,7 @@ export function installTown(C) {
     const shared = S.events.filter((e) => e.who.includes(p.id) && e.who.includes(q.id)).pop();
     const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null });
     C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3); like(q, p, -0.35);
+    p.blows = [q.id, S.t]; q.blows = [p.id, S.t];                         // (who they last came to blows with, and when: see sore in sim.js)
     if (p.village !== q.village) { const v = village(p.village), u = village(q.village); rel(v, u, -0.25); rel(u, v, -0.25); feudCheck(v, u, e); }
     return e;
   }
@@ -607,7 +609,7 @@ export function installTown(C) {
     const share = party.length / v.pop; for (const k in v.stock) { const n = Math.floor(v.stock[k] * share * 0.9); v.stock[k] -= n; u.stock[k] = n; }
     const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone); for (const a of flock.slice(0, Math.floor(flock.length * share))) { C.halt(a); a.v = u.id; a.x = site.x + 2; a.z = site.z + 2; }
     for (const p of party) { p.settling = u.id; p.proj = 0; if (p.age >= WALKS) plan(p, 'settle', [['go', site.x + 0.5 + between(S, -2, 2), site.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]], `Leaving ${v.name} to start again at a new fire.`); }
-    emit('exodus', `${nm(lead)} and ${party.length - 1} others packed what they could carry and left ${v.name} to found a new village.`, { who: [lead.id], v: v.id, because: [u.why], w: 3 });
+    emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} to found a new village.`, { who: [lead.id], v: v.id, because: [u.why], w: 3 });
   }
   // Arriving at the new ground: the leader rings a fire, and every household pitches its own tent where it likes.
   FX.settle = (p, vid) => {

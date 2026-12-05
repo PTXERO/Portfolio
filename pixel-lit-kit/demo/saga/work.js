@@ -4,6 +4,7 @@ import { rnd, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, 
 import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=19';
 import { BUILD, needOf, needBy } from './build.js?b=19';
 import { NAME } from './town.js?b=19';
+import { num } from './legends.js?b=19';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -98,13 +99,35 @@ export function installWork(C) {
     if (v.plantDue > 0 || (v.treesNear < 25 && doy < 180)) add('plant', 0.34, v.x, v.z, 'plant a sapling', { light: true, why: v.plantDue > 0 ? 'a sapling is owed for a child born' : 'the wood is getting thin' });
     for (const u of S.villages) {
       if (u.id === v.id || u.pop < 1) continue; const r = v.rel[u.id] ?? 0;
-      if (u.cond.famine && days > 40 && r > -0.2 && !v.cond.famine) add('gift', 0.7, v.x, v.z, `carry food to hungry ${u.name}`, { id: u.id, adult: true, why: `${u.name} is starving and we are not` });
+      if (u.cond.famine && days > 40 && r > -0.2 && !v.cond.famine) { if (C.giftOpen(v, u)) add('gift', 0.7, v.x, v.z, `carry food to hungry ${u.name}`, { id: u.id, adult: true, why: `${u.name} is starving and we are not` }); }      // (only while some is still wanted: see giftOpen)
       else if (r > -0.25 && day % 20 === v.id % 20 && tradeGoods(v, u)) add('trade', 0.42, v.x, v.z, `carry goods to ${u.name}`, { id: u.id, adult: true, why: 'we have more than we need of one thing and too little of another' });
       else if (r < -0.45 && v.cond.famine && C.foodOf(u) > 200 && dark) add('raid', 0.75, v.x, v.z, `take food from ${u.name}`, { id: u.id, night: true, adult: true, why: 'we are starving and they are not' });
     }
     v.jobs = J; v.jobsAt = S.ms;
   }
   C.postJobs = postJobs;
+  // --- food for a starving neighbour ---------------------------------------------------------
+  // A village's hunger is over once its store holds more than ten days' food when it is looked at, at the morning round
+  // (05:00, see townDaily). What a starving village still wants is that: ten days' food at the next round, and what its
+  // people will eat until then, less what it has and what is already on its way to it: carried by somebody on a gift
+  // trip, or about to be taken from a store for one (a load is forty). (Ten days and no more would keep the hunger topped
+  // up and never over: it is eaten into before the round.) A load goes only while some is still wanted, and only from a
+  // village that will still have forty days' food once it has gone. (Read from the store, the clock and the plans:
+  // nothing drawn at random.)
+  const LOAD = 40, RELIEF = 10, toRound = () => ((29 - S.t % 24) % 24) || 24;      // (hours to the next 05:00)
+  function onTheWay(u, but = null) {
+    let n = 0;
+    for (const q of S.people) {
+      const t = q.task; if (q === but || q.gone || !t || t.k !== 'gift' || t.j !== u.id) continue;
+      let gave = -1, take = -1; for (let i = 0; i < t.steps.length; i++) { const s = t.steps[i]; if (s[0] === 'fx' && s[1] === 'gift') gave = i; else if (s[0] === 'fx' && s[1] === 'takeFood') take = i; }
+      if (gave < 0 || t.i > gave) continue;                                  // (given already: on the way home)
+      n += q.carry && q.carry[0] === 'bread' ? q.carry[1] : t.i <= take ? LOAD : 0;
+    }
+    return n;
+  }
+  const wanted = (u, but = null) => (RELIEF + toRound() / 24) * C.eaters(u) * 3.05 - C.foodOf(u) - onTheWay(u, but);
+  const spare = (v) => (C.foodOf(v) - LOAD) / (C.eaters(v) * 3.05) > 40;
+  C.giftOpen = (v, u, but = null) => !!u && !!u.cond.famine && !v.cond.famine && spare(v) && wanted(u, but) > 0;
   // What the fire wants laid by now: a little in summer, more through the autumn, most in winter, and more again in a cold valley.
   C.woodFor = () => { const doy = C.sun().doy, reserve = doy >= 180 && doy < 300 ? 8 + (doy - 180) / 120 * 40 : doy >= 300 || doy < 20 ? 25 : 6; return 4 + (S.weather.base < 8 ? 4 : 1.6) * reserve; };
   const surplus = (v, res) => (v.stock[res] || 0) - 4 - v.pop * SURPLUS[res];
@@ -253,7 +276,7 @@ export function installWork(C) {
         return steps;
       }
       case 'trade': { const u = village(job.id), goods = tradeGoods(v, u); if (!goods) return null; return [at(goods[0]), lift, ['fx', 'take', goods[0], Math.max(1, Math.min(40, Math.floor(surplus(v, goods[0]))))], go(u.sx, u.sz), ['do', 40, 'lift'], ['fx', 'trade', u.id, goods[1]], ['fx', 'visit'], ['fx', 'bring']]; }
-      case 'gift': { const u = village(job.id); return [at('food'), lift, ['fx', 'takeFood', 40], go(u.sx, u.sz), ['do', 40, 'lift'], ['fx', 'gift', u.id], ['fx', 'visit'], go(v.sx, v.sz)]; }
+      case 'gift': { const u = village(job.id); if (!C.giftOpen(v, u)) return null; return [at('food'), lift, ['fx', 'takeFood', LOAD], go(u.sx, u.sz), ['do', 40, 'lift'], ['fx', 'gift', u.id], ['fx', 'visit'], go(v.sx, v.sz)]; }      // (there and back, walked)
       case 'raid': { const u = village(job.id); return [go(u.sx, u.sz), ['do', 30, 'lift'], ['fx', 'raid', u.id], ['fx', 'bring']]; }
     }
     return null;
@@ -282,7 +305,9 @@ export function installWork(C) {
   FX.takeRaw = (p, n) => { const st = village(p.village).stock, m = Math.min(Math.floor(st.meat), Math.ceil(n / 2)), f = Math.min(Math.floor(st.fish), Math.ceil(n / 2) - m), g = Math.min(Math.floor(st.grain), n - m - f), rest = n - m - f - g, m2 = Math.min(Math.floor(st.meat) - m, rest), f2 = Math.min(Math.floor(st.fish) - f, rest - m2), k = m + f + g + m2 + f2; if (k < 1) { note(p, 'There is nothing to cook.'); return false; } st.meat -= m + m2; st.fish -= f + f2; st.grain -= g; p.carry = ['pot', k, m + m2, f + f2, g]; };
   FX.cooked = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'pot') return false; if (v.fuel <= 0) { note(p, 'The fire went out under the pot.'); return false; } const k = p.carry[1]; v.stock.stew += k; v.cooked = S.t; v.porridge = p.carry[4] / k; p.carry = null; learn(p, 'cook', 'cook', 0.5); C.treeRev++; note(p, v.porridge > 0.75 ? 'Porridge again, but it is hot.' : 'The pot is ready.'); for (const q of S.people) if (q.village === v.id && !q.gone && Math.abs(q.x - v.x) < 9 && Math.abs(q.z - v.z) < 9) C.look(q, v, true); };
   FX.sticks = (p) => { const v = village(p.village); if ((v.deadwood ?? 8) < 1) { note(p, 'Picked clean. Nothing but twigs.'); return false; } v.deadwood = (v.deadwood ?? 8) - 1; p.carry = ['wood', 1]; learn(p, null, 'haul', 0.1); };
-  FX.takeFood = (p, n) => { const v = village(p.village); let got = 0; for (const f of ['grain', 'bread', 'fish', 'meat', 'berries']) { const k = Math.min(n - got, Math.floor(v.stock[f])); v.stock[f] -= k; got += k; } if (!got) return false; p.carry = ['bread', got]; };
+  // (food for a starving neighbour is taken from the store only while it is still wanted there: others may have set out
+  // with enough since this trip was planned, and then this one is not made)
+  FX.takeFood = (p, n) => { const v = village(p.village); if (p.task && p.task.k === 'gift') { const u = village(p.task.j); if (!C.giftOpen(v, u, p)) { note(p, `No more food is wanted for ${u ? u.name : 'them'} just now.`); return false; } } let got = 0; for (const f of ['grain', 'bread', 'fish', 'meat', 'berries']) { const k = Math.min(n - got, Math.floor(v.stock[f])); v.stock[f] -= k; got += k; } if (!got) return false; p.carry = ['bread', got]; };
   FX.deliver = (p, id) => { const b = building(id), v = village(p.village); if (!p.carry) return; const [res, n] = p.carry; p.carry = null; C.treeRev++; if (!b || b.prog >= 1) { v.stock[res] = (v.stock[res] || 0) + n; return; } const need = (needOf(b.kind)[res] || 0) - (b.got[res] || 0), k = Math.min(n, Math.max(0, need)); b.got[res] = (b.got[res] || 0) + k; v.stock[res] += n - k; learn(p, null, 'haul', 0.1); };
   FX.build = (p, id, eff, hours) => {
     const b = building(id), v = village(p.village); if (!b || b.prog >= 1) return;
@@ -330,7 +355,7 @@ export function installWork(C) {
     learn(p, 'fish', 'fish', 0.75);
     if (chance(S, 0.00004 * (ice ? 4 : 1))) { C.die(p, ice ? 'through the ice' : 'in the water', 0, { taboo: 'fish', verb: ice ? 'went through the ice and drowned' : 'drowned', place: 'Drowning Pool' }); return false; }
     if (k > 0) { v.fishery = Math.max(0, x - 0.003 * k); p.carry = ['fish', (p.carry && p.carry[0] === 'fish' ? p.carry[1] : 0) + k * 2]; }
-    note(p, k > 1 ? `${k} fish that time.` : k ? 'One fish.' : x < 0.3 ? 'Nothing. These pools are fished out.' : 'Nothing is biting.');
+    note(p, k > 1 ? `${num(k).charAt(0).toUpperCase()}${num(k).slice(1)} fish that time.` : k ? 'One fish.' : x < 0.3 ? 'Nothing. These pools are fished out.' : 'Nothing is biting.');
   };
   // The hunt: creep close, and if the deer has moved, creep again. Then one throw.
   const creep = (p, d) => { const dd = dist(p.x, p.z, d.x, d.z) || 1, r = Math.min(1, Math.max(0, (dd - 7.5) / dd)); return ['go', p.x + (d.x - p.x) * r, p.z + (d.z - p.z) * r, dd < 30 ? 'sneak' : null]; };
@@ -374,7 +399,7 @@ export function installWork(C) {
     const want = S.buildings.reduce((n, b) => n + (b.v === v.id && b.kind === 'field' ? b.w * b.d * 6 : 0), 0) * 1.15; if (st.seed < want) { const s = Math.min(8, want - st.seed); st.seed += s; g -= s; }      // next year's seed is put by first
     st.grain += g; st.thatch += 0.5; learn(p, 'farm', 'farm', 0.25);
   };
-  FX.bake = (p) => { const st = village(p.village).stock; if (!p.carry || p.carry[0] !== 'grain' || st.wood < 1) return false; st.wood -= 1; p.carry = ['bread', p.carry[1]]; learn(p, 'cook', 'cook', 1.3); note(p, `${p.carry[1]} loaves, hot from the oven.`); };
+  FX.bake = (p) => { const st = village(p.village).stock; if (!p.carry || p.carry[0] !== 'grain' || st.wood < 1) return false; st.wood -= 1; p.carry = ['bread', p.carry[1]]; learn(p, 'cook', 'cook', 1.3); note(p, `${num(p.carry[1]).charAt(0).toUpperCase()}${num(p.carry[1]).slice(1)} loaves, hot from the oven.`); };
   FX.smith = (p) => { const st = village(p.village).stock; if (st.ore < 1 || st.wood < 1) return false; st.ore--; st.wood--; st.tools += 1 + (p.skill.craft > 6 ? 1 : 0); learn(p, 'craft', 'craft', 1.5); };
   FX.weave = (p) => { const st = village(p.village).stock; learn(p, 'craft', 'craft', 1.5); if (st.cloth >= 2) { st.cloth -= 2; st.coats++; } else if (st.wool >= 2) { st.wool -= 2; st.cloth++; } else return false; };
   FX.pave = (p, x, z, level) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'stone' || L.road[z * N + x] >= level) return false; p.carry = null; C.layRoad(v, x, z, level, p); learn(p, 'build', 'build', 0.4); note(p, level > 1 ? 'Cobbles set. That will outlast me.' : 'Gravel down. No more mud here.'); };
@@ -407,12 +432,23 @@ export function installWork(C) {
       const b = building(q.in); if (!b || tries > 4) { note(p, `Could not get to ${name}.`); return false; }
       t.steps.splice(t.i + 1, 0, ['go', ...C.door(b)], ['in', b.id], ['fx', 'tendee', id]); return;
     }
-    const a = C.pos(q);
-    if (beside(p, q)) { sitFor(p, q, false); t.steps.splice(t.i + 1, 0, ['face', a[0], a[1]], ['do', 1200, 'tend'], ['fx', 'heal', id]); return; }
-    const b = C.pos(p); if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 40) { note(p, `Could not find ${name}.`); return false; }
+    const a = C.pos(q), qs = q.task && q.task.steps[q.task.i], walking = !!q.leg || (!!qs && qs[0] === 'go');
+    // (one walking is not tended where they stand: they are going, a walk home to bed as much as any; they are gone after)
+    if (beside(p, q) && !walking) { sitFor(p, q, false); t.steps.splice(t.i + 1, 0, ['face', a[0], a[1]], ['do', 1200, 'tend'], ['fx', 'heal', id]); return; }
+    const b = C.pos(p), off = Math.hypot(a[0] - b[0], a[1] - b[1]); if (off > 40) { note(p, `Could not find ${name}.`); return false; }
+    // (where their walk ends, if they are walking)
+    const end = walking && qs && qs[0] === 'go' ? [qs[1], qs[2]] : null;
+    // (walking, and close by, or coming to where I wait for them: I wait, facing them, until they stop, and do not run on
+    // ahead nor give up on one who is coming; not for ever, though)
+    if (walking && (off < 4 || (end && Math.hypot(end[0] + 0.6 - b[0], end[1] + 0.3 - b[1]) < 2))) {
+      const waits = t.waits = (t.waits || 0) + 1; t.tries = tries - 1;
+      if (waits > 40) { note(p, `Gave up waiting for ${name}.`); return false; }
+      t.steps.splice(t.i + 1, 0, ['face', a[0], a[1]], ['do', 3, 'idle'], ['fx', 'tendee', id]); return;
+    }
     if (tries > 6) { note(p, `Gave up going after ${name}.`); return false; }
-    // (after them: to where they are walking to, if they are on their way somewhere, else to where they stand)
-    const st = q.task && q.task.steps[q.task.i], to = st && st[0] === 'go' && q.leg ? [st[1], st[2]] : a;
+    // (after them: to where their walk ends when they are nearly there, else to where they are now, looked at again on
+    // getting there; never far ahead of them)
+    const to = end && Math.hypot(end[0] - a[0], end[1] - a[1]) < 8 ? end : a;
     t.steps.splice(t.i + 1, 0, ['go', to[0] + 0.6, to[1] + 0.3], ['fx', 'tendee', id]);
   };
   FX.heal = (p, id) => {
@@ -456,14 +492,26 @@ export function installWork(C) {
     C.exchange(p, u);                                                        // news travels with goods: a tale each way, with whoever is at the fire
   };
   // A word with somebody of the other village who is right there (within 4 m), seen as a talk if they are free to stop: see C.talk.
-  FX.visit = (p) => { const q = best(C.around(p, 4, (x) => x.village !== p.village && x.age >= ADULT && !x.asleep), (x) => (p.rel[x.id]?.a ?? 0) + (!x.spouse && !p.spouse && x.sex !== p.sex ? 0.6 : 0) + rnd(S) * 0.5); if (q) C.talkTo(p, q); };
+  FX.visit = (p) => { const q = best(C.around(p, 4, (x) => x.village !== p.village && x.age >= ADULT && !x.asleep && C.wordable(p, x)), (x) => (p.rel[x.id]?.a ?? 0) + (!x.spouse && !p.spouse && x.sex !== p.sex ? 0.6 : 0) + rnd(S) * 0.5); if (q) C.talkTo(p, q); };
+  // A load carried to a starving village goes into its store whatever: it has been carried there. The trip counts (renown,
+  // the two villages' goodwill, the hungry glad of it, the tale) only if the food was still wanted when it came, the loads
+  // already there or on the way counted: one that comes after the need has been met is no deed. The chronicle keeps one
+  // entry for each day's relief of one village by another, naming those who carried it ("Eren, Dulin and three others
+  // carried food from Emberwick to starving Coldden."), written again as each new carrier gets there.
+  const listed = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
+  const giftText = (v, u, who) => { const n = who.map((id) => nm(C.anyone(id))); return `${n.length <= 3 ? listed(n) : `${n[0]}, ${n[1]} and ${num(n.length - 2)} others`} carried food from ${v.name} to starving ${u.name}.`; };
   FX.gift = (p, uid) => {
-    const v = village(p.village), u = village(uid); if (!p.carry || !u) return; const n = p.carry[1]; u.stock.bread += n; p.carry = null;
-    C.rel(v, u, 0.3); C.rel(u, v, 0.35); p.renown += 1;
-    // The first to carry food over is the one the tale is about. Whoever carries after them in the same hungry season was there, and the chronicle says so, but it stays one tale.
-    const more = C.again('gift', p.id, 0, YEAR / 4), part = more ? null : C.joined('gift', v.id, u.name, p, YEAR / 4);
-    if (!more) emit('gift', `${nm(p)} carried food from ${v.name} to starving ${u.name}.`, { who: [p.id], v: v.id, because: [u.cond.famine], w: part ? 2 : 4, ...(part ? { d: { tale: part.id } } : { tale: { kind: 'gift', tone: 'glory', hero: p.id, n: 1, x: u.name, also: [u.id] } }) });
-    for (const q of C.members(u)) think(q, 'gift', 0.12, 12 * DAY);
+    const v = village(p.village), u = village(uid); if (!p.carry || !u) return; const n = p.carry[1], needed = !!u.cond.famine && wanted(u, p) > 0;
+    u.stock.bread += n; p.carry = null;
+    if (needed) {
+      C.rel(v, u, 0.3); C.rel(u, v, 0.35); p.renown += 1;
+      // The first to carry food over is the one the tale is about. Whoever carries after them in the same hungry season was there, and the chronicle says so, but it stays one tale.
+      const more = C.again('gift', p.id, 0, YEAR / 4), part = more ? null : C.joined('gift', v.id, u.name, p, YEAR / 4), tale = more || part;
+      const day = calendar().day, e = v.gave && v.gave[0] === u.id && v.gave[1] === day ? C.eventById(v.gave[2]) : null;
+      if (e) { if (!e.who.includes(p.id)) { e.who.push(p.id); e.text = giftText(v, u, e.who); p.mem.push([S.t, e.text, e.id]); if (p.mem.length > 14) p.mem.shift(); } }
+      else v.gave = [u.id, day, emit('gift', giftText(v, u, [p.id]), { who: [p.id], v: v.id, because: [u.cond.famine], w: tale ? 2 : 4, ...(tale ? { d: { tale: tale.id } } : { tale: { kind: 'gift', tone: 'glory', hero: p.id, n: 1, x: u.name, also: [u.id] } }) })];
+      for (const q of C.members(u)) think(q, 'gift', 0.12, 12 * DAY);
+    }
     C.feudCheck(v, u);
   };
   FX.raid = (p, uid) => {
