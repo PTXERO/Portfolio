@@ -329,7 +329,6 @@ export function installWild(C) {
     },
     bounty: (v) => { for (const n of S.nodes) if (n.type === 'bush') n.n = n.max; for (let i = 0; i < 5 && S.groves?.length; i++) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } return emit('bounty', 'A mild spell. The bushes are heavy and the deer have come back.', { v: v.id, w: 2 }); },
     wolves: (v) => { let pk = best(S.packs, (p) => -dist(p.x, p.z, v.x, v.z)); if (!pk) { const s = edge(v); pk = spawnPack(s[0], s[1], 3 + Math.floor(rnd(S) * 2)); } pk.hunger = 4; return 1; },
-    fever: (v) => { const sick = C.members(v).filter((p) => !p.sick && p.age >= WALKS).map((p) => [p, rnd(S) + (p.age > ELDER || p.age < 6 ? 0.35 : 0) + (1 - p.need.food) * 0.3 + (1 - p.need.warm) * 0.3]).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).slice(0, 1 + Math.floor(rnd(S) * 2)).map((x) => x[0]); if (!sick.length) return 0; v.cond.fever = emit('fever', `Fever has come to ${v.name}. ${sick.map((p) => p.name).join(' and ')} took to bed.`, { who: sick.map((p) => p.id), v: v.id, w: 2 }); for (const p of sick) { p.sick = { sev: 0.3, ev: v.cond.fever, d: 0 }; note(p, 'I am burning up.'); } return v.cond.fever; },
     blight: (v) => { const f = S.buildings.find((b) => b.kind === 'field' && b.v === v.id && b.stage === 'grow' && !b.blight); if (!f) return 0; f.blight = 1; v.cond.blight = emit('blight', `Blight has got into a field at ${v.name}. The leaves are spotting black.`, { v: v.id, x: f.x, z: f.z, w: 2 }); return v.cond.blight; },
     storm: (v) => { const t = best(S.trees.filter((x) => !x.stump && dist(x.x, x.z, v.x, v.z) < 26 && dist(x.x, x.z, v.x, v.z) > 7), () => rnd(S)); if (!t) return 0; const was = S.weather.kind; S.weather.kind = 'storm'; if (was === 'clear') C.rainCame(); const e = emit('storm', `A storm broke over ${v.name}. Lightning struck the trees.`, { v: v.id, x: t.x, z: t.z, w: 2 }); ignite(t.x, t.z, e); C.omen('lightning', t.x, t.z, e); return e; },
     frost: () => { S.weather.cold = 5; const e = emit('frost', 'A killing frost came down out of the north.', { w: 2 }); for (const u of S.villages) u.cond.cold = e; return e; },
@@ -369,9 +368,10 @@ export function installWild(C) {
     for (const l of S.lamps) if (l.lit && ((!c.dark && c.h > c.up + 0.4 && c.h < c.down - 1) || (!l.kind && (S.t - l.lit > 6 || (S.weather.kind === 'storm' && chance(S, 0.5)))))) { l.lit = 0; C.treeRev++; }
     if (C.flash.length > 400) C.flash.splice(0, C.flash.length - 100);
   };
+  C.arrive = arrive; C.edge = edge;                                         // (the storyteller's sickness sends a real stranger: sick.js)
   C.daily = () => {
     weatherDaily(); ecology(); animalsDaily(); packsDaily();
-    for (const v of S.villages) C.townDaily(v);
+    for (const v of S.villages) { C.townDaily(v); C.sickVillage(v); }
     C.storyteller(); C.rumoursDaily(); C.legendsDaily(); C.prune();
     S.hist.push([calendar().day, S.people.length, ...S.villages.map((v) => v.pop)]); if (S.hist.length > 1500) S.hist = S.hist.filter((h, i) => i % 2 === 1 || i > 750);
     if (S.people.some((p) => p.gone)) C.sweep = true;

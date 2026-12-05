@@ -304,7 +304,7 @@ export function installWork(C) {
   FX.take = (p, res, n) => { const v = village(p.village), st = v.stock; let from = res; if (res === 'seed' && st.seed < n && st.grain >= n) from = 'grain'; const k = Math.min(n, Math.floor(st[from] || 0)); C.look(p, v, true); if (k < 1) { note(p, `There is no ${res} at the store.`); return false; } st[from] -= k; p.carry = [res, k]; };
   // The cook takes what will not keep first, and makes it go further with grain.
   FX.takeRaw = (p, n) => { const st = village(p.village).stock, m = Math.min(Math.floor(st.meat), Math.ceil(n / 2)), f = Math.min(Math.floor(st.fish), Math.ceil(n / 2) - m), g = Math.min(Math.floor(st.grain), n - m - f), rest = n - m - f - g, m2 = Math.min(Math.floor(st.meat) - m, rest), f2 = Math.min(Math.floor(st.fish) - f, rest - m2), k = m + f + g + m2 + f2; if (k < 1) { note(p, 'There is nothing to cook.'); return false; } st.meat -= m + m2; st.fish -= f + f2; st.grain -= g; p.carry = ['pot', k, m + m2, f + f2, g]; };
-  FX.cooked = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'pot') return false; if (v.fuel <= 0) { note(p, 'The fire went out under the pot.'); return false; } const k = p.carry[1]; v.stock.stew += k; v.cooked = S.t; v.porridge = p.carry[4] / k; p.carry = null; learn(p, 'cook', 'cook', 0.5); C.treeRev++; note(p, v.porridge > 0.75 ? 'Porridge again, but it is hot.' : 'The pot is ready.'); for (const q of S.people) if (q.village === v.id && !q.gone && Math.abs(q.x - v.x) < 9 && Math.abs(q.z - v.z) < 9) C.look(q, v, true); };
+  FX.cooked = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'pot') return false; if (v.fuel <= 0) { note(p, 'The fire went out under the pot.'); return false; } const k = p.carry[1]; v.stock.stew += k; v.cooked = S.t; C.sickCooked(p); v.porridge = p.carry[4] / k; p.carry = null; learn(p, 'cook', 'cook', 0.5); C.treeRev++; note(p, v.porridge > 0.75 ? 'Porridge again, but it is hot.' : 'The pot is ready.'); for (const q of S.people) if (q.village === v.id && !q.gone && Math.abs(q.x - v.x) < 9 && Math.abs(q.z - v.z) < 9) C.look(q, v, true); };
   FX.sticks = (p) => { const v = village(p.village); if ((v.deadwood ?? 8) < 1) { note(p, 'Picked clean. Nothing but twigs.'); return false; } v.deadwood = (v.deadwood ?? 8) - 1; p.carry = ['wood', 1]; learn(p, null, 'haul', 0.1); };
   // (food for a starving neighbour is taken from the store only while it is still wanted there: others may have set out
   // with enough since this trip was planned, and then this one is not made)
@@ -380,10 +380,10 @@ export function installWork(C) {
     if (tries >= 3) return false; p.task.steps.push(['do', between(S, 300, 600), 'hunt'], ['fx', 'stalk', id, tries + 2]);
   };
   FX.butcher = (p, id) => { const it = item(id); if (!it) return false; it.stage = 1; it.res = 0; C.treeRev++; };
-  FX.meat = (p, id) => { const it = item(id); if (!it || it.n < 1 || it.stage < 1) return false; const k = Math.min(CAP.food, it.n); it.n -= k; if (it.n <= 0) unitem(it); p.carry = ['meat', k]; bring(p); };
+  FX.meat = (p, id) => { const it = item(id); if (!it || it.n < 1 || it.stage < 1) return false; const k = Math.min(CAP.food, it.n); it.n -= k; if (it.n <= 0) unitem(it); p.carry = ['meat', k]; C.sickMeat(p, it); bring(p); };
   FX.bucket = (p) => { p.carry = ['water', 0]; };
-  FX.fill = (p) => { if (!p.carry) return false; settle(p); p.carry[1] = CAP.water; p.need.thirst = Math.min(1, p.need.thirst + 0.5); };
-  FX.pour = (p) => { const v = village(p.village); if (p.carry) { v.stock.water = Math.min(60, v.stock.water + p.carry[1]); p.carry = null; } C.look(p, v, true); learn(p, null, 'haul', 0.05); };
+  FX.fill = (p) => { if (!p.carry) return false; settle(p); p.carry[1] = CAP.water; C.sickFill(p); p.need.thirst = Math.min(1, p.need.thirst + 0.5); };
+  FX.pour = (p) => { const v = village(p.village); if (p.carry) { C.sickPour(p, p.carry[1], v.stock.water); v.stock.water = Math.min(60, v.stock.water + p.carry[1]); p.carry = null; } C.look(p, v, true); learn(p, null, 'haul', 0.05); };
   FX.sowBed = (p, id) => {
     const b = building(id); if (!b || b.stage !== 'fallow' || !p.carry || p.carry[0] !== 'seed' || p.carry[1] < 6) return false;
     p.carry[1] -= 6; if (p.carry[1] <= 0) p.carry = null; b.sown++; const v = village(b.v); v.sownBeds = (v.sownBeds || 0) + 1; learn(p, 'farm', 'farm', 0.2); C.treeRev++;
@@ -410,10 +410,10 @@ export function installWork(C) {
   FX.lit = (p, id) => { const v = village(p.village), l = S.lamps.find((x) => x.id === id); if (!l || l.lit) return false; l.lit = S.t; l.res = 0; v.stock.wood = Math.max(0, v.stock.wood - 0.02); C.treeRev++; if (!v.firsts.lit) v.firsts.lit = emit('lamp', `${nm(p)} lit the lights along the path at ${v.name} as the sun went down.`, { who: [p.id], v: v.id, x: l.x, z: l.z, w: 1 }); };
   FX.shear = (p, id) => { const v = village(p.village), a = aniById.get(id); if (!a || a.gone || a.shorn) return false; a.shorn = true; a.held = 0; v.stock.wool += 2; learn(p, 'herd', 'herd', 0.3); };
   FX.stoke = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; const was = v.fuel; v.fuel += p.carry[1] * 6; p.carry = null; if (was <= 0) { C.dirty.add(v.z * N + v.x); C.stirFire(v); note(p, 'The fire is lit.'); } C.look(p, v, true); };
-  FX.lift = (p, id) => { const b = S.bodies.find((x) => x.id === id); if (!b) return false; b.held = p.id; b.x = -99; p.carry = ['body', 1, id]; };
+  FX.lift = (p, id) => { const b = S.bodies.find((x) => x.id === id); if (!b) return false; C.sickBody(p, b); b.held = p.id; b.x = -99; p.carry = ['body', 1, id]; };
   FX.bury = (p, id, gx, gz) => {
     const i = S.bodies.findIndex((x) => x.id === id), v = village(p.village), d = S.dead[id]; p.carry = null; if (i < 0) return;
-    S.bodies.splice(i, 1); const g = { id: S.next++, who: id, x: gx, z: gz, v: v.id, t: S.t, var: v.graves % 3 }; S.graves.push(g); v.graves++; if (d) d.grave = g.id; C.treeRev++;
+    C.sickBody(p, S.bodies[i]); S.bodies.splice(i, 1); const g = { id: S.next++, who: id, x: gx, z: gz, v: v.id, t: S.t, var: v.graves % 3 }; S.graves.push(g); v.graves++; if (d) d.grave = g.id; C.treeRev++;
     const e = emit('burial', `${nm(p)} laid ${d ? d.name : 'the dead'} in the ground${v.graves === 1 ? `: the first grave in ${v.name}` : ''}.`, { who: [p.id, id], v: v.id, x: gx, z: gz, because: [d?.ev], w: 2 });
     if (S.weather.kind === 'rain' && v.customs.some((c) => c.b === 'sky-weeps') && d) emit('omen', `It rained as ${d.name} was buried. ${v.name} took it as an honour.`, { v: v.id, because: [e], w: 1 });
     if (v.customs.some((c) => c.b === 'dead-wolves')) v.alert = S.t + 2 * DAY;
@@ -457,7 +457,7 @@ export function installWork(C) {
   FX.heal = (p, id) => {
     const q = C.living(id); if (!q) { note(p, `${C.anyone(id)?.name ?? 'They'} is dead.`); return false; }
     if (!beside(p, q)) { p.task.holds = 0; p.task.steps.splice(p.task.i + 1, 0, ['fx', 'tendee', id]); return; }      // (got up and went before it was done: after them)
-    const s = 0.06 + 0.02 * p.skill.heal; if (q.sick) { q.sick.sev -= s; q.sick.tended = true; } for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY);
+    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY);
     const said = q.asleep || q.age < WALKS ? '' : `${p.name} came and saw to me.`; if (said) note(q, said); C.release(p, (x) => (x === q ? said : ''));      // (a babe in arms says nothing of it)
     // (a tale of sitting up "night after night" counts the nights spent with this one patient, between sunset and sunrise)
     if (q.sick && q.sick.sev > 0.5 && C.sun().dark) {

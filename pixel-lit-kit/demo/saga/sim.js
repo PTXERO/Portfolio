@@ -11,6 +11,7 @@ import { installLegends, num } from './legends.js?b=21';
 import { installTown } from './town.js?b=21';
 import { installWork } from './work.js?b=21';
 import { installWild } from './wild.js?b=21';
+import { installSick, ILL } from './sick.js?b=21';
 
 export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=21';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
@@ -234,8 +235,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   function halt(o) { const g = o.leg; if (!g) return; locate(o); tread(g[0], g[1], o.x, o.z); o.leg = null; }
   function startLeg(p, x1, z1, mode) {
     const dx = x1 - p.x, dz = z1 - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < 1e-4) return false;
-    const v = speed(p, mode), n = Math.max(1, Math.ceil(d / 0.5)), mud = S.weather.kind !== 'clear' || !!S.weather.wet; let secs = 0;
-    for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = p.x + dx * f, z = p.z + dz * f, i = T.inside(x, z) ? T.idx(x, z) : -1, kd = i < 0 ? GRASS : L.kind[i]; secs += d / n / (v * (kd === SHALLOW ? 0.45 : kd === ROCK ? 0.8 : i < 0 ? 1 : paceOn(L, i, mud))); }
+    const v = speed(p, mode), n = Math.max(1, Math.ceil(d / 0.5)), mud = S.weather.kind !== 'clear' || !!S.weather.wet; let secs = 0, wade = false;
+    for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = p.x + dx * f, z = p.z + dz * f, i = T.inside(x, z) ? T.idx(x, z) : -1, kd = i < 0 ? GRASS : L.kind[i]; if (kd === SHALLOW) wade = true; secs += d / n / (v * (kd === SHALLOW ? 0.45 : kd === ROCK ? 0.8 : i < 0 ? 1 : paceOn(L, i, mud))); }
+    if (wade) C.sickSoak(p, 'river');                                     // (wading the shallows in the cold: wet for hours after)
     p.heading = Math.atan2(dx, dz); p.leg = [p.x, p.z, S.ms, x1, z1, S.ms + Math.max(1, Math.round(secs * 1000))]; p.act = mode === 'run' ? 'run' : mode === 'sneak' ? 'sneak' : 'walk'; wake(p, 0, p.leg[5]);
     if (waiting.size) watchFor(p);                                       // (anyone waiting at their door sees them come into sight)
     { const t = p.task; if (t && t.game && !t.here) gamesStirred.add(t.game); }      // (one walking over to a game: those there waiting for them look again; see playLine)
@@ -544,7 +546,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
       if (kind === 'sleep') {
         settle(p);
         // (asleep: the line that took them to bed has done its work; one with no roof says where they lie, as before)
-        if (!p.asleep) { p.asleep = true; p.act = 'sleep'; if (!BEDDED.test(p.say || '')) p.say = 'Asleep.'; if (p.age >= ADULT) playBy(p); }
+        if (!p.asleep) { p.asleep = true; p.act = 'sleep'; if (!BEDDED.test(p.say || '')) p.say = task.abed && p.sick && p.in ? C.abedLine(p) : 'Asleep.'; if (p.age >= ADULT) playBy(p); }
         else if (rouse(p)) { p.asleep = false; p.act = 'idle'; task.i++; if (!p.in && waiting.size) watchFor(p); continue; }
         wake(p, 0, S.ms + 1800000); return;
       }
@@ -640,7 +642,10 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (g && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), 'the whole village is gathering');
     // (late is the small hours too: before dawn the day is not done, it has not begun; and one already at home is not going there)
     const bedSay = () => { const inside = p.in === hm.id; if (!late) return inside ? 'Worn out. Lying down.' : 'Worn out. Going to lie down.'; if (h < c.up - 0.4) return inside ? 'It is still dark. Sleeping till it is light.' : 'It is still dark. Going home to sleep till it is light.'; return inside ? 'The day is done. Time to sleep.' : 'The day is done. Going home to sleep.'; };
-    add((1 - n.rest) * 1.05 + (late ? 0.6 : 0) + (p.sick ? 0.35 : 0) - (!late && n.rest > 0.3 ? 0.5 : 0), 'sleep', () => toBed(hm ? bedSay() : bedLine(v)), late ? 'it is night' : 'I am worn out');
+    // (sick: the worse, the more they lie abed; when the sickness weighs most it is what the choice says, naming the illness)
+    const sickW = p.sick ? 0.35 + 1.6 * p.sick.sev : 0, restW = (1 - n.rest) * 1.05, abed = sickW > restW && sickW > (late ? 0.6 : 0), ill = abed ? ILL[p.sick.k] : null;
+    const abedSay = () => (!hm ? bedLine(v) : p.in === hm.id ? C.abedLine(p) : `Sick with ${ill.name}. Going home to lie abed.`);
+    add(restW + (late ? 0.6 : 0) + sickW - (!late && n.rest > 0.3 ? 0.5 : 0), abed ? 'lie abed' : 'sleep', () => { if (abed) taskNext = [p.id, { abed: 1 }]; return toBed(abed ? abedSay() : hm ? bedSay() : bedLine(v)); }, abed ? `I am sick with ${ill.name}` : late ? 'it is night' : 'I am worn out');
     // thirst: the jar by the fire if I believe it has water in it, otherwise the nearest water I know
     if (n.thirst < 0.55) {
       const jar = seen.water > 0, w = jar ? null : C.waterFor(p, v);
@@ -690,7 +695,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
           if (job.k === 'gift' && !C.giftOpen(v, village(job.id))) continue;
           const jwhy = job.k === 'stoke' ? (v.fuel > 0 ? 'the fire is burning low' : 'the fire is out') : job.why;
           const sk = job.skill ? p.skill[job.skill] : 3, old = p.age > ELDER && !job.light ? 0.6 : 1, mine = job.owner ? C.cares(p, job) : 1;
-          const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
+          const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
           // (about the store: what this person saw, and when; worked out only for a job that is taken or shown on the card)
           let jw = null; const jwf = () => (jw === null ? (jw = whyFor(p, v, jwhy, p.seen || seen) || '') : jw);      // (from their latest sighting: a word had as a plan was set going may have brought news)
           add(s, job.label, () => { const steps = C.jobPlan(p, v, job); if (!steps) return false; p.last = job.k; const w = jwf(); plan(p, job.k, steps, job.say || `${job.label.charAt(0).toUpperCase()}${job.label.slice(1)}${w ? `: ${w}` : ''}.`); if (p.task && !p.failed) p.task.j = job.key ?? job.id ?? 0; }, jwf);
@@ -830,7 +835,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     note(p, 'The pot is empty.'); p.say = 'The pot is empty.'; t.steps.splice(t.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store', 1]);
   };
   FX.ate = (p) => {
-    const v = village(p.village), f = p.meal || 'grain'; settle(p); p.meal = null;
+    const v = village(p.village), f = p.meal || 'grain'; settle(p); p.meal = null; C.sickAte(p, f);
     p.need.food = Math.min(1, p.need.food + 0.3 + 0.08 * FOODS[f]);
     if (f === 'stew') { if (v.porridge > 0.75) { if (v.stock.grain > 40) gripe(p, 'bread', 0.035); } else think(p, 'meal', 0.04, 14); }
     else if (f === 'bread') think(p, 'meal', 0.04, 14);
@@ -843,6 +848,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (jar) { if (v.stock.water < 1) { look(p, v, true); note(p, 'The jar is dry.'); gripe(p, 'water', 0.12); return false; } v.stock.water--; }
     else if (walked > 28) { gripe(p, 'water', 0.1 + walked / 400); note(p, `A long way to walk for a drink.`); }
     p.need.thirst = Math.min(1, p.need.thirst + 0.6);
+    C.sickDrink(p, jar);
   };
   FX.give = (p) => { const v = village(p.village); if (p.carry) { const [res, k] = p.carry; if (res === 'pot') { v.stock.meat += p.carry[2]; v.stock.fish += p.carry[3]; v.stock.grain += p.carry[4]; } else if (res === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } } else v.stock[res] = (v.stock[res] || 0) + k; p.carry = null; look(p, v, true); } };
   FX.setDown = (p) => { if (!p.carry || p.carry[0] !== 'body') return; const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } p.carry = null; };      // (where they stand, to come back for)
@@ -1537,7 +1543,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   };
   // (later: what each thinks of it is handed back, [person, thought], to be thought when the talk is over: see talk)
   function chat(p, q, later = null, busy = '') {
-    settle(p); settle(q); if (p.slept) delete p.slept[q.id]; if (q.slept) delete q.slept[p.id];      // (awake, both: see sawIn)
+    settle(p); settle(q); C.sickTalk(p, q); if (p.slept) delete p.slept[q.id]; if (q.slept) delete q.slept[p.id];      // (awake, both: see sawIn)
     p.need.social = clamp(p.need.social + 0.35); q.need.social = clamp(q.need.social + 0.25);
     const fit = 1 - (Math.abs(p.g.warm - q.g.warm) + Math.abs(p.g.zest - q.g.zest) + Math.abs(p.g.honest - q.g.honest)) / 1.6, delta = ((fit - 0.32) * 0.26 + (rnd(S) - 0.38) * 0.16) * 0.5;
     const a = like(p, q, delta), b = like(q, p, delta * 0.9);
@@ -1583,6 +1589,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
       place: o.place ?? (p.age >= HELPS ? `${p.name}'s Rest` : null), tale: notable || o.taboo ? { kind: 'death', tone: 'sorrow', hero: p.id, x: o.verb || `died ${cause}` } : null });
     S.dead[p.id] = { id: p.id, name: p.name, family: p.family, sex: p.sex, born: p.born, died: S.t, age: p.age, mother: p.mother, father: p.father, spouse: p.spouse, kids: p.kids, village: p.village, epithet: p.epithet, cause, g: p.g, renown: p.renown, role: p.role, dead: true, ev: e };
     if (p.age >= WALKS) { const b = p.in && building(p.in), at = b ? door(b) : [p.x, p.z]; S.bodies.push({ id: p.id, x: at[0], z: at[1], v: p.village, t: S.t }); }
+    C.sickDeath(p, e, cause);
     if (p.carry && p.carry[0] === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } }
     byId.delete(p.id); C.loreDies(p, e); if (p.age >= ADULT) playBy(p);
     // (a wedding one of the two will not live to see is called off; whoever was already keeping it is told)
@@ -1636,17 +1643,12 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     for (const k in p.work) p.work[k] *= 0.985;
     for (const k in p.gripe) { p.gripe[k] *= 0.985; if (p.gripe[k] < 0.02) delete p.gripe[k]; }
     if (p.coat > 0) { p.coat -= 1 / 800; if (p.coat <= 0) { p.coat = 0; p.lk++; note(p, 'My coat has fallen to rags.'); } }
-    // wounds and sickness
-    let healer = null; const heals = () => (healer ??= !!v && C.adults(v).some((q) => q.skill.heal > 4)), well = v && v.has.well;     // (asked only of the hurt and the sick)
-    for (const w of p.wounds) { w.sev -= heals() ? 0.045 : 0.03; if (w.sev > 0.5 && !p.sick && chance(S, 0.025)) p.sick = { sev: 0.3, ev: w.ev, d: 0 }; }
+    // wounds heal; sickness runs its course, and a deep wound left untended can fester (sick.js)
+    let healer = null; const heals = () => (healer ??= !!v && C.adults(v).some((q) => q.skill.heal > 4));     // (asked only of the hurt)
+    for (const w of p.wounds) w.sev -= heals() ? 0.045 : 0.03;
     p.wounds = p.wounds.filter((w) => w.sev > 0);
-    if (p.sick) {
-      const s = p.sick; s.d++; s.sev += s.d < 4 ? 0.14 - (heals() ? 0.05 : 0) - (p.need.food > 0.5 ? 0.03 : -0.04) - (s.tended ? 0.1 : 0) : -0.2; s.tended = false;
-      if (s.sev <= 0) { p.sick = null; think(p, 'recovered', 0.1, 6 * DAY); note(p, 'The fever has left me.'); }
-      else if (s.sev > 0.75 && chance(S, (p.age < HELPS || p.age > ELDER ? 0.4 : 0.14))) return die(p, 'of the fever', s.ev);
-      else for (const q of S.people) if (!q.sick && q.home && q.home === p.home && chance(S, well ? 0.07 : 0.16)) { q.sick = { sev: 0.25, ev: s.ev, d: 0 }; gripe(q, 'water', 0.3); }
-      if (hurt(p)) unpressed(p);                                           // (worse: a line saying nothing pressed says so no longer)
-    }
+    C.sickDaily(p); if (p.gone) return;
+    if (p.sick && hurt(p)) unpressed(p);                                   // (worse: a line saying nothing pressed says so no longer)
     // Starving takes weeks, and not the same number of weeks for everyone.
     if (p.hungry > (p.age < HELPS ? 380 : p.age > ELDER ? 480 : 720) * (0.8 + 0.5 * (((p.id * 2654435761) >>> 0) / 4294967296))) return die(p, 'of hunger', v?.cond.famine);
     if (p.dry > 60) return die(p, 'of thirst');
@@ -1722,6 +1724,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   installTown(C);
   installWork(C);
   installWild(C);
+  installSick(C);
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
 
@@ -1732,6 +1735,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (hr % DAY === 0) dayTurns();                                      // (first of all at midnight: the hour runs before anything else due then)
     C.hourly(hr);
     const people = S.people; for (let i = 0; i < people.length; i++) hourlyPerson(people[i]);
+    C.sickHour();                                                        // (chills, and who was close to whoever is catching)
     if (hr % DAY === 5) { for (const p of people.slice()) if (!p.gone) dailyPerson(p); C.daily(); }
   }
   // Advance the world by this many milliseconds: run every moment that falls due, in order.

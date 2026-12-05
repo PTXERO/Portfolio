@@ -19,7 +19,7 @@ export const num = (n) => WORD[n] ?? (Number.isInteger(n) && n > 20 && n < 100 ?
 const LADDER = [1, 2, 3, 5, 7, 9, 12, 20, 40, 100];                  // the numbers stories like
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ORD = ['', '', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
-const died = (f) => (/fever/.test(f.x) ? 'sick' : /hunger/.test(f.x) ? 'store' : /cold/.test(f.x) ? 'fire' : /wolf/.test(f.x) ? 'watch' : /lightning/.test(f.x) ? 'sky' : /birth/.test(f.x) ? 'children' : /old age|sleep/.test(f.x) ? 'years' : 'alone');
+const died = (f) => (/fever|cough|flux|chill|spotted|wound-rot/.test(f.x) ? 'sick' : /hunger/.test(f.x) ? 'store' : /cold/.test(f.x) ? 'fire' : /wolf/.test(f.x) ? 'watch' : /lightning/.test(f.x) ? 'sky' : /birth/.test(f.x) ? 'children' : /old age|sleep/.test(f.x) ? 'years' : 'alone');
 
 // Every kind of tale: what it is called, what is said to have happened, whether it has a number that can grow (n),
 // the lesson people draw from it, the feast it can become and the name its hero can earn. whole: the whole
@@ -33,6 +33,7 @@ const KIND = {
   starfall: { title: (f) => `${f.name}'s Star`, deed: (f, at) => `a star fell${at} and ${f.name} was the first to lay a hand on it`, moral: 'sky', fest: () => 'Star Night', epithet: 'Starfinder' },
   wronged: { title: (f) => `The Wronging of ${f.name}`, deed: (f) => (f.n > 1 ? `${f.name} was blamed ${f.n === 2 ? 'twice' : `${num(f.n)} times`} over for thefts that others had done` : `${f.name} was blamed for a theft that ${f.x} had done`), moral: 'blame', epithet: 'the Wronged', whole: 1 },
   rescue: { title: (f) => `${f.name} in the Flames`, deed: (f, at) => `${f.name} walked into the flames${at} and carried out ${f.x}`, moral: 'embers', epithet: 'Firewalker' },
+  pest: { title: (f) => cap(f.x), deed: (f) => `${f.x} came to ${f.y} and took ${num(f.n)}`, n: 1, moral: 'sick', whole: 1 },
   healing: { title: (f) => `${f.name}'s Vigil`, deed: (f) => `${f.name} sat ${num(f.n)} nights with ${f.x} and would not let the fever win`, n: 1, moral: 'sick', epithet: 'Kindhand' },
   feud: { title: (f) => `The Quarrel of ${f.name} and ${f.x}`, deed: (f, at) => `the people of ${f.name} and ${f.x} came to blows${at}`, moral: 'words', whole: 1 },
   winter: { title: (f) => `The Hungry Winter of ${f.x}`, deed: (f) => `the hungry winter took ${num(f.n)} from ${f.x}`, n: 1, moral: 'store', whole: 1 },

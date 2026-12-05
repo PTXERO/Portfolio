@@ -3,7 +3,7 @@
 // the wrong person; and a storyteller keeps the pressure up.
 import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=21';
 import { DAY, YEAR, calendarOf } from './clock.js?b=21';
-const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
+const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, sick: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 
 export function installLore(C) {
   const S = C.S;
@@ -114,7 +114,7 @@ export function installLore(C) {
     const calm = S.tension < 0.55, fields = S.buildings.some((b) => b.kind === 'field' && b.v === v.id && b.stage === 'grow');
     const options = [
       ['stranger', v.cond.famine ? 0 : pop < 16 ? 2.5 : 1], ['trader', v.pop > 7 ? (v.cond.famine ? 3.5 : 1.4) : 0], ['bounty', (calm ? 0.6 : 3) * (v.cond.famine ? 2 : 1)],
-      ['wolves', calm ? (cal.season === 3 ? 3 : 1) * Math.min(1, v.pop / 8) : 0], ['fever', calm ? 0.35 + v.pop / 40 : 0], ['blight', calm && fields && !v.cond.blight ? 0.7 : 0],
+      ['wolves', calm ? (cal.season === 3 ? 3 : 1) * Math.min(1, v.pop / 8) : 0], ['sickness', calm && !C.sickOpen(v) ? 0.2 + v.pop / 60 : 0], ['blight', calm && fields && !v.cond.blight ? 0.7 : 0],
       ['storm', calm && cal.season < 3 ? 1.3 : 0], ['frost', calm && cal.season >= 2 ? 1.6 : 0], ['star', 0.07],
     ];
     let total = 0; for (const o of options) total += o[1];

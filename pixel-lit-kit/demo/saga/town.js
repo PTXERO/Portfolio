@@ -544,7 +544,7 @@ export function installTown(C) {
     if (days < 3 && S.t - v.founded > 3 * DAY && !v.cond.famine) v.cond.famine = emit('famine', `${v.name} is going hungry.`, { v: v.id, because: [v.cond.blight, v.cond.drought, se === 3 ? S.winterEv : 0, v.cond.crowd], w: 3 });
     else if (days > 10 && v.cond.famine) { emit('relief', `The hunger in ${v.name} has passed.`, { v: v.id, because: [v.cond.famine], w: 2 }); v.cond.famine = 0; }
     if (v.cond.famine && foodOf(v) < 1 && st.seed >= 1) { st.grain += st.seed; st.seed = 0; emit('seedcorn', `${v.name} ate its seed corn.`, { v: v.id, because: [v.cond.famine], w: 3 }); }
-    if (v.cond.fever && !C.members(v).some((p) => p.sick)) v.cond.fever = 0;
+    if (v.cond.sick && !C.sickOpen(v)) delete v.cond.sick;                 // (while a catching sickness is going round: see sick.js)
     // who sleeps where, and how they feel about it this morning
     const homeless = rehouse(v), hs = homes(v), wet = W.rained || W.kind !== 'clear';
     const over = hs.reduce((n, h) => n + Math.max(0, dwellers(h) - BUILD[h.kind].cap), 0) + homeless;
