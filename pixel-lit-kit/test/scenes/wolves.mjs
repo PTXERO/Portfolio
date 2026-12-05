@@ -3,8 +3,9 @@ export default {
   name: 'wolves',
   about: 'wolves: a hungry pack comes in at night (for the sheep) while people sit up out of doors near the fold; each one a wolf comes near either faces it ("A wolf. Somebody has to face it.") or runs for shelter ("Wolves! Running for shelter.") and gets in at home, and nobody stays sitting where they were with a wolf beside them.',
   base: 's1_w912',
+  at: 21.75,
   setup(api) {
-    api.clock(21.75); api.weather('clear', { temp: 14, hold: true });
+    api.weather('clear', { temp: 14, hold: true });
     const v = api.village(1367), S = api.S;
     // the timid and the young sitting up out of doors between the fire and the sheep (v.px, v.pz); the rest asleep at home
     const up = [...api.find('adult', { village: v, home: true }).sort((a, b) => a.g.nerve - b.g.nerve || a.id - b.id).slice(0, 5), ...['Ador', 'Lidor'].map(api.person)];

@@ -3,8 +3,8 @@ export default {
   name: 'gift-need',
   about: 'gift-need (no live looks in the full run): food is carried to a starving village only while it still wants it; the load given while wanted counts (renown, the chronicle), the job is no longer offered once loads on the way cover the want, and one sent before the hungry village got food of its own takes nothing.',
   base: 's1_w912',
+  at: 8,
   setup(api) {
-    api.clock(8);
     const [em, fox] = [api.village(1367), api.village(2341)], label = `carry food to hungry ${fox.name}`, S = api.S, C = api.C;
     // Foxholt hungry: short by a load and a half of what it still wants (ten days' food at the next morning round)
     const want = () => (10 + (((29 - S.t % 24) % 24) || 24) / 24) * C.eaters(fox) * 3.05;

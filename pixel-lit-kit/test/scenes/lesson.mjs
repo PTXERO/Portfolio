@@ -3,8 +3,9 @@ export default {
   name: 'lesson',
   about: 'taught-us: a lesson by the fire calls the children within call; those still sitting there when it ends are taught (a little lore, and a tale: "X taught us T."), and one who was called away halfway is not taught and does not say so.',
   base: 's1_w912',
+  at: 9.01,
   setup(api) {
-    api.clock(9.01); api.weather('clear', { temp: 18, hold: true });             // (the day's lesson not yet given: after nine)
+    api.weather('clear', { temp: 18, hold: true });             // (the day's lesson not yet given: after nine)
     const v = api.village(1367), teacher = api.person('Tana'), [stays, goes] = ['Ador', 'Lidor'].map(api.person);
     api.place(stays, [v.x + 8, v.z + 6], { secs: 900 }); api.place(goes, [v.x - 7, v.z + 9], { secs: 900 });
     api.place(teacher, [v.x + 5, v.z - 4], { secs: 60 });

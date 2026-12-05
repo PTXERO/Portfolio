@@ -5,6 +5,8 @@
 // the same scene runs the same way every time. Nothing here changes sim.js.
 import path from 'path';
 import fs from 'fs';
+import zlib from 'zlib';
+import crypto from 'crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -15,35 +17,83 @@ const { hourTemp } = await import(url('clock.js'));
 const { chance } = await import(url('world.js'));
 export const { createSim, MS, WALKS, HELPS, ADULT, ELDER } = SIM;
 const H = await import(pathToFileURL(path.join(HERE, '../honest.mjs')).href);
-export const { watch, warmWorld, hardBreaks, RULES, SIMHASH } = H;
+export const { watch, hardBreaks, RULES, SIMHASH } = H;
+// (the build of the sim at DIR, as its own imports name it: "?b=21")
+export const BUILD = (() => { try { const m = fs.readFileSync(path.join(DIR, 'sim.js'), 'utf8').match(/\?b=(\d+)/); return m ? +m[1] : null; } catch { return null; } })();
 
-// A world to stage a scene in: a seed (a fresh world, day 0, six in the morning of the first spring: one village round a
-// bare hearth, eleven people and no roofs), a kept lived-in world by name ('s1_w912': seed 1 after 912 days unwatched, the
-// third summer, two villages, children about; 's1_w1010': the same world in its third winter), or a .save file.
-// A kept world by name is pinned: test/.honest-cache/<name>.save, with no sim hash in its name, made the first time from
-// the honesty checker's kept world of the sim then (<name>_<simhash>.save, lived once when missing) and staged from ever
-// after, whatever the sim has become since (the sim loads older saves). The people, homes, villages and tales a scene names
-// are in that world; a world lived again by a changed sim is another world, without them. Delete the pin to make it again
-// (and expect the scenes that name people to need new names). Copy it with the cache to another checkout.
-export function world(base) {
-  if (typeof base === 'number') return createSim({ seed: base });
-  const f = keptFile(base);
-  if (f) {
-    if (!fs.existsSync(f)) { const [, seed, warm] = String(base).match(/^s(\d+)_w(\d+)$/); warmWorld(+seed, +warm); const tmp = `${f}.${process.pid}`; fs.copyFileSync(livedFile(base), tmp); fs.renameSync(tmp, f); }
-    return createSim({ state: fs.readFileSync(f, 'utf8') });
-  }
-  return createSim({ state: fs.readFileSync(path.resolve(base), 'utf8') });
+// ---- fixtures: the world each scene is staged in ----------------------------------------------------------------------------
+// Every scene starts from a fixture: the world saved at the moment its staging begins (test/scenes/fixtures/<key>.save.gz,
+// a sim save gzipped), so the only time lived under the sim being tested is the scene's own staging and minutes. A fixture
+// is made from its recipe, once, by `node test/scenes.mjs --refix[=names]`, and committed; a run only reads it. Its key
+// is the scene's base and the hour it is staged at (its `at`): seed7 (a fresh world of seed 7, day 0, 06:00), seed7@23
+// (that world lived on to 23:00), s1_w912@21.75 (the lived world s1_w912 lived on from its 06:00 to 21:45). Scenes
+// staged at the same point share one. It is loaded through the sim's own load path (createSim({ state })), which takes
+// the saves of older builds: a fixture written by this build loads in the next, so a sim change moves only the scene's
+// own minutes. A fixture is remade only when a scene's staging point must move (a new `at`, a new base), or when the sim
+// can no longer load it; remaking one lives its hours under the sim then, which is a deliberate act (--refix), never a
+// side effect of a run.
+export const FIXTURES = path.join(HERE, 'fixtures');
+// The lived worlds a fixture can start from, each kept as fixtures/<name>.save.gz (so that --refix can make a new staging
+// point in the same world, with the same people, whatever the sim has become), with the recipe that made it and the build
+// that lived it: the same recipe with that build's sim makes the same save, byte for byte (sha1 of the save text).
+// `node test/scenes.mjs --rebase=<name>` lives it again from the recipe with the sim at --dir and says whether it is that
+// world; with another build's sim it is another world (other people, other homes, other tales: the scenes that name them
+// would need rewriting), and it is written over the kept one only with --force.
+export const BASES = {
+  s1_w912: {
+    seed: 1, days: 912, about: 'seed 1 in its third summer: two villages (Emberwick 1367, Foxholt 2341), roofs, children; day 912, 06:00',
+    recipe: 'a fresh world of seed 1 lived 912 days unwatched, 30 days a step (as test/honest.mjs warmWorld lives it)',
+    build: 'build 21 (bd86ca0), sim hash 17690ac7ba', sha1: '5e930ca30e9b387d8d99afbc3cb0a369bcfac27f',
+  },
+};
+const KEY = /^(?:seed(\d+)|([a-z]\w*))(?:@(\d+(?:\.\d+)?))?$/;
+export const fixtureKey = (sc) => `${typeof sc.base === 'number' ? `seed${sc.base}` : sc.base}${sc.at != null ? `@${sc.at}` : ''}`;
+export const fixtureFile = (key) => path.join(FIXTURES, `${key}.save.gz`);
+const readSave = (f) => zlib.gunzipSync(fs.readFileSync(f)).toString('utf8');
+export const sha1 = (text) => crypto.createHash('sha1').update(text).digest('hex');
+// A scene's world: its fixture, loaded (or a .save / .save.gz file named as its base: a world tried by hand)
+export function world(sc) {
+  if (typeof sc.base === 'string' && /\.save(\.gz)?$/.test(sc.base)) { const f = path.resolve(sc.base); return createSim({ state: f.endsWith('.gz') ? readSave(f) : fs.readFileSync(f, 'utf8') }); }
+  const key = fixtureKey(sc), f = fixtureFile(key);
+  if (!fs.existsSync(f)) throw new Error(`no fixture ${key} (test/scenes/fixtures/${key}.save.gz): make it with node test/scenes.mjs --refix=${sc.name}`);
+  return createSim({ state: readSave(f) });
 }
-export const keptFile = (base) => { const m = String(base).match(/^s(\d+)_w(\d+)$/); return m ? path.join(H.CACHE, `s${m[1]}_w${m[2]}.save`) : null; };
-// (the honesty checker's kept world of this sim, that a missing pin is made from)
-export const livedFile = (base) => { const m = String(base).match(/^s(\d+)_w(\d+)$/); return m ? path.join(H.CACHE, `s${m[1]}_w${m[2]}_${H.SIMHASH}.save`) : null; };
+// Make a fixture from its recipe (the save text): a fresh world of the seed, or the kept lived world, lived on unwatched
+// to the hour (the next one after the world's own time: a fresh world is at 06:00 of day 0, so seed7@4.6 is day 1, 04:36),
+// three minutes a step, as a scene that lived there with api.clock did.
+export function makeFixture(key) {
+  const m = key.match(KEY); if (!m) throw new Error(`not a fixture key: ${key}`);
+  let w;
+  if (m[1]) w = createSim({ seed: +m[1] });
+  else { const f = fixtureFile(m[2]); if (!BASES[m[2]] || !fs.existsSync(f)) throw new Error(`no kept world ${m[2]} to make ${key} from (fixtures/${m[2]}.save.gz; see BASES and --rebase)`); w = createSim({ state: readSave(f) }); }
+  const from = w.S.t;
+  if (m[3] != null) liveTo(w, +m[3]);
+  return { text: w.save(), lived: w.S.t - from };
+}
+function liveTo(w, h) {
+  const S = w.S; let dh = h - S.t % 24; if (dh < 0) dh += 24;
+  if (dh > 1 / 3600) { const end = S.ms + Math.round(dh * MS); while (S.ms < end) w.stepMs(Math.min(end, S.ms + 180000) - S.ms); }
+}
+// a kept lived world made again from its recipe (the save text)
+export function makeBase(name) {
+  const b = BASES[name]; if (!b) throw new Error(`no kept world called ${name} (there are: ${Object.keys(BASES).join(', ')})`);
+  const w = createSim({ seed: b.seed });
+  for (let d = 0; d < b.days; d += 30) w.stepMs(Math.min(30, b.days - d) * 24 * MS);
+  return w.save();
+}
+// (written whole or not at all; gzip's own header carries no time, so the same save makes the same file)
+export function writeFixture(key, text) {
+  fs.mkdirSync(FIXTURES, { recursive: true });
+  const f = fixtureFile(key), tmp = `${f}.${process.pid}`; fs.writeFileSync(tmp, zlib.gzipSync(text, { level: 9 })); fs.renameSync(tmp, f);
+  return fs.statSync(f).size;
+}
 
 // The helpers for one world. chk: the honesty checker watching it (watch(w)), or null (a world tried on the side, see luck).
 export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   const S = w.S, C = w.C, LOOK = Math.round(look * 60000);
-  const acts = [], watchers = [], incidents = [], results = [];
+  const acts = [], watchers = [], results = [];
   const log = new Map(), lineLog = new Map(), logged = new WeakSet();
-  let begin = S.ms, lastEvent = S.next;
+  let begin = S.ms, mark = null, staged = false;
   const api = { w, S, C, MS, WALKS, HELPS, ADULT, ELDER, results, my: {} };      // (my: a scene's own things, kept from setup for check)
 
   // ---- where and when ---------------------------------------------------------------------------------------------------
@@ -52,7 +102,11 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   api.dist = (a, b) => { const p = Array.isArray(a) ? a : at2(a), q = Array.isArray(b) ? b : at2(b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
   api.now = () => { const c = w.sun(); return { t: S.t, day: Math.floor(S.t / 24), h: c.h, doy: c.doy, dark: c.dark, up: c.up, down: c.down }; };
   api.minute = () => (S.ms - begin) / 60000;                              // minutes since the scene began (see begin)
-  api.begin = () => { begin = S.ms; observe(); return begin; };            // (the runner calls it once setup is done)
+  // the end of staging (the runner calls it once setup is done): the scene's minutes are counted from here, and so are the
+  // HARD breaks that fail it (breaks()); what the checker found while the scene was being staged (people set down where
+  // they were not, the hour moved on) is kept apart (breaks({ staging: true })), shown but not failed on
+  api.begin = () => { begin = S.ms; observe(); mark = counts(); staged = true; return begin; };
+  const counts = () => (chk ? Object.fromEntries(Object.entries(chk.run.rules).map(([k, r]) => [k, { n: r.bad + r.badEvents, ex: r.ex.length }])) : null);
   api.clockText = (t = S.t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 
   // ---- people -------------------------------------------------------------------------------------------------------------
@@ -104,9 +158,6 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
       let s = lineLog.get(q.id); if (!s) lineLog.set(q.id, (s = []));
       if (!s.length || s[s.length - 1].say !== (q.say || '')) s.push({ ms: S.ms, say: q.say || '' });
     }
-    // (follow-ups of an incident, a star found when the finder gets there, read against who was about when it happened)
-    if (chk && incidents.length && S.next > lastEvent) for (const e of S.events) if (e.id >= lastEvent && e.who && e.who.length) { const inc = incidents.find((x) => e.because.some((b) => x.ids.includes(b))); if (inc) chk.witness(e, inc.before); }
-    lastEvent = S.next;
   }
   // live on so many minutes: a look at everyone every ten seconds (the checker's look, then each(fn) watchers), and
   // whatever at() set for the moment it is due (ten seconds: a line held for a moment, a bowl lifted, is seen)
@@ -129,11 +180,15 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   api.look = () => { observe(); if (chk) chk.look(); };
   api.each = (fn) => { watchers.push(fn); };
   // live on, unlooked at (the checker's hooks on what is thought and weighed stay on), to the next hh:mm (an hour of day as a
-  // number: 19.5 is half past seven), and first to that day of the year when one is given (lived through: a fresh world is
-  // at day 0; for another season start from a kept world of it rather than living months)
+  // number: 19.5 is half past seven), and first to that day of the year when one is given. Hours lived here are lived under
+  // the sim being tested, before anything is staged: an hour to stage at is the scene's `at` (its fixture), not a clock() in
+  // setup, which refuses to live more than an hour before the scene begins (o.most: days it may live to reach o.doy, after)
   api.clock = (h, o = {}) => {
-    if (o.doy != null) { const days = ((o.doy - w.sun().doy) % 365 + 365) % 365; if (days > (o.most ?? 40)) throw new Error(`clock: day ${o.doy} is ${days} days off: start from a world of that season`); if (days) lived(Math.round((days * 24 - (S.t % 24) + 0.01) * MS)); }
     const cur = S.t % 24; let dh = h - cur; if (dh < 0) dh += 24;
+    const days = o.doy == null ? 0 : ((o.doy - w.sun().doy) % 365 + 365) % 365;
+    if (!staged && (days || dh > 1)) throw new Error(`clock(${h}${o.doy != null ? `, day ${o.doy}` : ''}) in setup would live ${days ? `${days} days and ` : ''}${dh.toFixed(1)} h before the scene is staged: give the scene at: ${h} (its fixture is made there, see test/scenes.mjs --refix)`);
+    if (days > (o.most ?? 40)) throw new Error(`clock: day ${o.doy} is ${days} days off: start from a world of that season`);
+    if (days) { lived(Math.round((days * 24 - cur + 0.01) * MS)); dh = h - S.t % 24; if (dh < 0) dh += 24; }
     if (dh > 1 / 3600) lived(Math.round(dh * MS));
     return api.now();
   };
@@ -267,12 +322,12 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
 
   // ---- things that happen -------------------------------------------------------------------------------------------------
   // an incident (a trader, a falling star, a god's hand...): fn() is the sim's own, run now; the chronicle entries it writes,
-  // and those it leads to later (because: it), are read by the checker against who was about just before it (witness-awake)
+  // and those it leads to later (because: it, as a star's finder is named when they get there), are read by the checker
+  // against who was about just before it (witness-awake), as it reads those of the day's round
   api.incident = (fn) => {
     const before = chk ? chk.whoWasAbout() : null, first = S.next, r = fn();
-    const ids = S.events.filter((e) => e.id >= first).map((e) => e.id);
-    if (chk) { for (const e of S.events) if (e.id >= first && e.who && e.who.length) chk.witness(e, before); incidents.push({ ids, before }); }
-    lastEvent = S.next; api.settle(); return r;
+    if (chk) chk.incident(S.events.filter((e) => e.id >= first), before);
+    api.settle(); return r;
   };
   // a festival at v, as the morning round sets one (town.js townDaily): begins in `in` hours (or at o.at, a time S.t), lasts
   // four and a half; the villages that like v are asked, and set out in time to be there as it begins (C.hourly). o.tale:
@@ -346,9 +401,14 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   api.said = (p, re, since = begin) => api.lines(p, since).find((e) => (re instanceof RegExp ? re.test(e.say) : e.say === re)) || null;
   api.why = (p) => (Array.isArray(p.why) ? p.why : []);
   api.events = (type, since = begin) => S.events.filter((e) => e.t * MS >= since && (!type || e.type === type));
-  // the checker's counts for a rule this scene (looks: lines shown or things done; bad: breaches), and the HARD breaches
+  // the checker's counts for a rule over the whole scene, its staging too (looks: lines shown or things done; bad: breaches):
+  // a scene whose happening is staged in setup (a theft, the trader) reads its rule's bad here
   api.rule = (id) => { const r = chk.run.rules[id]; return { looks: r.shown + r.events, bad: r.bad + r.badEvents, subs: r.subs, ex: r.ex }; };
-  api.breaks = () => hardBreaks(chk.run);
+  // the HARD breaches since the end of staging (begin), or, o.staging, those found while the scene was staged
+  api.breaks = (o = {}) => hardBreaks(chk.run).map((b) => {
+    const m = mark ? mark[b.rule] : null, n0 = m ? m.n : o.staging ? b.n : 0, e0 = m ? m.ex : o.staging ? b.ex.length : 0;
+    return o.staging ? { ...b, n: n0, ex: b.ex.slice(0, e0) } : { ...b, n: b.n - n0, ex: b.ex.slice(e0) };
+  }).filter((b) => b.n > 0);
   // a check made while the scene runs (reported with check()'s): [label, pass, detail]
   api.expect = (label, pass, detail = '') => { results.push([label, !!pass, detail]); return !!pass; };
   api.brief = (q) => `${q.name} (#${q.id}) ${q.asleep ? 'asleep' : q.in ? 'indoors' : q.leg ? 'walking' : q.act}${q.task ? ` [${q.task.k}]` : ''} "${q.say || ''}"`;

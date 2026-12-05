@@ -3,8 +3,9 @@ export default {
   name: 'dusk-dry',
   about: 'wet-said, wet-claim (the clear-weather "sit indoors" reason): in a clear dusk, people sitting out at the fire and at their doors who choose again as it gets dark never say "Going in out of the rain." and never weigh sitting indoors because "it is raining".',
   base: 's1_w912',
+  at: 17.9,
   setup(api) {
-    api.clock(17.9); api.weather('clear', { temp: 15, hold: true });
+    api.weather('clear', { temp: 15, hold: true });
     const v = api.village(1367), fire = ['Briwen', 'Udric', 'Pika', 'Tana', 'Gweve'].map(api.person), door = ['Roren', 'Veya', 'Kelen', 'Dary', 'Kana'].map(api.person);
     for (const q of fire) api.place(q, 'fire', { secs: 240 + 60 * (q.id % 5) });   // (short stays: each chooses again in the dusk)
     for (const q of door) api.place(q, 'door', { secs: 240 + 60 * (q.id % 5) });

@@ -3,9 +3,10 @@ export default {
   name: 'caller-host',
   about: 'a caller at a home whose door is in among the fire\'s seats (3.5 m from the hearth): the host comes out to them, and while the two are side by side neither line names the other (the caller "Sitting at X\'s door, near the fire.", the host saying nothing), until the host walks off.',
   base: 's1_w912',
+  at: 12.6,
   known: 'low 4: a caller and host by the fire do not name each other (the call at a door inside the ring round the fire)',
   setup(api) {
-    api.clock(12.6); api.weather('clear', { temp: 18, hold: true });
+    api.weather('clear', { temp: 18, hold: true });
     const v = api.village(1367), hut = api.S.buildings.find((b) => b.id === 1570), [host, caller] = ['Kelen', 'Veya'].map(api.person);
     api.build(host, { into: hut });                                       // (an empty hut by the fire: Kelen's household moves in)
     api.place(host, 'indoors', { secs: 1800 });

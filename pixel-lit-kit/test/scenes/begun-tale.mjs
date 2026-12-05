@@ -3,8 +3,9 @@ export default {
   name: 'begun-tale',
   about: 'begun-tale (no live looks in the full run): two who both mean to tell the tale a festival is kept for decide at the same moment, one at the fire and one 25 m off; the second, getting there, thinks "X has begun a tale. Mine can wait." only while X is telling it at that fire.',
   base: 's1_w912',
+  at: 19,
   setup(api) {
-    api.clock(19.0); api.weather('clear', { hold: true });
+    api.weather('clear', { hold: true });
     const v = api.village(2341), tale = 2613, [a, b] = ['Mivin', 'Noda'].map(api.person);
     api.fire(v, true, 4);
     for (const q of ['Pibin', 'Jogar', 'Brador', 'Tylen'].map(api.person)) api.place(q, 'fire', { secs: 3600 });

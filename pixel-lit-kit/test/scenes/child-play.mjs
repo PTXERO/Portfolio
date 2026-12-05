@@ -3,8 +3,9 @@ export default {
   name: 'child-play',
   about: 'play-partner, play-mutual, play-said: two little ones whose mothers sit side by side at the fire play together by them; at every look a child saying "Playing with X" has X within 5 m (or is on the way to them) and X is playing too, naming them back.',
   base: 's1_w912',
+  at: 10,
   setup(api) {
-    api.clock(10); api.weather('clear', { temp: 18, hold: true });
+    api.weather('clear', { temp: 18, hold: true });
     const v = api.village(1367), [sod, mila, bri, pika] = ['Sodric', 'Mila', 'Briwen', 'Pika'].map(api.person);
     for (const q of [bri, pika]) { api.needs(q, { food: 0.9, thirst: 0.9, rest: 0.9, warm: 0.9 }); api.place(q, 'fire', { secs: 1800 }); }
     api.place(sod, [api.pos(bri)[0] + 1.5, api.pos(bri)[1] + 1.5], { secs: 20 }); api.place(mila, [api.pos(pika)[0] + 1.5, api.pos(pika)[1] + 1.5], { secs: 20 });

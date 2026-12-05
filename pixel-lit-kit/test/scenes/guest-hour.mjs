@@ -3,8 +3,8 @@ export default {
   name: 'guest-hour',
   about: 'guest-hour (no live looks in the full run): guests asked to a festival set out no earlier than three hours before it, on the hour that brings them to the host fire as it begins, and get there between its start (a quarter of an hour early at most) and its end.',
   base: 's1_w912',
+  at: 16.5,
   setup(api) {
-    api.clock(16.5);
     const [em, fox] = [api.village(1367), api.village(2341)], day = Math.floor(api.S.t / 24) * 24;
     const g = api.festival(fox, { at: day + 18 });                        // (asked at half past four, for six)
     Object.assign(api.my, { em, fox, g, asked: [...g.guests] });

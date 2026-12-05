@@ -3,8 +3,9 @@ export default {
   name: 'asked-tale',
   about: 'asked-tale (thin in the full run): when a teller makes up their mind because "the children asked", the children who say "Asked X for a tale." are the ones settled at the fire within 7 m and fond of the teller; a child just as fond of them, standing about further off, does not say it.',
   base: 's1_w912',
+  at: 19,
   setup(api) {
-    api.clock(19.2); api.weather('clear', { hold: true });
+    api.weather('clear', { hold: true });
     const v = api.village(2341), teller = api.person('Mivin'), kids = ['Pibin', 'Jogar'].map(api.person), off = api.person('Ador');
     // a quiet evening at Foxholt's fire: no tale there for days, two children who have had none lately and like Mivin, and
     // a child from Emberwick who likes her as well and has had none either, standing about 13 m off; the rest indoors

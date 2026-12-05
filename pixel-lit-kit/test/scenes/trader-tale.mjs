@@ -3,8 +3,8 @@ export default {
   name: 'trader-tale',
   about: 'witness-awake (no live looks in the full run): the trader leaves a tale only with somebody awake and out of doors within 15 m of the cart, never with one asleep beside it (out of doors, or in a tent) or awake but further off.',
   base: 7,
+  at: 21.5,
   setup(api) {
-    api.clock(21.5);
     const v = api.village(), folk = api.find('adult');
     api.store(v, { grain: 2400, wood: 60 });
     const [cx, cz] = api.C.yardAt(v, 1.5, 1.2);
@@ -27,7 +27,7 @@ export default {
       ['a tale was left with somebody', !!ear, e ? e.text : ''],
       ['with one awake within 15 m of the cart', !!b && b.awake && b.d < 15, b ? `${ear.name}: ${b.awake ? 'awake' : 'asleep'}, ${b.d.toFixed(1)} m` : ''],
       ['the one told thought so', !!ear && !!api.thought(ear, /^The trader told me /), ear ? api.mind(ear).map((x) => x.text).join(' / ') : ''],
-      ['witness-awake was read', api.rule('witness-awake').looks > 0, JSON.stringify(api.rule('witness-awake'))],
+      ['witness-awake read the trader\'s entry (made in setup, so read here), and found nothing false', api.rule('witness-awake').looks > 0 && api.rule('witness-awake').bad === 0, JSON.stringify(api.rule('witness-awake'))],
     ];
   },
 };

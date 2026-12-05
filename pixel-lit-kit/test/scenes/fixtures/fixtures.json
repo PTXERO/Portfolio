@@ -1,0 +1,125 @@
+{
+ "s1_w912": {
+  "seed": 1,
+  "days": 912,
+  "about": "seed 1 in its third summer: two villages (Emberwick 1367, Foxholt 2341), roofs, children; day 912, 06:00",
+  "recipe": "a fresh world of seed 1 lived 912 days unwatched, 30 days a step (as test/honest.mjs warmWorld lives it)",
+  "build": "build 21 (bd86ca0), sim hash 17690ac7ba",
+  "sha1": "5e930ca30e9b387d8d99afbc3cb0a369bcfac27f",
+  "scenes": []
+ },
+ "s1_w912@10": {
+  "scenes": [
+   "child-play",
+   "rain-play"
+  ],
+  "lived": "4.00 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "1d456d457dcd5008d1d57b69355449fe13fcb71c"
+ },
+ "s1_w912@12.6": {
+  "scenes": [
+   "caller-host",
+   "doorway-call"
+  ],
+  "lived": "6.60 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "b372f23b0f0b9e7be58fd5158d4539b007d96177"
+ },
+ "s1_w912@16.5": {
+  "scenes": [
+   "guest-hour"
+  ],
+  "lived": "10.50 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "9b5b7ef2c5a56d878283794ce361a5f64c1af348"
+ },
+ "s1_w912@17.9": {
+  "scenes": [
+   "dusk-dry"
+  ],
+  "lived": "11.90 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "2daacb9f87ec44d2c51913ff5fe5b318aeb555d9"
+ },
+ "s1_w912@19": {
+  "scenes": [
+   "asked-tale",
+   "begun-tale",
+   "rain-in"
+  ],
+  "lived": "13.00 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "344b8299dc9519c34c304b479c70dcab3afe33ce"
+ },
+ "s1_w912@19.2": {
+  "scenes": [
+   "asked-tale"
+  ],
+  "lived": "13.20 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "cab52715daf66402d469d95308c98ac07b81a6a4"
+ },
+ "s1_w912@21.75": {
+  "scenes": [
+   "wolves"
+  ],
+  "lived": "15.75 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "2febc3fc12d54fff8fb06ab6432b7f1edd68e365"
+ },
+ "s1_w912@8": {
+  "scenes": [
+   "gift-need"
+  ],
+  "lived": "2.00 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "bb0b86fcbc44e576dbaced7511fcf456ecbce2b1"
+ },
+ "s1_w912@9.01": {
+  "scenes": [
+   "lesson"
+  ],
+  "lived": "3.01 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "a76d80098d4c19b4750e88c9f0bbcc2ac35e3363"
+ },
+ "seed7": {
+  "scenes": [
+   "body-store",
+   "cold-line",
+   "fire-company",
+   "healer-follows",
+   "healer-walks-far",
+   "pot",
+   "tent-struck"
+  ],
+  "lived": "0.00 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "afbe994c6ce216d5277fb07aaf3e9ce862b4396e"
+ },
+ "seed7@21.5": {
+  "scenes": [
+   "trader-tale"
+  ],
+  "lived": "15.50 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "71ca82d9aa2381dc785b36ca1043ec55169857ad"
+ },
+ "seed7@23": {
+  "scenes": [
+   "star-finder"
+  ],
+  "lived": "17.00 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "5b07b4f22d2a370f9d78b48b06a7e9ddd15eb612"
+ },
+ "seed7@4.6": {
+  "scenes": [
+   "theft-witness"
+  ],
+  "lived": "22.60 h",
+  "by": "build 21, sim hash 17690ac7ba",
+  "sha1": "619a732383e199968d331c212477e89390383aa4"
+ }
+}
