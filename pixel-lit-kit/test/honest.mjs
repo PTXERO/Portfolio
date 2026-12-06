@@ -666,7 +666,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   // him, 3.4 m or more off); "went in": he is indoors, going in, or his plan takes him in at a door with no walk away first
   // ("went off": where they are, or where their walk takes them before they stop at something, 8 m or more from me; a few
   // steps is "stepped away")
-  const farFrom = (h, p) => { const me = at(p); if (dist(h, me) >= 8 || (h.leg && Math.hypot(h.leg[3] - me[0], h.leg[4] - me[1]) >= 8)) return true; let walked = false; const t = h.task; if (t) for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] === 'go') { walked = true; if (Math.hypot(st[1] - me[0], st[2] - me[1]) >= 8) return true; continue; } if (st[0] === 'face' || st[0] === 'fx') continue; if (walked || st[0] === 'in' || st[0] === 'out') break; } return false; };      // (their first walk, after a moment's standing)
+  const farFrom = (h, p) => { const me = at(p); if (dist(h, me) >= 8 || (h.leg && Math.hypot(h.leg[3] - me[0], h.leg[4] - me[1]) >= 8)) return true; let walked = false; const t = h.task; if (t) for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] === 'go') { walked = true; if (Math.hypot(st[1] - me[0], st[2] - me[1]) >= 8) return true; continue; } if (st[0] === 'face' || st[0] === 'fx' || (st[0] === 'out' && !walked)) continue; if (walked || st[0] === 'in' || st[0] === 'out') break; } return false; };      // (their first walk, after a moment's standing)
   function chkWentOff(p, name, how) {
     const inn = how === 'went in', r = chkHadToGo(p, name); if (r) return r; const h = nearestNamed(p, name); if (!h) return null;
     if (how === 'went off' || how === 'stepped away') { if (h.in || (h.io && h.io[1] > 0)) return null; const far = farFrom(h, p); return how === 'went off' ? (far ? null : ['few-steps', `${brief(h, p)}; going no more than a few steps off`]) : far ? ['far-off', brief(h, p)] : null; }
@@ -1532,7 +1532,11 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       // went-off: a host walking a few steps off is "stepped away", not "went off"
       { const few = { ...by, task: { ...doing(5, 'idle'), steps: [['do', 5, 'idle'], ['go', p.x + 4, p.z]] } }, off = { ...by, task: { k: 'idle', i: 0, t0: 0, t1: 0, steps: [['go', p.x + 20, p.z], ['do', 5, 'idle']] } };
         const g1 = ev('went-off', () => tweak(near, { ...few, task: { ...few.task, i: 1 } }, () => onNote(p, [S.ms, `${near.name} went off.`]))), g2 = ev('went-off', () => tweak(near, { ...few, task: { ...few.task, i: 1 } }, () => onNote(p, [S.ms, `${near.name} stepped away.`]))), g3 = ev('went-off', () => tweak(near, off, () => onNote(p, [S.ms, `${near.name} went off.`])));
-        ok('went-off: a few steps off said as "went off" fails, as "stepped away" passes; walking 20 m off passes as "went off"', g1[2] === 'few-steps' && g2[0] === 1 && g2[1] === 0 && g3[0] === 1 && g3[1] === 0, JSON.stringify([g1, g2, g3])); }
+        ok('went-off: a few steps off said as "went off" fails, as "stepped away" passes; walking 20 m off passes as "went off"', g1[2] === 'few-steps' && g2[0] === 1 && g2[1] === 0 && g3[0] === 1 && g3[1] === 0, JSON.stringify([g1, g2, g3]));
+        // (a host coming back out of their door to walk 20 m off: the step out does not hide the walk)
+        const outOff = { ...by, io: [1, -1, S.ms - 100, S.ms + 2100], task: { k: 'idle', i: 0, t0: 0, t1: 0, steps: [['out'], ['go', p.x + 20, p.z], ['do', 5, 'idle']] } };
+        const g4 = ev('went-off', () => tweak(near, outOff, () => onNote(p, [S.ms, `${near.name} stepped away.`]))), g5 = ev('went-off', () => tweak(near, outOff, () => onNote(p, [S.ms, `${near.name} went off.`])));
+        ok('went-off: one stepping out of their door to walk 20 m off said as "stepped away" fails, as "went off" passes', g4[2] === 'far-off' && g5[0] === 1 && g5[1] === 0, JSON.stringify([g4, g5])); }
       // gift-need: renown for food a starving village still wanted passes; for one with enough already fails; a second
       // chronicle entry for the same two villages on one day fails (read by the same judge the wrapped FX.gift uses)
       { const v0 = vil(p), u = S.villages.find((x) => x !== v0) || v0, day = -7;

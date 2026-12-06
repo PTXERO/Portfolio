@@ -1325,8 +1325,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   }
   const farOff = (h, c) => {
     const me = spot(c); if (gap(spot(h), me) >= 8 || (h.leg && gap([h.leg[3], h.leg[4]], me) >= 8)) return true;
-    // (their first walk, after whatever moment they stand first: where it takes them before they stop at something)
-    let walked = false; const t = h.task; if (t) for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] === 'go') { walked = true; if (gap([st[1], st[2]], me) >= 8) return true; continue; } if (st[0] === 'face' || st[0] === 'fx') continue; if (walked || st[0] === 'in' || st[0] === 'out') break; }
+    // (their first walk, after whatever moment they stand first, or the step out of their door that begins it: where it
+    // takes them before they stop at something)
+    let walked = false; const t = h.task; if (t) for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] === 'go') { walked = true; if (gap([st[1], st[2]], me) >= 8) return true; continue; } if (st[0] === 'face' || st[0] === 'fx' || (st[0] === 'out' && !walked)) continue; if (walked || st[0] === 'in' || st[0] === 'out') break; }
     return false;
   };
   function settlePartings() {
