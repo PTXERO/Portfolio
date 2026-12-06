@@ -2,19 +2,21 @@
 // Build 24 (79edf51, unpacked once with git archive into R0_REF, by default <tmp>/r0-build24) and this tree are served
 // side by side, each from its own address, and driven the same way frame by frame (?manual=1: frames drawn by hand,
 // a tenth of a second apart), with the clock held (see FREEZE), so that two loads of one build draw the same.
-//   pixels  five bookmarks: the camp at noon (seed 7), a village at night (s1_w912 at 21:45), winter with snow falling
-//           (seed 7 lived into its first winter), work at midday (s1_w912 at 12:36), and somebody chosen with their card
-//           open (s1_w912 at 10:00); at 1280x800 and at 390x844 (a phone, 2 pixels to the point); with ?look=0 to 6.
+//   pixels  bookmarks: a village at night (s1_w912 at 21:45) and somebody chosen with their card open (s1_w912 at 10:00);
+//           with 'all' also the camp at noon (seed 7), winter with snow falling (seed 7 lived into its first winter) and
+//           work at midday (s1_w912 at 12:36). At 390x844 (a phone, 2 pixels to the point), and with 'all' also at
+//           1280x800; at ?look=0 (Full) and ?look=6 (the lightest step), and with 'all' at every step 0 to 6.
 //           The screenshots (picture and panel) are the same to the pixel, and so are the status line and the panel's
-//           text. Build 24 is first set against itself, at both sizes on Full: what differs between two of its own loads
-//           is its noise (0), and the split may not exceed it. (Since the house looks, HL, the buildings with roofs, a hut,
-//           the store, the smithy, the loom, the well and the tower, are left out of both pictures, and their shadows with
-//           them: the rest is to the pixel as build 24 draws it. test/page/HL.cjs looks at the houses.)
-//   world   600 frames drawn of a world held still, with somebody followed and their card open and then the view
-//           panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one) leave
-//           the world as build 24 leaves it (the save, and the chosen person's card, to the byte).
-//   taps    a person, a grave, a building, an animal and a grid over the picture, by mouse and by touch: what is chosen,
-//           the line said and the panel are build 24's.
+//           text. With 'all' (or --noise=0), build 24 is first set against itself on Full at each size: what differs
+//           between two of its own loads is its noise (always 0 so far), and the split may not exceed it; otherwise the
+//           split is held to 0. (Since the house looks, HL, the buildings with roofs, a hut, the store, the smithy, the
+//           loom, the well and the tower, are left out of both pictures, and their shadows with them: the rest is to the
+//           pixel as build 24 draws it. test/page/HL.cjs looks at the houses.)
+//   world   frames drawn of a world held still (240; 600 with 'all'), with somebody followed and their card open and then
+//           the view panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one)
+//           leave the world as build 24 leaves it (the save, and the chosen person's card, to the byte).
+//   taps    a person, a grave, a building, an animal and a grid over the picture (over the village; with 'all' over the
+//           graves too), by mouse and by touch: what is chosen, the line said and the panel are build 24's.
 //   stamps  every relative import under saga.html is there and carries the build's stamp; in a copy, node tools/stamp.cjs 99 stamps
 //           all of them (the preloads too), and every other change it makes is a stamp; each module preloaded is one the
 //           page imports, as it imports it, and each page module is preloaded; the other pages, and all they load, are
@@ -23,17 +25,26 @@
 //           demo/saga/stats.js and sim.hash, and props.js's roofs and windows, counted apart); frame ms, the two builds alternating on the busy world at 1x (the
 //           whole frame, to the end of its drawing, and the script alone, each within 5%); the first frame of a live
 //           page on Slow 4G with the CPU 4x slower, from an empty cache, no slower (within 5%).
-// Run: node test/page/R0.cjs                      pixels at Full and the lightest step (looks 0 and 6), world, taps and
-//                                                 stamps (about 5 minutes on four cores, 309 s: O34, tests kept short)
-//      node test/page/R0.cjs all                  every part, pixels at all seven looks (about 14 minutes: once, at a
-//                                                 build's final gate)
+// Run: node test/page/R0.cjs                      stamps; pixels of two bookmarks at a phone's size at looks 0 and 6;
+//                                                 world (240 frames held still); taps at both sizes (O34: kept short,
+//                                                 about a minute; see the times below)
+//      node test/page/R0.cjs all                  every part: five bookmarks at both sizes at all seven looks, build 24's
+//                                                 noise first, 600 frames held still, every tap, speed (for a release,
+//                                                 once, at a build's final gate)
 //      node test/page/R0.cjs pixels --looks=3     one part, or a few: 'pixels', 'world', 'taps', 'stamps', 'speed'
-//   Times on four cores (graphics by SwiftShader): stamps 2 s; pixels at one look about 2 minutes (both sizes, and build
-//   24's noise first), at two about 3.5, at all seven about 8; world 30 s; taps 50 to 65 s; speed about 5 minutes (half of
-//   it the six throttled loads). The first run also unpacks build 24 and lives the winter world (45 s; kept in R0_CACHE,
-//   <tmp>/r0-cache).
-//   Options: --looks=0,3  --noise=0,5 (the looks build 24 is set against itself at)  --vp=desktop,phone
-//            --rounds=8 --frames=30 (speed)  R0_REF=<build 24's kit>  R0_CACHE=<dir>
+//   Times on four cores, alone (graphics by SwiftShader, where a frame at Full on a laptop's size costs about a third of
+//   a second, and on the lightest step 50 to 150 ms): the default about 70 s (stamps 0.1 s, pixels 22 s, world 20 s, taps
+//   28 s); 'all' about 13 minutes (pixels 6.5 minutes, speed 5 to 5.5). Build 25's default took 313 s and 'all' 15.5
+//   minutes, mostly because its two builds' pages shared one browser, where two pages at once each go about five times
+//   slower than one alone: each side now has a browser of its own (a lane; speed's frame ms excepted, timed in one browser
+//   as build 25 timed them), and a page's start is waited for by the clock, not by its frames (waitForFunction's rAF
+//   polling waits about 10 s on a page that draws no frames of its own).
+//   The first run also unpacks build 24, and a run that wants the winter bookmark lives its world (20 to 45 s; kept in
+//   R0_CACHE, <tmp>/r0-cache, by the sim's sources).
+//   Options: --marks=night,card (the bookmarks)  --vp=desktop,phone (the pixels' sizes)  --looks=0,3
+//            --noise=0,5 (the looks build 24 is set against itself at; none by default, 0 with 'all')
+//            --still=600 (frames held still)  --grid=card,graves (where the grid of taps falls)
+//            --tapvp=desktop,phone (the taps' sizes)  --rounds=8 --frames=30 (speed)  R0_REF=<build 24's kit>  R0_CACHE=<dir>
 // Screenshots of the bookmarks at look 0, and of any that differ (with the difference), go to test/page/out/ (not
 // committed).
 const { chromium } = require('playwright');
@@ -46,7 +57,9 @@ const CACHE = path.resolve(process.env.R0_CACHE || path.join(os.tmpdir(), 'r0-ca
 const args = process.argv.slice(2), opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `=${d}`).split('=')[1];
 const FULL = args.includes('all'), PARTS = args.filter((a) => !a.startsWith('--') && a !== 'all'), ALL = ['pixels', 'world', 'taps', 'stamps', 'speed'];
 const want = (p) => (PARTS.length ? PARTS : FULL ? ALL : ALL.filter((q) => q !== 'speed')).includes(p);
-const LOOKS = opt('looks', FULL ? '0,1,2,3,4,5,6' : '0,6').split(',').map(Number), NOISE = opt('noise', '0').split(',').map(Number), VPS = opt('vp', 'desktop,phone').split(','), ROUNDS = +opt('rounds', 8);
+const list = (k, d) => opt(k, d).split(',').filter((v) => v !== '');
+const LOOKS = list('looks', FULL ? '0,1,2,3,4,5,6' : '0,6').map(Number), NOISE = list('noise', FULL ? '0' : '').map(Number), VPS = list('vp', FULL ? 'desktop,phone' : 'phone'), ROUNDS = +opt('rounds', 8);
+const MARKS = list('marks', FULL ? 'camp,night,winter,work,card' : 'night,card'), STILL = +opt('still', FULL ? 600 : 240), GRID = list('grid', FULL ? 'card,graves' : 'card'), TAPVPS = list('tapvp', 'desktop,phone');
 const VP = {
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -65,22 +78,24 @@ function unpack() {
 }
 
 // ---- the worlds, made in node with this tree's sim (R0 changes no file of it) ----------------------------------------
+// (only those the parts asked for: the pixels' bookmarks; card and work for the world; card, camp and graves for the taps;
+// work for speed)
 const worlds = {};
-async function makeWorlds() {
+async function makeWorlds(want) {
   const t = Date.now(), at = (f) => pathToFileURL(path.join(root, 'demo/saga', f)).href;
   const { createSim, MS, WALKS } = await import(at('sim.js'));
   const fixture = (f) => zlib.gunzipSync(fs.readFileSync(path.join(root, f))).toString('utf8');
   const big = (S) => S.villages.slice().sort((a, b) => b.pop - a.pop)[0];
-  const camp = createSim({ seed: 7 }); camp.stepMs(6 * MS); worlds.camp = camp.save();
-  worlds.night = fixture('test/scenes/fixtures/s1_w912@21.75.save.gz');
-  worlds.work = fixture('test/scenes/fixtures/s1_w912@12.6.save.gz');
-  worlds.card = fixture('test/scenes/fixtures/s1_w912@10.save.gz');
-  worlds.graves = fixture('test/saga/fixtures/s13_b19.save.gz');
+  if (want.has('camp')) { const camp = createSim({ seed: 7 }); camp.stepMs(6 * MS); worlds.camp = camp.save(); }
+  if (want.has('night')) worlds.night = fixture('test/scenes/fixtures/s1_w912@21.75.save.gz');
+  if (want.has('work')) worlds.work = fixture('test/scenes/fixtures/s1_w912@12.6.save.gz');
+  if (want.has('card')) worlds.card = fixture('test/scenes/fixtures/s1_w912@10.save.gz');
+  if (want.has('graves')) worlds.graves = fixture('test/saga/fixtures/s13_b19.save.gz');
   // winter: seed 7 lived ten days a step to its first winter, then an hour a step until snow falls at midday; kept, by the
   // sim's sources, in R0_CACHE
   const key = crypto.createHash('sha1').update(fs.readdirSync(path.join(root, 'demo/saga')).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(root, 'demo/saga', f))).join('\n')).digest('hex').slice(0, 12);
   const kept = path.join(CACHE, `r0-winter-${key}.save`);
-  if (fs.existsSync(kept)) worlds.winter = fs.readFileSync(kept, 'utf8');
+  if (!want.has('winter')) { /* not asked for */ } else if (fs.existsSync(kept)) worlds.winter = fs.readFileSync(kept, 'utf8');
   else {
     const w = createSim({ seed: 7 }); for (let d = 0; d < 290; d += 10) w.stepMs(10 * 24 * MS);
     for (let h = 0; h < 24 * 60 && !(w.S.weather.kind === 'snow' && w.S.t % 24 > 10 && w.S.t % 24 < 15); h++) w.stepMs(MS);
@@ -131,13 +146,17 @@ const FREEZE = () => {
   Held.prototype = Real.prototype; Held.now = () => D; Held.UTC = Real.UTC; Held.parse = Real.parse; window.Date = Held;
   let at = 1000; performance.now = () => at; window.__r0at = (t) => { at = t; };
 };
-let browser;
-async function open(b, vp, query, { freeze = true } = {}) {
-  const ctx = await browser.newContext(VP[vp]); if (freeze) await ctx.addInitScript(FREEZE);
+// Lanes: a browser for each side of a pair (this tree's page in lane 0, build 24's in lane 1, or build 24 twice), and a
+// third for comparing pictures. Under SwiftShader two pages drawing at once in one browser each go about five times
+// slower than one alone (they share its graphics process); in two browsers they go side by side about as fast as one.
+let lanes = [];
+async function open(b, vp, query, { freeze = true, lane = 0 } = {}) {
+  const ctx = await lanes[lane].newContext(VP[vp]); if (freeze) await ctx.addInitScript(FREEZE);
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`${b.url}/saga.html?${query}`);
-  await page.waitForFunction(() => window.saga && window.saga.panel, null, { timeout: 180000 });
+  // (polled by the clock: polled by its frames, a page that draws none of its own, ?manual=1, is waited on for seconds)
+  await page.waitForFunction(() => window.saga && window.saga.panel, null, { timeout: 180000, polling: 100 });
   // (the title folded away, and the picture's buffer cut to what shows now rather than 400 ms after the last change of
   // size, whenever that falls: as the page has it once it has settled)
   await page.evaluate(async () => { await document.fonts.ready; window.saga.panel.fold(); window.saga.layout(true); });
@@ -194,12 +213,11 @@ async function compare(a, b) {
 }
 
 // ---- pixels ---------------------------------------------------------------------------------------------------------
-const MARKS = ['camp', 'night', 'winter', 'work', 'card'];
 async function pixels(A, B, look) {
   const t = Date.now(); fs.mkdirSync(OUT, { recursive: true });
   for (const f of fs.readdirSync(OUT)) if (/^R0-.*\.png$/.test(f)) fs.unlinkSync(path.join(OUT, f));          // (this test's own, from last time)
   const run = async (X, Y, vp, lk, keep) => {
-    const q = `seed=7&manual=1&rate=0&look=${lk}`, [x, y] = await Promise.all([open(X, vp, q), open(Y, vp, q)]), rows = [];
+    const q = `seed=7&manual=1&rate=0&look=${lk}`, [x, y] = await Promise.all([open(X, vp, q), open(Y, vp, q, { lane: 1 })]), rows = [];
     for (const m of MARKS) {
       const spec = { name: m, focus: look[m].focus, who: m === 'card' ? look[m].who : 0, houses: false };
       const [ix, iy] = await Promise.all([show(x.page, spec), show(y.page, spec)]);
@@ -213,15 +231,17 @@ async function pixels(A, B, look) {
     const errors = [...x.errors, ...y.errors]; await Promise.all([x.ctx.close(), y.ctx.close()]);
     return { rows, errors };
   };
-  // build 24 against itself: its noise (at the looks --noise names, Full unless said; any other look is held to Full's)
+  // build 24 against itself: its noise (at the looks --noise names, Full with 'all'; any other look is held to the first
+  // one's). Without it (the default run) the split is held to 0, which is what build 24's noise has always been.
   const noise = {};
   for (const vp of VPS) for (const lk of NOISE) {
     const r = await run(B, B, vp, lk, false); (noise[vp] ||= {})[lk] = Object.fromEntries(r.rows.map((x) => [x.m, Math.max(0, x.n)]));
     check(`build 24 against itself, ${vp}, ?look=${lk}: ${r.rows.map((x) => `${x.m} ${x.n}`).join(', ')} pixels differ`, r.rows.every((x) => x.n >= 0) && !r.errors.length, r.errors.join(' | ').slice(0, 200) || `${r.rows[0].size}`);
   }
+  const none = Object.fromEntries(MARKS.map((m) => [m, 0]));
   for (const vp of VPS) for (const lk of LOOKS) {
-    const r = await run(A, B, vp, lk, true), worst = r.rows.filter((x) => x.n !== 0 || !x.text), nz = noise[vp][lk] || noise[vp][NOISE[0]];
-    check(`${vp}, ?look=${lk}: the five bookmarks draw as build 24 draws them (${r.rows.map((x) => `${x.m} ${x.n}`).join(', ')} pixels differ; noise ${MARKS.map((m) => nz[m]).join('/')})`,
+    const r = await run(A, B, vp, lk, true), worst = r.rows.filter((x) => x.n !== 0 || !x.text), nz = noise[vp]?.[lk] || noise[vp]?.[NOISE[0]] || none;
+    check(`${vp}, ?look=${lk}: the ${MARKS.length} bookmarks draw as build 24 draws them (${r.rows.map((x) => `${x.m} ${x.n}`).join(', ')} pixels differ; ${noise[vp] ? `noise ${MARKS.map((m) => nz[m]).join('/')}` : 'held to 0'})`,
       r.rows.every((x) => x.n >= 0 && x.n <= nz[x.m] && x.text) && !r.errors.length,
       worst.length ? worst.map((x) => `${x.m}: ${x.n} px, at most ${x.max} apart, in ${x.box}${x.text ? '' : ', text differs'}`).join('; ') : `${r.rows[0].size}, text and card the same${r.errors.length ? `; errors: ${r.errors.join(' | ').slice(0, 200)}` : ''}`);
   }
@@ -233,15 +253,16 @@ async function pixels(A, B, look) {
 // frame, the shadows above all, is the smallest.)
 async function world(A, B, look) {
   const t = Date.now(), q = 'seed=7&manual=1&rate=0&look=6';
-  const [x, y] = await Promise.all([open(A, 'small', q), open(B, 'small', q)]);
-  // held still, on build 25: followed with the card open, then the view panned over the Chronicle and the People
+  const [x, y] = await Promise.all([open(A, 'small', q), open(B, 'small', q, { lane: 1 })]);
+  // held still, on this tree: followed with the card open (half the frames), then the view panned over the Chronicle and
+  // the People (a quarter each)
   await show(x.page, { name: 'card', focus: look.card.focus, who: look.card.who });
-  const before = await x.page.evaluate(() => window.saga.sim.save());
-  await frames(x.page, 300);
-  await x.page.evaluate(() => window.saga.panel.show('chronicle')); await frames(x.page, 150, [0.06, 0.02]);
-  await x.page.evaluate(() => window.saga.panel.show('people')); await frames(x.page, 150, [-0.05, 0.03]);
+  const before = await x.page.evaluate(() => window.saga.sim.save()), half = Math.round(STILL / 2), quarter = Math.round(STILL / 4);
+  await frames(x.page, half);
+  await x.page.evaluate(() => window.saga.panel.show('chronicle')); await frames(x.page, quarter, [0.06 * 150 / quarter, 0.02 * 150 / quarter]);
+  await x.page.evaluate(() => window.saga.panel.show('people')); await frames(x.page, quarter, [-0.05 * 150 / quarter, 0.03 * 150 / quarter]);
   const after = await x.page.evaluate(() => window.saga.sim.save());
-  check('600 frames drawn of a world held still (followed, card open, then panned) leave its packed save as it was', after === before, `${before.length} bytes`);
+  check(`${half + 2 * quarter} frames drawn of a world held still (followed, card open, then panned) leave its packed save as it was`, after === before, `${before.length} bytes`);
   // lived, on both: 150 frames at 240x (an hour, across the turn of one)
   const lived = async (s) => {
     await show(s.page, { name: 'work', focus: look.work.focus, who: look.work.who, rate: 240 });
@@ -260,16 +281,19 @@ async function world(A, B, look) {
 // Each tap starts from the same place (nobody chosen, the view on `focus`, the Chronicle showing), is a real click (or a
 // touch, at phone size) on the picture, and is read a frame later: who is chosen, the line said, the panel.
 // (On the lightest step, as the world's frames are: what a tap finds does not depend on the step, only on where it falls.)
+// Each world is bound once and held still while all of its targets are tapped (both builds in the same order).
 async function taps(A, B, look) {
   const t = Date.now(), q = 'seed=7&manual=1&rate=0&look=6';
-  const each = async (b, vp, plan) => {
-    const s = await open(b, vp, q), out = [];
+  const each = async (b, vp, plan, lane) => {
+    const s = await open(b, vp, q, { lane }), out = [];
     const reset = (focus) => s.page.evaluate(({ focus }) => {
       const sg = window.saga, T = window.__r0T + 100; sg.state.sel = 0; sg.state.follow = false; sg.focusOn(focus[0], focus[1]); sg.panel.show('chronicle');
       window.__r0at?.(T); sg.frame(T); window.__r0T = T; const el = document.getElementById('status'); if (el) el.textContent = '';
     }, { focus });
+    let bound = null;
     for (const { name, focus, target } of plan) {
-      await show(s.page, { name, focus }); await reset(focus);                   // (the spots found as each tap will find the page)
+      if (bound !== name) { await show(s.page, { name, focus }); bound = name; }
+      await reset(focus);                                                         // (the spots found as each tap will find the page)
       const spots = await s.page.evaluate(({ focus, target }) => {
         const sg = window.saga, S = sg.sim.S, HALF = S.N / 2, cv = document.getElementById('stage'), r = cv.getBoundingClientRect();
         const scr = (x, z) => { const v = sg.stage.focus.clone().set(x - HALF, 0, z - HALF).project(sg.stage.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
@@ -297,11 +321,13 @@ async function taps(A, B, look) {
   };
   const plan = [
     { name: 'card', focus: look.card.focus, target: 'person' }, { name: 'card', focus: look.card.focus, target: 'building' },
-    { name: 'camp', focus: look.camp.animal || look.camp.focus, target: 'animal' }, { name: 'card', focus: look.card.focus, target: 'grid' },
-    { name: 'graves', focus: look.graves.grave || look.graves.focus, target: 'grave' }, { name: 'graves', focus: look.graves.focus, target: 'grid' },
+    ...(GRID.includes('card') ? [{ name: 'card', focus: look.card.focus, target: 'grid' }] : []),
+    { name: 'camp', focus: look.camp.animal || look.camp.focus, target: 'animal' },
+    { name: 'graves', focus: look.graves.grave || look.graves.focus, target: 'grave' },
+    ...(GRID.includes('graves') ? [{ name: 'graves', focus: look.graves.focus, target: 'grid' }] : []),
   ];
-  for (const vp of VPS) {
-    const [a, b] = await Promise.all([each(A, vp, plan), each(B, vp, plan)]);
+  for (const vp of TAPVPS) {
+    const [a, b] = await Promise.all([each(A, vp, plan, 0), each(B, vp, plan, 1)]);
     const kinds = [...new Set(a.out.map((o) => o.kind.split(' ')[0]))], bad = a.out.filter((o, i) => { const r = b.out[i]; return !r || r.x !== o.x || r.y !== o.y || r.sel !== o.sel || r.follow !== o.follow || r.said !== o.said || r.panel !== o.panel; });
     const heard = (k) => a.out.filter((o) => o.kind.startsWith(k));
     check(`${vp}: ${a.out.length} taps (${kinds.map((k) => `${heard(k).length} ${k}`).join(', ')}) choose, say and show what build 24's do`, a.out.length === b.out.length && !bad.length && !a.errors.length && !b.errors.length,
@@ -385,7 +411,8 @@ async function speed(A, B, look) {
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
     `${(own / 1024).toFixed(1)} KB but for F0's ${(f0 / 1024).toFixed(1)} KB (stats.js, sim.hash) and HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms, alternating, on the busy world lived at 1x, the people walking: each frame timed to the end of its drawing
-  const [x, y] = await Promise.all([open(A, 'desktop', q, { freeze: false }), open(B, 'desktop', q, { freeze: false })]);
+  // (both in one browser, as build 25 timed them: the rounds take turns, so neither draws while the other is timed)
+  const x = await open(A, 'desktop', q, { freeze: false }), y = await open(B, 'desktop', q, { freeze: false });
   for (const s of [x, y]) { await show(s.page, { name: 'work', focus: look.work.focus, rate: 1 }); await frames(s.page, 40); }
   const time = (s, n) => s.page.evaluate((n) => {
     const sg = window.saga, gl = sg.stage.renderer.getContext(), px = new Uint8Array(4); let T = window.__r0T, js = 0, all = 0;
@@ -404,7 +431,7 @@ async function speed(A, B, look) {
   await Promise.all([x.ctx.close(), y.ctx.close()]);
   // the first frame on a throttled connection: a live page (seed 7 at 1x), Slow 4G and a CPU 4x slower, from an empty cache
   const first = async (b) => {
-    const ctx = await browser.newContext(VP.desktop);
+    const ctx = await lanes[0].newContext(VP.desktop);
     await ctx.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((ts) => { f(ts); if (!window.__first && window.saga?.owes?.().started) window.__first = performance.now(); }); });
     const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
     await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 });
@@ -422,10 +449,11 @@ async function speed(A, B, look) {
 
 (async () => {
   unpack();
-  const look = await makeWorlds();
-  const A = await serve(root, '25'), B = await serve(REF, '24');
-  browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  cmpPage = await (await browser.newContext()).newPage();
+  const need = new Set([...(want('pixels') ? MARKS : []), ...(want('world') ? ['card', 'work'] : []), ...(want('taps') ? ['card', 'camp', 'graves'] : []), ...(want('speed') ? ['work'] : [])]);
+  const look = await makeWorlds(need);
+  const A = await serve(root, '25'), B = await serve(REF, '24'), GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+  lanes = await Promise.all([chromium.launch(GL), chromium.launch(GL), chromium.launch(GL)]);
+  cmpPage = await (await lanes[2].newContext()).newPage();
   if (want('stamps')) stamps();
   if (want('pixels')) await pixels(A, B, look);
   if (want('world')) await world(A, B, look);
@@ -433,6 +461,6 @@ async function speed(A, B, look) {
   if (want('speed')) await speed(A, B, look);
   const failed = results.filter((r) => !r.pass).length;
   console.log(`\n${results.length - failed}/${results.length} checks passed in ${secs(T0)} s${want('pixels') ? `; screenshots in ${path.relative(root, OUT)}` : ''}`);
-  await browser.close(); A.server.close(); B.server.close();
+  await Promise.all(lanes.map((l) => l.close())); A.server.close(); B.server.close();
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
