@@ -50,10 +50,11 @@ export function installSick(C) {
   // --- a world kept by build 21 or before: the old fever becomes a case with what is known of its cause -----------
   const ver = S.ver || (S.ver = {});
   if (!(ver.sick >= 22)) {
-    const typeOf = (id) => (id ? S.events.find((e) => e.id === id)?.type : undefined);
+    const evOf = (id) => (id ? S.events.find((e) => e.id === id) : null);
     for (const p of S.people) {
       const o = p.sick; if (!o || o.k) continue;
-      const ev = o.ev || 0, ty = typeOf(ev), wound = ty ? ty !== 'fever' : !!ev && p.wounds.some((w) => w.ev === ev), d = Math.max(0, o.d | 0), t0 = Math.round(S.t - d * DAY);
+      // (a wound's fever only for one who took that wound: the old fever passed to a housemate kept the first one's event)
+      const ev = o.ev || 0, e = evOf(ev), wound = (!!e && e.type !== 'fever' && (e.who || []).includes(p.id)) || (!!ev && p.wounds.some((w) => w.ev === ev)), d = Math.max(0, o.d | 0), t0 = Math.round(S.t - d * DAY);
       p.sick = { s: 0, k: wound ? 'rot' : 'chest', st: 1, t0, on: t0, sev: r3(clamp(o.sev || 0.1, 0.05, 1)), pk: r3(clamp(Math.max(o.sev || 0, 0.3), 0.05, 1)), dur: d + 4, d,
         src: wound ? ['r', ev, '?'] : ['?', ev], how: '?', hours: 0, days: 0, ob: 0, ev, gen: 0 };
       if (o.tended) p.sick.tended = true;
@@ -340,7 +341,7 @@ export function installSick(C) {
   function guess(v, p, ob) {
     const opts = [], t = S.t;
     let came = null; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (t - e.t >= 21 * DAY) break; if (e.v === v.id && (e.type === 'stranger' || e.type === 'trader')) { came = e; break; } }
-    if (came) { const who = came.type === 'stranger' ? C.anyone(came.who[0]) : null; opts.push([1.0 + (who && C.living(who.id)?.sick ? 0.6 : 0), 'stranger', who ? who.id : 0, who ? `They say ${who.name} brought it over the hills.` : 'They say the trader brought it.', came.id]); }
+    if (came) { const who = came.type === 'stranger' ? C.anyone(came.who[0]) : null, ill = who && C.living(who.id)?.sick; opts.push([1.0 + (ill ? 0.6 : 0), 'stranger', who ? who.id : 0, who ? `They say ${who.name} brought it over the hills.` : 'They say the trader brought it.', came.id, !!ill && (ill.s === ob.s || ill.cs === ob.s)]); }
     let buried = null; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (t - e.t >= 14 * DAY) break; if (e.type === 'burial' && e.who[0] === p.id) { buried = e; break; } }
     if (buried) opts.push([0.8, 'dead', buried.who[1], `They say it came off ${C.anyone(buried.who[1])?.name ?? 'the dead'} when ${p.name} buried them.`]);
     if (!v.has.well && S.graves.some((g) => g.v === v.id && byWater(g.x + 0.5, g.z + 0.5))) opts.push([0.5, 'river', 0, 'They say the river is bad below the graves.']);
@@ -351,7 +352,8 @@ export function installSick(C) {
       if (odd && h01(p.id, 23, ob.id) < 0.35) opts.push([0.3, 'curse', odd.id, `They say ${odd.name} has the evil eye.`]); else opts.push([0.2, 'none', 0, 'They say nobody knows where it came from.']);
     }
     let tot = 0; for (const o of opts) tot += o[0]; let x = h01(p.id, 29, ob.id) * tot, o = opts[0]; for (const y of opts) { x -= y[0]; if (x <= 0) { o = y; break; } }
-    return { k: o[1], ref: o[2], text: o[3], right: rightOf(o, ob.src) };
+    const right = rightOf(o, ob.src);
+    return { k: o[1], ref: o[2], text: o[3], right, ...(right && o[5] ? { seen: 1 } : {}) };      // (seen: right because the one named was plainly sick with it, not by luck)
   }
   // (right only when the guess names the very source: the coming that brought it, the body it came off; a stranger who
   // came and is not the one, or the pot taken for the meat, is wrong whatever its kind)
@@ -439,7 +441,7 @@ export function installSick(C) {
     indoors: (a, b, n) => `${a} was indoors with ${b}${n > 1 ? ` on ${n} days` : ''}`, fire: (a, b, n) => `${a} sat by the fire with ${b}${n > 1 ? ` on ${n} days` : ''}`,
     feast: (a, b) => `${a} sat close to ${b} at the feast`, telling: (a, b) => `${a} sat beside ${b} at a telling`, work: (a, b, n) => `${a} worked side by side with ${b}${n > 1 ? ` on ${n} days` : ''}`,
     play: (a, b, n) => `${a} played with ${b}${n > 1 ? ` on ${n} days` : ''}`, tend: (a, b, n) => `${a} tended ${b}${n > 1 ? ` ${n} times` : ''}`, tendedby: (a, b, n) => `${a} was tended by ${b}${n > 1 ? ` ${n} times` : ''}`,
-    talk: (a, b) => `${a} stopped to talk with ${b}`, near: (a, b, n) => (n > 1 ? `${a} was close by ${b} on ${n} days` : `${a} passed close by ${b}`),
+    talk: (a, b) => `${a} stopped to talk with ${b}`, near: (a, b, n) => (n > 1 ? `${a} was near ${b} on ${n} days` : `${a} passed close by ${b}`),
   };
   const CHILL = { rain: 'was out in the rain, soaked and cold', storm: 'was caught out in the storm, soaked through', snow: 'was out in the snow, wet and frozen', river: 'waded the cold river and did not get dry',
     sleptout: 'slept out of doors on a freezing night', cold: 'was cold to the bone for hours', coldhouse: 'slept cold indoors night after night' };
@@ -456,12 +458,14 @@ export function installSick(C) {
       }
       case 'b': return `${a} carried and buried ${C.anyone(src[1])?.name ?? 'the dead'}, who died of ${ill}.`;
       case 'w': {
-        const what = src[3] === 'grave' ? `the graves (${C.anyone(src[4])?.name ?? 'someone'} lies there)` : src[3] === 'body' ? `where ${C.anyone(src[4])?.name ?? 'a body'} lay unburied` : src[3] === 'carcass' ? 'a rotting carcass' : src[3] === 'village' ? `the houses of ${village(src[4])?.name ?? 'the village'}` : `${C.anyone(src[4])?.name ?? 'a sick neighbour'}'s house, where the flux was`;
-        const fromWell = !!wellAt(src[1], src[2], 3);
-        if (c.how === 'jar') return fromWell ? `${a} drank from the jar, filled at the well, which lies close to ${what}.` : `${a} drank from the jar, filled from the water below ${what}.`;
-        return fromWell ? `${a} drank from the well, which lies close to ${what}.` : `${a} drank from the water below ${what}.`;
+        const what = src[3] === 'grave' ? `the graves, where ${C.anyone(src[4])?.name ?? 'someone'} lies` : src[3] === 'body' ? `where ${C.anyone(src[4])?.name ?? 'a body'} lay unburied` : src[3] === 'carcass' ? 'a rotting carcass' : src[3] === 'village' ? `the houses of ${village(src[4])?.name ?? 'the village'}` : `${C.anyone(src[4])?.name ?? 'a sick neighbour'}'s house, where the flux was`;
+        // (a well: "the well by the graves", "the well among the houses", "the well, close to ..."; the river: "the water below ...")
+        const fromWell = !!wellAt(src[1], src[2], 3), well = `the well ${src[3] === 'grave' ? 'by' : src[3] === 'village' ? 'among' : 'close to'} ${what}`;
+        if (c.how === 'jar') return fromWell ? `${a} drank from the jar, filled at ${well}.` : `${a} drank from the jar, filled from the water below ${what}.`;
+        return fromWell ? `${a} drank from ${well}.` : `${a} drank from the water below ${what}.`;
       }
-      case 'f': return src[2] === 'pot' ? `${a} ate from the pot that ${C.anyone(src[1])?.name ?? 'someone'} cooked with the flux on them.` : src[4] ? `${a} ate meat from a beast found dead.` : `${a} ate meat from a carcass that had lain ${dayWord(Math.max(1, src[3] || 1))}.`;
+      case 'f': { if (src[2] !== 'pot') return src[4] ? `${a} ate meat from a beast found dead.` : `${a} ate meat from a carcass that had lain ${dayWord(Math.max(1, src[3] || 1))}.`;
+        const cook = C.anyone(src[1]); return `${a} ate from the pot that ${cook ? `${cook.name} cooked while ${cook.sex === 'f' ? 'she' : 'he'}` : 'someone cooked while they'} had the flux.`; }
       case 't': return `A trader came to the store coughing, and ${a} stood by the cart.`;
       case 'x': return `${a} came over the hills already carrying ${ill}.`;
       case 'c': return `${a} ${CHILL[src[1]] || 'took a chill'}.`;
@@ -483,7 +487,7 @@ export function installSick(C) {
       if (n.d?.why) { lines.push({ text: n.d.why, ev: n.id, ids: ids(n, n.d.src) }); x = n.d; } else break;
     }
     const ob = obById(d.ob), v = village(e.v ?? ob?.v);
-    const say = ob?.say ? { text: cap(ob.say.text.replace(/^They say /, '')), right: ob.say.right, k: ob.say.k, ids: ob.say.ref ? [ob.say.ref] : [] } : null;
+    const say = ob?.say ? { text: cap(ob.say.text.replace(/^They say /, '')), right: ob.say.right, seen: !!ob.say.seen, k: ob.say.k, ids: ob.say.ref ? [ob.say.ref] : [] } : null;
     return { lines, say, village: v ? v.name : 'The village' };
   };
 

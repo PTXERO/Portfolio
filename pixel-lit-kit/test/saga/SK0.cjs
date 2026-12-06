@@ -5,14 +5,17 @@
 //    in the hour's exposure, in drinking, filling, pouring, meals, talk, tending, carrying the dead or wading; and doses
 //    that add up exactly (1e-5 credited 100 times is 1e-3, not 0.0009999999).
 // 2. Migration: a build-19 save (test/saga/fixtures/s13_b19.save.gz) loads with every old fever made a case, the
-//    village's 'fever' condition become 'sick', and migrating twice gives the same world; an old wound fever becomes
-//    wound-rot with the wound as its cause; build-21 saves (the scene fixtures, and any build-19 saves kept by the bench
+//    village's 'fever' condition become 'sick', and migrating twice gives the same world; an old wound fever of one who
+//    took that wound becomes wound-rot with the wound as its cause, and the same fever in one who took no wound there
+//    (a housemate it passed to) does not; build-21 saves (the scene fixtures, and any build-19 saves kept by the bench
 //    in SAGA_OLD_SAVES) load and live on.
 // 3. No case without a cause, and every chain true, on three worlds over weeks: each dose that took came from something
 //    carrying it at that moment (a person infectious then, a body that carried it, water fouled by a thing that is there,
 //    a stranger's or a trader's coming); each first fever's Chronicle entry carries d.src and a true d.why; generations
 //    count up from the source; the Chronicle's 'because' walks only real entries, at most three.
 // 4. WHY-1: whoever chooses to lie abed has, as their reason, the illness they have.
+// 5. Budget: the sickness code's own time is under 2% of the step on quiet days and under 4% with an outbreak open (a
+//    share, timed inside this run; the paired per-person-day comparison with build 21 is the CPU harness's, O31).
 // Saves are compared as sim.save() text (O24.9), never JSON.stringify(S).
 const path = require('path'), fs = require('fs'), zlib = require('zlib'), { pathToFileURL } = require('url');
 (async () => {
@@ -102,12 +105,15 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
     check("the village's 'fever' condition is now 'sick', the same entry", oldFever.length > 0 && oldFever.every((o) => { const v = S.villages.find((u) => u.id === o.id); return v && !('fever' in v.cond) && (o.cond.fever ? v.cond.sick === o.cond.fever : !v.cond.sick); }), oldFever.map((o) => `${o.name}: fever ${o.cond.fever} -> sick ${S.villages.find((u) => u.id === o.id)?.cond.sick ?? '-'}`).join('; '));
     const once = w.save(), twice = createSim({ state: once }).save();
     check('migrating twice gives the same world', once === twice, `${once.length} bytes`);
-    // an old fever from a wound (its event a hurt, not a fever): wound-rot, the wound its cause
+    // an old fever from a wound (its event a hurt, not a fever) of one who took that wound: wound-rot, the wound its cause;
+    // the same old fever passed to a housemate (it kept the first one's event): a case from before anyone kept count
     {
-      const c = w.fork(), hurt = c.S.events.find((e) => e.type === 'attack' || e.type === 'brawl' || e.type === 'wolves'), p = c.S.people.find((q) => !q.gone && !q.sick && q.age > 16);
-      p.sick = { sev: 0.5, ev: hurt.id, d: 1, tended: true }; delete c.S.ver.sick;
-      const back = createSim({ state: c.save() }), q = back.S.people.find((x) => x.id === p.id);
-      check('an old fever from a wound becomes wound-rot with the wound as its cause', q.sick?.k === 'rot' && q.sick.src[0] === 'r' && q.sick.src[1] === hurt.id && q.sick.tended === true && back.S.ver.sick === 22, `${hurt.type} ${hurt.id}: ${JSON.stringify(q.sick)}`);
+      const c = w.fork(), live = (id) => c.S.people.find((q) => q.id === id && !q.gone), hurt = c.S.events.find((e) => (e.type === 'attack' || e.type === 'brawl' || e.type === 'wolves') && e.who.some((id) => live(id) && !live(id).sick));
+      const p = hurt && live(hurt.who.find((id) => live(id) && !live(id).sick)), o = hurt && c.S.people.find((q) => !q.gone && !q.sick && q.age > 16 && !hurt.who.includes(q.id));
+      if (p) p.sick = { sev: 0.5, ev: hurt.id, d: 1, tended: true }; if (o) o.sick = { sev: 0.3, ev: hurt.id, d: 1 }; delete c.S.ver.sick;
+      const back = createSim({ state: c.save() }), q = p && back.S.people.find((x) => x.id === p.id), r = o && back.S.people.find((x) => x.id === o.id);
+      check('an old fever from a wound becomes wound-rot with the wound as its cause', !!q && q.sick?.k === 'rot' && q.sick.src[0] === 'r' && q.sick.src[1] === hurt.id && q.sick.tended === true && back.S.ver.sick === 22, `${hurt?.type} ${hurt?.id}: ${JSON.stringify(q?.sick)}`);
+      check("the same old fever in one who took no wound there is not wound-rot ('fell ill before anyone kept count')", !!r && r.sick?.k === 'chest' && r.sick.src[0] === '?' && r.sick.src[1] === hurt.id && /before anyone kept count/.test(back.C.sickWhy(r, r.sick)), JSON.stringify(r?.sick));
     }
     // the migrated world lives on: the old fever runs its course
     {
@@ -195,6 +201,37 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
       check(`${name}: no case without a cause, every chain true, WHY-1`, !bad.length && seen.onset > 0 && seen.take > 0, `${seen.onset} first fevers, ${seen.take} took (${Object.entries(hows).map(([k, n]) => `${k} ${n}`).join(', ')}), ${seen.entries} entries with their 'because', ${seen.abed} chose to lie abed${bad.length ? `; ${bad.length} wrong: ${bad.slice(0, 4).join(' | ')}` : ''}`);
     }
     console.log(`     (causes and chains: ${lap(t3)})`);
+  }
+
+  // ---- 5. budget: the sickness code's own share of the step ------------------------------------------------------------
+  // (every C.sick* hook the world calls, timed at its outermost call and the timer's own cost taken off, against the time
+  // inside stepMs: on quiet days, nobody sick or carrying it unseen all day, and with an outbreak open. A share, not a
+  // paired build-21 timing, so it holds on a busy machine; the paired per-person-day gate is the CPU harness's (O31).)
+  {
+    const t5 = Date.now(), NOT = new Set(['sickReport', 'sickBecause', 'sickWhy', 'sickSay', 'sickGuess', 'sickOpen', 'sickForce', 'sickRecs']);
+    const timed = (w) => {
+      const C = w.C, o = { ns: 0n, n: 0 }; let depth = 0;
+      const wrap = (f) => function (...a) { if (depth) return f.apply(this, a); depth++; const t = process.hrtime.bigint(); try { return f.apply(this, a); } finally { o.ns += process.hrtime.bigint() - t; o.n++; depth--; } };
+      for (const k of Object.keys(C)) if (/^sick[A-Z]/.test(k) && typeof C[k] === 'function' && !NOT.has(k)) C[k] = wrap(C[k]);
+      const nop = wrap(() => 0); for (let i = 0; i < 1e6; i++) nop(); o.over = Number(o.ns) / 1e6; o.ns = 0n; o.n = 0;
+      return o;
+    };
+    const run = (w, days, keep) => {
+      const o = timed(w), S = w.S; let step = 0, sick = 0, pd = 0, d = 0, kept = 0;
+      for (; d < days; d++) {
+        const ns0 = o.ns, n0 = o.n; let st = 0n, any = false;
+        for (let h = 0; h < 24; h++) { const t = process.hrtime.bigint(); w.stepMs(MS); st += process.hrtime.bigint() - t; if (!any && S.people.some((p) => !p.gone && (p.sick || p.inc))) any = true; }
+        if (!d || !keep(any)) continue; // (the first day warms the timed hooks)
+        kept++; step += Number(st) / 1e6; sick += (Number(o.ns - ns0) - (o.n - n0) * o.over) / 1e6; pd += S.people.filter((p) => !p.gone).length;
+      }
+      return { kept, step, sick, pd, share: (100 * sick) / Math.max(1e-9, step), usPd: (1000 * sick) / Math.max(1, pd) };
+    };
+    const quiet = run(createSim({ state: gz(path.join(FIX, 's1_w912.save.gz')) }), 16, (any) => !any);
+    check('budget, quiet: on days nobody is sick, the sickness code takes under 2% of the step', quiet.kept >= 2 && quiet.share < 2, `${quiet.kept} quiet days, ${quiet.share.toFixed(2)}% of ${quiet.step.toFixed(0)} ms, ${quiet.usPd.toFixed(1)} us per person-day`);
+    const w = createSim({ state: gz(path.join(FIX, 's1_w912.save.gz')) }); w.C.sickForce(w.S.villages.find((u) => u.pop), 'cough');
+    const ob = run(w, 12, (any) => any);
+    check('budget, outbreak: with the cough going round, the sickness code takes under 4% of the step', ob.kept >= 6 && ob.share < 4, `${ob.kept} days with someone carrying it, ${ob.share.toFixed(2)}% of ${ob.step.toFixed(0)} ms, ${ob.usPd.toFixed(1)} us per person-day, ${w.S.outbreaks.reduce((a, x) => a + (x.n || 0), 0)} cases`);
+    console.log(`     (budget: ${lap(t5)})`);
   }
 
   console.log(`\n${results.length - fails}/${results.length} passed in ${lap(T0)}`);

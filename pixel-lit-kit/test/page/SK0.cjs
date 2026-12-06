@@ -52,8 +52,8 @@ const server = http.createServer((req, res) => {
     const { createSim } = await import(`./demo/saga/sim.js${b}`), text = await (await fetch('/sk0-world.save')).text();
     const sg = window.saga, sim = createSim({ state: text }); sg.setRate(0); sg.bind(sim);
     let T = performance.now(); for (let i = 0; i < 3; i++) { T += 100; sg.frame(T); }
-    const ev = sim.S.events.filter((e) => ['sick', 'ill', 'outbreak'].includes(e.type)).map((e) => e.id);
-    return { stamp: b, ev, before: sim.save(), sick: sim.S.people.filter((p) => !p.gone && p.sick).length, id };
+    const es = sim.S.events.filter((e) => ['sick', 'ill', 'outbreak'].includes(e.type)), ev = es.map((e) => e.id), whys = Object.fromEntries(es.map((e) => [e.id, e.d?.why || '']));
+    return { stamp: b, ev, whys, before: sim.save(), sick: sim.S.people.filter((p) => !p.gone && p.sick).length, id };
   }, who ? who.id : 0);
   fs.mkdirSync(OUT, { recursive: true });
   if (await page.$('.mast .begin')) { await page.click('.mast .begin'); await page.waitForTimeout(150); }      // (the title card folded away, as the first tap does)
@@ -80,12 +80,13 @@ const server = http.createServer((req, res) => {
   // life opens it: the Chronicle, with that entry open)
   const open = async (id) => { const sel = `ol.chron li.ev[data-e="${id}"]`; if (await page.$(sel)) { await page.click(sel); } else await page.evaluate((x) => { const ui = window.saga.panel.ui; ui.tab = 'chronicle'; ui.open = x; window.saga.panel.update(true); }, id); await page.waitForTimeout(150); };
   const shut = async () => { await page.evaluate(() => { window.saga.panel.ui.open = 0; window.saga.panel.update(true); }); };
-  for (const id of info.ev.slice(-6).reverse()) {
+  // (every sickness entry of the world, not only the last few)
+  for (const id of info.ev.slice().reverse()) {
     await open(id);
     opened.push(await page.evaluate((id) => {
       const li = document.querySelector(`ol.chron li.ev[data-e="${id}"]`), c = document.querySelector('ol.chron li.ev.cause.sick'), say = document.querySelector('ol.chron li.ev.say'), card = document.querySelector('.saga .sheet, .saga aside, .saga .panel') || document.body;
       const r = c?.getBoundingClientRect(), spans = c ? [...c.querySelectorAll('span, small')] : [];
-      return { id, entry: li?.querySelector('span')?.textContent || '', lines: c ? [...c.querySelectorAll(':scope > span')].map((s) => s.textContent) : [], note: c?.querySelector(':scope > small')?.textContent || '', say: say?.textContent || '',
+      return { id, block: !!c, entry: li?.querySelector('span')?.textContent || '', lines: c ? [...c.querySelectorAll(':scope > span')].map((s) => s.textContent) : [], note: c?.querySelector(':scope > small')?.textContent || '', say: say?.textContent || '',
         noCause: [...document.querySelectorAll('ol.chron li.ev.cause')].some((x) => /No cause on record/.test(x.textContent)),
         width: r ? Math.round(r.width) : 0, right: r ? Math.round(r.right) : 0, over: spans.some((s) => s.scrollWidth > s.clientWidth + 1) || (c ? c.scrollWidth > c.clientWidth + 1 : false), vw: innerWidth };
     }, id));
@@ -94,10 +95,10 @@ const server = http.createServer((req, res) => {
   // (the picture: the entry with the longest true chain)
   const first = opened.slice().sort((x, y) => y.lines.length - x.lines.length || y.id - x.id)[0];
   if (first) { await open(first.id); await page.evaluate((id) => document.querySelector(`ol.chron li.ev[data-e="${id}"]`)?.scrollIntoView({ block: 'start' }), first.id); await page.waitForTimeout(150); await page.screenshot({ path: path.join(OUT, 'SK0-because-phone.png') }); }
-  check('each sickness entry opens on its true chain', opened.length > 0 && opened.every((o) => o.lines.length >= 1 && o.lines.length <= 3), opened.map((o) => `${o.entry.slice(0, 60)} -> ${o.lines.join(' | ').slice(0, 220)}`).join(' // '));
+  check(`each sickness entry opens on its true chain (${opened.length} entries, each led by the case's own d.why)`, opened.length > 0 && opened.every((o) => o.block && o.lines.length >= 1 && o.lines.length <= 3 && !!info.whys[o.id] && o.lines[0] === info.whys[o.id]), opened.map((o) => `${o.entry.slice(0, 60)} -> ${o.lines.join(' | ').slice(0, 220)}`).join(' // '));
   check('"They say: ..." where the village has said something', opened.some((o) => /^They say: /.test(o.say)), opened.map((o) => o.say.slice(0, 90)).join(' // '));
   check('"(<village> does not know this.)"', opened.every((o) => / does not know this\.\)$/.test(o.note)), opened.map((o) => o.note).join(' // '));
-  check("no sickness entry opens on 'No cause on record'", opened.every((o) => !o.noCause), '');
+  check("no sickness entry opens on 'No cause on record', nor without its sickness 'because' block", opened.every((o) => o.block && !o.noCause), opened.filter((o) => !o.block || o.noCause).map((o) => o.entry.slice(0, 60)).join(' // '));
   check('the because block fits the 375 px card (nothing runs off its right side)', opened.every((o) => o.width > 0 && o.width <= 375 && o.right <= o.vw && !o.over), opened.map((o) => `${o.width} px wide, right edge ${o.right}${o.over ? ', overflows' : ''}`).join('; '));
   const after = await page.evaluate(() => window.saga.sim.save());
   check('looking changes nothing: the packed save is the same after the taps', after === info.before, `${info.before.length} bytes`);

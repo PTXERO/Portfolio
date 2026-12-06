@@ -120,7 +120,7 @@ async function runScene(name) {
   return out;
 }
 
-if (arg.one) { const r = await runScene(arg.one); process.stdout.write(`\n@@SCENE@@${JSON.stringify(r)}\n`); process.exit(0); }
+if (arg.one) { const r = await runScene(arg.one); process.stdout.write(`\n@@SCENE@@${JSON.stringify(r)}\n`, () => process.exit(0)); await new Promise(() => {}); }      // (exit once the line is written)
 
 const pickd = arg.only ? arg.only.split(',').filter(Boolean) : all;
 for (const n of pickd) if (!all.includes(n)) { console.error(`no scene called ${n} (there are: ${all.join(', ')})`); process.exit(2); }
@@ -176,7 +176,8 @@ const child = (name) => new Promise((ok) => {
   const k = spawn(process.execPath, [fileURLToPath(import.meta.url), `--one=${name}`], { stdio: ['ignore', 'pipe', 'pipe'] });
   let so = '', se = ''; k.stdout.on('data', (d) => { so += d; }); k.stderr.on('data', (d) => { se += d; });
   const t0 = Date.now(), limit = +(arg.timeout ?? 300), timer = setTimeout(() => k.kill('SIGKILL'), limit * 1000);
-  k.on('exit', (code, sig) => { clearTimeout(timer); const m = so.match(/@@SCENE@@(.*)\n?$/); ok(m ? JSON.parse(m[1]) : { name, status: 'ERROR', secs: (Date.now() - t0) / 1000, checks: [], error: sig === 'SIGKILL' ? `took longer than ${limit} s (--timeout): stopped` : `exit ${code}: ${(se || so).trim().split('\n').slice(-4).join('\n')}` }); });
+  // ('close', not 'exit': a child's output can still be on its way when it has exited)
+  k.on('close', (code, sig) => { clearTimeout(timer); const m = so.match(/@@SCENE@@(.*)\n?$/); ok(m ? JSON.parse(m[1]) : { name, status: 'ERROR', secs: (Date.now() - t0) / 1000, checks: [], error: sig === 'SIGKILL' ? `took longer than ${limit} s (--timeout): stopped` : `exit ${code}: ${(se || so).trim().split('\n').slice(-4).join('\n')}` }); });
 });
 if (jobs === 1) for (let i = 0; i < pickd.length; i++) { results[i] = await runScene(pickd[i]); flush(); }
 else {

@@ -191,7 +191,7 @@ export function createPanel(ctx) {
   const named = (text, ids) => { let t = esc(text); for (const id of ids) { const p = id && sim().person(id); if (p && t.includes(esc(p.name))) t = t.replace(esc(p.name), `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(p.name)}</button>`); } return t; };
   function because(b) {
     const lines = b.lines.map((l) => `<span>${named(l.text, l.ids)}</span>`).join('');
-    const say = b.say ? `<li class="ev say" style="--d:1"><span>They say: ${named(b.say.text, b.say.ids)}</span>${b.say.k === 'none' ? '' : `<small>${b.say.right ? 'right, by accident' : 'wrong'}</small>`}</li>` : '';
+    const say = b.say ? `<li class="ev say" style="--d:1"><span>They say: ${named(b.say.text, b.say.ids)}</span>${b.say.k === 'none' ? '' : `<small>${b.say.right ? (b.say.seen ? 'right: they could see it' : 'right, by accident') : 'wrong'}</small>`}</li>` : '';
     return `<li class="ev cause sick" style="--d:1">${lines}<small>(${esc(b.village)} does not know this.)</small></li>${say}`;
   }
   const bar = (label, v, bad = 0.25) => `<div class="need"><span>${label}</span><b><i class="${v < bad ? 'low' : ''}" style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></b></div>`;
