@@ -20,7 +20,8 @@
 // Sections (--only=...): fresh, lived, winter, alloc, stride, rates, save, api, heap as build 20 made them, and from
 // build 25: domains (opts.prof: ms per person per sim day by domain, the profile's own cost measured against unprofiled
 // runs and taken off, so the domains add up to the unprofiled step), bytes (save text: the head, the land, gzip), skip
-// (a year skipped as the page's 'Let time pass' does, and catch-up: time owed paid a minute at a time, per sim year).
+// (a year skipped as the page's 'Let time pass' does; catch-up: time owed paid a minute at a time, per sim year; the 05:00
+// pass, when every person's day is planned).
 // JavaScriptCore does not live the same world as V8 (its Math.atan2 differs from V8's in the last bit, so a heading
 // differs from the first hour and the dice from about the second day), so its column is a cost per person-day of a world
 // like it, never a hash.
@@ -399,7 +400,13 @@ async function main() {
     }
     const perYear = med(minute) / owedDays * 365 / 1000, over = med(minute) / med(day);
     log(`  catch-up: ${owedCase}, ${owedDays} days owed paid a minute at a time: ${f(med(minute) / owedDays, 1)} ms per sim day = ${f(perYear, 1)} s per sim year owed; ${f(over, 2)}x the same days in day strides (${f(med(day) / owedDays, 1)} ms per day)`);
-    return { yearSkip: { case: skipCase, secs: year, strides: n, pop0: p0, pop1: S.people.length }, catchUp: { case: owedCase, days: owedDays, msPerDay: med(minute) / owedDays, secsPerYear: perYear, dayStrideMsPerDay: med(day) / owedDays, ratio: over } };
+    // The 05:00 pass (every person's day planned, and the villages' round): the two seconds across 05:00 against the two
+    // across 04:00, on each of owedDays days, in one world lived on between them (wall clock: too short for CPU ticks).
+    const x = open(owedCase), H = DAYMS / 24, five = [], four = [], day0 = Math.floor(x.S.ms / DAYMS) * DAYMS;
+    const span = (at) => { while (x.S.ms < at - 1000) x.stepMs(Math.min(DAYMS, at - 1000 - x.S.ms)); const t0 = performance.now(); x.stepMs(2000); return performance.now() - t0; };
+    for (let d = 1; d <= owedDays; d++) { four.push(span(day0 + d * DAYMS + 4 * H)); five.push(span(day0 + d * DAYMS + 5 * H)); }
+    log(`  the 05:00 pass: ${owedCase}, ${f(med(five), 2)} ms (median of ${owedDays} days; worst ${f(Math.max(...five), 2)}), against ${f(med(four), 2)} ms for the same two seconds at 04:00`);
+    return { yearSkip: { case: skipCase, secs: year, strides: n, pop0: p0, pop1: S.people.length }, catchUp: { case: owedCase, days: owedDays, msPerDay: med(minute) / owedDays, secsPerYear: perYear, dayStrideMsPerDay: med(day) / owedDays, ratio: over }, fivePass: { case: owedCase, days: owedDays, ms: med(five), worst: Math.max(...five), at4: med(four) } };
   }
 
   // ---- JavaScriptCore, through bun --------------------------------------------------------------------------------------------
