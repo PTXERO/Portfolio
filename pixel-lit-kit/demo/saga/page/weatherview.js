@@ -1,0 +1,65 @@
+// Emberwick Saga, the page: the weather as the picture shows it (moved from demo/saga.js). The wind in the grass and the
+// trees, the sky's light through the day and the year, rain, snow lying and falling, and lightning's flash.
+import * as THREE from 'three';
+import { kitWind } from '../../../src/glsl.js?b=24';
+import { YEAR, SEASON } from '../sim.js?b=24';
+import { S, stage, cycle, ground2, K, time, view, TAU, hash, frame } from './hub.js?b=24';
+import { ground, BLADES } from './groundview.js?b=24';
+
+// --- the wind ------------------------------------------------------------------------
+// One wind for the grass, the trees, the bushes, the reeds and the corn, as the picture shows the weather. It is read from
+// the weather and never written back: the world unfolds the same whether anybody watches it blow or not. If the weather
+// keeps a wind of its own (0 to 1, and a heading in radians), that; otherwise it comes from the kind of day: a gale in a
+// storm, a stiff breeze in rain, a light one in snow, and on a clear day calm and breezy by turns, changing over hours.
+let air = null; const windDir = new THREE.Vector2(0.8, 0.6); let windAngle = Math.atan2(0.6, 0.8);           // (air: the kit's wind uniforms, kitWind's, once the stage is made)
+const breeze = (h) => { const i = Math.floor(h), f = h - i, a = hash(i * 7919 + 101), s = f * f * (3 - 2 * f); return a + (hash((i + 1) * 7919 + 101) - a) * s; };
+export const windOf = (W) => (Number.isFinite(W.wind) ? 0.3 + 2.7 * W.wind : W.kind === 'storm' ? 2.6 : W.kind === 'rain' ? 1.5 : W.kind === 'snow' ? 0.9 : 0.35 + 0.9 * breeze(S.t / 5));
+export function blow(W, dt) {
+  air.uWind.value += (windOf(W) - air.uWind.value) * Math.min(1, dt * 0.4);                   // a gale builds and dies away; it does not snap
+  if (Number.isFinite(W.dir)) { let d = W.dir - windAngle; d -= Math.round(d / TAU) * TAU; windAngle += Math.sign(d) * Math.min(Math.abs(d), dt * 0.4); windDir.set(Math.cos(windAngle), Math.sin(windAngle)); }
+  air.uWindDir.value.copy(windDir); air.uSide.value = windDir.x * stage.right.x + windDir.y * stage.right.z < 0 ? -1 : 1;
+  // the gusts drift downwind, quicker the harder it blows; moved here a little at a time, so that the wind can turn without the whole field leaping
+  const k = (0.5 + 0.5 * Math.min(air.uWind.value, 2)) * dt; air.uGustA.value.addScaledVector(windDir, 0.7 * k); air.uGustB.value.addScaledVector(windDir, 1.3 * k); air.uGustOn.value = 1;
+}
+// The kit's sky rises at 6 and sets at 18. Real days stretch and shrink with the season: lay one over the other.
+const skyHour = (c) => (c.h >= c.up && c.h <= c.down ? 6 + 12 * (c.h - c.up) / (c.down - c.up) : (18 + 12 * (c.h > c.down ? c.h - c.down : c.h + 24 - c.down) / (24 - c.down + c.up)) % 24);
+const tmp = new THREE.Color(), DROPS = 420; let drops = null;
+export let snow = 0;
+let rainAmt = 0, lastEvent = 0, flashLight = 0;
+function wind() {
+  const { W, dt } = view;
+  blow(W, dt);
+}
+function sky() {
+  const { sun, W, dt, rate, cal } = view;
+  // light, season and weather
+  const c = cycle.set(skyHour(sun)); stage.sunShadows = K.moonShadows || c.sunHeight > 0; ground.uniforms.uMaxH.value = K.grassRows; ground.uniforms.uCols.value = K.grassCols;
+  const dark = 1 - c.daylight, wet = W.kind === 'rain' || W.kind === 'storm' ? 1 : 0, snowing = W.kind === 'snow' ? 1 : 0;
+  rainAmt += (Math.max(wet, snowing) - rainAmt) * Math.min(1, dt * 1.5); snow += ((snowing ? 1 : W.base < 0 ? 0.62 : W.base < 2.5 ? 0.3 : 0) - snow) * Math.min(1, dt * (rate > 30 ? 2 : 0.25));
+  stage.uniforms.uSunColor.value.multiplyScalar(1 - 0.55 * rainAmt); stage.post.uMist.value += 0.3 * rainAmt; ground.uniforms.uSnow.value = snow;
+  if (flashLight > 0) { stage.post.uExposure.value += flashLight * 2.2; flashLight = Math.max(0, flashLight - dt * 3); }
+  const sp = (S.t % YEAR) / SEASON, s0 = Math.floor(sp) % 4, s1 = (s0 + 1) % 4, mixT = Math.max(0, (sp - Math.floor(sp)) * 3 - 2);
+  ground.uniforms.uBlade.value.forEach((col, i) => col.set(BLADES[s0][i]).lerp(tmp.set(BLADES[s1][i]), mixT));
+  ground.uniforms.uFlowerCount.value = cal.season >= 2 ? 1 : 6;
+  view.dark = dark; view.snowing = snowing;
+}
+// lightning: the flash follows on the next frame
+function lightning() {
+  for (let i = S.events.length - 1; i >= 0 && S.events[i].id > lastEvent; i--) { const e = S.events[i]; if (e.type === 'storm' || (e.type === 'omen' && e.text.startsWith('Lightning'))) flashLight = 1; }
+  if (S.events.length) lastEvent = S.events[S.events.length - 1].id;
+}
+function rain() {
+  const { snowing, hw, hh } = view;
+  // rain and snow
+  drops.visible = rainAmt > 0.03; drops.material.opacity = Math.min(1, rainAmt) * (snowing ? 0.9 : 0.55);
+  if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
+}
+// A world bound (demo/saga.js bind): what has happened in it so far is not news, and the snow lies as its weather has it.
+export function bindWeather() { lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0; snow = S.weather.base < 0 ? 0.62 : 0; }
+export function installPage() {
+  air = kitWind(stage);
+  // Rain and snow: a cloud of points that follows the camera.
+  drops = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3)), new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, color: new THREE.Color(0.75, 0.85, 1), transparent: true, depthTest: false }));
+  drops.frustumCulled = false; drops.renderOrder = 996; stage.scene.add(drops);
+  frame(10, 'wind', wind); frame(12, 'sky', sky); frame(32, 'lightning', lightning); frame(94, 'drops', rain);
+}

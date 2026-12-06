@@ -1,0 +1,172 @@
+// Emberwick Saga, the page: what stands still (moved from demo/saga.js). Trees, bushes, rocks and reeds, buildings and
+// what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
+// come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
+// it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
+import { sim, S, N, stage, ground2, look, frames, state, view, wx, village, years, frame, picker, teller, STATIC } from './hub.js?b=24';
+import { YEAR } from '../sim.js?b=24';
+import { needBy } from '../build.js?b=24';
+import { PILE, pileAt, yardSpot } from '../work.js?b=24';
+import * as P from './props.js?b=24';
+import * as G from './stages.js?b=24';
+import { sprites, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=24';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=24';
+
+export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = ['#b9a27a', '#a8846a', '#8fa08a'];
+const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
+const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
+
+// How each kind of plant sways: how many texels its top leans in a gust of a breeze, how it bends (curve: higher keeps the
+// lower part stiffer), how fast it sways between gusts. Trunks hardly move and crowns more; saplings flick and grown trees
+// roll; a pine is stiff low down and whippy at the top; bare winter boughs and dead wood give little. Reeds and corn bend
+// most for their size. Stumps, logs and everything built stand still.
+const TREE_SWAY = [1.2, 1.8, 2.4], TREE_RATE = [4.9, 3.7, 3.1];
+export const swayTree = (s, pine, sz, f) => s.sway(TREE_SWAY[sz] * (pine ? 0.8 : 1) * (f === 4 ? 0.35 : f === 3 ? (pine ? 0.7 : 0.6) : 1), { curve: pine ? 2.5 : 2, rate: TREE_RATE[sz] });
+const swayReeds = (s, f) => s.sway(f === 2 ? 2 : f === 1 ? 1.4 : 0, { curve: 1.5, rate: 4, height: s.sheet.top * (f === 2 ? 1 : 0.5) });
+const BED_TALL = [0, 0, 0, 0, 0.5, 0.95, 1.05, 0];                                                // how tall the corn stands in each frame of a bed
+const swayBed = (s, f) => s.sway(f === 4 ? 1 : f === 5 ? 1.3 : f === 6 ? 1.5 : 0, { curve: 1.5, rate: 4.3, band: f === 5 || f === 6 ? 0.22 : 0, height: (BED_TALL[f] || 0) * stage.up.y / stage.texel });
+
+// Things that stand still: made when they come into view, dropped when they leave or change.
+export const statics = new Map(), falling = [], hidden = new Map(), lampsShown = []; let stamp = 0, woods = [];
+// Whether what stands in view is to be made again on the next frame (a building's step finished, the view moved on, a
+// budget run out: demo/saga.js and this module set it).
+export let resync = true;
+export function setResync(v) { resync = v; }
+// (Given a budget, as on a lighter picture step, what has come into view is made only while there is time for it: past
+// `budget` ms the rest waits for the next frame, and nothing already standing is let go meanwhile; keep() then gives null.
+// And a sheet that has never been drawn is drawn a few tiles a frame, as a person's is (bakeBit), whatever uses it not
+// shown until it is whole.)
+export function syncStatics(inView, budget = Infinity) {
+  stamp++; const season = sim.calendar().season, t0 = performance.now();
+  const keep = (key, make, update) => { let e = statics.get(key); if (!e) { if (performance.now() - t0 > budget) { resync = true; return null; } e = { sprites: budget === Infinity ? make() : making(make) }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
+  for (const t of S.trees) {
+    if (!inView(t.x, t.z, 5)) continue;
+    if (t.stump) { keep(`t${t.id}:s`, () => [prop('stump', P.makeStump, t.x, t.z, 1)]); continue; }
+    // which of its kind a tree is, and which way it is turned, is settled by its number: two shapes from four sides each
+    const sz = t.age < 10 ? 0 : t.age < 30 ? 1 : 2, kind = t.kind ? 'oak' : 'pine', hash = Math.imul(t.id, 0x9e3779b1) >>> 0, look = (hash >>> 20) & 7, v = look >> 2;
+    const e = keep(`t${t.id}:${sz}`, () => {
+      const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
+      s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
+    }, (s) => { const f = t.dead ? 4 : season; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
+    if (e && sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
+  }
+  for (const n of S.nodes) {
+    if (!inView(n.x, n.z, 3)) continue;
+    if (n.type === 'reed') { keep(`n${n.id}`, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => { const f = n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2; swayReeds(s[0].frame(f), f); }); continue; }
+    const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0;
+    keep(`n${n.id}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
+  }
+  for (const b of S.buildings) {
+    const cx = b.x + b.w / 2, cz = b.z + b.d / 2; if (!inView(cx, cz, 5)) continue; const v = village(b.v), col = v ? v.color : 0, done = b.prog >= 1;
+    if (b.kind === 'field') {
+      // one sprite to a bed: lifted turf, tilled, sown, growing, ripe, reaped
+      const beds = b.w * b.d, cut = bedsCut(b), tilled = bedsTilled(b), sig = `${cut}|${tilled}`; if (!cut) continue;
+      const e = keep(`b${b.id}`, () => Array.from({ length: beds }, (_, i) => prop('bed', G.makeBed, b.x + (i % b.w) + 0.5, b.z + Math.floor(i / b.w) + 0.5, 1, { noShadow: true })), (s) => {
+        const g = b.grow || 0, growing = g < 0.1 ? 2 : g < 0.3 ? 3 : g < 0.6 ? 4 : 5;
+        for (let i = 0; i < beds; i++) { const f = i >= cut ? -1 : !done ? (i < tilled ? 1 : 0) : b.stage === 'grow' ? growing : b.stage === 'ripe' ? (i < b.reaped ? 7 : 6) : b.stage === 'stubble' ? 7 : i < b.sown ? 2 : 1; show(s[i], f); swayBed(s[i], f); }
+      });
+      if (e && e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add((b.z + Math.floor(i / b.w)) * N + b.x + (i % b.w)); }     // the soil under it has changed too
+      const stooks = Math.min(beds, Math.ceil((b.sheaves || 0) / 6));
+      if (stooks > 0) keep(`b${b.id}:k`, () => Array.from({ length: beds }, (_, i) => prop('stook', G.makeStook, b.x + (i % b.w) + 0.55, b.z + Math.floor(i / b.w) + 0.45, 1)), (s) => { for (let i = 0; i < beds; i++) show(s[i], i < stooks ? Math.min(2, Math.ceil(b.sheaves - 6 * i) - 1) : -1); });
+      continue;
+    }
+    const kind = b.kind, def = G.BUILDING[kind], opt = kind === 'hut' ? { variant: b.var, roof: ROOF[col] } : kind === 'tent' ? { color: CANVAS[b.var] } : {};
+    keep(`b${b.id}`, () => { const sh = sheet(`B${kind}${kind === 'hut' ? `${b.var}:${col}` : kind === 'tent' ? b.var : ''}`, () => G.makeBuilding(kind, opt), 1); const s = place(sh, cx, cz, { caster: shadow(sh), casterPose: shadowPose(sh), glow: def.glow ?? 1.5 }); s.frame(sh.model.frameOf(b.step, frac(b))); return [s]; }, (s, e) => { e.b = b; });
+    if (!done) {
+      // what has been carried to the site and not yet built in
+      const used = b.step > 0 ? needBy(kind, b.step - 1) : {}, to = pileAt(b), left = (res) => Math.max(0, (b.got[res] || 0) - (used[res] || 0));
+      if (left('wood') + left('stone') + left('thatch') > 0) keep(`b${b.id}:p`, () => [prop('pilewood', () => G.makePile('wood'), to[0], to[1], 1), prop('pilestone', () => G.makePile('stone'), to[0] + 0.6, to[1] + 0.4, 1), prop('pilethatch', () => G.makePile('thatch'), to[0] - 0.05, to[1] + 0.8, 1)], (s) => { show(s[0], level(left('wood'), [1, 3, 6, 10, 16])); show(s[1], level(left('stone'), [1, 3, 6, 10, 14])); show(s[2], level(left('thatch'), [1, 4, 8, 12, 16])); });
+    } else if (kind === 'hearth' && v) {
+      keep(`b${b.id}:x`, () => [place(sheet('flame0', G.makeHearthFlame, 1), cx, cz, { glow: 1.8 }), prop('pot', G.makePot, cx, cz, 1), prop(`banner${col}`, () => P.makeBanner(VCOL[col]), cx - 1.3, cz - 0.9)], (s, e) => { e.hearth = v; s[0].off = !(v.fuel > 0); s[1].frame(v.stock.stew >= 1 ? 1 : 0); });
+    }
+  }
+  // the village's stores, stacked where everybody can see how much is left
+  for (const v of S.villages) {
+    if (!v.pop || !inView(v.sx, v.sz, 5)) continue; const st = v.stock, at = (res, dx = 0, dz = 0) => yardSpot(v, PILE[res], dx, dz);
+    keep(`v${v.id}`, () => [prop('pilewood', () => G.makePile('wood'), ...at('wood'), 1), prop('pilestone', () => G.makePile('stone'), ...at('stone'), 1), prop('pilethatch', () => G.makePile('thatch'), ...at('thatch'), 1), prop('pilefood', () => G.makePile('food'), ...at('food'), 1), prop('pilesheaf', () => G.makePile('sheaf'), ...at('sheaf'), 1), prop('jar', G.makeJar, ...at('water'), 1), prop('pileore', () => G.makePile('ore'), ...at('stone', 0.55, 0.5), 1)],
+      (s) => { show(s[0], level(st.wood, [1, 5, 15, 40, 100])); show(s[1], level(st.stone, [1, 3, 8, 20, 50])); show(s[2], level(st.thatch, [1, 4, 12, 40, 100])); show(s[3], level(st.grain + st.bread + st.meat + st.fish + st.berries + st.seed, [1, 100, 500, 2000, 8000])); show(s[4], level(st.sheaf, [1, 3, 10, 30, 80])); s[5].frame(st.water < 1 ? 0 : st.water < 8 ? 1 : 2); show(s[6], level(st.ore, [1, 2, 4, 8, 16])); });
+  }
+  for (const it of S.items) {
+    if (!inView(it.x, it.z, 4)) continue;
+    if (it.type === 'trunk') { const kind = it.kind ? 'oak' : 'pine', sn = it.bare ? 3 : season; keep(`i${it.id}`, () => [prop(`trunk${kind}${it.size}${it.kind ? sn : ''}`, () => G.makeTrunk(kind, it.size, sn), it.x, it.z, 4).face(it.dir > 0 ? Math.PI / 2 : -Math.PI / 2)], (s) => { s[0].off = hidden.has(`${it.x.toFixed(2)},${it.z.toFixed(2)}`); s[0].frame(it.stage < 2 ? it.stage : it.n > it.n0 * 0.67 ? 2 : it.n > it.n0 * 0.34 ? 3 : 4); }); }
+    else if (it.type === 'carcass') keep(`i${it.id}`, () => [prop('carcass', G.makeCarcass, it.x, it.z, 4).row(it.id % 4)], (s) => s[0].frame(it.stage ? 1 : 0));
+  }
+  for (const d of S.bodies) if (!d.held && inView(d.x, d.z, 2)) keep(`d${d.id}`, () => [prop('body', G.makeBody, d.x, d.z, 4).row(d.id % 4)]);
+  for (const g of S.graves) if (inView(g.x, g.z, 2)) keep(`g${g.id}`, () => [prop(`grave${g.var}`, () => P.makeGrave(g.var), g.x + 0.5, g.z + 0.5)]);
+  for (const f of S.fires) if (inView(f.x, f.z, 3)) keep(`f${f.x},${f.z}`, () => [place(sheet('flame', P.makeFlame, 1), f.x + 0.5, f.z + 0.5, { glow: 2.2 })]);
+  lampsShown.length = 0; for (const l of S.lamps) if (inView(l.x, l.z, 3)) { const e = keep(`l${l.id}:${l.kind}`, () => [prop(`lamp${l.kind}`, () => P.makeLamp(l.kind), l.x, l.z, 4, { glow: 2.1 }).row(l.id % 4)]); if (e) lampsShown.push([l, e.sprites[0]]); }
+  if (S.cart && inView(S.cart.x, S.cart.z, 3)) keep('cart', () => [prop('cart', P.makeCart, S.cart.x, S.cart.z, 8).face(0.8)]);
+  // and the kinds later page modules register (hub.registerStatic), keyed apart from these
+  for (const [kind, r] of STATIC) for (const o of r.each(S)) { const [x, z] = r.place(o); if (inView(x, z, 3)) keep(`+${kind}:${r.key(o)}`, () => { const [k, make] = r.make(o); return [prop(k, make, x, z, r.dirs ?? 4)]; }, r.frame ? (s) => show(s[0], r.frame(o)) : null); }
+  for (const [k, e] of statics) if (e.stamp !== stamp) { for (const s of e.sprites) kill(s); statics.delete(k); e.gone = true; }
+  woods = woods.filter((e) => !e.gone);
+}
+// A tree has just been cut through: the standing tree tips over where it stood, and only then is the trunk on the ground.
+export function fell(f) {
+  for (const [k, e] of statics) {
+    if (!k.startsWith(`t${f.fell}:`) || k.endsWith(':s')) continue; statics.delete(k); e.gone = true;
+    if (state.rate > 20 || state.skip) { for (const s of e.sprites) kill(s); return; }
+    const key = `${(f.x + f.dir * 1.25).toFixed(2)},${(f.z + 0.05).toFixed(2)}`;
+    hidden.set(key, 1); falling.push({ s: e.sprites[0].sway(0), t: 0, thin: e.fade || 0, to: Math.atan2(-stage.right.x * f.dir, stage.up.x * f.dir), key }); return;
+  }
+}
+const FALL = 2.1;                                                                        // seconds a cut tree takes to come down
+function fallen() {
+  const { adv, fast } = view;
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const f = falling[i]; f.t += adv; const k = Math.min(1, f.t / FALL);
+    f.s.fade(f.thin * Math.max(0, 1 - f.t / 0.3));                                           // if it had been thinned to show the cutter, it comes back whole as it goes
+    f.s.roll(f.to * (k < 0.92 ? (k / 0.92) ** 2.4 : 1 - 0.035 * Math.sin((k - 0.92) / 0.08 * Math.PI)));        // slow, then all at once, then a bounce
+    if (k >= 1 || fast) { kill(f.s); hidden.delete(f.key); falling.splice(i, 1); resync = true; }
+  }
+}
+function sync() {
+  const { rate, whole, starting, inRect } = view;
+  if (resync || frames % (rate > 30 ? 6 : 14) === 1) { resync = false; syncStatics((x, z, m) => inRect(wx(x), wx(z), m + 3), whole ? Infinity : starting ? 150 : 0.5 * look.state.goal); }
+  for (const s of sprites) s.object.visible = !s.off && !s.sheet.pending && inRect(s.position.x, s.position.z, 4);
+}
+function thin() {
+  const { dt, shownFolk } = view;
+  // a tree standing between you and somebody thins to a lattice, so that nobody works unseen
+  const sinP = stage.back.y, cosP = Math.sqrt(1 - sinP * sinP);
+  for (const w of woods) {
+    if (w.gone) continue;
+    const [tx, tz, r, H] = w.tree; let hide = 0;
+    for (const e of shownFolk) { const dx = tx - wx(e.x), dz = tz - wx(e.z), b = dx * ground2.x + dz * ground2.z; if (b <= 0.05 || b * sinP > H * cosP) continue; if (Math.abs(dx * stage.right.x + dz * stage.right.z) < r + 0.35 && b * sinP + 1.5 > 0.3 * H * cosP) { hide = 0.75; break; } }
+    w.fadeTo = hide; if (w.fade !== hide) { w.fade += (hide - w.fade) * Math.min(1, dt * 7); if (Math.abs(w.fade - hide) < 0.02) w.fade = hide; w.sprites[0].fade(w.fade); }
+  }
+}
+// Another world bound (demo/saga.js bind): nothing of this one stands any more.
+export function clearStatics() {
+  for (const [, e] of statics) for (const s of e.sprites) kill(s); statics.clear(); woods = [];
+  for (const f of falling) kill(f.s); falling.length = 0; hidden.clear();
+}
+// A tap on a grave chooses the dead person who lies in it.
+function pickGrave(x, z) {
+  const g = S.graves.find((q) => Math.abs(q.x + 0.5 - x) < 0.8 && Math.abs(q.z + 0.5 - z) < 0.9); return g ? { id: g.who, ref: g } : null;
+}
+// What a tap says of a lamp, a tree or a bush.
+function tellLamp(x, z) {
+  const l = S.lamps.find((q) => Math.hypot(q.x - x, q.z - z - 0.3) < 0.8);
+  if (l) { const by = sim.person(l.by); return `${l.kind ? 'An iron lantern' : 'A torch on a post'} beside the path${by ? `, set there by ${by.name}` : ''}. ${l.lit ? (l.kind ? 'It will burn till morning.' : 'It is lit: a torch lasts about six hours.') : 'Somebody lights it at dusk with a brand from the fire.'}`; }
+  return null;
+}
+function tellTree(x, z) {
+  let t = null, bd = 0.9; for (const o of S.trees) { const d = Math.hypot(o.x - x, o.z - z - 0.25); if (d < bd) { bd = d; t = o; } }
+  if (t) {
+    const oak = !!t.kind, kind = oak ? 'oak' : 'pine', an = oak ? 'An' : 'A', yrs = Math.max(1, Math.round(t.age * 0.6));       // a tree's age counts growing seasons at five to three
+    if (t.stump) return oak && !t.rot ? 'An oak stump. It will send up new shoots.' : `${an} ${kind} stump, rotting where it stands.`;
+    if (t.dead) return `A dead ${kind}, still standing. It will come down in a few years, if nobody fells it for firewood first.`;
+    return `${an} ${kind}${t.age < 10 ? ' sapling' : ''}, about ${yrs} year${yrs === 1 ? '' : 's'} old${t.cop ? ', grown again from a cut stump' : ''}${t.age / t.span > 0.8 ? ', and near the end of its time' : t.age >= 30 ? ', old enough to seed' : ''}.`;
+  }
+  return null;
+}
+function tellBush(x, z) {
+  const n = S.nodes.find((q) => q.type === 'bush' && Math.hypot(q.x - x, q.z - z - 0.2) < 0.8);
+  if (n) { const y = (S.t - n.born) / YEAR; return y < 2 ? `A young bush, ${years(y)}: it will not bear for another ${Math.max(1, Math.round((2 - y) * 12))} months.` : `A berry bush, ${years(y)}: ${n.n >= 2 ? `${Math.floor(n.n)} handfuls of berries on it` : 'nothing on it now'}.`; }
+  return null;
+}
+export function installPage() {
+  frame(40, 'falling', fallen); frame(44, 'sync', sync); frame(52, 'woods', thin);
+  picker(30, 'grave', pickGrave);
+  teller(20, tellLamp); teller(30, tellTree); teller(40, tellBush);
+}

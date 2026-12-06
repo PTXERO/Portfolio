@@ -3,7 +3,7 @@
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { execFile } = require('child_process');
 // The shape of the worn ground about the first village's fire on a given day: how much of the open grass within 9 m
 // of it is worn bare, and how many separate worn lines lead out of that circle. Bare and worn are what the ground
-// shows. Bare is earth showing through at least half as the page paints it (demo/saga.js paintTile and soften: the
+// shows. Bare is earth showing through at least half as the page paints it (demo/saga/page/groundview.js paintTile and soften: the
 // footprints as 0..100 over TROD[0]..BARE[1], worn through from BARE[0] to BARE[1] on that scale divided by STEEP, so
 // that a line one cell wide, halved by the softening, still shows; on a broad patch, which the softening leaves as it
 // is, that is half bare from a reading of about 88, where world.js bareOf says 120). Worn is a beaten line at least a
@@ -15,7 +15,7 @@ const path = require('path'), fs = require('fs'), { pathToFileURL } = require('u
 // On the way there, from day 100 to day 106 (when the day asked for is past it), every ten minutes: how many pairs of
 // people standing still (not walking, not indoors or in a doorway, old enough to walk) are closer than 0.35 m, one
 // inside the other on the screen. Measured in a process of its own: `node test/saga.cjs --wear <seed> [day]` prints it.
-const sagaSrc = fs.readFileSync(path.join(__dirname, '../demo/saga.js'), 'utf8'), STEEP = +sagaSrc.match(/\bSTEEP = ([\d.]+)/)[1];
+const sagaSrc = fs.readFileSync(path.join(__dirname, '../demo/saga/page/groundview.js'), 'utf8'), STEEP = +sagaSrc.match(/\bSTEEP = ([\d.]+)/)[1];
 async function wearShape(seed, day = 120) {
   const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
   const { createSim, MS, WALKS } = await import(at('sim.js')), { firmOf, TROD, BARE, TRAIL, GRASS } = await import(at('world.js'));
