@@ -1,0 +1,202 @@
+// SK0: sickness with real causes and real spread (build 22), checked from outside the page. Standalone:
+//   node test/saga/SK0.cjs            (about two minutes)
+// 1. Determinism: the same world however it is stepped; sim.save() then createSim({ state }), and sim.fork(), go on
+//    byte-identical to the world itself mid-incubation, mid-outbreak and mid-chill; no draw on the sim's dice (S.rng)
+//    in the hour's exposure, in drinking, filling, pouring, meals, talk, tending, carrying the dead or wading; and doses
+//    that add up exactly (1e-5 credited 100 times is 1e-3, not 0.0009999999).
+// 2. Migration: a build-19 save (test/saga/fixtures/s13_b19.save.gz) loads with every old fever made a case, the
+//    village's 'fever' condition become 'sick', and migrating twice gives the same world; an old wound fever becomes
+//    wound-rot with the wound as its cause; build-21 saves (the scene fixtures, and any build-19 saves kept by the bench
+//    in SAGA_OLD_SAVES) load and live on.
+// 3. No case without a cause, and every chain true, on three worlds over weeks: each dose that took came from something
+//    carrying it at that moment (a person infectious then, a body that carried it, water fouled by a thing that is there,
+//    a stranger's or a trader's coming); each first fever's Chronicle entry carries d.src and a true d.why; generations
+//    count up from the source; the Chronicle's 'because' walks only real entries, at most three.
+// 4. WHY-1: whoever chooses to lie abed has, as their reason, the illness they have.
+// Saves are compared as sim.save() text (O24.9), never JSON.stringify(S).
+const path = require('path'), fs = require('fs'), zlib = require('zlib'), { pathToFileURL } = require('url');
+(async () => {
+  const T0 = Date.now(), ROOT = path.join(__dirname, '../..'), DIR = path.resolve(process.env.SAGA_DIR || path.join(ROOT, 'demo/saga'));
+  const B = await import(pathToFileURL(path.join(ROOT, 'tools/saga-bench.mjs')).href);
+  const M = await B.loadSim(DIR), { createSim, MS } = M, DAYMS = 24 * MS;
+  const { ILL } = await import(pathToFileURL(path.join(DIR, 'sick.js')).href);
+  const gz = (f) => zlib.gunzipSync(fs.readFileSync(f)).toString('utf8');
+  const FIX = path.join(ROOT, 'test/scenes/fixtures'), OLD = path.join(__dirname, 'fixtures/s13_b19.save.gz');
+  let fails = 0; const results = [];
+  const check = (name, ok, extra = '') => { results.push([name, !!ok]); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' · ' + extra : ''}`); if (!ok) fails++; };
+  const lap = (t) => `${((Date.now() - t) / 1000).toFixed(1)} s`;
+  const to = (w, goal) => { if (goal > w.S.ms) w.stepMs(goal - w.S.ms); };
+  const hours = (w, n) => { const end = w.S.ms + n * MS; while (w.S.ms < end) w.stepMs(Math.min(MS, end - w.S.ms)); };
+  const same = (a, b) => { const x = B.stateHash(a), y = B.stateHash(b); return x.save === y.save && x.text === y.text; };
+  const carrying = (S) => S.people.filter((p) => !p.gone && (p.inc || p.sick?.s));
+
+  // ---- 1. determinism ------------------------------------------------------------------------------------------------
+  {
+    const t1 = Date.now(), base = createSim({ state: gz(path.join(FIX, 's1_w912.save.gz')) }), v = base.S.villages.find((u) => u.pop);
+    const e = base.C.sickForce(v, 'cough'), stranger = e && base.C.living(base.C.eventById(e).who[0]);
+    check('a stranger comes carrying the cough unseen (C.sickForce)', !!stranger?.inc, stranger ? JSON.stringify(stranger.inc) : 'refused');
+    // however stepped: an hour at a time, or frame-sized strides for an hour then strides of every length, to the same moment
+    {
+      const a = base.fork(), b = base.fork(), goal = base.S.ms + 3 * DAYMS, next = B.frameStrides(22), lens = [37 * 60000, 5 * MS + 1234, 17, 11 * MS, 59999, 26 * MS];
+      hours(a, 72); B.stepFrames(b, b.S.ms + MS, next); let i = 0; while (b.S.ms < goal) b.stepMs(Math.min(lens[i++ % lens.length], goal - b.S.ms));
+      check('the same world however it is stepped (an hour at a time; frames, then strides of 17 ms to 26 h), the cough going round', same(a, b), `${carrying(a.S).length} carrying it at day 3`);
+    }
+    // saved and loaded, and forked, at three moments: each goes on as the world itself does
+    const triple = (w, what, ok, detail) => {
+      const text = w.save(), L = createSim({ state: text }), F = w.fork(), A = w.fork();
+      const again = L.save() === text;
+      for (const x of [A, L, F]) hours(x, 30);
+      check(`${what}: saved and loaded it is the same save, and save/load and fork go on byte-identical for 30 h`, ok && again && same(A, L) && same(A, F), `${detail}${again ? '' : '; the loaded save differs'}`);
+    };
+    const w = base.fork(); hours(w, 10);
+    { const inc = w.S.people.filter((p) => !p.gone && p.inc); triple(w, 'mid-incubation', inc.length > 0 && !w.S.outbreaks.length, `${inc.length} carrying it unseen, no case yet`); }
+    // (on until the outbreak has three cases, or ten days)
+    for (let h = 0; h < 240 && !(w.S.outbreaks.find((o) => !o.t1)?.n >= 3); h++) hours(w, 1);
+    { const ob = w.S.outbreaks.find((o) => !o.t1); triple(w, 'mid-outbreak', !!ob && ob.n >= 3, ob ? `${ob.n} cases, ${carrying(w.S).length} carrying it` : 'no open outbreak'); }
+    {
+      // (a chill building, and one not long over: one soaked wading the cold river with the cold in them (the sim's own
+      // C.sickSoak, then the load it builds, p.chl), and one whose chill passed a day ago (p.chilled, the door it leaves open))
+      const c = w.fork(), [p, q] = c.S.people.filter((x) => !x.gone && !x.sick && !x.inc && x.age > 16);
+      c.S.weather.temp = 4; c.C.sickSoak(p, 'river'); p.chl = [0.21, 'river', 0.06]; q.chilled = Math.round(c.S.t + 4 * 24);
+      triple(c, 'mid-chill', p.soak > c.S.t && !!p.chl, `${p.name}: soaked to ${p.soak}, load ${JSON.stringify(p.chl)}; ${q.name} chilled to ${q.chilled}`);
+    }
+    // no draw on the dice in the exposure paths: S.rng is the same after each call as before it
+    {
+      const c = w.fork(), C = c.C, S = c.S, calls = {}, drew = {};
+      const watchFn = (name) => { const f = C[name]; C[name] = (...a) => { const r = S.rng; const out = f(...a); calls[name] = (calls[name] || 0) + 1; if (S.rng !== r) drew[name] = (drew[name] || 0) + 1; return out; }; };
+      for (const n of ['sickHour', 'sickDrink', 'sickFill', 'sickPour', 'sickAte', 'sickMeat', 'sickCooked', 'sickTalk', 'sickTend', 'sickBody', 'sickSoak', 'expose']) watchFn(n);
+      // (meals with something to catch in them: a pot cooked by one with the flux, meat from a carcass that lay too long)
+      for (const u of S.villages) if (u.pop) { const cook = S.people.find((q) => !q.gone && q.village === u.id); u.potFoul = [cook.id, Math.round(S.t)]; u.badMeat = 30; u.badSrc = ['f', 0, 'meat', 3, 0]; }
+      let takes = 0; C.sickRecs.push((k) => { if (k === 'take') takes++; });
+      hours(c, 48);
+      const n = Object.values(drew).reduce((x, y) => x + y, 0);
+      check('no draw on the dice (S.rng) in C.sickHour, exposure, drink, fill, pour, meals, talk, tending, the dead, wading', n === 0 && calls.sickHour >= 48 && calls.sickDrink > 0 && calls.sickAte > 0, `${n} drawing calls ${JSON.stringify(drew)}; calls ${JSON.stringify(calls)}; ${takes} took`);
+    }
+    // doses add exactly
+    {
+      const c = w.fork(), C = c.C, S = c.S, s = S.ills.find((x) => x.k === 'cough');
+      const fresh = S.people.filter((q) => !q.gone && !q.inc && !q.sick && !(q.ex && q.ex[s.id]) && q.age > 16);
+      let got = null;
+      for (const q of fresh) {
+        Object.assign(q.need, { food: 1, thirst: 1, rest: 1, warm: 1 }); q.hungry = 0; q.th = q.th.filter((t) => t[0] !== 'grief'); delete q.chilled; delete q.imm;
+        if (C.susc(q, 'cough', s) !== 1) continue;
+        let n = 0; const rec = (k, o) => { if (k === 'credit' && o.q === q) n++; }; C.sickRecs.push(rec);
+        for (let i = 0; i < 100; i++) C.expose(q, s, 1e-5, ['t', 0, 'trade'], 'trade');
+        C.sickRecs.splice(C.sickRecs.indexOf(rec), 1);
+        if (q.inc) continue;                                     // (this one's threshold was under 1e-3: it took; try the next)
+        got = { q: q.name, d: q.ex[s.id].d, n }; break;
+      }
+      check('1e-5 credited 100 times is exactly 1e-3', !!got && got.d === 1e-3 && got.n === 100, JSON.stringify(got));
+    }
+    console.log(`     (determinism: ${lap(t1)})`);
+  }
+
+  // ---- 2. migration ----------------------------------------------------------------------------------------------------
+  {
+    const t2 = Date.now(), text = gz(OLD), raw = JSON.parse(text);      // (reading the old save's own text, to know what it held)
+    const oldSick = raw.people.filter((p) => p.sick && !p.gone), oldFever = raw.villages.filter((v) => v.cond && 'fever' in v.cond);
+    const w = createSim({ state: text }), S = w.S;
+    const mapped = oldSick.map((o) => { const p = S.people.find((q) => q.id === o.id), c = p?.sick; return { id: o.id, old: o.sick, c }; });
+    const okCase = (m) => !!m.c && !!ILL[m.c.k] && m.c.st === 1 && m.c.d === Math.max(0, m.old.d | 0) && m.c.sev > 0 && m.c.sev <= 1 && Array.isArray(m.c.src) && m.c.ev === (m.old.ev || 0) && (m.c.k === 'rot' ? m.c.src[0] === 'r' : m.c.src[0] === '?' && m.c.k === 'chest');
+    check('a build-19 save loads, every old fever made a case with what is known of its cause', oldSick.length > 0 && mapped.every(okCase) && S.ver?.sick === 22, mapped.map((m) => `${m.id}: ${JSON.stringify(m.old)} -> ${m.c ? `${m.c.k} src ${JSON.stringify(m.c.src)} d ${m.c.d} sev ${m.c.sev}` : 'none'}`).join('; '));
+    check("the village's 'fever' condition is now 'sick', the same entry", oldFever.length > 0 && oldFever.every((o) => { const v = S.villages.find((u) => u.id === o.id); return v && !('fever' in v.cond) && (o.cond.fever ? v.cond.sick === o.cond.fever : !v.cond.sick); }), oldFever.map((o) => `${o.name}: fever ${o.cond.fever} -> sick ${S.villages.find((u) => u.id === o.id)?.cond.sick ?? '-'}`).join('; '));
+    const once = w.save(), twice = createSim({ state: once }).save();
+    check('migrating twice gives the same world', once === twice, `${once.length} bytes`);
+    // an old fever from a wound (its event a hurt, not a fever): wound-rot, the wound its cause
+    {
+      const c = w.fork(), hurt = c.S.events.find((e) => e.type === 'attack' || e.type === 'brawl' || e.type === 'wolves'), p = c.S.people.find((q) => !q.gone && !q.sick && q.age > 16);
+      p.sick = { sev: 0.5, ev: hurt.id, d: 1, tended: true }; delete c.S.ver.sick;
+      const back = createSim({ state: c.save() }), q = back.S.people.find((x) => x.id === p.id);
+      check('an old fever from a wound becomes wound-rot with the wound as its cause', q.sick?.k === 'rot' && q.sick.src[0] === 'r' && q.sick.src[1] === hurt.id && q.sick.tended === true && back.S.ver.sick === 22, `${hurt.type} ${hurt.id}: ${JSON.stringify(q.sick)}`);
+    }
+    // the migrated world lives on: the old fever runs its course
+    {
+      const c = w.fork(), ids = oldSick.map((o) => o.id); let err = null;
+      try { hours(c, 30 * 24); } catch (e) { err = e; }
+      const left = ids.map((id) => c.S.people.find((q) => q.id === id)).filter((q) => q && !q.gone && q.sick && q.sick.src[0] === '?');
+      check('the migrated world lives 30 days, the old fever run its course', !err && left.length === 0, err ? String(err.stack).split('\n').slice(0, 3).join(' ') : `${ids.length} old fevers, ${left.length} still running`);
+    }
+    // build-21 saves (the scene fixtures) and any build-19 saves the bench kept (SAGA_OLD_SAVES: a folder of *_b19.save)
+    {
+      const files = fs.readdirSync(FIX).filter((f) => f.endsWith('.save.gz')).map((f) => path.join(FIX, f));
+      const oldDir = process.env.SAGA_OLD_SAVES; if (oldDir && fs.existsSync(oldDir)) for (const f of fs.readdirSync(oldDir)) if (/_b19\.save$/.test(f)) files.push(path.join(oldDir, f));
+      const bad = [];
+      for (const f of files) {
+        try {
+          const t = f.endsWith('.gz') ? gz(f) : fs.readFileSync(f, 'utf8'), x = createSim({ state: t });
+          const left = x.S.people.filter((p) => p.sick && !p.sick.k).length + x.S.villages.filter((v) => v.cond && 'fever' in v.cond).length;
+          if (left || x.S.ver?.sick !== 22) bad.push(`${path.basename(f)}: ${left} unmapped`);
+          else if (createSim({ state: x.save() }).save() !== x.save()) bad.push(`${path.basename(f)}: migrates differently twice`);
+          else { hours(x, 48); }
+        } catch (e) { bad.push(`${path.basename(f)}: ${e.message}`); }
+      }
+      check(`older saves load and live on (${files.length}: the scene fixtures${oldDir ? ' and SAGA_OLD_SAVES' : ''})`, !bad.length, bad.join('; '));
+    }
+    console.log(`     (migration: ${lap(t2)})`);
+  }
+
+  // ---- 3 and 4. causes, chains and lying abed, on three worlds ----------------------------------------------------------
+  {
+    const t3 = Date.now();
+    const worlds = [
+      ['s1_w912 + a coughing stranger, 30 days', () => { const w = createSim({ state: gz(path.join(FIX, 's1_w912.save.gz')) }); w.C.sickForce(w.S.villages.find((u) => u.pop), 'cough'); return w; }, 30],
+      ['seed 7 from its founding, the spotted fever brought on day 20, 60 days', () => createSim({ seed: 7 }), 60, (w, day) => { if (day === 20) w.C.sickForce(w.S.villages.find((u) => u.pop), 'pox', { now: 1 }); }],
+      ['s13, a build-19 world, 45 days', () => createSim({ state: gz(OLD) }), 45],
+    ];
+    for (const [name, make, days, each] of worlds) {
+      const w = make(), { S, C } = w, first = S.next, bad = [], seen = { take: 0, onset: 0, why: 0, abed: 0, entries: 0, because: 0 }, hows = {};
+      const kinds = new Set(['p', 'b', 'w', 'f', 't', 'x', 'c', 'k', 'r', '?']);
+      const ill = (s) => S.ills.find((x) => x.id === s);
+      C.sickRecs.push((k, o) => {
+        if (k === 'take') {
+          seen.take++; const src = o.src, sid = o.s.id; hows[o.how] = (hows[o.how] || 0) + 1;
+          let ok = true, why = '';
+          if (src[0] === 'p') { const q = C.anyone(src[1]), c = q && C.caseOf(q); ok = !!q && !q.gone && !!c && (c.s === sid) && C.inf(c, S.t) > 0; why = `${q?.name} ${JSON.stringify(c)}`; }
+          else if (src[0] === 'b') { const b = S.bodies.find((x) => x.id === src[1]); ok = !!b?.ill && b.ill.s === sid && S.t <= b.ill.until; why = JSON.stringify(b); }
+          else if (src[0] === 'w') { const kd = src[3], id = src[4]; ok = ill(sid)?.k === 'flux' && (o.how === 'water' || o.how === 'jar') && (kd === 'grave' ? S.graves.some((g) => g.who === id) : kd === 'body' ? S.bodies.some((b) => b.id === id) : kd === 'carcass' ? S.items.some((it) => it.id === id) : kd === 'village' ? S.villages.some((v) => v.id === id) : kd === 'sick' ? !!C.anyone(id)?.sick : false); why = JSON.stringify(src); }
+          else if (src[0] === 'f') ok = ill(sid)?.k === 'flux' && (src[2] === 'meat' || (src[2] === 'pot' && !!C.anyone(src[1])));
+          else if (src[0] === 't') ok = C.eventById(src[1])?.type === 'trader' && S.cart?.ill?.s === sid;
+          else ok = false;
+          if (!ok) bad.push(`take ${o.q.name} ${o.how} from ${JSON.stringify(src)}: ${why}`);
+        } else if (k === 'onset') {
+          seen.onset++; const c = o.c, p = o.p;
+          if (!c.src || !kinds.has(c.src[0])) bad.push(`case without a cause: ${p.name} ${JSON.stringify(c)}`);
+          if (c.src && c.src[0] === 'p' && c.s) { const rows = S.outbreaks.flatMap((ob) => (ob.s === c.s ? ob.cases || [] : [])), r = rows.find((x) => x[0] === c.src[1] && x[3] <= c.t0); if (r && c.gen !== (r[6] || 0) + 1) bad.push(`${p.name} gen ${c.gen}, source gen ${r[6]}`); }
+          const e = C.eventById(o.ev); if (p.village != null && C.village?.(p.village) && !e) bad.push(`${p.name}'s first fever has no entry`);
+          if (e) { if (!e.d || JSON.stringify(e.d.src) !== JSON.stringify(c.src) || !e.d.why || e.d.why !== C.sickWhy(p, c)) bad.push(`entry ${e.id} "${e.text}" d ${JSON.stringify(e.d)}`); }
+        }
+      });
+      // (WHY-1: a choice to lie abed, read when it is made, names the illness they have then)
+      let last = S.t;
+      for (let d = 0; d < days; d++) {
+        if (each) each(w, d);
+        for (let h = 0; h < 24; h++) {
+          w.stepMs(MS);
+          for (const p of S.people) {
+            if (p.gone || !Array.isArray(p.why) || !(p.whyT > last)) continue;
+            seen.why++; const top = p.why[0]; if (!top || top[0] !== 'lie abed') continue;
+            seen.abed++; const c = p.sick, names = c ? [ILL[c.k].name, c.cs ? ILL[ill(c.cs)?.k]?.name : null] : [];
+            if (!c || !names.some((n) => n && String(top[2]).includes(n))) bad.push(`WHY-1 ${p.name}: "${top[2]}" while ${c ? ILL[c.k].name : 'well'}`);
+          }
+          last = S.t;
+        }
+      }
+      // every sick, ill and outbreak entry: a cause, a true why, a 'because' of real entries, at most three
+      for (const e of S.events) {
+        if (e.id < first || !['sick', 'ill', 'outbreak'].includes(e.type)) continue;
+        seen.entries++;
+        if (!e.d?.src || !e.d.why) { bad.push(`entry without a cause: ${e.id} "${e.text}"`); continue; }
+        const b = C.sickBecause(e); if (!b) { bad.push(`no because for ${e.id}`); continue; }
+        seen.because++;
+        if (b.lines.length < 1 || b.lines.length > 3 || b.lines[0].text !== e.d.why || b.lines.some((l) => !C.eventById(l.ev)?.d?.why || C.eventById(l.ev).d.why !== l.text)) bad.push(`because of ${e.id}: ${JSON.stringify(b.lines)}`);
+      }
+      // nobody twice in one outbreak; a closed outbreak has no open row for one still sick with it
+      for (const ob of S.outbreaks) { const ids = (ob.cases || []).map((r) => r[0]); if (new Set(ids).size !== ids.length) bad.push(`outbreak ${ob.id}: someone twice`); if (ob.t1) for (const r of ob.cases || []) if (r[5] === 0) { const q = C.living(r[0]); if (q?.sick && q.sick.ob === ob.id) bad.push(`outbreak ${ob.id} closed with ${q.name} still sick`); } }
+      check(`${name}: no case without a cause, every chain true, WHY-1`, !bad.length && seen.onset > 0 && seen.take > 0, `${seen.onset} first fevers, ${seen.take} took (${Object.entries(hows).map(([k, n]) => `${k} ${n}`).join(', ')}), ${seen.entries} entries with their 'because', ${seen.abed} chose to lie abed${bad.length ? `; ${bad.length} wrong: ${bad.slice(0, 4).join(' | ')}` : ''}`);
+    }
+    console.log(`     (causes and chains: ${lap(t3)})`);
+  }
+
+  console.log(`\n${results.length - fails}/${results.length} passed in ${lap(T0)}`);
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

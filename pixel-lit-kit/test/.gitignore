@@ -1,2 +1,5 @@
 # worlds lived through unwatched by test/honest.mjs, kept by seed, days and source hash
 .honest-cache/
+
+# screenshots written by the page tests (test/page/*.cjs)
+page/out/
