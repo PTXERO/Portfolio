@@ -444,7 +444,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     stirFire(v);
     for (const q of S.people.slice()) { const t = q.task; if (q.gone || q.village !== v.id || q.in || q.asleep || !t || t.k !== 'warm' || t.steps.some((x) => x[0] === 'in')) continue; note(q, 'The fire has gone out.'); drop(q); }
   };
-  Object.assign(C, { seatedAt, companyLine, fireLines, stirFire });
+  Object.assign(C, { seatedAt, seatedHere, companyLine, fireLines, stirFire });
 
   // --- plans ---------------------------------------------------------------------------------------
   // "What they chose": the first row is what they are doing. A plan made while somebody weighs their own choices is

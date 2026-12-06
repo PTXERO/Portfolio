@@ -129,7 +129,7 @@ export function installSick(C) {
     }
     for (const [p, c, i, pi] of src) {
       const s = strain(c.s), K = ILL[s.k], beta = K.air + 0.25 * K.touch, bIn = K.air + K.touch; if (bIn <= 0) continue;
-      const [px, pz, pin, pa] = eff[pi];
+      const [px, pz, pin, pa] = eff[pi], pv = !pin && village(p.village), ps = pv && C.seatedHere(p, pv, pv.x + 0.5, pv.z + 0.5);   // (seated at the fire, as its own lines count it)
       for (let j = 0; j < P.length; j++) {
         const q = P[j], e = eff[j]; if (!e || q === p) continue;
         let w = 0, how = '';
@@ -144,6 +144,7 @@ export function installSick(C) {
           if (pk && pk === qk && p.task.j !== undefined && p.task.j === q.task.j) { w = W.work; how = 'work'; }      // (the same job: a plan made for one has its job's key)
           else if (pk === 'play' && qk === 'play') { w = W.play; how = 'play'; }
           else if (gp && gp === gq && gp !== 'near') { how = gp; w = W[how]; }
+          else if (ps && C.seatedHere(q, pv, pv.x + 0.5, pv.z + 0.5)) { how = 'fire'; w = W.fire; }        // (both seated at the fire, whatever brought them there)
           else { w = W.near; how = 'near'; }
           w *= OUT * (1 - 0.5 * dd / R);
         }
@@ -454,11 +455,13 @@ export function installSick(C) {
   };
 
   C.sickOpen = (v) => S.outbreaks.find((o) => !o.t1 && o.v === v.id && ILL[o.k].catch) || null;
-  // A provoked source, for tests and benches: a real stranger who comes out of the wild carrying it, a day from the first cough.
-  C.sickForce = (v, k = 'cough') => {
+  // A provoked source, for tests and benches: a real stranger who comes out of the wild carrying it, a day from the first
+  // cough (o.now: already coughing as they come).
+  C.sickForce = (v, k = 'cough', o = {}) => {
     const s = newStrain(k === 'pox' ? 'pox' : 'cough', 'afar'), e = C.arrive(v, ...C.edge(v), 1), ev = C.eventById(e), a = ev && ev.type === 'stranger' && C.living(ev.who[0]);
     if (!a) return 0;
-    a.inc = { s: s.id, t0: Math.round(S.t - DAY), on: Math.round(S.t + 24), src: ['x', e, 'afar'], how: 'afar', hours: 0, days: 0 };
+    if (o.now) onset(a, { s: s.id, src: ['x', e, 'afar'], how: 'afar', t0: Math.round(S.t - DAY) });
+    else a.inc = { s: s.id, t0: Math.round(S.t - DAY), on: Math.round(S.t + 24), src: ['x', e, 'afar'], how: 'afar', hours: 0, days: 0 };
     return e;
   };
 

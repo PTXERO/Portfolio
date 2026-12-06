@@ -382,7 +382,7 @@ export function installWork(C) {
   FX.butcher = (p, id) => { const it = item(id); if (!it) return false; it.stage = 1; it.res = 0; C.treeRev++; };
   FX.meat = (p, id) => { const it = item(id); if (!it || it.n < 1 || it.stage < 1) return false; const k = Math.min(CAP.food, it.n); it.n -= k; if (it.n <= 0) unitem(it); p.carry = ['meat', k]; C.sickMeat(p, it); bring(p); };
   FX.bucket = (p) => { p.carry = ['water', 0]; };
-  FX.fill = (p) => { if (!p.carry) return false; settle(p); p.carry[1] = CAP.water; C.sickFill(p); p.need.thirst = Math.min(1, p.need.thirst + 0.5); };
+  FX.fill = (p) => { if (!p.carry) return false; settle(p); p.carry[1] = CAP.water; C.sickFill(p); C.sickDrink(p); p.need.thirst = Math.min(1, p.need.thirst + 0.5); };
   FX.pour = (p) => { const v = village(p.village); if (p.carry) { C.sickPour(p, p.carry[1], v.stock.water); v.stock.water = Math.min(60, v.stock.water + p.carry[1]); p.carry = null; } C.look(p, v, true); learn(p, null, 'haul', 0.05); };
   FX.sowBed = (p, id) => {
     const b = building(id); if (!b || b.stage !== 'fallow' || !p.carry || p.carry[0] !== 'seed' || p.carry[1] < 6) return false;
