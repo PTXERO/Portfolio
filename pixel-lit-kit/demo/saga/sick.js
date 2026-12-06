@@ -4,7 +4,7 @@
 // people actually did (who slept under one roof, sat by the fire, worked side by side, tended, talked, carried the
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
-// drawn without any of this; only a sick person's own course (and death) and the storyteller use rnd(S).
+// drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
 import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=22';
 import { DAY, YEAR, WALKS, ELDER } from './clock.js?b=22';
 
