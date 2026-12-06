@@ -70,7 +70,7 @@ export function trimSheets(now) {
     let old = null; for (const o of folk.values()) for (const [k, a] of o.acts) if (o.sprite.sheet !== a.sheet && now - a.used > 5000 && (!old || a.used < old[2].used)) old = [o, k, a];
     if (!old) break; old[2].sheet.dispose(); old[0].acts.delete(old[1]); actTotal--;
   }
-  const shown = new Set(); for (const s of sprites) shown.add(s.sheet);
+  const shown = new Set(); for (const s of sprites) { shown.add(s.sheet); if (s.base) shown.add(s.base); }      // (a house in a look keeps its own sheet: statics.js dress)
   for (const [key, s] of sheets) {
     if (shown.has(s) || s.pending) { s.unused = 0; continue; }
     if (!s.unused) s.unused = now; else if (now - s.unused > 20000) { sheets.delete(key); s.dispose(); s.model?.object?.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }

@@ -2,18 +2,51 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, frames, state, view, wx, village, years, frame, picker, teller, STATIC } from './hub.js?b=24';
-import { YEAR } from '../sim.js?b=24';
+import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, village, years, frame, picker, teller, STATIC } from './hub.js?b=24';
+import { YEAR, HELPS } from '../sim.js?b=24';
 import { needBy } from '../build.js?b=24';
 import { PILE, pileAt, yardSpot } from '../work.js?b=24';
 import * as P from './props.js?b=24';
 import * as G from './stages.js?b=24';
-import { sprites, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=24';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=24';
 import { frac, bedsCut, bedsTilled } from './groundview.js?b=24';
+import { snow } from './weatherview.js?b=24';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = ['#b9a27a', '#a8846a', '#8fa08a'];
 const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
 const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
+// How a finished building looks tonight (build 25): a hut's windows and doorway lit while somebody of its household old
+// enough to tend a rushlight (7) is inside and awake after dark (a baby awake beside its sleeping parents lights
+// nothing); snow on the roof once the ground lies white (weatherview's snow, at 0.45 of its depth: it lies at 0.62 when
+// the weather is below freezing, 0.3 in a cold spell, none in summer). Nothing here burns a fire of its own, so nothing
+// here smokes: the hearth's flame and the fires on the ground are drawn where the sim has them, as build 24 draws them.
+const LOOKS = { hut: 1, store: 1, smithy: 1, loom: 1, well: 1, tower: 1 }, DUSK = 0.4, WHITE = 0.45;
+export const lookOf = (b, night, awake, snowy) => (b.prog < 1 || !LOOKS[b.kind] ? '' : (b.kind === 'hut' && night && awake.has(b.id) ? 'lit' : '') + (snowy ? 'snow' : ''));
+export function awakeIn(people, out = new Set()) { out.clear(); for (const p of people) if (p.in && p.in === p.home && !p.asleep && !p.gone && p.age >= HELPS) out.add(p.in); return out; }
+const awake = new Set();
+// Its shadow is the building's own (the light passes a window, and a hand's depth of snow throws none worth the drawing):
+// the look's frame, shut or open, poses the building's caster as the building's own sheet would.
+export const lookPose = (sh) => sh.lookPose || (sh.lookPose = ((pose, m, n) => pose && ((o, t) => pose(o, (Math.round(t * 2) % 2 && m.openFrame >= 0 ? m.openFrame : 2 * m.steps) / n)))(shadowPose(sh), sh.model, sh.frames));
+// The building's own sheet's name, and its look's sheet (made now, whole, if it is not there: for test/page/HL.cjs).
+export const sheetName = (b) => { const v = village(b.v), col = v ? v.color : 0; return `B${b.kind}${b.kind === 'hut' ? `${b.var}:${col}` : b.kind === 'tent' ? b.var : ''}`; };
+const optOf = (b) => { const v = village(b.v), col = v ? v.color : 0; return b.kind === 'hut' ? { variant: b.var, roof: ROOF[col] } : b.kind === 'tent' ? { color: CANVAS[b.var] } : {}; };
+const makeLook = (b, want) => () => G.houseLook(G.makeBuilding(b.kind, { ...optOf(b), lit: want.startsWith('lit'), snow: want.endsWith('snow') }));
+export const lookSheet = (b, want) => sheet(`${sheetName(b)}|${want}`, makeLook(b, want), 1);
+// The look is a sheet of the building alone in it (stages.js houseLook: two frames, shut and open, to a hut's sixteen),
+// shown in place of the building's own and given back when the look goes. One not yet drawn is drawn only while the
+// sync's budget holds and the frame has not used its share (look.js bakeShare), a few tiles a frame as any sheet is on a
+// lighter step; meanwhile, and until the sync comes round again, the house stays as it was.
+function dress(sp, e, b, want, budget, t0) {
+  if ((e.look || '') === want) return;
+  if (!want) { sp.use(e.own, sp.pose0); sp.base = null; e.look = ''; return; }
+  let vs = sheets.get(`${sheetName(b)}|${want}`);
+  if (!vs) {
+    const now = performance.now(); if (e.own.pending || now - t0 > budget || now - view.frameT0 > K.bakeShare * look.state.goal) return;
+    vs = budget === Infinity ? lookSheet(b, want) : making(() => lookSheet(b, want));
+  }
+  if (vs.pending) return;
+  sp.use(vs, lookPose(e.own)); sp.base = e.own; e.look = want;
+}
 
 // How each kind of plant sways: how many texels its top leans in a gust of a breeze, how it bends (curve: higher keeps the
 // lower part stiffer), how fast it sways between gusts. Trunks hardly move and crowns more; saplings flick and grown trees
@@ -55,6 +88,7 @@ export function syncStatics(inView, budget = Infinity) {
     const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0;
     keep(`n${n.id}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
   }
+  const night = view.dark > DUSK, snowy = snow >= WHITE; if (night) awakeIn(S.people, awake); else awake.clear();
   for (const b of S.buildings) {
     const cx = b.x + b.w / 2, cz = b.z + b.d / 2; if (!inView(cx, cz, 5)) continue; const v = village(b.v), col = v ? v.color : 0, done = b.prog >= 1;
     if (b.kind === 'field') {
@@ -69,8 +103,8 @@ export function syncStatics(inView, budget = Infinity) {
       if (stooks > 0) keep(`b${b.id}:k`, () => Array.from({ length: beds }, (_, i) => prop('stook', G.makeStook, b.x + (i % b.w) + 0.55, b.z + Math.floor(i / b.w) + 0.45, 1)), (s) => { for (let i = 0; i < beds; i++) show(s[i], i < stooks ? Math.min(2, Math.ceil(b.sheaves - 6 * i) - 1) : -1); });
       continue;
     }
-    const kind = b.kind, def = G.BUILDING[kind], opt = kind === 'hut' ? { variant: b.var, roof: ROOF[col] } : kind === 'tent' ? { color: CANVAS[b.var] } : {};
-    keep(`b${b.id}`, () => { const sh = sheet(`B${kind}${kind === 'hut' ? `${b.var}:${col}` : kind === 'tent' ? b.var : ''}`, () => G.makeBuilding(kind, opt), 1); const s = place(sh, cx, cz, { caster: shadow(sh), casterPose: shadowPose(sh), glow: def.glow ?? 1.5 }); s.frame(sh.model.frameOf(b.step, frac(b))); return [s]; }, (s, e) => { e.b = b; });
+    const kind = b.kind, def = G.BUILDING[kind];
+    keep(`b${b.id}`, () => { const sh = sheet(sheetName(b), () => G.makeBuilding(kind, optOf(b)), 1), pose = shadowPose(sh); const s = place(sh, cx, cz, { caster: shadow(sh), casterPose: pose, glow: def.glow ?? 1.5 }); s.pose0 = pose; s.frame(sh.model.frameOf(b.step, frac(b))); return [s]; }, (s, e) => { e.b = b; e.own ||= s[0].sheet; if (LOOKS[kind]) dress(s[0], e, b, lookOf(b, night, awake, snowy), budget, t0); });
     if (!done) {
       // what has been carried to the site and not yet built in
       const used = b.step > 0 ? needBy(kind, b.step - 1) : {}, to = pileAt(b), left = (res) => Math.max(0, (b.got[res] || 0) - (used[res] || 0));

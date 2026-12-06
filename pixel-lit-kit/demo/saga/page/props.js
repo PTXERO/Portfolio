@@ -49,30 +49,228 @@ function gable(w, d, h, color) {
 }
 const door = (parent, x, z, w = 0.42, h = 0.9) => put(parent, box(w, h, 0.06, P.door), x, h / 2, z);
 
+// --- roofs and windows (build 25) ---------------------------------------------------
+// A roof is one painted mesh (foliage.js createHeap) however many pieces it has, so a whole roof is one draw in a bake
+// and one in each shadow, as build 24's single prism was. Each piece writes flat-coloured faces into the heap:
+//   courses(heap, e0, e1, t0, t1, o)   a slope from its eave edge (e0-e1) to its top edge (t0-t1: the ridge, or one
+//                                      point for a hip's end or a cone's face): the body of the thatch, and a darker
+//                                      lip under each course; or shingles in rows, their joints staggered
+//   eave(heap, a, b, o)                the cut ends of the thatch along the eave, a band of the darkest colour
+//   ridge(...), hip(...)               a cap along the ridge or down a hip, its binding rod (the ligger) pale at its foot
+//   gableInfill(heap, x, pts, o)       a gable end filled in under the roof (daub or boards), not an open triangle
+//   snowCover(heap, e0, e1, t0, t1, o) snow lying on a slope, its lower edge ragged
+// gableRoof, hipRoof and coneRoof put them together for the valley's three shapes of roof: stages.js uses them for the
+// buildings as they go up, and makeHut below for the old hut model. Points are on the roof's top surface (the thatch,
+// t thick, lies under it). pane() is a window: dark, or lit warm from within (a rushlight), for the picture a house
+// shows while somebody is awake inside after dark.
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP3 = V3(0, 1, 0);
+const hues = new Map();
+export const mixHue = (a, b, t) => { const k = `${a}|${b}|${t}`; let h = hues.get(k); if (!h) hues.set(k, (h = `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`)); return h; };
+export const LIGGER = '#d9c07a', RUSH = [P.ember, P.flame];          // the pale rod along a ridge; a rushlight's glow, its edge and its heart
+const lerp3 = (a, b, s) => V3().lerpVectors(a, b, s);
+const quad = (heap, a, b, c, d, color, inside) => heap.tri(a, b, c, color, inside).tri(a, c, d, color, inside);
+// A solid four-cornered plate: a, b, c, d round its foot (in one plane), raised t along n.
+// (m: the way b and c stand out, where it is not n's: two plates of a cone's facets standing out along the line between
+// their facets, so that they meet with no crack between them. faces: which of its six faces are drawn, those that can
+// be seen, the rest left out as so many triangles for nothing: FOOT, TOP, and the edges AB, BC, CD, DA.)
+const FOOT = 1, TOP = 2, AB = 4, BC = 8, CD = 16, DA = 32, ENDS = BC | DA;
+function plate(heap, a, b, c, d, n, t, color, m = n, faces = 63) {
+  const A = a.clone().addScaledVector(n, t), B = b.clone().addScaledVector(m, t), C = c.clone().addScaledVector(m, t), D = d.clone().addScaledVector(n, t);
+  const inside = V3().add(a).add(b).add(c).add(d).multiplyScalar(0.25).addScaledVector(n, t / 4).addScaledVector(m, t / 4);
+  if (faces & FOOT) quad(heap, a, b, c, d, color, inside); if (faces & TOP) quad(heap, A, B, C, D, color, inside);
+  if (faces & AB) quad(heap, a, b, B, A, color, inside); if (faces & BC) quad(heap, b, c, C, B, color, inside); if (faces & CD) quad(heap, c, d, D, C, color, inside); if (faces & DA) quad(heap, d, a, A, D, color, inside);
+  return heap;
+}
+// A box w x h x d about x, y, z (faces: as plate's, its foot the bottom, AB the back, BC the +x side, CD the front).
+export const block = (heap, x, y, z, w, h, d, color, faces = 63) => plate(heap, V3(x - w / 2, y - h / 2, z - d / 2), V3(x + w / 2, y - h / 2, z - d / 2), V3(x + w / 2, y - h / 2, z + d / 2), V3(x - w / 2, y - h / 2, z + d / 2), UP3, h, color, UP3, faces);
+const SEEN = TOP | BC | CD | DA;                 // a box in a wall, whichever way the wall faces: not its back or bottom
+// The way out of a slope (its normal, upward).
+const outOf = (e0, e1, t0) => { const n = V3().subVectors(e1, e0).cross(V3().subVectors(t0, e0)).normalize(); return n.y < 0 ? n.negate() : n; };
+//   side: [na, nb], the ways out at the e0-t0 and e1-t1 edges where those are shared with other facets at an angle (a cone's)
+//   ends: whether its ends show (a gable's verges), or are under a cap or meet the next facet (a hip's, a cone's)
+//   plain: the slab alone, for the lights (stages.js thatched)
+export function courses(heap, e0, e1, t0, t1, { n, t = 0.12, color, lip, from = 0, to = n, lipW = 0.055, shingle = 0, band = null, side = null, ends = !side, plain = false } = {}) {
+  const N = outOf(e0, e1, t0), [nA, nB] = side || [N, N], len = e0.distanceTo(t0), P = (s) => lerp3(e0, t0, s), Q = (s) => lerp3(e1, t1, s), s0 = from / n, s1 = to / n, ds = lipW / len;
+  const below = V3().addVectors(e0, t1).multiplyScalar(0.5).addScaledVector(N, -1), lift = (p, k) => p.addScaledVector(N, k);
+  plate(heap, P(s0).addScaledVector(nA, -t), Q(s0).addScaledVector(nB, -t), Q(s1).addScaledVector(nB, -t), P(s1).addScaledVector(nA, -t), nA, t, color, nB, TOP | AB | (ends ? ENDS : 0));      // (its underside, and the top edge under the ridge, are never seen)
+  if (plain) return heap;
+  for (let i = from; i < to; i++) {
+    const s = i / n;
+    // the butts of the course above, a band of the darker straw over this one: laid flat on it, a hair proud, with no edge
+    // standing out (an edge thinner than a texel turns up in a pixel here and there, facing the wrong way, as a dark speck)
+    if (i > 0) quad(heap, P(s).addScaledVector(nA, 0.006), Q(s).addScaledVector(nB, 0.006), Q(s + ds).addScaledVector(nB, 0.006), P(s + ds).addScaledVector(nA, 0.006), lip, below);
+    if (band) quad(heap, lift(P(s + ds), 0.006), lift(Q(s + ds), 0.006), lift(Q(s + 2.2 * ds), 0.006), lift(P(s + 2.2 * ds), 0.006), band, below);
+    if (shingle) {
+      // shingles: a joint every `shingle` along the row, each row staggered by half of one
+      const wide = P(s).distanceTo(Q(s)), k = Math.max(1, Math.round(wide / shingle)), jw = 0.045 / wide, s2 = Math.min(s1, s + 1 / n);
+      for (let j = 0; j < k; j++) {
+        const u = (j + (i % 2 ? 0.25 : 0.75)) / k; if (u - jw / 2 <= 0 || u + jw / 2 >= 1) continue;
+        quad(heap, lift(lerp3(P(s + ds), Q(s + ds), u - jw / 2), 0.006), lift(lerp3(P(s + ds), Q(s + ds), u + jw / 2), 0.006), lift(lerp3(P(s2), Q(s2), u + jw / 2), 0.006), lift(lerp3(P(s2), Q(s2), u - jw / 2), 0.006), lip, below);
+      }
+    }
+  }
+  return heap;
+}
+// The eave: a band hanging `drop` below the eave edge a-b, its face `out` (level, away from the wall).
+export function eave(heap, a, b, { out, outB = out, drop = 0.07, depth = 0.08, color, ends = true }) {
+  const A = a.clone().addScaledVector(out, 0.012), B = b.clone().addScaledVector(outB, 0.012);
+  return plate(heap, A, B, B.clone().setY(B.y - drop), A.clone().setY(A.y - drop), out.clone().negate(), depth, color, outB.clone().negate(), FOOT | (ends ? ENDS : 0));      // (the face, and its ends; above it the thatch, below it out of sight)
+}
+// A cap along the line a-b where two slopes meet: a plate laid w onto each (s1, s2: along each slope, away from the
+// line), the notch between them closed over, and the ligger along each foot.
+function cap(heap, a, b, s1, n1, s2, n2, { w = 0.13, t = 0.05, color, ligger = null }) {
+  for (const [s, n] of [[s1, n1], [s2, n2]]) {
+    const a1 = a.clone().addScaledVector(s, w), b1 = b.clone().addScaledVector(s, w);
+    plate(heap, a, b, b1, a1, n, t, color, n, TOP | CD | ENDS);
+    if (ligger) plate(heap, a.clone().addScaledVector(s, w - 0.035), b.clone().addScaledVector(s, w - 0.035), b1, a1, n, t + 0.012, ligger, n, TOP | CD | ENDS);
+  }
+  const A1 = a.clone().addScaledVector(n1, t), B1 = b.clone().addScaledVector(n1, t), A2 = a.clone().addScaledVector(n2, t), B2 = b.clone().addScaledVector(n2, t);
+  return plate(heap, A1, B1, B2, A2, UP3, 0.03, color, UP3, TOP | ENDS);
+}
+// In a slope, square to one of its edges and pointing into the slope (toward a point on it).
+const across = (line, n, toward) => { const s = V3().crossVectors(n, line).normalize(); return s.dot(toward) < 0 ? s.negate() : s; };
+// A cap on the line a-b between slope A (normal nA, a point on it: onA) and slope B.
+export const ridge = (heap, a, b, nA, nB, onA, onB, o) => { const line = V3().subVectors(b, a).normalize(); return cap(heap, a, b, across(line, nA, V3().subVectors(onA, a)), nA, across(line, nB, V3().subVectors(onB, a)), nB, o); };
+export const hip = ridge;
+// A gable end filled in: the polygon pts ([z, y], in order round it) in the plane x, `thick` deep toward the middle (inward: -1 or 1).
+export function gableInfill(heap, x, pts, { inward, thick = 0.04, color }) {
+  const F = pts.map(([z, y]) => V3(x, y, z)), B = pts.map(([z, y]) => V3(x + inward * thick, y, z)), inside = F.reduce((s, p) => s.add(p), V3()).multiplyScalar(1 / F.length); inside.x += inward * thick / 2;
+  for (let i = 1; i + 1 < F.length; i++) { heap.tri(F[0], F[i], F[i + 1], color, inside); heap.tri(B[0], B[i], B[i + 1], color, inside); }
+  for (let i = 0; i < F.length; i++) { const j = (i + 1) % F.length; quad(heap, F[i], F[j], B[j], B[i], color, inside); }
+  return heap;
+}
+// Snow on a slope: from `from` of the way up to the top, lying `t` deep on the thatch, its lower edge ragged.
+const HEM = [0.55, 1, 0.35, 0.8, 0.2, 0.95, 0.6];
+export function snowCover(heap, e0, e1, t0, t1, { from = 0.12, to = 1, t = 0.05, lift = 0.02, hem = 0.08, color = P.snow, side = null } = {}) {
+  const N = outOf(e0, e1, t0), [nA, nB] = side || [N, N], len = e0.distanceTo(t0), P = (s) => lerp3(e0, t0, s).addScaledVector(nA, lift), Q = (s) => lerp3(e1, t1, s).addScaledVector(nB, lift);
+  plate(heap, P(from), Q(from), Q(to), P(to), nA, t, color, nB, TOP | AB | (side ? 0 : ENDS));
+  const k = Math.max(1, Math.round(e0.distanceTo(e1) / 0.11));
+  for (let j = 0; j < k; j++) {
+    const u0 = (j + 0.1) / k, u1 = (j + 0.85) / k, s = Math.max(0, from - hem * HEM[j % HEM.length] / len);
+    plate(heap, lerp3(P(s), Q(s), u0), lerp3(P(s), Q(s), u1), lerp3(P(from), Q(from), u1), lerp3(P(from), Q(from), u0), N, t * 0.8, color, N, TOP | AB | ENDS);
+  }
+  return heap;
+}
+// The roofs whole, in the colours roofTones gives ({ color, lip, eave, cap, ligger, band }), written into `heap`:
+//   gableRoof: the ridge along X at height yr over z = cz, the eaves at z = cz +- ze at height ye, ending at x = +-xv (the
+//     verges); infill { x, z, y, color, post } fills each gable end x = +-x from the wall head y up to the thatch
+//     between z = cz +- z (with a king post, if `post` gives its colour), and the long walls too wherever the thatch
+//     rises above their heads
+//   hipRoof: the eaves round x = +-x0 and z from zb to zf at ye, the ridge from x = -rx to rx at yr over z = cz
+//   coneRoof: a cone of `sides` faces from radius r0 at ye to its point at yr, turned `turn`; a cap from capY up
+// { half: true } lays the far slope and the lower courses of the near one, a roof half thatched; { snow: true } lays
+// snow on it; { shingle: width } lays shingles in rows, their joints `width` apart; { plain: true } lays its shell alone,
+// a slab to a slope, the eaves and the gable ends, for the lights to see in its place (stages.js thatched).
+export const roofTones = (color, shingle = false) => shingle
+  ? { color, lip: mixHue(color, '#1c140e', 0.45), eave: mixHue(color, '#1c140e', 0.6), cap: P.timber, ligger: null, band: mixHue(color, '#c9a877', 0.18) }
+  : { color, lip: mixHue(color, '#4a3720', 0.5), eave: mixHue(color, '#3a2a18', 0.62), cap: P.thatchDark, ligger: LIGGER, band: null };
+export function gableRoof(heap, { cz = 0, xv, ze, ye, yr, t = 0.12, pitch = 0.26, tones, infill = null, half = false, snow = false, shingle = 0, plain = false }) {
+  const { color, lip, eave: eaveColor, cap: capColor, ligger, band } = tones, F = cz + ze, B = cz - ze;
+  const front = [V3(-xv, ye, F), V3(xv, ye, F), V3(-xv, yr, cz), V3(xv, yr, cz)], back = [V3(xv, ye, B), V3(-xv, ye, B), V3(xv, yr, cz), V3(-xv, yr, cz)];
+  const len = front[0].distanceTo(front[2]), n = Math.max(2, Math.round(len / pitch)), o = { n, t, color, lip, shingle, band, plain };
+  courses(heap, ...back, o); courses(heap, ...front, half ? { ...o, to: Math.ceil(n / 2) } : o);
+  if (half) return heap;
+  const nF = outOf(front[0], front[1], front[2]), nB = outOf(back[0], back[1], back[2]), capT = shingle ? 0.035 : 0.05;
+  eave(heap, front[0], front[1], { out: V3(0, 0, 1), drop: shingle ? 0.05 : 0.07, color: eaveColor }); eave(heap, back[1], back[0], { out: V3(0, 0, -1), drop: shingle ? 0.05 : 0.07, color: eaveColor });
+  if (!plain) {
+    ridge(heap, front[2], front[3], nF, nB, front[0], back[0], { color: capColor, ligger, w: shingle ? 0.09 : 0.13, t: capT });
+    // the verges: the cut edge of the thatch down each gable end, darker
+    for (const s of [-1, 1]) for (const [e, r, nn] of [[front[s < 0 ? 0 : 1], front[2], nF], [back[s < 0 ? 1 : 0], back[2], nB]]) {
+      const x = s * (xv + 0.004), a = V3(x, e.y, e.z), b = V3(x, r.y, r.z);
+      quad(heap, a.clone().addScaledVector(nn, -t), a, b, b.clone().addScaledVector(nn, -t), eaveColor, V3(0, (e.y + r.y) / 2, cz));
+    }
+  }
+  const under = (z) => yr + (ye - yr) * Math.abs(z - cz) / ze - t * len / ze;      // the underside of the thatch over z
+  if (infill) {
+    const { x, z, y, color: c, post = null } = infill, rise = (zz) => Math.max(y, under(zz));
+    for (const s of [-1, 1]) {
+      gableInfill(heap, s * x, [[cz - z, y], [cz + z, y], [cz + z, rise(cz + z)], [cz, under(cz)], [cz - z, rise(cz - z)]], { inward: -s, color: c });
+      if (post && !plain) block(heap, s * (x + 0.012), (y + under(cz)) / 2, cz, 0.03, under(cz) - y, 0.07, post);       // the king post
+    }
+    for (const s of [-1, 1]) if (under(cz + s * z) > y + 0.01) { const zz = cz + s * (z - 0.035); block(heap, 0, (y + under(cz + s * z)) / 2 + 0.01, zz, 2 * x - 0.01, under(cz + s * z) - y + 0.04, 0.07, c); }
+  }
+  if (snow && !plain) { for (const sl of [front, back]) snowCover(heap, ...sl, { from: 0.14, lift: 0.02 + (shingle ? 0 : 0.018) }); block(heap, 0, yr + capT + 0.06, cz, 2 * xv - 0.06, 0.05, 0.16, P.snow); }
+  return heap;
+}
+export function hipRoof(heap, { cz = 0, x0, zb, zf, ye, rx, yr, t = 0.12, pitch = 0.26, tones, snow = false, half = false, plain = false }) {
+  const { color, lip, eave: eaveColor, cap: capColor, ligger } = tones;
+  const A = V3(-x0, ye, zf), B = V3(x0, ye, zf), C = V3(x0, ye, zb), D = V3(-x0, ye, zb), R0 = V3(-rx, yr, cz), R1 = V3(rx, yr, cz);
+  const planes = [[A, B, R0, R1], [B, C, R1, R1], [C, D, R1, R0], [D, A, R0, R0]], n = Math.max(2, Math.round(A.distanceTo(R0) / pitch));
+  planes.forEach((pl, i) => courses(heap, ...pl, { n, t, color, lip, ends: false, plain, to: half && i !== 2 ? Math.ceil(n / 2) : n }));
+  if (half) return heap;
+  const ns = planes.map((pl) => outOf(pl[0], pl[1], pl[2])), on = (pl) => V3().add(pl[0]).add(pl[1]).add(pl[2]).add(pl[3]).multiplyScalar(0.25);
+  for (const [a, b, ox, oz] of [[A, B, 0, 1], [B, C, 1, 0], [C, D, 0, -1], [D, A, -1, 0]]) eave(heap, a, b, { out: V3(ox, 0, oz), drop: 0.06, color: eaveColor });
+  if (plain) return heap;
+  // the four hips, and the ridge over them
+  for (const [a, b, i, j] of [[A, R0, 3, 0], [B, R1, 0, 1], [C, R1, 1, 2], [D, R0, 2, 3]]) hip(heap, a, b, ns[i], ns[j], on(planes[i]), on(planes[j]), { color: capColor, ligger, w: 0.085, t: 0.04 });
+  ridge(heap, R0, R1, ns[0], ns[2], on(planes[0]), on(planes[2]), { color: capColor, ligger, w: 0.12, t: 0.05 });
+  if (snow) { for (const pl of planes) snowCover(heap, ...pl, { from: 0.16, lift: 0.04 }); block(heap, 0, yr + 0.12, cz, 2 * rx + 0.12, 0.05, 0.15, P.snow); }
+  return heap;
+}
+export function coneRoof(heap, { r0, ye, yr, sides = 10, turn = 0, t = 0.12, pitch = 0.26, tones, capY = null, snow = false, half = false, plain = false }) {
+  const { color, lip, eave: eaveColor, cap: capColor, ligger } = tones, apex = V3(0, yr, 0), ring = (i, r = r0, y = ye) => { const a = turn + i / sides * TAU; return V3(Math.sin(a) * r, y, Math.cos(a) * r); };
+  const n = Math.max(2, Math.round(Math.hypot(r0, yr - ye) / pitch)), top = capY == null ? n : Math.min(n, Math.ceil(n * (capY - ye) / (yr - ye)));
+  // the ways out of each facet, and along the line between two of them (as far out as stands t off each facet)
+  const face = (i, r = r0, y = ye, at = apex) => outOf(ring(i, r, y), ring(i + 1, r, y), at), miter = (a, b) => { const m = V3().addVectors(a, b).normalize(); return m.divideScalar(m.dot(b)); };
+  const level = (i) => V3(Math.sin(turn + (i + 0.5) / sides * TAU), 0, Math.cos(turn + (i + 0.5) / sides * TAU)), edge = (f, i) => [miter(f(i - 1), f(i)), miter(f(i + 1), f(i))];
+  for (let i = 0; i < sides; i++) {
+    const e0 = ring(i), e1 = ring(i + 1), side = edge(face, i);
+    courses(heap, e0, e1, apex, apex, { n, t, color, lip, side, plain, to: half && e0.z + e1.z > 0 ? Math.ceil(top / 2) : plain && !half ? n : top });          // half thatched: the far side whole, the near side's lower courses
+    if (half) continue;
+    const [oA, oB] = edge(level, i); eave(heap, e0, e1, { out: oA, outB: oB, drop: 0.06, color: eaveColor, ends: false });
+    if (snow && !plain) snowCover(heap, e0, e1, apex, apex, { from: 0.16, lift: 0.035, side });
+  }
+  if (capY != null && !half && !plain) {
+    // the cap: a cone of the darker straw from capY to the point, bound at its foot
+    const rc = r0 * (1 - (capY - ye) / (yr - ye)) + 0.06, peak = V3(0, yr + 0.05, 0), capFace = (i) => face(i, rc, capY, peak);
+    for (let i = 0; i < sides; i++) {
+      const a = ring(i, rc, capY), b = ring(i + 1, rc, capY), [sA, sB] = edge(capFace, i);
+      courses(heap, a, b, peak, peak, { n: 1, t: 0.025, color: snow ? P.snow : capColor, lip: capColor, side: [sA, sB] });
+      if (ligger) quad(heap, ring(i, rc, capY).addScaledVector(sA, 0.006), ring(i + 1, rc, capY).addScaledVector(sB, 0.006), lerp3(ring(i + 1, rc, capY), peak, 0.14).addScaledVector(sB, 0.006), lerp3(ring(i, rc, capY), peak, 0.14).addScaledVector(sA, 0.006), ligger, V3(0, capY - 1, 0));
+    }
+  }
+  return heap;
+}
+// A window w x h (its middle at the origin, facing +Z): timber sill, head and jambs, a mullion, and the opening dark,
+// or glowing (lit: a rushlight within, the glow's edge deeper than its heart).
+// (Two meshes, the timbers and the glow, not one to each piece: a sheet is drawn a mesh at a time, frame by frame.)
+export function pane(w, h, lit = false) {
+  const g = new THREE.Group(), edge = 0.045, wood = createHeap();
+  if (lit) { const glow = createHeap(); block(glow, 0, 0, 0, w, h, 0.02, RUSH[0], CD); block(glow, 0, 0, 0.006, w - 2 * edge, h - 2 * edge, 0.02, RUSH[1], CD); g.add(glow.mesh('glow')); }
+  else block(wood, 0, 0, 0, w, h, 0.02, P.door, CD);
+  block(wood, 0, -h / 2 - 0.02, 0.02, w + 0.1, 0.05, 0.07, P.timber, SEEN); block(wood, 0, h / 2 + 0.02, 0.015, w + 0.08, 0.045, 0.06, P.timber, SEEN);
+  block(wood, 0, 0, 0.018, 0.035, h, 0.04, P.timberDark, BC | CD | DA);
+  for (const s of [-1, 1]) block(wood, s * (w / 2 + 0.012), 0, 0.012, 0.035, h + 0.04, 0.05, P.timber, SEEN);
+  g.add(wood.seen());          // (for the eye only: it lies on the wall, and throws no shadow the wall does not)
+  return g;
+}
+
 // --- homes and workshops ----------------------------------------------------------
 // A 2x2 hut. 0: gabled timber-and-daub; 1: round wattle hut with a cone roof; 2: long low house with a hipped roof and a lean-to.
+// (The old model, kept beside stages.js's huts as they go up: since build 25 it has the same roofs and windows.)
 export function makeHut(variant = 0, roof = P.thatch) {
-  const root = new THREE.Group();
+  const root = new THREE.Group(), tones = roofTones(roof), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const glass = (w, h, x, y, z, turn = 0) => { const g = put(root, pane(w, h), x, y, z); g.rotation.y = turn; };
   if (variant === 1) {
     put(root, cyl(0.88, 0.92, 1.05, P.wattle, 10), 0, 0.525, 0);
     for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.31; put(root, box(0.07, 1.05, 0.07, P.timberDark), Math.cos(a) * 0.9, 0.525, Math.sin(a) * 0.9); }
-    put(root, part(new THREE.ConeGeometry(1.22, 1.3, 10), roof), 0, 1.68, 0);
-    put(root, part(new THREE.ConeGeometry(0.5, 0.5, 10), P.thatchDark), 0, 2.12, 0);
-    door(root, 0, 0.9);
+    root.add(coneRoof(createHeap(), { r0: 1.22, ye: 1.03, yr: 2.33, sides: 10, capY: 1.87, tones }).mesh());
+    door(root, 0, 0.9); glass(0.24, 0.22, Math.sin(0.3 * Math.PI) * 0.865, 0.6, Math.cos(0.3 * Math.PI) * 0.865, 0.3 * Math.PI);
   } else if (variant === 2) {
     put(root, box(1.8, 0.9, 1.3, P.daub), 0, 0.45, -0.15);
     for (const x of [-0.9, -0.3, 0.3, 0.9]) put(root, box(0.08, 0.92, 0.08, P.timber), x, 0.46, 0.5);
-    const top = put(root, part(new THREE.ConeGeometry(1.42, 1.15, 4), roof), 0, 1.47, -0.15); top.rotation.y = Math.PI / 4; top.scale.set(1, 1, 0.78);
-    put(root, box(0.7, 0.06, 0.5, P.thatchDark), 0.5, 0.8, 0.72).rotation.x = 0.35;
+    const top = hipRoof(createHeap(), { cz: -0.15, x0: 1.1, zb: -1.0, zf: 0.7, ye: 1.0, rx: 0.25, yr: 2.08, tones }), lean = [V(0.15, 0.68, 1.0), V(0.85, 0.68, 1.0), V(0.15, 0.86, 0.55), V(0.85, 0.86, 0.55)];
+    block(top, 0, 0.99, -0.15, 1.73, 0.18, 1.23, P.daub);
+    courses(top, ...lean, { n: 2, t: 0.05, color: roof, lip: tones.lip }); eave(top, lean[0], lean[1], { out: V(0, 0, 1), drop: 0.05, color: tones.eave });
+    root.add(top.mesh());
     for (const x of [0.2, 0.8]) put(root, box(0.06, 0.7, 0.06, P.timberDark), x, 0.35, 0.92);
-    door(root, -0.35, 0.51); put(root, box(0.26, 0.22, 0.05, P.door), 0.45, 0.6, 0.51);
+    door(root, -0.35, 0.51); glass(0.2, 0.2, -0.74, 0.58, 0.505); glass(0.24, 0.2, 0.905, 0.56, -0.3, Math.PI / 2);
   } else {
     put(root, box(1.7, 1.0, 1.5, P.daub), 0, 0.5, 0);
     for (const [x, z] of [[-0.85, 0.75], [0.85, 0.75], [-0.85, -0.75], [0.85, -0.75]]) put(root, box(0.1, 1.02, 0.1, P.timber), x, 0.51, z);
     put(root, box(1.72, 0.08, 0.06, P.timber), 0, 0.98, 0.76); put(root, box(1.72, 0.08, 0.06, P.timber), 0, 0.5, 0.76);
-    put(root, gable(1.96, 1.9, 1.15, roof), 0, 1.0, 0); put(root, box(2.0, 0.07, 0.14, P.thatchDark), 0, 2.14, 0);
-    for (const s of [-1, 1]) put(root, box(0.05, 0.9, 1.3, P.wattle), s * 0.86, 1.3, 0).scale.set(1, 0.6, 0.6);
-    door(root, -0.3, 0.77); put(root, box(0.28, 0.24, 0.05, P.door), 0.42, 0.62, 0.77);
+    root.add(gableRoof(createHeap(), { xv: 1.04, ze: 1.03, ye: 1.04, yr: 2.18, tones, infill: { x: 0.85, z: 0.75, y: 1.0, color: P.daub, post: P.timber } }).mesh());
+    door(root, -0.3, 0.77); glass(0.28, 0.24, 0.42, 0.62, 0.765); glass(0.26, 0.22, 0.86, 0.62, -0.35, Math.PI / 2);
     put(root, box(0.16, 0.5, 0.16, P.stoneDark), 0.55, 1.95, -0.3);
   }
   return { object: root };
