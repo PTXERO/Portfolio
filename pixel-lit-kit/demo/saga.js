@@ -20,7 +20,7 @@ import { statics, falling, syncStatics, resync, setResync, clearStatics } from '
 import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=25';
 import { beasts, clearBeasts } from './saga/page/beasts.js?b=25';
 import { aim } from './saga/page/fx.js?b=25';
-import { bindWeather } from './saga/page/weatherview.js?b=25';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=25';
 import { describe } from './saga/page/houseview.js?b=25';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
@@ -99,11 +99,11 @@ Object.assign(state, { rate: query.has('rate') ? +query.get('rate') : SPEEDS.inc
 for (const m of PAGE_MODULES) m.installPage?.();
 
 // --- binding a world: on start, on load, on rewind ------------------------------------
-function bind(next) {
+function bind(next, snowLay = false) {
   clearStatics(); clearFolk(); clearBeasts();
   setWorld(next); window.saga.sim = sim;
   makeGround();                                                                     // first: the far half of the ring is laid on it before anything stands there
-  sim.dirty.clear(); sim.flash.length = 0; paintAll(); bindWeather();
+  sim.dirty.clear(); sim.flash.length = 0; paintAll(); bindWeather(snowLay);
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; setResync(true); setCold(S.weather.base < 4);
   if (state.sel && !sim.person(state.sel)) state.sel = 0;
   owed = 0; unkept = true;
@@ -140,7 +140,7 @@ function leap(budget, watched = false) {
   if (watched && k.secs) goal = Math.min(goal, k.from + Math.round((k.until - k.from) * clamp((t0 - k.began) / (k.secs * 1000))));
   while (S.ms < goal && performance.now() - t0 < budget) {
     const mid = (Math.floor(S.ms / DAYMS) + 1) * DAYMS, mark = mid <= goal && mid < k.until && k.until - mid <= 10 * DAYMS;
-    sim.stepMs(Math.min((mark ? mid : goal) - S.ms, 60000));
+    live(Math.min((mark ? mid : goal) - S.ms, 60000));
     if (mark && S.ms === mid) { const cal = sim.calendar(); if (cal.day !== state.lastDay && cal.year === state.lastYear) { state.lastDay = cal.day; snapAt = last; snapshot(cal.label); } }   // (a new year's is the frame's)
   }
   if (watched) k.behind = S.ms < goal;                                      // the world cannot keep up with the time-lapse (see loop)
@@ -189,8 +189,10 @@ function tally(least = 1000) {
   owed = Math.min(owed + gone * state.rate, MOST); return true;
 }
 // Live through `ms` of the world's time a minute at a time, as repay and leap do (the world comes out the same whatever
-// the strides: a stride only bounds how much is done in one go).
-function stepBy(ms) { while (ms > 0) { const n = Math.min(ms, 60000); sim.stepMs(n); ms -= n; } }
+// the strides: a stride only bounds how much is done in one go). Each stride the world is lived goes through live, so the
+// page sees every fall of snow and every thaw however fast time goes (page/weatherview.js watchSky: it reads the sky only).
+function live(ms) { sim.stepMs(ms); watchSky(); }
+function stepBy(ms) { while (ms > 0) { const n = Math.min(ms, 60000); live(n); ms -= n; } }
 // Live through what is owed, a minute at a time, until `budget` ms have gone by; returns the time it took. The turn of an
 // hour brings that hour's work (at 05:00 the whole day's), so in a frame it goes first, in a stride that ends just past
 // it, or waits for the next frame, rather than land on a frame already spent (unless `any`: nobody is looking).
@@ -205,7 +207,7 @@ function repay(budget, any = false) {
     if (!any && turns) { if (!first) break; n = Math.min(n, MS - (S.ms % MS) + 1); }
     const s0 = performance.now();
     if (!first && s0 - t0 + (turns ? turnMs : strideMs) > budget) break;
-    sim.stepMs(n); owed -= n;
+    live(n); owed -= n;
     const t1 = performance.now(), took = t1 - s0;
     if (turns) turnMs = turnMs ? 0.6 * turnMs + 0.4 * took : took; else strideMs = strideMs ? 0.6 * strideMs + 0.4 * took : took;
     if (t1 - t0 >= budget) break;
@@ -222,7 +224,7 @@ function keep() {
   if (!keeper || !started) return Promise.resolve(false);
   const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
   unkept = false; keptAt = Date.now(); keptMs = S.ms;
-  return keeper.write({ v: 1, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
+  return keeper.write({ v: 1, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
 }
 function setAway(on) { tally(); state.away = !!on; if (!on) owed = 0; unkept = true; try { localStorage.setItem('emberwick-away', on ? '1' : '0'); } catch { /* private window */ } panel?.update(true); }
 if (keeper) {
@@ -270,7 +272,7 @@ function frame(now) {
       // waiting for it long, nor shown frames far apart meanwhile (a frame that turns an hour, the world's heaviest step,
       // draws no picture: the last one stays up a frame longer)
       if (owed <= 3 * MS) {
-        if (owed < 10000) { paid += owed; sim.stepMs(owed); owed = 0; } else { const o = owed; blind = Math.floor((S.ms + Math.min(owed, 60000)) / MS) !== Math.floor(S.ms / MS); repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
+        if (owed < 10000) { paid += owed; live(owed); owed = 0; } else { const o = owed; blind = Math.floor((S.ms + Math.min(owed, 60000)) / MS) !== Math.floor(S.ms / MS); repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
       } else {
         const n = owed; owed = 0; snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, before: paid, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; paid = 0; panel?.update(true); }
     }
@@ -452,7 +454,7 @@ const next = () => new Promise((r) => (manual ? r() : requestAnimationFrame(r)))
 // The world that was put away here last time, if there is one. (An address that names a seed asks for that world, new.)
 let kept = keeper && !query.has('seed') ? await keeper.read() : null;
 say(kept ? 'Finding the valley as you left it…' : 'Raising the land…'); await next();
-if (kept) try { bind(createSim({ state: kept.state })); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; await keeper.aside(); }
+if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; await keeper.aside(); }
 if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
 const skipDays = +(query.get('skip') ?? 0);
 if (skipDays > 0) { say('Letting the days pass…'); await next(); for (let d = 0; d < skipDays; d++) { sim.stepMs(24 * MS); if (d % 6 === 5) await next(); } bind(sim); }

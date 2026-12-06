@@ -9,12 +9,20 @@
 //           those 2 to 5 pixels off them that do not.)
 //   snow    the work bookmark (s1_w912 at 12:36, summer) with snow falling on frozen ground (staged): every roofed
 //           building in view (a hut, the store, the smithy, the loom, the well, the tower) shows its snow, brighter than
-//           its own roof; the same world in summer: not one of them shows anything but its own sheet.
+//           its own roof; the same world in summer: not one of them shows anything but its own sheet; and in a dry frost
+//           (clear, the day's warmth -6: the ground white with rime, build 24's look) not one either, as no snow has
+//           fallen on them. Then, in the snowy world, the snow stops and the frost holds: the roofs keep their snow; a
+//           thaw (warmth 3): it goes, on the frame; frost again with no snow falling: the roofs stay bare. And every
+//           stride demo/saga.js lives the world goes through its live() (so the page sees each fall of snow and each
+//           thaw, however fast time is let pass), but ?skip's, which binds the world again after.
+//   at once a lit window whose household all go to sleep is dark on the next frame drawn, not at the next sync (the
+//           statics are synced every 14th frame): in the night world with households sat up, the people awake in a lit
+//           hut put to bed, one frame drawn that is not a sync frame.
 //   smoke   nothing smokes: no hut has a fire in the sim; the only flames drawn stand on a hearth with fuel or a fire.
 //   camp    the camp at noon (seed 7, no houses yet) draws as build 24 draws it, at 1280x800 and at 390x844 (2 to the
 //           point), on Full: the same to the pixel (79edf51, unpacked into R0_REF as test/page/R0.cjs does).
 //   world   sim.hash() of each world in the page, after it has been drawn and dressed, is the hash node made it with.
-// Run: node test/page/HL.cjs     (about a minute; screenshots of each world in test/page/out/HL-*.png, not committed)
+// Run: node test/page/HL.cjs     (about a minute and a half, 93 s; screenshots of each world in test/page/out/HL-*.png, not committed)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
 const { execSync } = require('child_process'), { pathToFileURL } = require('url');
@@ -64,6 +72,7 @@ const FREEZE = () => {
   }
   { const w = createSim({ state: day }); for (let i = 0; i < 24 * 60 && w.S.t % 24 < w.sun().down - 0.2; i++) { w.S.weather.kind = 'rain'; w.stepMs(MS / 60); } w.S.weather.kind = 'rain'; worlds.dusk = w.save(); }
   { const w = createSim({ state: day }); w.S.weather.kind = 'snow'; w.S.weather.base = -4; worlds.snow = w.save(); }
+  { const w = createSim({ state: day }); w.S.weather.kind = 'clear'; w.S.weather.base = -6; worlds.frost = w.save(); }
   const facts = {};
   for (const [k, txt] of Object.entries(worlds)) {
     const s = createSim({ state: txt }), v = s.S.villages.slice().sort((a, b) => b.pop - a.pop)[0];
@@ -168,9 +177,28 @@ const FREEZE = () => {
   }
   console.log(`(lit in ${secs(t)} s)`);
 
-  // ---- snow on the roofs, and none in summer ----
+  // ---- a lit window goes dark on the frame its household goes to sleep ----
   t = Date.now();
-  for (const name of ['snow', 'summer']) {
+  {
+    await show(page, 'up', { zoom: 0, dress: true });
+    const r = await page.evaluate(async () => {
+      const sg = window.saga, { own } = window.__hl, stamp = ([...document.scripts].map((x) => x.src || x.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
+      const hub = await import(`./demo/saga/page/hub.js${stamp}`), st = await import(`./demo/saga/page/statics.js${stamp}`);
+      const draw = () => { const T = (window.__T || 0) + 100; window.__T = T; window.__at?.(T); sg.frame(T); };
+      const lit = own.filter(({ e }) => (e.look || '').startsWith('lit')); if (!lit.length) return { lit: 0 };
+      const { e, b } = lit[0], S = sg.sim.S, abed = S.people.filter((p) => !p.gone && p.in === b.id && p.home === b.id && !p.asleep);
+      for (let i = 0; i < 40 && hub.frames % 14 !== 2; i++) draw();                    // the next frame is not one the statics are synced on
+      const before = e.look, wasResync = st.resync, frame = hub.frames + 1; for (const p of abed) p.asleep = true;
+      draw(); return { lit: lit.length, id: b.id, people: abed.length, before, after: e.look || '', wasResync, frame, sync: frame % 14 === 1 };
+    });
+    check(`at once: a lit hut whose household (${r.people || 0}) all go to sleep is dark on the next frame drawn (frame ${r.frame}, not a sync frame)`, r.lit && r.people && r.before.startsWith('lit') && !r.after.startsWith('lit') && !r.wasResync && !r.sync,
+      r.lit ? `hut ${r.id}: '${r.before}' then '${r.after}'${r.wasResync ? '; a resync was already due' : ''}` : 'no hut lit in view');
+  }
+  console.log(`(at once in ${secs(t)} s)`);
+
+  // ---- snow on the roofs, none in summer, none in a dry frost ----
+  t = Date.now();
+  for (const name of ['snow', 'summer', 'frost']) {
     const info = await show(page, name, { zoom: 0, dress: true }); hashes[name] = info.hash; flames[name] = info;
     await force(page, 'as'); const S = await shot(page); await force(page, 'own'); const D = await shot(page); fs.writeFileSync(path.join(OUT, `HL-${name}.png`), S);
     const [s, d] = await decode([S, D]), own = regions(s, info.houses, 60, 1), rows = info.houses.map((h, k) => {
@@ -181,9 +209,23 @@ const FREEZE = () => {
       const bad = rows.filter((r) => r.n < 20 || r.up < 1.3);
       check(`snow (${facts.snow.label}): all ${rows.length} roofed buildings in view carry snow, brighter than their own roofs`, rows.length >= 4 && !bad.length,
         `${rows.map((r) => `${r.kind} ${r.id}: ${r.n} px x${r.up.toFixed(2)}`).join(', ')}${bad.length ? `; wanting: ${bad.map((r) => r.id).join(', ')}` : ''}`);
+      // the snow stops and the frost holds; a thaw; frost again with no snow
+      const seq = await page.evaluate(async () => {
+        const sg = window.saga, { own } = window.__hl, W = sg.sim.S.weather, stamp = ([...document.scripts].map((x) => x.src || x.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
+        const wv = await import(`./demo/saga/page/weatherview.js${stamp}`);
+        const draw = (n) => { for (let i = 0; i < n; i++) { const T = (window.__T || 0) + 100; window.__T = T; window.__at?.(T); sg.frame(T); } };
+        const snowy = () => own.filter(({ e }) => (e.look || '').endsWith('snow')).length, out = { n: own.length };
+        W.kind = 'clear'; draw(15); out.held = snowy(); out.ground1 = +wv.snow.toFixed(2);
+        W.base = 3; draw(1); out.thaw1 = snowy(); draw(20); out.thaw = snowy(); out.ground2 = +wv.snow.toFixed(2);
+        W.base = -6; draw(60); out.frost = snowy(); out.ground3 = +wv.snow.toFixed(2);       // (the rime comes back in about 40 frames at rate 0)
+        return out;
+      });
+      check(`snow, after: the snow stops in a frost and the ${seq.n} roofs keep it; a thaw takes it off on the next frame; frost again with no snow falling leaves them bare`,
+        seq.n >= 4 && seq.held === seq.n && seq.thaw1 === 0 && seq.thaw === 0 && seq.frost === 0 && seq.ground3 >= 0.45,
+        `snowy roofs ${seq.held}/${seq.n} after the snow (ground ${seq.ground1}), ${seq.thaw1} on the frame of the thaw, ${seq.thaw} after it (ground ${seq.ground2}), ${seq.frost} in the frost again (ground ${seq.ground3}, white with rime)`);
     } else {
-      const bad = rows.filter((r) => r.n || r.look);
-      check(`summer (${facts.summer.label}): none of the ${rows.length} roofed buildings in view shows anything but its own sheet`, rows.length >= 4 && !bad.length, bad.length ? bad.map((r) => `${r.kind} ${r.id}: ${r.n} px, look '${r.look}'`).join('; ') : `${rows.filter((r) => r.kind === 'hut').length} huts, ${rows.length - rows.filter((r) => r.kind === 'hut').length} others`);
+      const bad = rows.filter((r) => r.n || r.look), ground = name === 'frost' ? await page.evaluate(async () => { const stamp = ([...document.scripts].map((x) => x.src || x.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1]; return (await import(`./demo/saga/page/weatherview.js${stamp}`)).snow; }) : 1;
+      check(`${name} (${facts[name].label}${name === 'frost' ? `, the ground white with rime at ${ground.toFixed(2)}` : ''}): none of the ${rows.length} roofed buildings in view shows anything but its own sheet`, rows.length >= 4 && !bad.length && ground >= 0.45, bad.length ? bad.map((r) => `${r.kind} ${r.id}: ${r.n} px, look '${r.look}'`).join('; ') : `${rows.filter((r) => r.kind === 'hut').length} huts, ${rows.length - rows.filter((r) => r.kind === 'hut').length} others`);
     }
   }
   console.log(`(snow in ${secs(t)} s)`);
@@ -207,6 +249,13 @@ const FREEZE = () => {
     await Promise.all([x.ctx.close(), y.ctx.close()]);
   }
   console.log(`(camp in ${secs(t)} s)`);
+
+  // ---- every stride the page lives goes through live() ----
+  {
+    const src = fs.readFileSync(path.join(root, 'demo/saga.js'), 'utf8').split('\n'), raw = src.map((l, i) => [l, i + 1]).filter(([l]) => /sim\.stepMs\(/.test(l));
+    const other = raw.filter(([l]) => !/^function live\(ms\) \{ sim\.stepMs\(ms\); watchSky\(\); \}/.test(l) && !/skipDays > 0/.test(l)), lives = src.filter((l) => /\blive\(/.test(l)).length;
+    check('every stride demo/saga.js lives the world goes through live(), which watches the sky (but ?skip\'s, bound again after)', !other.length && lives >= 5, other.length ? other.map(([l, n]) => `line ${n}: ${l.trim().slice(0, 80)}`).join('; ') : `${lives} lines call live(); sim.stepMs only in live() and ?skip`);
+  }
 
   // ---- the world ----
   const off = Object.keys(hashes).filter((k) => hashes[k] !== facts[k].hash);
