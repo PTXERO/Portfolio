@@ -1051,14 +1051,19 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   }
   const ROW = (id, sid, t) => { for (let i = S.outbreaks.length - 1; i >= 0; i--) { const o = S.outbreaks[i]; if (o.s !== sid || !o.cases) continue; for (const r of o.cases) if (r[0] === id && r[3] <= t) return r; } return null; };
   // As it began: the line's claims against what was seen, and its generation.
+  // ("she" or "he" as the one meant is; where the line names them again instead, by their own name)
+  const herHim = (x, said) => (!x || said === x.name || said === (x.sex === 'f' ? 'she' : 'he') ? null : ['wrong-pronoun', `${x.name} is ${x.sex === 'f' ? 'a woman' : 'a man'}`]);
   function chkCase(p, c, why) {
-    const src = c.src || []; if (src[0] !== 'p' && src[0] !== 'b') return null;
+    const src = c.src || [];
+    if (src[0] === 'f' && src[2] === 'pot') { const m = why.match(/ cooked while (.+) had the flux\.$/); return m ? herHim(C.anyone(src[1]), m[1]) : null; }      // (the cook: "while she had the flux")
+    if (src[0] !== 'p' && src[0] !== 'b') return null;
     const q = C.anyone(src[1]), r = q && c.s ? ROW(q.id, c.s, c.t0) : null, sk = c.s && S.ills.find((x) => x.id === c.s)?.k;
     if (sk && src[0] === 'b') {     // (a body: "who died of" it only if that is what they died of, else "who had it when they died"; "carried and buried" only if this one buried them)
       const dd = S.dead[src[1]], of = !!dd && dd.cause === `of ${ILL[sk].name}`;
       if (!why.includes(of ? `, who died of ${ILL[sk].name}.` : `, who had ${ILL[sk].name} when `)) return [!of && why.includes(`, who died of ${ILL[sk].name}`) ? 'died-of-other' : 'wrong-illness', of ? `the dead had ${ILL[sk].name}` : `${dd ? dd.name : '#' + src[1]} died ${dd ? dd.cause : '?'}`];
       const buried = S.events.some((x) => x.type === 'burial' && x.who[0] === p.id && x.who[1] === src[1]);
       if (/ carried and buried /.test(why) !== buried) return ['not-buried', `${p.name} ${buried ? 'buried' : 'did not bury'} #${src[1]}`];
+      const mw = why.match(/, who had .+ when (.+) died\.$/); if (mw) { const w = herHim(dd, mw[1]); if (w) return w; }      // ("when she died": the dead as they were)
     } else if (sk && !why.includes(`, who had ${ILL[sk].name}`)) return ['wrong-illness', `the source had ${ILL[sk].name}`];
     if (r && c.gen !== (r[6] || 0) + 1) return ['wrong-generation', `generation ${c.gen}, its source's ${r[6] || 0}`];
     if (src[0] === 'p' && /before anyone knew/.test(why)) { const on = r ? r[4] : null; if (on == null || c.t0 >= on) return ['not-hidden', `it took at ${f1(c.t0)} h; ${q ? q.name : '?'} fell ill at ${on == null ? '?' : f1(on)} h`]; }
@@ -1714,6 +1719,10 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
           try {
             const cb = { s: -9, k: 'cough', src: ['b', D0, 'body'], how: 'body', t0: S.t, gen: 0 };
             const b1 = chkCase(a, cb, `${a.name} carried the body of Odo, who had the cough when he died.`), b2 = chkCase(a, cb, `${a.name} carried the body of Odo, who died of the cough.`);
+            const b5 = chkCase(a, cb, `${a.name} carried the body of Odo, who had the cough when she died.`), b6 = chkCase(a, cb, `${a.name} carried the body of Odo, who had the cough when Odo died.`);
+            const cp = { s: -9, k: 'flux', src: ['f', b.id, 'pot'], how: 'pot', t0: S.t, gen: 0 }, rightP = b.sex === 'f' ? 'she' : 'he', wrongP = b.sex === 'f' ? 'he' : 'she';
+            const f1p = chkCase(a, cp, `${a.name} ate from the pot that ${b.name} cooked while ${rightP} had the flux.`), f2p = chkCase(a, cp, `${a.name} ate from the pot that ${b.name} cooked while ${wrongP} had the flux.`), f3p = chkCase(a, cp, `${a.name} ate from the pot that ${b.name} cooked while ${b.name} had the flux.`);
+            ok('sick-chain: "when he died" of a dead man and "while she had the flux" of a woman cook pass, the other pronoun fails, the name again passes', ok2(b5, 'wrong-pronoun') && ok2(b6, null) && ok2(f1p, null) && ok2(f2p, 'wrong-pronoun') && ok2(f3p, null), JSON.stringify([b5, b6, f1p, f2p, f3p]));
             S.dead[D0].cause = 'of the cough';
             const b3 = chkCase(a, cb, `${a.name} carried the body of Odo, who died of the cough.`), b4 = chkCase(a, cb, `${a.name} carried and buried Odo, who died of the cough.`);
             ok('sick-chain: a body that died of something else "had the cough when he died" passes, "died of the cough" fails; "carried and buried" with no burial by them fails', ok2(b1, null) && ok2(b2, 'died-of-other') && ok2(b3, null) && ok2(b4, 'not-buried'), JSON.stringify([b1, b2, b3, b4]));

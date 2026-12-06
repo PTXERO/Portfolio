@@ -29,13 +29,14 @@ export default {
       a.decide(pp); a.until(() => pp.asleep, 5);
       a.needs(pp, { thirst: 0.3 }); pp.drank = a.S.t - 6;                 // (their last drink, at one in the afternoon)
       a.place(hh, 'indoors', { secs: 7200 }); a.needs(hh, { food: 0.9, thirst: 0.9, rest: 0.9, social: 0.9, warm: 0.9 });
-      const st = { why: null, at: null, seq: [], said: [], give: null };
+      const st = { why: null, at: null, seq: [], said: [], give: null, keys: null };
       const gw = a.C.FX.giveWater;
       a.C.FX.giveWater = (x, id, ...r) => { const q = a.C.living(id); if (x === hh && q === pp && !st.give) { a.C.settle(pp); const before = pp.need.thirst, carry = x.carry && x.carry.slice(), susc = a.C.susc(pp, 'flux', a.C.fluxStrain()), hs = a.C.susc(hh, 'flux', a.C.fluxStrain()); const out = gw(x, id, ...r); st.give = { before, after: pp.need.thirst, carry, susc, brought: pp.brought && pp.brought.slice(), hs, t: a.S.t, minute: a.minute() }; return out; } return gw(x, id, ...r); };
       a.each(() => {
         const vv = a.village(v.id);
         if (!st.why && vv.thirsty && vv.thirsty.includes(pp.id)) { st.at = a.minute(); st.why = a.decide(hh).map((r) => r.slice()); }      // (the hour come round: the housemate thinks again)
         const t = hh.task, kk = t && t.k === 'bringwater' ? `${hh.act}${hh.carry ? `+${hh.carry[0]}` : ''}` : null;
+        if (kk && !st.keys && pp.task) st.keys = [Object.keys(t).join(','), Object.keys(pp.task).join(',')];      // (the plan's fields, against a plan of the one shape: shape.js)
         if (kk && st.seq[st.seq.length - 1] !== kk) st.seq.push(kk);
         const s = `${pp.act}${pp.asleep ? '/asleep' : ''}`; if (st.said[st.said.length - 1] !== s) st.said.push(s);
       });
@@ -62,6 +63,7 @@ export default {
       [`'${h.name} brought me water.' in their mind, and kept`, !!api.thought(p, `${h.name} brought me water.`) && g?.brought?.[0] === h.id, JSON.stringify(api.mind(p).map((e) => e.text))],
       ['credited 1.5e-4 x the jar\'s fouling x their susceptibility, from the grave, by the jar\'s way', !!drank && JSON.stringify(drank.src) === JSON.stringify(src) && Math.abs(drank.dose - 1.5e-4 * 0.8 * g.susc) <= 1e-6, drank ? `${drank.dose} = 1.5e-4 x 0.8 x ${g?.susc}` : JSON.stringify(log.filter((r) => r.q === p.id))],
       ['with the flux in a copy, the one who brings it is credited by the tending way', !!tend && !!K && Math.abs(tend.dose - (K.air * 4 + K.touch * 3) * 0.33 * inf * hs) <= 1e-6, tend ? `${tend.dose} = (${K.air} x 4 + ${K.touch} x 3) x 0.33 x ${inf.toFixed(3)} x ${hs}` : `${JSON.stringify(fx.st.why?.[0])}; ${fx.st.seq.join(' > ')}; ${JSON.stringify(fx.log.filter((r) => r.q === h.id))}`],
+      ['the plan to bring water has the one shape of every plan (task.water listed in shape.js)', !!st.keys && st.keys[0] === st.keys[1], st.keys ? (st.keys[0] === st.keys[1] ? `${st.keys[0].split(',').length} fields` : `bringwater: ${st.keys[0]} | lie abed: ${st.keys[1]}`) : 'never seen'],
       ['water-why read the choice, water-said the lines, and found nothing false', api.rule('water-why').looks >= 1 && api.rule('water-why').bad === 0 && api.rule('water-said').looks >= 3 && api.rule('water-said').bad === 0, JSON.stringify([api.rule('water-why'), api.rule('water-said')])],
     ];
   },

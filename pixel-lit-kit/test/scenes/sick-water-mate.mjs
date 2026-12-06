@@ -1,5 +1,5 @@
-// Whom the water falls to: a housemate, even one far off across the village, before a friend standing at the sick one's
-// door; and the friend only when nobody of the house is free (here: the housemate asleep).
+// Whom the water falls to: a housemate, even one far off across the village and neither kin nor friend, before a friend
+// standing at the sick one's door; and the friend only when nobody of the house is free (here: the housemate asleep).
 export default {
   name: 'sick-water-mate',
   about: "sickness, who brings the water (water-why): an Emberwick villager lies abed at home with the lung fever at 19:00, thirsty (0.3); their housemate is out 25 m off across the village, a friend (liking 0.6, of another house) stands at their door; at the hour both think again: the housemate chooses 'bring water' (naming them and when they last drank), the friend is offered nothing of the kind, and the housemate walks home, fetches it and gives it. In a copy with the housemate asleep, the friend at the door is the one, and says why: 'X lay sick with the lung fever, with nobody at home to bring her (him) water'.",
@@ -7,10 +7,13 @@ export default {
   at: 19,
   setup(api) {
     const { S, C } = api, v = api.village();
+    // (a housemate who is neither kin nor spouse, where there is one, so that it is being of the house that puts them
+    // first, and not being kin: their liking set to nothing below, they would not be asked as kin or friend)
     let p = null, h = null;
-    for (const q of api.find('adult', { village: v.id, home: true, f: (x) => !x.sick && !x.inc })) {
-      const mates = api.household(q).filter((c) => c !== q && c.age >= api.ADULT && !c.sick && !c.inc && c.village === v.id);
-      if (mates.length) { p = q; h = mates[0]; break; }
+    for (const pass of [0, 1]) for (const q of api.find('adult', { village: v.id, home: true, f: (x) => !x.sick && !x.inc })) {
+      if (p) break;
+      const mates = api.household(q).filter((c) => c !== q && c.age >= api.ADULT && !c.sick && !c.inc && c.village === v.id && (pass || (!C.kin(c, q) && c.spouse !== q.id)));
+      if (mates.length) { p = q; h = mates[0]; }
     }
     const house = new Set(api.household(p).map((c) => c.id));
     const f = api.find('adult', { village: v.id, f: (x) => !house.has(x.id) && x.home && x.home !== p.home && !x.sick && !x.inc && !C.kin(x, p) && x.spouse !== p.id })[0];
@@ -19,7 +22,7 @@ export default {
     api.store(v, { water: 12 });
     // (nobody else of kin or liking free to be the one: only these two are in question)
     for (const c of api.find('grown', { village: v.id, not: [p, h, f] })) if (C.kin(c, p) || c.spouse === p.id || (c.rel[p.id]?.a ?? 0) >= 0.3) api.like(c, p, 0);
-    api.like(f, p, 0.6);
+    api.like(f, p, 0.6); if (!C.kin(h, p) && h.spouse !== p.id) api.like(h, p, 0);
     const copy = api.copy();
     const stage = (a, sleeps = false) => {
       const pp = a.person(p.id), hh = a.person(h.id), ff = a.person(f.id), home = a.home(pp), d = a.door(home);
