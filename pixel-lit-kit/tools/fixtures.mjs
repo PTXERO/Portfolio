@@ -26,8 +26,8 @@
 //   node tools/fixtures.mjs --check=<name,name|all> [--jobs=4] [--old=...]     (made again in memory, compared byte for byte)
 // --dir is the sim that makes the build-24 fixtures (default demo/saga: build 25 lives build 24's world exactly). Old
 // builds come from --old, or are taken out of git into a temporary folder. The ensemble and the golden points run as
-// child processes, --jobs at a time. Making everything takes about half an hour on four cores: the ensemble (some
-// thirteen minutes) and the year-10 world (some twenty, on one core) most of it.
+// child processes, --jobs at a time. Making everything takes the better part of an hour on four cores: the year-10
+// world alone takes some forty minutes on one core (2380 s beside other work), the ensemble some thirteen.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
