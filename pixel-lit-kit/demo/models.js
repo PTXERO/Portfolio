@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHeap, leaves, crownShade, timber, growBroadleaf, ramp, rand } from './foliage.js?b=21';
+import { createHeap, leaves, crownShade, timber, growBroadleaf, ramp, rand } from './foliage.js?b=22';
 
 // Demo models. Everything is plain three.js geometry with flat colours; the
 // baker turns each into a lit sprite sheet. `kind` picks the material class.

@@ -5,8 +5,8 @@
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; only a sick person's own course (and death) and the storyteller use rnd(S).
-import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=21';
-import { DAY, YEAR, WALKS, ELDER } from './clock.js?b=21';
+import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=22';
+import { DAY, YEAR, WALKS, ELDER } from './clock.js?b=22';
 
 // The kinds, in the villagers' own words. air/touch: dose per weighted hour together; body: weighted hours a body
 // gives whoever carries and buries it; water: dose per drink per unit of fouling. inc/pre/post/dur in days.
