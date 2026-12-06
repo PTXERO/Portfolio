@@ -21,10 +21,17 @@ export const ILL = {
 // How close and how long counts, per setting (weight per hour together). Outdoors the air carries it off.
 export const W = { bed: 2.5, house: 1.5, indoors: 1.0, fire: 1.0, feast: 0.8, telling: 0.8, work: 0.8, play: 1.2, near: 0.4, trade: 1.0 };
 export const OUT = 1.0, R = 3;                                                      // outdoor share; metres
-// One asleep draws in about two thirds of the air one sitting awake does (some 5 litres a minute against 7 or 8), so
-// what is in the air of a shared bed or a sleeping house reaches them at that share; what passes by touch does not
-// change. (Build 24; before it the sleeper breathed as one awake, 1.0.)
-export const ASLEEP = 0.7;
+// The air of a shared bed or a sleeping house, against an hour indoors awake: W.bed and W.house are already weights per
+// hour of a night asleep together, the sleeper's slower breath in them. A sleeper draws some 5 litres a minute against
+// 7 or 8 awake (about 0.7), but the hut at night is shut (door closed, the smoke hole damped, nobody coming and going), so
+// what the sick one breathes out stays in its air: with half the draught it holds about twice as much of it, and 0.7 x 2
+// is the 1.5 of W.house over W.indoors' 1.0, more again in the one bed (2.5). Build 24 took the 0.7 a second time on top
+// of the weights, which counted the sleeper's breath twice and put a night under one roof (1.5 x 0.7 = 1.05) level
+// with an hour awake indoors (1.0); it is 1.0 again, as in build 23. (With it the forced cough, where it takes hold,
+// reaches a median of 49% of a lived village of 31 and 25% of a young one of 15; counted as the gate counts it, the
+// stranger one of the cases, 48% and 22%: tools/sickbands.mjs. At 0.7 the gate's year read 19%.) Touch is not breath
+// and never had the factor.
+export const ASLEEP = 1.0;
 const HOME = { tent: 1, hut: 1 };
 const FIRE = { social: 'fire', warm: 'fire', eat: 'fire', feast: 'feast', tell: 'telling', listen: 'telling', idle: 'near' };
 const NIGHT = { bed: 1, house: 1 };                                          // settings counted by nights (noon to noon), not days
@@ -192,7 +199,7 @@ export function installSick(C) {
     talkOne(p, q); talkOne(q, p);
   };
   // Tending eases a fever and saves lives (death x0.7), but once a day: it lowers the peak and the present severity a little.
-  C.sickHeal = (q, s) => { const c = q.sick; if (!c) return; const day = calendar().day; if (c.tn !== day) { const e = (ILL[c.k]?.ease ?? 1) * s / 3; c.pk = r3(Math.max(0.12, c.pk - e)); c.sev = r3(Math.max(0.05, c.sev - e)); } c.tended = true; c.tn = day; };
+  C.sickHeal = (q, s) => { const c = q.sick; if (!c) return; const day = calendar().day; if (c.tn !== day) { const e = (ILL[c.k]?.ease ?? 1) * s / 3; c.pk = r3(Math.max(Math.min(c.pk, 0.12), c.pk - e)); c.sev = r3(Math.max(Math.min(c.sev, 0.05), c.sev - e)); } c.tended = true; c.tn = day; };      // (tending eases down to a floor, never up to it: one nearly well, tended each day, was held at 0.05 and never got up)
   C.sickBody = (p, b) => { if (!b || !b.ill || S.t > b.ill.until) return; const s = strain(b.ill.s); if (!s) return; const K = ILL[s.k]; expose(p, s, K.touch * K.body, ['b', b.id, 'body'], 'body'); };
 
   // --- the sick are given water --------------------------------------------------------------------------------
@@ -230,13 +237,14 @@ export function installSick(C) {
   }
   C.waterComing = (q) => S.people.some((c) => !c.gone && c.task && c.task.k === 'bringwater' && c.task.water === q.id);
   C.waterCarer = carerFor;
-  // The reason, from what the one bringing it knows: a housemate knows when they last drank; anyone knows who lies sick
-  // and who is at home to see to them. (One with no roof of their own is not said to have nobody "at home"; where all of
-  // their house are asleep, as before dawn, that is what is said; otherwise nobody at home is free to: none is there, or
-  // those who are are busy, sick, too small, or asleep.)
+  // The reason, from what the one bringing it knows: a housemate who saw their last drink (awake under the same roof, or
+  // close by out of doors: sim.js drankNow) knows when it was, and one who did not knows only that they lie there thirsty;
+  // anyone knows who lies sick and who is at home to see to them. (One with no roof of their own is not said to have nobody
+  // "at home"; where all of their house are asleep, as before dawn, that is what is said; otherwise nobody at home is free
+  // to: none is there, or those who are are busy, sick, too small, or asleep.)
   function waterWhy(p, q) {
     const ill = ILL[q.sick.k].name, her = q.sex === 'f' ? 'her' : 'him';
-    if (p.home && p.home === q.home) return q.drank != null ? `${q.name} lies sick with ${ill} and has had nothing to drink ${C.sinceWhen(q.drank)}` : `${q.name} lies sick with ${ill} and is thirsty`;
+    if (p.home && p.home === q.home) return q.drank != null && q.drankBy && q.drankBy.includes(p.id) ? `${q.name} lies sick with ${ill} and has had nothing to drink ${C.sinceWhen(q.drank)}` : `${q.name} lies sick with ${ill} and is thirsty`;
     if (!q.home) return `${q.name} lies sick with ${ill}, with no roof of ${q.sex === 'f' ? 'her' : 'his'} own and nobody to bring ${her} water`;
     const mates = housemates(q);
     if (mates.length && mates.every((c) => c.asleep)) return `${q.name} lies sick with ${ill}, and everyone at home is asleep`;
@@ -256,7 +264,7 @@ export function installSick(C) {
   function bring(p, v, q) {
     const seen = C.look(p, v), fetch = seen.water > 0 ? [['go', ...C.yardAt(v, -0.9, 0.5)], ['face', ...C.yardAt(v, -0.9, -1)], ['do', 8, 'lift'], ['fx', 'dipFor', q.id]] : drawSteps(p, v, q.id);
     if (!fetch) return false;
-    const hb = q.in ? C.building(q.in) : null, at = C.pos(q), to = hb ? [['go', ...C.door(hb)], ['in', hb.id]] : [['go', at[0] + 0.6, at[1] + 0.3], ['face', at[0], at[1]]];
+    const hb = q.in ? C.building(q.in) : null, at = C.pos(q), to = hb ? [['go', ...C.door(hb)], ['in', hb.id]] : [['go', at[0] - 0.6, at[1] - 0.3], ['face', at[0], at[1]]];      // (out of doors, kneeling on the far side of them from the view, which looks from +x +z, so the cup shows)
     C.plan(p, 'bringwater', [['fx', 'bucket'], ...fetch, ...to, ['fx', 'giveWater', q.id], ['do', 30, 'tend']], `Fetching water for ${q.name}.`);
     if (p.task && p.task.k === 'bringwater') p.task.water = q.id;
   }
@@ -273,9 +281,14 @@ export function installSick(C) {
   FX.giveWater = (p, id) => {
     const q = C.living(id), name = q ? q.name : C.anyone(id)?.name ?? 'them';
     if (!q) { note(p, `${name} is dead.`); p.carry = null; return false; }
-    if (!beside(p, q)) { note(p, `Could not find ${name}.`); return false; }
+    // (not where they lay: the cup goes back to the jar and is poured in, as any carried water is, rather than kept in hand)
+    if (!beside(p, q)) {
+      note(p, `Could not find ${name}.`); const v = village(p.village), t = p.task; if (!v || !p.carry || !t) { p.carry = null; return false; }
+      t.steps.splice(t.i + 1, t.steps.length, ...(p.in ? [['out']] : []), ['go', ...C.yardAt(v, -0.9, 0.5)], ['face', ...C.yardAt(v, -0.9, -1)], ['do', 6, 'lift'], ['fx', 'pour']);
+      p.say = `Could not find ${name}. Taking the water back to the jar.`; return;
+    }
     C.settle(q); const c = p.carry; p.carry = null;
-    q.need.thirst = Math.min(1, q.need.thirst + 0.6); q.drank = S.t; q.brought = [p.id, S.t];
+    q.need.thirst = Math.min(1, q.need.thirst + 0.6); C.drankNow(q); q.brought = [p.id, S.t];
     if (c && c[2] > 0 && c[3]) expose(q, fluxStrain(), ILL.flux.water * c[2], c[3], c[4] === 'jar' ? 'jar' : 'water');      // (the drink takes what fouled it, as any drink does)
     C.sickTend(p, q);                                                         // (and the two are close a while: whatever either carries)
     const said = `${p.name} brought me water.`; note(q, said); note(p, `Brought ${q.name} water.`); p.say = `Giving ${q.name} water.`;

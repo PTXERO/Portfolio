@@ -33,8 +33,8 @@ function lay(s) {
     betrothed: s.betrothed, widowed: s.widowed, named: s.named, guardian: s.guardian, settling: s.settling,
     // and the rest: blows struck, a thief found out, nights sat up with the sick, a healer's tale told, dead or gone
     blows: s.blows, thief: s.thief, sat: s.sat, healTale: s.healTale, gone: s.gone,
-    // lying sick: when they last drank, and who last brought them water and when ([id, t])
-    drank: s.drank, brought: s.brought,
+    // lying sick: when they last drank and which of their household saw it (ids), and who last brought them water and when ([id, t])
+    drank: s.drank, drankBy: s.drankBy, brought: s.brought,
   };
 }
 // What somebody is doing: the plan (its kind, steps, the step it is on, the path being walked, when the step under way

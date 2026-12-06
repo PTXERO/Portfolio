@@ -27,7 +27,7 @@ export default {
     const stage = (a, sleeps = false) => {
       const pp = a.person(p.id), hh = a.person(h.id), ff = a.person(f.id), home = a.home(pp), d = a.door(home);
       a.place(pp, 'indoors'); a.fever(pp, 0.7, 'chest'); a.decide(pp); a.until(() => pp.asleep, 5);
-      a.needs(pp, { thirst: 0.3 }); pp.drank = a.S.t - 6;
+      a.needs(pp, { thirst: 0.3 }); pp.drank = a.S.t - 6; pp.drankBy = [hh.id];      // (their last drink, at one in the afternoon, the housemate there to see it)
       // (the housemate far off across the village, standing a while; the friend at the sick one's door)
       let far = null; for (let r = 25; r < 40 && !far; r += 2) for (let k = 0; k < 16 && !far; k++) { const x = Math.floor(d[0] + r * Math.cos(k * Math.PI / 8)), z = Math.floor(d[1] + r * Math.sin(k * Math.PI / 8)); if (x > 1 && z > 1 && x < a.S.N - 2 && z < a.S.N - 2 && a.open(x, z)) far = [x + 0.5, z + 0.5]; }
       for (const q of [hh, ff]) a.needs(q, { food: 0.9, thirst: 0.9, rest: sleeps && q === hh ? 0.1 : 0.9, social: 0.9, warm: 0.9 });
@@ -52,7 +52,7 @@ export default {
     copy.step(80);
     const cf = (cs.st.f || [])[0] || [];
     return [
-      [`${h.name}, ${Math.round(st.far)} m off, chooses 'bring water' at the hour`, (st.h || [])[0]?.[0] === 'bring water' && hw[2] === `${p.name} lay sick with the lung fever and had had nothing to drink since this morning`, `at ${st.at} min: ${JSON.stringify((st.h || []).slice(0, 2))}`],
+      [`${h.name}, ${Math.round(st.far)} m off, chooses 'bring water' at the hour`, (st.h || [])[0]?.[0] === 'bring water' && hw[2] === `${p.name} lay sick with the lung fever and had had nothing to drink since this afternoon`, `at ${st.at} min: ${JSON.stringify((st.h || []).slice(0, 2))}`],
       [`${f.name}, at the door, is not offered it`, !fw, JSON.stringify((st.f || []).slice(0, 3))],
       [`${h.name} brought it`, st.gave === h.name, `given by ${st.gave}`],
       [`with ${h.name} asleep (a copy), ${f.name} at the door is the one, and says why`, cf[0] === 'bring water' && cf[2] === `${p.name} lay sick with the lung fever, and everyone at home was asleep` && cs.st.gave === f.name, `${JSON.stringify(cf)}; given by ${cs.st.gave}`],

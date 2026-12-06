@@ -163,7 +163,7 @@ rule('word-seen', { kind: 'mind', sev: 'false', tpl: 'Had a word with {P}. / {P}
 rule('place-agree', { kind: 'say', sev: 'false', tpl: 'Sitting by the fire with {P}. / Sitting at my door with {P}. / Sitting by the water with {P}. (against {P}\'s own line)', claim: 'each {P} a line names at a place says in their own line that they are there too (or what they are doing there: a talk, a meal, a tale); and nobody seated inside the ring round a fire (3.6 m) says they sit at a door while others sit at that fire' });
 rule('fire-all', { kind: 'say', sev: 'odd', tpl: 'Sitting by the fire. / Eating by the fire with {P}. / Sitting at the hearth with {P} and N others.', claim: 'the line names (or counts) everyone seated at the fire beside me, door seats inside the ring round it included' });
 rule('sun-up', { kind: 'why', sev: 'false', tpl: 'lie in the sun on the green · the sun was warm / walk down to the water · it was a warm day', claim: 'weighed while the sun is up and warm: from half an hour after sunrise to half an hour before sunset, in clear weather; and no list puts "it was getting dark" beside a warm sun' });
-rule('call-asleep', { kind: 'why', sev: 'false', tpl: 'call on {P} · {P} was a friend, and at home', claim: 'not picked when I last saw {P} asleep in their house (going in or coming out of it, or finding them asleep at a call) within four hours, or in the night not yet an hour past its sunrise, and have not seen them awake since' });
+rule('call-asleep', { kind: 'why', sev: 'false', tpl: 'call on {P} · {P} was a friend, and at home', claim: 'not picked when I last saw {P} asleep in their house (going in or coming out of it, or finding them asleep at a call) within four hours, or in the night not yet an hour past its sunrise, and have not seen them awake since (awake in the same house, seen to get up there, a word with them, or tending them awake)' });
 rule('wet-sit', { kind: 'why', sev: 'false', tpl: 'sit by the fire a while / sit with the others / sit at my own door / walk down to the water / lie in the sun on the green / pass the time at the well / walk out to the edge of the wood / look over the crops / look in on the sheep / go over to {P} (to sit) / go out to {P}', claim: 'in rain, snow or a storm nobody picks sitting out of doors, nor standing about out there for its own sake (at the well, at the edge of the wood, at a field gate or the pen), nor comes out to sit at their door for a caller' });
 rule('wet-claim', { kind: 'why', sev: 'false', tpl: 'sit indoors a while · it was raining / it was snowing / there was a storm', claim: 'as it is weighed, the weather is what the reason says: raining (rain, or a storm), snowing, or a storm' });
 rule('wet-said', { kind: 'mind', sev: 'false', tpl: 'Going in out of the rain. / Going in out of the snow. / It has come on to rain (snow).', claim: 'when thought: it is raining (rain, or a storm), or snowing, as said' });
@@ -182,7 +182,7 @@ rule('group-generic', { kind: 'scene', sev: 'odd', tpl: '(3+ sitting together)',
 rule('sick-cause', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} fell ill with {ill}. / {Ill} has come to {V}: {P} has it. ... / {Ill} has left {V}. N fell ill ... (and its "because")', claim: 'every sick, ill and outbreak entry carries its source (d.src) and a line of how it came (d.why); the source was real (a person, the dead, a grave, a stranger\'s or a trader\'s coming, a storm, a wound) and the line names the one who fell ill, and the source when it is a person; an outbreak\'s count ("N fell ill", "M died", "all lived") is its own' });
 rule('sick-chain', { kind: 'event', sev: 'false', tpl: '{P} sat by the fire with {Q}, who had {ill}, before anyone knew {Q} was sick, on N days. / {P} shared a bed with {Q} ... / {P} drank from the water below ...', claim: 'as it took: {Q} had {ill} and was catching; the setting was so (a bed: wed, or a mother and a small child; under one roof: the same roof; out of doors: within 3 m; tending or a talk: beside them; water or a pot: fouled then); the words name that setting (a bed is not said of a fire); N no more than the days (nights, times) the checker saw them so; "before anyone knew" only when it took before {Q} first fell ill; one generation more than its source; a body: "who died of {ill}" only if that is what they died of, "carried and buried" only if {P} buried them' });
 rule('sick-say', { kind: 'event', sev: 'false', tpl: '... They say {Q} brought it over the hills. / They say the trader brought it. / They say it came off {D} when {P} buried them. / They say the river is bad below the graves. / They say it was the meat. / They say {Q} has the evil eye. / They say nobody knows where it came from.', claim: 'the village\'s guess is said as theirs ("They say") and what it rests on is so as it is said: {Q} came out of the wild at that village (or a trader stopped there) in the last 21 days; {P} buried {D} in the last 14 days; a grave of the village lies by the water and it has no well; meat that lay too long is in its store; {Q} lives there; "right" (by accident, or "they could see it") only when the guess is the true source, and "they could see it" only of one plainly sick with it as it was said' });
-rule('water-why', { kind: 'why', sev: 'false', tpl: 'bring water · {Q} lay sick with {ill} and had had nothing to drink since this morning / bring water · {Q} lay sick with {ill}, with nobody at home free to bring her water / ... , and everyone at home was asleep / ... , with no roof of her own and nobody to bring her water / get up to fetch water · I was parched', claim: 'whom water is brought to lies abed, sick with the illness named and thirsty (under 0.35) as it is weighed; "nothing to drink since ..." is said only by one who shares their roof, and says when they last drank as the calendar says it; "nobody at home free to bring her water" only when they have a roof and no one of their house is awake, well, big enough, in the village, empty-handed and free; "everyone at home was asleep" only when they have a roof, others live under it, and every one of those is asleep; "no roof of her own" only when they have none; "her", "his" or "him" as they are; the one bringing it is awake and well; "get up to fetch water" only by one sick and parched (thirst under 0.12)' });
+rule('water-why', { kind: 'why', sev: 'false', tpl: 'bring water · {Q} lay sick with {ill} and had had nothing to drink since this morning / bring water · {Q} lay sick with {ill}, with nobody at home free to bring her water / ... , and everyone at home was asleep / ... , with no roof of her own and nobody to bring her water / get up to fetch water · I was parched', claim: 'whom water is brought to lies abed, sick with the illness named and thirsty (under 0.35) as it is weighed; "nothing to drink since ..." is said only by one who shares their roof and saw that last drink (awake under the same roof, or out of doors close by), and says when it was as the calendar says it (before sunrise last night, the morning to noon, the afternoon to sunset, then the evening); "nobody at home free to bring her water" only when they have a roof and no one of their house is awake, well, big enough, in the village, empty-handed and free; "everyone at home was asleep" only when they have a roof, others live under it, and every one of those is asleep; "no roof of her own" only when they have none; "her", "his" or "him" as they are; the one bringing it is awake and well; "get up to fetch water" only by one sick and parched (thirst under 0.12)' });
 rule('water-said', { kind: 'mind', sev: 'false', tpl: 'Fetching water for {Q}. / Giving {Q} water. / Brought {Q} water. / {H} brought me water. / Parched. Getting up to drink from the jar.', claim: 'one fetching water for {Q} has that plan, for {Q}; giving or having brought {Q} water, they are at {Q}\'s side (the same building, or within 2.5 m out of doors) and {Q} lives; "{H} brought me water." is written as {H} gives it, at my side, and is what is kept of who last brought it; "Parched." only while thirst is under 0.12 and sick' });
 rule('abed-why', { kind: 'why', sev: 'false', tpl: 'lie abed · I was sick with {ill} / sleep · I was worn out / Lying abed: {ing}, day N. / Sick with {ill}. Going home to lie abed.', claim: 'a sleep chosen while the sickness weighs most reads "lie abed" and names the illness the person has (never "I am worn out"); "lie abed" only when they are sick and it weighs most; "Lying abed: ..." while they lie abed, naming the illness they have and its day (d + 1)' });
 // (the words of each setting, after the name of the one who fell ill: the line must name the setting it took in)
@@ -293,7 +293,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   const RE_ABED = /^(?:Lying abed: (.+), day (\d+)|Sick with (.+)\. Going home to lie abed)\.$/;
   // (the sick given water: THIRSTY and PARCHED as sick.js and sim.js have them; see water-why, water-said)
   const THIRSTY = 0.35, PARCHED = 0.12, BUSYW = new Set(['flee', 'fight', 'raid', 'douse', 'trade', 'found', 'settle', 'bringwater']);
-  const RE_WATER_WHY = /^(\S+) (?:lies|lay) sick with (.+?)(?: and (?:has|had) had nothing to drink (since last night|since this morning|since yesterday|for days)| and (?:is|was) (thirsty)|, with nobody at home (?:free )?to bring (her|him) water|, with no roof of (her|his) own and nobody to bring (her|him) water|, and everyone at home (?:is|was) (asleep))$/;
+  const RE_WATER_WHY = /^(\S+) (?:lies|lay) sick with (.+?)(?: and (?:has|had) had nothing to drink (since last night|since this morning|since this afternoon|since this evening|since yesterday|for days)| and (?:is|was) (thirsty)|, with nobody at home (?:free )?to bring (her|him) water|, with no roof of (her|his) own and nobody to bring (her|him) water|, and everyone at home (?:is|was) (asleep))$/;
   const RE_WATER_SAID = /^(?:Fetching water for (\S+)|Giving (\S+) water|Brought (\S+) water|(\S+) brought me water|(Parched)(?:, and the jar is empty)?\. Getting up to drink (?:from the jar|at the water))\.$/;
   const TALKED = /^(?:A good talk with|Words with|Had a good talk with|Had a word with|Had words with|.+ stopped to talk|.+ had (?:a word|words) with me|.+ and I did not see eye to eye)/;
   const PLAY_NEAR = 5;                                                                 // a playmate named is this close (CV games that spread out: their circle's radius + 2 m)
@@ -548,22 +548,23 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   // A line or a reason with a time word stays on the card while S.t moves on: when it was written, the sighting it was
   // said from is kept (keyed by the words with the time word taken out, since the sim moves the time word on a day at
   // midnight), and the time word is checked against it at every look (ago-shown).
-  const AGONORM = /\b(?:since this morning|since last night|since yesterday|for days|just now|an hour ago|this morning|earlier today|last night|yesterday|a few days ago|a while ago)\b/g;
+  const AGONORM = /\b(?:since this morning|since this afternoon|since this evening|since last night|since yesterday|for days|just now|an hour ago|this morning|earlier today|last night|yesterday|a few days ago|a while ago)\b/g;
   const agoKey = (s) => s.replace(AGONORM, '~'), saidFrom = new WeakMap();
-  function keepSaid(p, text) { if (!p.seen || p.seen.t < -1e8 || !(AGO.test(text) || bareLook(text)) || !STOREISH.test(text)) return; (saidFrom.get(p) || saidFrom.set(p, new Map()).get(p)).set(agoKey(text), p.seen.t); }
+  function keepSaid(p, text, seen = p.seen) { if (!seen || seen.t < -1e8 || !(AGO.test(text) || bareLook(text)) || !STOREISH.test(text)) return; (saidFrom.get(p) || saidFrom.set(p, new Map()).get(p)).set(agoKey(text), seen.t); }
   const saidAt = (p, text) => { const m = saidFrom.get(p), t = m && m.get(agoKey(text)); return t == null ? null : t; };
   // "when I (last) looked": a look of my own (see the `seen` setter in hook())
   const seenSrc = new WeakMap();                                                       // a p.seen object -> 'own' | 'told' | 'never' | 'before' (kept before we watched)
-  function chkLooked(p, text) {
+  function chkLooked(p, text, seen = p.seen) {
     if (!/when I (?:last )?looked\b/.test(text)) return null;
-    const seen = p.seen, src = seen ? (seen.t < -1e8 ? 'never' : seenSrc.get(seen) || 'before') : 'never';
+    const src = seen ? (seen.t < -1e8 ? 'never' : seenSrc.get(seen) || 'before') : 'never';
     if (src === 'never') return ['never-looked', `${p.name} has never seen the store`];
     if (src === 'told') return ['told-not-seen', `the last sighting (${f1(S.t - seen.t)} h ago) came from someone else in talk${seen.by != null && seen.by !== p.id ? ` (${S.people.find((q) => q.id === seen.by)?.name ?? '#' + seen.by})` : ''}`];
     return null;
   }
   // "Nobody had cooked.": the pot empty, and no pot cooked at this fire since sunrise (from what we have watched)
   const cookedAt = new Map();                                                           // village id -> S.t of the last pot cooked
-  const talkedAt = new Map(), wordsSaid = [], seenAsleep = new Map(), giftDays = new Set();      // (word-seen, call-asleep, gift-need)
+  const cupAt = new Map(); let cupFor = null;                                           // (a cup drawn at the water: see the drawFor and giveWater wrappers)
+  const talkedAt = new Map(), wordsSaid = [], seenAsleep = new Map(), lastIn = new Map(), giftDays = new Set();      // (word-seen, call-asleep, gift-need)
   // (each one's talk steps ended at these moments: all of them since a while before the last look, not only the last, since
   // a second talk between the same two can end before the first is read at the next look)
   const endedAt = (id, ms) => { const v = talkedAt.get(id); return Array.isArray(v) ? v.includes(ms) : v === ms; };
@@ -857,7 +858,20 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   function weigh(p) {
     const f = new Map(), sees = !p.in && !p.io;
     for (const id in p.rel || {}) { if (!(p.rel[id].a > 0.3)) continue; const q = S.people.find((x) => x.id === +id && !x.gone); if (q) f.set(q.id, { door: doorKeyOf(q), seen: sees && inSightOf(q, p), seen15: sees && inSightOf(q, p, sightR() + 0.01), brief: brief(q, p) }); }
-    weighed.set(p, { ms: S.ms, f });
+    weighed.set(p, { ms: S.ms, f, seen: p.seen });
+  }
+  // A reason about the store is worded from a sighting: the one held as the choice was weighed (the sim words most reasons
+  // then), or the latest (a job's reason is worded from it, since a word had as a plan was set going may have brought news:
+  // sim.js decide). A talk in that same moment can put another's sighting in place of one's own before the reasons are
+  // written down; the reason is held to whichever of the two it was worded from (the first that bears it out, else the
+  // latest), and that is the sighting it is held to while it shows (keepSaid). (Repair round of build 24: a reason worded
+  // from one's own look that morning was held to a friend's sighting passed on in a talk the same minute.)
+  function sightings(p) { const w = weighed.get(p), now = p.seen; return w && w.ms === S.ms && w.seen && w.seen !== now ? [now, w.seen] : [now]; }
+  const storeRes = (p, why, s) => { const t = s ? s.t : -1e9; return [AGO.test(why) && STOREISH.test(why) ? chkAgo(p, why, t) : bareLook(why) ? chkBare(p, t, S.t) : null, chkLooked(p, why, s)]; };
+  function storeWhy(p, why) {
+    const xs = sightings(p); let s = xs[0], r = storeRes(p, why, s);
+    for (let i = 1; i < xs.length && (r[0] || r[1]); i++) { const r2 = storeRes(p, why, xs[i]); if (!r2[0] && !r2[1]) { s = xs[i]; r = r2; } }
+    return { s, ago: r[0], looked: r[1] };
   }
   // "sit at my own door · it was quiet at my own door / Kala and Dugar were at my door": who is at that door as it is weighed
   // (holding a place at it, or holding no place and within 3 m of it and outside the ring round the fire, at something done
@@ -950,9 +964,11 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       else if ((m = label.match(/^go over to (\S+)$/))) { const q = named(m[1], p), w = asWeighed(p, q); event('why-in-sight', p, line, (w ? w.seen15 : inSightOf(q, p, sightR() + 0.01)) ? null : ['not-in-sight', q ? (w ? `as weighed: ${w.brief}` : brief(q, p)) : `nobody called ${m[1]}`], list); }
       else if (STORE.some(([re]) => re.test(why))) event('why-store', p, line, chkStore(p, why, true), list);
       if ((m = why.match(/the woodpile was down to (\d+)/)) && C.woodFor) event('woodpile-low', p, line, +m[1] < C.woodFor() ? null : ['big-pile', `${m[1]} is not short of the ${f1(C.woodFor())} the fire wants laid by now`], list);
-      if (AGO.test(why) && STOREISH.test(why)) { event('ago-true', p, line, chkAgo(p, why), list); keepSaid(p, why); }
-      else if (bareLook(why)) { event('ago-true', p, line, chkBare(p, p.seen ? p.seen.t : -1e9, S.t), list); keepSaid(p, why); }
-      if (/when I (?:last )?looked\b/.test(why)) event('looked-self', p, line, chkLooked(p, why), list);
+      if ((AGO.test(why) && STOREISH.test(why)) || bareLook(why) || /when I (?:last )?looked\b/.test(why)) {      // (against the sighting it was worded from: see storeWhy)
+        const sw = storeWhy(p, why);
+        if ((AGO.test(why) && STOREISH.test(why)) || bareLook(why)) { event('ago-true', p, line, sw.ago, list); keepSaid(p, why, sw.s); }
+        if (/when I (?:last )?looked\b/.test(why)) event('looked-self', p, line, sw.looked, list);
+      }
       if (/^i /.test(why) || /sleeping under canvas/i.test(why)) event('roof-motive', p, line, chkRoof(p, why, true), list);
     }
   }
@@ -983,6 +999,21 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     return null;
   }
   // The sick given water (water-why, water-said; THIRSTY, PARCHED and the lines are written with RE_ABED, above).
+  // "since ..." of a drink, by the calendar: the same day, before sunrise is last night, the morning runs to noon, the
+  // afternoon to sunset, then the evening (an hour's give at either end of the light); the day before is yesterday; before
+  // that, for days.
+  function sinceOk(word, t) {
+    const dT = Math.floor(t / 24), days = Math.floor(S.t / 24) - dT, h = t - dT * 24, up = sunrise(dT % 365), down = sunset(dT % 365);
+    return { 'since last night': days === 0 && h < up + 1, 'since this morning': days === 0 && h >= up - 1 && h < 12, 'since this afternoon': days === 0 && h >= 12 && h < down + 0.5, 'since this evening': days === 0 && h >= down - 1, 'since yesterday': days === 1, 'for days': days >= 2 }[word] === true;
+  }
+  // Who of their household saw each drink, as it was taken: awake under the same roof, or out of doors within 12 m (see the
+  // drink, fill and giveWater wrappers below). "Nothing to drink since ..." is said only by one who saw the last one.
+  const drankSeen = new Map();
+  function sawDrink(q) {
+    if (!q || q.gone) return; const by = new Set(), a = at(q), near = [];
+    if (q.home) for (const c of S.people) { if (c === q || c.gone || c.asleep || c.home !== q.home) continue; const b = at(c), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (q.in ? c.in === q.in : !c.in && !c.io && d <= 12) by.add(c.id); else near.push(`${c.name} ${c.in ? (c.in === q.in ? 'in the same house' : 'in another house') : f1(d) + ' m off'}`); }
+    drankSeen.set(q.id, { t: q.drank, by, where: near.join(', ') || 'nobody of the house awake' });
+  }
   const besideW = (p, q) => (p.in || q.in ? !!p.in && p.in === q.in : dist(p, q) <= 2.5 + 1e-6);
   const freeAtHome = (c, q) => c !== q && !c.gone && !c.asleep && !c.sick && c.age >= HELPS && c.village === q.village && !c.carry && !(c.task && BUSYW.has(c.task.k));
   function chkWaterWhy(p, label, why) {
@@ -997,7 +1028,12 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     const mate = !!p.home && p.home === q.home;
     if (m[3] || m[4]) {
       if (!mate) return ['not-housemate', `${p.name} does not live under ${q.name}'s roof`];
-      if (m[3]) { if (q.drank == null) return ['drank-unknown', `when ${q.name} last drank is not kept`]; const s = C.sinceWhen(q.drank); if (s !== m[3]) return ['wrong-since', `${q.name} last drank at ${clock(q.drank)}: ${s}`]; }
+      if (m[3]) {
+        if (q.drank == null) return ['drank-unknown', `when ${q.name} last drank is not kept`];
+        if (!sinceOk(m[3], q.drank)) return ['wrong-since', `${q.name} last drank at ${clock(q.drank)} on day ${Math.floor(q.drank / 24)}, "${m[3]}" on day ${Math.floor(S.t / 24)}`];
+        const d = drankSeen.get(q.id);      // (who was by at that drink, as watched; a drink before we were watching is let be)
+        if (d && d.t === q.drank && !d.by.has(p.id)) return ['drink-unseen', `${p.name} was not by when ${q.name} last drank (${clock(q.drank)}): ${d.where}`];
+      }
       return null;
     }
     const woman = q.sex === 'f', wrongP = ['wrong-pronoun', `${q.name} is ${woman ? 'a woman' : 'a man'}`];
@@ -1051,7 +1087,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       return null;
     }
     if (k === 'b') { const b = S.bodies.find((x) => x.id === src[1]); return b && b.ill && b.ill.s === s.id ? null : ['no-such-body', `no body of #${src[1]} carrying it`]; }
-    if (k === 'w' && how === 'water') { const f = C.foulAt(q.x, q.z); return f[0] > 0 && f[1] && f[1][3] === src[3] && f[1][4] === src[4] ? null : ['not-that-water', f[0] > 0 ? `fouled most by ${f[1][3]} #${f[1][4]}` : 'the water was clean there']; }
+    if (k === 'w' && how === 'water') { const f = cupFor && cupFor.q === q.id && cupFor.f ? cupFor.f : C.foulAt(q.x, q.z); return f[0] > 0 && f[1] && f[1][3] === src[3] && f[1][4] === src[4] ? null : ['not-that-water', f[0] > 0 ? `fouled most by ${f[1][3]} #${f[1][4]}` : 'the water was clean there']; }
     if (k === 'w' && how === 'jar') { const v = vil(q), j = v && v.jarFoul; return j && j[1] && j[1][3] === src[3] && j[1][4] === src[4] ? null : ['not-that-jar', j ? `the jar was fouled from ${j[1]?.[3]}` : 'the jar was clean']; }
     if (k === 'f' && src[2] === 'pot') { const v = vil(q); return v && v.potFoul && v.potFoul[0] === src[1] ? null : ['no-foul-pot', 'no pot cooked with the flux']; }
     if (k === 't') return S.cart && S.cart.ill && S.cart.ill.ev === src[1] ? null : ['no-cart', 'no coughing trader'];
@@ -1177,6 +1213,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       else if (dist(p, q) > 2.5) res = [dist(p, q) > 10 ? 'far' : 'apart', `${q.name} was ${f1(dist(p, q))} m away (${doingOf(q)})`];
       const worked = p.work.heal || 0, r = heal(p, id, ...rest), last = q && q.mind[q.mind.length - 1], e = last && last[1] === `${p.name} came and saw to me.` ? last : null;
       if ((p.work.heal || 0) === worked && !e) return r;                                 // (it did not take effect: the healer went after the patient instead)
+      if (q && !q.asleep && !p.asleep) seenAsleep.delete(`${p.id}_${q.id}`);              // (tended awake, beside them: seen awake since; see call-asleep)
       event('heal-reach', q || p, `${p.name} tends ${q ? q.name : C.anyone(id)?.name ?? '#' + id}${e ? `: "${e[1]}"` : ''}`, res, e);
       return r;
     };
@@ -1195,6 +1232,16 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       const r = gift(p, uid, ...rest);
       if (u && v) giftJudge(p, v, u, open, p.renown > r0, S.events.slice(n0).filter((e) => e.type === 'gift').length, day);
       return r;
+    };
+    // a drink, and who of the drinker's household saw it (see water-why)
+    for (const k of ['drink', 'fill']) { const f = F[k]; if (f) F[k] = (p, ...rest) => { const t0 = p.drank, r = f(p, ...rest); if (p.drank !== t0) sawDrink(p); return r; }; }
+    // (a cup drawn at the water and carried to a bed: what fouled the water where it was drawn, read there as it was drawn,
+    // is what its drink is held to, not the water at the bedside)
+    const drawW = F.drawFor; if (drawW) F.drawFor = (p, ...rest) => { const r = drawW(p, ...rest); cupAt.set(p.id, C.foulAt(p.x, p.z)); return r; };
+    const giveW = F.giveWater; if (giveW) F.giveWater = (p, id, ...rest) => {
+      const q = S.people.find((x) => x.id === id && !x.gone), t0 = q && q.drank; cupFor = p.carry && p.carry[4] === 'water' ? { q: id, f: cupAt.get(p.id) || null } : null;
+      let r; try { r = giveW(p, id, ...rest); } finally { cupFor = null; }
+      if (!p.carry) cupAt.delete(p.id); if (q && q.drank !== t0) sawDrink(q); return r;
     };
     const cooked = F.cooked; if (cooked) F.cooked = (p, ...rest) => { const v = vil(p), before = v ? v.stock.stew : 0, r = cooked(p, ...rest); if (v && v.stock.stew > before) cookedAt.set(v.id, S.t); return r; };
     const give = F.give; if (give) F.give = (p, ...rest) => { if (p.carry && p.carry[0] === 'body') { shown('body-store'); bad('body-store', p, p.say || '(put down)', `${p.name} put the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} down at the store`, 'put-down-at-the-store'); } return give(p, ...rest); };
@@ -1284,6 +1331,14 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       if (q.asleep) { for (const o of S.people) if (o !== q && !o.gone && !o.asleep && o.in === q.in) seenAsleep.set(`${o.id}_${q.id}`, S.t); }
       else for (const o of S.people) if (o !== q && !o.gone && !o.asleep && o.in === q.in) seenAsleep.delete(`${o.id}_${q.id}`);
     }
+    // (and who saw them get up: asleep in a house at the last look and awake now, wherever they are, with me awake now and in
+    // that house now or awake in it at the last look: I saw them up, whether they stayed in or went out. Within the minute it
+    // cannot be told whether I was there the moment they rose, so this lets it be)
+    if (seenAsleep.size) for (const q of S.people) {
+      const was = lastIn.get(q.id); if (!was || !was[1] || q.asleep || q.gone) continue;
+      for (const o of S.people) { if (o === q || o.gone || o.asleep) continue; const ow = lastIn.get(o.id); if (o.in === was[0] || (ow && ow[0] === was[0] && !ow[1])) seenAsleep.delete(`${o.id}_${q.id}`); }
+    }
+    lastIn.clear(); for (const q of S.people) if (!q.gone && q.in) lastIn.set(q.id, [q.in, !!q.asleep]);
     const folk = S.people.filter((q) => !q.gone && q.age >= WALKS);
     const badNow = new Set(), hardNow = new Set();
     const kindNow = { say: new Set(), why: new Set(), mind: new Set(), card: new Set(), scene: new Set(), event: new Set() };
@@ -1423,6 +1478,9 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     ok('store: "the store was well stocked" is a past claim, held to the sighting', (() => { const sv = { t: S.t - 0.2, food: 1e6, stew: 0, water: 9, wood: 9 }, thin = { ...sv, food: 1 }; const t = 'Gather: there is a winter to lay in for, though the store was well stocked when I looked this morning.'; return chkStore({ ...p, seen: sv }, t) === null && chkStore({ ...p, seen: sv }, t, true) === null && (chkStore({ ...p, seen: thin }, t, true) || [])[0] === 'beyond-knowledge'; })());
     const own = { t: S.t - 3 }, told = { t: S.t - 3 }; seenSrc.set(own, 'own'); seenSrc.set(told, 'told');
     ok('looked: my own look passes, a told one and none fail', chkLooked({ name: 'T', seen: own }, 'the store was empty when I looked') === null && (chkLooked({ name: 'T', seen: told }, 'when I last looked') || [])[0] === 'told-not-seen' && (chkLooked({ name: 'T', seen: { t: -1e9 } }, 'when I last looked') || [])[0] === 'never-looked');
+    { const mine = { t: S.t - 0.01, by: 1 }, theirs = { t: S.t - 0.005, by: 2, from: 2 }, me = { name: 'T', id: 1, seen: theirs }, why = 'the store was empty when I looked'; seenSrc.set(mine, 'own'); seenSrc.set(theirs, 'told');
+      const alone = storeWhy(me, why); weighed.set(me, { ms: S.ms, f: new Map(), seen: mine }); const talked = storeWhy(me, why); weighed.set(me, { ms: S.ms - 1, f: new Map(), seen: mine }); const later = storeWhy(me, why);
+      ok('looked: a reason worded from my own look as I weighed it passes though a talk that moment brought another\'s sighting; with no such look, or one weighed before, it fails', talked.ago === null && talked.looked === null && talked.s === mine && (alone.looked || [])[0] === 'told-not-seen' && (later.looked || [])[0] === 'told-not-seen', JSON.stringify([alone, talked, later].map((x) => [x.ago, x.looked]))); }
     ok('roof: a lower-case reason fails', (chkRoof(p, 'i am tired of sleeping under canvas', true) || [])[0] === 'lower-case-i');
     ok('going: on-the-way lines are read', ['Thirsty. Going to the well.', 'Nothing pressing. Walking out to the edge of the wood.', 'Wolves! Running for shelter.', 'Going to play.'].every((t) => RE_GOING.test(t)) && !['Playing on my own.', 'Ongoing to the well.', 'Drinking at the well.'].some((t) => RE_GOING.test(t)));
     ok('asks: past asks are read', 'Asa asked me to play.'.match(ASKED)?.[1] === 'Asa' && 'Asked Ivo and Pell to play.'.match(ASKED)?.[2] === 'Ivo and Pell');
@@ -1714,6 +1772,10 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
         const t2 = chkTake(a, S.ills[S.ills.length - 1], ['p', b.id, 'near'], 'near'), t3 = chkTake(a, S.ills[S.ills.length - 1], ['p', b.id, 'bed'], 'bed');
         a.x = b.x + 1.5; const t4 = chkTake(a, S.ills[S.ills.length - 1], ['p', b.id, 'near'], 'near');
         ok('sick-chain: as it takes, a source carrying nothing, one 9 m off "close by", a bed not shared fail; one 1.5 m off passes', ok2(t1, 'source-not-carrying') && ok2(t2, 'not-near') && ok2(t3, 'not-a-bed') && ok2(t4, null), JSON.stringify([t1, t2, t3, t4]));
+        // (a cup drawn at the water and given at a bed: held to what fouled the water where it was drawn, not the water at the bed)
+        { const fl = { id: -8, k: 'flux', name: 'the flux' }, ws = ['w', 3, 4, 'grave', 77], here = C.foulAt(a.x, a.z), clean = !(here[0] > 0 && here[1] && here[1][3] === 'grave' && here[1][4] === 77);
+          cupFor = { q: a.id, f: [0.4, ws] }; let w1, w2; try { w1 = chkTake(a, fl, ws, 'water'); w2 = chkTake(a, fl, ['w', 3, 4, 'body', 5], 'water'); } finally { cupFor = null; } const w3 = chkTake(a, fl, ws, 'water');
+          ok('sick-chain: a cup drawn at the water and drunk abed is held to the water where it was drawn (its source passes, another fails); with no cup, to the water where the drinker is (that source fails there)', clean && ok2(w1, null) && ok2(w2, 'not-that-water') && ok2(w3, 'not-that-water'), JSON.stringify([clean, w1, w2, w3])); }
         const c = { s: -9, k: 'cough', src: ['p', b.id, 'fire'], how: 'fire', t0: S.t, gen: 0 };
         const k1 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough.`), k2 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the flux.`), k3 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough, before anyone knew ${b.name} was sick.`);
         takes.set(a.id, { n: 2, how: 'fire' }); const k4 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough, on 5 days.`), k5 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough, on 2 days.`); takes.delete(a.id);
@@ -1747,7 +1809,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
           try {
             a.sick = { s: 0, k: 'cough', st: 1, sev: 0.6, pk: 0.6, d: 2 }; a.asleep = true; a.task = { k: 'sleep', steps: [['sleep']], i: 0, abed: 1 }; a.need.thirst = 0.2; a.home = -31; a.drank = S.t - 30; a.leg = null; a.in = 0;
             Object.assign(b, { home: -31, asleep: false, task: null, carry: null, sick: null, village: a.village, leg: null, in: 0, x: a.x + 1, z: a.z }); Object.assign(c3, { home: -32, asleep: false, sick: null });
-            const since = C.sinceWhen(a.drank), other = since === 'for days' ? 'since this morning' : 'for days', pro = a.sex === 'f' ? 'her' : 'him', wrongPro = a.sex === 'f' ? 'him' : 'her';
+            a.drank = Math.floor(S.t / 24) * 24 - 6; const since = 'since yesterday', other = 'for days', pro = a.sex === 'f' ? 'her' : 'him', wrongPro = a.sex === 'f' ? 'him' : 'her';      // (the last drink at 18:00 the day before)
             const y1 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and had had nothing to drink ${since}`), y2 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and had had nothing to drink ${other}`);
             const y3 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the flux and was thirsty`), y5 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough and had had nothing to drink ${since}`);
             const y6 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough, with nobody at home free to bring ${pro} water`);
@@ -1755,6 +1817,11 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
             b.asleep = true; const y7 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough, with nobody at home free to bring ${pro} water`), y8 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough, with nobody at home free to bring ${wrongPro} water`); b.asleep = false;
             a.task = { k: 'sleep', steps: [['sleep']], i: 0 }; const y9 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and was thirsty`); a.task = { k: 'sleep', steps: [['sleep']], i: 0, abed: 1 };
             ok('water-why: a housemate\'s "nothing to drink since ..." as the calendar says it passes; the wrong "since", another illness, one not thirsty, one not of the house saying it, one not abed: each fails', ok2(y1, null) && ok2(y2, 'wrong-since') && ok2(y3, 'other-illness') && ok2(y4, 'not-thirsty') && ok2(y5, 'not-housemate') && ok2(y9, 'not-abed'), JSON.stringify([y1, y2, y3, y4, y5, y9]));
+            { const keep = drankSeen.get(a.id), day = Math.floor(S.t / 24) * 24, up = sunrise(Math.floor(S.t / 24) % 365), dn = sunset(Math.floor(S.t / 24) % 365), say = (w) => `${a.name} lay sick with the cough and had had nothing to drink ${w}`;
+              const tNow = S.t; S.t = day + 23.5; const cal = [[day + up - 2, 'since last night'], [day + 9, 'since this morning'], [day + 13, 'since this afternoon'], [day + dn + 1, 'since this evening']].map(([t, word]) => { a.drank = t; return [word, chkWaterWhy(b, 'bring water', say(word)), chkWaterWhy(b, 'bring water', say(word === 'since this afternoon' ? 'since this morning' : 'since this afternoon'))]; });
+              a.drank = day + 13; drankSeen.set(a.id, { t: a.drank, by: new Set([b.id]), where: '' }); const u1 = chkWaterWhy(b, 'bring water', say('since this afternoon')); drankSeen.set(a.id, { t: a.drank, by: new Set(), where: 'test' }); const u2 = chkWaterWhy(b, 'bring water', say('since this afternoon')), u3 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and was thirsty`);
+              S.t = tNow; a.drank = day - 6; if (keep) drankSeen.set(a.id, keep); else drankSeen.delete(a.id);
+              ok('water-why: "since last night / this morning / this afternoon / this evening" read by the calendar (a drink at 13:00 is "since this afternoon", not "this morning"); a housemate who saw the last drink may say when it was, one who did not fails, and "was thirsty" needs no seeing', cal.every((c) => c[1] === null && (c[2] || [])[0] === 'wrong-since') && ok2(u1, null) && ok2(u2, 'drink-unseen') && ok2(u3, null), JSON.stringify([cal, u1, u2, u3])); }
             ok('water-why: "nobody at home free to bring her water" fails while one of the house is free, passes when they are asleep, fails with the wrong pronoun', ok2(y6, 'someone-at-home') && ok2(y7, null) && ok2(y8, 'wrong-pronoun'), JSON.stringify([y6, y7, y8]));
             // ("everyone at home was asleep": the one housemate asleep passes, awake fails; "no roof of her own": with none passes, with one fails, and "nobody at home" of one with no roof fails)
             const his = a.sex === 'f' ? 'her' : 'his', wrongHis = a.sex === 'f' ? 'his' : 'her', asl = `${a.name} lay sick with the cough, and everyone at home was asleep`, roof = (x, y) => `${a.name} lay sick with the cough, with no roof of ${x} own and nobody to bring ${y} water`;

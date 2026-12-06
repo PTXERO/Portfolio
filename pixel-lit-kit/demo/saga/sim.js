@@ -142,8 +142,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if (days === 1) return h >= sunset(doy) - 0.5 ? 'last night' : 'yesterday';
     return days <= 6 ? 'a few days ago' : 'a while ago';
   }
-  const DAYWORD = /\b(?:since this morning|since last night|since yesterday|this morning|earlier today|last night|yesterday)\b/g;
-  const NEXTDAY = { 'since this morning': 'since yesterday', 'since last night': 'since yesterday', 'since yesterday': 'for days', 'this morning': 'yesterday', 'earlier today': 'yesterday', 'last night': 'a few days ago', yesterday: 'a few days ago' };
+  const DAYWORD = /\b(?:since this morning|since this afternoon|since this evening|since last night|since yesterday|this morning|earlier today|last night|yesterday)\b/g;
+  const NEXTDAY = { 'since this morning': 'since yesterday', 'since this afternoon': 'since yesterday', 'since this evening': 'since yesterday', 'since last night': 'since yesterday', 'since yesterday': 'for days', 'this morning': 'yesterday', 'earlier today': 'yesterday', 'last night': 'a few days ago', yesterday: 'a few days ago' };
   const dayOn = (s) => (typeof s === 'string' ? s.replace(DAYWORD, (w) => NEXTDAY[w]) : s);
   // midnight: the lines and reasons still showing that say when something was seen, a day further off ("this morning"
   // is "yesterday" now). ("just now" and "an hour ago" are said only in lines that end within the hour: see decide.)
@@ -498,8 +498,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // (the fireside lines are worked out again only when this plan seats them at the fire or gets them up from it: see satAt)
   function plan(p, k, steps, say = '', stay = false) {
     const was = satAt(p), v0 = p.village;
-    leave(p); settle(p); halt(p); p.asleep = false;
+    const up = p.asleep; leave(p); settle(p); halt(p); p.asleep = false;
     if (p.io) { p.in = p.io[1] > 0 ? p.io[0] : 0; p.io = null; }
+    if (up) wokeIn(p);
     p.task = shapeTask({ k, steps: p.in && !stay ? [['out'], ...steps] : steps, i: 0, path: null, pi: 0, t0: 0, t1: 0 }); p.say = say; if (say) note(p, say); p.act = 'idle';
     if (deciding === p) { if (!made) made = p.task; } else setWhy(p, setBy(k, say));
     if (spotNext && spotNext[0] === p.id && spotNext[3] === S.ms) p.task.spot = [spotNext[1], spotNext[2], spotNext[4], spotNext[5]]; spotNext = null;      // the place is held for as long as the plan lasts
@@ -547,8 +548,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
       if (kind === 'sleep') {
         settle(p);
         // (asleep: the line that took them to bed has done its work; one with no roof says where they lie, as before)
-        if (!p.asleep) { p.asleep = true; p.act = 'sleep'; if (!BEDDED.test(p.say || '')) p.say = task.abed && p.sick && p.in ? C.abedLine(p) : 'Asleep.'; if (p.age >= ADULT) playBy(p); }
-        else if (rouse(p)) { p.asleep = false; p.act = 'idle'; task.i++; if (!p.in && waiting.size) watchFor(p); continue; }
+        if (!p.asleep) { p.asleep = true; p.act = 'sleep'; if (!BEDDED.test(p.say || '')) p.say = task.abed && p.sick ? (p.in ? C.abedLine(p) : !p.home && village(p.village) ? bedLine(village(p.village)) : 'Asleep.') : 'Asleep.'; if (p.age >= ADULT) playBy(p); }      // (back to sleep after a drink brought or fetched: the line they lay down with)
+        else if (rouse(p)) { p.asleep = false; p.act = 'idle'; task.i++; wokeIn(p); if (!p.in && waiting.size) watchFor(p); continue; }
         wake(p, 0, S.ms + 1800000); return;
       }
       const fx = C.FX[st[1]], n = st.length, ok = n === 2 ? fx(p) : n === 3 ? fx(p, st[2]) : n === 4 ? fx(p, st[2], st[3]) : fx(p, ...st.slice(2));      // 'fx' (no copy made of the step for the commonest)
@@ -565,7 +566,9 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // PARCHED: twice the 0.06 at which one well wakes to drink (below): fever and the flux take water faster and leave
   // them slow on their feet, so they get up with an hour's sleep of thirst (0.06 an hour) still in hand.
   const PARCHED = 0.12;
-  const parched = (p, v) => p.need.thirst < PARCHED && !!p.sick && !!v && !C.waterComing(p) && (look(p, v).water > 0 || !!C.waterFor(p, v));
+  // (asleep, as rouse asks it, from what they last saw of the jar and whether there is water to go to at all: no look
+  // taken and no place by the water held in their sleep; awake, as decide asks it, from a look and the place itself)
+  const parched = (p, v) => p.need.thirst < PARCHED && !!p.sick && !!v && !C.waterComing(p) && (p.asleep ? (p.seen?.water || 0) > 0 || C.waterKnown(v) : look(p, v).water > 0 || !!C.waterFor(p, v));
   let upParched = 0;
   function rouse(p) {
     const c = sun(), n = p.need, v = village(p.village), early = c.up - 0.2 + (1 - p.g.dil) * 1.3, day = c.h > early && c.h < Math.max(c.down + 1.5, 20.5);
@@ -578,7 +581,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     return false;
   }
   // Stop whatever it is and think again, now.
-  function drop(p) { const was = satAt(p), v0 = p.village; leave(p); settle(p); halt(p); p.asleep = false; if (p.io) { p.in = p.io[1] > 0 ? p.io[0] : 0; p.io = null; } p.task = null; p.act = 'idle'; decide(p); sat(p, was, v0); }
+  function drop(p) { const was = satAt(p), v0 = p.village, up = p.asleep; leave(p); settle(p); halt(p); p.asleep = false; if (p.io) { p.in = p.io[1] > 0 ? p.io[0] : 0; p.io = null; } if (up) wokeIn(p); p.task = null; p.act = 'idle'; decide(p); sat(p, was, v0); }
   // (the fireside lines want working out again only when somebody sits down there or gets up: a plan begun or ended
   // there says so itself, and so does a moment that finds them seated who were not, or the other way about)
   function satAt(p) { if (p.leg || !SEATED.has(p.act) || p.gone || p.in || p.io || p.asleep || p.age < WALKS) return false; const v = village(p.village); return !!v && (p.x - v.x - 0.5) ** 2 + (p.z - v.z - 0.5) ** 2 < 12.96 && fireSpot(p); }      // (the walking and the busy ruled out first: most are)
@@ -750,8 +753,10 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // door, a friend's, the crops, the flock, the water, the store, the well, the edge of the wood. Each is weighed like
   // any other choice, and the best of them comes to about what taking it easy was always worth. Real places, walked to
   // again and again, are what wear the ways between them.
-  // How long since a look, said as "since ...": by the calendar, like ago().
-  const sinceWhen = (t) => { const days = Math.floor(S.t / 24) - Math.floor(t / 24), h = t - Math.floor(t / 24) * 24; return days <= 0 ? (h < sunrise(Math.floor(t / 24) % 365) + 0.5 ? 'since last night' : 'since this morning') : days === 1 ? 'since yesterday' : 'for days'; };
+  // How long since a look or a drink, said as "since ...": by the calendar, like ago(). The same day: before sunrise is last
+  // night, then the morning until noon, the afternoon until sunset, and the evening. (Repair round of build 24: a drink at
+  // one in the afternoon was said to be "since this morning".)
+  const sinceWhen = (t) => { const d = Math.floor(t / 24), days = Math.floor(S.t / 24) - d, h = t - d * 24; return days <= 0 ? (h < sunrise(d % 365) + 0.5 ? 'since last night' : h < 12 ? 'since this morning' : h < sunset(d % 365) ? 'since this afternoon' : 'since this evening') : days === 1 ? 'since yesterday' : 'for days'; };
   C.sinceWhen = sinceWhen;
   function leisure(p, v, ease, add, dark, hm, seen) {
     // (a warm sun is one that is up: from half an hour after sunrise to half an hour before sunset, not in the dusk once it
@@ -871,9 +876,19 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const v = village(p.village); settle(p);
     if (jar) { if (v.stock.water < 1) { look(p, v, true); note(p, 'The jar is dry.'); gripe(p, 'water', 0.12); return false; } v.stock.water--; }
     else if (walked > 28) { gripe(p, 'water', 0.1 + walked / 400); note(p, `A long way to walk for a drink.`); }
-    p.need.thirst = Math.min(1, p.need.thirst + 0.6); p.drank = S.t;
+    p.need.thirst = Math.min(1, p.need.thirst + 0.6); drankNow(p);
     C.sickDrink(p, jar);
   };
+  // A drink, and which of their household saw it: awake under the same roof, or out of doors within 10 m of them. Only one
+  // who saw the last drink says when it was (sick.js waterWhy). (Repair round of build 24: a housemate who had been out all
+  // day said "nothing to drink since yesterday" of a drink taken at night while they slept.)
+  function drankNow(p) {
+    p.drank = S.t; let by;
+    if (p.home) { const a = pos(p, DRA); for (const c of S.people) { if (c === p || c.home !== p.home || c.gone || c.asleep) continue; if (p.in ? c.in === p.in : !c.in && !c.io && near10(a, pos(c, DRB))) (by || (by = [])).push(c.id); } }
+    p.drankBy = by;
+  }
+  const DRA = [0, 0, -1], DRB = [0, 0, -1], near10 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= 100;
+  C.drankNow = drankNow;
   FX.give = (p) => { const v = village(p.village); if (p.carry) { const [res, k] = p.carry; if (res === 'pot') { v.stock.meat += p.carry[2]; v.stock.fish += p.carry[3]; v.stock.grain += p.carry[4]; } else if (res === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } } else v.stock[res] = (v.stock[res] || 0) + k; p.carry = null; look(p, v, true); } };
   FX.setDown = (p) => { if (!p.carry || p.carry[0] !== 'body') return; const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } p.carry = null; };      // (where they stand, to come back for)
   FX.play = (p) => { settle(p); p.need.joy = clamp(p.need.joy + 0.12); p.need.social = clamp(p.need.social + 0.1); };
@@ -1487,12 +1502,18 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // call goes on there and then rather than at the next minute's look)
   // Who one has seen asleep, and when: going in at a door, or coming out of it, one sees who is asleep in there and who is
   // not; a friend found asleep at home is let sleep, not called on, until that night is over or, by day, for four hours
-  // (see leisure). Being with them awake since puts it right: seen awake in a house, or a word with them (see chat).
+  // (see leisure). Being with them awake since puts it right: seen awake in a house, seen to get up there (wokeIn), a word
+  // with them (see chat), or tending them awake (C.sawAwake, work.js FX.heal).
   function sawIn(p, b) {
     if (p.asleep) return;
     for (const q of S.people) { if (q === p || q.gone || q.in !== b.id) continue; if (q.asleep) (p.slept || (p.slept = {}))[q.id] = S.t; else if (p.slept && p.slept[q.id] != null) delete p.slept[q.id]; }
     if (p.slept) for (const k in p.slept) if (S.t - p.slept[k] > 16) delete p.slept[k];
   }
+  // (one who gets up under a roof is seen to by whoever is awake under it then: no longer taken to be asleep, whether they
+  // stay in or go out, and they may be called on. Repair round of build 24: a healer who saw her patient get up and go out,
+  // and tended her awake out of doors, still counted four hours from the moment she had come in and found her asleep)
+  function wokeIn(p) { if (!p.in) return; for (const o of S.people) if (o !== p && o.slept && o.slept[p.id] != null && o.in === p.in && !o.asleep && !o.gone) delete o.slept[p.id]; }
+  C.sawAwake = (p, q) => { if (p.slept && p.slept[q.id] != null && !q.asleep && !p.asleep) delete p.slept[q.id]; };
   // (still taken to be asleep: seen so within four hours; or seen so in the night, and it is not yet an hour past the sunrise
   // that ends that night)
   const stillAsleep = (t) => { if (S.t - t < 4) return true; const d = Math.floor(t / 24), h = t - d * 24, up = sunrise(d % 365), end = h >= sunset(d % 365) ? (d + 1) * 24 + sunrise((d + 1) % 365) : h < up ? d * 24 + up : -1; return end >= 0 && S.t < end + 1; };

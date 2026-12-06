@@ -156,6 +156,7 @@ export function installWork(C) {
   // wherever on the bank is nearest. A well, once there is one, is closer than any of it.
   C.toWater = (p, v) => toBank(p, nearFire(v, shores(v)));
   C.atWell = (p, w) => { const s = C.claim(p, `well:${w.id}`, C.row(w.x + 0.5, w.z + 1.45, 1, 0, 0.6, 5)); return { x: s ? s[1] : w.x + 0.5, z: s ? s[2] : w.z + 1.45, fx: w.x + 0.5, fz: w.z + 0.5, well: true }; };
+  C.waterKnown = (v) => !!C.built(v, 'well')[0] || shores(v).length > 0;      // (whether there is anywhere to drink: waterFor without holding a place)
   C.waterFor = (p, v) => {
     const well = C.built(v, 'well')[0]; if (well) return C.atWell(p, well);
     return dist(p.x, p.z, v.x, v.z) < 20 ? C.toWater(p, v) : toBank(p, shores(v).slice().sort((a, b) => dist(a[0], a[1], p.x, p.z) - dist(b[0], b[1], p.x, p.z) || a[0] - b[0] || a[1] - b[1]));
@@ -382,7 +383,7 @@ export function installWork(C) {
   FX.butcher = (p, id) => { const it = item(id); if (!it) return false; it.stage = 1; it.res = 0; C.treeRev++; };
   FX.meat = (p, id) => { const it = item(id); if (!it || it.n < 1 || it.stage < 1) return false; const k = Math.min(CAP.food, it.n); it.n -= k; if (it.n <= 0) unitem(it); p.carry = ['meat', k]; C.sickMeat(p, it); bring(p); };
   FX.bucket = (p) => { p.carry = ['water', 0]; };
-  FX.fill = (p) => { if (!p.carry) return false; settle(p); p.carry[1] = CAP.water; C.sickFill(p); C.sickDrink(p); p.need.thirst = Math.min(1, p.need.thirst + 0.5); p.drank = S.t; };
+  FX.fill = (p) => { if (!p.carry) return false; settle(p); p.carry[1] = CAP.water; C.sickFill(p); C.sickDrink(p); p.need.thirst = Math.min(1, p.need.thirst + 0.5); C.drankNow(p); };
   FX.pour = (p) => { const v = village(p.village); if (p.carry) { C.sickPour(p, p.carry[1], v.stock.water); v.stock.water = Math.min(60, v.stock.water + p.carry[1]); p.carry = null; } C.look(p, v, true); learn(p, null, 'haul', 0.05); };
   FX.sowBed = (p, id) => {
     const b = building(id); if (!b || b.stage !== 'fallow' || !p.carry || p.carry[0] !== 'seed' || p.carry[1] < 6) return false;
@@ -457,7 +458,7 @@ export function installWork(C) {
   FX.heal = (p, id) => {
     const q = C.living(id); if (!q) { note(p, `${C.anyone(id)?.name ?? 'They'} is dead.`); return false; }
     if (!beside(p, q)) { p.task.holds = 0; p.task.steps.splice(p.task.i + 1, 0, ['fx', 'tendee', id]); return; }      // (got up and went before it was done: after them)
-    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY);
+    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY);      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
     const said = q.asleep || q.age < WALKS ? '' : `${p.name} came and saw to me.`; if (said) note(q, said); C.release(p, (x) => (x === q ? said : ''));      // (a babe in arms says nothing of it)
     // (a tale of sitting up "night after night" counts the nights spent with this one patient, between sunset and sunrise)
     if (q.sick && q.sick.sev > 0.5 && C.sun().dark) {

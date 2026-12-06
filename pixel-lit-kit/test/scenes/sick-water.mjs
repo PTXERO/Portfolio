@@ -4,7 +4,7 @@
 // them a while, by the tending way.
 export default {
   name: 'sick-water',
-  about: "sickness, water brought to the sick (water-why, water-said): an Emberwick villager lies abed at home with the lung fever at 19:00, thirsty (0.3), last drink at 13:00; at the next hour the village knows who lies sick and thirsty (v.thirsty) and a housemate, awake at home, chooses 'bring water' with the reason 'X lay sick with the lung fever and had had nothing to drink since this morning'; they go out, lift a cupful from the jar (fouled: a grave's water poured in), carry it in (carry_bucket), give it kneeling (tend), and the sick one sits up and drinks (drink): thirst up 0.6, 'H brought me water.' in their mind and kept (p.brought), credited 1.5e-4 x the jar's fouling x their susceptibility by the jar's way from the grave; then lies down again, asleep. In a copy, with the flux (catching) in place of the fever, the one who brings it is credited by the tending way, (touch x 3) x 0.33 h x how catching they are.",
+  about: "sickness, water brought to the sick (water-why, water-said): an Emberwick villager lies abed at home with the lung fever at 19:00, thirsty (0.3), last drink at 13:00; at the next hour the village knows who lies sick and thirsty (v.thirsty) and a housemate, awake at home, who saw that drink, chooses 'bring water' with the reason 'X lay sick with the lung fever and had had nothing to drink since this afternoon'; they go out, lift a cupful from the jar (fouled: a grave's water poured in), carry it in (carry_bucket), give it kneeling (tend), and the sick one sits up and drinks (drink): thirst up 0.6, 'H brought me water.' in their mind and kept (p.brought), credited 1.5e-4 x the jar's fouling x their susceptibility by the jar's way from the grave; then lies down again, asleep. In a copy, with the flux (catching) in place of the fever, the one who brings it is credited by the tending way, (touch x 3) x 0.33 h x how catching they are.",
   base: 's1_w912',
   at: 19,
   setup(api) {
@@ -27,7 +27,7 @@ export default {
       if (k === 'flux') { a.C.onset(pp, { s: a.C.fluxStrain().id, src: ['w', v.x, v.z, 'village', v.id], how: 'water' }); pp.sick.sev = 0.7; pp.sick.pk = 0.7; a.C.postJobs(a.village(v.id)); a.settle(); }
       else a.fever(pp, 0.7, k);
       a.decide(pp); a.until(() => pp.asleep, 5);
-      a.needs(pp, { thirst: 0.3 }); pp.drank = a.S.t - 6;                 // (their last drink, at one in the afternoon)
+      a.needs(pp, { thirst: 0.3 }); pp.drank = a.S.t - 6; pp.drankBy = [hh.id];      // (their last drink, at one in the afternoon, the housemate there to see it)
       a.place(hh, 'indoors', { secs: 7200 }); a.needs(hh, { food: 0.9, thirst: 0.9, rest: 0.9, social: 0.9, warm: 0.9 });
       const st = { why: null, at: null, seq: [], said: [], give: null, keys: null };
       const gw = a.C.FX.giveWater;
@@ -56,7 +56,7 @@ export default {
     const tend = fx.log.find((r) => r.k === 'credit' && r.q === h.id && r.how === 'tend'), fs = fx.pp.sick, K = copy.ILL?.flux;
     const inf = fx.st.give ? copy.C.inf(fs, fx.st.give.t) : 0, hs = fx.st.give ? fx.st.give.hs : 0;
     return [
-      [`'bring water' heads ${h.name}'s choices at the hour, naming ${p.name}, the illness and when they last drank`, top[0] === 'bring water' && top[2] === `${p.name} lay sick with the lung fever and had had nothing to drink since this morning`, `at ${st.at} min: ${(st.why || []).slice(0, 3).map((r) => `${r[0]} ${r[1]} (${r[2]})`).join('; ')}`],
+      [`'bring water' heads ${h.name}'s choices at the hour, naming ${p.name}, the illness and when they last drank`, top[0] === 'bring water' && top[2] === `${p.name} lay sick with the lung fever and had had nothing to drink since this afternoon`, `at ${st.at} min: ${(st.why || []).slice(0, 3).map((r) => `${r[0]} ${r[1]} (${r[2]})`).join('; ')}`],
       ['out to the jar with the vessel, a cupful lifted from it, carried back, given kneeling: in that order', i1 > 0 && seq[0].startsWith('walk') && i2 > i1 && i3 > i2, seq.join(' > ')],
       [`${p.name} sat up and drank, then lay down asleep again`, j > 0 && sd[j - 1] === 'sleep/asleep' && sd[sd.length - 1] === 'sleep/asleep' && sd.slice(j + 1).every((s) => s !== 'drink'), sd.join(' > ')],
       ['the cup came from the jar, and their thirst rose by 0.6 as they drank', !!g && g.carry?.[0] === 'water' && g.carry[4] === 'jar' && Math.abs(g.after - Math.min(1, g.before + 0.6)) < 1e-9, g ? `${g.before.toFixed(3)} -> ${g.after.toFixed(3)}, carried ${JSON.stringify(g.carry)}` : 'never given'],

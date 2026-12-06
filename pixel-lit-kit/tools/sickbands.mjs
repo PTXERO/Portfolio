@@ -5,7 +5,7 @@
 //
 // usage (from pixel-lit-kit):
 //   node tools/sickbands.mjs [--part=cough,flux,cfr] [--jobs=4] [--copies=12] [--seeds=8] [--seed0=4001] [--days=365]
-//                            [--worlds=a.save.gz,b.save] [--dir=demo/saga] [--json=out.json] [--no-exn]
+//                            [--worlds=a.save.gz,b.save] [--young=4] [--dir=demo/saga] [--json=out.json] [--no-exn]
 //
 // cough  The forced outbreak. Each starting world (by default the two lived worlds kept with the tests: seed 1 and
 //        seed 13 on day 912, two villages each) is copied --copies times with its random state moved (S.rng, as the CPU
@@ -18,12 +18,17 @@
 //        the median over every copy is mostly the share of strangers who passed it on). Also: which route each case
 //        took, and how many died. (Only S.rng moved, the copies of one world stay close: the same people are the easily
 //        taken in each, which is why every threshold is hashed afresh by default.)
+//        Young worlds too (--young=N, default 4; 0 for none): fresh worlds of seeds --seed0 on, lived 100, 160, 220, 280 ...
+//        days (first-year villages of 13 to 20, as most of the gate's year is), each made once and copied as above.
+//        Each set is also counted as the gate counts it: an outbreak opens with the stranger, so one of two or more cases
+//        is one where the stranger gave it to anyone, and its attack rate is (villagers + the stranger) / (pop0 + 1).
 // flux   Fresh worlds of --seeds seeds from --seed0 (not the gate's 3001-3032) each live --days days (a year): flux
 //        outbreaks with two or more cases per village-year, their attack rate, cough outbreaks per village-year, chills
 //        per person-winter, and the share of deaths from sickness (few deaths in so short a run: read it loosely).
 // cfr    The flux's case fatality by policy (the natural split, tended or not, is biased: those who die fast are never
 //        tended). In each starting world's copies four villagers per village are given the flux at once (a real case,
-//        its cause the village's own water), and the world lives 21 days under one policy: never (nobody's tending
+//        its cause the village's own water), and the world lives until every one of them is well or dead (45 days at
+//        most; any still sick then are counted as open, not as recovered) under one policy: never (nobody's tending
 //        eases the illness), always (eased every day as a healer of middling skill would), natural (as the world goes).
 //        Also the share of sick hours lying abed with thirst below 0.2 (when the risk of death is half as much again).
 //
@@ -48,7 +53,11 @@ async function child(job) {
   const w = job.world ? M.createSim({ state: readSave(job.world) }) : M.createSim({ seed: job.seed }), S = w.S, C = w.C;
   const perturb = (k) => { if (!k) return; S.rng = (S.rng ^ Math.imul(k, 0x9E3779B1)) | 0; if (job.exn) for (const p of S.people) p.exn = (p.exn || 0) + k; };
   const out = { job };
-  if (job.kind === 'cough') {
+  if (job.kind === 'young') {
+    for (let d = 0; d < job.days; d++) w.stepMs(24 * MS);
+    fs.writeFileSync(job.out, zlib.gzipSync(w.save()));
+    out.pops = S.villages.filter((v) => v.pop > 0).map((v) => v.pop);
+  } else if (job.kind === 'cough') {
     perturb(job.k);
     const forced = [];
     for (const v of S.villages.filter((u) => u.pop > 0)) {
@@ -96,18 +105,18 @@ async function child(job) {
     }
     const sh = C.sickHeal; if (job.policy === 'never') C.sickHeal = () => {};
     const sd = C.sickDeath; C.sickDeath = (p, e, cause) => { const r = mine.get(p.id); if (r && !r.done && p.sick && p.sick.k === 'flux') { r.done = true; r.died = cause === 'of the flux'; r.other = !r.died; } return sd(p, e, cause); };
-    let hours = 0, dry = 0;
-    for (let h = 0; h < 21 * 24; h++) {
+    let hours = 0, dry = 0, h = 0;
+    for (let open = mine.size; h < 45 * 24 && open > 0; h++) {
       if (job.policy === 'always') for (const p of S.people) if (!p.gone && p.sick && p.sick.k === 'flux') sh(p, 0.12);
-      w.stepMs(MS);
+      w.stepMs(MS); open = 0;
       for (const [id, r] of mine) {
         if (r.done) continue; const p = S.people.find((q) => q.id === id);
         if (!p || p.gone || !p.sick || p.sick.k !== 'flux' || p.sick.t0 !== r.t0) { r.done = true; continue; }
-        if (p.asleep) { hours++; if (p.need.thirst < 0.2) dry++; }
+        open++; if (p.asleep) { hours++; if (p.need.thirst < 0.2) dry++; }
       }
     }
     const rs = [...mine.values()].filter((r) => r.done && !r.other);
-    out.cases = rs.length; out.died = rs.filter((r) => r.died).length; out.abedHours = hours; out.dryHours = dry;
+    out.cases = rs.length; out.died = rs.filter((r) => r.died).length; out.abedHours = hours; out.dryHours = dry; out.open = [...mine.values()].filter((r) => !r.done).length; out.days = h / 24;
   }
   process.stdout.write(JSON.stringify(out) + '\n');
 }
@@ -135,15 +144,23 @@ const band = (x, lo, hi) => (!Number.isFinite(x) ? '' : x < lo ? '  BELOW' : x >
 async function main() {
   if (A.child) return child(JSON.parse(A.child));
   const parts = (A.part || 'cough,flux,cfr').split(','), jobsN = +(A.jobs || Math.min(4, os.cpus().length)), copies = +(A.copies || 12), seeds = +(A.seeds || 8), seed0 = +(A.seed0 || 4001), days = +(A.days || 365), exn = !A['no-exn'];
-  const jobs = [];
+  const jobs = [], young = parts.includes('cough') ? +(A.young ?? 4) : 0, tmp = young > 0 ? fs.mkdtempSync(path.join(os.tmpdir(), 'sickbands-')) : null;
+  // (the young worlds first, each made once: the cough's copies of them start from these saves)
+  const ys = []; for (let i = 0; i < young; i++) ys.push({ kind: 'young', seed: seed0 + i, days: 100 + 60 * i, out: path.join(tmp, `young-s${seed0 + i}-d${100 + 60 * i}.save.gz`) });
+  const t00 = Date.now(), made = ys.length ? await runJobs(ys, jobsN) : [];
+  const YOUNG = made.filter((r) => r.pops).map((r) => r.job.out);
   if (parts.includes('flux')) for (let i = 0; i < seeds; i++) jobs.push({ kind: 'year', seed: seed0 + i, days });      // (the longest first)
-  if (parts.includes('cough')) for (const world of WORLDS) for (let k = A.k0 ? 0 : 1; k <= copies; k++) jobs.push({ kind: 'cough', world, k, exn });
+  if (parts.includes('cough')) for (const world of [...WORLDS, ...YOUNG]) for (let k = A.k0 ? 0 : 1; k <= copies; k++) jobs.push({ kind: 'cough', world, k, exn, young: YOUNG.includes(world) });
   if (parts.includes('cfr')) for (const policy of ['never', 'always', 'natural']) for (const world of WORLDS) for (let k = 1; k <= Math.max(3, copies >> 1); k++) jobs.push({ kind: 'cfr', world, k, exn, policy });
-  const t0 = Date.now(); process.stderr.write(`sickbands: ${jobs.length} jobs, ${jobsN} at a time, sim ${path.relative(process.cwd(), DIR) || DIR}\n`);
+  const t0 = t00; process.stderr.write(`sickbands: ${jobs.length} jobs, ${jobsN} at a time, sim ${path.relative(process.cwd(), DIR) || DIR}\n`);
   const res = await runJobs(jobs, jobsN), report = { parts, secs: 0 };
   const bad = res.filter((r) => r.error !== undefined); if (bad.length) console.log(`${bad.length} jobs failed: ${bad.map((r) => JSON.stringify(r.job)).join(' ')}`);
   if (parts.includes('cough')) {
-    const vs = res.filter((r) => r.job.kind === 'cough' && r.villages).flatMap((r) => r.villages.map((v) => ({ ...v, world: path.basename(r.job.world), days: r.days })));
+    // (as the gate counts it: an outbreak of two or more cases is one where the stranger gave it to anyone; its attack rate
+    // is all its cases, the stranger's among them, over the village with the stranger in it)
+    const gate = (xs, label) => { const g = xs.filter((v) => v.cases >= 1).map((v) => (v.cases + 1) / (v.pop0 + 1)); console.log(`  as the gate counts it, ${label}: outbreaks of 2+ cases ${g.length} of ${xs.length}, attack rate ${spread(g)}${band(q(g, 0.5), 0.2, 0.6)}`); return { n: g.length, of: xs.length, median: q(g, 0.5), q25: q(g, 0.25), q75: q(g, 0.75), ar: g }; };
+    const all = res.filter((r) => r.job.kind === 'cough' && r.villages).flatMap((r) => r.villages.map((v) => ({ ...v, world: path.basename(r.job.world), days: r.days, young: !!r.job.young })));
+    const vs = all.filter((v) => !v.young), yv = all.filter((v) => v.young);
     const ars = vs.map((v) => v.ar), hows = {}; for (const v of vs) for (const k in v.hows) hows[k] = (hows[k] || 0) + v.hows[k];
     const cases = vs.reduce((a, v) => a + v.cases, 0), died = vs.reduce((a, v) => a + v.died, 0);
     console.log(`\ncough, forced outbreak (45 days or until it is gone; band: attack rate 20-60%, CFR 0-4%)`);
@@ -154,7 +171,17 @@ async function main() {
     for (const key of [...new Set(vs.map((v) => `${v.world} ${v.name}`))]) { const xs = vs.filter((v) => `${v.world} ${v.name}` === key); console.log(`    ${key} (${xs[0].pop0} people): ${spread(xs.map((v) => v.ar))}`); }
     console.log(`  cases ${cases}, died ${died} (CFR ${pct(died / Math.max(1, cases))}); by route: ${Object.entries(hows).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n} (${pct(n / Math.max(1, cases))})`).join(', ')}`);
     console.log(`  days lived: median ${q(vs.map((v) => v.days), 0.5)}, cases outside the village ${vs.reduce((a, v) => a + v.out, 0)}`);
-    report.cough = { ar: ars, median: q(ars, 0.5), q25: q(ars, 0.25), q75: q(ars, 0.75), held: { n: held.length, of: vs.length, median: q(ah, 0.5), q25: q(ah, 0.25), q75: q(ah, 0.75), over60: ah.filter((x) => x > 0.6).length }, cases, died, hows, villages: vs };
+    const gl = gate(vs, 'lived worlds');
+    report.cough = { ar: ars, median: q(ars, 0.5), q25: q(ars, 0.25), q75: q(ars, 0.75), held: { n: held.length, of: vs.length, median: q(ah, 0.5), q25: q(ah, 0.25), q75: q(ah, 0.75), over60: ah.filter((x) => x > 0.6).length }, cases, died, hows, villages: vs, gate: gl };
+    if (yv.length) {
+      const ya = yv.map((v) => v.ar), yh = yv.filter((v) => v.cases >= 2).map((v) => v.ar), yc = yv.reduce((a, v) => a + v.cases, 0), yhw = {}; for (const v of yv) for (const k in v.hows) yhw[k] = (yhw[k] || 0) + v.hows[k];
+      console.log(`\ncough in young worlds (fresh seeds ${seed0}-${seed0 + young - 1}, lived ${ys.map((j) => j.days).join(', ')} days; villages of ${[...new Set(yv.map((v) => v.pop0))].sort((a, b) => a - b).join(', ')})`);
+      console.log(`  attack rate per village, every copy: ${spread(ya)}; the stranger gave it to nobody in ${yv.filter((v) => v.cases === 0).length} of ${yv.length}`);
+      console.log(`  took hold (two or more villagers fell ill): ${yh.length}; attack rate there ${spread(yh)}${band(q(yh, 0.5), 0.2, 0.6)}; above 60% in ${yh.filter((x) => x > 0.6).length}`);
+      console.log(`  cases ${yc}, died ${yv.reduce((a, v) => a + v.died, 0)}; by route: ${Object.entries(yhw).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n} (${pct(n / Math.max(1, yc))})`).join(', ')}`);
+      report.cough.young = { ar: ya, held: { n: yh.length, of: yv.length, median: q(yh, 0.5) }, cases: yc, hows: yhw, villages: yv, gate: gate(yv, 'young worlds') };
+      report.cough.gateAll = gate(all, 'both');
+    }
   }
   if (parts.includes('flux')) {
     const ys = res.filter((r) => r.job.kind === 'year' && r.obs), vy = ys.reduce((a, r) => a + r.vyears, 0);
@@ -168,23 +195,25 @@ async function main() {
     const hw = {}; for (const r of ys) for (const k in r.hows) hw[k] = (hw[k] || 0) + r.hows[k];
     console.log(`  takes by kind and route (water: what fouled it): ${Object.entries(hw).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
     console.log(`  flux cases ${fx.cases}, died ${fx.died} (${pct(fx.died / Math.max(1, fx.cases))}); tended ${fx.tended} (died ${fx.td}), never tended ${fx.cases - fx.tended} (died ${fx.died - fx.td}) [natural split, biased]`);
-    console.log(`  cough outbreaks: ${co.length}, ${(co.length / vy).toFixed(2)} per village-year${band(co.length / vy, 0.3, 1)} [band 0.3-1]; attack rate ${spread(co.map((o) => o.n / Math.max(1, o.pop0)))}`);
+    const co2 = co.filter((o) => o.n >= 2).map((o) => o.n / Math.max(1, o.pop0));
+    console.log(`  cough outbreaks: ${co.length}, ${(co.length / vy).toFixed(2)} per village-year${band(co.length / vy, 0.3, 1)} [band 0.3-1]; attack rate ${spread(co.map((o) => o.n / Math.max(1, o.pop0)))}; of the ${co2.length} with 2+ cases ${spread(co2)}`);
     console.log(`  chills: ${(100 * chillRate).toFixed(1)}% of people per winter [band 3-20%]`);
     console.log(`  deaths ${nd}: ${Object.entries(deaths).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}; sickness ${pct((deaths.sickness || 0) / Math.max(1, nd))} [band 20-35%, long run]`);
     report.flux = { hows: hw, vyears: vy, n2: fl.length, perVY: fl.length / vy, perSeed: per, ar: fl.map((o) => o.n / Math.max(1, o.pop0)), natural: fx, cough: { n: co.length, perVY: co.length / vy }, chillRate, deaths };
   }
   if (parts.includes('cfr')) {
-    console.log(`\nflux case fatality by policy (four villagers a village given the flux, 21 days; band: 5-15% untended, 2-6% tended)`);
+    console.log(`\nflux case fatality by policy (four villagers a village given the flux, lived until each is well or dead, 45 days at most; band: 5-15% untended, 2-6% tended)`);
     report.cfr = {};
     for (const policy of ['never', 'always', 'natural']) {
-      const rs = res.filter((r) => r.job.kind === 'cfr' && r.job.policy === policy && r.cases !== undefined), n = rs.reduce((a, r) => a + r.cases, 0), d = rs.reduce((a, r) => a + r.died, 0), h = rs.reduce((a, r) => a + r.abedHours, 0), dh = rs.reduce((a, r) => a + r.dryHours, 0);
+      const rs = res.filter((r) => r.job.kind === 'cfr' && r.job.policy === policy && r.cases !== undefined), n = rs.reduce((a, r) => a + r.cases, 0), d = rs.reduce((a, r) => a + r.died, 0), h = rs.reduce((a, r) => a + r.abedHours, 0), dh = rs.reduce((a, r) => a + r.dryHours, 0), op = rs.reduce((a, r) => a + (r.open || 0), 0), dl = rs.map((r) => r.days || 0);
       const se = Math.sqrt(Math.max(1e-9, (d / Math.max(1, n)) * (1 - d / Math.max(1, n)) / Math.max(1, n)));
-      console.log(`  ${policy.padEnd(8)} ${d}/${n} died, CFR ${pct(d / Math.max(1, n))} (+-${pct(se)})${policy === 'never' ? band(d / n, 0.05, 0.15) : policy === 'always' ? band(d / n, 0.02, 0.06) : ''}; abed hours with thirst < 0.2: ${pct(dh / Math.max(1, h))} of ${h}`);
-      report.cfr[policy] = { cases: n, died: d, cfr: d / Math.max(1, n), dry: dh / Math.max(1, h) };
+      console.log(`  ${policy.padEnd(8)} ${d}/${n} died, CFR ${pct(d / Math.max(1, n))} (+-${pct(se)})${policy === 'never' ? band(d / n, 0.05, 0.15) : policy === 'always' ? band(d / n, 0.02, 0.06) : ''}; abed hours with thirst < 0.2: ${pct(dh / Math.max(1, h))} of ${h}; still sick at the end ${op} (days lived ${q(dl, 0.5).toFixed(1)}, at most ${Math.max(...dl).toFixed(1)})`);
+      report.cfr[policy] = { cases: n, died: d, cfr: d / Math.max(1, n), dry: dh / Math.max(1, h), open: op };
     }
   }
   report.secs = Math.round((Date.now() - t0) / 1000);
   console.log(`\n${report.secs} s`);
   if (A.json) fs.writeFileSync(A.json, JSON.stringify(report, null, 1));
+  if (tmp) fs.rmSync(tmp, { recursive: true, force: true });      // (the young worlds' saves: made for this run only)
 }
 main();
