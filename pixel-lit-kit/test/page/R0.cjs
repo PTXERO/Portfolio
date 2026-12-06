@@ -7,7 +7,9 @@
 //           open (s1_w912 at 10:00); at 1280x800 and at 390x844 (a phone, 2 pixels to the point); with ?look=0 to 6.
 //           The screenshots (picture and panel) are the same to the pixel, and so are the status line and the panel's
 //           text. Build 24 is first set against itself, at both sizes on Full: what differs between two of its own loads
-//           is its noise (0), and the split may not exceed it.
+//           is its noise (0), and the split may not exceed it. (Since the house looks, HL, the buildings with roofs, a hut,
+//           the store, the smithy, the loom, the well and the tower, are left out of both pictures, and their shadows with
+//           them: the rest is to the pixel as build 24 draws it. test/page/HL.cjs looks at the houses.)
 //   world   600 frames drawn of a world held still, with somebody followed and their card open and then the view
 //           panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one) leave
 //           the world as build 24 leaves it (the save, and the chosen person's card, to the byte).
@@ -17,7 +19,8 @@
 //           all of them (the preloads too), and every other change it makes is a stamp; each module preloaded is one the
 //           page imports, as it imports it, and each page module is preloaded; the other pages, and all they load, are
 //           as build 24 has them.
-//   speed   the files and the JS a load asks for; frame ms, the two builds alternating on the busy world at 1x (the
+//   speed   the files and the JS a load asks for (what the baselines, F0, and the house looks, HL, add on purpose,
+//           demo/saga/stats.js and sim.hash, and props.js's roofs and windows, counted apart); frame ms, the two builds alternating on the busy world at 1x (the
 //           whole frame, to the end of its drawing, and the script alone, each within 5%); the first frame of a live
 //           page on Slow 4G with the CPU 4x slower, from an empty cache, no slower (within 5%).
 // Run: node test/page/R0.cjs                      every part (about 14 minutes on four cores)
@@ -112,9 +115,13 @@ function serve(dir, name) {
 // date held, and performance.now standing still except as the frames move it (each frame is drawn at its own `now`, and
 // takes no time at all): so no budget of the frame's runs out, whatever else the machine is doing, and two loads of one
 // build draw the same. (The dice are loaded afresh as each world is bound: three.js draws on Math.random for every object
-// it makes, and a resize or a timer between two bookmarks, which comes when it comes, can make one.)
+// it makes, and a resize or a timer between two bookmarks, which comes when it comes, can make one.) Three.js's ids are
+// drawn from a stream of their own, told apart by who asks: so build 25's roofs, made of more pieces than build 24's,
+// shift nothing the page draws for its people (a walker's stride).
 const FREEZE = () => {
-  let a = 0x2545f491; window.__r0seed = (k) => { a = k; }; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const dice = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let page = dice(0x2545f491), ids = dice(0x51ed270b); window.__r0seed = (k) => { page = dice(k); ids = dice(k ^ 0x74b0dc51); };
+  Math.random = () => { const L = Error.stackTraceLimit; Error.stackTraceLimit = 3; const s = new Error().stack; Error.stackTraceLimit = L; return (s.split('\n')[2] || '').includes('three.module') ? ids() : page(); };
   const D = 1767225600000, Real = Date;
   function Held(...v) { if (!new.target) return new Real(D).toString(); return v.length ? new Real(...v) : new Real(D); }
   Held.prototype = Real.prototype; Held.now = () => D; Held.UTC = Real.UTC; Held.parse = Real.parse; window.Date = Held;
@@ -134,8 +141,9 @@ async function open(b, vp, query, { freeze = true } = {}) {
 }
 // In the page: bind a world with the page's own sim (the stamp it loaded its modules with), held still, looking where
 // asked or following whoever is chosen, and draw `frames` frames.
-async function show(page, { name, focus, who = 0, frames = 8, rate = 0 }) {
-  return page.evaluate(async ({ name, focus, who, frames, rate }) => {
+const ROOFED = ['hut', 'store', 'smithy', 'loom', 'well', 'tower'];
+async function show(page, { name, focus, who = 0, frames = 8, rate = 0, houses = true }) {
+  return page.evaluate(async ({ name, focus, who, frames, rate, houses, ROOFED }) => {
     const sg = window.saga, b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
     const { createSim } = await import(`./demo/saga/sim.js${b}`), text = await (await fetch(`/r0/${name}`)).text();
     window.__r0seed?.(0x2545f491);       // (the dice loaded afresh: whatever happened between, a resize, a timer, draws nothing here)
@@ -143,10 +151,14 @@ async function show(page, { name, focus, who = 0, frames = 8, rate = 0 }) {
     if (who) sg.select(who); else sg.focusOn(focus[0], focus[1]);
     sg.layout(true);       // (a card opened on a phone changes the room the picture has: the buffer is cut to it now, not 400 ms on, mid-frames)
     let T = Math.max(window.__r0T || 0, performance.now()) + 1000;
-    for (let i = 0; i < frames; i++) { T += 100; window.__r0at?.(T); sg.frame(T); }
+    for (let i = 0; i < frames; i++) {
+      // (the roofed buildings left out, as they come into view: build 25 roofs them anew, HL; their shadows go with them)
+      if (houses === false) for (const [, e] of sg.statics) if (e.b && ROOFED.includes(e.b.kind)) e.sprites[0].off = true;
+      T += 100; window.__r0at?.(T); sg.frame(T);
+    }
     window.__r0T = T; sg.panel.update(true);
     return { sel: sg.state.sel, status: document.getElementById('status')?.textContent || '', panel: (document.getElementById('panel')?.innerText || '').slice(0, 2000) };
-  }, { name, focus, who, frames, rate });
+  }, { name, focus, who, frames, rate, houses, ROOFED });
 }
 const frames = (page, n, step = null) => page.evaluate(({ n, step }) => {
   const sg = window.saga; let T = Math.max(window.__r0T || 0, performance.now()) + 1000;
@@ -185,7 +197,7 @@ async function pixels(A, B, look) {
   const run = async (X, Y, vp, lk, keep) => {
     const q = `seed=7&manual=1&rate=0&look=${lk}`, [x, y] = await Promise.all([open(X, vp, q), open(Y, vp, q)]), rows = [];
     for (const m of MARKS) {
-      const spec = { name: m, focus: look[m].focus, who: m === 'card' ? look[m].who : 0 };
+      const spec = { name: m, focus: look[m].focus, who: m === 'card' ? look[m].who : 0, houses: false };
       const [ix, iy] = await Promise.all([show(x.page, spec), show(y.page, spec)]);
       await Promise.all([settle(x.page), settle(y.page)]);
       const [sx, sy] = await Promise.all([shot(x.page), shot(y.page)]), c = await compare(sx, sy);
@@ -337,16 +349,21 @@ function stamps() {
   const imported = new Set([...g.seen].flatMap(([f, qs]) => qs.map((q) => `./${f}${q ? `?${q}` : ''}`))), mods = [...g.seen.keys()].filter((f) => f.startsWith('demo/saga/page/') || f === 'demo/saga.js');
   const stray = g.preloads.filter((p) => !imported.has(p)), missing = mods.filter((f) => !g.preloads.includes(`./${f}?b=${b}`));
   check(`each of the ${g.preloads.length} preloads is a module the page imports, as it imports it, and each page module is preloaded`, g.preloads.length && !stray.length && !missing.length, [stray.length ? `not imported: ${stray.join(', ')}` : '', missing.length ? `not preloaded: ${missing.join(', ')}` : ''].filter(Boolean).join('; ') || `${mods.length} page modules`);
-  // the other pages, as build 24 has them: what differs from build 24 is the Saga's page and its tests
-  // (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's tools/.cache, are no one's)
-  const ours = (f) => f === 'saga.html' || f === 'demo/saga.js' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/');
+  // the other pages, as build 24 has them but for their stamps: what differs from build 24 is the Saga's page and its
+  // tests (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's
+  // tools/.cache, are no one's), and the baselines' (F0: sim.hash in sim.js, stats.js, the bench and its fixtures) and
+  // the README
+  const ours = (f) => f === 'saga.html' || f === 'demo/saga.js' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
+    || /^demo\/saga\/(sim|stats)\.js$/.test(f) || /^tools\/(fixtures|saga-bench)\.mjs$/.test(f) || f === 'README.md';
+  const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
     const a = path.join(root, f), r = path.join(REF, f);
-    if (!fs.existsSync(a) || !fs.existsSync(r) || !fs.readFileSync(a).equals(fs.readFileSync(r))) differ.push(f);
+    if (!fs.existsSync(a) || !fs.existsSync(r)) { differ.push(f); continue; }
+    const x = unstamp(a), y = unstamp(r); if (typeof x === 'string' ? x !== y : !x.equals(y)) differ.push(f);
   }
   const outside = differ.filter((f) => !ours(f));
-  check('the other pages and everything they load are as build 24 has them', !outside.length, outside.join(', ') || `${differ.length} files differ, all the Saga page's or its tests' (${differ.filter((f) => f.startsWith('demo/saga/page/')).length} in demo/saga/page/)`);
+  check('the other pages and everything they load are as build 24 has them (but for their stamps)', !outside.length, outside.join(', ') || `${differ.length} files differ, all the Saga page's or its tests' (${differ.filter((f) => f.startsWith('demo/saga/page/')).length} in demo/saga/page/)`);
   console.log(`(stamps in ${secs(t)} s)`);
 }
 
@@ -356,7 +373,11 @@ async function speed(A, B, look) {
   // what a load asks for
   const load = async (b) => { b.tally.n = b.tally.bytes = b.tally.js = b.tally.jsBytes = 0; const s = await open(b, 'desktop', q, { freeze: false }); const r = { ...b.tally }; await s.ctx.close(); return r; };
   const la = await load(A), lb = await load(B);
-  check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB)`, la.jsBytes <= lb.jsBytes * 1.02, `all bytes ${la.bytes} against ${lb.bytes}`);
+  // (what F0 and HL add on purpose, counted apart: the sim's digest and sim.hash, and props.js's roofs and windows)
+  const size = (d, f) => (fs.existsSync(path.join(d, f)) ? fs.statSync(path.join(d, f)).size : 0), propsJs = fs.readFileSync(path.join(A.dir, 'demo/saga/page/props.js'), 'utf8');
+  const f0 = size(A.dir, 'demo/saga/stats.js') + size(A.dir, 'demo/saga/sim.js') - size(B.dir, 'demo/saga/sim.js'), hl = (propsJs.match(/\/\/ --- roofs and windows \(build 25\)[\s\S]*?(?=\/\/ --- homes and workshops)/) || [''])[0].length, own = la.jsBytes - f0 - hl;
+  check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
+    `${(own / 1024).toFixed(1)} KB but for F0's ${(f0 / 1024).toFixed(1)} KB (stats.js, sim.hash) and HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms, alternating, on the busy world lived at 1x, the people walking: each frame timed to the end of its drawing
   const [x, y] = await Promise.all([open(A, 'desktop', q, { freeze: false }), open(B, 'desktop', q, { freeze: false })]);
   for (const s of [x, y]) { await show(s.page, { name: 'work', focus: look.work.focus, rate: 1 }); await frames(s.page, 40); }
