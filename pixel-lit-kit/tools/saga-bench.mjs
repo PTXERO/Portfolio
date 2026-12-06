@@ -5,13 +5,17 @@
 // sagas and the tales), and an optimisation of the sim must leave both byte-equal however the time is stepped.
 //
 // usage (from pixel-lit-kit):
-//   node tools/saga-bench.mjs [--only=fresh,lived,winter,stride,rates,save,heap,api] [--reps=5] [--json=out.json]
+//   node tools/saga-bench.mjs [--only=fresh,lived,winter,stride,rates,save,heap,api,alloc,domains,bytes,skip] [--reps=5]
+//                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
 //     (test/fixtures/hashes-b24.json is the reference taken on build 24, 79edf51, with --roundtrip; --prof makes every
 //     world with opts.prof on, which must change nothing)
 //   node tools/saga-bench.mjs --strides [--case=s7w912] [--days=2] [--fps=30]
 //   node tools/saga-bench.mjs --golden            (the golden points of test/fixtures/golden.json, digests checked)
+//   node tools/saga-bench.mjs --kept=<other sim folder> [--days=3]   (every saved world in test/fixtures and
+//     test/saga/fixtures lived in both sims, stepped a minute, an hour and a day at a time: a change that must not
+//     touch the world shows it on every kept save; F0 ran it against 79edf51)
 //   options: --dir=<sim folder> (default demo/saga), --cache=<folder> (default tools/.cache, gitignored),
 //            --fixture-src=<hash> (start from worlds warmed by another source with that hash: only for A/B timing of
 //            a change already proven bit-identical), run with --expose-gc for retained heap in the heap section,
@@ -132,6 +136,26 @@ async function main() {
   const only = A.only ? new Set(A.only.split(',')) : null, want = (k) => !only || only.has(k);
   const spread = (a) => `${f(med(a))} [${f(Math.min(...a))}..${f(Math.max(...a))}]`;
   const hhmm = (ms) => { const h = (ms / MS) % 24; return `d${Math.floor(ms / DAYMS)} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}:${String(Math.floor((ms / 1000) % 60)).padStart(2, '0')}`; };
+
+  // ---- kept saves: every saved world among the fixtures lives the same in another sim -----------------------------------------
+  if (A.kept) {
+    const O = await loadSim(A.kept), days = +(A.days || 3), t0 = Date.now(); let bad = 0;
+    const dirs = [path.join(HERE, '../test/fixtures'), path.join(HERE, '../test/saga/fixtures')];
+    const files = dirs.flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((x) => /^saga-.*\.json\.gz$|\.save(\.gz)?$/.test(x)).sort().map((x) => path.join(d, x)) : []));
+    log(`# kept saves: ${files.length} saved worlds, each loaded in ${M.DIR} and in ${O.DIR} and lived ${days} days stepped a minute, an hour and a day at a time; the state hash (save and derived text) at each day must agree in all six`);
+    for (const file of files) {
+      const text = readSave(file), seen = [];
+      for (const X of [M, O]) for (const step of [60000, MS, DAYMS]) {
+        const w = X.createSim({ state: text }), ms0 = w.S.ms, h = [];
+        for (let d = 1; d <= days; d++) { const goal = ms0 + d * DAYMS; while (w.S.ms < goal) w.stepMs(Math.min(step, goal - w.S.ms)); const x = stateHash(w); h.push(`${x.save}/${x.text}`); }
+        seen.push(h.join(' '));
+      }
+      const ok = seen.every((x) => x === seen[0]); if (!ok) bad++;
+      log(`${ok ? 'same' : 'DIFF'}  ${path.basename(file)}  ${seen[0].split(' ').pop()}`);
+    }
+    log(bad ? `# ${bad} kept save(s) differ` : `# every kept save lives the same in both (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    return bad ? 1 : 0;
+  }
 
   // ---- hash-only: prove a change bit-identical -------------------------------------------------------------------------------
   if (A['hash-only']) {
