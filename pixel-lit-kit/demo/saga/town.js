@@ -633,7 +633,7 @@ export function installTown(C) {
   // Arriving at the new ground: the leader rings a fire, and every household pitches its own tent where it likes.
   FX.settle = (p, vid) => {
     const v = village(vid); if (!v || v.settled) { if (v) { p.village = v.id; p.home = 0; } return; }
-    v.settled = true; const folk = S.people.filter((q) => q.settling === vid && !q.gone); for (const q of folk) { q.village = v.id; q.home = 0; q.joined = S.t; delete q.settling; if (q.age >= ADULT && (!q.spouse || q.sex === 'm' || !C.living(q.spouse))) { q.hh = q.id; q.gripe.tent = 2; } C.look(q, v, true); }
+    v.settled = true; const folk = S.people.filter((q) => q.settling === vid && !q.gone); for (const q of folk) { q.village = v.id; q.home = 0; q.joined = S.t; q.settling = undefined; if (q.age >= ADULT && (!q.spouse || q.sex === 'm' || !C.living(q.spouse))) { q.hh = q.id; q.gripe.tent = 2; } C.look(q, v, true); }
     for (const q of folk) { const sp = C.living(q.spouse); if (sp && sp.hh) q.hh = sp.hh; else if (q.age < ADULT) { const par = C.living(q.father) || C.living(q.mother) || C.living(q.guardian); if (par) q.hh = par.hh || par.id; } }
     const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); }
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: p.id, why: 'where the party stopped' }); p.proj = hearth.id;

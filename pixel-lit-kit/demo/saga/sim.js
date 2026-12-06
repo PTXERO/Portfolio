@@ -12,6 +12,7 @@ import { installTown } from './town.js?b=22';
 import { installWork } from './work.js?b=22';
 import { installWild } from './wild.js?b=22';
 import { installSick, ILL } from './sick.js?b=22';
+import { person, shapeWorld } from './shape.js?b=22';
 
 export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=22';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
@@ -46,7 +47,7 @@ function grownUp(S) {
 export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const fresh = !state;
   let S;
-  if (state) { S = typeof state === 'string' ? unpack(state) : state; if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
+  if (state) { S = typeof state === 'string' ? unpack(state) : state; shapeWorld(S); if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
   else {
     const g = generate(seed, N);
     S = { version: 3, seed, rng: (seed * 7919 + 13) | 0, ms: 6 * MS, t: 6, N, next: 1, seq: 0, hourAt: 7 * MS, fireAt: 0,
@@ -91,11 +92,11 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const names = () => new Set(S.people.map((p) => p.name));
   function newPerson(o) {
     const age = o.age ?? 0;
-    const p = { id: S.next++, name: o.name || givenName(S, names()), family: o.family || houseName(S), sex: o.sex || (chance(S, 0.5) ? 'f' : 'm'), born: S.t - age * YEAR, age,
+    const p = person({ id: S.next++, name: o.name || givenName(S, names()), family: o.family || houseName(S), sex: o.sex || (chance(S, 0.5) ? 'f' : 'm'), born: S.t - age * YEAR, age,
       mother: o.mother || 0, father: o.father || 0, spouse: 0, kids: [], home: 0, village: o.village, joined: S.t, g: o.g || randomGenes(),
       skill: Object.fromEntries(SKILLS.map((k) => [k, age >= ADULT ? rnd(S) * 3 : 0])), need: { food: 0.85, thirst: 0.8, rest: 0.85, warm: 0.8, social: 0.6, joy: 0.6 }, nt: S.ms, th: [], mood: 0.6, rel: {}, mem: [], mind: [], lore: {}, gripe: {}, seen: null,
       x: o.x ?? 0, z: o.z ?? 0, heading: 0, act: 'idle', leg: null, task: null, carry: null, in: 0, io: null, asleep: false, wake: 0, wseq: 0,
-      wounds: [], marks: [], sick: null, preg: null, coat: 0, renown: 0, epithet: '', why: [], say: '', work: {}, role: '', hungry: 0, dry: 0, last: '', lk: 0, proj: 0 };
+      wounds: [], marks: [], sick: null, preg: null, coat: 0, renown: 0, epithet: '', why: [], say: '', work: {}, role: '', hungry: 0, dry: 0, last: '', lk: 0, proj: 0 });
     if (age >= ADULT) { const a = pick(S, SKILLS), b = pick(S, SKILLS); p.skill[a] += 3; p.skill[b] += 2; }
     S.people.push(p); byId.set(p.id, p); return p;
   }
@@ -1558,7 +1559,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     // Talk carries news: what is in the store, and whatever each is sorest about.
     // (who looked stays as it was; who told them is the one just talked with)
     if (p.seen && q.seen) { if (p.seen.t > q.seen.t) q.seen = { ...p.seen, from: p.id }; else if (q.seen.t > p.seen.t) p.seen = { ...q.seen, from: q.id }; }
-    for (const [a, b] of [[p, q], [q, p]]) if (b.news) { for (let i = b.news.length - 1; i >= 0; i--) if (b.news[i].v === a.village) hearNews(b, b.news.splice(i, 1)[0], a); if (!b.news.length) delete b.news; }      // (and a death or a birth at their fire)
+    for (const [a, b] of [[p, q], [q, p]]) if (b.news) { for (let i = b.news.length - 1; i >= 0; i--) if (b.news[i].v === a.village) hearNews(b, b.news.splice(i, 1)[0], a); if (!b.news.length) b.news = undefined; }      // (and a death or a birth at their fire)
     if (delta > 0) for (const [x, y] of [[p, q], [q, p]]) { const k = best(Object.keys(x.gripe), (g) => x.gripe[g]); if (k && x.gripe[k] > 0.6 && (y.gripe[k] || 0) < x.gripe[k]) { gripe(y, k, 0.06); } }
     if (delta > -0.02) C.gossip(p, q);                                     // and whatever tale one of them has that the other has not heard
     // (what each thinks of it, once it is known how it ended: a talk that came to blows was words, however it began)
@@ -1639,7 +1640,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     if ((was < 5 && p.age >= 5) || (was < HELPS && p.age >= HELPS) || (was < ELDER && p.age >= ELDER) || (was < 12 && p.age >= 12)) p.lk++;
     if (was < WALKS && p.age >= WALKS) { p.lk++; p.in = 0; wake(p, 0, S.ms + 1000); }
     p.th = p.th.filter((t) => t[2] > S.t); p.mood = moodOf(p);
-    if (p.news) { p.news = p.news.filter((x) => S.t - x.t < YEAR); if (!p.news.length) delete p.news; }
+    if (p.news) { p.news = p.news.filter((x) => S.t - x.t < YEAR); if (!p.news.length) p.news = undefined; }
     const r = role(p); if (r !== p.role) { p.role = r; p.lk++; }
     for (const k in p.work) p.work[k] *= 0.985;
     for (const k in p.gripe) { p.gripe[k] *= 0.985; if (p.gripe[k] < 0.02) delete p.gripe[k]; }

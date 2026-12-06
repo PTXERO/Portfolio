@@ -111,7 +111,7 @@ export function installSick(C) {
     // Which contact it was: the one whose dose carried the total past the person's threshold, at that moment.
     const K = ILL[s.k], days = lerp(K.inc, h01(q.id, s.id, 5 + (q.exn || 0)));
     q.inc = { s: s.id, t0: Math.round(S.t * 1000) / 1000, on: Math.round(S.t + days * DAY), src: pick[6], how: pick[2], hours: r3(pick[3]), days: pick[4] };
-    q.exn = (q.exn || 0) + 1; delete q.ex[s.id]; if (!Object.keys(q.ex).length) delete q.ex;
+    q.exn = (q.exn || 0) + 1; delete q.ex[s.id]; if (!Object.keys(q.ex).length) q.ex = undefined;
     if (recs.length) tell('take', { q, s, src: pick[6], how: pick[2], inc: q.inc });
   }
   C.expose = expose; C.susc = susc; C.inf = inf; C.caseOf = caseOf;
@@ -269,9 +269,9 @@ export function installSick(C) {
     if (!load && p.in && p.asleep && n.warm < 0.3) { load = 0.12 * (0.3 - n.warm) / 0.3; how = 'coldhouse'; }
     const c = p.chl || [0, '', 0];
     if (load > 0) { const step = r3(load * 0.4); c[0] = r3(c[0] + load * 0.4 * (1 + 0.6 * clamp((p.hungry || 0) / 200)) * (p.age > ELDER || p.age < 5 ? 1.3 : 1)); if (step > (c[2] || 0) || !c[1]) { c[1] = how; c[2] = step; } p.chl = c; }
-    else if (p.chl) { c[0] = r3(c[0] * (n.warm > 0.6 ? 0.85 : 0.97)); if (c[0] < 0.01) delete p.chl; }
+    else if (p.chl) { c[0] = r3(c[0] * (n.warm > 0.6 ? 0.85 : 0.97)); if (c[0] < 0.01) p.chl = undefined; }
     if (p.chl && 1 - expNeg(p.chl[0]) > h01(p.id, 11, p.chn || 0)) {
-      p.chn = (p.chn || 0) + 1; const how2 = p.chl[1]; delete p.chl;
+      p.chn = (p.chn || 0) + 1; const how2 = p.chl[1]; p.chl = undefined;
       let e = 0; for (let i = S.events.length - 1; i >= 0; i--) { const x = S.events[i]; if (S.t - x.t >= 3 * DAY) break; if (x.type === 'frost' || x.type === 'storm') { e = x.id; break; } }
       onset(p, { k: 'chill', src: ['c', how2, e], how: how2 });
     }
@@ -305,7 +305,7 @@ export function installSick(C) {
     const c = { s: o.s || 0, k, st: 1, t0: o.t0 ?? r3(S.t), on: Math.round(S.t), sev: 0.1, pk: r3(clamp(lerp(K.pk, u) * frail(p), 0.05, 1)), dur: Math.max(2, Math.round(lerp(K.dur, h01(p.id, 3, p.exn || 0)))), d: 0, src: o.src, how: o.how, hours: o.hours || 0, days: o.days || 0, ob: 0, ev: 0, gen: 0 };
     if (p.sick && p.sick.k === 'chill' && k !== 'chill') p.chilled = Math.round(S.t + 5 * DAY);
     if (o.from) { c.ob = o.from.ob; c.cs = o.from.s || o.from.cs || 0; c.gen = o.from.gen; }
-    p.sick = c; delete p.inc;
+    p.sick = c; p.inc = undefined;
     const v = village(p.village);
     if (!o.from) c.gen = genOf(o.src, c.s, c.t0);
     const be = o.from ? o.from.ev : srcEvent(o.src, c.s, c.t0), why = whyText(p, c);
@@ -369,7 +369,7 @@ export function installSick(C) {
   // --- the day: each case runs its course ----------------------------------------------------------------------
   C.sickDaily = (p) => {
     if (p.gone) return;
-    if (p.ex) { const ep = epoch(); for (const k of Object.keys(p.ex)) { const e = p.ex[k]; if (e.ep !== ep && !S.outbreaks.some((o) => !o.t1 && o.s === +k && o.v === p.village)) delete p.ex[k]; } if (!Object.keys(p.ex).length) delete p.ex; }
+    if (p.ex) { const ep = epoch(); for (const k of Object.keys(p.ex)) { const e = p.ex[k]; if (e.ep !== ep && !S.outbreaks.some((o) => !o.t1 && o.s === +k && o.v === p.village)) delete p.ex[k]; } if (!Object.keys(p.ex).length) p.ex = undefined; }
     if (p.inc && S.t >= p.inc.on) { const i = p.inc; onset(p, { s: i.s, src: i.src, how: i.how, t0: i.t0, hours: i.hours, days: i.days }); }
     // wounds can fester: untended, deep and dirty
     if (!p.sick && p.wounds.length) { let day = -1; for (const w of p.wounds) { if (w.sev <= 0.5 || p.sick) continue; if (day < 0) day = calendar().day; if (p.tended !== day && rnd(S) < 0.025) onset(p, { k: 'rot', src: ['r', w.ev || 0, w.part], how: 'wound' }); } }
@@ -390,7 +390,7 @@ export function installSick(C) {
   };
   function recover(p, c) {
     const sid = c.s || c.cs || 0, s = sid && strain(sid), K = ILL[c.k], KI = s ? ILL[s.k] : K;        // a lung fever ends its cough too: immunity to that strain
-    if (p.imm) { for (const k of Object.keys(p.imm)) if (p.imm[k] <= S.t) delete p.imm[k]; if (!Object.keys(p.imm).length) delete p.imm; }
+    if (p.imm) { for (const k of Object.keys(p.imm)) if (p.imm[k] <= S.t) delete p.imm[k]; if (!Object.keys(p.imm).length) p.imm = undefined; }
     if (s && KI.imm) (p.imm || (p.imm = {}))[s.id] = Math.round(S.t + (KI.imm >= 999 ? 200 * YEAR : KI.imm * YEAR * (0.75 + 0.5 * h01(p.id, s.id, 31))));
     const ob = obById(c.ob); if (ob && ob.cases) { const row = ob.cases.find((r) => r[0] === p.id && r[5] === 0); if (row) row[5] = 1; }
     if (sid) p.lastCase = { s: sid, k: c.k, gen: c.gen, ev: c.ev, on: c.on }; p.lastIll = c.ev;
@@ -411,7 +411,7 @@ export function installSick(C) {
       const live = S.people.some((p) => !p.gone && ((p.sick && (p.sick.s === ob.s || p.sick.cs === ob.s || p.sick.ob === ob.id)) || (p.inc && p.inc.s === ob.s && p.village === v.id)));
       if (live || S.t - ob.last < 7 * DAY) continue;
       ob.t1 = S.t; const K = ILL[ob.k], big = ob.dead >= 3 || (ob.n >= 8 && ob.n >= 0.4 * ob.pop0);
-      for (const p of S.people) if (p.ex && p.ex[ob.s] && p.village === v.id) { delete p.ex[ob.s]; if (!Object.keys(p.ex).length) delete p.ex; }
+      for (const p of S.people) if (p.ex && p.ex[ob.s] && p.village === v.id) { delete p.ex[ob.s]; if (!Object.keys(p.ex).length) p.ex = undefined; }
       if (v.cond.sick && !S.outbreaks.some((o) => !o.t1 && o.v === v.id)) delete v.cond.sick;
       if (ob.n < 2 && !ob.dead) continue;
       const name = big ? nameOf(ob, v) : '';
