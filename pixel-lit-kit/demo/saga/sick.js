@@ -21,6 +21,10 @@ export const ILL = {
 // How close and how long counts, per setting (weight per hour together). Outdoors the air carries it off.
 export const W = { bed: 2.5, house: 1.5, indoors: 1.0, fire: 1.0, feast: 0.8, telling: 0.8, work: 0.8, play: 1.2, near: 0.4, trade: 1.0 };
 export const OUT = 1.0, R = 3;                                                      // outdoor share; metres
+// One asleep draws in about two thirds of the air one sitting awake does (some 5 litres a minute against 7 or 8), so
+// what is in the air of a shared bed or a sleeping house reaches them at that share; what passes by touch does not
+// change. (Build 24; before it the sleeper breathed as one awake, 1.0.)
+export const ASLEEP = 0.7;
 const HOME = { tent: 1, hut: 1 };
 const FIRE = { social: 'fire', warm: 'fire', eat: 'fire', feast: 'feast', tell: 'telling', listen: 'telling', idle: 'near' };
 const NIGHT = { bed: 1, house: 1 };                                          // settings counted by nights (noon to noon), not days
@@ -151,15 +155,15 @@ export function installSick(C) {
     const under = new Map(), outside = [];
     for (let j = 0; j < P.length; j++) { const q = P[j]; if (q.gone) continue; effOf(j, q); const b = EI[j]; if (!b) outside.push(j); else { const l = under.get(b); if (l) l.push(j); else under.set(b, [j]); } }
     for (const [p, c, i, pi] of src) {
-      const s = strain(c.s), K = ILL[s.k], beta = K.air + 0.25 * K.touch, bIn = K.air + K.touch; if (bIn <= 0) continue;
+      const s = strain(c.s), K = ILL[s.k], beta = K.air + 0.25 * K.touch, bIn = K.air + K.touch, bBed = K.air * ASLEEP + K.touch; if (bIn <= 0) continue;
       const px = EX[pi], pz = EZ[pi], pin = EI[pi], pa = EA[pi], pv = !pin && village(p.village), ps = pv && C.seatedHere(p, pv, pv.x + 0.5, pv.z + 0.5);   // (seated at the fire, as its own lines count it)
       const near = (pin ? under.get(pin) : outside) || outside;
       for (let n = 0; n < near.length; n++) {
         const j = near[n], q = P[j]; if (q === p || q.inc || (q.sick && (q.sick.s || q.sick.cs))) continue;     // (expose would let these go: catching one thing already)
-        let w = 0, how = '';
+        let w = 0, how = '', b = beta;
         if (pin) {
           const bed = q.spouse === p.id || (q.age < 5 && q.mother === p.id) || (p.age < 5 && p.mother === q.id);
-          if (pa && EA[j]) { w = bed ? W.bed : W.house; how = bed ? 'bed' : 'house'; } else { w = W.indoors; how = 'indoors'; }
+          if (pa && EA[j]) { w = bed ? W.bed : W.house; how = bed ? 'bed' : 'house'; b = bBed; } else { w = W.indoors; how = 'indoors'; b = bIn; }      // (both asleep: see ASLEEP)
         } else {
           const qx = EX[j], qz = EZ[j]; if (Math.abs(qx - px) + Math.abs(qz - pz) > R * 1.4) continue;
           const dd = dist(qx, qz, px, pz); if (dd >= R) continue;
@@ -171,7 +175,7 @@ export function installSick(C) {
           else { w = W.near; how = 'near'; }
           w *= OUT * (1 - 0.5 * dd / R);
         }
-        if (w > 0) expose(q, s, (pin ? bIn : beta) * w * i, ['p', p.id, how], how);
+        if (w > 0) expose(q, s, b * w * i, ['p', p.id, how], how);
       }
     }
   };
@@ -311,9 +315,12 @@ export function installSick(C) {
     for (let i = 0, g = sp.g; i < g.length; i += 2) { const gr = g[i], fresh = S.t - gr.t < 90 * DAY, f0 = fresh ? 2 + (/flux/.test(S.dead[gr.who]?.cause || '') ? 10 : 0) : 0.3; add(f0 * g[i + 1], 'grave', gr.who); }   // only the belly sickness fouls water from the grave
     for (const b of S.bodies) if (!b.held) add((15 + (b.ill && strain(b.ill.s)?.k === 'flux' ? 20 : 0)) * reach(well, b.x, b.z, x, z, 8), 'body', b.id);   // any body rots into the water; a flux body far worse
     for (const it of S.items) if (it.type === 'carcass') add(10 * reach(well, it.x, it.z, x, z, 8), 'carcass', it.id);
-    // the village's own waste: homes within 30 m of where the water is drawn (rain washes it in); a well takes a third
+    // the village's own waste: homes within 30 m of where the water is drawn (rain washes it in); a well takes a third.
+    // What grows in it grows faster in the warm, doubling for each ten degrees above 12 (the Q10 of 2 that most growth
+    // keeps: x2.3 at 24 degrees, x3 at 28). (Build 24; before it the rise was 1 + (T - 12)/4, five-fold by 28 degrees,
+    // half again as steep as growth goes.)
     const homes = sp.homes;
-    if (homes) for (const v of S.villages) { const n = homes.get(v.id); if (n && v.pop) add(0.08 * n * (S.weather.wet ? 1.5 : 1) * (1 + Math.max(0, S.weather.temp - 12) / 4) * (well ? 0.3 : 1), 'village', v.id); }
+    if (homes) for (const v of S.villages) { const n = homes.get(v.id); if (n && v.pop) add(0.08 * n * (S.weather.wet ? 1.5 : 1) * 2 ** (Math.max(0, S.weather.temp - 12) / 10) * (well ? 0.3 : 1), 'village', v.id); }
     if (S.outbreaks.some((o) => !o.t1 && o.k === 'flux')) for (const p of S.people) { if (p.gone || !p.sick?.s || p.sick.k !== 'flux' || p.sick.st !== 1) continue; const h = C.home(p), hx = h ? h.x + 1 : p.x, hz = h ? h.z + 1 : p.z; add(25 * reach(well, hx, hz, x, z, 12), 'sick', p.id); }
     FT = r3(tot); if (!any) FK = '';
     return sp;
@@ -337,7 +344,10 @@ export function installSick(C) {
   };
   // Food: meat from a carcass that lay too long, or a pot cooked by someone with the flux.
   C.sickMeat = (p, it) => { if (!it || !p.carry) return; const h = S.t - it.t; if (h > 36 || it.wild) { const v = village(p.village); if (!v) return; v.badMeat = Math.min(60, (v.badMeat || 0) + (p.carry[1] || 1)); v.badSrc = ['f', it.id, 'meat', Math.round(h / DAY), it.wild ? 1 : 0]; } };
-  C.sickCooked = (p) => { const c = p.sick, v = village(p.village); if (!v) return; if (c && c.s && c.k === 'flux' && c.st === 1) v.potFoul = [p.id, Math.round(S.t)]; else if (v.potFoul && S.t - v.potFoul[1] > 30) v.potFoul = undefined; };
+  // A pot cooked by one sick with the flux carries it to whoever eats from it for 30 hours; one cooked by someone well
+  // after them is brought to the boil again, which kills what the sick cook's hands left in it. (Build 24; before it the
+  // fouling stayed the full 30 hours whoever cooked in between.)
+  C.sickCooked = (p) => { const c = p.sick, v = village(p.village); if (!v) return; if (c && c.s && c.k === 'flux' && c.st === 1) v.potFoul = [p.id, Math.round(S.t)]; else if (v.potFoul) v.potFoul = undefined; };
   C.sickAte = (p, f) => {
     const v = village(p.village); if (!v) return;
     if (f === 'meat' && v.badMeat > 0) { const src = v.badSrc || ['f', 0, 'meat', 2, 0]; v.badMeat--; if (v.badMeat <= 0) { v.badMeat = undefined; v.badSrc = undefined; } expose(p, fluxStrain(), 0.04, src, 'meat'); }
