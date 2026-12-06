@@ -1,0 +1,411 @@
+// R0, the page split: build 25 draws what build 24 draws, answers taps as it does, and changes no world.
+// Build 24 (79edf51, unpacked once with git archive into R0_REF, by default <tmp>/r0-build24) and this tree are served
+// side by side, each from its own address, and driven the same way frame by frame (?manual=1: frames drawn by hand,
+// a tenth of a second apart), with the clock held (see FREEZE), so that two loads of one build draw the same.
+//   pixels  five bookmarks: the camp at noon (seed 7), a village at night (s1_w912 at 21:45), winter with snow falling
+//           (seed 7 lived into its first winter), work at midday (s1_w912 at 12:36), and somebody chosen with their card
+//           open (s1_w912 at 10:00); at 1280x800 and at 390x844 (a phone, 2 pixels to the point); with ?look=0 to 6.
+//           The screenshots (picture and panel) are the same to the pixel, and so are the status line and the panel's
+//           text. Build 24 is first set against itself, at both sizes on Full: what differs between two of its own loads
+//           is its noise (0), and the split may not exceed it.
+//   world   600 frames drawn of a world held still, with somebody followed and their card open and then the view
+//           panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one) leave
+//           the world as build 24 leaves it (the save, and the chosen person's card, to the byte).
+//   taps    a person, a grave, a building, an animal and a grid over the picture, by mouse and by touch: what is chosen,
+//           the line said and the panel are build 24's.
+//   stamps  every relative import under saga.html carries the build's stamp; in a copy, node tools/stamp.cjs 99 stamps
+//           all of them (the preloads too), and every other change it makes is a stamp; each module preloaded is one the
+//           page imports, as it imports it, and each page module is preloaded; the other pages, and all they load, are
+//           as build 24 has them.
+//   speed   the files and the JS a load asks for; frame ms, the two builds alternating on the busy world at 1x (the
+//           whole frame, to the end of its drawing, and the script alone, each within 5%); the first frame of a live
+//           page on Slow 4G with the CPU 4x slower, from an empty cache, no slower (within 5%).
+// Run: node test/page/R0.cjs                      every part (about 14 minutes on four cores)
+//      node test/page/R0.cjs pixels --looks=0     one part, or a few: 'pixels', 'world', 'taps', 'stamps', 'speed'
+//   Times on four cores (graphics by SwiftShader): stamps 2 s; pixels at one look about 2 minutes (both sizes, and build
+//   24's noise first), at all seven about 8; world 30 s; taps 50 s; speed about 5 minutes (half of it the six throttled
+//   loads). The first run also unpacks build 24 and lives the winter world (45 s; kept in R0_CACHE, <tmp>/r0-cache).
+//   Options: --looks=0,3  --noise=0,5 (the looks build 24 is set against itself at)  --vp=desktop,phone
+//            --rounds=8 --frames=30 (speed)  R0_REF=<build 24's kit>  R0_CACHE=<dir>
+// Screenshots of the bookmarks at look 0, and of any that differ (with the difference), go to test/page/out/ (not
+// committed).
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
+const { execFileSync, execSync } = require('child_process'), { pathToFileURL } = require('url');
+
+const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.join(__dirname, 'out');
+const REV = process.env.R0_REV || '79edf51', REF = path.resolve(process.env.R0_REF || path.join(os.tmpdir(), 'r0-build24'));
+const CACHE = path.resolve(process.env.R0_CACHE || path.join(os.tmpdir(), 'r0-cache'));
+const args = process.argv.slice(2), opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `=${d}`).split('=')[1];
+const PARTS = args.filter((a) => !a.startsWith('--')), ALL = ['pixels', 'world', 'taps', 'stamps', 'speed'];
+const want = (p) => (PARTS.length ? PARTS : ALL).includes(p);
+const LOOKS = opt('looks', '0,1,2,3,4,5,6').split(',').map(Number), NOISE = opt('noise', '0').split(',').map(Number), VPS = opt('vp', 'desktop,phone').split(','), ROUNDS = +opt('rounds', 8);
+const VP = {
+  desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
+  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  small: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+};
+const results = [], check = (name, pass, detail = '') => { results.push({ name, pass: !!pass, detail }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  (${detail})`); };
+const T0 = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1);
+
+// ---- build 24, unpacked ----------------------------------------------------------------------------------------------
+function unpack() {
+  if (fs.existsSync(path.join(REF, 'saga.html'))) return;
+  const top = execSync('git rev-parse --show-toplevel', { cwd: root }).toString().trim(), sub = path.relative(top, root).split(path.sep).join('/');
+  fs.mkdirSync(REF, { recursive: true });
+  execSync(`git archive --format=tar ${REV}:${sub} | tar -x -C "${REF}"`, { cwd: top, stdio: ['ignore', 'ignore', 'inherit'] });
+  console.log(`(build 24 unpacked from ${REV} into ${REF})`);
+}
+
+// ---- the worlds, made in node with this tree's sim (R0 changes no file of it) ----------------------------------------
+const worlds = {};
+async function makeWorlds() {
+  const t = Date.now(), at = (f) => pathToFileURL(path.join(root, 'demo/saga', f)).href;
+  const { createSim, MS, WALKS } = await import(at('sim.js'));
+  const fixture = (f) => zlib.gunzipSync(fs.readFileSync(path.join(root, f))).toString('utf8');
+  const big = (S) => S.villages.slice().sort((a, b) => b.pop - a.pop)[0];
+  const camp = createSim({ seed: 7 }); camp.stepMs(6 * MS); worlds.camp = camp.save();
+  worlds.night = fixture('test/scenes/fixtures/s1_w912@21.75.save.gz');
+  worlds.work = fixture('test/scenes/fixtures/s1_w912@12.6.save.gz');
+  worlds.card = fixture('test/scenes/fixtures/s1_w912@10.save.gz');
+  worlds.graves = fixture('test/saga/fixtures/s13_b19.save.gz');
+  // winter: seed 7 lived ten days a step to its first winter, then an hour a step until snow falls at midday; kept, by the
+  // sim's sources, in R0_CACHE
+  const key = crypto.createHash('sha1').update(fs.readdirSync(path.join(root, 'demo/saga')).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(root, 'demo/saga', f))).join('\n')).digest('hex').slice(0, 12);
+  const kept = path.join(CACHE, `r0-winter-${key}.save`);
+  if (fs.existsSync(kept)) worlds.winter = fs.readFileSync(kept, 'utf8');
+  else {
+    const w = createSim({ seed: 7 }); for (let d = 0; d < 290; d += 10) w.stepMs(10 * 24 * MS);
+    for (let h = 0; h < 24 * 60 && !(w.S.weather.kind === 'snow' && w.S.t % 24 > 10 && w.S.t % 24 < 15); h++) w.stepMs(MS);
+    worlds.winter = w.save(); fs.mkdirSync(CACHE, { recursive: true }); fs.writeFileSync(kept, worlds.winter);
+  }
+  const look = {};
+  for (const name of Object.keys(worlds)) {
+    const s = createSim({ state: worlds[name] }), v = big(s.S), c = s.calendar(), pos = [0, 0];
+    const out = s.S.people.filter((p) => !p.gone && !p.in && p.age >= WALKS).map((p) => { s.pos(p, pos); return [p, Math.hypot(pos[0] - v.x, pos[1] - v.z)]; }).sort((a, b) => a[1] - b[1] || a[0].id - b[0].id);
+    const g = s.S.graves[0], a = s.S.animals.slice().sort((p, q) => Math.hypot(p.x - v.x, p.z - v.z) - Math.hypot(q.x - v.x, q.z - v.z))[0];
+    look[name] = { focus: [v.x, v.z + 2], label: `${c.label}, ${(s.S.t % 24).toFixed(2)} h, ${s.S.weather.kind}`, who: out[0]?.[0].id || 0, grave: g ? [g.x + 0.5, g.z + 0.5] : null, animal: a ? [a.x, a.z] : null };
+  }
+  console.log(`(worlds made in ${secs(t)} s: ${Object.entries(look).map(([k, v]) => `${k} ${v.label}`).join('; ')})`);
+  return look;
+}
+
+// ---- serving --------------------------------------------------------------------------------------------------------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png' };
+function serve(dir, name) {
+  const tally = { n: 0, bytes: 0, js: 0, jsBytes: 0 };
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split('?')[0]);
+    if (url.startsWith('/r0/')) { const t = worlds[url.slice(4)]; res.writeHead(t == null ? 404 : 200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(t ?? ''); }
+    const file = path.join(dir, url.replace(/\/$/, '/index.html'));
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      tally.n++; tally.bytes += data.length; if (file.endsWith('.js')) { tally.js++; tally.jsBytes += data.length; }
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }); res.end(data);
+    });
+  });
+  const b = { name, dir, server, tally, url: '' };
+  return new Promise((r) => server.listen(0, () => { b.url = `http://localhost:${server.address().port}`; r(b); }));
+}
+
+// The clock held and the dice loaded: Math.random seeded (a person's looks, and three.js's ids, which draw on it), the
+// date held, and performance.now standing still except as the frames move it (each frame is drawn at its own `now`, and
+// takes no time at all): so no budget of the frame's runs out, whatever else the machine is doing, and two loads of one
+// build draw the same. (The dice are loaded afresh as each world is bound: three.js draws on Math.random for every object
+// it makes, and a resize or a timer between two bookmarks, which comes when it comes, can make one.)
+const FREEZE = () => {
+  let a = 0x2545f491; window.__r0seed = (k) => { a = k; }; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const D = 1767225600000, Real = Date;
+  function Held(...v) { if (!new.target) return new Real(D).toString(); return v.length ? new Real(...v) : new Real(D); }
+  Held.prototype = Real.prototype; Held.now = () => D; Held.UTC = Real.UTC; Held.parse = Real.parse; window.Date = Held;
+  let at = 1000; performance.now = () => at; window.__r0at = (t) => { at = t; };
+};
+let browser;
+async function open(b, vp, query, { freeze = true } = {}) {
+  const ctx = await browser.newContext(VP[vp]); if (freeze) await ctx.addInitScript(FREEZE);
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`${b.url}/saga.html?${query}`);
+  await page.waitForFunction(() => window.saga && window.saga.panel, null, { timeout: 180000 });
+  // (the title folded away, and the picture's buffer cut to what shows now rather than 400 ms after the last change of
+  // size, whenever that falls: as the page has it once it has settled)
+  await page.evaluate(async () => { await document.fonts.ready; window.saga.panel.fold(); window.saga.layout(true); });
+  return { ctx, page, errors, b };
+}
+// In the page: bind a world with the page's own sim (the stamp it loaded its modules with), held still, looking where
+// asked or following whoever is chosen, and draw `frames` frames.
+async function show(page, { name, focus, who = 0, frames = 8, rate = 0 }) {
+  return page.evaluate(async ({ name, focus, who, frames, rate }) => {
+    const sg = window.saga, b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
+    const { createSim } = await import(`./demo/saga/sim.js${b}`), text = await (await fetch(`/r0/${name}`)).text();
+    window.__r0seed?.(0x2545f491);       // (the dice loaded afresh: whatever happened between, a resize, a timer, draws nothing here)
+    sg.setRate(0); sg.bind(createSim({ state: text })); sg.state.sel = 0; sg.setRate(rate);
+    if (who) sg.select(who); else sg.focusOn(focus[0], focus[1]);
+    sg.layout(true);       // (a card opened on a phone changes the room the picture has: the buffer is cut to it now, not 400 ms on, mid-frames)
+    let T = Math.max(window.__r0T || 0, performance.now()) + 1000;
+    for (let i = 0; i < frames; i++) { T += 100; window.__r0at?.(T); sg.frame(T); }
+    window.__r0T = T; sg.panel.update(true);
+    return { sel: sg.state.sel, status: document.getElementById('status')?.textContent || '', panel: (document.getElementById('panel')?.innerText || '').slice(0, 2000) };
+  }, { name, focus, who, frames, rate });
+}
+const frames = (page, n, step = null) => page.evaluate(({ n, step }) => {
+  const sg = window.saga; let T = Math.max(window.__r0T || 0, performance.now()) + 1000;
+  for (let i = 0; i < n; i++) { if (step) { const f = sg.stage.focus, HALF = sg.sim.S.N / 2; sg.focusOn(f.x + HALF + step[0], f.z + HALF + step[1]); } T += 100; window.__r0at?.(T); sg.frame(T); if (i % 50 === 49) sg.panel.update(true); }
+  window.__r0T = T;
+}, { n, step });
+const shot = (page) => page.screenshot({ animations: 'disabled', caret: 'hide' });
+// Before a screenshot: two of the page's own frames gone by (whatever the panel's sizes did meanwhile has told the page,
+// through its ResizeObservers), then the buffer cut to the room the picture has now, rather than when a timer falls.
+const settle = (page) => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => { window.saga.layout(true); ok(); }))));
+
+// Pixels compared in a page of their own: how many differ, by how much at most, and where.
+let cmpPage;
+async function compare(a, b) {
+  return cmpPage.evaluate(async ([a, b]) => {
+    const dec = async (s) => { const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); const c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d'); g.drawImage(bm, 0, 0); return g.getImageData(0, 0, bm.width, bm.height); };
+    const A = await dec(a), B = await dec(b);
+    if (A.width !== B.width || A.height !== B.height) return { n: -1, w: A.width, h: A.height, size: `${A.width}x${A.height} against ${B.width}x${B.height}` };
+    let n = 0, max = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; const D = new Uint8ClampedArray(A.data.length);
+    for (let i = 0; i < A.data.length; i += 4) {
+      const d = Math.max(Math.abs(A.data[i] - B.data[i]), Math.abs(A.data[i + 1] - B.data[i + 1]), Math.abs(A.data[i + 2] - B.data[i + 2]), Math.abs(A.data[i + 3] - B.data[i + 3]));
+      D[i + 3] = 255; if (!d) continue;
+      n++; if (d > max) max = d; const p = i / 4, x = p % A.width, y = (p / A.width) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); D[i] = 255; D[i + 1] = Math.min(255, 4 * d);
+    }
+    let diff = null;
+    if (n) { const c = new OffscreenCanvas(A.width, A.height); c.getContext('2d').putImageData(new ImageData(D, A.width, A.height), 0, 0); const r = new FileReader(); diff = await new Promise((ok) => { r.onload = () => ok(r.result.split(',')[1]); c.convertToBlob().then((bl) => r.readAsDataURL(bl)); }); }
+    return { n, max, box: n ? [x0, y0, x1, y1] : null, w: A.width, h: A.height, diff };
+  }, [a.toString('base64'), b.toString('base64')]);
+}
+
+// ---- pixels ---------------------------------------------------------------------------------------------------------
+const MARKS = ['camp', 'night', 'winter', 'work', 'card'];
+async function pixels(A, B, look) {
+  const t = Date.now(); fs.mkdirSync(OUT, { recursive: true });
+  for (const f of fs.readdirSync(OUT)) if (/^R0-.*\.png$/.test(f)) fs.unlinkSync(path.join(OUT, f));          // (this test's own, from last time)
+  const run = async (X, Y, vp, lk, keep) => {
+    const q = `seed=7&manual=1&rate=0&look=${lk}`, [x, y] = await Promise.all([open(X, vp, q), open(Y, vp, q)]), rows = [];
+    for (const m of MARKS) {
+      const spec = { name: m, focus: look[m].focus, who: m === 'card' ? look[m].who : 0 };
+      const [ix, iy] = await Promise.all([show(x.page, spec), show(y.page, spec)]);
+      await Promise.all([settle(x.page), settle(y.page)]);
+      const [sx, sy] = await Promise.all([shot(x.page), shot(y.page)]), c = await compare(sx, sy);
+      const tag = `R0-${m}-${vp}-look${lk}`;
+      if (keep && lk === 0) fs.writeFileSync(path.join(OUT, `${tag}.png`), sx);
+      if (c.n) { fs.writeFileSync(path.join(OUT, `${tag}-${X.name}.png`), sx); fs.writeFileSync(path.join(OUT, `${tag}-${Y.name}.png`), sy); if (c.diff) fs.writeFileSync(path.join(OUT, `${tag}-diff.png`), Buffer.from(c.diff, 'base64')); }
+      rows.push({ m, n: c.n, max: c.max, box: c.box, size: `${c.w}x${c.h}`, text: ix.status === iy.status && ix.panel === iy.panel && ix.sel === iy.sel, sel: ix.sel });
+    }
+    const errors = [...x.errors, ...y.errors]; await Promise.all([x.ctx.close(), y.ctx.close()]);
+    return { rows, errors };
+  };
+  // build 24 against itself: its noise (at the looks --noise names, Full unless said; any other look is held to Full's)
+  const noise = {};
+  for (const vp of VPS) for (const lk of NOISE) {
+    const r = await run(B, B, vp, lk, false); (noise[vp] ||= {})[lk] = Object.fromEntries(r.rows.map((x) => [x.m, Math.max(0, x.n)]));
+    check(`build 24 against itself, ${vp}, ?look=${lk}: ${r.rows.map((x) => `${x.m} ${x.n}`).join(', ')} pixels differ`, r.rows.every((x) => x.n >= 0) && !r.errors.length, r.errors.join(' | ').slice(0, 200) || `${r.rows[0].size}`);
+  }
+  for (const vp of VPS) for (const lk of LOOKS) {
+    const r = await run(A, B, vp, lk, true), worst = r.rows.filter((x) => x.n !== 0 || !x.text), nz = noise[vp][lk] || noise[vp][NOISE[0]];
+    check(`${vp}, ?look=${lk}: the five bookmarks draw as build 24 draws them (${r.rows.map((x) => `${x.m} ${x.n}`).join(', ')} pixels differ; noise ${MARKS.map((m) => nz[m]).join('/')})`,
+      r.rows.every((x) => x.n >= 0 && x.n <= nz[x.m] && x.text) && !r.errors.length,
+      worst.length ? worst.map((x) => `${x.m}: ${x.n} px, at most ${x.max} apart, in ${x.box}${x.text ? '' : ', text differs'}`).join('; ') : `${r.rows[0].size}, text and card the same${r.errors.length ? `; errors: ${r.errors.join(' | ').slice(0, 200)}` : ''}`);
+  }
+  console.log(`(pixels in ${secs(t)} s)`);
+}
+
+// ---- the world: drawing changes nothing, living is build 24's --------------------------------------------------------
+// (At phone size, one pixel to the point, on the lightest step: the page's code all runs, and the graphics' share of a
+// frame, the shadows above all, is the smallest.)
+async function world(A, B, look) {
+  const t = Date.now(), q = 'seed=7&manual=1&rate=0&look=6';
+  const [x, y] = await Promise.all([open(A, 'small', q), open(B, 'small', q)]);
+  // held still, on build 25: followed with the card open, then the view panned over the Chronicle and the People
+  await show(x.page, { name: 'card', focus: look.card.focus, who: look.card.who });
+  const before = await x.page.evaluate(() => window.saga.sim.save());
+  await frames(x.page, 300);
+  await x.page.evaluate(() => window.saga.panel.show('chronicle')); await frames(x.page, 150, [0.06, 0.02]);
+  await x.page.evaluate(() => window.saga.panel.show('people')); await frames(x.page, 150, [-0.05, 0.03]);
+  const after = await x.page.evaluate(() => window.saga.sim.save());
+  check('600 frames drawn of a world held still (followed, card open, then panned) leave its packed save as it was', after === before, `${before.length} bytes`);
+  // lived, on both: 150 frames at 240x (an hour, across the turn of one)
+  const lived = async (s) => {
+    await show(s.page, { name: 'work', focus: look.work.focus, who: look.work.who, rate: 240 });
+    await frames(s.page, 150);
+    return s.page.evaluate(() => { const sg = window.saga; sg.panel.update(true); return { save: sg.sim.save(), label: sg.sim.calendar().label, h: sg.sim.S.t % 24, events: sg.sim.S.events.length, card: document.getElementById('panel')?.innerText || '' }; });
+  };
+  const [lx, ly] = await Promise.all([lived(x), lived(y)]);
+  check(`150 frames lived at 240x (12:36 to ${lx.h.toFixed(2)} h, ${lx.label}, ${lx.events} events) leave the world as build 24 leaves it`, lx.save === ly.save, `${lx.save.length} bytes against ${ly.save.length}`);
+  check("and the chosen person's card reads as build 24's, to the byte", lx.card === ly.card && lx.card.length > 0, `${lx.card.length} characters: ${lx.card.slice(0, 80).replace(/\s+/g, ' ')}…`);
+  const errors = [...x.errors, ...y.errors]; if (errors.length) check('no page errors (world)', false, errors.join(' | ').slice(0, 300));
+  await Promise.all([x.ctx.close(), y.ctx.close()]);
+  console.log(`(world in ${secs(t)} s)`);
+}
+
+// ---- taps -----------------------------------------------------------------------------------------------------------
+// Each tap starts from the same place (nobody chosen, the view on `focus`, the Chronicle showing), is a real click (or a
+// touch, at phone size) on the picture, and is read a frame later: who is chosen, the line said, the panel.
+// (On the lightest step, as the world's frames are: what a tap finds does not depend on the step, only on where it falls.)
+async function taps(A, B, look) {
+  const t = Date.now(), q = 'seed=7&manual=1&rate=0&look=6';
+  const each = async (b, vp, plan) => {
+    const s = await open(b, vp, q), out = [];
+    const reset = (focus) => s.page.evaluate(({ focus }) => {
+      const sg = window.saga, T = window.__r0T + 100; sg.state.sel = 0; sg.state.follow = false; sg.focusOn(focus[0], focus[1]); sg.panel.show('chronicle');
+      window.__r0at?.(T); sg.frame(T); window.__r0T = T; const el = document.getElementById('status'); if (el) el.textContent = '';
+    }, { focus });
+    for (const { name, focus, target } of plan) {
+      await show(s.page, { name, focus }); await reset(focus);                   // (the spots found as each tap will find the page)
+      const spots = await s.page.evaluate(({ focus, target }) => {
+        const sg = window.saga, S = sg.sim.S, HALF = S.N / 2, cv = document.getElementById('stage'), r = cv.getBoundingClientRect();
+        const scr = (x, z) => { const v = sg.stage.focus.clone().set(x - HALF, 0, z - HALF).project(sg.stage.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+        const free = ([x, y]) => x > 2 && y > 2 && x < innerWidth - 2 && y < innerHeight - 2 && document.elementFromPoint(x, y) === cv;
+        const near = (list, at) => list.map((o) => [o, Math.hypot(at(o)[0] - focus[0], at(o)[1] - focus[1])]).sort((a, b) => a[1] - b[1]).map(([o]) => o);
+        const pos = [0, 0], spots = [];
+        const add = (kind, xz) => { const p = scr(xz[0], xz[1]); if (free(p)) { spots.push({ kind, x: Math.round(p[0]), y: Math.round(p[1]) }); return true; } return false; };
+        if (target === 'person') near(S.people.filter((p) => !p.gone && !p.in && p.age >= 1.2), (p) => sg.sim.pos(p, pos).slice()).find((p) => { sg.sim.pos(p, pos); return add('person', [pos[0], pos[1] - 0.3]); });
+        if (target === 'building') near(S.buildings.filter((b) => b.kind !== 'hearth'), (b) => [b.x + b.w / 2, b.z + b.d / 2]).slice(0, 6).forEach((b) => add(`building ${b.kind}`, [b.x + b.w / 2, b.z + b.d / 2 - 0.25]));
+        if (target === 'grave') S.graves.forEach((g) => add('grave', [g.x + 0.5, g.z + 0.5]));
+        if (target === 'animal') { let n = 0; for (const a of near(S.animals, (o) => [o.x, o.z])) if (n < 3 && add(`animal ${a.type}`, [a.x, a.z])) n++; }
+        if (target === 'grid') for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = r.left + (i + 0.5) / 4 * Math.min(r.width, innerWidth), y = r.top + (j + 0.5) / 3 * Math.min(r.height, innerHeight); if (free([x, y])) spots.push({ kind: 'grid', x: Math.round(x), y: Math.round(y) }); }
+        return spots;
+      }, { focus, target });
+      for (const sp of spots) {
+        await reset(focus);
+        if (vp === 'phone') await s.page.touchscreen.tap(sp.x, sp.y); else await s.page.mouse.click(sp.x, sp.y);
+        out.push({ name, ...sp, ...(await s.page.evaluate(() => {
+          const sg = window.saga, T = window.__r0T + 100; window.__r0at?.(T); sg.frame(T); window.__r0T = T; sg.panel.update(true);
+          return { sel: sg.state.sel, follow: sg.state.follow, said: document.getElementById('status')?.textContent || '', panel: (document.getElementById('panel')?.innerText || '').slice(0, 1500) };
+        })) });
+      }
+    }
+    await s.ctx.close(); return { out, errors: s.errors };
+  };
+  const plan = [
+    { name: 'card', focus: look.card.focus, target: 'person' }, { name: 'card', focus: look.card.focus, target: 'building' },
+    { name: 'camp', focus: look.camp.animal || look.camp.focus, target: 'animal' }, { name: 'card', focus: look.card.focus, target: 'grid' },
+    { name: 'graves', focus: look.graves.grave || look.graves.focus, target: 'grave' }, { name: 'graves', focus: look.graves.focus, target: 'grid' },
+  ];
+  for (const vp of VPS) {
+    const [a, b] = await Promise.all([each(A, vp, plan), each(B, vp, plan)]);
+    const kinds = [...new Set(a.out.map((o) => o.kind.split(' ')[0]))], bad = a.out.filter((o, i) => { const r = b.out[i]; return !r || r.x !== o.x || r.y !== o.y || r.sel !== o.sel || r.follow !== o.follow || r.said !== o.said || r.panel !== o.panel; });
+    const heard = (k) => a.out.filter((o) => o.kind.startsWith(k));
+    check(`${vp}: ${a.out.length} taps (${kinds.map((k) => `${heard(k).length} ${k}`).join(', ')}) choose, say and show what build 24's do`, a.out.length === b.out.length && !bad.length && !a.errors.length && !b.errors.length,
+      bad.length ? bad.slice(0, 3).map((o) => `${o.kind} at ${o.x},${o.y}: chose ${o.sel}, said "${o.said.slice(0, 60)}"`).join('; ') : [
+        `person: chose ${heard('person')[0]?.sel || '-'}`, `grave: chose ${heard('grave')[0]?.sel || '-'}`,
+        `building: "${heard('building')[0]?.said.slice(0, 40) || '-'}…"`, `animal: "${heard('animal')[0]?.said.slice(0, 40) || '-'}…"`,
+        `grid: ${new Set(heard('grid').map((o) => o.said.split(/[.,:]/)[0])).size} different lines`].join('; ') + (a.errors.length ? `; errors ${a.errors.join(' | ').slice(0, 200)}` : ''));
+    const need = ['person', 'grave', 'building', 'animal'].filter((k) => !heard(k).some((o) => (k === 'building' || k === 'animal' ? o.said.length > 0 : o.sel > 0)));
+    check(`${vp}: a person, a grave, a building and an animal were each tapped and answered`, !need.length, need.length ? `missing: ${need.map((k) => `${k} (${heard(k).map((o) => `at ${o.x},${o.y} chose ${o.sel}, said "${o.said.slice(0, 50)}"`).join('; ') || 'none on screen'})`).join(', ')}` : 'all four');
+  }
+  console.log(`(taps in ${secs(t)} s)`);
+}
+
+// ---- stamps ---------------------------------------------------------------------------------------------------------
+function graph(dir, page, b) {
+  // every file saga.html asks for, and every relative import under it (static imports, import(), preloads), with its stamp
+  const seen = new Map(), html = fs.readFileSync(path.join(dir, page), 'utf8'), preloads = [];
+  const visit = (from, spec) => {
+    if (!/^\.{1,2}\//.test(spec)) return;
+    const [file, query = ''] = spec.split('?'), abs = path.normalize(path.join(path.dirname(from), file)), rel = path.relative(dir, abs).split(path.sep).join('/');
+    const list = seen.get(rel) || []; list.push(query); seen.set(rel, list);
+    if (list.length > 1 || !rel.endsWith('.js') || !fs.existsSync(abs)) return;
+    const src = fs.readFileSync(abs, 'utf8');
+    for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)'([^']+)'/g)) visit(abs, m[1]);
+  };
+  const at = path.join(dir, page);
+  for (const m of html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"[^>]*>/g)) { visit(at, m[1]); if (/rel="modulepreload"/.test(m[0])) preloads.push(m[1]); }
+  for (const m of html.matchAll(/import\(\s*'([^']+)'\s*\)/g)) visit(at, m[1]);
+  return { seen, preloads, unstamped: [...seen].filter(([f, qs]) => /\.(js|css)$/.test(f) && !f.startsWith('vendor/') && qs.some((q) => q !== `b=${b}`)).map(([f, qs]) => `${f}?${qs.join('|')}`) };
+}
+function stamps() {
+  const t = Date.now(), b = (fs.readFileSync(path.join(root, 'saga.html'), 'utf8').match(/demo\/saga\.js\?b=(\d+)/) || [])[1];
+  const g = graph(root, 'saga.html', b);
+  check(`every relative import under saga.html carries ?b=${b} (${g.seen.size} files, the preloads among them)`, b && !g.unstamped.length, g.unstamped.slice(0, 5).join(', ') || 'none without');
+  // a copy, stamped 99
+  const copy = path.join(CACHE, 'r0-stamp'); if (fs.existsSync(copy)) fs.rmSync(copy, { recursive: true, force: true });
+  fs.mkdirSync(CACHE, { recursive: true });
+  fs.cpSync(root, copy, { recursive: true, filter: (f) => !/[\\/](\.git|node_modules|out)$/.test(f) && !/[\\/]test[\\/]page[\\/]out[\\/]/.test(f) });
+  const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const before = new Map(files(copy).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => [f, fs.readFileSync(f, 'utf8')]));
+  const said = execFileSync(process.execPath, [path.join(copy, 'tools/stamp.cjs'), '99'], { cwd: copy }).toString().trim();
+  const g99 = graph(copy, 'saga.html', '99');
+  check(`after node tools/stamp.cjs 99 every import under saga.html carries ?b=99 ("${said}")`, !g99.unstamped.length && g99.seen.size === g.seen.size, g99.unstamped.slice(0, 5).join(', ') || `${g99.seen.size} files`);
+  const odd = [];
+  for (const [f, was] of before) { const now = fs.readFileSync(f, 'utf8'); if (now !== was && was.replace(/\?b=\d+/g, '?b=99').replace(/kit build \d+/g, 'kit build 99') !== now) odd.push(path.relative(copy, f)); }
+  check('every other change the stamp makes is a stamp (the other pages differ only in their stamps)', !odd.length, odd.join(', ') || `${[...before].filter(([f, w]) => fs.readFileSync(f, 'utf8') !== w).length} files changed, by their stamps alone`);
+  fs.rmSync(copy, { recursive: true, force: true });
+  // preloads: each one a module the page imports (its URL exactly as imported), and every page module imported preloaded
+  const imported = new Set([...g.seen].flatMap(([f, qs]) => qs.map((q) => `./${f}${q ? `?${q}` : ''}`))), mods = [...g.seen.keys()].filter((f) => f.startsWith('demo/saga/page/') || f === 'demo/saga.js');
+  const stray = g.preloads.filter((p) => !imported.has(p)), missing = mods.filter((f) => !g.preloads.includes(`./${f}?b=${b}`));
+  check(`each of the ${g.preloads.length} preloads is a module the page imports, as it imports it, and each page module is preloaded`, g.preloads.length && !stray.length && !missing.length, [stray.length ? `not imported: ${stray.join(', ')}` : '', missing.length ? `not preloaded: ${missing.join(', ')}` : ''].filter(Boolean).join('; ') || `${mods.length} page modules`);
+  // the other pages, as build 24 has them: what differs from build 24 is the Saga's page and its tests
+  // (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's tools/.cache, are no one's)
+  const ours = (f) => f === 'saga.html' || f === 'demo/saga.js' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/');
+  const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
+  for (const f of new Set([...list(root), ...list(REF)])) {
+    const a = path.join(root, f), r = path.join(REF, f);
+    if (!fs.existsSync(a) || !fs.existsSync(r) || !fs.readFileSync(a).equals(fs.readFileSync(r))) differ.push(f);
+  }
+  const outside = differ.filter((f) => !ours(f));
+  check('the other pages and everything they load are as build 24 has them', !outside.length, outside.join(', ') || `${differ.length} files differ, all the Saga page's or its tests' (${differ.filter((f) => f.startsWith('demo/saga/page/')).length} in demo/saga/page/)`);
+  console.log(`(stamps in ${secs(t)} s)`);
+}
+
+// ---- speed ----------------------------------------------------------------------------------------------------------
+async function speed(A, B, look) {
+  const t = Date.now(), q = 'seed=7&manual=1&rate=0&look=0';
+  // what a load asks for
+  const load = async (b) => { b.tally.n = b.tally.bytes = b.tally.js = b.tally.jsBytes = 0; const s = await open(b, 'desktop', q, { freeze: false }); const r = { ...b.tally }; await s.ctx.close(); return r; };
+  const la = await load(A), lb = await load(B);
+  check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB)`, la.jsBytes <= lb.jsBytes * 1.02, `all bytes ${la.bytes} against ${lb.bytes}`);
+  // frame ms, alternating, on the busy world lived at 1x, the people walking: each frame timed to the end of its drawing
+  const [x, y] = await Promise.all([open(A, 'desktop', q, { freeze: false }), open(B, 'desktop', q, { freeze: false })]);
+  for (const s of [x, y]) { await show(s.page, { name: 'work', focus: look.work.focus, rate: 1 }); await frames(s.page, 40); }
+  const time = (s, n) => s.page.evaluate((n) => {
+    const sg = window.saga, gl = sg.stage.renderer.getContext(), px = new Uint8Array(4); let T = window.__r0T, js = 0, all = 0;
+    for (let i = 0; i < n; i++) { T += 100; const a = performance.now(); sg.frame(T); const b = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const c = performance.now(); js += b - a; all += c - a; }
+    window.__r0T = T; return { js: js / n, all: all / n };
+  }, n);
+  // (the median of the rounds' ratios, each round's pair run back to back, so that whatever else the machine is doing
+  // meanwhile falls on both; the script alone is the frame's own work, the rest the graphics', which is the same work)
+  const ra = [], rb = [], FR = +opt('frames', 30);
+  await time(x, FR); await time(y, FR);                                         // (a round each first, not counted: the graphics finish the warming up)
+  for (let r = 0; r < ROUNDS; r++) { const order = r % 2 ? [y, x] : [x, y]; for (const s of order) (s === x ? ra : rb).push(await time(s, FR)); }
+  const mean = (l, k) => l.reduce((n, o) => n + o[k], 0) / l.length, med = (k) => { const v = ra.map((o, i) => o[k] / rb[i][k]).sort((p, q2) => p - q2); return [(v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2, v]; };
+  const [mAll, vAll] = med('all'), [mJs, vJs] = med('js');
+  check(`frame ms ${mean(ra, 'all').toFixed(1)} against build 24's ${mean(rb, 'all').toFixed(1)}, the script alone ${mean(ra, 'js').toFixed(2)} against ${mean(rb, 'js').toFixed(2)} (${ROUNDS} rounds of ${FR} frames, alternating): within 5%`,
+    mAll <= 1.05 && mJs <= 1.05, `median ratios ${mAll.toFixed(3)} (whole frame), ${mJs.toFixed(3)} (script); rounds ${vAll.map((v) => v.toFixed(2)).join(' ')} / ${vJs.map((v) => v.toFixed(2)).join(' ')}`);
+  await Promise.all([x.ctx.close(), y.ctx.close()]);
+  // the first frame on a throttled connection: a live page (seed 7 at 1x), Slow 4G and a CPU 4x slower, from an empty cache
+  const first = async (b) => {
+    const ctx = await browser.newContext(VP.desktop);
+    await ctx.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((ts) => { f(ts); if (!window.__first && window.saga?.owes?.().started) window.__first = performance.now(); }); });
+    const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+    await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await page.goto(`${b.url}/saga.html?seed=7&rate=1`);
+    await page.waitForFunction(() => window.__first, null, { timeout: 240000, polling: 200 });
+    const ms = await page.evaluate(() => window.__first); await ctx.close(); return ms;
+  };
+  const fa = [], fb = [];
+  for (let r = 0; r < 3; r++) { if (r % 2) { fb.push(await first(B)); fa.push(await first(A)); } else { fa.push(await first(A)); fb.push(await first(B)); } }
+  const median = (l) => l.slice().sort((p, q2) => p - q2)[1];
+  check(`the first frame on Slow 4G with the CPU 4x slower comes at ${(median(fa) / 1000).toFixed(2)} s against build 24's ${(median(fb) / 1000).toFixed(2)} s (medians of 3, alternating): no slower`, median(fa) <= median(fb) * 1.05, `${fa.map((v) => (v / 1000).toFixed(2)).join(', ')} against ${fb.map((v) => (v / 1000).toFixed(2)).join(', ')} s`);
+  console.log(`(speed in ${secs(t)} s)`);
+}
+
+(async () => {
+  unpack();
+  const look = await makeWorlds();
+  const A = await serve(root, '25'), B = await serve(REF, '24');
+  browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  cmpPage = await (await browser.newContext()).newPage();
+  if (want('stamps')) stamps();
+  if (want('pixels')) await pixels(A, B, look);
+  if (want('world')) await world(A, B, look);
+  if (want('taps')) await taps(A, B, look);
+  if (want('speed')) await speed(A, B, look);
+  const failed = results.filter((r) => !r.pass).length;
+  console.log(`\n${results.length - failed}/${results.length} checks passed in ${secs(T0)} s${want('pixels') ? `; screenshots in ${path.relative(root, OUT)}` : ''}`);
+  await browser.close(); A.server.close(); B.server.close();
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
