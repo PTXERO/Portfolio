@@ -2,20 +2,20 @@
 // saved, rewound or swapped for another at any moment. The simulation keeps real time; the picture asks it
 // where everyone is right now and what they are doing, and shows exactly that.
 import * as THREE from 'three';
-import { createStage, bakeSprite, freeScratch, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=23';
-import { kitWind } from '../src/glsl.js?b=23';
-import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS, DAY } from './saga/sim.js?b=23';
-import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=23';
-import { BUILD, needBy } from './saga/build.js?b=23';
-import { PILE, pileAt, yardSpot } from './saga/work.js?b=23';
-import { NAME } from './saga/town.js?b=23';
-import { ACTS, equip } from './saga/acts.js?b=23';
-import * as P from './saga/props.js?b=23';
-import * as G from './saga/stages.js?b=23';
-import { createPanel } from './saga/panel.js?b=23';
-import { createKeeper } from './saga/keep.js?b=23';
-import { createLook } from './saga/page/look.js?b=23';
-import { createChip } from './saga/page/chip.js?b=23';
+import { createStage, bakeSprite, freeScratch, createSprite, createGround, softener, createDayCycle, createCharacter, completeSpec } from '../src/index.js?b=24';
+import { kitWind } from '../src/glsl.js?b=24';
+import { createSim, SPEEDS, ADULT, ELDER, WALKS, YEAR, SEASON, MS, DAY } from './saga/sim.js?b=24';
+import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/world.js?b=24';
+import { BUILD, needBy } from './saga/build.js?b=24';
+import { PILE, pileAt, yardSpot } from './saga/work.js?b=24';
+import { NAME } from './saga/town.js?b=24';
+import { ACTS, equip } from './saga/acts.js?b=24';
+import * as P from './saga/props.js?b=24';
+import * as G from './saga/stages.js?b=24';
+import { createPanel } from './saga/panel.js?b=24';
+import { createKeeper } from './saga/keep.js?b=24';
+import { createLook } from './saga/page/look.js?b=24';
+import { createChip } from './saga/page/chip.js?b=24';
 
 const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -23,7 +23,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 23,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 24,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },

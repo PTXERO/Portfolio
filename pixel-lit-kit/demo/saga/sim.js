@@ -4,17 +4,17 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=23';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=23';
-import { installLore } from './lore.js?b=23';
-import { installLegends, num } from './legends.js?b=23';
-import { installTown } from './town.js?b=23';
-import { installWork } from './work.js?b=23';
-import { installWild } from './wild.js?b=23';
-import { installSick, ILL } from './sick.js?b=23';
-import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=23';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=24';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=24';
+import { installLore } from './lore.js?b=24';
+import { installLegends, num } from './legends.js?b=24';
+import { installTown } from './town.js?b=24';
+import { installWork } from './work.js?b=24';
+import { installWild } from './wild.js?b=24';
+import { installSick, ILL } from './sick.js?b=24';
+import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=24';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=23';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=24';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];

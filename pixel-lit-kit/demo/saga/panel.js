@@ -1,11 +1,11 @@
 // Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
 // people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
-import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=23';
-import { BUILD } from './build.js?b=23';
-import { NAME } from './town.js?b=23';
-import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=23';
-import { MOTIVE, STAGE } from './legends.js?b=23';
-import { ILL } from './sick.js?b=23';
+import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from './sim.js?b=24';
+import { BUILD } from './build.js?b=24';
+import { NAME } from './town.js?b=24';
+import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from './world.js?b=24';
+import { MOTIVE, STAGE } from './legends.js?b=24';
+import { ILL } from './sick.js?b=24';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
