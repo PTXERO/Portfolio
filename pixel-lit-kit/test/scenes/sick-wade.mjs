@@ -11,7 +11,7 @@ export default {
     for (let r = 1; r <= 6 && !bank; r++) for (let dz = -r; dz <= r && !bank; dz++) { const x = L[0], z = L[1] + dz; for (let dx = -r; dx <= r && !bank; dx++) if (api.open(x + dx, z) && S.land.kind[z * S.N + x + dx - 1] === api.SHALLOW) { bank = [x + dx + 0.5, z + 0.5]; ford = [x + dx - 0.5, z + 0.5]; } }
     const p = api.find('adult', { village: v.id, awake: true })[0], st = { calls: [] }, soak = C.sickSoak;
     C.sickSoak = (q, how) => { const r = soak(q, how); if (q === p) st.calls.push({ t: S.t, temp: S.weather.temp, how, soak: q.soak ?? null, soakHow: q.soakHow ?? null }); return r; };
-    api.place(p, bank, { secs: 60 }); api.needs(p, { warm: 0.3, rest: 1, food: 1, thirst: 1 }); delete p.soak; delete p.chl;
+    api.place(p, bank, { secs: 60 }); api.needs(p, { warm: 0.3, rest: 1, food: 1, thirst: 1 }); p.soak = undefined; p.chl = undefined;
     const wade = () => api.plan(p, 'idle', [['go', ...ford], ['do', 20, 'idle'], ['go', ...bank], ['do', 3 * 3600, 'idle']], 'Going down into the water.');
     api.weather('clear', { temp: 12, hold: true }); wade();
     api.at(4, () => { st.mild = { soak: p.soak ?? null, calls: st.calls.length }; api.weather('clear', { temp: 5, hold: true }); api.needs(p, { warm: 0.3 }); wade(); });

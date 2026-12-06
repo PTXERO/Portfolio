@@ -81,7 +81,7 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
       const fresh = S.people.filter((q) => !q.gone && !q.inc && !q.sick && !(q.ex && q.ex[s.id]) && q.age > 16);
       let got = null;
       for (const q of fresh) {
-        Object.assign(q.need, { food: 1, thirst: 1, rest: 1, warm: 1 }); q.hungry = 0; q.th = q.th.filter((t) => t[0] !== 'grief'); delete q.chilled; delete q.imm;
+        Object.assign(q.need, { food: 1, thirst: 1, rest: 1, warm: 1 }); q.hungry = 0; q.th = q.th.filter((t) => t[0] !== 'grief'); q.chilled = undefined; q.imm = undefined;
         if (C.susc(q, 'cough', s) !== 1) continue;
         let n = 0; const rec = (k, o) => { if (k === 'credit' && o.q === q) n++; }; C.sickRecs.push(rec);
         for (let i = 0; i < 100; i++) C.expose(q, s, 1e-5, ['t', 0, 'trade'], 'trade');

@@ -4,9 +4,13 @@
 // fields used to come in whatever order their life gave them (a save read back, a field added the first time it was
 // wanted, one deleted when done with), so nearly every person had a class of their own, many fell back to a slow
 // dictionary, and every function that reads people looked their fields up the slow way. Here every person is laid out
-// once, in one order, with every field a person can ever have. A field they do not have is undefined, which reads
-// exactly as a missing one does, and a save leaves it out just as it left out the missing one: nothing anybody does
-// changes, only the order of the fields in a saved person.
+// once, in one order, with every field a person can ever have. A field they do not have is undefined. A plain read,
+// a truth test, ?., ?? and == null see that exactly as a missing field, and a save leaves it out just as it left out
+// the missing one: nothing anybody does changes, only the order of the fields in a saved person. But `in`,
+// hasOwnProperty, Object.keys/entries/values, for-in, {...o}, Object.assign from one of these and structuredClone see
+// every field as there: never use them on a person, plan, animal, village or building. Never delete a field on one
+// either (set it to undefined), and list any new field here: test/shape.cjs fails if one of these kinds of object
+// ends up with a field not listed, or in a second hidden class.
 
 // Every field a person can have, in one order: first those every person is born with (see newPerson in sim.js), then
 // those that come and go, undefined while they are not had.
