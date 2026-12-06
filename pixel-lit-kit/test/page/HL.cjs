@@ -14,7 +14,7 @@
 //   camp    the camp at noon (seed 7, no houses yet) draws as build 24 draws it, at 1280x800 and at 390x844 (2 to the
 //           point), on Full: the same to the pixel (79edf51, unpacked into R0_REF as test/page/R0.cjs does).
 //   world   sim.hash() of each world in the page, after it has been drawn and dressed, is the hash node made it with.
-// Run: node test/page/HL.cjs     (about two minutes; screenshots of each world in test/page/out/HL-*.png, not committed)
+// Run: node test/page/HL.cjs     (about a minute; screenshots of each world in test/page/out/HL-*.png, not committed)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
 const { execSync } = require('child_process'), { pathToFileURL } = require('url');

@@ -1,7 +1,7 @@
 // Emberwick Saga, the page: the camera's place each frame (moved from demo/saga.js). Following whoever is chosen, kept
 // within the valley, and what of the ground is in view (view.inRect), for every step after it.
 import * as THREE from 'three';
-import { sim, S, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=24';
+import { sim, S, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=25';
 
 const target = new THREE.Vector3(), at = [0, 0, -1];
 function focus() {

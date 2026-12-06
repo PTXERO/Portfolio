@@ -22,20 +22,20 @@
 // (FA-0b), bubbles and acts_gesture (CV3b), acts_play (CV6), acts_ghost (CV9); sound/engine, sound/synth, sound/beds,
 // sound/ui (SND-1), sound/events and sound/voice (SND-2), seasoncard (SE1), bearing (EX2), thoughtview (EX6), feelcard
 // (EX10), riverview (RV6) and sound/river_bank (RV7).
-import * as camera from './camera.js?b=24';
-import * as sheets from './sheets.js?b=24';
-import * as groundview from './groundview.js?b=24';
-import * as statics from './statics.js?b=24';
-import * as houseview from './houseview.js?b=24';
-import * as folk from './folk.js?b=24';
-import * as beasts from './beasts.js?b=24';
-import * as fx from './fx.js?b=24';
-import * as weatherview from './weatherview.js?b=24';
-import * as look from './look.js?b=24';
-import * as chip from './chip.js?b=24';
-import * as acts from './acts.js?b=24';
-import * as props from './props.js?b=24';
-import * as stages from './stages.js?b=24';
-import * as panel from './panel.js?b=24';
+import * as camera from './camera.js?b=25';
+import * as sheets from './sheets.js?b=25';
+import * as groundview from './groundview.js?b=25';
+import * as statics from './statics.js?b=25';
+import * as houseview from './houseview.js?b=25';
+import * as folk from './folk.js?b=25';
+import * as beasts from './beasts.js?b=25';
+import * as fx from './fx.js?b=25';
+import * as weatherview from './weatherview.js?b=25';
+import * as look from './look.js?b=25';
+import * as chip from './chip.js?b=25';
+import * as acts from './acts.js?b=25';
+import * as props from './props.js?b=25';
+import * as stages from './stages.js?b=25';
+import * as panel from './panel.js?b=25';
 
 export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, panel];

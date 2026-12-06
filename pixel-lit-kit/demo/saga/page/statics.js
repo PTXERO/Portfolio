@@ -2,15 +2,15 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, village, years, frame, picker, teller, STATIC } from './hub.js?b=24';
-import { YEAR, HELPS } from '../sim.js?b=24';
-import { needBy } from '../build.js?b=24';
-import { PILE, pileAt, yardSpot } from '../work.js?b=24';
-import * as P from './props.js?b=24';
-import * as G from './stages.js?b=24';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=24';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=24';
-import { snow } from './weatherview.js?b=24';
+import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, village, years, frame, picker, teller, STATIC } from './hub.js?b=25';
+import { YEAR, HELPS } from '../sim.js?b=25';
+import { needBy } from '../build.js?b=25';
+import { PILE, pileAt, yardSpot } from '../work.js?b=25';
+import * as P from './props.js?b=25';
+import * as G from './stages.js?b=25';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=25';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=25';
+import { snow } from './weatherview.js?b=25';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = ['#b9a27a', '#a8846a', '#8fa08a'];
 const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
