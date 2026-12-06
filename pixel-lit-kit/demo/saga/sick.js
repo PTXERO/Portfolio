@@ -231,11 +231,16 @@ export function installSick(C) {
   C.waterComing = (q) => S.people.some((c) => !c.gone && c.task && c.task.k === 'bringwater' && c.task.water === q.id);
   C.waterCarer = carerFor;
   // The reason, from what the one bringing it knows: a housemate knows when they last drank; anyone knows who lies sick
-  // and who is at home to see to them.
+  // and who is at home to see to them. (One with no roof of their own is not said to have nobody "at home"; where all of
+  // their house are asleep, as before dawn, that is what is said; otherwise nobody at home is free to: none is there, or
+  // those who are are busy, sick, too small, or asleep.)
   function waterWhy(p, q) {
-    const ill = ILL[q.sick.k].name;
+    const ill = ILL[q.sick.k].name, her = q.sex === 'f' ? 'her' : 'him';
     if (p.home && p.home === q.home) return q.drank != null ? `${q.name} lies sick with ${ill} and has had nothing to drink ${C.sinceWhen(q.drank)}` : `${q.name} lies sick with ${ill} and is thirsty`;
-    return `${q.name} lies sick with ${ill}, with nobody at home to bring ${q.sex === 'f' ? 'her' : 'him'} water`;
+    if (!q.home) return `${q.name} lies sick with ${ill}, with no roof of ${q.sex === 'f' ? 'her' : 'his'} own and nobody to bring ${her} water`;
+    const mates = housemates(q);
+    if (mates.length && mates.every((c) => c.asleep)) return `${q.name} lies sick with ${ill}, and everyone at home is asleep`;
+    return `${q.name} lies sick with ${ill}, with nobody at home free to bring ${her} water`;      // (away, busy, sick, too small, or asleep with a little one awake)
   }
   C.waterOption = (p, v, add) => {
     if (p.sick || p.carry || p.asleep) return;

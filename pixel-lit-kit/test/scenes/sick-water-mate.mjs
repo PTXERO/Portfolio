@@ -2,7 +2,7 @@
 // standing at the sick one's door; and the friend only when nobody of the house is free (here: the housemate asleep).
 export default {
   name: 'sick-water-mate',
-  about: "sickness, who brings the water (water-why): an Emberwick villager lies abed at home with the lung fever at 19:00, thirsty (0.3); their housemate is out 25 m off across the village, a friend (liking 0.6, of another house) stands at their door; at the hour both think again: the housemate chooses 'bring water' (naming them and when they last drank), the friend is offered nothing of the kind, and the housemate walks home, fetches it and gives it. In a copy with the housemate asleep, the friend at the door is the one, and says why: 'X lay sick with the lung fever, with nobody at home to bring her (him) water'.",
+  about: "sickness, who brings the water (water-why): an Emberwick villager lies abed at home with the lung fever at 19:00, thirsty (0.3); their housemate is out 25 m off across the village, a friend (liking 0.6, of another house) stands at their door; at the hour both think again: the housemate chooses 'bring water' (naming them and when they last drank), the friend is offered nothing of the kind, and the housemate walks home, fetches it and gives it. In a copy with the housemate asleep, the friend at the door is the one, and says why: 'X lay sick with the lung fever, and everyone at home was asleep'.",
   base: 's1_w912',
   at: 19,
   setup(api) {
@@ -50,12 +50,12 @@ export default {
     // (the copy: the housemate asleep at home through it, rested little enough to sleep on; then the friend is the one)
     const cs = stage(copy, true);
     copy.step(80);
-    const cf = (cs.st.f || [])[0] || [], pro = p.sex === 'f' ? 'her' : 'him';
+    const cf = (cs.st.f || [])[0] || [];
     return [
       [`${h.name}, ${Math.round(st.far)} m off, chooses 'bring water' at the hour`, (st.h || [])[0]?.[0] === 'bring water' && hw[2] === `${p.name} lay sick with the lung fever and had had nothing to drink since this morning`, `at ${st.at} min: ${JSON.stringify((st.h || []).slice(0, 2))}`],
       [`${f.name}, at the door, is not offered it`, !fw, JSON.stringify((st.f || []).slice(0, 3))],
       [`${h.name} brought it`, st.gave === h.name, `given by ${st.gave}`],
-      [`with ${h.name} asleep (a copy), ${f.name} at the door is the one, and says why`, cf[0] === 'bring water' && cf[2] === `${p.name} lay sick with the lung fever, with nobody at home to bring ${pro} water` && cs.st.gave === f.name, `${JSON.stringify(cf)}; given by ${cs.st.gave}`],
+      [`with ${h.name} asleep (a copy), ${f.name} at the door is the one, and says why`, cf[0] === 'bring water' && cf[2] === `${p.name} lay sick with the lung fever, and everyone at home was asleep` && cs.st.gave === f.name, `${JSON.stringify(cf)}; given by ${cs.st.gave}`],
       ['water-why read the choice and found nothing false', api.rule('water-why').looks >= 1 && api.rule('water-why').bad === 0, JSON.stringify(api.rule('water-why'))],
     ];
   },
