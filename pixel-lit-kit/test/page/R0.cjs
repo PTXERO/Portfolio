@@ -15,7 +15,7 @@
 //           the world as build 24 leaves it (the save, and the chosen person's card, to the byte).
 //   taps    a person, a grave, a building, an animal and a grid over the picture, by mouse and by touch: what is chosen,
 //           the line said and the panel are build 24's.
-//   stamps  every relative import under saga.html carries the build's stamp; in a copy, node tools/stamp.cjs 99 stamps
+//   stamps  every relative import under saga.html is there and carries the build's stamp; in a copy, node tools/stamp.cjs 99 stamps
 //           all of them (the preloads too), and every other change it makes is a stamp; each module preloaded is one the
 //           page imports, as it imports it, and each page module is preloaded; the other pages, and all they load, are
 //           as build 24 has them.
@@ -314,11 +314,12 @@ async function taps(A, B, look) {
 // ---- stamps ---------------------------------------------------------------------------------------------------------
 function graph(dir, page, b) {
   // every file saga.html asks for, and every relative import under it (static imports, import(), preloads), with its stamp
-  const seen = new Map(), html = fs.readFileSync(path.join(dir, page), 'utf8'), preloads = [];
+  const seen = new Map(), html = fs.readFileSync(path.join(dir, page), 'utf8'), preloads = [], missing = [];
   const visit = (from, spec) => {
     if (!/^\.{1,2}\//.test(spec)) return;
     const [file, query = ''] = spec.split('?'), abs = path.normalize(path.join(path.dirname(from), file)), rel = path.relative(dir, abs).split(path.sep).join('/');
     const list = seen.get(rel) || []; list.push(query); seen.set(rel, list);
+    if (list.length === 1 && !fs.existsSync(abs)) missing.push(`${rel} (from ${path.relative(dir, from).split(path.sep).join('/')})`);      // (a stale path left by a move)
     if (list.length > 1 || !rel.endsWith('.js') || !fs.existsSync(abs)) return;
     const src = fs.readFileSync(abs, 'utf8');
     for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)'([^']+)'/g)) visit(abs, m[1]);
@@ -326,12 +327,13 @@ function graph(dir, page, b) {
   const at = path.join(dir, page);
   for (const m of html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"[^>]*>/g)) { visit(at, m[1]); if (/rel="modulepreload"/.test(m[0])) preloads.push(m[1]); }
   for (const m of html.matchAll(/import\(\s*'([^']+)'\s*\)/g)) visit(at, m[1]);
-  return { seen, preloads, unstamped: [...seen].filter(([f, qs]) => /\.(js|css)$/.test(f) && !f.startsWith('vendor/') && qs.some((q) => q !== `b=${b}`)).map(([f, qs]) => `${f}?${qs.join('|')}`) };
+  return { seen, preloads, missing, unstamped: [...seen].filter(([f, qs]) => /\.(js|css)$/.test(f) && !f.startsWith('vendor/') && qs.some((q) => q !== `b=${b}`)).map(([f, qs]) => `${f}?${qs.join('|')}`) };
 }
 function stamps() {
   const t = Date.now(), b = (fs.readFileSync(path.join(root, 'saga.html'), 'utf8').match(/demo\/saga\.js\?b=(\d+)/) || [])[1];
   const g = graph(root, 'saga.html', b);
   check(`every relative import under saga.html carries ?b=${b} (${g.seen.size} files, the preloads among them)`, b && !g.unstamped.length, g.unstamped.slice(0, 5).join(', ') || 'none without');
+  check('every file saga.html loads or imports is there (no path left stale by a move)', !g.missing.length, g.missing.slice(0, 5).join(', ') || `${g.seen.size} files`);
   // a copy, stamped 99
   const copy = path.join(CACHE, 'r0-stamp'); if (fs.existsSync(copy)) fs.rmSync(copy, { recursive: true, force: true });
   fs.mkdirSync(CACHE, { recursive: true });

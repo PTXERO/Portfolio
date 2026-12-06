@@ -10,7 +10,9 @@
 // 3. Golden points (test/fixtures/golden.json): G1, G2 and G3 give their digests at every checkpoint stepped an hour at
 //    a time and stepped a minute at a time; G2 holds Martinmas's cull and the harvest, G3 a birth and a death.
 // 4. Fixtures load: every saga-bNN-d40 (builds 13-24), the year-3 and year-10 worlds, the chain and G3's start load in
-//    this code, save and load again to the same save (a migration done twice is done once), and live a day.
+//    this code as the world saved (its seed and hour, so a file that holds no world is not taken for a fresh valley; the
+//    old saves seed 3 at day 40), save and load again to the same save (a migration done twice is done once), and live
+//    a day.
 // 5. The ensemble (test/fixtures/ensemble.json): each headline statistic has a spread above nought in both sets, and
 //    the unperturbed run lies within it, but for the heavy-tailed statistics the fixture lists as outside (the young
 //    world's own run starves 722 village-hours, beyond all eight copies: a famine one run in nine has).
@@ -77,6 +79,9 @@ const H = require('./harness.cjs');
     for (const n of names) {
       try {
         const text = H.fixture(n), w = createSim({ state: text }), once = w.save(), twice = createSim({ state: once }).save();
+        // (the world that loaded is the one saved, not a fresh valley: createSim takes empty or missing text for 'start anew')
+        const o = JSON.parse(text || 'null'), d40 = /^saga-b\d+-d40\./.test(n);
+        if (!o || !(o.t > 6) || w.S.t !== o.t || w.S.seed !== o.seed || (d40 && !(o.seed === 3 && Math.floor(o.t / 24) === 40))) { bad.push(`${n}: did not load as saved (${o ? `seed ${o.seed} hour ${o.t}` : 'no world'}, loaded seed ${w.S.seed} hour ${w.S.t})`); continue; }
         if (once !== twice) { bad.push(`${n}: migrates differently the second time`); continue; }
         const t = w.S.t; w.stepMs(DAYMS); if (!(w.S.t > t) || !w.S.people.length) bad.push(`${n}: did not live the day`);
       } catch (e) { bad.push(`${n}: ${e.message}`); }
