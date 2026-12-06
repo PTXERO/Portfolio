@@ -1,0 +1,4281 @@
+{
+ "about": "Bench baselines (F0, build 25): build 24's figures on this container (desktop class; node, main-thread CPU unless marked), with build 23's beside them where the same section was run. Every later CPU row is a ratio of these taken on the same machine the same day (O39.2: means over perturbed copies, builds alternated, nothing else running): compare ratios, not these absolute numbers, across machines.",
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "node": "v22.23.5",
+  "bun": "bun 1.4.4 (JavaScriptCore)",
+  "os": "Linux 6.18.44-fc-v1252"
+ },
+ "made": {
+  "by": "tools/saga-bench.mjs",
+  "at": "2026-12-06",
+  "build24": "79edf51 (pixel-lit-kit/demo/saga, git archive), sections fresh lived winter stride rates save api skip bytes alloc heap, --from=test/fixtures/saga-b24-y3.json.gz, --jsc, --reps=3",
+  "domains": "build 25's sim (build 24's world, proven identical) with opts.prof: --only=domains --from=test/fixtures/saga-b24-y3.json.gz --reps=3 --domainDays=10",
+  "build23": "eedf476, the same sections, its own warmed worlds",
+  "passes": "two passes of each, the calmer (load about 3) the main figures; the first ran beside another package's whole test suite (load 6 to 10)"
+ },
+ "load": {
+  "about": "the machine while each step ran (1, 5 and 15 minute load averages on 4 cores, and any other process over 5%): the page tests of another package (R0) were running in another worktree; the main pass ran beside one core of its browser, the other beside its whole suite",
+  "passes": [
+   [
+    "b24 (exit 0, done 15:33:06): load 2.99 3.80 5.17; others: chrome-headless(109%) chrome-headless(48.9%) chrome-headless(43.8%)",
+    "dom (exit 0, done 15:33:44): load 3.01 3.71 5.08; others: chrome-headless(109%) chrome-headless(24.1%) chrome-headless(23.8%)",
+    "r120 (exit 0, done 15:33:54): load 2.70 3.62 5.04; others:",
+    "b23 (exit 0, done 15:38:12): load 3.91 3.56 4.64; others: chrome-headless(106%) chrome-headless(32.8%) chrome-headless(30.4%)"
+   ],
+   [
+    "off (exit 0, done 15:13:33): load 2.51 4.29 5.12; others:",
+    "b24 (exit 0, done 15:18:42): load 6.76 5.08 5.15; others: chrome-headless(97.1%) chrome-headless(91.0%) node(55.7%) node(54.3%) chrome-headless(16.0%) chrome-headless(16.0%)",
+    "dom (exit 0, done 15:19:28): load 9.17 5.95 5.44; others: chrome-headless(97.0%) chrome-headless(86.8%) node(56.0%) node(53.4%) chrome-headless(23.5%) chrome-headless(22.8%)",
+    "r120 (exit 0, done 15:19:42): load 9.07 6.09 5.49; others: chrome-headless(97.2%) chrome-headless(86.2%) node(56.4%) node(53.5%) chrome-headless(14.4%) chrome-headless(13.6%)",
+    "b23 (exit 0, done 15:24:56): load 10.11 9.60 7.20; others: chrome-headless(82.1%) chrome-headless(77.4%) chrome-headless(70.2%)"
+   ]
+  ]
+ },
+ "units": {
+  "msPerDay": "main-thread CPU ms per sim day, stepped a day at a time, median of reps",
+  "msPerPersonDay": "the same per living person",
+  "p50": "median day",
+  "p90": "90th percentile day",
+  "worst": "the slowest day",
+  "domains": "ms per person per sim day by domain (opts.prof, its own cost taken off, scaled to the unprofiled step: wall clock)"
+ },
+ "budget": {
+  "TOTAL_MS_DAY": "r-traces 0.5: at most 100 ms per sim day for 100 people, desktop, all domains, i.e. 1 ms per person per sim day",
+  "build24LivedMsPerPersonDay": {
+   "s7w912": 4.247,
+   "s13w912": 4.086
+  },
+  "note": "build 24 is this many times over TOTAL_MS_DAY per person; the budget is for the big world (G17, SIM-8), not a gate on this build"
+ },
+ "r120": {
+  "world": "saga-b24-y3 (seed 7, year 3, day 230)",
+  "days": 60,
+  "cpuSecs": 10.03,
+  "wallSecs": 10.14,
+  "pop": [
+   36,
+   37
+  ],
+  "msPerPersonDay": 4.633,
+  "budget": "under 60 s desktop (F0 record)",
+  "passes": [
+   {
+    "cpuSecs": 10.03,
+    "wallSecs": 10.14
+   },
+   {
+    "cpuSecs": 8.96,
+    "wallSecs": 13.54
+   }
+  ]
+ },
+ "offCost": {
+  "about": "opts.prof off (the default) against build 24 (79edf51): main-thread and process CPU per person-day, mean over perturbed copies (RNGX, one process at a time, builds alternated A B / B A by copy), O39.2. A: build 24, B: this branch. dCpu, dMain: B against A, per cent; sameWorlds: the fingerprint of the last day equal in both builds for every copy",
+  "sum": {
+   "3001": {
+    "n": 2,
+    "A": {
+     "cpu": 7.443,
+     "main": 3.507
+    },
+    "B": {
+     "cpu": 7.452,
+     "main": 3.697
+    },
+    "sameWorlds": true,
+    "dCpu": 0.1,
+    "dMain": 5.4
+   },
+   "3002": {
+    "n": 2,
+    "A": {
+     "cpu": 8.075,
+     "main": 3.432
+    },
+    "B": {
+     "cpu": 8.12,
+     "main": 3.316
+    },
+    "sameWorlds": true,
+    "dCpu": 0.6,
+    "dMain": -3.4
+   },
+   "3003": {
+    "n": 2,
+    "A": {
+     "cpu": 8.282,
+     "main": 3.768
+    },
+    "B": {
+     "cpu": 7.857,
+     "main": 3.534
+    },
+    "sameWorlds": true,
+    "dCpu": -5.1,
+    "dMain": -6.2
+   },
+   "3004": {
+    "n": 2,
+    "A": {
+     "cpu": 8.563,
+     "main": 3.857
+    },
+    "B": {
+     "cpu": 7.264,
+     "main": 3.3
+    },
+    "sameWorlds": true,
+    "dCpu": -15.2,
+    "dMain": -14.4
+   },
+   "s7_w912.save": {
+    "n": 4,
+    "A": {
+     "cpu": 12.667,
+     "main": 6.781
+    },
+    "B": {
+     "cpu": 12.228,
+     "main": 6.554
+    },
+    "sameWorlds": true,
+    "dCpu": -3.5,
+    "dMain": -3.3
+   },
+   "s13_w912.save": {
+    "n": 4,
+    "A": {
+     "cpu": 8.298,
+     "main": 4.982
+    },
+    "B": {
+     "cpu": 8.689,
+     "main": 5.298
+    },
+    "sameWorlds": true,
+    "dCpu": 4.7,
+    "dMain": 6.3
+   }
+  },
+  "pooled": {
+   "cpu": -2.4,
+   "main": -1.4
+  }
+ },
+ "build24": {
+  "fresh": {
+   "s1fresh": {
+    "msPerDay": 37.4,
+    "msPerPersonDay": 2.921,
+    "p50": 38.4,
+    "p90": 59.3,
+    "worst": 67.5,
+    "worstDay": 0,
+    "pop": [
+     11,
+     14
+    ],
+    "wakesPerDay": 12383.5,
+    "spread": [
+     36.9,
+     70.6
+    ]
+   },
+   "s7fresh": {
+    "msPerDay": 39.6,
+    "msPerPersonDay": 3.025,
+    "p50": 37,
+    "p90": 54,
+    "worst": 91.5,
+    "worstDay": 18,
+    "pop": [
+     11,
+     14
+    ],
+    "wakesPerDay": 14039,
+    "spread": [
+     34.4,
+     57.6
+    ]
+   },
+   "s13fresh": {
+    "msPerDay": 43.3,
+    "msPerPersonDay": 3.449,
+    "p50": 37.8,
+    "p90": 51.5,
+    "worst": 62.7,
+    "worstDay": 49,
+    "pop": [
+     11,
+     15
+    ],
+    "wakesPerDay": 13057.5,
+    "spread": [
+     37.5,
+     49.7
+    ]
+   }
+  },
+  "lived": {
+   "s7w912": {
+    "msPerDay": 141,
+    "msPerPersonDay": 4.247,
+    "p50": 137.7,
+    "p90": 191.1,
+    "worst": 246.5,
+    "worstDay": 0,
+    "pop": [
+     33,
+     36
+    ],
+    "wakesPerDay": 20450.5,
+    "spread": [
+     139.3,
+     167.5
+    ]
+   },
+   "s13w912": {
+    "msPerDay": 191.5,
+    "msPerPersonDay": 4.086,
+    "p50": 179.2,
+    "p90": 251.6,
+    "worst": 263.7,
+    "worstDay": 9,
+    "pop": [
+     47,
+     46
+    ],
+    "wakesPerDay": 45701,
+    "spread": [
+     188.9,
+     205
+    ]
+   }
+  },
+  "winter": {
+   "s7winter": {
+    "msPerDay": 171.5,
+    "msPerPersonDay": 4.642,
+    "p50": 166.1,
+    "p90": 215.1,
+    "worst": 241.5,
+    "worstDay": 26,
+    "pop": [
+     36,
+     37
+    ],
+    "wakesPerDay": 16132,
+    "spread": [
+     169.6,
+     173.3
+    ]
+   },
+   "s13winter": {
+    "msPerDay": 210,
+    "msPerPersonDay": 4.161,
+    "p50": 190.5,
+    "p90": 220.2,
+    "worst": 225.8,
+    "worstDay": 27,
+    "pop": [
+     50,
+     51
+    ],
+    "wakesPerDay": 22781.5,
+    "spread": [
+     176.4,
+     222.3
+    ]
+   }
+  },
+  "from": {
+   "saga-b24-y3": {
+    "msPerDay": 194.1,
+    "msPerPersonDay": 5.393,
+    "p50": 189.6,
+    "p90": 230.9,
+    "worst": 248,
+    "worstDay": 24,
+    "pop": [
+     36,
+     36
+    ],
+    "wakesPerDay": 18901.5,
+    "spread": [
+     183.9,
+     197.2
+    ]
+   }
+  },
+  "jsc": {
+   "engine": "bun 1.4.4 (JavaScriptCore)",
+   "cases": {
+    "s1fresh": {
+     "days": 60,
+     "msPerDay": 51.6791,
+     "msPerPersonDay": 4.1288,
+     "pop0": 11,
+     "pop1": 14
+    },
+    "s7fresh": {
+     "days": 60,
+     "msPerDay": 50.4487,
+     "msPerPersonDay": 3.8525,
+     "pop0": 11,
+     "pop1": 14
+    },
+    "s13fresh": {
+     "days": 60,
+     "msPerDay": 46.7687,
+     "msPerPersonDay": 4.2326,
+     "pop0": 11,
+     "pop1": 12
+    },
+    "s7w912": {
+     "days": 30,
+     "msPerDay": 167.739,
+     "msPerPersonDay": 5.0445,
+     "pop0": 33,
+     "pop1": 36
+    },
+    "s13w912": {
+     "days": 30,
+     "msPerDay": 245.2487,
+     "msPerPersonDay": 5.2327,
+     "pop0": 47,
+     "pop1": 46
+    },
+    "saga-b24-y3": {
+     "days": 30,
+     "msPerDay": 206.5084,
+     "msPerPersonDay": 5.7363,
+     "pop0": 36,
+     "pop1": 36
+    }
+   }
+  },
+  "bytes": {
+   "s7 day 60": {
+    "bytes": 360880,
+    "head": 269110,
+    "land": 91770,
+    "gzip": 95102,
+    "keys": {
+     "trees": 136910,
+     "people": 61462,
+     "nodes": 28477,
+     "events": 13573,
+     "buildings": 10396,
+     "sites": 6567,
+     "animals": 4989,
+     "tales": 2561,
+     "villages": 2315,
+     "hist": 652,
+     "groves": 274,
+     "weather": 148,
+     "packs": 118,
+     "ills": 111,
+     "blaze": 52,
+     "rng": 11,
+     "ver": 11,
+     "ms": 10,
+     "hourAt": 10,
+     "seq": 6,
+     "t": 4,
+     "next": 4,
+     "lastInc": 4,
+     "cart": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "items": 2,
+     "lamps": 2,
+     "dead": 2,
+     "bodies": 2,
+     "graves": 2,
+     "fires": 2,
+     "places": 2,
+     "rumours": 2,
+     "loreRev": 2,
+     "outbreaks": 2,
+     "cond": 2,
+     "version": 1,
+     "seed": 1,
+     "fireAt": 1,
+     "tension": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5885,
+     "fert": 42485,
+     "wear": 1817,
+     "occ": 29603,
+     "burnt": 45,
+     "trail": 11776,
+     "road": 45,
+     "paved": 47
+    },
+    "pop": 14
+   },
+   "s7w912": {
+    "bytes": 690079,
+    "head": 558157,
+    "land": 131922,
+    "gzip": 164254,
+    "keys": {
+     "people": 160125,
+     "trees": 150804,
+     "events": 110043,
+     "buildings": 34955,
+     "tales": 30278,
+     "nodes": 29280,
+     "hist": 12312,
+     "villages": 10382,
+     "sites": 6567,
+     "animals": 4687,
+     "dead": 3394,
+     "outbreaks": 1967,
+     "lamps": 1068,
+     "graves": 378,
+     "groves": 274,
+     "places": 269,
+     "ills": 267,
+     "rumours": 183,
+     "packs": 147,
+     "weather": 146,
+     "blaze": 52,
+     "firsts": 23,
+     "tension": 20,
+     "cond": 13,
+     "ms": 11,
+     "hourAt": 11,
+     "ver": 11,
+     "rng": 10,
+     "seq": 8,
+     "t": 5,
+     "lastInc": 5,
+     "next": 4,
+     "loreRev": 4,
+     "cart": 4,
+     "winterEv": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "items": 2,
+     "bodies": 2,
+     "fires": 2,
+     "version": 1,
+     "seed": 1,
+     "fireAt": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5885,
+     "fert": 42485,
+     "wear": 6318,
+     "occ": 31144,
+     "burnt": 66,
+     "trail": 40002,
+     "road": 1022,
+     "paved": 4933
+    },
+    "pop": 33
+   },
+   "s13w912": {
+    "bytes": 757106,
+    "head": 616467,
+    "land": 140639,
+    "gzip": 180980,
+    "keys": {
+     "people": 227264,
+     "trees": 142009,
+     "events": 122201,
+     "buildings": 35640,
+     "nodes": 30348,
+     "tales": 13348,
+     "hist": 11829,
+     "villages": 9426,
+     "animals": 7405,
+     "sites": 6429,
+     "outbreaks": 5471,
+     "dead": 1940,
+     "lamps": 1360,
+     "ills": 442,
+     "groves": 271,
+     "weather": 151,
+     "packs": 147,
+     "graves": 78,
+     "places": 75,
+     "blaze": 52,
+     "firsts": 23,
+     "tension": 18,
+     "cond": 13,
+     "rng": 11,
+     "ms": 11,
+     "hourAt": 11,
+     "ver": 11,
+     "seq": 8,
+     "t": 5,
+     "lastInc": 5,
+     "next": 4,
+     "loreRev": 4,
+     "cart": 4,
+     "winterEv": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "seed": 2,
+     "items": 2,
+     "bodies": 2,
+     "fires": 2,
+     "rumours": 2,
+     "version": 1,
+     "fireAt": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5965,
+     "fert": 45433,
+     "wear": 7098,
+     "occ": 30952,
+     "burnt": 56,
+     "trail": 44663,
+     "road": 1065,
+     "paved": 5340
+    },
+    "pop": 47
+   },
+   "s7winter": {
+    "bytes": 768685,
+    "head": 597871,
+    "land": 170814,
+    "gzip": 182950,
+    "keys": {
+     "people": 181837,
+     "trees": 153541,
+     "events": 119967,
+     "buildings": 36425,
+     "tales": 32494,
+     "nodes": 30805,
+     "hist": 13825,
+     "villages": 10759,
+     "sites": 6567,
+     "dead": 3394,
+     "animals": 2534,
+     "outbreaks": 1967,
+     "lamps": 1166,
+     "graves": 378,
+     "places": 339,
+     "groves": 274,
+     "rumours": 273,
+     "ills": 267,
+     "weather": 151,
+     "packs": 147,
+     "items": 132,
+     "blaze": 52,
+     "firsts": 23,
+     "tension": 19,
+     "cond": 13,
+     "rng": 11,
+     "ms": 11,
+     "hourAt": 11,
+     "ver": 11,
+     "seq": 8,
+     "t": 5,
+     "lastInc": 5,
+     "next": 4,
+     "loreRev": 4,
+     "cart": 4,
+     "winterEv": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "bodies": 2,
+     "fires": 2,
+     "version": 1,
+     "seed": 1,
+     "fireAt": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5885,
+     "fert": 42490,
+     "wear": 9607,
+     "occ": 31181,
+     "burnt": 91,
+     "trail": 75088,
+     "road": 1105,
+     "paved": 5300
+    },
+    "pop": 36
+   },
+   "saga-b24-y3": {
+    "bytes": 709045,
+    "head": 584725,
+    "land": 124320,
+    "gzip": 166962,
+    "keys": {
+     "people": 178755,
+     "trees": 151379,
+     "events": 114672,
+     "buildings": 35553,
+     "tales": 31241,
+     "nodes": 29413,
+     "hist": 13032,
+     "villages": 10981,
+     "sites": 6567,
+     "animals": 4338,
+     "dead": 3394,
+     "outbreaks": 1967,
+     "lamps": 1068,
+     "graves": 378,
+     "places": 339,
+     "groves": 274,
+     "ills": 267,
+     "rumours": 183,
+     "packs": 147,
+     "weather": 146,
+     "blaze": 52,
+     "firsts": 23,
+     "tension": 20,
+     "cond": 13,
+     "ms": 11,
+     "hourAt": 11,
+     "ver": 11,
+     "rng": 10,
+     "seq": 8,
+     "t": 5,
+     "lastInc": 5,
+     "next": 4,
+     "loreRev": 4,
+     "cart": 4,
+     "winterEv": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "items": 2,
+     "bodies": 2,
+     "fires": 2,
+     "version": 1,
+     "seed": 1,
+     "fireAt": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5885,
+     "fert": 42485,
+     "wear": 5287,
+     "occ": 31156,
+     "burnt": 78,
+     "trail": 33402,
+     "road": 1023,
+     "paved": 4937
+    },
+    "pop": 36
+   }
+  },
+  "skip": {
+   "yearSkip": {
+    "case": "s7fresh",
+    "secs": 28.7857,
+    "strides": 525600,
+    "pop0": 11,
+    "pop1": 25
+   },
+   "catchUp": {
+    "case": "s7w912",
+    "days": 10,
+    "msPerDay": 173.933,
+    "secsPerYear": 63.4855,
+    "dayStrideMsPerDay": 177.28,
+    "ratio": 0.9811
+   },
+   "fivePass": {
+    "case": "s7w912",
+    "days": 10,
+    "ms": 2.8247,
+    "worst": 4.9343,
+    "at4": 0.0409
+   }
+  },
+  "save": {
+   "s7 day 60": {
+    "save": 6.3761,
+    "bytes": 360880,
+    "load": 16.9577,
+    "fork": 2.7356,
+    "clone": 1.8108,
+    "ser": 0.8528,
+    "serBytes": 805052,
+    "pop": 14
+   },
+   "s7w912": {
+    "save": 7.8958,
+    "bytes": 690079,
+    "load": 27.521,
+    "fork": 11.3842,
+    "clone": 3.6998,
+    "ser": 1.5149,
+    "serBytes": 1084633,
+    "pop": 33
+   },
+   "s13w912": {
+    "save": 13.6759,
+    "bytes": 757106,
+    "load": 54.1664,
+    "fork": 9.4123,
+    "clone": 7.3812,
+    "ser": 3.4757,
+    "serBytes": 1131468,
+    "pop": 47
+   },
+   "s7winter": {
+    "save": 12.7507,
+    "bytes": 768685,
+    "load": 43.4499,
+    "fork": 11.2716,
+    "clone": 5.1573,
+    "ser": 1.918,
+    "serBytes": 1123785,
+    "pop": 36
+   },
+   "newWorld": 17.1765
+  },
+  "api": {
+   "calSun": 0.0003,
+   "posAll": 0.0042,
+   "people": 33,
+   "animals": 19
+  },
+  "strides": {
+   "strides": {
+    "24 h": {
+     "calls": 2,
+     "cpu": 442.154,
+     "perCallUs": 0
+    },
+    "1 h": {
+     "calls": 48,
+     "cpu": 415.975,
+     "perCallUs": -569.1087
+    },
+    "1 s": {
+     "calls": 172800,
+     "cpu": 361.294,
+     "perCallUs": -0.4679
+    },
+    "33.3 ms (30 fps, rate 1)": {
+     "calls": 5184000,
+     "cpu": 698.997,
+     "perCallUs": 0.0495
+    },
+    "16.7 ms (60 fps, rate 1)": {
+     "calls": 10368000,
+     "cpu": 677.057,
+     "perCallUs": 0.0227
+    }
+   }
+  },
+  "rates": {
+   "fps": 30,
+   "timerNs": 36,
+   "rates": {
+    "1": {
+     "frames": 5184000,
+     "mean": 0.0001,
+     "p50": 0,
+     "p90": 0.0001,
+     "p99": 0.0003,
+     "p999": 0.0152,
+     "max": 4.6989,
+     "maxAt": "d912 06:20:30",
+     "worst": 1.659,
+     "worstAt": "d913 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.0415,
+     "dailyMax": 1.659,
+     "cpuTotal": 1182.151,
+     "cpuPerFrame": 0.0002,
+     "simMsPerRealSec": 0.0068,
+     "worstList": [
+      {
+       "i": 2483999,
+       "wall": 3.655,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.659,
+       "med": 1.994
+      },
+      {
+       "i": 3887999,
+       "wall": 2.19,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.611,
+       "med": 2.571
+      },
+      {
+       "i": 1160856,
+       "wall": 2.212,
+       "at": "d912 16:44:55",
+       "tick": "",
+       "min": 1.55,
+       "med": 2.419
+      },
+      {
+       "i": 178162,
+       "wall": 1.596,
+       "at": "d912 07:38:58",
+       "tick": "",
+       "min": 1.515,
+       "med": 1.773
+      },
+      {
+       "i": 3019105,
+       "wall": 1.454,
+       "at": "d913 09:57:16",
+       "tick": "",
+       "min": 1.369,
+       "med": 1.606
+      },
+      {
+       "i": 5075999,
+       "wall": 2.355,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.359,
+       "med": 2.368
+      },
+      {
+       "i": 3018422,
+       "wall": 1.417,
+       "at": "d913 09:56:54",
+       "tick": "",
+       "min": 1.356,
+       "med": 1.575
+      },
+      {
+       "i": 290091,
+       "wall": 1.769,
+       "at": "d912 08:41:09",
+       "tick": "",
+       "min": 1.351,
+       "med": 1.786
+      },
+      {
+       "i": 2984389,
+       "wall": 1.378,
+       "at": "d913 09:37:59",
+       "tick": "",
+       "min": 1.344,
+       "med": 1.837
+      },
+      {
+       "i": 1232902,
+       "wall": 1.355,
+       "at": "d912 17:24:56",
+       "tick": "",
+       "min": 1.342,
+       "med": 1.862
+      },
+      {
+       "i": 3084151,
+       "wall": 1.356,
+       "at": "d913 10:33:25",
+       "tick": "",
+       "min": 1.335,
+       "med": 1.499
+      },
+      {
+       "i": 293278,
+       "wall": 1.654,
+       "at": "d912 08:42:55",
+       "tick": "",
+       "min": 1.331,
+       "med": 1.368
+      }
+     ]
+    },
+    "2": {
+     "frames": 2592000,
+     "mean": 0.0002,
+     "p50": 0,
+     "p90": 0.0001,
+     "p99": 0.0012,
+     "p999": 0.0419,
+     "max": 2.5133,
+     "maxAt": "d912 16:44:55",
+     "worst": 1.571,
+     "worstAt": "d912 16:44:55",
+     "worstTick": "",
+     "hourlyMed": 0.0325,
+     "dailyMax": 1.412,
+     "cpuTotal": 844.089,
+     "cpuPerFrame": 0.0003,
+     "simMsPerRealSec": 0.0098,
+     "worstList": [
+      {
+       "i": 580428,
+       "wall": 2.513,
+       "at": "d912 16:44:55",
+       "tick": "",
+       "min": 1.571,
+       "med": 1.604
+      },
+      {
+       "i": 1943999,
+       "wall": 2.163,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.566,
+       "med": 1.728
+      },
+      {
+       "i": 1241999,
+       "wall": 1.551,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.412,
+       "med": 1.709
+      },
+      {
+       "i": 2537999,
+       "wall": 1.516,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.388,
+       "med": 1.742
+      },
+      {
+       "i": 145045,
+       "wall": 1.758,
+       "at": "d912 08:41:09",
+       "tick": "",
+       "min": 1.355,
+       "med": 1.381
+      },
+      {
+       "i": 1509211,
+       "wall": 1.73,
+       "at": "d913 09:56:54",
+       "tick": "",
+       "min": 1.342,
+       "med": 1.371
+      },
+      {
+       "i": 1524425,
+       "wall": 1.911,
+       "at": "d913 10:13:48",
+       "tick": "",
+       "min": 1.322,
+       "med": 1.371
+      },
+      {
+       "i": 89081,
+       "wall": 1.416,
+       "at": "d912 07:38:58",
+       "tick": "",
+       "min": 1.307,
+       "med": 1.332
+      },
+      {
+       "i": 1509552,
+       "wall": 1.748,
+       "at": "d913 09:57:16",
+       "tick": "",
+       "min": 1.306,
+       "med": 1.35
+      },
+      {
+       "i": 146639,
+       "wall": 1.689,
+       "at": "d912 08:42:56",
+       "tick": "",
+       "min": 1.303,
+       "med": 1.326
+      },
+      {
+       "i": 1540474,
+       "wall": 1.943,
+       "at": "d913 10:31:38",
+       "tick": "",
+       "min": 1.301,
+       "med": 1.325
+      },
+      {
+       "i": 1542075,
+       "wall": 2.026,
+       "at": "d913 10:33:25",
+       "tick": "",
+       "min": 1.3,
+       "med": 1.327
+      }
+     ]
+    },
+    "4": {
+     "frames": 1296000,
+     "mean": 0.0003,
+     "p50": 0,
+     "p90": 0,
+     "p99": 0.0014,
+     "p999": 0.0563,
+     "max": 2.2293,
+     "maxAt": "d912 09:18:05",
+     "worst": 1.605,
+     "worstAt": "d913 18:00:00",
+     "worstTick": "hourly",
+     "hourlyMed": 0.041,
+     "dailyMax": 1.428,
+     "cpuTotal": 512.043,
+     "cpuPerFrame": 0.0004,
+     "simMsPerRealSec": 0.0119,
+     "worstList": [
+      {
+       "i": 971999,
+       "wall": 1.544,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.605,
+       "med": 1.745
+      },
+      {
+       "i": 290214,
+       "wall": 1.636,
+       "at": "d912 16:44:55",
+       "tick": "",
+       "min": 1.542,
+       "med": 1.612
+      },
+      {
+       "i": 1268999,
+       "wall": 1.494,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.428,
+       "med": 1.462
+      },
+      {
+       "i": 756964,
+       "wall": 1.355,
+       "at": "d913 10:02:08",
+       "tick": "",
+       "min": 1.332,
+       "med": 1.496
+      },
+      {
+       "i": 754605,
+       "wall": 1.373,
+       "at": "d913 09:56:54",
+       "tick": "",
+       "min": 1.328,
+       "med": 1.389
+      },
+      {
+       "i": 72522,
+       "wall": 1.573,
+       "at": "d912 08:41:09",
+       "tick": "",
+       "min": 1.326,
+       "med": 1.395
+      },
+      {
+       "i": 771037,
+       "wall": 1.846,
+       "at": "d913 10:33:25",
+       "tick": "",
+       "min": 1.323,
+       "med": 1.345
+      },
+      {
+       "i": 308225,
+       "wall": 1.352,
+       "at": "d912 17:24:56",
+       "tick": "",
+       "min": 1.323,
+       "med": 1.344
+      },
+      {
+       "i": 61697,
+       "wall": 1.387,
+       "at": "d912 08:17:06",
+       "tick": "",
+       "min": 1.321,
+       "med": 1.438
+      },
+      {
+       "i": 754776,
+       "wall": 1.38,
+       "at": "d913 09:57:16",
+       "tick": "",
+       "min": 1.311,
+       "med": 1.372
+      },
+      {
+       "i": 771303,
+       "wall": 1.887,
+       "at": "d913 10:34:00",
+       "tick": "",
+       "min": 1.31,
+       "med": 1.456
+      },
+      {
+       "i": 44540,
+       "wall": 1.325,
+       "at": "d912 07:38:58",
+       "tick": "",
+       "min": 1.306,
+       "med": 1.361
+      }
+     ]
+    },
+    "5": {
+     "frames": 1036800,
+     "mean": 0.0004,
+     "p50": 0,
+     "p90": 0.0001,
+     "p99": 0.002,
+     "p999": 0.07,
+     "max": 2.4869,
+     "maxAt": "d913 09:18:56",
+     "worst": 1.516,
+     "worstAt": "d912 16:44:55",
+     "worstTick": "",
+     "hourlyMed": 0.0335,
+     "dailyMax": 1.337,
+     "cpuTotal": 511.578,
+     "cpuPerFrame": 0.0005,
+     "simMsPerRealSec": 0.0148,
+     "worstList": [
+      {
+       "i": 232171,
+       "wall": 1.585,
+       "at": "d912 16:44:55",
+       "tick": "",
+       "min": 1.516,
+       "med": 1.594
+      },
+      {
+       "i": 777599,
+       "wall": 2.272,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.495,
+       "med": 1.625
+      },
+      {
+       "i": 603684,
+       "wall": 1.381,
+       "at": "d913 09:56:54",
+       "tick": "",
+       "min": 1.341,
+       "med": 1.385
+      },
+      {
+       "i": 49358,
+       "wall": 1.381,
+       "at": "d912 08:17:06",
+       "tick": "",
+       "min": 1.338,
+       "med": 1.387
+      },
+      {
+       "i": 1015199,
+       "wall": 2.077,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.337,
+       "med": 1.424
+      },
+      {
+       "i": 58018,
+       "wall": 1.387,
+       "at": "d912 08:41:09",
+       "tick": "",
+       "min": 1.335,
+       "med": 1.414
+      },
+      {
+       "i": 596877,
+       "wall": 1.391,
+       "at": "d913 09:37:59",
+       "tick": "",
+       "min": 1.334,
+       "med": 1.437
+      },
+      {
+       "i": 232863,
+       "wall": 1.387,
+       "at": "d912 16:46:50",
+       "tick": "",
+       "min": 1.33,
+       "med": 1.358
+      },
+      {
+       "i": 35632,
+       "wall": 1.38,
+       "at": "d912 07:38:58",
+       "tick": "",
+       "min": 1.322,
+       "med": 1.354
+      },
+      {
+       "i": 616830,
+       "wall": 1.317,
+       "at": "d913 10:33:25",
+       "tick": "",
+       "min": 1.322,
+       "med": 1.343
+      },
+      {
+       "i": 247747,
+       "wall": 1.41,
+       "at": "d912 17:28:11",
+       "tick": "",
+       "min": 1.318,
+       "med": 1.341
+      },
+      {
+       "i": 609770,
+       "wall": 1.364,
+       "at": "d913 10:13:48",
+       "tick": "",
+       "min": 1.318,
+       "med": 1.347
+      }
+     ]
+    },
+    "10": {
+     "frames": 518400,
+     "mean": 0.0008,
+     "p50": 0,
+     "p90": 0.0001,
+     "p99": 0.0079,
+     "p999": 0.1201,
+     "max": 3.3405,
+     "maxAt": "d913 11:04:13",
+     "worst": 1.667,
+     "worstAt": "d913 18:00:00",
+     "worstTick": "hourly",
+     "hourlyMed": 0.033,
+     "dailyMax": 1.39,
+     "cpuTotal": 455.187,
+     "cpuPerFrame": 0.0009,
+     "simMsPerRealSec": 0.0263,
+     "worstList": [
+      {
+       "i": 388799,
+       "wall": 1.675,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.667,
+       "med": 2.287
+      },
+      {
+       "i": 116085,
+       "wall": 1.673,
+       "at": "d912 16:44:55",
+       "tick": "",
+       "min": 1.571,
+       "med": 2.062
+      },
+      {
+       "i": 507599,
+       "wall": 1.863,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.39,
+       "med": 1.508
+      },
+      {
+       "i": 24679,
+       "wall": 1.867,
+       "at": "d912 08:17:06",
+       "tick": "",
+       "min": 1.373,
+       "med": 1.822
+      },
+      {
+       "i": 29009,
+       "wall": 1.873,
+       "at": "d912 08:41:10",
+       "tick": "",
+       "min": 1.369,
+       "med": 2.235
+      },
+      {
+       "i": 17816,
+       "wall": 1.332,
+       "at": "d912 07:38:59",
+       "tick": "",
+       "min": 1.351,
+       "med": 2.047
+      },
+      {
+       "i": 123290,
+       "wall": 1.859,
+       "at": "d912 17:24:57",
+       "tick": "",
+       "min": 1.346,
+       "med": 1.732
+      },
+      {
+       "i": 301842,
+       "wall": 1.48,
+       "at": "d913 09:56:54",
+       "tick": "",
+       "min": 1.342,
+       "med": 1.394
+      },
+      {
+       "i": 308415,
+       "wall": 1.351,
+       "at": "d913 10:33:25",
+       "tick": "",
+       "min": 1.333,
+       "med": 1.362
+      },
+      {
+       "i": 304885,
+       "wall": 1.433,
+       "at": "d913 10:13:48",
+       "tick": "",
+       "min": 1.318,
+       "med": 1.383
+      },
+      {
+       "i": 298438,
+       "wall": 1.371,
+       "at": "d913 09:37:59",
+       "tick": "",
+       "min": 1.316,
+       "med": 1.552
+      },
+      {
+       "i": 308094,
+       "wall": 1.339,
+       "at": "d913 10:31:38",
+       "tick": "",
+       "min": 1.315,
+       "med": 1.367
+      }
+     ]
+    },
+    "20": {
+     "frames": 259200,
+     "mean": 0.0014,
+     "p50": 0,
+     "p90": 0.0007,
+     "p99": 0.0278,
+     "p999": 0.178,
+     "max": 5.8535,
+     "maxAt": "d913 13:29:53",
+     "worst": 1.647,
+     "worstAt": "d913 18:00:00",
+     "worstTick": "hourly",
+     "hourlyMed": 0.032,
+     "dailyMax": 1.293,
+     "cpuTotal": 373.001,
+     "cpuPerFrame": 0.0014,
+     "simMsPerRealSec": 0.0432,
+     "worstList": [
+      {
+       "i": 194399,
+       "wall": 1.712,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.647,
+       "med": 1.652
+      },
+      {
+       "i": 58042,
+       "wall": 1.605,
+       "at": "d912 16:44:55",
+       "tick": "",
+       "min": 1.512,
+       "med": 1.565
+      },
+      {
+       "i": 14504,
+       "wall": 1.341,
+       "at": "d912 08:41:10",
+       "tick": "",
+       "min": 1.335,
+       "med": 1.358
+      },
+      {
+       "i": 8908,
+       "wall": 1.426,
+       "at": "d912 07:38:59",
+       "tick": "",
+       "min": 1.328,
+       "med": 1.348
+      },
+      {
+       "i": 12339,
+       "wall": 1.347,
+       "at": "d912 08:17:06",
+       "tick": "",
+       "min": 1.326,
+       "med": 1.347
+      },
+      {
+       "i": 149219,
+       "wall": 1.345,
+       "at": "d913 09:38:00",
+       "tick": "",
+       "min": 1.323,
+       "med": 1.341
+      },
+      {
+       "i": 61645,
+       "wall": 1.331,
+       "at": "d912 17:24:57",
+       "tick": "",
+       "min": 1.318,
+       "med": 1.375
+      },
+      {
+       "i": 150921,
+       "wall": 1.324,
+       "at": "d913 09:56:54",
+       "tick": "",
+       "min": 1.318,
+       "med": 1.349
+      },
+      {
+       "i": 150955,
+       "wall": 1.355,
+       "at": "d913 09:57:17",
+       "tick": "",
+       "min": 1.316,
+       "med": 1.351
+      },
+      {
+       "i": 152442,
+       "wall": 1.355,
+       "at": "d913 10:13:48",
+       "tick": "",
+       "min": 1.314,
+       "med": 1.341
+      },
+      {
+       "i": 154260,
+       "wall": 1.346,
+       "at": "d913 10:34:00",
+       "tick": "",
+       "min": 1.305,
+       "med": 1.331
+      },
+      {
+       "i": 154207,
+       "wall": 1.992,
+       "at": "d913 10:33:25",
+       "tick": "",
+       "min": 1.297,
+       "med": 1.343
+      }
+     ]
+    },
+    "50": {
+     "frames": 103680,
+     "mean": 0.0033,
+     "p50": 0,
+     "p90": 0.0018,
+     "p99": 0.06,
+     "p999": 0.3572,
+     "max": 2.1297,
+     "maxAt": "d913 05:00:00",
+     "worst": 2.019,
+     "worstAt": "d912 16:44:56",
+     "worstTick": "",
+     "hourlyMed": 0.0535,
+     "dailyMax": 1.651,
+     "cpuTotal": 346.171,
+     "cpuPerFrame": 0.0033,
+     "simMsPerRealSec": 0.1002,
+     "worstList": [
+      {
+       "i": 23217,
+       "wall": 1.516,
+       "at": "d912 16:44:56",
+       "tick": "",
+       "min": 2.019,
+       "med": 2.352
+      },
+      {
+       "i": 60368,
+       "wall": 1.375,
+       "at": "d913 09:56:55",
+       "tick": "",
+       "min": 1.911,
+       "med": 2.034
+      },
+      {
+       "i": 77759,
+       "wall": 1.621,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.863,
+       "med": 2.587
+      },
+      {
+       "i": 59687,
+       "wall": 1.321,
+       "at": "d913 09:38:00",
+       "tick": "",
+       "min": 1.658,
+       "med": 2.013
+      },
+      {
+       "i": 49679,
+       "wall": 2.13,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.651,
+       "med": 2.076
+      },
+      {
+       "i": 101519,
+       "wall": 1.356,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.522,
+       "med": 1.798
+      },
+      {
+       "i": 54962,
+       "wall": 1.87,
+       "at": "d913 07:26:45",
+       "tick": "",
+       "min": 1.52,
+       "med": 1.878
+      },
+      {
+       "i": 60977,
+       "wall": 1.295,
+       "at": "d913 10:13:50",
+       "tick": "",
+       "min": 1.505,
+       "med": 2.03
+      },
+      {
+       "i": 61683,
+       "wall": 1.314,
+       "at": "d913 10:33:26",
+       "tick": "",
+       "min": 1.49,
+       "med": 1.89
+      },
+      {
+       "i": 59243,
+       "wall": 1.244,
+       "at": "d913 09:25:40",
+       "tick": "",
+       "min": 1.486,
+       "med": 1.655
+      },
+      {
+       "i": 60859,
+       "wall": 1.051,
+       "at": "d913 10:10:33",
+       "tick": "",
+       "min": 1.481,
+       "med": 1.593
+      },
+      {
+       "i": 61704,
+       "wall": 1.377,
+       "at": "d913 10:34:01",
+       "tick": "",
+       "min": 1.459,
+       "med": 1.944
+      }
+     ]
+    },
+    "100": {
+     "frames": 51840,
+     "mean": 0.0093,
+     "p50": 0.0001,
+     "p90": 0.0097,
+     "p99": 0.1603,
+     "p999": 0.9978,
+     "max": 2.473,
+     "maxAt": "d912 08:24:13",
+     "worst": 1.553,
+     "worstAt": "d913 18:00:00",
+     "worstTick": "hourly",
+     "hourlyMed": 0.038,
+     "dailyMax": 1.481,
+     "cpuTotal": 485.704,
+     "cpuPerFrame": 0.0094,
+     "simMsPerRealSec": 0.2811,
+     "worstList": [
+      {
+       "i": 38879,
+       "wall": 2.271,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.553,
+       "med": 2.214
+      },
+      {
+       "i": 11608,
+       "wall": 1.839,
+       "at": "d912 16:44:56",
+       "tick": "",
+       "min": 1.548,
+       "med": 1.711
+      },
+      {
+       "i": 50759,
+       "wall": 2.412,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.481,
+       "med": 1.583
+      },
+      {
+       "i": 30184,
+       "wall": 2.003,
+       "at": "d913 09:56:56",
+       "tick": "",
+       "min": 1.394,
+       "med": 1.434
+      },
+      {
+       "i": 29500,
+       "wall": 1.541,
+       "at": "d913 09:18:56",
+       "tick": "",
+       "min": 1.369,
+       "med": 1.626
+      },
+      {
+       "i": 30191,
+       "wall": 1.919,
+       "at": "d913 09:57:20",
+       "tick": "",
+       "min": 1.344,
+       "med": 1.381
+      },
+      {
+       "i": 24839,
+       "wall": 1.622,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.334,
+       "med": 1.755
+      },
+      {
+       "i": 30809,
+       "wall": 1.832,
+       "at": "d913 10:31:40",
+       "tick": "",
+       "min": 1.333,
+       "med": 1.418
+      },
+      {
+       "i": 2900,
+       "wall": 1.907,
+       "at": "d912 08:41:10",
+       "tick": "",
+       "min": 1.331,
+       "med": 1.374
+      },
+      {
+       "i": 12329,
+       "wall": 1.443,
+       "at": "d912 17:25:00",
+       "tick": "",
+       "min": 1.329,
+       "med": 1.337
+      },
+      {
+       "i": 11643,
+       "wall": 1.432,
+       "at": "d912 16:46:53",
+       "tick": "",
+       "min": 1.311,
+       "med": 1.351
+      },
+      {
+       "i": 29843,
+       "wall": 1.984,
+       "at": "d913 09:38:00",
+       "tick": "",
+       "min": 1.31,
+       "med": 1.333
+      }
+     ]
+    },
+    "200": {
+     "frames": 25920,
+     "mean": 0.0138,
+     "p50": 0.0006,
+     "p90": 0.0307,
+     "p99": 0.2098,
+     "p999": 1.2939,
+     "max": 2.4999,
+     "maxAt": "d912 07:10:33",
+     "worst": 1.612,
+     "worstAt": "d912 16:45:00",
+     "worstTick": "",
+     "hourlyMed": 0.0385,
+     "dailyMax": 1.401,
+     "cpuTotal": 358.734,
+     "cpuPerFrame": 0.0138,
+     "simMsPerRealSec": 0.4152,
+     "worstList": [
+      {
+       "i": 5804,
+       "wall": 1.633,
+       "at": "d912 16:45:00",
+       "tick": "",
+       "min": 1.612,
+       "med": 1.763
+      },
+      {
+       "i": 19439,
+       "wall": 1.627,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.604,
+       "med": 1.821
+      },
+      {
+       "i": 15092,
+       "wall": 1.393,
+       "at": "d913 09:57:00",
+       "tick": "",
+       "min": 1.403,
+       "med": 1.476
+      },
+      {
+       "i": 25379,
+       "wall": 1.58,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.401,
+       "med": 1.575
+      },
+      {
+       "i": 890,
+       "wall": 1.777,
+       "at": "d912 07:39:00",
+       "tick": "",
+       "min": 1.356,
+       "med": 1.672
+      },
+      {
+       "i": 12419,
+       "wall": 1.498,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.352,
+       "med": 1.522
+      },
+      {
+       "i": 1233,
+       "wall": 1.635,
+       "at": "d912 08:17:06",
+       "tick": "",
+       "min": 1.344,
+       "med": 1.362
+      },
+      {
+       "i": 14750,
+       "wall": 1.466,
+       "at": "d913 09:18:00",
+       "tick": "",
+       "min": 1.343,
+       "med": 1.383
+      },
+      {
+       "i": 1450,
+       "wall": 1.525,
+       "at": "d912 08:41:13",
+       "tick": "",
+       "min": 1.338,
+       "med": 1.828
+      },
+      {
+       "i": 15095,
+       "wall": 1.357,
+       "at": "d913 09:57:20",
+       "tick": "",
+       "min": 1.325,
+       "med": 1.383
+      },
+      {
+       "i": 6164,
+       "wall": 1.337,
+       "at": "d912 17:25:00",
+       "tick": "",
+       "min": 1.323,
+       "med": 1.392
+      },
+      {
+       "i": 15426,
+       "wall": 1.35,
+       "at": "d913 10:34:06",
+       "tick": "",
+       "min": 1.314,
+       "med": 1.327
+      }
+     ]
+    },
+    "500": {
+     "frames": 10368,
+     "mean": 0.0428,
+     "p50": 0.0024,
+     "p90": 0.1122,
+     "p99": 0.5262,
+     "p999": 2.0317,
+     "max": 3.3732,
+     "maxAt": "d913 09:24:26",
+     "worst": 1.792,
+     "worstAt": "d914 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.0435,
+     "dailyMax": 1.792,
+     "cpuTotal": 439.598,
+     "cpuPerFrame": 0.0424,
+     "simMsPerRealSec": 1.272,
+     "worstList": [
+      {
+       "i": 10151,
+       "wall": 2.132,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.792,
+       "med": 1.957
+      },
+      {
+       "i": 2321,
+       "wall": 1.711,
+       "at": "d912 16:45:00",
+       "tick": "",
+       "min": 1.666,
+       "med": 2.201
+      },
+      {
+       "i": 5496,
+       "wall": 2.132,
+       "at": "d913 07:26:56",
+       "tick": "",
+       "min": 1.622,
+       "med": 2.093
+      },
+      {
+       "i": 7775,
+       "wall": 2.645,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 1.594,
+       "med": 1.891
+      },
+      {
+       "i": 5900,
+       "wall": 2.244,
+       "at": "d913 09:19:10",
+       "tick": "",
+       "min": 1.513,
+       "med": 1.593
+      },
+      {
+       "i": 6036,
+       "wall": 2.363,
+       "at": "d913 09:56:56",
+       "tick": "",
+       "min": 1.486,
+       "med": 1.62
+      },
+      {
+       "i": 6038,
+       "wall": 2.157,
+       "at": "d913 09:57:30",
+       "tick": "",
+       "min": 1.465,
+       "med": 1.598
+      },
+      {
+       "i": 2477,
+       "wall": 2.285,
+       "at": "d912 17:28:20",
+       "tick": "",
+       "min": 1.462,
+       "med": 1.566
+      },
+      {
+       "i": 356,
+       "wall": 1.416,
+       "at": "d912 07:39:10",
+       "tick": "",
+       "min": 1.42,
+       "med": 1.582
+      },
+      {
+       "i": 493,
+       "wall": 1.369,
+       "at": "d912 08:17:13",
+       "tick": "",
+       "min": 1.375,
+       "med": 1.734
+      },
+      {
+       "i": 2522,
+       "wall": 2.195,
+       "at": "d912 17:40:50",
+       "tick": "",
+       "min": 1.374,
+       "med": 1.71
+      },
+      {
+       "i": 6170,
+       "wall": 2.182,
+       "at": "d913 10:34:10",
+       "tick": "",
+       "min": 1.373,
+       "med": 1.405
+      }
+     ]
+    },
+    "1000": {
+     "frames": 5184,
+     "mean": 0.0753,
+     "p50": 0.0059,
+     "p90": 0.1782,
+     "p99": 1.1301,
+     "p999": 2.5407,
+     "max": 9.8651,
+     "maxAt": "d912 16:45:00",
+     "worst": 2.47,
+     "worstAt": "d913 18:00:00",
+     "worstTick": "hourly",
+     "hourlyMed": 0.052,
+     "dailyMax": 1.705,
+     "cpuTotal": 364.931,
+     "cpuPerFrame": 0.0704,
+     "simMsPerRealSec": 2.1119,
+     "worstList": [
+      {
+       "i": 3887,
+       "wall": 1.903,
+       "at": "d913 18:00:00",
+       "tick": "hourly",
+       "min": 2.47,
+       "med": 2.592
+      },
+      {
+       "i": 3033,
+       "wall": 2.541,
+       "at": "d913 10:05:33",
+       "tick": "",
+       "min": 2.115,
+       "med": 2.255
+      },
+      {
+       "i": 2900,
+       "wall": 2.314,
+       "at": "d913 08:51:40",
+       "tick": "",
+       "min": 1.912,
+       "med": 2.555
+      },
+      {
+       "i": 1160,
+       "wall": 9.865,
+       "at": "d912 16:45:00",
+       "tick": "",
+       "min": 1.903,
+       "med": 1.996
+      },
+      {
+       "i": 5075,
+       "wall": 1.576,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.705,
+       "med": 1.903
+      },
+      {
+       "i": 3018,
+       "wall": 1.846,
+       "at": "d913 09:57:13",
+       "tick": "",
+       "min": 1.638,
+       "med": 1.759
+      },
+      {
+       "i": 2748,
+       "wall": 1.839,
+       "at": "d913 07:27:13",
+       "tick": "",
+       "min": 1.616,
+       "med": 1.682
+      },
+      {
+       "i": 290,
+       "wall": 1.419,
+       "at": "d912 08:41:40",
+       "tick": "",
+       "min": 1.6,
+       "med": 1.789
+      },
+      {
+       "i": 2483,
+       "wall": 1.394,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.588,
+       "med": 2.378
+      },
+      {
+       "i": 1238,
+       "wall": 1.619,
+       "at": "d912 17:28:20",
+       "tick": "",
+       "min": 1.557,
+       "med": 1.618
+      },
+      {
+       "i": 2950,
+       "wall": 1.895,
+       "at": "d913 09:19:26",
+       "tick": "",
+       "min": 1.555,
+       "med": 1.805
+      },
+      {
+       "i": 3019,
+       "wall": 1.788,
+       "at": "d913 09:57:46",
+       "tick": "",
+       "min": 1.492,
+       "med": 1.623
+      }
+     ]
+    }
+   }
+  },
+  "domains": {
+   "s7fresh": {
+    "days": 10,
+    "msPerPersonDay": 4.981,
+    "profiledOverhead": 0.159,
+    "perCallUs": 0.32,
+    "domains": {
+     "rest": {
+      "msPerPersonDay": 0.601,
+      "share": 0.1206,
+      "callsPerDay": 0,
+      "drawsPerDay": 109
+     },
+     "decide": {
+      "msPerPersonDay": 1.097,
+      "share": 0.2202,
+      "callsPerDay": 485,
+      "drawsPerDay": 6585
+     },
+     "town": {
+      "msPerPersonDay": 0.168,
+      "share": 0.0338,
+      "callsPerDay": 4054,
+      "drawsPerDay": 2
+     },
+     "legends": {
+      "msPerPersonDay": 0.061,
+      "share": 0.0122,
+      "callsPerDay": 529,
+      "drawsPerDay": 1
+     },
+     "work": {
+      "msPerPersonDay": 0.374,
+      "share": 0.0751,
+      "callsPerDay": 2350,
+      "drawsPerDay": 39
+     },
+     "paths": {
+      "msPerPersonDay": 1.757,
+      "share": 0.3528,
+      "callsPerDay": 3739,
+      "drawsPerDay": 0
+     },
+     "wild": {
+      "msPerPersonDay": 0.653,
+      "share": 0.1311,
+      "callsPerDay": 15681,
+      "drawsPerDay": 32813
+     },
+     "lines": {
+      "msPerPersonDay": 0.179,
+      "share": 0.036,
+      "callsPerDay": 485,
+      "drawsPerDay": 0
+     },
+     "sickness": {
+      "msPerPersonDay": 0.074,
+      "share": 0.0149,
+      "callsPerDay": 265,
+      "drawsPerDay": 0
+     },
+     "hours": {
+      "msPerPersonDay": 0.017,
+      "share": 0.0034,
+      "callsPerDay": 24,
+      "drawsPerDay": 3
+     }
+    }
+   },
+   "s7w912": {
+    "days": 10,
+    "msPerPersonDay": 4.236,
+    "profiledOverhead": 0.131,
+    "perCallUs": 0.32,
+    "domains": {
+     "rest": {
+      "msPerPersonDay": 0.537,
+      "share": 0.1267,
+      "callsPerDay": 0,
+      "drawsPerDay": 2029
+     },
+     "wild": {
+      "msPerPersonDay": 0.175,
+      "share": 0.0413,
+      "callsPerDay": 16028,
+      "drawsPerDay": 21336
+     },
+     "town": {
+      "msPerPersonDay": 0.164,
+      "share": 0.0388,
+      "callsPerDay": 7869,
+      "drawsPerDay": 0
+     },
+     "decide": {
+      "msPerPersonDay": 0.943,
+      "share": 0.2225,
+      "callsPerDay": 1500,
+      "drawsPerDay": 12980
+     },
+     "work": {
+      "msPerPersonDay": 0.301,
+      "share": 0.0712,
+      "callsPerDay": 11017,
+      "drawsPerDay": 28
+     },
+     "paths": {
+      "msPerPersonDay": 1.626,
+      "share": 0.3839,
+      "callsPerDay": 15781,
+      "drawsPerDay": 0
+     },
+     "sickness": {
+      "msPerPersonDay": 0.026,
+      "share": 0.0061,
+      "callsPerDay": 801,
+      "drawsPerDay": 0
+     },
+     "lines": {
+      "msPerPersonDay": 0.311,
+      "share": 0.0735,
+      "callsPerDay": 3101,
+      "drawsPerDay": 0
+     },
+     "legends": {
+      "msPerPersonDay": 0.142,
+      "share": 0.0334,
+      "callsPerDay": 1256,
+      "drawsPerDay": 10
+     },
+     "hours": {
+      "msPerPersonDay": 0.011,
+      "share": 0.0026,
+      "callsPerDay": 24,
+      "drawsPerDay": 5
+     }
+    }
+   },
+   "s13w912": {
+    "days": 10,
+    "msPerPersonDay": 4.017,
+    "profiledOverhead": 0.097,
+    "perCallUs": 0.21,
+    "domains": {
+     "rest": {
+      "msPerPersonDay": 0.558,
+      "share": 0.139,
+      "callsPerDay": 0,
+      "drawsPerDay": 1580
+     },
+     "wild": {
+      "msPerPersonDay": 0.317,
+      "share": 0.0789,
+      "callsPerDay": 41157,
+      "drawsPerDay": 51661
+     },
+     "sickness": {
+      "msPerPersonDay": 0.025,
+      "share": 0.0062,
+      "callsPerDay": 809,
+      "drawsPerDay": 0
+     },
+     "town": {
+      "msPerPersonDay": 0.163,
+      "share": 0.0407,
+      "callsPerDay": 7611,
+      "drawsPerDay": 4
+     },
+     "decide": {
+      "msPerPersonDay": 0.927,
+      "share": 0.2307,
+      "callsPerDay": 1856,
+      "drawsPerDay": 16780
+     },
+     "legends": {
+      "msPerPersonDay": 0.163,
+      "share": 0.0407,
+      "callsPerDay": 1799,
+      "drawsPerDay": 6
+     },
+     "work": {
+      "msPerPersonDay": 0.24,
+      "share": 0.0598,
+      "callsPerDay": 12856,
+      "drawsPerDay": 70
+     },
+     "paths": {
+      "msPerPersonDay": 1.234,
+      "share": 0.3071,
+      "callsPerDay": 19798,
+      "drawsPerDay": 0
+     },
+     "lines": {
+      "msPerPersonDay": 0.378,
+      "share": 0.0942,
+      "callsPerDay": 3414,
+      "drawsPerDay": 0
+     },
+     "hours": {
+      "msPerPersonDay": 0.011,
+      "share": 0.0027,
+      "callsPerDay": 24,
+      "drawsPerDay": 9
+     }
+    }
+   },
+   "saga-b24-y3": {
+    "days": 10,
+    "msPerPersonDay": 4.272,
+    "profiledOverhead": 0.341,
+    "perCallUs": 0.94,
+    "domains": {
+     "rest": {
+      "msPerPersonDay": 0.552,
+      "share": 0.1292,
+      "callsPerDay": 0,
+      "drawsPerDay": 4219
+     },
+     "wild": {
+      "msPerPersonDay": 0.052,
+      "share": 0.0122,
+      "callsPerDay": 14218,
+      "drawsPerDay": 18752
+     },
+     "town": {
+      "msPerPersonDay": 0.064,
+      "share": 0.0149,
+      "callsPerDay": 7051,
+      "drawsPerDay": 0
+     },
+     "decide": {
+      "msPerPersonDay": 1.068,
+      "share": 0.25,
+      "callsPerDay": 1465,
+      "drawsPerDay": 10873
+     },
+     "work": {
+      "msPerPersonDay": 0.105,
+      "share": 0.0246,
+      "callsPerDay": 13945,
+      "drawsPerDay": 27
+     },
+     "paths": {
+      "msPerPersonDay": 1.382,
+      "share": 0.3236,
+      "callsPerDay": 14275,
+      "drawsPerDay": 0
+     },
+     "sickness": {
+      "msPerPersonDay": 0.023,
+      "share": 0.0053,
+      "callsPerDay": 867,
+      "drawsPerDay": 0
+     },
+     "legends": {
+      "msPerPersonDay": 0.643,
+      "share": 0.1506,
+      "callsPerDay": 1367,
+      "drawsPerDay": 10
+     },
+     "lines": {
+      "msPerPersonDay": 0.374,
+      "share": 0.0875,
+      "callsPerDay": 2843,
+      "drawsPerDay": 0
+     },
+     "hours": {
+      "msPerPersonDay": 0.01,
+      "share": 0.0023,
+      "callsPerDay": 24,
+      "drawsPerDay": 5
+     }
+    }
+   }
+  }
+ },
+ "build23": {
+  "fresh": {
+   "s1fresh": {
+    "msPerDay": 40,
+    "msPerPersonDay": 3.116,
+    "p50": 40,
+    "p90": 50.9,
+    "worst": 66.7,
+    "worstDay": 0,
+    "pop": [
+     11,
+     14
+    ],
+    "wakesPerDay": 12383.5,
+    "spread": [
+     34.7,
+     59.2
+    ]
+   },
+   "s7fresh": {
+    "msPerDay": 53.6,
+    "msPerPersonDay": 4.142,
+    "p50": 47.2,
+    "p90": 68.9,
+    "worst": 98,
+    "worstDay": 18,
+    "pop": [
+     11,
+     14
+    ],
+    "wakesPerDay": 14039,
+    "spread": [
+     38.2,
+     59.9
+    ]
+   },
+   "s13fresh": {
+    "msPerDay": 54.8,
+    "msPerPersonDay": 4.38,
+    "p50": 56,
+    "p90": 70.8,
+    "worst": 80.4,
+    "worstDay": 59,
+    "pop": [
+     11,
+     15
+    ],
+    "wakesPerDay": 13057.5,
+    "spread": [
+     50.2,
+     64.7
+    ]
+   }
+  },
+  "lived": {
+   "s7w912": {
+    "msPerDay": 130.3,
+    "msPerPersonDay": 3.483,
+    "p50": 129.2,
+    "p90": 161.3,
+    "worst": 171.4,
+    "worstDay": 3,
+    "pop": [
+     37,
+     38
+    ],
+    "wakesPerDay": 20127.5,
+    "spread": [
+     112.2,
+     187.4
+    ]
+   },
+   "s13w912": {
+    "msPerDay": 243.7,
+    "msPerPersonDay": 6.2,
+    "p50": 227.2,
+    "p90": 280,
+    "worst": 295.7,
+    "worstDay": 29,
+    "pop": [
+     38,
+     41
+    ],
+    "wakesPerDay": 54829,
+    "spread": [
+     193.6,
+     246.7
+    ]
+   }
+  },
+  "winter": {
+   "s7winter": {
+    "msPerDay": 161.4,
+    "msPerPersonDay": 4.089,
+    "p50": 164.1,
+    "p90": 211.9,
+    "worst": 245.6,
+    "worstDay": 0,
+    "pop": [
+     39,
+     40
+    ],
+    "wakesPerDay": 19062,
+    "spread": [
+     152.8,
+     198
+    ]
+   },
+   "s13winter": {
+    "msPerDay": 181,
+    "msPerPersonDay": 4.023,
+    "p50": 167.9,
+    "p90": 206.6,
+    "worst": 231.5,
+    "worstDay": 3,
+    "pop": [
+     45,
+     45
+    ],
+    "wakesPerDay": 38002.5,
+    "spread": [
+     163.3,
+     190.3
+    ]
+   }
+  },
+  "jsc": {
+   "engine": "bun 1.4.4 (JavaScriptCore)",
+   "cases": {
+    "s1fresh": {
+     "days": 60,
+     "msPerDay": 48.6521,
+     "msPerPersonDay": 3.809,
+     "pop0": 11,
+     "pop1": 14
+    },
+    "s7fresh": {
+     "days": 60,
+     "msPerDay": 41.3047,
+     "msPerPersonDay": 3.201,
+     "pop0": 11,
+     "pop1": 14
+    },
+    "s13fresh": {
+     "days": 60,
+     "msPerDay": 39.0531,
+     "msPerPersonDay": 3.5325,
+     "pop0": 11,
+     "pop1": 12
+    },
+    "s7w912": {
+     "days": 30,
+     "msPerDay": 165.1993,
+     "msPerPersonDay": 4.4168,
+     "pop0": 37,
+     "pop1": 38
+    },
+    "s13w912": {
+     "days": 30,
+     "msPerDay": 223.1795,
+     "msPerPersonDay": 5.6755,
+     "pop0": 38,
+     "pop1": 41
+    }
+   }
+  },
+  "bytes": {
+   "s7 day 60": {
+    "bytes": 360488,
+    "head": 268718,
+    "land": 91770,
+    "gzip": 94973,
+    "keys": {
+     "trees": 136910,
+     "people": 61070,
+     "nodes": 28477,
+     "events": 13573,
+     "buildings": 10396,
+     "sites": 6567,
+     "animals": 4989,
+     "tales": 2561,
+     "villages": 2315,
+     "hist": 652,
+     "groves": 274,
+     "weather": 148,
+     "packs": 118,
+     "ills": 111,
+     "blaze": 52,
+     "rng": 11,
+     "ver": 11,
+     "ms": 10,
+     "hourAt": 10,
+     "seq": 6,
+     "t": 4,
+     "next": 4,
+     "lastInc": 4,
+     "cart": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "items": 2,
+     "lamps": 2,
+     "dead": 2,
+     "bodies": 2,
+     "graves": 2,
+     "fires": 2,
+     "places": 2,
+     "rumours": 2,
+     "loreRev": 2,
+     "outbreaks": 2,
+     "cond": 2,
+     "version": 1,
+     "seed": 1,
+     "fireAt": 1,
+     "tension": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5885,
+     "fert": 42485,
+     "wear": 1817,
+     "occ": 29603,
+     "burnt": 45,
+     "trail": 11776,
+     "road": 45,
+     "paved": 47
+    },
+    "pop": 14
+   },
+   "s7w912": {
+    "bytes": 711239,
+    "head": 590151,
+    "land": 121088,
+    "gzip": 169758,
+    "keys": {
+     "people": 184454,
+     "trees": 151795,
+     "events": 114269,
+     "buildings": 38224,
+     "nodes": 30044,
+     "tales": 22410,
+     "hist": 12132,
+     "villages": 10345,
+     "outbreaks": 7331,
+     "sites": 6567,
+     "animals": 4755,
+     "dead": 4046,
+     "lamps": 1350,
+     "ills": 443,
+     "places": 409,
+     "graves": 386,
+     "groves": 274,
+     "packs": 147,
+     "weather": 147,
+     "blaze": 52,
+     "firsts": 23,
+     "cond": 13,
+     "ms": 11,
+     "hourAt": 11,
+     "ver": 11,
+     "rng": 10,
+     "tension": 10,
+     "seq": 8,
+     "t": 5,
+     "lastInc": 5,
+     "next": 4,
+     "loreRev": 4,
+     "cart": 4,
+     "winterEv": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "items": 2,
+     "bodies": 2,
+     "fires": 2,
+     "rumours": 2,
+     "version": 1,
+     "seed": 1,
+     "fireAt": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5885,
+     "fert": 42490,
+     "wear": 5182,
+     "occ": 31276,
+     "burnt": 45,
+     "trail": 29439,
+     "road": 1131,
+     "paved": 5573
+    },
+    "pop": 37
+   },
+   "s13w912": {
+    "bytes": 738349,
+    "head": 614301,
+    "land": 124048,
+    "gzip": 176711,
+    "keys": {
+     "people": 210263,
+     "trees": 141584,
+     "events": 124146,
+     "buildings": 39887,
+     "nodes": 30453,
+     "tales": 17043,
+     "hist": 11739,
+     "villages": 10209,
+     "animals": 8817,
+     "sites": 6429,
+     "outbreaks": 5357,
+     "dead": 4580,
+     "lamps": 1495,
+     "ills": 528,
+     "graves": 377,
+     "groves": 271,
+     "places": 194,
+     "weather": 149,
+     "packs": 147,
+     "blaze": 52,
+     "firsts": 23,
+     "tension": 19,
+     "cond": 13,
+     "ms": 11,
+     "hourAt": 11,
+     "ver": 11,
+     "rng": 10,
+     "seq": 8,
+     "t": 5,
+     "lastInc": 5,
+     "next": 4,
+     "loreRev": 4,
+     "cart": 4,
+     "winterEv": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "seed": 2,
+     "items": 2,
+     "bodies": 2,
+     "fires": 2,
+     "rumours": 2,
+     "version": 1,
+     "fireAt": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5965,
+     "fert": 45434,
+     "wear": 5441,
+     "occ": 31112,
+     "burnt": 120,
+     "trail": 28869,
+     "road": 1189,
+     "paved": 5851
+    },
+    "pop": 38
+   },
+   "s7winter": {
+    "bytes": 770017,
+    "head": 622835,
+    "land": 147182,
+    "gzip": 182193,
+    "keys": {
+     "people": 198154,
+     "trees": 155900,
+     "events": 124386,
+     "buildings": 40823,
+     "nodes": 29203,
+     "tales": 23832,
+     "hist": 13645,
+     "villages": 10264,
+     "outbreaks": 7983,
+     "sites": 6567,
+     "animals": 4175,
+     "dead": 4046,
+     "lamps": 1350,
+     "ills": 529,
+     "places": 409,
+     "graves": 386,
+     "groves": 274,
+     "weather": 149,
+     "packs": 146,
+     "blaze": 52,
+     "firsts": 23,
+     "cond": 13,
+     "ms": 11,
+     "hourAt": 11,
+     "ver": 11,
+     "rng": 10,
+     "seq": 8,
+     "t": 5,
+     "lastInc": 5,
+     "next": 4,
+     "loreRev": 4,
+     "cart": 4,
+     "winterEv": 4,
+     "N": 3,
+     "bushRoom": 3,
+     "items": 2,
+     "bodies": 2,
+     "fires": 2,
+     "rumours": 2,
+     "version": 1,
+     "seed": 1,
+     "fireAt": 1,
+     "tension": 1,
+     "gods": 1,
+     "yards": 1
+    },
+    "arrays": {
+     "kind": 5885,
+     "fert": 42495,
+     "wear": 7868,
+     "occ": 31327,
+     "burnt": 68,
+     "trail": 52358,
+     "road": 1185,
+     "paved": 5929
+    },
+    "pop": 39
+   }
+  },
+  "skip": {
+   "yearSkip": {
+    "case": "s7fresh",
+    "secs": 20.3757,
+    "strides": 525600,
+    "pop0": 11,
+    "pop1": 24
+   },
+   "catchUp": {
+    "case": "s7w912",
+    "days": 10,
+    "msPerDay": 138.607,
+    "secsPerYear": 50.5916,
+    "dayStrideMsPerDay": 115.4737,
+    "ratio": 1.2003
+   },
+   "fivePass": {
+    "case": "s7w912",
+    "days": 10,
+    "ms": 1.6014,
+    "worst": 3.0844,
+    "at4": 0.0244
+   }
+  },
+  "save": {
+   "s7 day 60": {
+    "save": 5.0602,
+    "bytes": 360488,
+    "load": 20.2535,
+    "fork": 4.4618,
+    "clone": 1.7469,
+    "ser": 0.805,
+    "serBytes": 804426,
+    "pop": 14
+   },
+   "s7w912": {
+    "save": 8.8804,
+    "bytes": 711239,
+    "load": 26.8136,
+    "fork": 11.589,
+    "clone": 4.0254,
+    "ser": 1.7268,
+    "serBytes": 1109287,
+    "pop": 37
+   },
+   "s13w912": {
+    "save": 9.7299,
+    "bytes": 738349,
+    "load": 24.5754,
+    "fork": 7.5363,
+    "clone": 4.1862,
+    "ser": 1.7557,
+    "serBytes": 1129044,
+    "pop": 38
+   },
+   "s7winter": {
+    "save": 8.1798,
+    "bytes": 770017,
+    "load": 29.2911,
+    "fork": 4.6227,
+    "clone": 4.7015,
+    "ser": 1.5201,
+    "serBytes": 1142520,
+    "pop": 39
+   },
+   "newWorld": 17.1056
+  },
+  "api": {
+   "calSun": 0.0004,
+   "posAll": 0.0039,
+   "people": 37,
+   "animals": 19
+  },
+  "strides": {
+   "strides": {
+    "24 h": {
+     "calls": 2,
+     "cpu": 236.703,
+     "perCallUs": 0
+    },
+    "1 h": {
+     "calls": 48,
+     "cpu": 341.958,
+     "perCallUs": 2288.1522
+    },
+    "1 s": {
+     "calls": 172800,
+     "cpu": 273.117,
+     "perCallUs": 0.2107
+    },
+    "33.3 ms (30 fps, rate 1)": {
+     "calls": 5184000,
+     "cpu": 443.162,
+     "perCallUs": 0.0398
+    },
+    "16.7 ms (60 fps, rate 1)": {
+     "calls": 10368000,
+     "cpu": 726.031,
+     "perCallUs": 0.0472
+    }
+   }
+  },
+  "rates": {
+   "fps": 30,
+   "timerNs": 36,
+   "rates": {
+    "1": {
+     "frames": 5184000,
+     "mean": 0.0001,
+     "p50": 0,
+     "p90": 0,
+     "p99": 0.0002,
+     "p999": 0.0084,
+     "max": 11.2891,
+     "maxAt": "d912 08:10:10",
+     "worst": 2.261,
+     "worstAt": "d913 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.0455,
+     "dailyMax": 2.261,
+     "cpuTotal": 939.428,
+     "cpuPerFrame": 0.0002,
+     "simMsPerRealSec": 0.0054,
+     "worstList": [
+      {
+       "i": 2483999,
+       "wall": 3.265,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.261,
+       "med": 2.386
+      },
+      {
+       "i": 5075999,
+       "wall": 2.333,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.72,
+       "med": 1.887
+      },
+      {
+       "i": 691658,
+       "wall": 1.347,
+       "at": "d912 12:24:15",
+       "tick": "",
+       "min": 1.385,
+       "med": 1.568
+      },
+      {
+       "i": 60734,
+       "wall": 1.591,
+       "at": "d912 06:33:44",
+       "tick": "",
+       "min": 1.37,
+       "med": 1.429
+      },
+      {
+       "i": 675358,
+       "wall": 1.382,
+       "at": "d912 12:15:11",
+       "tick": "",
+       "min": 1.368,
+       "med": 1.407
+      },
+      {
+       "i": 165227,
+       "wall": 1.432,
+       "at": "d912 07:31:47",
+       "tick": "",
+       "min": 1.325,
+       "med": 1.347
+      },
+      {
+       "i": 165389,
+       "wall": 1.392,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.32,
+       "med": 1.362
+      },
+      {
+       "i": 168514,
+       "wall": 1.374,
+       "at": "d912 07:33:37",
+       "tick": "",
+       "min": 1.202,
+       "med": 1.265
+      },
+      {
+       "i": 690048,
+       "wall": 0.957,
+       "at": "d912 12:23:21",
+       "tick": "",
+       "min": 0.916,
+       "med": 0.955
+      },
+      {
+       "i": 706503,
+       "wall": 0.976,
+       "at": "d912 12:32:30",
+       "tick": "",
+       "min": 0.896,
+       "med": 0.91
+      },
+      {
+       "i": 170940,
+       "wall": 0.917,
+       "at": "d912 07:34:58",
+       "tick": "",
+       "min": 0.808,
+       "med": 0.833
+      },
+      {
+       "i": 145403,
+       "wall": 0.74,
+       "at": "d912 07:20:46",
+       "tick": "",
+       "min": 0.732,
+       "med": 0.765
+      }
+     ]
+    },
+    "2": {
+     "frames": 2592000,
+     "mean": 0.0001,
+     "p50": 0,
+     "p90": 0,
+     "p99": 0.0008,
+     "p999": 0.0283,
+     "max": 2.4471,
+     "maxAt": "d914 05:00:00",
+     "worst": 2.072,
+     "worstAt": "d913 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.0415,
+     "dailyMax": 2.072,
+     "cpuTotal": 585.906,
+     "cpuPerFrame": 0.0002,
+     "simMsPerRealSec": 0.0068,
+     "worstList": [
+      {
+       "i": 1241999,
+       "wall": 2.286,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.072,
+       "med": 2.293
+      },
+      {
+       "i": 2537999,
+       "wall": 2.447,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.637,
+       "med": 1.715
+      },
+      {
+       "i": 30367,
+       "wall": 1.395,
+       "at": "d912 06:33:44",
+       "tick": "",
+       "min": 1.355,
+       "med": 1.517
+      },
+      {
+       "i": 82613,
+       "wall": 1.332,
+       "at": "d912 07:31:47",
+       "tick": "",
+       "min": 1.335,
+       "med": 1.404
+      },
+      {
+       "i": 337679,
+       "wall": 1.368,
+       "at": "d912 12:15:12",
+       "tick": "",
+       "min": 1.327,
+       "med": 1.35
+      },
+      {
+       "i": 82694,
+       "wall": 1.46,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.306,
+       "med": 1.333
+      },
+      {
+       "i": 345829,
+       "wall": 1.354,
+       "at": "d912 12:24:15",
+       "tick": "",
+       "min": 1.305,
+       "med": 1.386
+      },
+      {
+       "i": 84257,
+       "wall": 1.31,
+       "at": "d912 07:33:37",
+       "tick": "",
+       "min": 1.222,
+       "med": 1.258
+      },
+      {
+       "i": 345024,
+       "wall": 0.946,
+       "at": "d912 12:23:21",
+       "tick": "",
+       "min": 0.947,
+       "med": 0.972
+      },
+      {
+       "i": 353251,
+       "wall": 0.902,
+       "at": "d912 12:32:30",
+       "tick": "",
+       "min": 0.905,
+       "med": 0.909
+      },
+      {
+       "i": 85470,
+       "wall": 0.843,
+       "at": "d912 07:34:58",
+       "tick": "",
+       "min": 0.816,
+       "med": 0.854
+      },
+      {
+       "i": 72701,
+       "wall": 0.754,
+       "at": "d912 07:20:46",
+       "tick": "",
+       "min": 0.723,
+       "med": 0.746
+      }
+     ]
+    },
+    "4": {
+     "frames": 1296000,
+     "mean": 0.0002,
+     "p50": 0,
+     "p90": 0,
+     "p99": 0.0011,
+     "p999": 0.0449,
+     "max": 2.6903,
+     "maxAt": "d912 06:51:18",
+     "worst": 2.186,
+     "worstAt": "d914 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.048,
+     "dailyMax": 2.186,
+     "cpuTotal": 389.35,
+     "cpuPerFrame": 0.0003,
+     "simMsPerRealSec": 0.009,
+     "worstList": [
+      {
+       "i": 1268999,
+       "wall": 1.817,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.186,
+       "med": 2.287
+      },
+      {
+       "i": 620999,
+       "wall": 2.182,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.079,
+       "med": 2.948
+      },
+      {
+       "i": 15183,
+       "wall": 1.433,
+       "at": "d912 06:33:44",
+       "tick": "",
+       "min": 1.45,
+       "med": 1.95
+      },
+      {
+       "i": 41306,
+       "wall": 1.317,
+       "at": "d912 07:31:47",
+       "tick": "",
+       "min": 1.41,
+       "med": 1.931
+      },
+      {
+       "i": 168839,
+       "wall": 1.321,
+       "at": "d912 12:15:12",
+       "tick": "",
+       "min": 1.383,
+       "med": 1.879
+      },
+      {
+       "i": 41347,
+       "wall": 1.336,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.371,
+       "med": 1.943
+      },
+      {
+       "i": 172914,
+       "wall": 1.283,
+       "at": "d912 12:24:15",
+       "tick": "",
+       "min": 1.367,
+       "med": 1.804
+      },
+      {
+       "i": 42128,
+       "wall": 1.245,
+       "at": "d912 07:33:37",
+       "tick": "",
+       "min": 1.307,
+       "med": 1.786
+      },
+      {
+       "i": 176625,
+       "wall": 0.905,
+       "at": "d912 12:32:30",
+       "tick": "",
+       "min": 1.016,
+       "med": 1.269
+      },
+      {
+       "i": 172512,
+       "wall": 0.996,
+       "at": "d912 12:23:21",
+       "tick": "",
+       "min": 0.941,
+       "med": 1.317
+      },
+      {
+       "i": 42735,
+       "wall": 0.84,
+       "at": "d912 07:34:58",
+       "tick": "",
+       "min": 0.825,
+       "med": 1.199
+      },
+      {
+       "i": 14777,
+       "wall": 0.689,
+       "at": "d912 06:32:50",
+       "tick": "",
+       "min": 0.735,
+       "med": 0.954
+      }
+     ]
+    },
+    "5": {
+     "frames": 1036800,
+     "mean": 0.0003,
+     "p50": 0.0001,
+     "p90": 0.0001,
+     "p99": 0.0017,
+     "p999": 0.0633,
+     "max": 2.6908,
+     "maxAt": "d913 05:00:00",
+     "worst": 2.02,
+     "worstAt": "d913 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.045,
+     "dailyMax": 2.02,
+     "cpuTotal": 460.529,
+     "cpuPerFrame": 0.0004,
+     "simMsPerRealSec": 0.0133,
+     "worstList": [
+      {
+       "i": 496799,
+       "wall": 2.691,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.02,
+       "med": 2.781
+      },
+      {
+       "i": 1015199,
+       "wall": 2.117,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.604,
+       "med": 1.94
+      },
+      {
+       "i": 12146,
+       "wall": 1.89,
+       "at": "d912 06:33:44",
+       "tick": "",
+       "min": 1.411,
+       "med": 1.558
+      },
+      {
+       "i": 135071,
+       "wall": 1.82,
+       "at": "d912 12:15:12",
+       "tick": "",
+       "min": 1.342,
+       "med": 1.585
+      },
+      {
+       "i": 138331,
+       "wall": 1.798,
+       "at": "d912 12:24:15",
+       "tick": "",
+       "min": 1.321,
+       "med": 1.56
+      },
+      {
+       "i": 33077,
+       "wall": 1.744,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.309,
+       "med": 1.338
+      },
+      {
+       "i": 33045,
+       "wall": 1.83,
+       "at": "d912 07:31:47",
+       "tick": "",
+       "min": 1.305,
+       "med": 1.395
+      },
+      {
+       "i": 33702,
+       "wall": 1.682,
+       "at": "d912 07:33:37",
+       "tick": "",
+       "min": 1.227,
+       "med": 1.358
+      },
+      {
+       "i": 138009,
+       "wall": 1.263,
+       "at": "d912 12:23:21",
+       "tick": "",
+       "min": 0.942,
+       "med": 0.953
+      },
+      {
+       "i": 141300,
+       "wall": 1.257,
+       "at": "d912 12:32:30",
+       "tick": "",
+       "min": 0.906,
+       "med": 1.017
+      },
+      {
+       "i": 34188,
+       "wall": 1.109,
+       "at": "d912 07:34:58",
+       "tick": "",
+       "min": 0.835,
+       "med": 0.846
+      },
+      {
+       "i": 29080,
+       "wall": 0.987,
+       "at": "d912 07:20:46",
+       "tick": "",
+       "min": 0.707,
+       "med": 0.869
+      }
+     ]
+    },
+    "10": {
+     "frames": 518400,
+     "mean": 0.0005,
+     "p50": 0,
+     "p90": 0,
+     "p99": 0.0042,
+     "p999": 0.0779,
+     "max": 2.2251,
+     "maxAt": "d913 20:17:44",
+     "worst": 2.086,
+     "worstAt": "d913 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.0455,
+     "dailyMax": 2.086,
+     "cpuTotal": 292.438,
+     "cpuPerFrame": 0.0006,
+     "simMsPerRealSec": 0.0169,
+     "worstList": [
+      {
+       "i": 248399,
+       "wall": 2.023,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.086,
+       "med": 2.248
+      },
+      {
+       "i": 507599,
+       "wall": 1.696,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.751,
+       "med": 1.967
+      },
+      {
+       "i": 67535,
+       "wall": 1.341,
+       "at": "d912 12:15:12",
+       "tick": "",
+       "min": 1.359,
+       "med": 1.621
+      },
+      {
+       "i": 6073,
+       "wall": 1.44,
+       "at": "d912 06:33:44",
+       "tick": "",
+       "min": 1.347,
+       "med": 1.409
+      },
+      {
+       "i": 16522,
+       "wall": 1.324,
+       "at": "d912 07:31:47",
+       "tick": "",
+       "min": 1.325,
+       "med": 1.374
+      },
+      {
+       "i": 16538,
+       "wall": 1.411,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.298,
+       "med": 1.349
+      },
+      {
+       "i": 69165,
+       "wall": 1.405,
+       "at": "d912 12:24:15",
+       "tick": "",
+       "min": 1.298,
+       "med": 1.335
+      },
+      {
+       "i": 16851,
+       "wall": 1.249,
+       "at": "d912 07:33:37",
+       "tick": "",
+       "min": 1.244,
+       "med": 1.294
+      },
+      {
+       "i": 69004,
+       "wall": 0.989,
+       "at": "d912 12:23:21",
+       "tick": "",
+       "min": 0.937,
+       "med": 1.001
+      },
+      {
+       "i": 70650,
+       "wall": 0.951,
+       "at": "d912 12:32:30",
+       "tick": "",
+       "min": 0.865,
+       "med": 0.953
+      },
+      {
+       "i": 17094,
+       "wall": 0.837,
+       "at": "d912 07:34:58",
+       "tick": "",
+       "min": 0.826,
+       "med": 0.843
+      },
+      {
+       "i": 14540,
+       "wall": 0.75,
+       "at": "d912 07:20:47",
+       "tick": "",
+       "min": 0.728,
+       "med": 0.798
+      }
+     ]
+    },
+    "20": {
+     "frames": 259200,
+     "mean": 0.0012,
+     "p50": 0.0001,
+     "p90": 0.0007,
+     "p99": 0.0286,
+     "p999": 0.1507,
+     "max": 3.2619,
+     "maxAt": "d913 08:21:27",
+     "worst": 2.108,
+     "worstAt": "d913 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.045,
+     "dailyMax": 2.108,
+     "cpuTotal": 333.645,
+     "cpuPerFrame": 0.0013,
+     "simMsPerRealSec": 0.0386,
+     "worstList": [
+      {
+       "i": 124199,
+       "wall": 3.129,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.108,
+       "med": 2.199
+      },
+      {
+       "i": 253799,
+       "wall": 1.868,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.668,
+       "med": 1.762
+      },
+      {
+       "i": 3036,
+       "wall": 1.444,
+       "at": "d912 06:33:44",
+       "tick": "",
+       "min": 1.383,
+       "med": 1.394
+      },
+      {
+       "i": 8261,
+       "wall": 1.36,
+       "at": "d912 07:31:48",
+       "tick": "",
+       "min": 1.363,
+       "med": 1.399
+      },
+      {
+       "i": 33767,
+       "wall": 2.041,
+       "at": "d912 12:15:12",
+       "tick": "",
+       "min": 1.338,
+       "med": 1.361
+      },
+      {
+       "i": 8269,
+       "wall": 1.413,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.288,
+       "med": 1.302
+      },
+      {
+       "i": 34582,
+       "wall": 2.006,
+       "at": "d912 12:24:15",
+       "tick": "",
+       "min": 1.286,
+       "med": 1.333
+      },
+      {
+       "i": 8425,
+       "wall": 1.24,
+       "at": "d912 07:33:37",
+       "tick": "",
+       "min": 1.233,
+       "med": 1.246
+      },
+      {
+       "i": 34502,
+       "wall": 1.447,
+       "at": "d912 12:23:22",
+       "tick": "",
+       "min": 0.912,
+       "med": 0.973
+      },
+      {
+       "i": 35325,
+       "wall": 1.239,
+       "at": "d912 12:32:30",
+       "tick": "",
+       "min": 0.908,
+       "med": 0.919
+      },
+      {
+       "i": 8547,
+       "wall": 1.699,
+       "at": "d912 07:34:58",
+       "tick": "",
+       "min": 0.812,
+       "med": 0.821
+      },
+      {
+       "i": 7270,
+       "wall": 0.719,
+       "at": "d912 07:20:47",
+       "tick": "",
+       "min": 0.743,
+       "med": 0.76
+      }
+     ]
+    },
+    "50": {
+     "frames": 103680,
+     "mean": 0.0023,
+     "p50": 0,
+     "p90": 0.0014,
+     "p99": 0.0513,
+     "p999": 0.2009,
+     "max": 4.1052,
+     "maxAt": "d913 17:35:08",
+     "worst": 2.324,
+     "worstAt": "d914 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.0525,
+     "dailyMax": 2.324,
+     "cpuTotal": 242.406,
+     "cpuPerFrame": 0.0023,
+     "simMsPerRealSec": 0.0701,
+     "worstList": [
+      {
+       "i": 101519,
+       "wall": 1.848,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.324,
+       "med": 3.468
+      },
+      {
+       "i": 49679,
+       "wall": 2.149,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.064,
+       "med": 3.184
+      },
+      {
+       "i": 3307,
+       "wall": 1.355,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.485,
+       "med": 1.866
+      },
+      {
+       "i": 3304,
+       "wall": 1.346,
+       "at": "d912 07:31:48",
+       "tick": "",
+       "min": 1.407,
+       "med": 1.853
+      },
+      {
+       "i": 1214,
+       "wall": 1.382,
+       "at": "d912 06:33:45",
+       "tick": "",
+       "min": 1.38,
+       "med": 2.056
+      },
+      {
+       "i": 13507,
+       "wall": 1.351,
+       "at": "d912 12:15:13",
+       "tick": "",
+       "min": 1.375,
+       "med": 1.877
+      },
+      {
+       "i": 3370,
+       "wall": 1.258,
+       "at": "d912 07:33:38",
+       "tick": "",
+       "min": 1.303,
+       "med": 1.751
+      },
+      {
+       "i": 13833,
+       "wall": 1.328,
+       "at": "d912 12:24:16",
+       "tick": "",
+       "min": 1.295,
+       "med": 1.884
+      },
+      {
+       "i": 13800,
+       "wall": 0.953,
+       "at": "d912 12:23:21",
+       "tick": "",
+       "min": 1.073,
+       "med": 1.302
+      },
+      {
+       "i": 14130,
+       "wall": 0.91,
+       "at": "d912 12:32:31",
+       "tick": "",
+       "min": 0.91,
+       "med": 1.287
+      },
+      {
+       "i": 3418,
+       "wall": 0.83,
+       "at": "d912 07:34:58",
+       "tick": "",
+       "min": 0.846,
+       "med": 1.175
+      },
+      {
+       "i": 1182,
+       "wall": 0.721,
+       "at": "d912 06:32:51",
+       "tick": "",
+       "min": 0.707,
+       "med": 0.947
+      }
+     ]
+    },
+    "100": {
+     "frames": 51840,
+     "mean": 0.0068,
+     "p50": 0.0001,
+     "p90": 0.0062,
+     "p99": 0.1244,
+     "p999": 0.3832,
+     "max": 4.9865,
+     "maxAt": "d912 19:41:16",
+     "worst": 2.848,
+     "worstAt": "d913 05:00:00",
+     "worstTick": "daily 05:00",
+     "hourlyMed": 0.059,
+     "dailyMax": 2.848,
+     "cpuTotal": 350.157,
+     "cpuPerFrame": 0.0068,
+     "simMsPerRealSec": 0.2026,
+     "worstList": [
+      {
+       "i": 24839,
+       "wall": 3.282,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.848,
+       "med": 3.09
+      },
+      {
+       "i": 50759,
+       "wall": 2.614,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.442,
+       "med": 2.699
+      },
+      {
+       "i": 6753,
+       "wall": 2.229,
+       "at": "d912 12:15:13",
+       "tick": "",
+       "min": 2.16,
+       "med": 2.271
+      },
+      {
+       "i": 607,
+       "wall": 1.732,
+       "at": "d912 06:33:46",
+       "tick": "",
+       "min": 1.906,
+       "med": 2.133
+      },
+      {
+       "i": 1653,
+       "wall": 2.027,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 1.904,
+       "med": 1.967
+      },
+      {
+       "i": 1652,
+       "wall": 2.1,
+       "at": "d912 07:31:50",
+       "tick": "",
+       "min": 1.877,
+       "med": 1.971
+      },
+      {
+       "i": 6916,
+       "wall": 1.876,
+       "at": "d912 12:24:16",
+       "tick": "",
+       "min": 1.852,
+       "med": 1.889
+      },
+      {
+       "i": 1685,
+       "wall": 1.773,
+       "at": "d912 07:33:40",
+       "tick": "",
+       "min": 1.781,
+       "med": 1.836
+      },
+      {
+       "i": 6900,
+       "wall": 1.427,
+       "at": "d912 12:23:23",
+       "tick": "",
+       "min": 1.302,
+       "med": 1.361
+      },
+      {
+       "i": 7065,
+       "wall": 1.363,
+       "at": "d912 12:32:33",
+       "tick": "",
+       "min": 1.269,
+       "med": 1.352
+      },
+      {
+       "i": 1709,
+       "wall": 1.208,
+       "at": "d912 07:34:00",
+       "tick": "",
+       "min": 1.184,
+       "med": 1.243
+      },
+      {
+       "i": 1454,
+       "wall": 1.161,
+       "at": "d912 07:20:50",
+       "tick": "",
+       "min": 1.157,
+       "med": 1.188
+      }
+     ]
+    },
+    "200": {
+     "frames": 25920,
+     "mean": 0.0134,
+     "p50": 0.0008,
+     "p90": 0.0318,
+     "p99": 0.2009,
+     "p999": 0.7522,
+     "max": 4.1937,
+     "maxAt": "d912 07:31:53",
+     "worst": 2.678,
+     "worstAt": "d912 07:31:53",
+     "worstTick": "",
+     "hourlyMed": 0.0505,
+     "dailyMax": 2.196,
+     "cpuTotal": 349.564,
+     "cpuPerFrame": 0.0135,
+     "simMsPerRealSec": 0.4046,
+     "worstList": [
+      {
+       "i": 826,
+       "wall": 4.194,
+       "at": "d912 07:31:53",
+       "tick": "",
+       "min": 2.678,
+       "med": 2.75
+      },
+      {
+       "i": 12419,
+       "wall": 3.276,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.196,
+       "med": 2.997
+      },
+      {
+       "i": 25379,
+       "wall": 1.752,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.881,
+       "med": 2.331
+      },
+      {
+       "i": 3376,
+       "wall": 2.318,
+       "at": "d912 12:15:13",
+       "tick": "",
+       "min": 1.502,
+       "med": 1.88
+      },
+      {
+       "i": 303,
+       "wall": 2.05,
+       "at": "d912 06:33:46",
+       "tick": "",
+       "min": 1.366,
+       "med": 2.044
+      },
+      {
+       "i": 3458,
+       "wall": 1.965,
+       "at": "d912 12:24:20",
+       "tick": "",
+       "min": 1.327,
+       "med": 1.929
+      },
+      {
+       "i": 842,
+       "wall": 1.894,
+       "at": "d912 07:33:40",
+       "tick": "",
+       "min": 1.226,
+       "med": 1.265
+      },
+      {
+       "i": 3450,
+       "wall": 1.478,
+       "at": "d912 12:23:26",
+       "tick": "",
+       "min": 0.965,
+       "med": 1.396
+      },
+      {
+       "i": 3532,
+       "wall": 1.285,
+       "at": "d912 12:32:33",
+       "tick": "",
+       "min": 0.911,
+       "med": 1.322
+      },
+      {
+       "i": 854,
+       "wall": 1.317,
+       "at": "d912 07:34:00",
+       "tick": "",
+       "min": 0.809,
+       "med": 0.867
+      },
+      {
+       "i": 727,
+       "wall": 1.231,
+       "at": "d912 07:20:53",
+       "tick": "",
+       "min": 0.764,
+       "med": 0.839
+      },
+      {
+       "i": 295,
+       "wall": 0.687,
+       "at": "d912 06:32:53",
+       "tick": "",
+       "min": 0.715,
+       "med": 1.092
+      }
+     ]
+    },
+    "500": {
+     "frames": 10368,
+     "mean": 0.0343,
+     "p50": 0.0026,
+     "p90": 0.1024,
+     "p99": 0.3588,
+     "p999": 1.8899,
+     "max": 4.4442,
+     "maxAt": "d912 13:13:20",
+     "worst": 2.691,
+     "worstAt": "d912 07:31:56",
+     "worstTick": "",
+     "hourlyMed": 0.0535,
+     "dailyMax": 2.206,
+     "cpuTotal": 349.857,
+     "cpuPerFrame": 0.0337,
+     "simMsPerRealSec": 1.0123,
+     "worstList": [
+      {
+       "i": 330,
+       "wall": 3.975,
+       "at": "d912 07:31:56",
+       "tick": "",
+       "min": 2.691,
+       "med": 3.248
+      },
+      {
+       "i": 4967,
+       "wall": 3.016,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.206,
+       "med": 2.97
+      },
+      {
+       "i": 10151,
+       "wall": 2.26,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.825,
+       "med": 2.297
+      },
+      {
+       "i": 1350,
+       "wall": 2.222,
+       "at": "d912 12:15:16",
+       "tick": "",
+       "min": 1.493,
+       "med": 1.514
+      },
+      {
+       "i": 121,
+       "wall": 1.981,
+       "at": "d912 06:33:53",
+       "tick": "",
+       "min": 1.44,
+       "med": 1.888
+      },
+      {
+       "i": 290,
+       "wall": 2.149,
+       "at": "d912 07:20:50",
+       "tick": "",
+       "min": 1.41,
+       "med": 1.804
+      },
+      {
+       "i": 1383,
+       "wall": 1.992,
+       "at": "d912 12:24:26",
+       "tick": "",
+       "min": 1.318,
+       "med": 1.389
+      },
+      {
+       "i": 337,
+       "wall": 1.913,
+       "at": "d912 07:33:53",
+       "tick": "",
+       "min": 1.311,
+       "med": 1.595
+      },
+      {
+       "i": 1380,
+       "wall": 1.417,
+       "at": "d912 12:23:36",
+       "tick": "",
+       "min": 0.924,
+       "med": 1.057
+      },
+      {
+       "i": 1413,
+       "wall": 1.339,
+       "at": "d912 12:32:46",
+       "tick": "",
+       "min": 0.899,
+       "med": 0.94
+      },
+      {
+       "i": 341,
+       "wall": 1.357,
+       "at": "d912 07:34:00",
+       "tick": "",
+       "min": 0.873,
+       "med": 1.215
+      },
+      {
+       "i": 118,
+       "wall": 1.034,
+       "at": "d912 06:33:03",
+       "tick": "",
+       "min": 0.82,
+       "med": 0.965
+      }
+     ]
+    },
+    "1000": {
+     "frames": 5184,
+     "mean": 0.0458,
+     "p50": 0.0047,
+     "p90": 0.1277,
+     "p99": 0.3736,
+     "p999": 1.6063,
+     "max": 2.7303,
+     "maxAt": "d912 07:32:13",
+     "worst": 2.78,
+     "worstAt": "d912 07:32:13",
+     "worstTick": "",
+     "hourlyMed": 0.062,
+     "dailyMax": 2.178,
+     "cpuTotal": 237.95,
+     "cpuPerFrame": 0.0459,
+     "simMsPerRealSec": 1.377,
+     "worstList": [
+      {
+       "i": 165,
+       "wall": 2.73,
+       "at": "d912 07:32:13",
+       "tick": "",
+       "min": 2.78,
+       "med": 3.324
+      },
+      {
+       "i": 2483,
+       "wall": 2.279,
+       "at": "d913 05:00:00",
+       "tick": "daily 05:00",
+       "min": 2.178,
+       "med": 2.818
+      },
+      {
+       "i": 5075,
+       "wall": 2.155,
+       "at": "d914 05:00:00",
+       "tick": "daily 05:00",
+       "min": 1.977,
+       "med": 2.192
+      },
+      {
+       "i": 145,
+       "wall": 1.611,
+       "at": "d912 07:21:06",
+       "tick": "",
+       "min": 1.615,
+       "med": 1.756
+      },
+      {
+       "i": 675,
+       "wall": 1.606,
+       "at": "d912 12:15:33",
+       "tick": "",
+       "min": 1.508,
+       "med": 1.633
+      },
+      {
+       "i": 60,
+       "wall": 1.391,
+       "at": "d912 06:33:53",
+       "tick": "",
+       "min": 1.417,
+       "med": 1.434
+      },
+      {
+       "i": 691,
+       "wall": 1.373,
+       "at": "d912 12:24:26",
+       "tick": "",
+       "min": 1.336,
+       "med": 1.463
+      },
+      {
+       "i": 168,
+       "wall": 1.321,
+       "at": "d912 07:33:53",
+       "tick": "",
+       "min": 1.291,
+       "med": 1.554
+      },
+      {
+       "i": 690,
+       "wall": 1.195,
+       "at": "d912 12:23:53",
+       "tick": "",
+       "min": 1.189,
+       "med": 1.194
+      },
+      {
+       "i": 150,
+       "wall": 1.148,
+       "at": "d912 07:23:53",
+       "tick": "",
+       "min": 1.136,
+       "med": 1.288
+      },
+      {
+       "i": 706,
+       "wall": 0.899,
+       "at": "d912 12:32:46",
+       "tick": "",
+       "min": 0.896,
+       "med": 0.956
+      },
+      {
+       "i": 170,
+       "wall": 0.857,
+       "at": "d912 07:34:00",
+       "tick": "",
+       "min": 0.867,
+       "med": 1.259
+      }
+     ]
+    }
+   }
+  }
+ },
+ "passes": {
+  "about": "ms per person-day for each case in every pass, the main (calmer) pass first: two runs of the same build on this busy machine differ by up to a fifth, which is why a CPU comparison takes means over perturbed copies with the builds alternated (O39.2), never one run against these numbers",
+  "build24": {
+   "s1fresh": [
+    2.921,
+    2.501
+   ],
+   "s7fresh": [
+    3.025,
+    3.146
+   ],
+   "s13fresh": [
+    3.449,
+    3.891
+   ],
+   "s7w912": [
+    4.247,
+    5.167
+   ],
+   "s13w912": [
+    4.086,
+    4.092
+   ],
+   "s7winter": [
+    4.642,
+    4.669
+   ],
+   "s13winter": [
+    4.161,
+    3.138
+   ],
+   "saga-b24-y3": [
+    5.393,
+    5.061
+   ]
+  },
+  "build23": {
+   "s1fresh": [
+    3.116,
+    2.425
+   ],
+   "s7fresh": [
+    4.142,
+    2.909
+   ],
+   "s13fresh": [
+    4.38,
+    3.641
+   ],
+   "s7w912": [
+    3.483,
+    3.592
+   ],
+   "s13w912": [
+    6.2,
+    5.168
+   ],
+   "s7winter": [
+    4.089,
+    4.361
+   ],
+   "s13winter": [
+    4.023,
+    4.127
+   ]
+  },
+  "build24Domains": [
+   {
+    "s7fresh": {
+     "total": 4.981,
+     "profiled": 0.159
+    },
+    "s7w912": {
+     "total": 4.236,
+     "profiled": 0.131
+    },
+    "s13w912": {
+     "total": 4.017,
+     "profiled": 0.097
+    },
+    "saga-b24-y3": {
+     "total": 4.272,
+     "profiled": 0.341
+    }
+   },
+   {
+    "s7fresh": {
+     "total": 4.341,
+     "profiled": 0.521
+    },
+    "s7w912": {
+     "total": 5.643,
+     "profiled": 0.153
+    },
+    "s13w912": {
+     "total": 6.121,
+     "profiled": -0.281
+    },
+    "saga-b24-y3": {
+     "total": 4.217,
+     "profiled": 0.194
+    }
+   }
+  ]
+ },
+ "ratio24to23": {
+  "about": "build 24 over build 23, ms per person-day, the mean of the passes: different worlds (SK0b changed the world), so a ratio of the costs of like worlds, not of the same one",
+  "s1fresh": {
+   "msPerPersonDay": 0.979,
+   "from": "build 24 2.921 / 2.501 against build 23 3.116 / 2.425 (ms per person-day, each pass)"
+  },
+  "s7fresh": {
+   "msPerPersonDay": 0.875,
+   "from": "build 24 3.025 / 3.146 against build 23 4.142 / 2.909 (ms per person-day, each pass)"
+  },
+  "s13fresh": {
+   "msPerPersonDay": 0.915,
+   "from": "build 24 3.449 / 3.891 against build 23 4.38 / 3.641 (ms per person-day, each pass)"
+  },
+  "s7w912": {
+   "msPerPersonDay": 1.331,
+   "from": "build 24 4.247 / 5.167 against build 23 3.483 / 3.592 (ms per person-day, each pass)"
+  },
+  "s13w912": {
+   "msPerPersonDay": 0.719,
+   "from": "build 24 4.086 / 4.092 against build 23 6.2 / 5.168 (ms per person-day, each pass)"
+  },
+  "s7winter": {
+   "msPerPersonDay": 1.102,
+   "from": "build 24 4.642 / 4.669 against build 23 4.089 / 4.361 (ms per person-day, each pass)"
+  },
+  "s13winter": {
+   "msPerPersonDay": 0.896,
+   "from": "build 24 4.161 / 3.138 against build 23 4.023 / 4.127 (ms per person-day, each pass)"
+  }
+ }
+}

@@ -13,6 +13,7 @@ import { installWork } from './work.js?b=24';
 import { installWild } from './wild.js?b=24';
 import { installSick, ILL } from './sick.js?b=24';
 import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=24';
+import { installStats, profiler, within, hashText } from './stats.js?b=24';
 
 export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=24';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
@@ -44,7 +45,8 @@ function grownUp(S) {
   for (const t of S.trees) if (t.span == null) lifeOf(t);
   for (const n of S.nodes) if (n.type === 'bush' && n.born == null) n.born = S.t - (3 + (Math.imul(n.id, 0x9e3779b1) >>> 12) % 1000 / 1000 * 10) * YEAR;
 }
-export function createSim({ seed = 1, state = null, N = 120 } = {}) {
+// opts.prof: time each domain inside stepMs (C.prof, see stats.js); off by default, and the world is the same either way.
+export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}) {
   const fresh = !state;
   let S;
   if (state) { S = typeof state === 'string' ? unpack(state) : state; shapeWorld(S); if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
@@ -61,13 +63,13 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   const T = tiles(S), L = S.land;
   const byId = new Map(); for (const p of S.people) byId.set(p.id, p);
   const aniById = new Map(); for (const a of S.animals) aniById.set(a.id, a);
-  const C = { S, T, inc: {}, FX: {}, dirty: new Set(), flash: [], stalls: 0, aniById };
+  const C = { S, T, inc: {}, FX: {}, dirty: new Set(), flash: [], stalls: 0, aniById, prof: prof ? profiler(S) : null };
   C.living = (id) => byId.get(id) || null;
   C.anyone = (id) => byId.get(id) || S.dead[id] || null;
   C.members = (v) => S.people.filter((p) => p.village === v.id && !p.gone);
   C.adults = (v) => S.people.filter((p) => p.village === v.id && p.age >= ADULT && !p.gone);
   Object.assign(C, installLore(C));
-  installLegends(C);
+  within(C, 'legends', installLegends);
   const { emit, nm, calendar, village } = C;
   // Where the sun is: the hour, the day of the year, and whether there is light to work by.
   const sun = () => { const t = S.ms / MS, h = t % 24, doy = Math.floor(t / 24) % 365, up = sunrise(doy), down = sunset(doy); return { h, doy, up, down, dark: h < up - 0.4 || h > down + 0.5 }; };
@@ -1767,10 +1769,11 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     flee(p, v, wolf);
   };
 
-  installTown(C);
-  installWork(C);
-  installWild(C);
-  installSick(C);
+  within(C, 'town', installTown);
+  within(C, 'work', installWork);
+  within(C, 'wild', installWild);
+  within(C, 'sickness', installSick);
+  installStats(C);
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
 
@@ -1799,6 +1802,11 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     setNow(target);
   }
 
+  // (with opts.prof, the core's own parts timed under their names: see stats.js)
+  if (C.prof) {
+    const P = C.prof; decide = P.wrap('decide', decide); startLeg = P.wrap('paths', startLeg); C.tread = tread = P.wrap('paths', tread); P.by(T, ['path', 'flush', 'lineCost', 'clear', 'near'], 'paths');
+    settleLines = P.wrap('lines', settleLines); hourly = P.wrap('hours', hourly); stepMs = P.root(stepMs);
+  }
   if (fresh) { C.begin(); settleLines(); }
   // (Re)build the heap from what everybody is waiting for. After a save or a fork this gives exactly the same order.
   for (const p of S.people) if (p.wake) hpush([p.wake, p.wseq, 0, p.id]);
@@ -1820,6 +1828,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     S, C, stepMs, step: (seconds) => stepMs(seconds * 1000), summary, calendar, nm, moodOf, home, pos, sun, years,
     get dirty() { return C.dirty; }, get flash() { return C.flash; }, get pending() { return heap.length; },
     save: () => pack(S),
+    hash: () => hashText(pack(S)),
     fork: () => createSim({ state: structuredClone(S) }),
     person: C.anyone, village, why: C.why, taleText: C.taleText, title: C.title, held: C.held, saga: C.saga, placeAt: C.placeAt,
     god: (kind, x, z) => { const e = C.god(kind, x, z); if (unsettled()) settleLines(); return e; },

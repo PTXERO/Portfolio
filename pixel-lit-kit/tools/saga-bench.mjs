@@ -5,13 +5,30 @@
 // sagas and the tales), and an optimisation of the sim must leave both byte-equal however the time is stepped.
 //
 // usage (from pixel-lit-kit):
-//   node tools/saga-bench.mjs [--only=fresh,lived,winter,stride,rates,save,heap,api] [--reps=5] [--json=out.json]
+//   node tools/saga-bench.mjs [--only=fresh,lived,winter,stride,rates,save,heap,api,alloc,domains,bytes,skip] [--reps=5]
+//                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
-//                             [--out=hashes.json] [--ref=hashes.json]
+//                             [--out=hashes.json] [--ref=hashes.json] [--prof]
+//     (test/fixtures/hashes-b24.json is the reference taken on build 24, 79edf51, with --roundtrip; --prof makes every
+//     world with opts.prof on, which must change nothing)
 //   node tools/saga-bench.mjs --strides [--case=s7w912] [--days=2] [--fps=30]
+//   node tools/saga-bench.mjs --golden            (the golden points of test/fixtures/golden.json, digests checked)
+//   node tools/saga-bench.mjs --kept=<other sim folder> [--days=3]   (every saved world in test/fixtures and
+//     test/saga/fixtures lived in both sims, stepped a minute, an hour and a day at a time: a change that must not
+//     touch the world shows it on every kept save; F0 ran it against 79edf51)
 //   options: --dir=<sim folder> (default demo/saga), --cache=<folder> (default tools/.cache, gitignored),
 //            --fixture-src=<hash> (start from worlds warmed by another source with that hash: only for A/B timing of
-//            a change already proven bit-identical), run with --expose-gc for retained heap in the heap section.
+//            a change already proven bit-identical), run with --expose-gc for retained heap in the heap section,
+//            --from=a.json.gz[,b.save] (more cases, from saved worlds: the day, domain and bytes sections take them too),
+//            --jsc[=path to bun] (the fresh and lived days again in JavaScriptCore, through bun, as a column beside V8's).
+// Sections (--only=...): fresh, lived, winter, alloc, stride, rates, save, api, heap as build 20 made them, and from
+// build 25: domains (opts.prof: ms per person per sim day by domain, the profile's own cost measured against unprofiled
+// runs and taken off, so the domains add up to the unprofiled step), bytes (save text: the head, the land, gzip), skip
+// (a year skipped as the page's 'Let time pass' does; catch-up: time owed paid a minute at a time, per sim year; the 05:00
+// pass, when every person's day is planned).
+// JavaScriptCore does not live the same world as V8 (its Math.atan2 differs from V8's in the last bit, so a heading
+// differs from the first hour and the dice from about the second day), so its column is a cost per person-day of a world
+// like it, never a hash.
 //
 // --hash-only runs, for every run seed:warm:days, four copies of the world side by side and compares them at each
 // checkpoint: A in 24 h strides; B in frame-sized strides of 16-900 ms (as the page steps at rate 1) for the first
@@ -25,13 +42,16 @@ import v8 from 'v8';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { spawn } from 'child_process';
+import zlib from 'zlib';
+import { spawn, spawnSync } from 'child_process';
 import { performance } from 'perf_hooks';
 import { pathToFileURL, fileURLToPath } from 'url';
 
 // ---- helpers (exported for the tests) -------------------------------------------------------------------------------------
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SIM_DIR = path.join(HERE, '../demo/saga');
+// A saved world's text, from a .save/.json file or the same gzipped.
+export const readSave = (file) => { const b = fs.readFileSync(file); return (/\.gz$/.test(file) ? zlib.gunzipSync(b) : b).toString('utf8'); };
 export const CACHE = path.join(HERE, '.cache');
 export const args = (argv = process.argv.slice(2)) => Object.fromEntries(argv.map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
 export function srcHash(dir) {
@@ -77,15 +97,15 @@ export function frameStrides(seed = 1) {
 // Step `sim` to `goal` (ms) in frame strides.
 export function stepFrames(sim, goal, next) { while (sim.S.ms < goal) sim.stepMs(Math.min(next(), goal - sim.S.ms)); }
 // One hash run: seed, warm days, days to run, checkpoints. Returns a row per checkpoint: {day, save, text, bytes, agree, frames?, rt?}.
-export function hashRun(M, seed, warm, nd, { frames = 2, roundtrip = false, checkpoints = [0, 1, 2, 5, 10, 20, 30, 45, 60, 90, 120, 150, 190], cache = CACHE, src } = {}) {
-  const DAYMS = 24 * M.MS, text = warm ? fixtureText(M, seed, warm, 0, cache, src) : null, mk = () => (text ? M.createSim({ state: text }) : M.createSim({ seed }));
+export function hashRun(M, seed, warm, nd, { frames = 2, roundtrip = false, checkpoints = [0, 1, 2, 5, 10, 20, 30, 45, 60, 90, 120, 150, 190], cache = CACHE, src, prof = false } = {}) {
+  const DAYMS = 24 * M.MS, text = warm ? fixtureText(M, seed, warm, 0, cache, src) : null, mk = () => (text ? M.createSim({ state: text, prof }) : M.createSim({ seed, prof }));
   const marks = checkpoints.filter((c) => c <= nd); if (!marks.includes(nd)) marks.push(nd);
   const a = mk(), b = mk(), next = frameStrides(seed + warm), rows = []; let c = roundtrip ? mk() : null, day = 0;
   for (const m of marks) {
     while (day < m) {
       a.stepMs(DAYMS);
       if (day < frames) stepFrames(b, b.S.ms + DAYMS, next); else b.stepMs(DAYMS);
-      if (c) { c.stepMs(DAYMS); if (day + 1 === Math.floor(nd / 2)) c = M.createSim({ state: c.save() }); if (day + 1 === Math.floor(nd * 3 / 4)) c = c.fork(); }
+      if (c) { c.stepMs(DAYMS); if (day + 1 === Math.floor(nd / 2)) c = M.createSim({ state: c.save(), prof }); if (day + 1 === Math.floor(nd * 3 / 4)) c = c.fork(); }
       day++;
     }
     const x = stateHash(a), y = stateHash(b), z = c ? stateHash(c) : null;
@@ -100,6 +120,9 @@ export const pcpu = () => { const u = process.cpuUsage(); return (u.user + u.sys
 export const med = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n & 1 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
 export const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN; };
 export const f = (x, d = 1) => (x == null || Number.isNaN(x) ? '-' : x.toFixed(d));
+// The domains of the time-by-domain section, in the order it prints them (stats.js DOMAINS; kept here too, so that the
+// bench still runs a sim from before build 25).
+const DOMAIN_ORDER = ['decide', 'paths', 'lines', 'hours', 'work', 'town', 'wild', 'legends', 'sickness', 'rest'];
 
 // ---- the bench ---------------------------------------------------------------------------------------------------------------
 const RUNS = '1:0:60,3:0:60,7:0:60,13:0:60,17:0:60,7:912:60,13:912:60,1:0:190';
@@ -114,13 +137,33 @@ async function main() {
   const spread = (a) => `${f(med(a))} [${f(Math.min(...a))}..${f(Math.max(...a))}]`;
   const hhmm = (ms) => { const h = (ms / MS) % 24; return `d${Math.floor(ms / DAYMS)} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}:${String(Math.floor((ms / 1000) % 60)).padStart(2, '0')}`; };
 
+  // ---- kept saves: every saved world among the fixtures lives the same in another sim -----------------------------------------
+  if (A.kept) {
+    const O = await loadSim(A.kept), days = +(A.days || 3), t0 = Date.now(); let bad = 0;
+    const dirs = [path.join(HERE, '../test/fixtures'), path.join(HERE, '../test/saga/fixtures')];
+    const files = dirs.flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((x) => /^saga-.*\.json\.gz$|\.save(\.gz)?$/.test(x)).sort().map((x) => path.join(d, x)) : []));
+    log(`# kept saves: ${files.length} saved worlds, each loaded in ${M.DIR} and in ${O.DIR} and lived ${days} days stepped a minute, an hour and a day at a time; the state hash (save and derived text) at each day must agree in all six`);
+    for (const file of files) {
+      const text = readSave(file), seen = [];
+      for (const X of [M, O]) for (const step of [60000, MS, DAYMS]) {
+        const w = X.createSim({ state: text }), ms0 = w.S.ms, h = [];
+        for (let d = 1; d <= days; d++) { const goal = ms0 + d * DAYMS; while (w.S.ms < goal) w.stepMs(Math.min(step, goal - w.S.ms)); const x = stateHash(w); h.push(`${x.save}/${x.text}`); }
+        seen.push(h.join(' '));
+      }
+      const ok = seen.every((x) => x === seen[0]); if (!ok) bad++;
+      log(`${ok ? 'same' : 'DIFF'}  ${path.basename(file)}  ${seen[0].split(' ').pop()}`);
+    }
+    log(bad ? `# ${bad} kept save(s) differ` : `# every kept save lives the same in both (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    return bad ? 1 : 0;
+  }
+
   // ---- hash-only: prove a change bit-identical -------------------------------------------------------------------------------
   if (A['hash-only']) {
-    const runs = (A.runs || RUNS).split(','), opts = { frames: +(A.frames ?? 2), roundtrip: !!A.roundtrip, cache, src, ...(A.checkpoints ? { checkpoints: A.checkpoints.split(',').map(Number) } : {}) };
+    const runs = (A.runs || RUNS).split(','), opts = { frames: +(A.frames ?? 2), roundtrip: !!A.roundtrip, prof: !!A.prof, cache, src, ...(A.checkpoints ? { checkpoints: A.checkpoints.split(',').map(Number) } : {}) };
     const res = { src: M.HASH, dir: M.DIR, at: OUT.at, frames: opts.frames, roundtrip: opts.roundtrip, runs: {} }, t0 = Date.now();
     const show = (r, rows) => { for (const x of rows) log(`s${r.split(':')[0]} w${r.split(':')[1]} d${String(x.day).padStart(3)}  ${x.save}/${x.text}  ${x.bytes}B${x.agree ? '' : `  DIFF frames=${x.frames}${x.rt ? ` rt=${x.rt}` : ''}`}`); };
     if (A.child) { const [s, w, n] = runs[0].split(':').map(Number); if (A.child === 'warm') fixtureText(M, s, w, 0, cache, src); else process.stdout.write(JSON.stringify(hashRun(M, s, w, n, opts))); return 0; }
-    log(`# hash-only  src ${M.HASH}  (save sha1 / derived-text sha1; frames=${opts.frames} sim-days in 16..900 ms strides${opts.roundtrip ? ', save/load at half way and fork at three quarters' : ''})`);
+    log(`# hash-only  src ${M.HASH}  (save sha1 / derived-text sha1; frames=${opts.frames} sim-days in 16..900 ms strides${opts.roundtrip ? ', save/load at half way and fork at three quarters' : ''}${opts.prof ? '; every world with opts.prof on' : ''})`);
     const jobs = Math.max(1, +(A.jobs || 1));
     if (jobs === 1) for (const r of runs) { const [s, w, n] = r.split(':').map(Number); res.runs[r] = hashRun(M, s, w, n, opts); show(r, res.runs[r]); }
     else {
@@ -152,8 +195,9 @@ async function main() {
 
   // The cases: [seed, warm days, extra days]. 912 warm days lands in high summer of year 3 (doy 182); +100 is winter (doy 282).
   const CASES = { s1fresh: [1, 0, 0], s7fresh: [7, 0, 0], s13fresh: [13, 0, 0], s7w912: [7, 912, 0], s13w912: [13, 912, 0], s1w912: [1, 912, 0], s7winter: [7, 912, 100], s13winter: [13, 912, 100] };
-  const textOf = (name) => { const [s, w, p] = CASES[name]; return fixtureText(M, s, w, p, cache, src); };
-  const open = (name) => { const [s, w, p] = CASES[name]; return w || p ? createSim({ state: textOf(name) }) : createSim({ seed: s }); };
+  const FROM = (A.from ? A.from.split(',') : []).map((f) => { const k = path.basename(f).replace(/\.(save|json)(\.gz)?$/, ''); CASES[k] = { file: path.resolve(f) }; return k; });
+  const textOf = (name) => { const c = CASES[name]; if (c.file) return readSave(c.file); const [s, w, p] = c; return fixtureText(M, s, w, p, cache, src); };
+  const open = (name, o = {}) => { const c = CASES[name]; return c.file || c[1] || c[2] ? createSim({ state: textOf(name), ...o }) : createSim({ seed: c[0], ...o }); };
 
   // ---- per sim-day cost ------------------------------------------------------------------------------------------------------
   function days(name, n) {
@@ -318,6 +362,106 @@ async function main() {
     return { calSun: cal, posAll: pos, people: S.people.length, animals: S.animals.length };
   }
 
+  // ---- time by domain (opts.prof) -----------------------------------------------------------------------------------------
+  // Each case lived with the profile on and off, interleaved. The profile's own cost (two clock reads at each call from one
+  // domain into another) is the profiled step less the unprofiled one; it is shared out half to each side of every such
+  // call and taken off, and what is left is scaled to the unprofiled step, so the domains add up to it.
+  function domainSection(names, n) {
+    if (!createSim({ seed: 1, prof: true }).C.prof) { log('\n## Time by domain: this sim takes no opts.prof (build 24 and before), skipped'); return null; }
+    const reps = Math.min(REPS, 3);
+    log(`\n## Time by domain (opts.prof): ms per person per sim day, ${reps} interleaved reps of ${n} days each with the profile on and off; (share of the step)`);
+    for (const nm of names) textOf(nm);
+    const sec = {}, run = (nm, prof) => { const w = open(nm, { prof }), S = w.S; let pd = 0; const t0 = performance.now(); for (let d = 0; d < n; d++) { pd += S.people.length; w.stepMs(DAYMS); } return { wall: performance.now() - t0, pd, rep: prof ? w.C.prof.report() : null }; };
+    for (const nm of names) {
+      const on = [], off = [];
+      for (let r = 0; r < reps; r++) for (const prof of (r & 1 ? [true, false] : [false, true])) (prof ? on : off).push(run(nm, prof));
+      const U = med(off.map((x) => x.wall)), pick = on.slice().sort((a, b) => a.rep.total - b.rep.total)[on.length >> 1], R = pick.rep, pd = pick.pd;
+      const doms = [...new Set([...Object.keys(R.ms), ...Object.keys(R.calls)])], T = doms.reduce((a, d) => a + (R.calls[d] || 0), 0);
+      const c = T ? Math.max(0, (R.total - U) / T) : 0, raw = Object.fromEntries(doms.map((d) => [d, Math.max(0, (R.ms[d] || 0) - ((R.calls[d] || 0) + (R.out[d] || 0)) * c / 2)]));
+      const sum = Object.values(raw).reduce((a, b) => a + b, 0) || 1, k = U / sum;
+      const rows = {}; for (const d of doms) rows[d] = { msPerPersonDay: raw[d] * k / pd, share: raw[d] / sum, callsPerDay: (R.calls[d] || 0) / n, drawsPerDay: (R.draws[d] || 0) / n, rawMs: R.ms[d] || 0 };
+      sec[nm] = { days: n, personDays: pd, msPerPersonDay: U / pd, profiledMsPerPersonDay: R.total / pd, overhead: R.total / U - 1, perCallUs: c * 1000, shareSum: Object.values(rows).reduce((a, r) => a + r.share, 0), domains: rows };
+    }
+    const order = [...DOMAIN_ORDER, ...new Set(names.flatMap((nm) => Object.keys(sec[nm].domains)).filter((d) => !DOMAIN_ORDER.includes(d)))];
+    log(`domain     | ${names.map((nm) => nm.padEnd(22)).join(' | ')}`);
+    for (const d of order) { if (!names.some((nm) => sec[nm].domains[d])) continue; log(`${d.padEnd(10)} | ${names.map((nm) => { const r = sec[nm].domains[d]; return (r ? `${f(r.msPerPersonDay, 3)} (${f(r.share * 100, 1)}%)` : '-').padEnd(22); }).join(' | ')}`); }
+    log(`total      | ${names.map((nm) => `${f(sec[nm].msPerPersonDay, 3)} (${f(sec[nm].shareSum * 100, 1)}%)`.padEnd(22)).join(' | ')}`);
+    log(`profiled   | ${names.map((nm) => `${sec[nm].overhead < 0 ? '' : '+'}${f(sec[nm].overhead * 100, 0)}%, ${f(sec[nm].perCallUs, 2)} us a call`.padEnd(22)).join(' | ')}`);
+    if (names.some((nm) => sec[nm].overhead < 0)) log('  (a profiled run faster than the unprofiled ones: the machine was busy, so take these figures as rough)');
+    log(`  (calls into each domain per sim day: ${names.map((nm) => `${nm} ${order.filter((d) => sec[nm].domains[d]?.callsPerDay).map((d) => `${d} ${Math.round(sec[nm].domains[d].callsPerDay)}`).join(', ')}`).join('; ')})`);
+    log(`  (draws on the dice per sim day: ${names.map((nm) => `${nm} ${order.filter((d) => sec[nm].domains[d]?.drawsPerDay).map((d) => `${d} ${Math.round(sec[nm].domains[d].drawsPerDay)}`).join(', ')}`).join('; ')})`);
+    return sec;
+  }
+
+  // ---- save bytes: head and land -----------------------------------------------------------------------------------------
+  function bytesSection(names) {
+    log('\n## Save bytes: the head (everything but the land) and the land (its arrays, runs written as runs), KB; gzip KB; the largest parts');
+    log('world        | save KB | head KB | land KB | gzip KB | head: the largest keys (KB)                                  | land: each array (KB)');
+    const sec = {}, worlds = [['s7 day 60', () => { const w = createSim({ seed: 7 }); w.stepMs(60 * DAYMS); return w.save(); }], ...names.map((nm) => [nm, () => textOf(nm)])];
+    for (const [label, get] of worlds) {
+      const text = get(), o = JSON.parse(text), land = JSON.stringify(o.land).length, gz = zlib.gzipSync(text).length;
+      const keys = Object.keys(o).filter((k) => k !== 'land').map((k) => [k, JSON.stringify(o[k]).length]).sort((a, b) => b[1] - a[1]);
+      const arrays = Object.keys(o.land).map((k) => [k, JSON.stringify(o.land[k]).length]);
+      sec[label] = { bytes: text.length, head: text.length - land, land, gzip: gz, keys: Object.fromEntries(keys), arrays: Object.fromEntries(arrays), pop: (o.people || []).length };
+      log(`${label.padEnd(12)} | ${f(text.length / 1024, 0).padStart(7)} | ${f((text.length - land) / 1024, 0).padStart(7)} | ${f(land / 1024, 0).padStart(7)} | ${f(gz / 1024, 0).padStart(7)} | ${keys.slice(0, 6).map(([k, b]) => `${k} ${f(b / 1024, 0)}`).join(', ').padEnd(60)} | ${arrays.map(([k, b]) => `${k} ${f(b / 1024, 0)}`).join(', ')}`);
+    }
+    return sec;
+  }
+
+  // ---- a year skipped, and catch-up ----------------------------------------------------------------------------------------
+  // The page lives through a skip, and through time owed after an absence, a minute at a time (saga.js leap and repay); a
+  // skip watched stops at every midnight of its last ten days. Year-skip: a fresh valley's first year so. Catch-up: a
+  // lived world's days owed paid a minute at a time, as CPU seconds per sim year, and against the same days in day strides.
+  function skipSection(skipCase, owedCase, owedDays) {
+    log(`\n## A year skipped and time owed: main-thread CPU`);
+    const w = open(skipCase), S = w.S, until = S.ms + 365 * DAYMS, p0 = S.people.length; let c0 = cpu(), n = 0;
+    while (S.ms < until) { const mid = (Math.floor(S.ms / DAYMS) + 1) * DAYMS, mark = mid < until && until - mid <= 10 * DAYMS; w.stepMs(Math.min((mark ? mid : until) - S.ms, 60000)); n++; }
+    const year = (cpu() - c0) / 1000;
+    log(`  year-skip: ${skipCase}, a year in ${n} strides of a minute (midnights of the last ten days stopped at): ${f(year, 1)} s, ${p0} -> ${S.people.length} people`);
+    const minute = [], day = [];
+    for (let r = 0; r < Math.min(REPS, 3); r++) for (const k of (r & 1 ? ['d', 'm'] : ['m', 'd'])) {
+      const x = open(owedCase), goal = x.S.ms + owedDays * DAYMS; c0 = cpu();
+      if (k === 'm') { while (x.S.ms < goal) x.stepMs(Math.min(60000, goal - x.S.ms)); minute.push(cpu() - c0); } else { for (let d = 0; d < owedDays; d++) x.stepMs(DAYMS); day.push(cpu() - c0); }
+    }
+    const perYear = med(minute) / owedDays * 365 / 1000, over = med(minute) / med(day);
+    log(`  catch-up: ${owedCase}, ${owedDays} days owed paid a minute at a time: ${f(med(minute) / owedDays, 1)} ms per sim day = ${f(perYear, 1)} s per sim year owed; ${f(over, 2)}x the same days in day strides (${f(med(day) / owedDays, 1)} ms per day)`);
+    // The 05:00 pass (every person's day planned, and the villages' round): the two seconds across 05:00 against the two
+    // across 04:00, on each of owedDays days, in one world lived on between them (wall clock: too short for CPU ticks).
+    const x = open(owedCase), H = DAYMS / 24, five = [], four = [], day0 = Math.floor(x.S.ms / DAYMS) * DAYMS;
+    const span = (at) => { while (x.S.ms < at - 1000) x.stepMs(Math.min(DAYMS, at - 1000 - x.S.ms)); const t0 = performance.now(); x.stepMs(2000); return performance.now() - t0; };
+    for (let d = 1; d <= owedDays; d++) { four.push(span(day0 + d * DAYMS + 4 * H)); five.push(span(day0 + d * DAYMS + 5 * H)); }
+    log(`  the 05:00 pass: ${owedCase}, ${f(med(five), 2)} ms (median of ${owedDays} days; worst ${f(Math.max(...five), 2)}), against ${f(med(four), 2)} ms for the same two seconds at 04:00`);
+    return { yearSkip: { case: skipCase, secs: year, strides: n, pop0: p0, pop1: S.people.length }, catchUp: { case: owedCase, days: owedDays, msPerDay: med(minute) / owedDays, secsPerYear: perYear, dayStrideMsPerDay: med(day) / owedDays, ratio: over }, fivePass: { case: owedCase, days: owedDays, ms: med(five), worst: Math.max(...five), at4: med(four) } };
+  }
+
+  // ---- JavaScriptCore, through bun --------------------------------------------------------------------------------------------
+  // The same days lived in bun (a process of its own, run after V8's, never beside it), from the same saved worlds.
+  if (A.child === 'jsc') {
+    const out = {}; for (const spec of (A.jcases || '').split(',').filter(Boolean)) { const [nm, nd] = spec.split(':'), n = +nd, reps = [];
+      for (let r = 0; r < Math.min(REPS, 3); r++) reps.push(days(nm, n));
+      const tot = reps.map((x) => x.rows.reduce((a, r) => a + r.cpu, 0) / n), pd = reps.map((x) => x.rows.reduce((a, r) => a + r.cpu / Math.max(1, r.pop), 0) / n);
+      out[nm] = { days: n, msPerDay: med(tot), msPerPersonDay: med(pd), pop0: reps[0].rows[0].pop, pop1: reps[0].pop }; }
+    process.stdout.write(JSON.stringify({ engine: typeof Bun !== 'undefined' ? `bun ${Bun.version} (JavaScriptCore)` : process.version, cases: out })); return 0;
+  }
+  function jscSection(v8rows) {
+    const bun = A.jsc === '1' ? '/root/.bun/bin/bun' : A.jsc, specs = Object.entries(v8rows).map(([nm, x]) => `${nm}:${x.days}`);
+    log(`\n## JavaScriptCore (${bun}): the same cases, ms per person per sim day (main thread), median of ${Math.min(REPS, 3)} reps; JSC lives a world like V8's, not the same one`);
+    const pass = process.argv.slice(2).filter((a) => !/^--(jsc|json|only|child|jcases)\b/.test(a));
+    const r = spawnSync(bun, [fileURLToPath(import.meta.url), ...pass, '--child=jsc', `--jcases=${specs.join(',')}`, `--cache=${cache}`, `--dir=${M.DIR}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (r.status !== 0) { log(`  bun failed (${r.error ? r.error.message : `exit ${r.status}`}): ${(r.stderr || '').trim().split('\n').slice(-3).join(' / ')}`); return { error: r.error ? r.error.message : r.stderr }; }
+    const got = JSON.parse(r.stdout); log(`  ${got.engine}`);
+    log('case        | V8 ms/person-day | JSC ms/person-day | JSC / V8 | V8 ms/day | JSC ms/day');
+    for (const [nm, x] of Object.entries(v8rows)) { const j = got.cases[nm]; if (!j) continue; x.jsc = j; log(`${nm.padEnd(11)} | ${f(x.msPerPersonDay, 3).padStart(16)} | ${f(j.msPerPersonDay, 3).padStart(17)} | ${f(j.msPerPersonDay / x.msPerPersonDay, 2).padStart(8)} | ${f(x.msPerDay).padStart(9)} | ${f(j.msPerDay).padStart(10)}`); }
+    return got;
+  }
+
+  if (A.golden) {
+    const { goldenCheck } = await import(pathToFileURL(path.join(HERE, 'fixtures.mjs')).href);
+    const res = await goldenCheck(M, { log, jobs: +(A.jobs || 3) });
+    if (A.json) fs.writeFileSync(A.json, JSON.stringify(res, null, 1));
+    return res.ok ? 0 : 1;
+  }
+
   log(`# Emberwick Saga sim bench  src ${M.HASH}${src !== M.HASH ? ` (worlds warmed by ${src})` : ''}  node ${process.version}  ${OUT.at}  times are main-thread CPU unless marked`);
   if (A.strides) {
     const nm = A.case || 's7w912';
@@ -326,6 +470,11 @@ async function main() {
   } else {
     if (want('fresh')) OUT.fresh = daySection('Fresh valleys, days 0-60', ['s1fresh', 's7fresh', 's13fresh'], +(A.freshDays || 60));
     if (want('lived')) OUT.lived = daySection('Lived-in villages (912 warm days, high summer of year 3), next 30 days', ['s7w912', 's13w912'], +(A.livedDays || 30));
+    if (FROM.length && (want('fresh') || want('lived'))) OUT.from = daySection(`Saved worlds (--from), next ${+(A.livedDays || 30)} days`, FROM, +(A.livedDays || 30));
+    if (A.jsc) { const rows = {}; for (const sec of [OUT.fresh, OUT.lived, OUT.from]) for (const [nm, x] of Object.entries(sec || {})) rows[nm] = { days: x.perDay.length, msPerDay: x.msPerDay, msPerPersonDay: x.msPerPersonDay }; OUT.jsc = jscSection(rows); }
+    if (want('domains')) OUT.domains = domainSection(A.cases ? A.cases.split(',') : ['s7fresh', 's7w912', 's13w912', ...FROM], +(A.domainDays || 10));
+    if (want('bytes')) OUT.bytes = bytesSection(['s7w912', 's13w912', 's7winter', ...FROM]);
+    if (want('skip')) OUT.skip = skipSection(A.skipCase || 's7fresh', A.owedCase || 's7w912', +(A.owedDays || 10));
     if (want('winter')) OUT.winter = daySection('Lived-in winter (912+100 days, doy 282), next 30 days', ['s7winter', 's13winter'], +(A.livedDays || 30));
     if (want('alloc')) OUT.alloc = allocSection(['s7w912', 's13w912'], +(A.allocDays || 5));
     if (want('stride')) OUT.strides = strideSection(A.case || 's7w912', +(A.days || 2));
