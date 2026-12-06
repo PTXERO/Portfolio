@@ -12,7 +12,7 @@ import { installTown } from './town.js?b=22';
 import { installWork } from './work.js?b=22';
 import { installWild } from './wild.js?b=22';
 import { installSick, ILL } from './sick.js?b=22';
-import { person, shapeWorld } from './shape.js?b=22';
+import { person, task, shapeWorld } from './shape.js?b=22';
 
 export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=22';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
@@ -500,7 +500,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const was = satAt(p), v0 = p.village;
     leave(p); settle(p); halt(p); p.asleep = false;
     if (p.io) { p.in = p.io[1] > 0 ? p.io[0] : 0; p.io = null; }
-    p.task = { k, steps: p.in && !stay ? [['out'], ...steps] : steps, i: 0, path: null, pi: 0, t0: 0, t1: 0 }; p.say = say; if (say) note(p, say); p.act = 'idle';
+    p.task = task({ k, steps: p.in && !stay ? [['out'], ...steps] : steps, i: 0, path: null, pi: 0, t0: 0, t1: 0 }); p.say = say; if (say) note(p, say); p.act = 'idle';
     if (deciding === p) { if (!made) made = p.task; } else setWhy(p, setBy(k, say));
     if (spotNext && spotNext[0] === p.id && spotNext[3] === S.ms) p.task.spot = [spotNext[1], spotNext[2], spotNext[4], spotNext[5]]; spotNext = null;      // the place is held for as long as the plan lasts
     if (taskNext && taskNext[0] === p.id) Object.assign(p.task, taskNext[1]); taskNext = null;
@@ -510,7 +510,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // to what they found ("The jar is dry."), or to nothing.
   function fail(p) {
     const was = satAt(p); leave(p); const last = p.mind[p.mind.length - 1], said = last && last[0] === S.ms && last[1] !== p.say;
-    p.failed = true; p.task = { k: 'idle', steps: [['do', 12 + (p.id % 9), 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }; p.act = 'idle'; p.say = said ? last[1] : ''; sat(p, was, p.village); if (p.age >= ADULT) playBy(p);
+    p.failed = true; p.task = task({ k: 'idle', steps: [['do', 12 + (p.id % 9), 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }); p.act = 'idle'; p.say = said ? last[1] : ''; sat(p, was, p.village); if (p.age >= ADULT) playBy(p);
     if (deciding !== p) setWhy(p, [['stand a moment and think again', 0, said ? past(last[1].replace(/\.$/, '')) : 'what I set out to do could not be done']]);
   }
   function advance(p) {
@@ -626,7 +626,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   }
   function decide(p) {
     const v = village(p.village);
-    if (!v || p.age < WALKS) { if (p.age >= WALKS) { p.task = { k: 'idle', steps: [['do', 600, 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }; setWhy(p, [['take it easy', 0, '']]); advance(p); } return; }
+    if (!v || p.age < WALKS) { if (p.age >= WALKS) { p.task = task({ k: 'idle', steps: [['do', 600, 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }); setWhy(p, [['take it easy', 0, '']]); advance(p); } return; }
     settle(p);
     if (S.ms - (v.jobsAt || 0) > 600000) C.postJobs(v);                   // what needs doing is looked at afresh every ten minutes
     const seen = look(p, v), n = p.need, c = sun(), h = c.h, dark = c.dark, late = h >= Math.max(c.down + 1.5, 20.5) || h < c.up - 0.4, opts = [];
