@@ -180,9 +180,12 @@ rule('bowl-pot', { kind: 'say', sev: 'false', tpl: 'Taking a bowl from the pot.'
 rule('group-generic', { kind: 'scene', sev: 'odd', tpl: '(3+ sitting together)', claim: 'at least one line in the group shows they are together (a name, a talk, a tale)' });
 // sickness (build 22, SK0): the chronicle's true chain, the village's guess, and the sick who lie abed
 rule('sick-cause', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} fell ill with {ill}. / {Ill} has come to {V}: {P} has it. ... / {Ill} has left {V}. N fell ill ... (and its "because")', claim: 'every sick, ill and outbreak entry carries its source (d.src) and a line of how it came (d.why); the source was real (a person, the dead, a grave, a stranger\'s or a trader\'s coming, a storm, a wound) and the line names the one who fell ill, and the source when it is a person; an outbreak\'s count ("N fell ill", "M died", "all lived") is its own' });
-rule('sick-chain', { kind: 'event', sev: 'false', tpl: '{P} sat by the fire with {Q}, who had {ill}, before anyone knew {Q} was sick, on N days. / {P} shared a bed with {Q} ... / {P} drank from the water below ...', claim: 'as it took: {Q} had {ill} and was catching; the setting was so (a bed: wed, or a mother and a small child; under one roof: the same roof; out of doors: within 3 m; tending or a talk: beside them; water or a pot: fouled then); N no more than the days (nights, times) the checker saw them so; "before anyone knew" only when it took before {Q} first fell ill; one generation more than its source' });
+rule('sick-chain', { kind: 'event', sev: 'false', tpl: '{P} sat by the fire with {Q}, who had {ill}, before anyone knew {Q} was sick, on N days. / {P} shared a bed with {Q} ... / {P} drank from the water below ...', claim: 'as it took: {Q} had {ill} and was catching; the setting was so (a bed: wed, or a mother and a small child; under one roof: the same roof; out of doors: within 3 m; tending or a talk: beside them; water or a pot: fouled then); the words name that setting (a bed is not said of a fire); N no more than the days (nights, times) the checker saw them so; "before anyone knew" only when it took before {Q} first fell ill; one generation more than its source; a body: "who died of {ill}" only if that is what they died of, "carried and buried" only if {P} buried them' });
 rule('sick-say', { kind: 'event', sev: 'false', tpl: '... They say {Q} brought it over the hills. / They say the trader brought it. / They say it came off {D} when {P} buried them. / They say the river is bad below the graves. / They say it was the meat. / They say {Q} has the evil eye. / They say nobody knows where it came from.', claim: 'the village\'s guess is said as theirs ("They say") and what it rests on is so as it is said: {Q} came out of the wild at that village (or a trader stopped there) in the last 21 days; {P} buried {D} in the last 14 days; a grave of the village lies by the water and it has no well; meat that lay too long is in its store; {Q} lives there; "right" (by accident, or "they could see it") only when the guess is the true source, and "they could see it" only of one plainly sick with it as it was said' });
 rule('abed-why', { kind: 'why', sev: 'false', tpl: 'lie abed · I was sick with {ill} / sleep · I was worn out / Lying abed: {ing}, day N. / Sick with {ill}. Going home to lie abed.', claim: 'a sleep chosen while the sickness weighs most reads "lie abed" and names the illness the person has (never "I am worn out"); "lie abed" only when they are sick and it weighs most; "Lying abed: ..." while they lie abed, naming the illness they have and its day (d + 1)' });
+// (the words of each setting, after the name of the one who fell ill: the line must name the setting it took in)
+const SET_RE = { bed: /^shared a bed with /, house: /^slept (?:a night|\d+ nights) under one roof with /, indoors: /^was indoors with /, fire: /^sat by the fire with /, feast: /^sat close to .* at the feast\.$/, telling: /^sat beside .* at a telling\.$/,
+  work: /^worked side by side with /, play: /^played with /, tend: /^tended /, tendedby: /^was tended by /, talk: /^stopped to talk with /, near: /^(?:was near .* on \d+ days\.$|passed close by )/ };
 
 // Rules retired, with the reason (named in the report so a reader knows they were not just dropped):
 const RETIRED = {
@@ -1004,9 +1007,15 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   function chkCase(p, c, why) {
     const src = c.src || []; if (src[0] !== 'p' && src[0] !== 'b') return null;
     const q = C.anyone(src[1]), r = q && c.s ? ROW(q.id, c.s, c.t0) : null, sk = c.s && S.ills.find((x) => x.id === c.s)?.k;
-    if (sk && !why.includes(`, who ${src[0] === 'b' ? 'died of' : 'had'} ${ILL[sk].name}`)) return ['wrong-illness', `the source had ${ILL[sk].name}`];
+    if (sk && src[0] === 'b') {     // (a body: "who died of" it only if that is what they died of, else "who had it when they died"; "carried and buried" only if this one buried them)
+      const dd = S.dead[src[1]], of = !!dd && dd.cause === `of ${ILL[sk].name}`;
+      if (!why.includes(of ? `, who died of ${ILL[sk].name}.` : `, who had ${ILL[sk].name} when `)) return [!of && why.includes(`, who died of ${ILL[sk].name}`) ? 'died-of-other' : 'wrong-illness', of ? `the dead had ${ILL[sk].name}` : `${dd ? dd.name : '#' + src[1]} died ${dd ? dd.cause : '?'}`];
+      const buried = S.events.some((x) => x.type === 'burial' && x.who[0] === p.id && x.who[1] === src[1]);
+      if (/ carried and buried /.test(why) !== buried) return ['not-buried', `${p.name} ${buried ? 'buried' : 'did not bury'} #${src[1]}`];
+    } else if (sk && !why.includes(`, who had ${ILL[sk].name}`)) return ['wrong-illness', `the source had ${ILL[sk].name}`];
     if (r && c.gen !== (r[6] || 0) + 1) return ['wrong-generation', `generation ${c.gen}, its source's ${r[6] || 0}`];
     if (src[0] === 'p' && /before anyone knew/.test(why)) { const on = r ? r[4] : null; if (on == null || c.t0 >= on) return ['not-hidden', `it took at ${f1(c.t0)} h; ${q ? q.name : '?'} fell ill at ${on == null ? '?' : f1(on)} h`]; }
+    if (src[0] === 'p' && SET_RE[c.how] && why.startsWith(`${p.name} `) && !SET_RE[c.how].test(why.slice(p.name.length + 1))) return ['wrong-setting', `it took by ${c.how}; the line says otherwise`];
     const t = takes.get(p.id), m = why.match(/ (\d+) (?:days|nights|times)\b/);
     if (m && t && t.n != null && +m[1] > t.n) return ['more-than-seen', `${m[1]} said; the checker saw ${t.n}`];
     return null;
@@ -1649,6 +1658,19 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
         const k1 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough.`), k2 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the flux.`), k3 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough, before anyone knew ${b.name} was sick.`);
         takes.set(a.id, { n: 2, how: 'fire' }); const k4 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough, on 5 days.`), k5 = chkCase(a, c, `${a.name} sat by the fire with ${b.name}, who had the cough, on 2 days.`); takes.delete(a.id);
         ok('sick-chain: as it begins, the line passes; another illness, "before anyone knew" with no hidden time, more days than were seen: each fails', ok2(k1, null) && ok2(k2, 'wrong-illness') && ok2(k3, 'not-hidden') && ok2(k4, 'more-than-seen') && ok2(k5, null), JSON.stringify([k1, k2, k3, k4, k5]));
+        // (the words name the setting it took in: by the fire, not "shared a bed"; out of doors, "passed close by")
+        const k6 = chkCase(a, c, `${a.name} shared a bed with ${b.name}, who had the cough.`), cn = { ...c, src: ['p', b.id, 'near'], how: 'near' };
+        const k7 = chkCase(a, cn, `${a.name} passed close by ${b.name}, who had the cough.`), k8 = chkCase(a, cn, `${a.name} sat by the fire with ${b.name}, who had the cough.`);
+        ok('sick-chain: the line names the setting it took in: "shared a bed" of a fire and "sat by the fire" of a passing fail; "passed close by" passes', ok2(k6, 'wrong-setting') && ok2(k7, null) && ok2(k8, 'wrong-setting'), JSON.stringify([k6, k7, k8]));
+        // (a body: "who died of" the cough only if that is what they died of; "carried and buried" only if they buried them)
+        { const D0 = -77; S.dead[D0] = { id: D0, name: 'Odo', sex: 'm', cause: 'in a fall', died: S.t, dead: true };
+          try {
+            const cb = { s: -9, k: 'cough', src: ['b', D0, 'body'], how: 'body', t0: S.t, gen: 0 };
+            const b1 = chkCase(a, cb, `${a.name} carried the body of Odo, who had the cough when he died.`), b2 = chkCase(a, cb, `${a.name} carried the body of Odo, who died of the cough.`);
+            S.dead[D0].cause = 'of the cough';
+            const b3 = chkCase(a, cb, `${a.name} carried the body of Odo, who died of the cough.`), b4 = chkCase(a, cb, `${a.name} carried and buried Odo, who died of the cough.`);
+            ok('sick-chain: a body that died of something else "had the cough when he died" passes, "died of the cough" fails; "carried and buried" with no burial by them fails', ok2(b1, null) && ok2(b2, 'died-of-other') && ok2(b3, null) && ok2(b4, 'not-buried'), JSON.stringify([b1, b2, b3, b4]));
+          } finally { delete S.dead[D0]; } }
         a.sick = { s: 0, k: 'cough', st: 1, sev: 0.6, pk: 0.6, d: 2 }; a.need.rest = 1; a.task = { k: 'sleep', steps: [['sleep']], i: 0 };
         const w1 = chkAbedWhy(a, 'lie abed', 'I was sick with the cough'), w2 = chkAbedWhy(a, 'lie abed', 'I was sick with the flux'), w3 = chkAbedWhy(a, 'sleep', 'I was worn out');
         const l1 = chkAbedLine(a, 'Lying abed: coughing, day 3.'.match(RE_ABED)), l2 = chkAbedLine(a, 'Lying abed: coughing, day 5.'.match(RE_ABED)), l3 = chkAbedLine(a, 'Sick with the flux. Going home to lie abed.'.match(RE_ABED));

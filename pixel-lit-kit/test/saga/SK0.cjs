@@ -3,7 +3,7 @@
 // 1. Determinism: the same world however it is stepped; sim.save() then createSim({ state }), and sim.fork(), go on
 //    byte-identical to the world itself mid-incubation, mid-outbreak and mid-chill; no draw on the sim's dice (S.rng)
 //    in the hour's exposure, in drinking, filling, pouring, meals, talk, tending, carrying the dead or wading; and doses
-//    that add up exactly (1e-5 credited 100 times is 1e-3, not 0.0009999999).
+//    that add up exactly (1e-5 credited 100 times is 1e-3, not 0.0009999999); tending eases a fever once a day.
 // 2. Migration: a build-19 save (test/saga/fixtures/s13_b19.save.gz) loads with every old fever made a case, the
 //    village's 'fever' condition become 'sick', and migrating twice gives the same world; an old wound fever of one who
 //    took that wound becomes wound-rot with the wound as its cause, and the same fever in one who took no wound there
@@ -90,6 +90,15 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
         got = { q: q.name, d: q.ex[s.id].d, n }; break;
       }
       check('1e-5 credited 100 times is exactly 1e-3', !!got && got.d === 1e-3 && got.n === 100, JSON.stringify(got));
+    }
+    // tending eases a fever once a day (C.sickHeal): the first tend eases peak and severity, a second the same day neither,
+    // and the next day's tend eases it again (the old heal at every tend erased the spotted fever: sickness.md section 4)
+    {
+      const c = w.fork(), C = c.C, S = c.S, q = S.people.find((x) => !x.gone && x.age > 16 && !x.sick && !x.inc);
+      q.sick = { s: 0, k: 'cough', st: 1, t0: S.t, on: S.t, sev: 0.5, pk: 0.6, dur: 8, d: 2, src: ['x', 0, 'afar'], how: 'afar', ob: 0, ev: 0, gen: 0 };
+      const at = () => [q.sick.pk, q.sick.sev];
+      C.sickHeal(q, 0.1); const one = at(); C.sickHeal(q, 0.1); const two = at(); q.sick.tn -= 1; C.sickHeal(q, 0.1); const three = at();
+      check('tending eases a fever once a day: the first tend eases it, a second that day does not, the next day\'s does', one[0] < 0.6 && one[1] < 0.5 && two[0] === one[0] && two[1] === one[1] && three[0] < two[0] && three[1] < two[1], JSON.stringify([one, two, three]));
     }
     console.log(`     (determinism: ${lap(t1)})`);
   }

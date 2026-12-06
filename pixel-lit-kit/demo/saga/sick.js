@@ -456,7 +456,11 @@ export function installSick(C) {
         const who = `${q ? nm(q) : 'someone'}, who had ${ill}${hidden}`, t = f(a, '\u0000', n);
         return t.endsWith('\u0000') ? `${t.replace('\u0000', who)}.` : `${t.replace('\u0000', `${who},`)}.`;
       }
-      case 'b': return `${a} carried and buried ${C.anyone(src[1])?.name ?? 'the dead'}, who died of ${ill}.`;
+      case 'b': {     // ("died of" it only if that is what they died of; "buried" only if this one laid them in the ground)
+        const dead = S.dead[src[1]], who = dead?.name ?? 'the dead', of = !!dead && dead.cause === `of ${ill}`;
+        let buried = false; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (dead && e.t < dead.died) break; if (e.type === 'burial' && e.who[0] === p.id && e.who[1] === src[1]) { buried = true; break; } }
+        return `${a} ${buried ? 'carried and buried' : 'carried the body of'} ${who}, who ${of ? `died of ${ill}` : `had ${ill} when ${dead?.sex === 'f' ? 'she' : dead?.sex === 'm' ? 'he' : 'they'} died`}.`;
+      }
       case 'w': {
         const what = src[3] === 'grave' ? `the graves, where ${C.anyone(src[4])?.name ?? 'someone'} lies` : src[3] === 'body' ? `where ${C.anyone(src[4])?.name ?? 'a body'} lay unburied` : src[3] === 'carcass' ? 'a rotting carcass' : src[3] === 'village' ? `the houses of ${village(src[4])?.name ?? 'the village'}` : `${C.anyone(src[4])?.name ?? 'a sick neighbour'}'s house, where the flux was`;
         // (a well: "the well by the graves", "the well among the houses", "the well, close to ..."; the river: "the water below ...")
