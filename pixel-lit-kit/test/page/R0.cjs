@@ -23,11 +23,15 @@
 //           demo/saga/stats.js and sim.hash, and props.js's roofs and windows, counted apart); frame ms, the two builds alternating on the busy world at 1x (the
 //           whole frame, to the end of its drawing, and the script alone, each within 5%); the first frame of a live
 //           page on Slow 4G with the CPU 4x slower, from an empty cache, no slower (within 5%).
-// Run: node test/page/R0.cjs                      every part (about 14 minutes on four cores)
-//      node test/page/R0.cjs pixels --looks=0     one part, or a few: 'pixels', 'world', 'taps', 'stamps', 'speed'
+// Run: node test/page/R0.cjs                      pixels at Full and the lightest step (looks 0 and 6), world, taps and
+//                                                 stamps (about 5 minutes on four cores, 309 s: O34, tests kept short)
+//      node test/page/R0.cjs all                  every part, pixels at all seven looks (about 14 minutes: once, at a
+//                                                 build's final gate)
+//      node test/page/R0.cjs pixels --looks=3     one part, or a few: 'pixels', 'world', 'taps', 'stamps', 'speed'
 //   Times on four cores (graphics by SwiftShader): stamps 2 s; pixels at one look about 2 minutes (both sizes, and build
-//   24's noise first), at all seven about 8; world 30 s; taps 50 s; speed about 5 minutes (half of it the six throttled
-//   loads). The first run also unpacks build 24 and lives the winter world (45 s; kept in R0_CACHE, <tmp>/r0-cache).
+//   24's noise first), at two about 3.5, at all seven about 8; world 30 s; taps 50 to 65 s; speed about 5 minutes (half of
+//   it the six throttled loads). The first run also unpacks build 24 and lives the winter world (45 s; kept in R0_CACHE,
+//   <tmp>/r0-cache).
 //   Options: --looks=0,3  --noise=0,5 (the looks build 24 is set against itself at)  --vp=desktop,phone
 //            --rounds=8 --frames=30 (speed)  R0_REF=<build 24's kit>  R0_CACHE=<dir>
 // Screenshots of the bookmarks at look 0, and of any that differ (with the difference), go to test/page/out/ (not
@@ -40,9 +44,9 @@ const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.jo
 const REV = process.env.R0_REV || '79edf51', REF = path.resolve(process.env.R0_REF || path.join(os.tmpdir(), 'r0-build24'));
 const CACHE = path.resolve(process.env.R0_CACHE || path.join(os.tmpdir(), 'r0-cache'));
 const args = process.argv.slice(2), opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `=${d}`).split('=')[1];
-const PARTS = args.filter((a) => !a.startsWith('--')), ALL = ['pixels', 'world', 'taps', 'stamps', 'speed'];
-const want = (p) => (PARTS.length ? PARTS : ALL).includes(p);
-const LOOKS = opt('looks', '0,1,2,3,4,5,6').split(',').map(Number), NOISE = opt('noise', '0').split(',').map(Number), VPS = opt('vp', 'desktop,phone').split(','), ROUNDS = +opt('rounds', 8);
+const FULL = args.includes('all'), PARTS = args.filter((a) => !a.startsWith('--') && a !== 'all'), ALL = ['pixels', 'world', 'taps', 'stamps', 'speed'];
+const want = (p) => (PARTS.length ? PARTS : FULL ? ALL : ALL.filter((q) => q !== 'speed')).includes(p);
+const LOOKS = opt('looks', FULL ? '0,1,2,3,4,5,6' : '0,6').split(',').map(Number), NOISE = opt('noise', '0').split(',').map(Number), VPS = opt('vp', 'desktop,phone').split(','), ROUNDS = +opt('rounds', 8);
 const VP = {
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },

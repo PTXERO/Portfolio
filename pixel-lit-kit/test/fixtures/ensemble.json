@@ -1,10 +1,24 @@
 {
- "about": "Perturbation ensemble (F0): each set's world in 8 copies that differ only by one dummy draw on the dice at day 1 (copy k draws k-1 hours after the day begins), lived a year an hour at a time. stats: mean, sd (n-1), min and max of each statistic over the copies; base: the unperturbed run. A build that changes the world is within the ensemble on a statistic when its unperturbed run lies within [min, max] or within 3 sd of the mean (tools/fixtures.mjs within). outside: the statistics on which build 24's own unperturbed run is not within its copies (heavy-tailed, such as famine hours: a famine one run in nine has); judge those by more copies, not by this rule.",
+ "about": "Perturbation ensemble (F0): each set's world in 8 copies that differ only by one dummy draw on the dice at day 1 (copy k draws k-1 hours after the day begins), lived a year an hour at a time, and the unperturbed run (base). stats: mean, sd (n-1), min and max of each statistic over the nine runs, the chaos spread. A build that changes the world is judged by nine runs of its own of each set against these nine (tools/fixtures.mjs judge, --judge: an exact rank test on each headline statistic, head, both sets one family under Holm at alpha), never by one run.",
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
   "build": 24
  },
+ "head": [
+  "pop",
+  "births",
+  "deaths",
+  "buildings",
+  "tales",
+  "tellings",
+  "cases",
+  "outbreaks",
+  "famineHours",
+  "worn",
+  "roads"
+ ],
+ "alpha": 0.05,
  "sets": {
   "young": {
    "about": "seed 3, a fresh valley, its first year",
@@ -15,74 +29,74 @@
    "stats": {
     "animals": {
      "mean": 15,
-     "sd": 2.39,
+     "sd": 2.236,
      "min": 10,
      "max": 17
     },
     "births": {
-     "mean": 1.875,
-     "sd": 0.641,
+     "mean": 1.889,
+     "sd": 0.601,
      "min": 1,
      "max": 3
     },
     "buildings": {
-     "mean": 41.625,
-     "sd": 5.476,
+     "mean": 43.111,
+     "sd": 6.791,
      "min": 33,
-     "max": 48
+     "max": 55
     },
     "cases": {
-     "mean": 5.625,
-     "sd": 5.829,
+     "mean": 5.444,
+     "sd": 5.48,
      "min": 0,
      "max": 17
     },
     "deaths": {
-     "mean": 0.5,
-     "sd": 0.756,
+     "mean": 0.444,
+     "sd": 0.726,
      "min": 0,
      "max": 2
     },
     "deaths:cradle": {
-     "mean": 0.125,
-     "sd": 0.354,
+     "mean": 0.111,
+     "sd": 0.333,
      "min": 0,
      "max": 1
     },
     "deaths:drowned": {
-     "mean": 0.25,
-     "sd": 0.463,
+     "mean": 0.222,
+     "sd": 0.441,
      "min": 0,
      "max": 1
     },
     "deaths:falling tree": {
-     "mean": 0.125,
-     "sd": 0.354,
+     "mean": 0.111,
+     "sd": 0.333,
      "min": 0,
      "max": 1
     },
     "famineHours": {
-     "mean": 15.25,
-     "sd": 43.134,
+     "mean": 93.778,
+     "sd": 239.013,
      "min": 0,
-     "max": 122
+     "max": 722
     },
     "graves": {
-     "mean": 0.375,
-     "sd": 0.518,
+     "mean": 0.333,
+     "sd": 0.5,
      "min": 0,
      "max": 1
     },
     "homes": {
-     "mean": 11.375,
-     "sd": 2.066,
+     "mean": 11.556,
+     "sd": 2.007,
      "min": 8,
      "max": 14
     },
     "lamps": {
-     "mean": 4.875,
-     "sd": 1.126,
-     "min": 4,
+     "mean": 4.667,
+     "sd": 1.225,
+     "min": 3,
      "max": 7
     },
     "left": {
@@ -92,50 +106,50 @@
      "max": 0
     },
     "monuments": {
-     "mean": 0.125,
-     "sd": 0.354,
+     "mean": 0.111,
+     "sd": 0.333,
      "min": 0,
      "max": 1
     },
     "newTales": {
-     "mean": 7.5,
-     "sd": 2.204,
+     "mean": 7.889,
+     "sd": 2.369,
      "min": 4,
      "max": 11
     },
     "outbreaks": {
-     "mean": 2.25,
-     "sd": 1.165,
+     "mean": 2.333,
+     "sd": 1.118,
      "min": 0,
      "max": 3
     },
     "outbreaks2": {
      "mean": 1,
-     "sd": 0.756,
+     "sd": 0.707,
      "min": 0,
      "max": 2
     },
     "pop": {
-     "mean": 23.125,
-     "sd": 3.399,
+     "mean": 23.778,
+     "sd": 3.734,
      "min": 19,
-     "max": 28
+     "max": 29
     },
     "roads": {
-     "mean": 96.25,
-     "sd": 13.761,
+     "mean": 97.556,
+     "sd": 13.455,
      "min": 71,
      "max": 118
     },
     "tales": {
-     "mean": 10.5,
-     "sd": 2.204,
+     "mean": 10.889,
+     "sd": 2.369,
      "min": 7,
      "max": 14
     },
     "tellings": {
-     "mean": 114.5,
-     "sd": 21.434,
+     "mean": 116,
+     "sd": 20.549,
      "min": 87,
      "max": 142
     },
@@ -146,8 +160,8 @@
      "max": 1
     },
     "worn": {
-     "mean": 359.375,
-     "sd": 51.741,
+     "mean": 357.333,
+     "sd": 48.785,
      "min": 283,
      "max": 464
     }
@@ -175,9 +189,6 @@
     "graves": 0,
     "animals": 15
    },
-   "outside": [
-    "famineHours"
-   ],
    "copies": [
     {
      "pop": 28,
@@ -380,68 +391,74 @@
    "days": 365,
    "stats": {
     "animals": {
-     "mean": 14.5,
-     "sd": 2.07,
+     "mean": 14.444,
+     "sd": 1.944,
      "min": 12,
      "max": 19
     },
     "births": {
-     "mean": 5.75,
-     "sd": 1.488,
+     "mean": 6.222,
+     "sd": 1.986,
      "min": 3,
-     "max": 8
+     "max": 10
     },
     "buildings": {
-     "mean": 95.875,
-     "sd": 7.586,
+     "mean": 95.222,
+     "sd": 7.362,
      "min": 89,
      "max": 112
     },
     "cases": {
-     "mean": 16.25,
-     "sd": 16.688,
+     "mean": 17.778,
+     "sd": 16.269,
      "min": 6,
      "max": 49
     },
     "deaths": {
-     "mean": 0.375,
-     "sd": 0.744,
+     "mean": 0.444,
+     "sd": 0.726,
      "min": 0,
      "max": 2
     },
+    "deaths:childbirth": {
+     "mean": 0.111,
+     "sd": 0.333,
+     "min": 0,
+     "max": 1
+    },
     "deaths:the flux": {
-     "mean": 0.125,
-     "sd": 0.354,
+     "mean": 0.111,
+     "sd": 0.333,
      "min": 0,
      "max": 1
     },
     "deaths:the lung fever": {
-     "mean": 0.25,
-     "sd": 0.463,
+     "mean": 0.222,
+     "sd": 0.441,
      "min": 0,
      "max": 1
     },
     "famineHours": {
-     "mean": 633,
-     "sd": 174.458,
+     "mean": 629.333,
+     "sd": 163.56,
      "min": 528,
      "max": 1056
     },
     "graves": {
-     "mean": 5.375,
-     "sd": 0.744,
+     "mean": 5.444,
+     "sd": 0.726,
      "min": 5,
      "max": 7
     },
     "homes": {
-     "mean": 33.875,
-     "sd": 2.295,
+     "mean": 33.556,
+     "sd": 2.351,
      "min": 31,
      "max": 37
     },
     "lamps": {
-     "mean": 15.75,
-     "sd": 1.909,
+     "mean": 15.556,
+     "sd": 1.878,
      "min": 14,
      "max": 20
     },
@@ -452,50 +469,50 @@
      "max": 0
     },
     "monuments": {
-     "mean": 2.125,
-     "sd": 0.354,
+     "mean": 2.111,
+     "sd": 0.333,
      "min": 2,
      "max": 3
     },
     "newTales": {
-     "mean": 8.125,
-     "sd": 2.416,
+     "mean": 8.222,
+     "sd": 2.279,
      "min": 6,
      "max": 13
     },
     "outbreaks": {
-     "mean": 4.125,
-     "sd": 1.808,
+     "mean": 4.222,
+     "sd": 1.716,
      "min": 2,
      "max": 8
     },
     "outbreaks2": {
-     "mean": 2.375,
-     "sd": 0.916,
+     "mean": 2.333,
+     "sd": 0.866,
      "min": 1,
      "max": 4
     },
     "pop": {
-     "mean": 54.375,
-     "sd": 5.63,
+     "mean": 54,
+     "sd": 5.385,
      "min": 43,
      "max": 60
     },
     "roads": {
-     "mean": 324.5,
-     "sd": 47.108,
+     "mean": 321.667,
+     "sd": 44.878,
      "min": 286,
      "max": 431
     },
     "tales": {
-     "mean": 33.125,
-     "sd": 2.416,
+     "mean": 33.222,
+     "sd": 2.279,
      "min": 31,
      "max": 38
     },
     "tellings": {
-     "mean": 485,
-     "sd": 97.936,
+     "mean": 481.778,
+     "sd": 92.119,
      "min": 444,
      "max": 727
     },
@@ -506,8 +523,8 @@
      "max": 3
     },
     "worn": {
-     "mean": 859.875,
-     "sd": 88.64,
+     "mean": 861.444,
+     "sd": 83.048,
      "min": 732,
      "max": 1008
     }
@@ -537,7 +554,6 @@
     "graves": 6,
     "animals": 14
    },
-   "outside": [],
    "copies": [
     {
      "pop": 56,

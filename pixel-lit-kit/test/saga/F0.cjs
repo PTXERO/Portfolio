@@ -13,11 +13,18 @@
 //    this code as the world saved (its seed and hour, so a file that holds no world is not taken for a fresh valley; the
 //    old saves seed 3 at day 40), save and load again to the same save (a migration done twice is done once), and live
 //    a day.
-// 5. The ensemble (test/fixtures/ensemble.json): each headline statistic has a spread above nought in both sets, and
-//    the unperturbed run lies within it, but for the heavy-tailed statistics the fixture lists as outside (the young
-//    world's own run starves 722 village-hours, beyond all eight copies: a famine one run in nine has).
-// 6. C.prof by domain: the profile changes no world (sim.hash with it on and off), and the bench prints a share for
-//    every domain that adds up to the step within 5%; without opts.prof there is no profile at all.
+// 5. The ensemble (test/fixtures/ensemble.json): each headline statistic has a spread above nought over each set's nine
+//    runs; this code lives the young set's unperturbed run to the fixture's last count; and the judge a build that
+//    changes the world is held to (tools/fixtures.mjs judge: its own nine runs of each set against the fixture's, an
+//    exact rank test on each headline statistic, Holm over the 22 at 0.05) finds the fixture the same world as itself,
+//    nine more unchanged runs of each set (test/fixtures/ensemble-calib.json) within the chaos, and a valley where no
+//    child is conceived once it holds 30 people changed, on its births. (Conceiving half as likely again it finds within
+//    the chaos, and says so: a year's births hardly see it.)
+// 6. C.prof by domain: the profile changes no world (sim.hash with it on and off); its total is the step's own time,
+//    timed outside it (within 5%: a profile that missed part of the step would fall short); every domain is entered,
+//    and what no domain claims ('rest') is under a third of the step, in the profile and in the bench's shares (a
+//    domain's handlers left unwrapped would fall to 'rest'); without opts.prof there is no profile at all. (The shares
+//    themselves add up to the step by construction: 'rest' is what the domains leave.)
 // 7. The dice (test/fixtures/rnd-stream.json): seeds 3 and 7 over 60 days draw as recorded, decision by decision.
 // 8. The bench seam: saga-bench --hash-only with opts.prof on every world agrees across its stride patterns, save and
 //    load and fork, and with the reference taken on build 24 (test/fixtures/hashes-b24.json), on seed 3's 60 days.
@@ -25,7 +32,7 @@
 //    it was caught, and a Chronicle entry with its 'because'), and is made again byte for byte from its recipe.
 // The whole reference list (eight runs, lived worlds) is node tools/saga-bench.mjs --hash-only --roundtrip
 // --ref=test/fixtures/hashes-b24.json (about three minutes on four cores), and test/perf-hash.cjs.
-const path = require('path'), fs = require('fs');
+const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { performance } = require('perf_hooks');
 const H = require('./harness.cjs');
 (async () => {
   const T = H.tests('F0'), { check } = T, M = await H.sim(), { createSim, MS, stats } = M, DAYMS = 24 * MS;
@@ -39,6 +46,7 @@ const H = require('./harness.cjs');
     ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b24.json', dirArg]],
     ['rnd 3', ['tools/fixtures.mjs', '--child=rnd', '--seed=3', dirArg]], ['rnd 7', ['tools/fixtures.mjs', '--child=rnd', '--seed=7', dirArg]],
     ['domains', ['tools/saga-bench.mjs', '--only=domains', '--cases=s7fresh', '--domainDays=4', '--reps=1', dirArg]],
+    ['ensemble young 0', ['tools/fixtures.mjs', '--child=ensemble', '--set=young', '--copy=0', dirArg]],
   ];
   const got = {}, kids = H.pool(jobs, 4, async ([name, argv]) => { got[name] = await H.run(argv, { env }); });
 
@@ -96,24 +104,30 @@ const H = require('./harness.cjs');
   }
 
   // ---- 5. the ensemble -----------------------------------------------------------------------------------------------------
+  const F = await import(pathToFileURL(path.join(H.ROOT, 'tools/fixtures.mjs')).href);
   {
-    const HEAD = ['pop', 'births', 'deaths', 'buildings', 'tales', 'tellings', 'cases', 'outbreaks', 'famineHours', 'worn', 'roads'];
+    const ref = F.refRuns(ens), calib = JSON.parse(H.fixture('ensemble-calib.json'));
     for (const [set, e] of Object.entries(ens.sets)) {
-      const flat = (c) => { const o = { ...c }; for (const [k, v] of Object.entries(c.byCause || {})) o[`deaths:${k}`] = v; return o; }, base = flat(e.base);
-      const flatSd = HEAD.filter((k) => !(e.stats[k] && e.stats[k].sd > 0)), out = Object.keys(e.stats).filter((k) => !within(base[k] || 0, e.stats[k]));
-      const tails = e.outside || [], judged = out.filter((k) => !tails.includes(k)), show = (k) => `${k} ${base[k] || 0} vs ${e.stats[k].mean}±${e.stats[k].sd} [${e.stats[k].min}..${e.stats[k].max}]`;
-      check(`ensemble ${set} (${e.about}): every headline statistic has a spread`, !flatSd.length && e.copies.length === 8, flatSd.length ? `no spread: ${flatSd.join(', ')}` : HEAD.map((k) => `${k} ${e.stats[k].mean}±${e.stats[k].sd}`).join(', '));
-      check(`ensemble ${set}: the unperturbed run lies within it on every statistic but the heavy-tailed ones it lists (outside)`, !judged.length && out.length === tails.length, judged.length ? judged.map(show).join('; ') : tails.length ? `outside, as listed: ${tails.map(show).join('; ')}` : `${Object.keys(e.stats).length} statistics`);
-      const still = Object.keys(e.stats).filter((k) => !(e.stats[k].sd > 0)); if (still.length) console.log(`     (${set}: no spread, as rare or fixed in a year: ${still.join(', ')})`);
+      const flatSd = F.HEAD.filter((k) => !(e.stats[k] && e.stats[k].sd > 0));
+      check(`ensemble ${set} (${e.about}): every headline statistic has a spread over its nine runs`, !flatSd.length && e.copies.length === 8, flatSd.length ? `no spread: ${flatSd.join(', ')}` : F.HEAD.map((k) => `${k} ${e.stats[k].mean}±${e.stats[k].sd}`).join(', '));
+      const still = Object.keys(e.stats).filter((k) => !(e.stats[k].sd > 0)); if (still.length) console.log(`     (${set}: the same in all nine runs, so no spread and not judged: ${still.join(', ')}; nobody leaves a valley, nor is a village founded, in these years)`);
     }
+    const self = F.judge(ref, ref), un = F.judge(calib.unchanged.runs, ref), crowd = F.judge(calib.crowded.runs, ref), fert = F.judge(calib.fertile.runs, ref);
+    check('ensemble judge: the fixture set against itself is the same world (every p 1)', self.same && !self.changed.length && self.head.every((r) => r.p === 1) && self.family === 22, F.verdict(self));
+    check(`ensemble judge: nine more unchanged runs of each set (${calib.unchanged.about}) are within the chaos`, !un.same && !un.changed.length, F.verdict(un));
+    check(`ensemble judge: ${calib.crowded.about} is found changed, on its births`, crowd.changed.some((r) => r.k === 'births'), F.verdict(crowd));
+    const births = (j) => j.rows.filter((r) => r.k === 'births').map((r) => `${r.set} ${r.mean.toFixed(1)} against ${r.ref.toFixed(1)}`).join(', ');
+    console.log(`     (${calib.fertile.about}: ${fert.changed.length ? 'found changed' : 'within the chaos'}; births ${births(fert)}, and the unchanged runs' ${births(un)}: a year's births are mostly of conceptions before it)`);
   }
 
   // ---- 6. C.prof ------------------------------------------------------------------------------------------------------------
   {
-    const a = createSim({ seed: 7 }), b = createSim({ seed: 7, prof: true }); for (let d = 0; d < 3; d++) { a.stepMs(DAYMS); b.stepMs(DAYMS); }
-    const r = b.C.prof.report(), sum = Object.values(r.ms).reduce((x, y) => x + y, 0);
+    const a = createSim({ seed: 7 }), b = createSim({ seed: 7, prof: true }); let wall = 0;
+    for (let d = 0; d < 3; d++) { a.stepMs(DAYMS); const t0 = performance.now(); b.stepMs(DAYMS); wall += performance.now() - t0; }
+    const r = b.C.prof.report(), rest = r.ms.rest || 0, quiet = stats.DOMAINS.filter((d) => d !== 'rest' && !(r.calls[d] > 0));
     check('C.prof: off by default (no profile), and the world with it on is the same world', a.C.prof === null && a.hash() === b.hash() && createSim({ state: b.save() }).hash() === a.hash());
-    check('C.prof: the domains add up to the step', Math.abs(sum - r.total) <= 0.05 * r.total, `${sum.toFixed(1)} of ${r.total.toFixed(1)} ms in ${r.steps} steps`);
+    check('C.prof: its total is the step timed outside it (within 5%), every domain is entered, and what none claims is under a third', Math.abs(r.total - wall) <= 0.05 * wall && !quiet.length && rest < r.total / 3,
+      `${r.total.toFixed(1)} of ${wall.toFixed(1)} ms timed outside, in ${r.steps} steps; ${quiet.length ? `never entered: ${quiet.join(', ')}; ` : ''}rest ${(100 * rest / r.total).toFixed(1)}%`);
   }
 
   await kids;
@@ -129,8 +143,13 @@ const H = require('./harness.cjs');
   // ---- 6, the bench's part --------------------------------------------------------------------------------------------------
   {
     const out = got.domains.out, rows = {}; for (const l of out.split('\n')) { const m = l.match(/^(\w+)\s+\|\s+([\d.]+) \(([\d.]+)%\)/); if (m) rows[m[1]] = +m[3]; }
-    const doms = stats.DOMAINS.filter((d) => !(d in rows)), sum = stats.DOMAINS.reduce((a, d) => a + (rows[d] || 0), 0);
-    check('C.prof by domain: the bench prints a share for every domain, and they add up to the step within 5%', got.domains.code === 0 && !doms.length && Math.abs(sum - 100) <= 5, doms.length ? `missing ${doms.join(', ')}` : `${stats.DOMAINS.map((d) => `${d} ${rows[d]}%`).join(', ')} = ${sum.toFixed(1)}% (${got.domains.secs.toFixed(0)} s)`);
+    const doms = stats.DOMAINS.filter((d) => !(d in rows)), calls = (out.match(/calls into each domain per sim day: [^;)]*/) || [''])[0], quiet = stats.DOMAINS.filter((d) => d !== 'rest' && !new RegExp(`\\b${d} [1-9]`).test(calls));
+    check('C.prof by domain: the bench prints a share for every domain, every domain is entered, and what none claims (rest) is under a third', got.domains.code === 0 && !doms.length && !quiet.length && rows.rest < 100 / 3, doms.length ? `missing ${doms.join(', ')}` : `${stats.DOMAINS.map((d) => `${d} ${rows[d]}%`).join(', ')}${quiet.length ? `; never entered: ${quiet.join(', ')}` : ''} (${got.domains.secs.toFixed(0)} s)`);
+  }
+  // ---- 5, this code's own run ------------------------------------------------------------------------------------------------
+  {
+    const g = got['ensemble young 0']; let r = null; try { r = JSON.parse(g.out.trim().split('\n').pop()); } catch { /* reported below */ }
+    check('ensemble: this code lives the young set\'s unperturbed run (a year, an hour at a time) to the fixture\'s last count', r && JSON.stringify(r) === JSON.stringify(ens.sets.young.base), r ? `pop ${r.pop}, births ${r.births}, tellings ${r.tellings}, famine ${r.famineHours} village-hours (${g.secs.toFixed(0)} s)` : g.out.slice(-300));
   }
   // ---- 7. the dice -----------------------------------------------------------------------------------------------------------
   for (const want of rnds.seeds) {
@@ -154,4 +173,3 @@ const H = require('./harness.cjs');
   }
   T.done();
 })().catch((e) => { console.error(e); process.exit(1); });
-function within(x, s) { return !!s && ((x >= s.min && x <= s.max) || Math.abs(x - s.mean) <= 3 * s.sd); }

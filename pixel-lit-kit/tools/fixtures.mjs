@@ -15,8 +15,11 @@
 //                          at a time; G1 seed 3 days 0-60; G2 the y3 world across Martinmas and the harvest; G3 the year's
 //                          turn with a birth and a death in it
 //   ensemble.json          the perturbation ensemble: a young world (seed 3, its first year) and the lived one (y3, a year
-//                          on), each in 8 copies that differ by one dummy draw on the dice, each statistic's mean and spread,
-//                          with the unperturbed run beside them
+//                          on), each in 8 copies that differ by one dummy draw on the dice and the unperturbed run, every
+//                          statistic's mean and spread over the nine, and the runs: a build that changes the world is
+//                          judged by nine runs of its own against them (--judge; judge, below)
+//   ensemble-calib.json    what that judge is held to: nine more unchanged runs of each set, and nine of each of two changed
+//                          worlds (one line of the sim changed: NUDGES)
 //   rnd-stream.json        the draws on the dice per decision (and per plan chosen) on seeds 3 and 7 over 60 days, the
 //                          parity baseline for the packages that must not move the dice
 //
@@ -24,10 +27,14 @@
 //   node tools/fixtures.mjs --list
 //   node tools/fixtures.mjs --make=<name,name|all> [--jobs=4] [--old=<folder of bNN/pixel-lit-kit/demo/saga>] [--dir=D]
 //   node tools/fixtures.mjs --check=<name,name|all> [--jobs=4] [--old=...]     (made again in memory, compared byte for byte)
+//   node tools/fixtures.mjs --judge [--dir=<sim>] [--jobs=4] [--runs=<folder of set-k.json>]   (a build's nine runs of each
+//                          set against ensemble.json: within the chaos, or which headline statistics moved; about five
+//                          minutes on four cores)
 // --dir is the sim that makes the build-24 fixtures (default demo/saga: build 25 lives build 24's world exactly). Old
 // builds come from --old, or are taken out of git into a temporary folder. The ensemble and the golden points run as
 // child processes, --jobs at a time. Making everything takes the better part of an hour on four cores: the year-10
-// world alone takes some forty minutes on one core (2380 s beside other work), the ensemble some thirteen.
+// world alone takes some forty minutes on one core (2380 s beside other work), the ensemble some thirteen, its
+// calibration some fifteen.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -129,8 +136,50 @@ export function summarise(copies) {
   }
   return out;
 }
-// Whether a value lies within the ensemble: within its range, or within 3 standard deviations of its mean.
-export const within = (x, s) => !!s && (x >= s.min && x <= s.max || Math.abs(x - s.mean) <= 3 * s.sd);
+// ---- judging a build by the ensemble -------------------------------------------------------------------------------------
+// One run of a build set against the fixture's copies (within their range, or 3 sd of their mean: build 25's first rule)
+// cannot tell a changed world from an unchanged one: nine runs give a rough spread, a run is one more draw from it, and
+// thirty statistics are thirty chances to fall outside (unchanged runs fell outside on at least one in 5 of 12, while a
+// change that moved the world went unseen). So a build is judged by its own runs of both sets, the same nine of each
+// as the fixture's (the unperturbed run and the eight copies), set beside the fixture's nine statistic by statistic: an
+// exact rank test (Wilcoxon-Mann-Whitney, two-sided, ties at their mid-rank, every split of the eighteen runs into two
+// nines counted), over the headline statistics (HEAD) of both sets as one family of 22, with Holm's step-down at ALPHA.
+// Where a build moves none of them, its nine runs and the fixture's are alike draws of the one chaos, so the chance of a
+// false alarm is at most ALPHA (0.05) whatever a statistic's spread or tail (a famine one run in nine has). What it can
+// see: a statistic moved by 2 of its sd is caught 63% of the time, by 2.5 sd 88%, by 3 sd 97.5% (normal chaos, 20000
+// draws). test/fixtures/ensemble-calib.json holds nine more unchanged runs of each set and nine of each of two changed
+// worlds, and F0.cjs (5) holds the rule to them. Statistics outside HEAD are reported and not judged.
+export const HEAD = ['pop', 'births', 'deaths', 'buildings', 'tales', 'tellings', 'cases', 'outbreaks', 'famineHours', 'worn', 'roads'];
+export const ALPHA = 0.05;
+export const flatRun = (c) => { const o = { ...c }; delete o.byCause; for (const [k, v] of Object.entries(c.byCause || {})) o[`deaths:${k}`] = v; return o; };
+// The two-sided p of the rank sum of `a` among a and b, exact: the subsets of a's size counted by their sum of doubled
+// mid-ranks.
+export function rankTest(a, b) {
+  const all = [...a.map((x) => [x, 0]), ...b.map((x) => [x, 1])].sort((p, q) => p[0] - q[0]), N = all.length, n = a.length, r2 = new Array(N);
+  for (let i = 0; i < N;) { let j = i; while (j + 1 < N && all[j + 1][0] === all[i][0]) j++; for (let k = i; k <= j; k++) r2[k] = i + j + 2; i = j + 1; }
+  const tot = r2.reduce((s, r) => s + r, 0), W = r2.reduce((s, r, i) => s + (all[i][1] ? 0 : r), 0), E = n * tot / N, far = Math.abs(W - E) - 1e-9;
+  const dp = Array.from({ length: n + 1 }, () => new Float64Array(tot + 1)); dp[0][0] = 1;
+  r2.forEach((r, i) => { for (let k = Math.min(n, i + 1); k >= 1; k--) for (let s = tot; s >= r; s--) dp[k][s] += dp[k - 1][s - r]; });
+  let every = 0, tail = 0; for (let s = 0; s <= tot; s++) { every += dp[n][s]; if (Math.abs(s - E) >= far) tail += dp[n][s]; }
+  return tail / every;
+}
+// The fixture's runs of each set: the unperturbed run and its copies.
+export const refRuns = (ens) => Object.fromEntries(Object.entries(ens.sets).map(([s, e]) => [s, [e.base, ...e.copies]]));
+// Judge runs of a build ({set: [runs]}) against the fixture's (refRuns). changed: the headline statistics Holm's step-down
+// finds moved; rows: every statistic of every set (p, the means, and for HEAD the limit it was held to); same: whether
+// every run is the fixture's to the last count (a build that changes no world).
+export function judge(cand, ref, { keys = HEAD, alpha = ALPHA } = {}) {
+  const rows = [], mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
+  for (const set of Object.keys(ref)) {
+    const A = (cand[set] || []).map(flatRun), B = ref[set].map(flatRun); if (!A.length) continue;
+    for (const k of [...new Set([...A, ...B].flatMap((o) => Object.keys(o)))].sort()) { const a = A.map((o) => o[k] || 0), b = B.map((o) => o[k] || 0); rows.push({ set, k, head: keys.includes(k), p: rankTest(a, b), mean: mean(a), ref: mean(b) }); }
+  }
+  const head = rows.filter((r) => r.head).sort((x, y) => x.p - y.p || (x.set + x.k < y.set + y.k ? -1 : 1)); let stop = false;
+  head.forEach((r, i) => { r.limit = alpha / (head.length - i); r.changed = !stop && r.p <= r.limit; if (!r.changed) stop = true; });
+  const same = Object.keys(ref).every((set) => cand[set] && cand[set].length === ref[set].length && cand[set].every((c, i) => JSON.stringify(c) === JSON.stringify(ref[set][i])));
+  return { changed: head.filter((r) => r.changed), head, rows, same, family: head.length, alpha };
+}
+export const verdict = (j) => (j.same ? 'the same world: every run is the fixture\'s to the last count' : j.changed.length ? `changed: ${j.changed.map((r) => `${r.set} ${r.k} ${r.mean.toFixed(1)} against ${r.ref.toFixed(1)} (p ${r.p.toExponential(1)}, held to ${r.limit.toExponential(1)})`).join('; ')}` : `within the chaos on every headline statistic (least p ${j.head[0].p.toExponential(1)}, ${j.head[0].set} ${j.head[0].k}, held to ${j.head[0].limit.toExponential(1)})`);
 
 // ---- the dice ------------------------------------------------------------------------------------------------------------
 // Every decision (decide) of seeds 3 and 7 over 60 days: how many draws it made, and the plan it chose. Kept as a hash of
@@ -179,18 +228,50 @@ RECIPES['ensemble.json'] = {
     return ensembleText(M, got);
   },
 };
-// The fixture's text from the children's results (got['set/k'], k = 0 the unperturbed run). outside: the statistics on
-// which the unperturbed run itself lies outside its own copies by the rule of within(): heavy-tailed ones (a famine that
-// one run in nine has), which mean and spread over eight copies cannot judge; a build is not held to them by this rule.
+// The fixture's text from the children's results (got['set/k'], k = 0 the unperturbed run): stats over the nine runs of
+// each set, the runs themselves (base and copies) for judging a build by (judge).
 export function ensembleText(M, got) {
   const sets = {};
   for (const s of Object.keys(SETS)) {
-    const copies = Array.from({ length: COPIES }, (_, i) => got[`${s}/${i + 1}`]), base = got[`${s}/0`], stats = summarise(copies);
-    const flat = { ...base }; for (const [k, v] of Object.entries(base.byCause || {})) flat[`deaths:${k}`] = v;
-    const outside = Object.keys(stats).filter((k) => !within(flat[k] || 0, stats[k]));
-    sets[s] = { about: SETS[s].about, start: SETS[s].start, days: SETS[s].days, stats, base, outside, copies };
+    const copies = Array.from({ length: COPIES }, (_, i) => got[`${s}/${i + 1}`]), base = got[`${s}/0`];
+    sets[s] = { about: SETS[s].about, start: SETS[s].start, days: SETS[s].days, stats: summarise([base, ...copies]), base, copies };
   }
-  return JSON.stringify({ about: `Perturbation ensemble (F0): each set's world in ${COPIES} copies that differ only by one dummy draw on the dice at day 1 (copy k draws k-1 hours after the day begins), lived a year an hour at a time. stats: mean, sd (n-1), min and max of each statistic over the copies; base: the unperturbed run. A build that changes the world is within the ensemble on a statistic when its unperturbed run lies within [min, max] or within 3 sd of the mean (tools/fixtures.mjs within). outside: the statistics on which build 24's own unperturbed run is not within its copies (heavy-tailed, such as famine hours: a famine one run in nine has); judge those by more copies, not by this rule.`, made: made(M), sets }, null, 1) + '\n';
+  return JSON.stringify({ about: `Perturbation ensemble (F0): each set's world in ${COPIES} copies that differ only by one dummy draw on the dice at day 1 (copy k draws k-1 hours after the day begins), lived a year an hour at a time, and the unperturbed run (base). stats: mean, sd (n-1), min and max of each statistic over the nine runs, the chaos spread. A build that changes the world is judged by nine runs of its own of each set against these nine (tools/fixtures.mjs judge, --judge: an exact rank test on each headline statistic, head, both sets one family under Holm at alpha), never by one run.`, made: made(M), head: HEAD, alpha: ALPHA, sets }, null, 1) + '\n';
+}
+// What the rule makes of runs it knows the answer for: nine more runs of each set by the same code (copies 9-17, the dummy
+// draw 8 to 16 hours into day 1: unchanged), and nine of each (copies 0-8) of two changed worlds, each made from the sim
+// with one line changed: 'fertile', the women's chance of conceiving half as high again, a real change that a year's
+// counts hardly see (a conception is nine months from a birth, so a year's births are mostly of conceptions before it,
+// and the valley's other limits hold the rest); and 'crowded', no child conceived once the valley holds 30 people
+// (instead of 150), which the lived world, past 30 from the start, must show.
+export const NUDGES = {
+  fertile: { file: 'sim.js', from: 'chance(S, 0.008 * (p.age > 35', to: 'chance(S, 0.012 * (p.age > 35', about: 'the chance of conceiving half as high again (0.008 a day to 0.012)' },
+  crowded: { file: 'sim.js', from: 'young > 1.5 && S.people.length < 150 && chance(S, 0.008', to: 'young > 1.5 && S.people.length < 30 && chance(S, 0.008', about: 'no child conceived once the valley holds 30 people (instead of 150)' },
+};
+export function nudged(dir, name) {
+  const n = NUDGES[name], to = fs.mkdtempSync(path.join(os.tmpdir(), `saga-${name}-`));
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.js')) fs.copyFileSync(path.join(dir, f), path.join(to, f));
+  const file = path.join(to, n.file), text = fs.readFileSync(file, 'utf8'), at = text.split(n.from).length - 1;
+  if (at !== 1) throw new Error(`nudge ${name}: '${n.from}' is in ${n.file} ${at} times, not once`);
+  fs.writeFileSync(file, text.replace(n.from, n.to)); return to;
+}
+RECIPES['ensemble-calib.json'] = {
+  about: 'what the ensemble rule is held to: nine more unchanged runs of each set, and nine of each of two changed worlds', after: ['saga-b24-y3.json.gz'], json: true,
+  make: async (A, M) => {
+    const dirs = Object.fromEntries(Object.keys(NUDGES).map((n) => [n, nudged(M.DIR, n)])), got = {};
+    const tasks = Object.keys(SETS).flatMap((s) => [...Array.from({ length: COPIES + 1 }, (_, i) => ['unchanged', s, COPIES + 1 + i, M.DIR]), ...Object.keys(NUDGES).flatMap((n) => Array.from({ length: COPIES + 1 }, (_, k) => [n, s, k, dirs[n]]))]);
+    try {
+      await pool(tasks, +(A.jobs || 4), async ([n, s, k, dir]) => { got[`${n}/${s}/${k}`] = JSON.parse(await child(['--child=ensemble', `--set=${s}`, `--copy=${k}`, `--dir=${dir}`])); process.stderr.write(`  ${n} ${s} copy ${k}: pop ${got[`${n}/${s}/${k}`].pop}\n`); });
+    } finally { for (const d of Object.values(dirs)) fs.rmSync(d, { recursive: true, force: true }); }
+    return calibText(M, got);
+  },
+};
+export function calibText(M, got) {
+  const runs = (n, ks) => Object.fromEntries(Object.keys(SETS).map((s) => [s, ks.map((k) => got[`${n}/${s}/${k}`])]));
+  const nine = (from) => Array.from({ length: COPIES + 1 }, (_, i) => from + i);
+  return JSON.stringify({ about: 'What the ensemble rule (tools/fixtures.mjs judge) is held to (F0): runs of both sets made as ensemble.json\'s are. unchanged: copies 9-17 by the same code (the dummy draw 8 to 16 hours into day 1), which the rule must find within the chaos; fertile and crowded: copies 0-8 of the sim with one line changed (NUDGES).', made: made(M),
+    unchanged: { about: 'the same code, copies 9-17', runs: runs('unchanged', nine(COPIES + 1)) },
+    ...Object.fromEntries(Object.entries(NUDGES).map(([n, x]) => [n, { about: x.about, file: x.file, from: x.from, to: x.to, runs: runs(n, nine(0)) }])) }, null, 1) + '\n';
 }
 RECIPES['rnd-stream.json'] = {
   about: 'draws on the dice per decision and per plan chosen, seeds 3 and 7, 60 days', json: true,
@@ -209,6 +290,7 @@ async function main() {
   if (A.child === 'golden') { process.stdout.write(JSON.stringify(goldenRun(M, A.point, +A.step))); return 0; }
   if (A.child === 'rnd') { process.stdout.write(JSON.stringify(rndStream(M, +A.seed, +(A.days || 60)))); return 0; }
   if (A.child === 'ensemble') { process.stdout.write(JSON.stringify(ensembleCopy(M, A.set, +A.copy))); return 0; }
+  if (A.judge) return judgeMain(A, M);
   if (A.list) { for (const [n, r] of Object.entries(RECIPES)) console.log(`${n.padEnd(24)} ${r.about}${fs.existsSync(path.join(FIX, n)) ? `  (${(fs.statSync(path.join(FIX, n)).size / 1024).toFixed(0)} KB)` : '  (not made)'}`); return 0; }
   const pickNames = (s) => (s === 'all' ? Object.keys(RECIPES) : s.split(',').map((n) => (RECIPES[n] ? n : Object.keys(RECIPES).find((k) => k.startsWith(n + '.')) || n)));
   const names = order(pickNames(A.make || A.check || '')); let bad = 0;
@@ -221,5 +303,21 @@ async function main() {
   }
   if (tmpOld) fs.rmSync(tmpOld, { recursive: true, force: true });
   return bad ? 1 : 0;
+}
+// --judge: nine runs of each set by the sim in --dir (or, with --runs=<folder>, the runs found there as <set>-<k>.json,
+// made by --child=ensemble), judged against ensemble.json. Exit 0 within the chaos (or the same world), 1 changed.
+async function judgeMain(A, M) {
+  const ens = JSON.parse(readFixture('ensemble.json')), ref = refRuns(ens), cand = {}, t0 = Date.now();
+  if (A.runs) for (const s of Object.keys(SETS)) cand[s] = Array.from({ length: COPIES + 1 }, (_, k) => JSON.parse(fs.readFileSync(path.join(A.runs, `${s}-${k}.json`), 'utf8')));
+  else {
+    const tasks = Object.keys(SETS).flatMap((s) => Array.from({ length: COPIES + 1 }, (_, k) => [s, k])), got = {};
+    await pool(tasks, +(A.jobs || 4), async ([s, k]) => { got[`${s}/${k}`] = JSON.parse(await child(['--child=ensemble', `--set=${s}`, `--copy=${k}`, `--dir=${M.DIR}`])); process.stderr.write(`  ${s} copy ${k}: pop ${got[`${s}/${k}`].pop}\n`); });
+    for (const s of Object.keys(SETS)) cand[s] = Array.from({ length: COPIES + 1 }, (_, k) => got[`${s}/${k}`]);
+  }
+  const j = judge(cand, ref);
+  console.log(`# the ensemble judge: ${A.runs || M.DIR} against test/fixtures/ensemble.json (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  for (const r of j.rows) console.log(`  ${r.set.padEnd(6)} ${r.k.padEnd(18)} ${r.mean.toFixed(2).padStart(9)} vs ${r.ref.toFixed(2).padStart(9)}  p ${r.p.toFixed(4)}${r.head ? `  (held to ${r.limit.toExponential(1)}${r.changed ? ': MOVED' : ''})` : '  (not judged)'}`);
+  console.log(`# ${verdict(j)}`);
+  return j.changed.length ? 1 : 0;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().then((c) => process.exit(c), (e) => { console.error(e); process.exit(3); });
