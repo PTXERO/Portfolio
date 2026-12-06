@@ -73,7 +73,10 @@
 //   the world needs(p, {food, thirst, warm, rest, social, tales}), weather('rain'|'snow'|'storm'|'clear', {temp, hold}),
 //           store(v, {water, wood, stew, food, ...}), pot(v, n), fire(v, on, fuel), food(v), foodDays(v)
 //   happenings festival(v, {in, tale}), famine(v), theft(v, {thief, caught}), trader(v, {tale}), star(x, z), wolves(x, z, {stalk}),
-//           incident(fn), build(p, {kind}), die(p), wound(p, sev), fever(p, sev), luck(fn, ok, tries)
+//           incident(fn), build(p, {kind}), die(p), wound(p, sev), fever(p, sev, kind), luck(fn, ok, tries)
+//   sickness sick(v, kind, {now}) (a stranger who brings it, C.sickForce), sickLog() (each dose credited, each that took,
+//           each first fever, as it happens), water(x, z), open(x, z) (the land at a cell)
+//   chance  copy() (a copy of the world with these helpers and no checker, for a claim made over copies), unwatched(min)
 //   reading line(p), lines(p) (each line seen at a look), said(p, re), mind(p) (thoughts since the scene began),
 //           thought(p, re), why(p), events(type), rule(id) ({looks, bad}), breaks() (HARD breaches since begin), expect(label, ok, detail)
 import path from 'path';

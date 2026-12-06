@@ -14,7 +14,7 @@ export const DIR = path.resolve(process.env.SAGA_DIR || path.join(HERE, '../../d
 const url = (f) => pathToFileURL(path.join(DIR, f)).href;
 const SIM = await import(url('sim.js'));
 const { hourTemp } = await import(url('clock.js'));
-const { chance } = await import(url('world.js'));
+const { chance, SHALLOW } = await import(url('world.js'));
 export const { createSim, MS, WALKS, HELPS, ADULT, ELDER } = SIM;
 const H = await import(pathToFileURL(path.join(HERE, '../honest.mjs')).href);
 export const { watch, hardBreaks, RULES, SIMHASH } = H;
@@ -94,7 +94,7 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   const acts = [], watchers = [], results = [];
   const log = new Map(), lineLog = new Map(), logged = new WeakSet();
   let begin = S.ms, mark = null, staged = false;
-  const api = { w, S, C, MS, WALKS, HELPS, ADULT, ELDER, results, my: {} };      // (my: a scene's own things, kept from setup for check)
+  const api = { w, S, C, MS, WALKS, HELPS, ADULT, ELDER, SHALLOW, results, my: {} };      // (my: a scene's own things, kept from setup for check)
 
   // ---- where and when ---------------------------------------------------------------------------------------------------
   const at2 = (o) => { const q = w.pos(o, [0, 0, -1]); return [q[0], q[1]]; };
@@ -140,6 +140,9 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   api.village = (k) => (k == null ? S.villages.find((v) => v.pop > 0) : typeof k === 'object' ? S.villages.find((v) => v.id === (k.village ?? k.id)) : S.villages.find((v) => v.id === k)) || null;
   api.villages = () => S.villages.filter((v) => v.pop > 0);
   api.hearth = (v) => [v.x + 0.5, v.z + 0.5];
+  // the land's kind at a cell, and whether it is water (deep or the shallows) or open ground nothing stands on
+  api.water = (x, z) => S.land.kind[z * S.N + x] <= SHALLOW;
+  api.open = (x, z) => !api.water(x, z) && !S.buildings.some((b) => x >= b.x - 1 && x < b.x + (b.w || 1) + 1 && z >= b.z - 1 && z < b.z + (b.d || 1) + 1) && !S.graves.some((g) => g.x === x && g.z === z);
   api.home = (p) => C.home(p);
   api.door = (b) => C.door(b);
   api.near = (p, r, f = () => true) => api.people((q) => q !== p && q.age >= WALKS && api.dist(p, q) < r && f(q));
@@ -277,6 +280,12 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
     return -1;
   };
   api.lived = (min) => lived(Math.round(min * 60000));             // (as clock lives: see lived)
+  // a copy of the world as it is now (the sim's own fork) with these helpers for it and no checker: for a claim about
+  // chance, made over copies (people found there by id; nothing that at() or each() would do happens on the copy).
+  // o.look: minutes between its step()'s looks (default an hour: a copy is for living days, not reading lines)
+  api.copy = (o = {}) => makeApi(w.fork(), null, { look: o.look ?? 60 });
+  // live on so many minutes unwatched, an hour a step, as a world lives between looks (no look, nothing at() set)
+  api.unwatched = (min) => { const end = S.ms + Math.round(min * 60000); while (S.ms < end) w.stepMs(Math.min(end, S.ms + MS) - S.ms); };
 
   // ---- needs, the hour's weather, the store, the fire -----------------------------------------------------------------------
   // a person's needs (0..1: food, thirst, warm, rest, social, joy), set once they are brought up to date as the sim does;
@@ -391,7 +400,14 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   // a death (C.die), a betrothal (C.betroth), a wound (C.wound), a fever: the sim's own
   api.die = (p, how = 'in a fall') => { C.die(p, how); api.settle(); };
   api.wound = (p, sev = 0.6, how = 'in a fall') => { C.wound(p, sev, how); api.settle(); return p.wounds; };
-  api.fever = (p, sev = 0.5) => { p.sick = { sev, ev: 0, d: 0 }; C.note(p, 'I am burning up.'); C.postJobs(api.village(p)); api.settle(); return p.sick; };
+  // (a fever: the sim's own first fever (C.onset) of the lung fever, or of kind k, whose cause nobody kept, "fell ill before anyone kept count",
+  // as an old save's fever is kept; then at sev. A case with a cause comes from sick(): a stranger who brings it)
+  api.fever = (p, sev = 0.5, k = 'chest') => { C.onset(p, { k, src: ['?', 0], how: '?' }); p.sick.sev = sev; p.sick.pk = Math.max(p.sick.pk, sev); C.postJobs(api.village(p)); api.settle(); return p.sick; };
+  // sickness brought in (C.sickForce): a stranger out of the wild carrying k ('cough', 'pox'), the day before the first cough, or
+  // already coughing (o.now). The stranger, or null (the village sent them on)
+  api.sick = (v, k = 'cough', o = {}) => { const e = api.incident(() => C.sickForce(v, k, o)), ev = e && C.eventById(e); return ev && ev.type === 'stranger' ? C.living(ev.who[0]) : null; };
+  // what the sickness did, as it did it (C.sickRecs: each dose credited, each that took, each first fever): [{ k, ms, q, s, dose, src, how, total }]
+  api.sickLog = () => { if (!api.my.__sick) { const l = api.my.__sick = []; C.sickRecs.push((k, o) => l.push({ k, ms: S.ms, t: S.t, q: (o.q || o.p).id, s: o.s ? o.s.id : o.c?.s, dose: o.dose, total: o.total, src: o.src || o.c?.src, how: o.how || o.c?.how, ev: o.ev })); } return api.my.__sick; };
 
   // ---- reading what follows -----------------------------------------------------------------------------------------------
   api.line = (p) => p.say || '';
