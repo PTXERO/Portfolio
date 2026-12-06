@@ -386,7 +386,8 @@ async function main() {
     log(`domain     | ${names.map((nm) => nm.padEnd(22)).join(' | ')}`);
     for (const d of order) { if (!names.some((nm) => sec[nm].domains[d])) continue; log(`${d.padEnd(10)} | ${names.map((nm) => { const r = sec[nm].domains[d]; return (r ? `${f(r.msPerPersonDay, 3)} (${f(r.share * 100, 1)}%)` : '-').padEnd(22); }).join(' | ')}`); }
     log(`total      | ${names.map((nm) => `${f(sec[nm].msPerPersonDay, 3)} (${f(sec[nm].shareSum * 100, 1)}%)`.padEnd(22)).join(' | ')}`);
-    log(`profiled   | ${names.map((nm) => `+${f(sec[nm].overhead * 100, 0)}%, ${f(sec[nm].perCallUs, 2)} us a call`.padEnd(22)).join(' | ')}`);
+    log(`profiled   | ${names.map((nm) => `${sec[nm].overhead < 0 ? '' : '+'}${f(sec[nm].overhead * 100, 0)}%, ${f(sec[nm].perCallUs, 2)} us a call`.padEnd(22)).join(' | ')}`);
+    if (names.some((nm) => sec[nm].overhead < 0)) log('  (a profiled run faster than the unprofiled ones: the machine was busy, so take these figures as rough)');
     log(`  (calls into each domain per sim day: ${names.map((nm) => `${nm} ${order.filter((d) => sec[nm].domains[d]?.callsPerDay).map((d) => `${d} ${Math.round(sec[nm].domains[d].callsPerDay)}`).join(', ')}`).join('; ')})`);
     log(`  (draws on the dice per sim day: ${names.map((nm) => `${nm} ${order.filter((d) => sec[nm].domains[d]?.drawsPerDay).map((d) => `${d} ${Math.round(sec[nm].domains[d].drawsPerDay)}`).join(', ')}`).join('; ')})`);
     return sec;
