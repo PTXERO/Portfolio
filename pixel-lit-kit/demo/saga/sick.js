@@ -238,8 +238,10 @@ export function installSick(C) {
   // --- a case begins: the first fever, the event, the outbreak -------------------------------------------------
   // The event of the case a source had: from the outbreaks' rows (a person, the body of one, a pot, a house by the water),
   // or the earlier case itself (a cough gone to the chest), or the root's own event (a stranger's coming, a storm).
+  // (the row of id's case of strain sid that had begun, unseen or not, by t: the outbreak itself may open later, when that
+  // case's first fever comes, after it has already been passed on)
   function rowOf(id, sid, t) {
-    for (let i = S.outbreaks.length - 1; i >= 0; i--) { const ob = S.outbreaks[i]; if (ob.s !== sid || !ob.cases || ob.t0 > t) continue; for (const r of ob.cases) if (r[0] === id && r[3] <= t) return r; }
+    for (let i = S.outbreaks.length - 1; i >= 0; i--) { const ob = S.outbreaks[i]; if (ob.s !== sid || !ob.cases) continue; for (const r of ob.cases) if (r[0] === id && r[3] <= t) return r; }
     return null;
   }
   const srcId = (src) => (!src ? 0 : src[0] === 'p' || src[0] === 'b' || (src[0] === 'f' && src[2] === 'pot') ? src[1] : src[0] === 'w' && src[3] === 'sick' ? src[4] : 0);
@@ -403,7 +405,9 @@ export function installSick(C) {
       case 'p': {
         const q = C.anyone(src[1]), r = q && c.s ? rowOf(q.id, c.s, c.t0) : null, on = r ? r[4] : q?.sick?.s === c.s ? q.sick.on : null;
         const hidden = on != null && c.t0 < on ? `, before anyone knew ${q.name} was sick` : '', f = SETTING[c.how] || SETTING.near, n = c.how === 'tend' || c.how === 'tendedby' ? Math.max(1, Math.round((c.hours || 0) / 0.33)) : c.days;
-        return `${f(a, q ? nm(q) : 'someone', n)}, who had ${ill}${hidden}.`;
+        // (who had it comes straight after their name: "sat by the fire with Asa, who had the cough, on 3 days.")
+        const who = `${q ? nm(q) : 'someone'}, who had ${ill}${hidden}`, t = f(a, '\u0000', n);
+        return t.endsWith('\u0000') ? `${t.replace('\u0000', who)}.` : `${t.replace('\u0000', `${who},`)}.`;
       }
       case 'b': return `${a} carried and buried ${C.anyone(src[1])?.name ?? 'the dead'}, who died of ${ill}.`;
       case 'w': {
