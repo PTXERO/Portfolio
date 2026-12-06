@@ -245,14 +245,14 @@ export function installSick(C) {
   C.sickPour = (p, n, before) => {
     const v = village(p.village); if (!v) return; const f = p.carry?.[2] || 0, src = p.carry?.[3] || null, j = v.jarFoul || [0, null], tot = before + n;
     if (!f && !j[0]) return; const mix = r3((j[0] * before + f * n) / Math.max(1, tot));
-    if (mix > 0.001) v.jarFoul = [mix, f * n >= j[0] * before ? src : j[1]]; else delete v.jarFoul;
+    if (mix > 0.001) v.jarFoul = [mix, f * n >= j[0] * before ? src : j[1]]; else v.jarFoul = undefined;
   };
   // Food: meat from a carcass that lay too long, or a pot cooked by someone with the flux.
   C.sickMeat = (p, it) => { if (!it || !p.carry) return; const h = S.t - it.t; if (h > 36 || it.wild) { const v = village(p.village); if (!v) return; v.badMeat = Math.min(60, (v.badMeat || 0) + (p.carry[1] || 1)); v.badSrc = ['f', it.id, 'meat', Math.round(h / DAY), it.wild ? 1 : 0]; } };
-  C.sickCooked = (p) => { const c = p.sick, v = village(p.village); if (!v) return; if (c && c.s && c.k === 'flux' && c.st === 1) v.potFoul = [p.id, Math.round(S.t)]; else if (v.potFoul && S.t - v.potFoul[1] > 30) delete v.potFoul; };
+  C.sickCooked = (p) => { const c = p.sick, v = village(p.village); if (!v) return; if (c && c.s && c.k === 'flux' && c.st === 1) v.potFoul = [p.id, Math.round(S.t)]; else if (v.potFoul && S.t - v.potFoul[1] > 30) v.potFoul = undefined; };
   C.sickAte = (p, f) => {
     const v = village(p.village); if (!v) return;
-    if (f === 'meat' && v.badMeat > 0) { const src = v.badSrc || ['f', 0, 'meat', 2, 0]; v.badMeat--; if (v.badMeat <= 0) { delete v.badMeat; delete v.badSrc; } expose(p, fluxStrain(), 0.04, src, 'meat'); }
+    if (f === 'meat' && v.badMeat > 0) { const src = v.badSrc || ['f', 0, 'meat', 2, 0]; v.badMeat--; if (v.badMeat <= 0) { v.badMeat = undefined; v.badSrc = undefined; } expose(p, fluxStrain(), 0.04, src, 'meat'); }
     if (f === 'stew' && v.potFoul && S.t - v.potFoul[1] < 30 && v.potFoul[0] !== p.id) expose(p, fluxStrain(), 0.02, ['f', v.potFoul[0], 'pot'], 'pot');
   };
 

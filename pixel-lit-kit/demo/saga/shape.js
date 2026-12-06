@@ -1,4 +1,5 @@
-// Emberwick Saga: one shape for each kind of object the sim reads all the time: people, what they are doing, animals.
+// Emberwick Saga: one shape for each kind of object the sim reads all the time: people, what they are doing, animals,
+// villages and buildings.
 // The JavaScript engine gives an object a hidden class from the fields it has and the order they came in. A person's
 // fields used to come in whatever order their life gave them (a save read back, a field added the first time it was
 // wanted, one deleted when done with), so nearly every person had a class of their own, many fell back to a slow
@@ -57,18 +58,59 @@ function layAnimal(s) {
   };
 }
 
+// A village: what it is founded with (see newVillage in town.js), then what it comes to have as it lives, undefined
+// until then.
+function layVillage(s) {
+  return {
+    id: s.id, name: s.name, x: s.x, z: s.z, sx: s.sx, sz: s.sz, founded: s.founded, parent: s.parent, stock: s.stock, fuel: s.fuel, pop: s.pop, head: s.head,
+    jobs: s.jobs, customs: s.customs, cond: s.cond, has: s.has, rel: s.rel, gather: s.gather, alert: s.alert, px: s.px, pz: s.pz, graves: s.graves,
+    harvested: s.harvested, color: s.color, attacks: s.attacks, firsts: s.firsts,
+    // the jobs board, the flock, the goods yard's side
+    jobsAt: s.jobsAt, plantDue: s.plantDue, herd: s.herd, yr: s.yr,
+    // the lie of the land about it, worked out and kept: the green, its benches, the fire's lines, the shore, the wood's edges
+    green: s.green, greenAt: s.greenAt, greenKey: s.greenKey, gx: s.gx, gz: s.gz, benches: s.benches, benchKey: s.benchKey, linesFor: s.linesFor,
+    shore: s.shore, noShore: s.noShore, edges: s.edges, edgesAt: s.edgesAt, woods: s.woods, treesNear: s.treesNear, deadwood: s.deadwood,
+    // food: the day's cooking and porridge, the fishing, beds sown, who was fed, what spoiled, a gift sent
+    cooked: s.cooked, porridge: s.porridge, fishery: s.fishery, sownBeds: s.sownBeds, fed: s.fed, spoiled: s.spoiled, gave: s.gave,
+    // tales: the children taught, a telling under way, the day's tellings, the last told, carved and set up in stone
+    taught: s.taught, telling: s.telling, tellDay: s.tellDay, tellN: s.tellN, lastTold: s.lastTold, lastCarve: s.lastCarve, lastStone: s.lastStone,
+    // roads and lamps
+    pave: s.pave, ways: s.ways, waysN: s.waysN, waysAt: s.waysAt, laid: s.laid, lampAt: s.lampAt, lampDay: s.lampDay,
+    // wolves; a fouled water jar, a fouled pot, bad meat and where it came from
+    wolf: s.wolf, lastAttack: s.lastAttack, jarFoul: s.jarFoul, potFoul: s.potFoul, badMeat: s.badMeat, badSrc: s.badSrc,
+    // beds to a hut, lambing, the last split, why it was founded, settled, the years of hunger
+    perBed: s.perBed, lambed: s.lambed, lastSplit: s.lastSplit, why: s.why, settled: s.settled, hungerYears: s.hungerYears,
+  };
+}
+
+// A building: what every one is raised with (see raise in town.js), then a field's growing year, and the gripe it was
+// built to answer.
+function layBuilding(s) {
+  return {
+    id: s.id, kind: s.kind, v: s.v, x: s.x, z: s.z, w: s.w, d: s.d, prog: s.prog, step: s.step, work: s.work, got: s.got, owner: s.owner, why: s.why,
+    ev: s.ev, t: s.t, var: s.var, hp: s.hp, by: s.by,
+    stage: s.stage, sown: s.sown, grow: s.grow, health: s.health, weeds: s.weeds, reaped: s.reaped, sheaves: s.sheaves, next: s.next, blight: s.blight,
+    ripe: s.ripe, offered: s.offered, gripe: s.gripe,
+  };
+}
+
 const PERSON = new Set(Object.keys(lay({}))), TASK = new Set(Object.keys(layTask({}))), ANIMAL = new Set(Object.keys(layAnimal({})));
+const VILLAGE = new Set(Object.keys(layVillage({}))), BUILDING = new Set(Object.keys(layBuilding({})));
 // (a field this build does not know, from a save kept by another, is kept as it was, after the rest)
 const rest = (o, s, known) => { for (const k in s) if (!known.has(k)) o[k] = s[k]; return o; };
 
 // Each in the one shape, from a plain object with its fields: a new one's, or one read back from a save.
-export const person = (s) => rest(lay(s), s, PERSON);
-export const task = (s) => rest(layTask(s), s, TASK);
-export const animal = (s) => rest(layAnimal(s), s, ANIMAL);
+export const shapePerson = (s) => rest(lay(s), s, PERSON);
+export const shapeTask = (s) => rest(layTask(s), s, TASK);
+export const shapeAnimal = (s) => rest(layAnimal(s), s, ANIMAL);
+export const shapeVillage = (s) => rest(layVillage(s), s, VILLAGE);
+export const shapeBuilding = (s) => rest(layBuilding(s), s, BUILDING);
 
-// A world read back from a save (or copied for a fork): everybody, what they are doing and every animal in the one
-// shape, before anything else holds them.
+// A world read back from a save (or copied for a fork): everybody and what they are doing, every animal, village and
+// building in the one shape, before anything else holds them.
 export function shapeWorld(S) {
-  const P = S.people; for (let i = 0; i < P.length; i++) { const p = P[i] = person(P[i]); if (p.task) p.task = task(p.task); }
-  const A = S.animals; for (let i = 0; i < A.length; i++) A[i] = animal(A[i]);
+  const P = S.people; for (let i = 0; i < P.length; i++) { const p = P[i] = shapePerson(P[i]); if (p.task) p.task = shapeTask(p.task); }
+  const A = S.animals; for (let i = 0; i < A.length; i++) A[i] = shapeAnimal(A[i]);
+  const V = S.villages; for (let i = 0; i < V.length; i++) V[i] = shapeVillage(V[i]);
+  const B = S.buildings; for (let i = 0; i < B.length; i++) B[i] = shapeBuilding(B[i]);
 }

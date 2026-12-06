@@ -4,7 +4,7 @@
 import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=22';
 import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=22';
 import { num } from './legends.js?b=22';
-import { animal } from './shape.js?b=22';
+import { shapeAnimal } from './shape.js?b=22';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -135,7 +135,7 @@ export function installWild(C) {
   const PACE = { sheep: 0.6, deer: 0.8, wolf: 1.2 }, RUN = { sheep: 3, deer: 6, wolf: 5 };
   // Every animal has a sex and a day it was born. One that walks in out of the wild is taken to be grown.
   const ageOf = (a) => (S.t - a.born) / YEAR;
-  function spawn(type, x, z, o = {}) { const a = animal({ id: S.next++, type, x, z, heading: 0, act: 'idle', leg: null, wake: 0, wseq: 0, hp: 1, born: S.t - between(S, 1.5, 5) * YEAR, sex: chance(S, type === 'wolf' ? 0.5 : 0.7) ? 'f' : 'm', ...o }); S.animals.push(a); aniById.set(a.id, a); C.wakeAnimal(a, S.ms + 500 + Math.floor(rnd(S) * 90000)); return a; }
+  function spawn(type, x, z, o = {}) { const a = shapeAnimal({ id: S.next++, type, x, z, heading: 0, act: 'idle', leg: null, wake: 0, wseq: 0, hp: 1, born: S.t - between(S, 1.5, 5) * YEAR, sex: chance(S, type === 'wolf' ? 0.5 : 0.7) ? 'f' : 'm', ...o }); S.animals.push(a); aniById.set(a.id, a); C.wakeAnimal(a, S.ms + 500 + Math.floor(rnd(S) * 90000)); return a; }
   function spawnPack(x, z, n) { const pk = { id: S.next++, x, z, hunger: 0, mode: 'roam', target: 0, ev: 0 }; S.packs.push(pk); for (let i = 0; i < n; i++) spawn('wolf', x + between(S, -2, 2), z + between(S, -2, 2), { pack: pk.id, raid: false, ...(i < 2 ? { sex: i ? 'm' : 'f' } : {}) }); return pk; }
   const young = (mum, o = {}) => { C.locate(mum); return spawn(mum.type, mum.x + between(S, -0.4, 0.4), mum.z + between(S, -0.4, 0.4), { born: S.t, sex: chance(S, 0.5) ? 'f' : 'm', mum: mum.id, ...o }); };
   // A young one keeps by its mother until it is weaned. True if that settled what it does next.
