@@ -1050,8 +1050,12 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     else if (say.k === 'meat') { if (!(v.badMeat > 0)) return ['no-bad-meat', 'no meat that lay too long in the store']; }
     else if (say.k === 'curse') { if (!ref || ref.gone || ref.dead || ref.village !== ob.v) return ['not-there', `${ref ? ref.name : '#' + say.ref} does not live there`]; }
     else if (say.k !== 'none') return ['unknown-guess', say.k];
-    const src = ob.src || [], truth = src[0] === 'x' || src[0] === 't' ? 'stranger' : src[0] === 'b' ? 'dead' : src[0] === 'w' ? (src[3] === 'grave' ? 'river' : 'water') : src[0] === 'f' ? 'meat' : '';
-    if (!!say.right !== (say.k === truth)) return ['right-or-wrong', `kept as ${say.right ? 'right' : 'wrong'}; the true source is ${src.slice(0, 2).join(' ')}`];
+    const src = ob.src || [], truth = src[0] === 'x' || src[0] === 't' ? 'stranger' : src[0] === 'b' ? 'dead' : src[0] === 'w' ? (src[3] === 'grave' ? 'river' : 'water') : src[0] === 'f' ? (src[2] === 'pot' ? 'pot' : 'meat') : '';
+    // ("right" only when the guess names the very source: the coming that brought it (the last stranger or trader to come
+    // there in 21 days, the one the guess is about), the body it came off; another stranger, or the pot for the meat, is wrong)
+    let came = null; for (let i = S.events.length - 1; i >= 0; i--) { const x = S.events[i]; if (t - x.t >= 21 * 24) break; if (x.v === ob.v && x.t <= t && (x.type === 'stranger' || x.type === 'trader')) { came = x; break; } }
+    const very = say.k === 'stranger' ? !!came && came.id === src[1] && (say.ref ? came.type === 'stranger' && came.who.includes(say.ref) : came.type === 'trader') : say.k === 'dead' ? say.ref === src[1] : true;
+    if (!!say.right !== (say.k === truth && very)) return ['right-or-wrong', `kept as ${say.right ? 'right' : 'wrong'}; the true source is ${src.slice(0, 2).join(' ')}${say.k === truth && !very ? ', and the guess is not about it' : ''}`];
     return null;
   }
   // read as they happen: each credit (counted), each take and each first fever (the sim calls these; nothing is changed)
@@ -1614,6 +1618,16 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
         ob.say = { k: 'curse', ref: c3.id, text: `They say ${c3.name} has the evil eye.`, right: true };
         const s3 = chkSay(sick(head + ob.say.text), ob);
         ok('sick-say: a guess not said as theirs, a stranger who did not come, "right" when it is not: each fails', ok2(s1, 'not-labelled') && ok2(s2, 'nobody-came') && ok2(s3, 'right-or-wrong'), JSON.stringify([s1, s2, s3]));
+        // (two strangers came, the cough with the first: a guess naming the second, the last to come, is wrong, never "right, by accident")
+        { const ev1 = { id: S.next + 1, t: S.t, type: 'stranger', who: [b.id], v: v.id, text: '', because: [], w: 2 }, ev2 = { id: S.next + 2, t: S.t, type: 'stranger', who: [c3.id], v: v.id, text: '', because: [], w: 2 };
+          S.events.push(ev1, ev2);
+          try {
+            ob.src = ['x', ev1.id, 'afar']; ob.say = { k: 'stranger', ref: c3.id, text: `They say ${c3.name} brought it over the hills.`, right: true };
+            const s4 = chkSay(sick(head + ob.say.text), ob); ob.say.right = false; const s5 = chkSay(sick(head + ob.say.text), ob);
+            ob.src = ['x', ev2.id, 'afar']; ob.say.right = true; const s6 = chkSay(sick(head + ob.say.text), ob);
+            ok('sick-say: a guess naming another stranger than the one who brought it is wrong ("right" fails, "wrong" passes); naming the very one, "right" passes', ok2(s4, 'right-or-wrong') && ok2(s5, null) && ok2(s6, null), JSON.stringify([s4, s5, s6]));
+          } finally { S.events.splice(S.events.indexOf(ev1), 2); ob.src = ['p', b.id, 'fire']; }
+        }
         S.ills.push({ id: -9, k: 'cough', name: 'the cough', t: S.t, from: 'afar', n: 0, last: S.t });
         const t1 = chkTake(a, S.ills[S.ills.length - 1], ['p', b.id, 'near'], 'near');
         b.sick = { s: -9, k: 'cough', st: 1, t0: S.t - 30, on: S.t - 12, sev: 0.3, pk: 0.3, dur: 8, d: 1, src: ['x', 0, 'afar'], how: 'afar', ob: 0, ev: 0, gen: 0 };

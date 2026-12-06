@@ -298,7 +298,7 @@ export function installSick(C) {
   function guess(v, p, ob) {
     const opts = [], t = S.t;
     let came = null; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (t - e.t >= 21 * DAY) break; if (e.v === v.id && (e.type === 'stranger' || e.type === 'trader')) { came = e; break; } }
-    if (came) { const who = came.type === 'stranger' ? C.anyone(came.who[0]) : null; opts.push([1.0 + (who && C.living(who.id)?.sick ? 0.6 : 0), 'stranger', who ? who.id : 0, who ? `They say ${who.name} brought it over the hills.` : 'They say the trader brought it.']); }
+    if (came) { const who = came.type === 'stranger' ? C.anyone(came.who[0]) : null; opts.push([1.0 + (who && C.living(who.id)?.sick ? 0.6 : 0), 'stranger', who ? who.id : 0, who ? `They say ${who.name} brought it over the hills.` : 'They say the trader brought it.', came.id]); }
     let buried = null; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (t - e.t >= 14 * DAY) break; if (e.type === 'burial' && e.who[0] === p.id) { buried = e; break; } }
     if (buried) opts.push([0.8, 'dead', buried.who[1], `They say it came off ${C.anyone(buried.who[1])?.name ?? 'the dead'} when ${p.name} buried them.`]);
     if (!v.has.well && S.graves.some((g) => g.v === v.id && byWater(g.x + 0.5, g.z + 0.5))) opts.push([0.5, 'river', 0, 'They say the river is bad below the graves.']);
@@ -309,9 +309,12 @@ export function installSick(C) {
       if (odd && h01(p.id, 23, ob.id) < 0.35) opts.push([0.3, 'curse', odd.id, `They say ${odd.name} has the evil eye.`]); else opts.push([0.2, 'none', 0, 'They say nobody knows where it came from.']);
     }
     let tot = 0; for (const o of opts) tot += o[0]; let x = h01(p.id, 29, ob.id) * tot, o = opts[0]; for (const y of opts) { x -= y[0]; if (x <= 0) { o = y; break; } }
-    return { k: o[1], ref: o[2], text: o[3], right: o[1] === trueKind(ob.src) };
+    return { k: o[1], ref: o[2], text: o[3], right: rightOf(o, ob.src) };
   }
-  const trueKind = (src) => (!src ? 'none' : src[0] === 'x' || src[0] === 't' ? 'stranger' : src[0] === 'b' ? 'dead' : src[0] === 'w' ? (src[3] === 'grave' ? 'river' : 'water') : src[0] === 'f' ? 'meat' : src[0] === 'p' ? 'person' : src[0] === 'c' ? 'cold' : 'none');
+  // (right only when the guess names the very source: the coming that brought it, the body it came off; a stranger who
+  // came and is not the one, or the pot taken for the meat, is wrong whatever its kind)
+  const rightOf = (o, src) => { const k = trueKind(src); return o[1] === k && (k === 'stranger' ? o[4] === src[1] : k === 'dead' ? o[2] === src[1] : true); };
+  const trueKind = (src) => (!src ? 'none' : src[0] === 'x' || src[0] === 't' ? 'stranger' : src[0] === 'b' ? 'dead' : src[0] === 'w' ? (src[3] === 'grave' ? 'river' : 'water') : src[0] === 'f' ? (src[2] === 'pot' ? 'pot' : 'meat') : src[0] === 'p' ? 'person' : src[0] === 'c' ? 'cold' : 'none');
   C.sickSay = (v, ob) => (ob && ob.say) || null;
   C.sickGuess = guess;
 
