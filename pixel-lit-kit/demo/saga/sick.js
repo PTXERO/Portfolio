@@ -203,6 +203,9 @@ export function installSick(C) {
   // when the jar is dry, carried to the bedside and given kneeling. The drink takes whatever fouled it, by the jar's route
   // or the water's, and the one who brings it is close by the sick for a while, by the tending route. With nobody to bring
   // it, one parched (PARCHED, see sim.js rouse and decide) gets up once to drink and goes back to bed.
+  // THIRSTY: water is brought once thirst is under 0.35, some three hours awake (0.133 an hour) past where one well
+  // would go to drink for themselves (0.55, sim.js decide) and short of where thirst begins to tell on their mood (0.2,
+  // sim.js moodOf); one asleep (0.06 an hour) comes to it from 0.95 in ten hours, about a night.
   const THIRSTY = 0.35;
   const URGENT = new Set(['flee', 'fight', 'raid', 'douse']), AWAY = new Set(['trade', 'found', 'settle']);
   const abedSick = (q) => !q.gone && !!q.sick && q.asleep && !!q.task && !!q.task.abed;

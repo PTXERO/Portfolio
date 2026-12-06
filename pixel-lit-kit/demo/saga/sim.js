@@ -562,6 +562,8 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // Sick and parched (PARCHED), with nobody on the way with water, and somewhere to drink that they know of: one lying abed
   // gets up once for it (see decide), drinks, and lies down again. Whom rouse got up so is kept only until they choose,
   // which they do at once, the moment the sleep that woke them ends (it is the last step of a plan to lie abed).
+  // PARCHED: twice the 0.06 at which one well wakes to drink (below): fever and the flux take water faster and leave
+  // them slow on their feet, so they get up with an hour's sleep of thirst (0.06 an hour) still in hand.
   const PARCHED = 0.12;
   const parched = (p, v) => p.need.thirst < PARCHED && !!p.sick && !!v && !C.waterComing(p) && (look(p, v).water > 0 || !!C.waterFor(p, v));
   let upParched = 0;
