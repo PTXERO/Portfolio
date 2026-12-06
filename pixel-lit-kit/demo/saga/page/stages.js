@@ -4,8 +4,8 @@
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
 import { PALETTE, makeTent } from './props.js?b=24';
-import { BUILD } from './build.js?b=24';
-import { createHeap, leaves, boughs, tier, spire, shade } from '../foliage.js?b=24';
+import { BUILD } from '../build.js?b=24';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=24';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#a08655', '#7d6640'], LEAF = '#5a3f2c', WETCLAY = '#85523c', CUT = '#c9a877';

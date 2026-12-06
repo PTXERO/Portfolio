@@ -9,10 +9,10 @@ import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './saga/wor
 import { BUILD, needBy } from './saga/build.js?b=24';
 import { PILE, pileAt, yardSpot } from './saga/work.js?b=24';
 import { NAME } from './saga/town.js?b=24';
-import { ACTS, equip } from './saga/acts.js?b=24';
-import * as P from './saga/props.js?b=24';
-import * as G from './saga/stages.js?b=24';
-import { createPanel } from './saga/panel.js?b=24';
+import { ACTS, equip } from './saga/page/acts.js?b=24';
+import * as P from './saga/page/props.js?b=24';
+import * as G from './saga/page/stages.js?b=24';
+import { createPanel } from './saga/page/panel.js?b=24';
 import { createKeeper } from './saga/keep.js?b=24';
 import { createLook } from './saga/page/look.js?b=24';
 import { createChip } from './saga/page/chip.js?b=24';

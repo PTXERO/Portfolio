@@ -25,7 +25,7 @@ server.listen(0, async () => {
   const tiles = await page.evaluate(async () => {
     // the same stamp the page loaded its modules with, so the test bakes with the page's own module instances
     const b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
-    const P = await import(`./demo/saga/props.js${b}`), { bakeSprite } = await import(`./src/index.js${b}`), out = [];
+    const P = await import(`./demo/saga/page/props.js${b}`), { bakeSprite } = await import(`./src/index.js${b}`), out = [];
     for (const color of ['#c9453d', '#4b80c2']) {
       const m = P.makeBanner(color), s = bakeSprite(window.saga.stage, m.object, { cell: 64, directions: 8, frames: m.frames, pose: m.pose, anchor: 1 / 16 });
       const w = s.cell * s.frames, h = s.cell * s.directions, buf = new Uint8Array(w * h * 4);

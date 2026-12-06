@@ -2,7 +2,7 @@
 // Loaded as a plain script before the demo so it also catches loading errors.
 (function () {
   var VERSION = 'kit build 24', shown = false, started = Date.now();
-  var FILES = ['vendor/three.module.min.js', 'src/index.js', 'src/glsl.js', 'src/stage.js', 'src/bake.js', 'src/sprite.js', 'src/sky.js', 'src/grass.js', 'src/character.js', 'src/collide.js', 'demo/models.js', 'demo/main.js', 'demo/characters.js', 'demo/life.js', 'demo/life/sim.js', 'demo/life/props.js', 'demo/saga.js', 'demo/saga/sim.js', 'demo/saga/clock.js', 'demo/saga/world.js', 'demo/saga/wild.js', 'demo/saga/work.js', 'demo/saga/build.js', 'demo/saga/town.js', 'demo/saga/lore.js', 'demo/saga/props.js', 'demo/saga/acts.js', 'demo/saga/stages.js', 'demo/saga/panel.js', 'demo/saga/sick.js', 'demo/saga/shape.js'];
+  var FILES = ['vendor/three.module.min.js', 'src/index.js', 'src/glsl.js', 'src/stage.js', 'src/bake.js', 'src/sprite.js', 'src/sky.js', 'src/grass.js', 'src/character.js', 'src/collide.js', 'demo/models.js', 'demo/main.js', 'demo/characters.js', 'demo/life.js', 'demo/life/sim.js', 'demo/life/props.js', 'demo/saga.js', 'demo/saga/sim.js', 'demo/saga/clock.js', 'demo/saga/world.js', 'demo/saga/wild.js', 'demo/saga/work.js', 'demo/saga/build.js', 'demo/saga/town.js', 'demo/saga/lore.js', 'demo/saga/page/props.js', 'demo/saga/page/acts.js', 'demo/saga/page/stages.js', 'demo/saga/page/panel.js', 'demo/saga/page/look.js', 'demo/saga/page/chip.js', 'demo/saga/sick.js', 'demo/saga/shape.js'];
   var running = function () { return window.demo || window.workshop || window.life || window.saga || window.kitBusy; };
   function line(text) { var el = document.getElementById('status'); if (el) { el.style.color = '#c8cdd8'; el.textContent = text; } }
   function show(text) {

@@ -57,7 +57,7 @@ server.listen(0, async () => {
     const at = (h, t) => { d.clock.hour = h; d.frame(t); return hex(fnv(st.readPixels())); };
     golden('campfire demo is pixel-identical to build 18', { day: at(12.5, 3), night: at(23, 3), dusk: at(17.3, 7.25) }, GOLDEN.index); d.clock.hour = 12.5;
     const read = (sheet) => { const w = sheet.target.width, h = sheet.target.height, buf = new Uint8Array(w * h * 4); let hsh = 0x811c9dc5; gl.bindFramebuffer(gl.FRAMEBUFFER, R.properties.get(sheet.target).__webglFramebuffer); for (const k of [0, 1]) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); hsh = fnv(buf, hsh); } gl.readBuffer(gl.COLOR_ATTACHMENT0); R.resetState(); return hex(hsh); };
-    const b = stamp(), K = await import(`./src/index.js${b}`), { bakeMaterials } = await import(`./src/bake.js${b}`), G = await import(`./demo/saga/stages.js${b}`), P = await import(`./demo/saga/props.js${b}`);
+    const b = stamp(), K = await import(`./src/index.js${b}`), { bakeMaterials } = await import(`./src/bake.js${b}`), G = await import(`./demo/saga/page/stages.js${b}`), P = await import(`./demo/saga/page/props.js${b}`);
     const man = K.createCharacter(K.completeSpec({ slots: {} })), person = K.bakeSprite(st, man.object, { cell: 64, directions: 8, frames: 8, pose: man.pose('walk') });
     golden('baked sheets are byte-identical to build 18', { wanderer: read(d.sheets.wanderer), fire: read(d.sheets.fire), tree0: read(d.sheets.trees[0]), tree1: read(d.sheets.trees[1]), stone0: read(d.sheets.stones[0]), person: read(person) }, GOLDEN.bakes);
     person.dispose(); man.dispose();

@@ -89,7 +89,7 @@ else (async () => {
   const { MOTIVE, STAGE } = await import(at('legends.js'));
   const { tiles, retrail, trodden, firmOf, paceOn, TRAIL } = await import(at('world.js'));
   // The names of the actions that have an animation, read from the source (the module itself needs three and a browser).
-  const actsSrc = fs.readFileSync(path.join(__dirname, '../demo/saga/acts.js'), 'utf8'), table = actsSrc.slice(actsSrc.indexOf('export const ACTS'), actsSrc.indexOf('};', actsSrc.indexOf('export const ACTS')));
+  const actsSrc = fs.readFileSync(path.join(__dirname, '../demo/saga/page/acts.js'), 'utf8'), table = actsSrc.slice(actsSrc.indexOf('export const ACTS'), actsSrc.indexOf('};', actsSrc.indexOf('export const ACTS')));
   const ACTS = [...table.matchAll(/(\w+): \[\d/g)].map((m) => m[1]);
   let fails = 0; const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' · ' + extra : ''}`); if (!ok) fails++; };
   const HOUR = MS, DAYMS = 24 * MS;
