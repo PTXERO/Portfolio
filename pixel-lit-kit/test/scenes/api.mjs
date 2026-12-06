@@ -16,6 +16,8 @@ const SIM = await import(url('sim.js'));
 const { hourTemp } = await import(url('clock.js'));
 const { chance, SHALLOW } = await import(url('world.js'));
 export const { createSim, MS, WALKS, HELPS, ADULT, ELDER } = SIM;
+// (the kinds of sickness and their rates, as the sim at DIR has them: for a scene that works a dose out)
+export const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(url('sick.js'))).ILL : null;
 const H = await import(pathToFileURL(path.join(HERE, '../honest.mjs')).href);
 export const { watch, hardBreaks, RULES, SIMHASH } = H;
 // (the build of the sim at DIR, as its own imports name it: "?b=21")
@@ -94,7 +96,7 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
   const acts = [], watchers = [], results = [];
   const log = new Map(), lineLog = new Map(), logged = new WeakSet();
   let begin = S.ms, mark = null, staged = false;
-  const api = { w, S, C, MS, WALKS, HELPS, ADULT, ELDER, SHALLOW, results, my: {} };      // (my: a scene's own things, kept from setup for check)
+  const api = { w, S, C, MS, WALKS, HELPS, ADULT, ELDER, SHALLOW, ILL, results, my: {} };      // (my: a scene's own things, kept from setup for check)
 
   // ---- where and when ---------------------------------------------------------------------------------------------------
   const at2 = (o) => { const q = w.pos(o, [0, 0, -1]); return [q[0], q[1]]; };

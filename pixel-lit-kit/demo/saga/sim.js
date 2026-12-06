@@ -187,7 +187,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // words ("this morning", "earlier today") are left as they are: midnight moves them on (see dayTurns). "Today" and
   // "tonight" become "that day" and "that night", which stay true when the night is over.
   const PAST = { am: 'was', is: 'was', are: 'were', has: 'had', have: 'had', cannot: 'could not', can: 'could', will: 'would', may: 'might', must: 'had to', need: 'needed', needs: 'needed',
-    keep: 'kept', miss: 'missed', wants: 'wanted', say: 'said', rains: 'rained', bears: 'bore', deserve: 'deserved', presses: 'pressed', stands: 'stood', washes: 'washed', today: 'that day', tonight: 'that night', now: 'then' };
+    keep: 'kept', miss: 'missed', wants: 'wanted', say: 'said', rains: 'rained', bears: 'bore', deserve: 'deserved', presses: 'pressed', stands: 'stood', washes: 'washed', today: 'that day', tonight: 'that night', now: 'then', lies: 'lay' };
   const PASTRE = new RegExp(`(?<!earlier )\\b(?:${Object.keys(PAST).join('|')})\\b`, 'g');
   // (the same few hundred reasons are turned again and again as choices are weighed: each is turned once and kept, words only)
   const pastOf = new Map();
@@ -559,11 +559,18 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     fail(p); advance(p);
   }
   // Time to get up? Checked every half hour of sleep.
+  // Sick and parched (PARCHED), with nobody on the way with water, and somewhere to drink that they know of: one lying abed
+  // gets up once for it (see decide), drinks, and lies down again. Whom rouse got up so is kept only until they choose,
+  // which they do at once, the moment the sleep that woke them ends (it is the last step of a plan to lie abed).
+  const PARCHED = 0.12;
+  const parched = (p, v) => p.need.thirst < PARCHED && !!p.sick && !!v && !C.waterComing(p) && (look(p, v).water > 0 || !!C.waterFor(p, v));
+  let upParched = 0;
   function rouse(p) {
     const c = sun(), n = p.need, v = village(p.village), early = c.up - 0.2 + (1 - p.g.dil) * 1.3, day = c.h > early && c.h < Math.max(c.down + 1.5, 20.5);
     if (n.rest > 0.93 && day) return true;
     if (n.rest > 0.5 && c.h > early && c.h < early + 4) return true;
     if (n.rest > 0.45 && day && c.h > 10) return true;                    // a nap, not a night
+    if (p.task && p.task.abed && parched(p, v)) { upParched = p.id; return true; }      // (lying sick and parched, with nobody bringing water: up to fetch it, however tired)
     if ((n.thirst < 0.06 || (n.food < 0.05 && v && C.foodOf(v) > 1)) && n.rest > 0.3) return true;
     if (!p.in && n.warm < 0.12 && v && (v.fuel > 0 || home(p))) return true;
     return false;
@@ -646,13 +653,26 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     // (sick: the worse, the more they lie abed; when the sickness weighs most it is what the choice says, naming the illness)
     const sickW = p.sick ? 0.35 + 1.6 * p.sick.sev : 0, restW = (1 - n.rest) * 1.05, abed = sickW > restW && sickW > (late ? 0.6 : 0), ill = abed ? ILL[p.sick.k] : null;
     const abedSay = () => (!hm ? bedLine(v) : p.in === hm.id ? C.abedLine(p) : `Sick with ${ill.name}. Going home to lie abed.`);
-    add(restW + (late ? 0.6 : 0) + sickW - (!late && n.rest > 0.3 ? 0.5 : 0), abed ? 'lie abed' : 'sleep', () => { if (abed) taskNext = [p.id, { abed: 1 }]; return toBed(abed ? abedSay() : hm ? bedSay() : bedLine(v)); }, abed ? `I am sick with ${ill.name}` : late ? 'it is night' : 'I am worn out');
+    const abedS = restW + (late ? 0.6 : 0) + sickW - (!late && n.rest > 0.3 ? 0.5 : 0);
+    add(abedS, abed ? 'lie abed' : 'sleep', () => { if (abed) taskNext = [p.id, { abed: 1 }]; return toBed(abed ? abedSay() : hm ? bedSay() : bedLine(v)); }, abed ? `I am sick with ${ill.name}` : late ? 'it is night' : 'I am worn out');
+    // (lying sick and parched, with nobody bringing water: up once to drink, at the jar if I believe it has water in it or
+    // else at the water, and straight back to bed; never woken by thirst only to lie down again as thirsty)
+    const rose = upParched === p.id; upParched = 0;
+    if (rose && parched(p, v)) {
+      const jar = seen.water > 0, w = jar ? null : C.waterFor(p, v);
+      if (jar || w) add(Math.max(abedS, (1 - n.thirst) * 1.7) + 0.3, 'get up to fetch water', () => {
+        const at = jar ? null : C.waterFor(p, v) || w, back = [['fx', 'say', hm ? 'Going back to bed.' : 'Going back to lie down.'], ...(hm ? [['go', ...door(hm)], ['in', hm.id], ['sleep']] : [['go', ...seat(p, v, 2.4)], ['sleep']])];
+        if (abed) taskNext = [p.id, { abed: 1 }];
+        return plan(p, 'drink', [...(jar ? [['go', ...C.yardAt(v, -0.9, 0.5)], ['face', ...C.yardAt(v, -0.9, -1)], ['do', 35, 'drink'], ['fx', 'drink', 1]] : [['go', at.x, at.z], ['face', at.fx, at.fz], ['do', 50, 'drink'], ['fx', 'drink', 0, Math.round(dist(p.x, p.z, at.x, at.z))]]), ...back], jar ? 'Parched. Getting up to drink from the jar.' : 'Parched, and the jar is empty. Getting up to drink at the water.');
+      }, 'I am parched');
+    }
     // thirst: the jar by the fire if I believe it has water in it, otherwise the nearest water I know
     if (n.thirst < 0.55) {
       const jar = seen.water > 0, w = jar ? null : C.waterFor(p, v);
       if (jar) add((1 - n.thirst) * 1.7, 'drink from the jar', () => plan(p, 'drink', [['go', ...C.yardAt(v, -0.9, 0.5)], ['face', ...C.yardAt(v, -0.9, -1)], ['do', 35, 'drink'], ['fx', 'drink', 1]], told(p, seen) ? `Thirsty. ${teller(seen)} said the jar had water in it ${ago(seen.t)}.` : `Thirsty. The jar had water in it ${ago(seen.t)}.`), 'I am thirsty');
       else if (w) add((1 - n.thirst) * 1.7, w.well ? 'drink at the well' : 'drink at the water', () => { const at = C.waterFor(p, v) || w; plan(p, 'drink', [['go', at.x, at.z], ['face', at.fx, at.fz], ['fx', 'company', 'drink', at.well ? 'well' : 'water'], ['do', 50, 'drink'], ['fx', 'drink', 0, Math.round(dist(p.x, p.z, at.x, at.z))]], at.well ? 'Thirsty. Going to the well.' : 'Thirsty, and the jar is empty. Walking down to the water.'); }, 'I am thirsty');
     }
+    if (v.thirsty && p.age >= HELPS) C.waterOption(p, v, add);           // someone lying sick and thirsty whom I should bring water to
     // hunger: when the store is thin people put the meal off
     const thin = seen.food < v.pop * 12, eatAt = thin ? 0.4 : 0.6;
     if (n.food < eatAt) {
@@ -730,6 +750,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
   // again and again, are what wear the ways between them.
   // How long since a look, said as "since ...": by the calendar, like ago().
   const sinceWhen = (t) => { const days = Math.floor(S.t / 24) - Math.floor(t / 24), h = t - Math.floor(t / 24) * 24; return days <= 0 ? (h < sunrise(Math.floor(t / 24) % 365) + 0.5 ? 'since last night' : 'since this morning') : days === 1 ? 'since yesterday' : 'for days'; };
+  C.sinceWhen = sinceWhen;
   function leisure(p, v, ease, add, dark, hm, seen) {
     // (a warm sun is one that is up: from half an hour after sunrise to half an hour before sunset, not in the dusk once it
     // has gone down, nor in its last half hour, when the lamps are being lit for the dark coming on. Lying in it is over
@@ -848,7 +869,7 @@ export function createSim({ seed = 1, state = null, N = 120 } = {}) {
     const v = village(p.village); settle(p);
     if (jar) { if (v.stock.water < 1) { look(p, v, true); note(p, 'The jar is dry.'); gripe(p, 'water', 0.12); return false; } v.stock.water--; }
     else if (walked > 28) { gripe(p, 'water', 0.1 + walked / 400); note(p, `A long way to walk for a drink.`); }
-    p.need.thirst = Math.min(1, p.need.thirst + 0.6);
+    p.need.thirst = Math.min(1, p.need.thirst + 0.6); p.drank = S.t;
     C.sickDrink(p, jar);
   };
   FX.give = (p) => { const v = village(p.village); if (p.carry) { const [res, k] = p.carry; if (res === 'pot') { v.stock.meat += p.carry[2]; v.stock.fish += p.carry[3]; v.stock.grain += p.carry[4]; } else if (res === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } } else v.stock[res] = (v.stock[res] || 0) + k; p.carry = null; look(p, v, true); } };

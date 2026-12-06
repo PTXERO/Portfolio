@@ -33,6 +33,8 @@ function lay(s) {
     betrothed: s.betrothed, widowed: s.widowed, named: s.named, guardian: s.guardian, settling: s.settling,
     // and the rest: blows struck, a thief found out, nights sat up with the sick, a healer's tale told, dead or gone
     blows: s.blows, thief: s.thief, sat: s.sat, healTale: s.healTale, gone: s.gone,
+    // lying sick: when they last drank, and who last brought them water and when ([id, t])
+    drank: s.drank, brought: s.brought,
   };
 }
 // What somebody is doing: the plan (its kind, steps, the step it is on, the path being walked, when the step under way
@@ -50,6 +52,8 @@ function layTask(s) {
     held: s.held, holds: s.holds, tender: s.tender, lesson: s.lesson,
     // a bowl from the pot, and a gift's tries and waits
     bowl: s.bowl, tries: s.tries, waits: s.waits,
+    // water being brought to one who lies sick (their id)
+    water: s.water,
   };
 }
 
@@ -84,6 +88,8 @@ function layVillage(s) {
     wolf: s.wolf, lastAttack: s.lastAttack, jarFoul: s.jarFoul, potFoul: s.potFoul, badMeat: s.badMeat, badSrc: s.badSrc,
     // beds to a hut, lambing, the last split, why it was founded, settled, the years of hunger
     perBed: s.perBed, lambed: s.lambed, lastSplit: s.lastSplit, why: s.why, settled: s.settled, hungerYears: s.hungerYears,
+    // those lying sick and thirsty at the last hour (ids), for whoever should bring them water
+    thirsty: s.thirsty,
   };
 }
 

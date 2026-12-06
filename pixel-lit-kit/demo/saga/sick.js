@@ -6,7 +6,7 @@
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
 import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=23';
-import { DAY, YEAR, WALKS, ELDER } from './clock.js?b=23';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=23';
 
 // The kinds, in the villagers' own words. air/touch: dose per weighted hour together; body: weighted hours a body
 // gives whoever carries and buries it; water: dose per drink per unit of fouling. inc/pre/post/dur in days.
@@ -42,6 +42,7 @@ export function installSick(C) {
   function newStrain(k, from, o = {}) { const s = { id: S.next++, k, name: o.name || ILL[k].name, t: S.t, from, n: 0, last: S.t }; S.ills.push(s); return s; }
   let flux = null;                                                          // (the valley's one flux, once it has been named: S.ills is only added to)
   const fluxStrain = () => flux || (flux = S.ills.find((s) => s.k === 'flux') || newStrain('flux', 'valley'));
+  C.fluxStrain = fluxStrain;
   const obById = (id) => { if (!id) return null; for (let i = S.outbreaks.length - 1; i >= 0; i--) if (S.outbreaks[i].id === id) return S.outbreaks[i]; return null; };
   // (tests listen here: every credit, take and first fever, as it happens; nothing is stored and nothing is drawn)
   const recs = C.sickRecs = [];
@@ -130,11 +131,17 @@ export function installSick(C) {
   };
   C.sickHour = () => {
     const P = S.people, t = S.t; let src = null;
+    let dry = null;
     for (let i = 0; i < P.length; i++) {
       const p = P[i]; if (p.gone) continue;
-      if (p.inc || p.sick) { if (p.inc || p.sick.s) { const c = caseOf(p), x = inf(c, t); if (x > 0) (src || (src = [])).push([p, c, x, i]); } continue; }
+      if (p.inc || p.sick) {
+        if (p.inc || p.sick.s) { const c = caseOf(p), x = inf(c, t); if (x > 0) (src || (src = [])).push([p, c, x, i]); }
+        if (p.sick && p.asleep && p.task && p.task.abed && p.need.thirst < THIRSTY) (dry || (dry = [])).push(p);      // (lying sick and thirsty: see the water below)
+        continue;
+      }
       if (p.chl || p.need.warm < 0.45 || (p.soak || 0) > t) C.sickChill(p);
     }
+    for (const v of S.villages) { let ids; if (dry) for (const q of dry) if (q.village === v.id) (ids || (ids = [])).push(q.id); if (ids || v.thirsty) v.thirsty = ids; }
     if (S.cart?.ill && S.t < S.cart.ill.until) cartHour();
     if (!src) return;
     if (EX.length < P.length) { const n = P.length * 2; EX = new Float64Array(n); EZ = new Float64Array(n); EI = new Float64Array(n); EA = new Uint8Array(n); EH = new Int32Array(n); }
@@ -183,6 +190,87 @@ export function installSick(C) {
   // Tending eases a fever and saves lives (death x0.7), but once a day: it lowers the peak and the present severity a little.
   C.sickHeal = (q, s) => { const c = q.sick; if (!c) return; const day = calendar().day; if (c.tn !== day) { const e = (ILL[c.k]?.ease ?? 1) * s / 3; c.pk = r3(Math.max(0.12, c.pk - e)); c.sev = r3(Math.max(0.05, c.sev - e)); } c.tended = true; c.tn = day; };
   C.sickBody = (p, b) => { if (!b || !b.ill || S.t > b.ill.until) return; const s = strain(b.ill.s); if (!s) return; const K = ILL[s.k]; expose(p, s, K.touch * K.body, ['b', b.id, 'body'], 'body'); };
+
+  // --- the sick are given water --------------------------------------------------------------------------------
+  // One who lies sick and grows thirsty (THIRSTY) is brought water: by a housemate who is awake, well and not in the middle
+  // of something that cannot wait (running from wolves, facing one, fighting a fire), else by kin or a friend in the village,
+  // else by its healer. Each hour the village knows who lies sick and thirsty (v.thirsty, kept with the world), and whoever
+  // should bring them water weighs it the next time they choose; the water comes from the village jar, or from the water
+  // when the jar is dry, carried to the bedside and given kneeling. The drink takes whatever fouled it, by the jar's route
+  // or the water's, and the one who brings it is close by the sick for a while, by the tending route. With nobody to bring
+  // it, one parched (PARCHED, see sim.js rouse and decide) gets up once to drink and goes back to bed.
+  const THIRSTY = 0.35;
+  const URGENT = new Set(['flee', 'fight', 'raid', 'douse']), AWAY = new Set(['trade', 'found', 'settle']);
+  const abedSick = (q) => !q.gone && !!q.sick && q.asleep && !!q.task && !!q.task.abed;
+  // (one who could bring it: awake, well, big enough, in the village, empty-handed, not away, not at something urgent, not
+  // already bringing water to someone)
+  const canBring = (c, q) => c !== q && !c.gone && !c.asleep && !c.sick && c.age >= HELPS && c.village === q.village && !c.carry && !(c.task && (URGENT.has(c.task.k) || AWAY.has(c.task.k) || c.task.k === 'bringwater'));
+  const housemates = (q) => (q.home ? S.people.filter((c) => c !== q && !c.gone && c.home === q.home) : []);
+  const far = (c, q) => { const a = C.pos(c), b = C.pos(q); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  // Who should bring q water now: the nearest housemate who can; else of kin and friends (liking 0.3 or more) who can, the
+  // one who cares most; else the village's healer (the grown villager best at healing), if they can.
+  function carerFor(q) {
+    let best = null, bs = 0;
+    for (const c of housemates(q)) { if (!canBring(c, q)) continue; const d = far(c, q); if (!best || d < bs || (d === bs && c.id < best.id)) { best = c; bs = d; } }
+    if (best) return best;
+    for (const c of S.people) {
+      if (!canBring(c, q)) continue; const k = C.kin(c, q) || c.spouse === q.id, a = c.rel[q.id]?.a ?? 0; if (!k && a < 0.3) continue;
+      const sc = (k ? 1 : 0) + a; if (!best || sc > bs || (sc === bs && c.id < best.id)) { best = c; bs = sc; }
+    }
+    if (best) return best;
+    let h = null; for (const c of S.people) if (c !== q && !c.gone && c.village === q.village && c.age >= ADULT && (!h || c.skill.heal > h.skill.heal || (c.skill.heal === h.skill.heal && c.id < h.id))) h = c;
+    return h && canBring(h, q) ? h : null;
+  }
+  C.waterComing = (q) => S.people.some((c) => !c.gone && c.task && c.task.k === 'bringwater' && c.task.water === q.id);
+  C.waterCarer = carerFor;
+  // The reason, from what the one bringing it knows: a housemate knows when they last drank; anyone knows who lies sick
+  // and who is at home to see to them.
+  function waterWhy(p, q) {
+    const ill = ILL[q.sick.k].name;
+    if (p.home && p.home === q.home) return q.drank != null ? `${q.name} lies sick with ${ill} and has had nothing to drink ${C.sinceWhen(q.drank)}` : `${q.name} lies sick with ${ill} and is thirsty`;
+    return `${q.name} lies sick with ${ill}, with nobody at home to bring ${q.sex === 'f' ? 'her' : 'him'} water`;
+  }
+  C.waterOption = (p, v, add) => {
+    if (p.sick || p.carry || p.asleep) return;
+    for (const id of v.thirsty) {
+      const q = C.living(id); if (!q || q === p || q.village !== v.id || !abedSick(q)) continue;
+      C.settle(q); if (q.need.thirst >= THIRSTY || C.waterComing(q) || carerFor(q) !== p) continue;
+      add(1.3, 'bring water', () => bring(p, v, q), waterWhy(p, q));
+      return;
+    }
+  };
+  // To the jar (or the water, when the jar is believed dry), then to the bedside: in at the door, or beside them where they lie.
+  const drawSteps = (p, v, id) => { const w = C.waterFor(p, v); return w ? [['go', w.x, w.z], ['face', w.fx, w.fz], ['do', 20, 'lift'], ['fx', 'drawFor', id]] : null; };
+  function bring(p, v, q) {
+    const seen = C.look(p, v), fetch = seen.water > 0 ? [['go', ...C.yardAt(v, -0.9, 0.5)], ['face', ...C.yardAt(v, -0.9, -1)], ['do', 8, 'lift'], ['fx', 'dipFor', q.id]] : drawSteps(p, v, q.id);
+    if (!fetch) return false;
+    const hb = q.in ? C.building(q.in) : null, at = C.pos(q), to = hb ? [['go', ...C.door(hb)], ['in', hb.id]] : [['go', at[0] + 0.6, at[1] + 0.3], ['face', at[0], at[1]]];
+    C.plan(p, 'bringwater', [['fx', 'bucket'], ...fetch, ...to, ['fx', 'giveWater', q.id], ['do', 30, 'tend']], `Fetching water for ${q.name}.`);
+    if (p.task && p.task.k === 'bringwater') p.task.water = q.id;
+  }
+  const FX = C.FX;
+  // (at the jar: a cupful dipped, carrying what fouls the jar; a dry jar sends them on to the water)
+  FX.dipFor = (p, id) => {
+    const v = village(p.village); C.settle(p);
+    if (!v || v.stock.water < 1) { if (v) C.look(p, v, true); note(p, 'The jar is dry.'); const s = v && drawSteps(p, v, id); if (!s) return false; p.task.steps.splice(p.task.i + 1, 0, ...s); return; }
+    v.stock.water--; const j = v.jarFoul; p.carry = ['water', 1, j ? j[0] : 0, j && j[1] ? (j[1].length > 5 ? j[1].slice(0, 5) : j[1]) : null, 'jar']; C.look(p, v, true);
+  };
+  // (at the water: a cupful drawn, carrying what fouls the water there)
+  FX.drawFor = (p) => { C.settle(p); p.carry = ['water', 1, 0, null, 'water']; C.sickFill(p); };
+  const beside = (p, q) => (p.in || q.in ? !!p.in && p.in === q.in : far(p, q) <= 2.5);
+  FX.giveWater = (p, id) => {
+    const q = C.living(id), name = q ? q.name : C.anyone(id)?.name ?? 'them';
+    if (!q) { note(p, `${name} is dead.`); p.carry = null; return false; }
+    if (!beside(p, q)) { note(p, `Could not find ${name}.`); return false; }
+    C.settle(q); const c = p.carry; p.carry = null;
+    q.need.thirst = Math.min(1, q.need.thirst + 0.6); q.drank = S.t; q.brought = [p.id, S.t];
+    if (c && c[2] > 0 && c[3]) expose(q, fluxStrain(), ILL.flux.water * c[2], c[3], c[4] === 'jar' ? 'jar' : 'water');      // (the drink takes what fouled it, as any drink does)
+    C.sickTend(p, q);                                                         // (and the two are close a while: whatever either carries)
+    const said = `${p.name} brought me water.`; note(q, said); note(p, `Brought ${q.name} water.`); p.say = `Giving ${q.name} water.`;
+    // (woken to drink it, sitting up a moment, and lying down again)
+    const t = q.task, st = t && t.steps[t.i];
+    if (q.asleep && st && st[0] === 'sleep') { q.asleep = false; q.say = said; t.steps.splice(t.i, 0, ['do', 30, 'drink']); t.t0 = t.t1 = 0; C.wake(q, S.ms); }
+  };
 
   // --- water: what fouls a drinking place, worked out from what is there, never stored ---------------------------
   // The river runs toward larger z; a lake or the well takes only what is close.

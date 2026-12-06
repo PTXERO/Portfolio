@@ -182,6 +182,8 @@ rule('group-generic', { kind: 'scene', sev: 'odd', tpl: '(3+ sitting together)',
 rule('sick-cause', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} fell ill with {ill}. / {Ill} has come to {V}: {P} has it. ... / {Ill} has left {V}. N fell ill ... (and its "because")', claim: 'every sick, ill and outbreak entry carries its source (d.src) and a line of how it came (d.why); the source was real (a person, the dead, a grave, a stranger\'s or a trader\'s coming, a storm, a wound) and the line names the one who fell ill, and the source when it is a person; an outbreak\'s count ("N fell ill", "M died", "all lived") is its own' });
 rule('sick-chain', { kind: 'event', sev: 'false', tpl: '{P} sat by the fire with {Q}, who had {ill}, before anyone knew {Q} was sick, on N days. / {P} shared a bed with {Q} ... / {P} drank from the water below ...', claim: 'as it took: {Q} had {ill} and was catching; the setting was so (a bed: wed, or a mother and a small child; under one roof: the same roof; out of doors: within 3 m; tending or a talk: beside them; water or a pot: fouled then); the words name that setting (a bed is not said of a fire); N no more than the days (nights, times) the checker saw them so; "before anyone knew" only when it took before {Q} first fell ill; one generation more than its source; a body: "who died of {ill}" only if that is what they died of, "carried and buried" only if {P} buried them' });
 rule('sick-say', { kind: 'event', sev: 'false', tpl: '... They say {Q} brought it over the hills. / They say the trader brought it. / They say it came off {D} when {P} buried them. / They say the river is bad below the graves. / They say it was the meat. / They say {Q} has the evil eye. / They say nobody knows where it came from.', claim: 'the village\'s guess is said as theirs ("They say") and what it rests on is so as it is said: {Q} came out of the wild at that village (or a trader stopped there) in the last 21 days; {P} buried {D} in the last 14 days; a grave of the village lies by the water and it has no well; meat that lay too long is in its store; {Q} lives there; "right" (by accident, or "they could see it") only when the guess is the true source, and "they could see it" only of one plainly sick with it as it was said' });
+rule('water-why', { kind: 'why', sev: 'false', tpl: 'bring water · {Q} lay sick with {ill} and had had nothing to drink since this morning / bring water · {Q} lay sick with {ill}, with nobody at home to bring her water / get up to fetch water · I was parched', claim: 'whom water is brought to lies abed, sick with the illness named and thirsty (under 0.35) as it is weighed; "nothing to drink since ..." is said only by one who shares their roof, and says when they last drank as the calendar says it; "nobody at home to bring her water" only when no one of their house is awake, well, big enough, in the village, empty-handed and free; "her" or "him" as they are; the one bringing it is awake and well; "get up to fetch water" only by one sick and parched (thirst under 0.12)' });
+rule('water-said', { kind: 'mind', sev: 'false', tpl: 'Fetching water for {Q}. / Giving {Q} water. / Brought {Q} water. / {H} brought me water. / Parched. Getting up to drink from the jar.', claim: 'one fetching water for {Q} has that plan, for {Q}; giving or having brought {Q} water, they are at {Q}\'s side (the same building, or within 2.5 m out of doors) and {Q} lives; "{H} brought me water." is written as {H} gives it, at my side, and is what is kept of who last brought it; "Parched." only while thirst is under 0.12 and sick' });
 rule('abed-why', { kind: 'why', sev: 'false', tpl: 'lie abed · I was sick with {ill} / sleep · I was worn out / Lying abed: {ing}, day N. / Sick with {ill}. Going home to lie abed.', claim: 'a sleep chosen while the sickness weighs most reads "lie abed" and names the illness the person has (never "I am worn out"); "lie abed" only when they are sick and it weighs most; "Lying abed: ..." while they lie abed, naming the illness they have and its day (d + 1)' });
 // (the words of each setting, after the name of the one who fell ill: the line must name the setting it took in)
 const SET_RE = { bed: /^shared a bed with /, house: /^slept (?:a night|\d+ nights) under one roof with /, indoors: /^was indoors with /, fire: /^sat by the fire with /, feast: /^sat close to .* at the feast\.$/, telling: /^sat beside .* at a telling\.$/,
@@ -289,6 +291,10 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   const playLeftOf = (q) => { const t = q.task; if (!t) return 0; let ms = 0; for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] === 'do') ms += i === t.i && t.t1 ? Math.max(0, t.t1 - S.ms) : Math.round(st[1] * 1000); } return ms; };
   // (a sick person's line: lying abed, or on the way home to; see abed-why)
   const RE_ABED = /^(?:Lying abed: (.+), day (\d+)|Sick with (.+)\. Going home to lie abed)\.$/;
+  // (the sick given water: THIRSTY and PARCHED as sick.js and sim.js have them; see water-why, water-said)
+  const THIRSTY = 0.35, PARCHED = 0.12, BUSYW = new Set(['flee', 'fight', 'raid', 'douse', 'trade', 'found', 'settle', 'bringwater']);
+  const RE_WATER_WHY = /^(\S+) (?:lies|lay) sick with (.+?)(?: and (?:has|had) had nothing to drink (since last night|since this morning|since yesterday|for days)| and (?:is|was) (thirsty)|, with nobody at home to bring (her|him) water)$/;
+  const RE_WATER_SAID = /^(?:Fetching water for (\S+)|Giving (\S+) water|Brought (\S+) water|(\S+) brought me water|(Parched)(?:, and the jar is empty)?\. Getting up to drink (?:from the jar|at the water))\.$/;
   const TALKED = /^(?:A good talk with|Words with|Had a good talk with|Had a word with|Had words with|.+ stopped to talk|.+ had (?:a word|words) with me|.+ and I did not see eye to eye)/;
   const PLAY_NEAR = 5;                                                                 // a playmate named is this close (CV games that spread out: their circle's radius + 2 m)
   const RE_PLAY = /^Playing with (.+?)( by \S+| on the green)?\.$/, RE_PLAYBY = /^Playing( by \S+)\.$/;
@@ -626,7 +632,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     [/'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/, 'a possessive place ("Asa\'s house") names an owner, not someone to be near'],
   ];
   const REMOTE = new RegExp(REMOTE_WHY.map(([re]) => re.source).join('|'));
-  const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water|Passing the time at the well|Looking over the corn|Seeing what is left in the store|Standing at the edge of the wood) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ (?:had to go|went off|went in)\.$|^Waiting for .+ to play\.$|^Going over by \S+(?: \S+)? to play on\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|was out in the (?:rain|snow)|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b/;
+  const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water|Passing the time at the well|Looking over the corn|Seeing what is left in the store|Standing at the edge of the wood) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ (?:had to go|went off|went in)\.$|^Waiting for .+ to play\.$|^Going over by \S+(?: \S+)? to play on\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|was out in the (?:rain|snow)|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b|^Fetching water for \S+\.$|^Giving \S+ water\.$|^Brought \S+ water\.$|^\S+ brought me water\.$/;
   const ASKED = /^(\S+) asked me to (?:play|join)\b|^Asked (.+?) to play\./;           // a past ask: checked once, when written
   const nameRe = new Map(), reName = (n) => nameRe.get(n) || nameRe.set(n, new RegExp(`(^|[^A-Za-z])${n}(?!'s)([^A-Za-z]|$)`)).get(n);
   function farNamed(p, text, reach = 10) {
@@ -729,6 +735,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     { id: 'body-store', re: /^Carrying this back to the store\.$/, f: (p) => (p.carry && p.carry[0] === 'body' ? ['body-to-the-store', `${p.name} is carrying the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} to the store`] : null) },
     { id: 'named-near', re: /[A-Z]/, f: chkNamed },
     { id: 'abed-why', re: RE_ABED, f: (p, m) => chkAbedLine(p, m) },
+    { id: 'water-said', re: RE_WATER_SAID, f: (p, m) => chkWaterSaid(p, m) },
     { id: 'store-claim', re: /the water jar is|the woodpile is down|the woodpile is at|the woodpile was at|the store will not last|the store is thinner|a winter to lay in|the pot is (empty|nearly)|the water jar was|the woodpile was down|a fortnight's food|the store was thinner|the store was well stocked|the pot was (empty|nearly)/, f: (p, m, text) => chkStore(p, text) },
   ];
 
@@ -737,6 +744,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   function onNote(p, e) {
     const text = e[1]; let m;
     if (ILL && (m = text.match(RE_ABED))) event('abed-why', p, text, chkAbedLine(p, m), e);
+    if (ILL && (m = text.match(RE_WATER_SAID))) event('water-said', p, text, chkWaterSaid(p, m, true), e);
     const planTime = text === p.say && p.task && p.task.i === 0 && !p.task.t1;       // a plan just made: what it says, as it is said
     if ((m = text.match(RE_PLAY))) event('play-said', p, text, planTime ? playSaidAtPlan(p, m) : playSaidNow(p, m), e);
     if (planTime) {
@@ -900,6 +908,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       if (!why) continue; let m;
       const line = `${label} · ${why}`;
       if (ILL && (label === 'lie abed' || (label === 'sleep' && p.sick))) event('abed-why', p, line, chkAbedWhy(p, label, why), list);
+      if (ILL && (label === 'bring water' || label === 'get up to fetch water')) event('water-why', p, line, chkWaterWhy(p, label, why), list);
       // (a reason that says the weather says it as it is when weighed: rain in a storm too, snow only in snow)
       if (typeof why === 'string' && (m = why.match(/^(?:it (?:is|was) (raining|snowing)|there (?:is|was) a (storm))$/))) { const wk = S.weather.kind, ok = m[1] === 'raining' ? wk === 'rain' || wk === 'storm' : m[1] === 'snowing' ? wk === 'snow' : wk === 'storm'; event('wet-claim', p, line, ok ? null : ['weather', `the weather was ${wk}`], list); }
       // (reasons are kept in the past tense, as they stood when weighed, which is now: both tenses are read)
@@ -970,8 +979,46 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     if (m[3] != null) return m[3] === K.name ? null : ['other-illness', `${p.name} has ${K.name}`];
     if (m[1] !== K.ing) return ['other-illness', `${p.name} is ${K.ing}`];
     if (+m[2] !== c.d + 1) return ['wrong-day', `day ${c.d + 1} of it`];
-    if (!(p.task && p.task.k === 'sleep')) return ['not-abed', doingOf(p)];
+    if (!(p.task && (p.task.k === 'sleep' || p.task.abed))) return ['not-abed', doingOf(p)];      // (abed: a plan to lie abed, or up to drink and back to bed in it)
     return null;
+  }
+  // The sick given water (water-why, water-said; THIRSTY, PARCHED and the lines are written with RE_ABED, above).
+  const besideW = (p, q) => (p.in || q.in ? !!p.in && p.in === q.in : dist(p, q) <= 2.5 + 1e-6);
+  const freeAtHome = (c, q) => c !== q && !c.gone && !c.asleep && !c.sick && c.age >= HELPS && c.village === q.village && !c.carry && !(c.task && BUSYW.has(c.task.k));
+  function chkWaterWhy(p, label, why) {
+    if (label === 'get up to fetch water') return !/^I (?:am|was) parched$/.test(why) ? ['no-reason', why] : !p.sick ? ['not-sick', `${p.name} is not sick`] : p.need.thirst >= PARCHED ? ['not-parched', `thirst ${f1(p.need.thirst)}`] : null;
+    const m = why.match(RE_WATER_WHY); if (!m) return ['unread', why];
+    const q = named(m[1], p); if (!q) return ['no-such-person', m[1]];
+    if (p.asleep || p.sick) return ['carer-unfit', `${p.name} is ${p.asleep ? 'asleep' : 'sick'}`];
+    const K = q.sick && ILL[q.sick.k]; if (!K) return ['not-sick', `${q.name} is not sick`];
+    if (K.name !== m[2]) return ['other-illness', `${q.name} has ${K.name}`];
+    if (!(q.asleep && q.task && q.task.abed)) return ['not-abed', `${q.name}: ${doingOf(q)}`];
+    if (q.need.thirst >= THIRSTY) return ['not-thirsty', `${q.name}'s thirst ${f1(q.need.thirst)}`];
+    const mate = !!p.home && p.home === q.home;
+    if (m[3] || m[4]) {
+      if (!mate) return ['not-housemate', `${p.name} does not live under ${q.name}'s roof`];
+      if (m[3]) { if (q.drank == null) return ['drank-unknown', `when ${q.name} last drank is not kept`]; const s = C.sinceWhen(q.drank); if (s !== m[3]) return ['wrong-since', `${q.name} last drank at ${clock(q.drank)}: ${s}`]; }
+      return null;
+    }
+    if (m[5] !== (q.sex === 'f' ? 'her' : 'him')) return ['wrong-pronoun', `${q.name} is ${q.sex === 'f' ? 'a woman' : 'a man'}`];
+    const home = q.home ? S.people.find((c) => c.home === q.home && freeAtHome(c, q)) : null;
+    return home ? ['someone-at-home', `${brief(home, p)} shares ${q.name}'s roof and is free`] : null;
+  }
+  function chkWaterSaid(p, m, note = false) {
+    if (m[5]) return !p.sick ? ['not-sick', `${p.name} is not sick`] : p.need.thirst >= PARCHED ? ['not-parched', `thirst ${f1(p.need.thirst)}`] : null;
+    const name = m[1] || m[2] || m[3] || m[4], q = named(name, p) || S.people.find((x) => x.name === name) || null;
+    if (m[1]) {
+      const t = p.task, st = t && t.k === 'bringwater' ? t.steps.find((x) => x[0] === 'fx' && x[1] === 'giveWater') : null;      // (whom it is for, as the plan's last step has it: written with the plan, before anything else is)
+      if (!st) return ['no-plan', `${p.name} is ${doingOf(p)}`];
+      const r = C.anyone(st[2]); return !r || r.name !== name ? ['other', `the water is for ${r ? r.name : '#' + st[2]}`] : null;
+    }
+    if (m[4]) {
+      if (!q) return ['no-such-person', name];
+      if (note && !(p.brought && p.brought[0] === q.id && p.brought[1] === S.t)) return ['not-brought', `kept: ${JSON.stringify(p.brought)}`];
+      return besideW(p, q) ? null : ['not-beside', brief(q, p)];
+    }
+    if (!q) return ['no-such-person', name];
+    return besideW(p, q) ? null : ['not-beside', brief(q, p)];
   }
   // Where someone is as the air sees it (a babe in arms is where its carer is), and under which roof.
   const inOf = (q) => (q.age < WALKS ? (C.carer && C.carer(q))?.in || 0 : q.in);
@@ -1678,6 +1725,30 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
         a.sick = null; const w6 = chkAbedWhy(a, 'lie abed', 'I was sick with the cough');
         ok('abed-why: "lie abed" naming the illness passes; another illness, "worn out" while the sickness weighs most, "lie abed" when it does not or when well: each fails; worn out and barely sick passes', ok2(w1, null) && ok2(w2, 'other-illness') && ok2(w3, 'worn-out-while-sick') && ok2(w4, null) && ok2(w5, 'not-weighing-most') && ok2(w6, 'not-sick'), JSON.stringify([w1, w2, w3, w4, w5, w6]));
         ok('abed-why: "Lying abed: coughing, day 3." on day 3 passes; the wrong day, the wrong illness fail', ok2(l1, null) && ok2(l2, 'wrong-day') && ok2(l3, 'other-illness'), JSON.stringify([l1, l2, l3]));
+        // (water-why, water-said: one lying abed with the cough and thirsty, a housemate free to bring water, one of another house)
+        { const wa = { asleep: a.asleep, home: a.home, drank: a.drank, brought: a.brought, thirst: a.need.thirst }, wb = { asleep: b.asleep, home: b.home, task: b.task, carry: b.carry, village: b.village }, wc = { home: c3.home, asleep: c3.asleep, sick: c3.sick };
+          try {
+            a.sick = { s: 0, k: 'cough', st: 1, sev: 0.6, pk: 0.6, d: 2 }; a.asleep = true; a.task = { k: 'sleep', steps: [['sleep']], i: 0, abed: 1 }; a.need.thirst = 0.2; a.home = -31; a.drank = S.t - 30; a.leg = null; a.in = 0;
+            Object.assign(b, { home: -31, asleep: false, task: null, carry: null, sick: null, village: a.village, leg: null, in: 0, x: a.x + 1, z: a.z }); Object.assign(c3, { home: -32, asleep: false, sick: null });
+            const since = C.sinceWhen(a.drank), other = since === 'for days' ? 'since this morning' : 'for days', pro = a.sex === 'f' ? 'her' : 'him', wrongPro = a.sex === 'f' ? 'him' : 'her';
+            const y1 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and had had nothing to drink ${since}`), y2 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and had had nothing to drink ${other}`);
+            const y3 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the flux and was thirsty`), y5 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough and had had nothing to drink ${since}`);
+            const y6 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough, with nobody at home to bring ${pro} water`);
+            a.need.thirst = 0.5; const y4 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and was thirsty`); a.need.thirst = 0.2;
+            b.asleep = true; const y7 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough, with nobody at home to bring ${pro} water`), y8 = chkWaterWhy(c3, 'bring water', `${a.name} lay sick with the cough, with nobody at home to bring ${wrongPro} water`); b.asleep = false;
+            a.task = { k: 'sleep', steps: [['sleep']], i: 0 }; const y9 = chkWaterWhy(b, 'bring water', `${a.name} lay sick with the cough and was thirsty`); a.task = { k: 'sleep', steps: [['sleep']], i: 0, abed: 1 };
+            ok('water-why: a housemate\'s "nothing to drink since ..." as the calendar says it passes; the wrong "since", another illness, one not thirsty, one not of the house saying it, one not abed: each fails', ok2(y1, null) && ok2(y2, 'wrong-since') && ok2(y3, 'other-illness') && ok2(y4, 'not-thirsty') && ok2(y5, 'not-housemate') && ok2(y9, 'not-abed'), JSON.stringify([y1, y2, y3, y4, y5, y9]));
+            ok('water-why: "nobody at home to bring her water" fails while one of the house is free, passes when they are asleep, fails with the wrong pronoun', ok2(y6, 'someone-at-home') && ok2(y7, null) && ok2(y8, 'wrong-pronoun'), JSON.stringify([y6, y7, y8]));
+            a.need.thirst = 0.1; const g1 = chkWaterWhy(a, 'get up to fetch water', 'I was parched'); a.need.thirst = 0.2; const g2 = chkWaterWhy(a, 'get up to fetch water', 'I was parched');
+            const p1 = chkWaterSaid(a, 'Parched. Getting up to drink from the jar.'.match(RE_WATER_SAID)); a.need.thirst = 0.1; const p2 = chkWaterSaid(a, 'Parched, and the jar is empty. Getting up to drink at the water.'.match(RE_WATER_SAID)); a.need.thirst = 0.2;
+            ok('water-why, water-said: "get up to fetch water · I was parched" and "Parched. ..." pass while thirst is under 0.12, fail above it', ok2(g1, null) && ok2(g2, 'not-parched') && ok2(p1, 'not-parched') && ok2(p2, null), JSON.stringify([g1, g2, p1, p2]));
+            const said = (p, t, n) => chkWaterSaid(p, t.match(RE_WATER_SAID), n);
+            b.task = { k: 'bringwater', steps: [['do', 1, 'idle'], ['fx', 'giveWater', a.id]], i: 0, water: a.id }; const s1 = said(b, `Fetching water for ${a.name}.`), s2 = said(b, `Fetching water for ${c3.name}.`), s4 = said(b, `Giving ${a.name} water.`); b.task = null; const s3 = said(b, `Fetching water for ${a.name}.`);
+            a.brought = [b.id, S.t]; const s5 = said(a, `${b.name} brought me water.`, true); a.brought = [b.id, S.t - 1]; const s6 = said(a, `${b.name} brought me water.`, true);
+            b.x = a.x + 9; const s7 = said(b, `Brought ${a.name} water.`, true);
+            ok('water-said: "Fetching water for X." with that plan for X passes, for another or with no such plan fails; "Giving X water." at their side passes, 9 m off fails; "H brought me water." as it is kept passes, not so kept fails', ok2(s1, null) && ok2(s2, 'other') && ok2(s3, 'no-plan') && ok2(s4, null) && ok2(s5, null) && ok2(s6, 'not-brought') && ok2(s7, 'not-beside'), JSON.stringify([s1, s2, s3, s4, s5, s6, s7]));
+          } finally { Object.assign(a, { asleep: wa.asleep, home: wa.home, drank: wa.drank, brought: wa.brought }); a.need.thirst = wa.thirst; Object.assign(b, wb); Object.assign(c3, wc); }
+        }
       } finally {
         S.outbreaks = S.outbreaks.filter((o) => o.id !== -5); S.ills = S.ills.filter((x) => x.id !== -9); takes.delete(a.id);
         Object.assign(a, { sick: was.a.sick, task: was.a.task, x: was.a.x, z: was.a.z, leg: was.a.leg, in: was.a.in }); a.need.rest = was.a.rest; Object.assign(b, was.b);
