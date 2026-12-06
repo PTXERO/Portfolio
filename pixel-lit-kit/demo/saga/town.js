@@ -32,7 +32,7 @@ const SAY = { fire: 'close to the fire', water: 'near the water', dry: 'on dry g
 
 export function installTown(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe, building } = C, L = S.land, N = S.N;
-  C.treeRev = 0;
+  C.treeRev = 0; C.buildRev = 0;                                          // (buildRev: a building raised, finished or razed; see sick.js's drinking places)
   const built = (v, kind) => S.buildings.filter((b) => b.v === v.id && b.kind === kind && b.prog >= 1);
   const foodOf = (v) => { let n = 0; for (const f of FOOD) n += v.stock[f] || 0; return n; };
   const eaters = (v) => Math.max(1, S.people.reduce((n, p) => n + (p.village === v.id && !p.gone && p.age >= WALKS ? 1 : 0), 0));
@@ -60,11 +60,11 @@ export function installTown(C) {
     for (const t of S.trees) if (inFoot(t)) { t.gone = true; if (!done && t.age >= 10 && !t.stump) b.got.wood += 1; }
     if (S.trees.some((t) => t.gone)) { S.trees = S.trees.filter((t) => !t.gone); C.treeRev++; }
     S.nodes = S.nodes.filter((n) => !inFoot(n));
-    S.buildings.push(b); if (done) v.has[kind] = (v.has[kind] || 0) + 1;
+    S.buildings.push(b); C.buildRev++; if (done) v.has[kind] = (v.has[kind] || 0) + 1;
     if (kind === 'store' || (kind === 'hearth' && !v.has.store)) markYard(yardRect(kind, x, z), b.id, true);
     T.flush(); return b;
   }
-  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id || (p.io && p.io[0] === b.id)) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }      // (in it, or in its doorway: out of doors now)
+  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); C.buildRev++; if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id || (p.io && p.io[0] === b.id)) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }      // (in it, or in its doorway: out of doors now)
   // --- the goods yard -------------------------------------------------------------
   // Where a village piles its goods: before it has a storehouse, on the ground beside the fire; after, in front of the
   // storehouse door. That ground is kept: anyone may walk over it, but nothing is built, sown, planted or grown on it.

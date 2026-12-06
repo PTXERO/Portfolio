@@ -324,7 +324,7 @@ export function installWork(C) {
     b.prog = Math.min(0.99, (b.step + Math.min(1, b.work / def.steps[b.step][1])) / def.steps.length);
   };
   function complete(b, v, p) {
-    b.prog = 1; b.work = 0; b.t = S.t; v.has[b.kind] = (v.has[b.kind] || 0) + 1; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add((b.z + dz) * N + b.x + dx);
+    b.prog = 1; b.work = 0; b.t = S.t; C.buildRev++; v.has[b.kind] = (v.has[b.kind] || 0) + 1; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add((b.z + dz) * N + b.x + dx);
     const top = C.living(+best(Object.keys(b.by), (k) => b.by[k])) || p, n = Object.keys(b.by).length, first = !v.firsts[b.kind]; v.firsts[b.kind] = v.firsts[b.kind] || 1;
     for (const q of S.people) if (q.proj === b.id) q.proj = 0;
     if (b.kind === 'store') { C.settleYard(v, b); C.treeRev++; }

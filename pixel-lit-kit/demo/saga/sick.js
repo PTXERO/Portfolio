@@ -40,7 +40,8 @@ export function installSick(C) {
   const where = (o) => { const g = o.leg; if (!g) return [o.x, o.z]; const f = clamp((S.ms - g[2]) / (g[5] - g[2])); return [g[0] + (g[3] - g[0]) * f, g[1] + (g[4] - g[1]) * f]; };
   const strain = (id) => { for (let i = S.ills.length - 1; i >= 0; i--) if (S.ills[i].id === id) return S.ills[i]; return null; };
   function newStrain(k, from, o = {}) { const s = { id: S.next++, k, name: o.name || ILL[k].name, t: S.t, from, n: 0, last: S.t }; S.ills.push(s); return s; }
-  const fluxStrain = () => S.ills.find((s) => s.k === 'flux') || newStrain('flux', 'valley');
+  let flux = null;                                                          // (the valley's one flux, once it has been named: S.ills is only added to)
+  const fluxStrain = () => flux || (flux = S.ills.find((s) => s.k === 'flux') || newStrain('flux', 'valley'));
   const obById = (id) => { if (!id) return null; for (let i = S.outbreaks.length - 1; i >= 0; i--) if (S.outbreaks[i].id === id) return S.outbreaks[i]; return null; };
   // (tests listen here: every credit, take and first fever, as it happens; nothing is stored and nothing is drawn)
   const recs = C.sickRecs = [];
@@ -69,7 +70,7 @@ export function installSick(C) {
     if (s && immune(p, s)) f *= p.imm[s.id] - S.t > (K.imm || 0) * YEAR / 2 ? 0 : k === 'flux' ? 0.3 : k === 'pox' ? 0 : 0.05;
     if (f > 0 && p.age < 0.5 && s) { const m = C.living(p.mother); if (m && immune(m, s)) f *= 0.3; }   // a mother's protection
     f *= (1 + 0.8 * clamp((p.hungry || 0) / 200)) * (1 + 0.6 * clamp((0.4 - n.warm) / 0.4)) * (1 + 0.4 * clamp((0.3 - n.rest) / 0.3));
-    const g = p.th.find((t) => t[0] === 'grief'); if (g) f *= 1 + 0.3 * clamp(-g[1] / 0.32);
+    for (const t of p.th) if (t[0] === 'grief') { f *= 1 + 0.3 * clamp(-t[1] / 0.32); break; }
     if (K.air && (p.sick?.k === 'chill' || (p.chilled || 0) > S.t)) f *= 2;                             // a chill opens the door to the cough
     return f;
   }
@@ -90,16 +91,18 @@ export function installSick(C) {
   const keyOf = (src, how) => (src[0] === 'w' ? `w:${src[3]}:${src[4]}:${how}` : `${src[0]}:${src[1]}:${how}`);
   function expose(q, s, dose, src, how) {
     if (q.gone || dose <= 0) return; const k = s.k;
-    if (q.sick?.s === s.id || q.sick?.cs === s.id || q.inc?.s === s.id) return;                     // cs: the cough a lung fever came from
-    if (q.inc) return;                                                                             // one hidden illness at a time
-    if (q.sick && (q.sick.s || q.sick.cs)) return;                                                 // nor a second catching one while sick with one
+    if (q.inc) return;                                                                             // one hidden illness at a time (this one or another)
+    const sk = q.sick; if (sk && (sk.s || sk.cs)) return;                                          // nor a second catching one while sick with one (cs: the cough a lung fever came from)
     const f = susc(q, k, s); if (f <= 0) return;
-    const ex = q.ex || (q.ex = {}), e = ex[s.id] || (ex[s.id] = { d: 0, c: [], ep: epoch() }), key = keyOf(src, how), day = Math.floor((S.t - (NIGHT[how] ? 12 : 0)) / DAY), add = r6(dose * f);
+    const ex = q.ex || (q.ex = {}), e = ex[s.id] || (ex[s.id] = { d: 0, c: [], ep: epoch() }), day = Math.floor((S.t - (NIGHT[how] ? 12 : 0)) / DAY), add = r6(dose * f);
     e.d = r6(e.d + add);
-    let c = null; for (const x of e.c) if (x[0] === key) { c = x; break; }
-    if (!c) { c = [key, 0, how, 0, 0, -1, src]; e.c.push(c); }
+    // (the contributor with this one's key, matched by the parts the key is made of: the key is written once, for a new one)
+    const cs = e.c, w = src[0] === 'w', a1 = w ? src[3] : src[1], a2 = src[4];
+    let c = null, i = 0; for (; i < cs.length; i++) { const x = cs[i], y = x[6]; if (x[2] === how && y[0] === src[0] && (w ? y[3] === a1 && y[4] === a2 : y[1] === a1)) { c = x; break; } }
+    if (!c) { c = [keyOf(src, how), 0, how, 0, 0, -1, src]; cs.push(c); }
     c[1] = r6(c[1] + add); c[3] = r3(c[3] + (how === 'tend' || how === 'tendedby' ? 0.33 : how === 'talk' ? 0.08 : 1)); if (c[5] !== day) { c[4]++; c[5] = day; } c[6] = src;
-    if (e.c.length > 1) { e.c.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); if (e.c.length > 3) e.c.length = 3; }
+    // (largest dose first, then by key; only this one changed, and only upward, so it moves up to its place)
+    if (cs.length > 1) { while (i > 0) { const b = cs[i - 1]; if (b[1] > c[1] || (b[1] === c[1] && b[0] < c[0])) break; cs[i] = b; cs[i - 1] = c; i--; } if (cs.length > 3) cs.length = 3; }
     if (recs.length) tell('credit', { q, s, dose: add, src, how, total: e.d });
     if (1 - expNeg(e.d) > h01(q.id, s.id, (q.exn || 0) * 97 + e.ep)) infect(q, s, c);
   }
@@ -113,32 +116,44 @@ export function installSick(C) {
   C.expose = expose; C.susc = susc; C.inf = inf; C.caseOf = caseOf;
 
   // --- the hour: only the infectious are sources, so the cost is sources x people near them ------------------------
-  const eff = [];                                                            // (this hour's [x, z, in, asleep] of each person; never kept)
+  // One pass over people: a chill is looked at only for one cold, wet, chilled or building a chill (sickChill's own way
+  // out, asked first), and whoever carries something catching is a source. With no source that is all the hour costs.
+  // Where each person is this hour ([x, z, in, asleep], a babe in arms where its carer is) is worked out only for those
+  // a source could reach, the first time it is asked; nothing here is kept.
+  let EX = new Float64Array(64), EZ = new Float64Array(64), EI = new Float64Array(64), EA = new Uint8Array(64), EH = new Int32Array(64); let pass = 0;
+  const effOf = (i, q) => {
+    if (EH[i] === pass) return;
+    const b = q.age < WALKS ? C.carer(q) || q : q, g = b.leg;
+    if (!g) { EX[i] = b.x; EZ[i] = b.z; } else { const f = clamp((S.ms - g[2]) / (g[5] - g[2])); EX[i] = g[0] + (g[3] - g[0]) * f; EZ[i] = g[1] + (g[4] - g[1]) * f; }
+    EI[i] = b.in || 0; EA[i] = q.age < WALKS || b.asleep ? 1 : 0; EH[i] = pass;
+  };
   C.sickHour = () => {
-    const P = S.people;
-    for (let i = 0; i < P.length; i++) C.sickChill(P[i]);
-    let src = null;
-    for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.gone || !(p.inc || (p.sick && p.sick.s))) continue; const c = caseOf(p), x = inf(c, S.t); if (x > 0) (src || (src = [])).push([p, c, x, i]); }
+    const P = S.people, t = S.t; let src = null;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i]; if (p.gone) continue;
+      if (p.inc || p.sick) { if (p.inc || p.sick.s) { const c = caseOf(p), x = inf(c, t); if (x > 0) (src || (src = [])).push([p, c, x, i]); } continue; }
+      if (p.chl || p.need.warm < 0.45 || (p.soak || 0) > t) C.sickChill(p);
+    }
     if (S.cart?.ill && S.t < S.cart.ill.until) cartHour();
     if (!src) return;
-    eff.length = P.length;
-    for (let i = 0; i < P.length; i++) {
-      const q = P[i]; if (q.gone) { eff[i] = null; continue; }
-      const b = q.age < WALKS ? C.carer(q) || q : q, [x, z] = where(b);
-      eff[i] = [x, z, b.in || 0, !!(q.age < WALKS || b.asleep)];
-    }
+    if (EX.length < P.length) { const n = P.length * 2; EX = new Float64Array(n); EZ = new Float64Array(n); EI = new Float64Array(n); EA = new Uint8Array(n); EH = new Int32Array(n); }
+    pass = (pass + 1) | 0 || 1;                                              // (this pass's mark: a place worked out in an earlier one is not used)
+    // (who is under which roof, and who is out of doors, in the order of S.people: a source indoors looks only at those under
+    // its roof, one out of doors only at those out of doors)
+    const under = new Map(), outside = [];
+    for (let j = 0; j < P.length; j++) { const q = P[j]; if (q.gone) continue; effOf(j, q); const b = EI[j]; if (!b) outside.push(j); else { const l = under.get(b); if (l) l.push(j); else under.set(b, [j]); } }
     for (const [p, c, i, pi] of src) {
       const s = strain(c.s), K = ILL[s.k], beta = K.air + 0.25 * K.touch, bIn = K.air + K.touch; if (bIn <= 0) continue;
-      const [px, pz, pin, pa] = eff[pi], pv = !pin && village(p.village), ps = pv && C.seatedHere(p, pv, pv.x + 0.5, pv.z + 0.5);   // (seated at the fire, as its own lines count it)
-      for (let j = 0; j < P.length; j++) {
-        const q = P[j], e = eff[j]; if (!e || q === p) continue;
+      const px = EX[pi], pz = EZ[pi], pin = EI[pi], pa = EA[pi], pv = !pin && village(p.village), ps = pv && C.seatedHere(p, pv, pv.x + 0.5, pv.z + 0.5);   // (seated at the fire, as its own lines count it)
+      const near = (pin ? under.get(pin) : outside) || outside;
+      for (let n = 0; n < near.length; n++) {
+        const j = near[n], q = P[j]; if (q === p || q.inc || (q.sick && (q.sick.s || q.sick.cs))) continue;     // (expose would let these go: catching one thing already)
         let w = 0, how = '';
         if (pin) {
-          if (e[2] !== pin) continue;
           const bed = q.spouse === p.id || (q.age < 5 && q.mother === p.id) || (p.age < 5 && p.mother === q.id);
-          if (pa && e[3]) { w = bed ? W.bed : W.house; how = bed ? 'bed' : 'house'; } else { w = W.indoors; how = 'indoors'; }
+          if (pa && EA[j]) { w = bed ? W.bed : W.house; how = bed ? 'bed' : 'house'; } else { w = W.indoors; how = 'indoors'; }
         } else {
-          if (e[2]) continue; const qx = e[0], qz = e[1]; if (Math.abs(qx - px) + Math.abs(qz - pz) > R * 1.4) continue;
+          const qx = EX[j], qz = EZ[j]; if (Math.abs(qx - px) + Math.abs(qz - pz) > R * 1.4) continue;
           const dd = dist(qx, qz, px, pz); if (dd >= R) continue;
           const pk = p.task?.k, qk = q.task?.k, gp = FIRE[pk], gq = FIRE[qk];
           if (pk && pk === qk && p.task.j !== undefined && p.task.j === q.task.j) { w = W.work; how = 'work'; }      // (the same job: a plan made for one has its job's key)
@@ -157,12 +172,12 @@ export function installSick(C) {
     for (const q of S.people) { if (q.gone || q.in || q.age < WALKS) continue; const [qx, qz] = where(q), d = dist(qx, qz, c.x, c.z); if (d < 4) expose(q, s, K.air * W.trade * OUT * (1 - d / 4), ['t', c.ill.ev, 'trade'], 'trade'); }
   }
   // Moments that the hour's look cannot see: tending, a talk, carrying the dead.
-  C.sickTend = (p, q) => {     // p tends q
-    for (const [a, b, how] of [[p, q, 'tendedby'], [q, p, 'tend']]) { const c = caseOf(a); if (!c) continue; const i = inf(c, S.t); if (i <= 0) continue; const s = strain(c.s), K = ILL[s.k]; expose(b, s, (K.air * 4 + K.touch * 3) * 0.33 * i, ['p', a.id, how], how); }
-  };
+  const tendOne = (a, b, how) => { const c = caseOf(a); if (!c) return; const i = inf(c, S.t); if (i <= 0) return; const s = strain(c.s), K = ILL[s.k]; expose(b, s, (K.air * 4 + K.touch * 3) * 0.33 * i, ['p', a.id, how], how); };
+  C.sickTend = (p, q) => { tendOne(p, q, 'tendedby'); tendOne(q, p, 'tend'); };     // p tends q
+  const talkOne = (a, b) => { const c = caseOf(a); if (!c) return; const i = inf(c, S.t); if (i <= 0) return; const s = strain(c.s); expose(b, s, ILL[s.k].air * 1.5 * (5 / 60) * i, ['p', a.id, 'talk'], 'talk'); };
   C.sickTalk = (p, q) => {
     if (!(p.inc || p.sick?.s || q.inc || q.sick?.s) || p.asleep || q.asleep) return;
-    for (const [a, b] of [[p, q], [q, p]]) { const c = caseOf(a); if (!c) continue; const i = inf(c, S.t); if (i <= 0) continue; const s = strain(c.s); expose(b, s, ILL[s.k].air * 1.5 * (5 / 60) * i, ['p', a.id, 'talk'], 'talk'); }
+    talkOne(p, q); talkOne(q, p);
   };
   // Tending eases a fever and saves lives (death x0.7), but once a day: it lowers the peak and the present severity a little.
   C.sickHeal = (q, s) => { const c = q.sick; if (!c) return; const day = calendar().day; if (c.tn !== day) { const e = (ILL[c.k]?.ease ?? 1) * s / 3; c.pk = r3(Math.max(0.12, c.pk - e)); c.sev = r3(Math.max(0.05, c.sev - e)); } c.tended = true; c.tn = day; };
@@ -178,27 +193,54 @@ export function installSick(C) {
     return r;
   };
   const wellAt = (x, z, r) => S.buildings.find((b) => b.kind === 'well' && b.prog >= 1 && dist(b.x + 0.5, b.z + 0.5, x, z) < r);
-  function foulAt(x, z) {
-    const well = wellAt(x, z, 2.5), out = [0, null], rx = Math.round(x), rz = Math.round(z);
-    const add = (f, kind, id) => { if (f <= 0) return; out[0] += f; if (!out[1] || f > out[1][5]) out[1] = ['w', rx, rz, kind, id, f]; };
-    const k = (sx, sz, near) => { if (well) { const d = dist(sx, sz, x, z); return d < 12 ? 0.3 * (1 - d / 12) : 0; } const u = upstream(sx, sz, x, z, near); return u > 0 && byWater(sx, sz) ? u : 0; };
-    for (const g of S.graves) { const fresh = S.t - g.t < 90 * DAY, f0 = fresh ? 2 + (/flux/.test(S.dead[g.who]?.cause || '') ? 10 : 0) : 0.3; add(f0 * k(g.x + 0.5, g.z + 0.5, 10), 'grave', g.who); }   // only the belly sickness fouls water from the grave
-    for (const b of S.bodies) if (!b.held) add((15 + (b.ill && strain(b.ill.s)?.k === 'flux' ? 20 : 0)) * k(b.x, b.z, 8), 'body', b.id);   // any body rots into the water; a flux body far worse
-    for (const it of S.items) if (it.type === 'carcass') add(10 * k(it.x, it.z, 8), 'carcass', it.id);
-    // the village's own waste: homes within 30 m of where the water is drawn (rain washes it in); a well takes a third
-    let homes = null;
-    for (const b of S.buildings) if (HOME[b.kind] && b.prog >= 1 && Math.abs(b.x + 1 - x) < 30 && Math.abs(b.z + 1 - z) < 30 && dist(b.x + 1, b.z + 1, x, z) < 30) { homes ??= new Map(); homes.set(b.v, (homes.get(b.v) || 0) + 1); }
-    if (homes) for (const v of S.villages) { const n = homes.get(v.id); if (n && v.pop) add(0.08 * n * (S.weather.wet ? 1.5 : 1) * (1 + Math.max(0, S.weather.temp - 12) / 4) * (well ? 0.3 : 1), 'village', v.id); }
-    if (S.outbreaks.some((o) => !o.t1 && o.k === 'flux')) for (const p of S.people) { if (p.gone || !p.sick?.s || p.sick.k !== 'flux' || p.sick.st !== 1) continue; const h = C.home(p), hx = h ? h.x + 1 : p.x, hz = h ? h.z + 1 : p.z; add(25 * k(hx, hz, 12), 'sick', p.id); }
-    out[0] = r3(out[0]); return out;
+  // How much of what lies at (sx, sz) reaches water drawn at (x, z): a well only what seeps from close by.
+  const reach = (well, sx, sz, x, z, near) => { if (well) { const d = dist(sx, sz, x, z); return d < 12 ? 0.3 * (1 - d / 12) : 0; } const u = upstream(sx, sz, x, z, near); return u > 0 && byWater(sx, sz) ? u : 0; };
+  // A drinking place's fixed facts, kept while the buildings stand as they are (C.buildRev: one raised, finished or razed):
+  // whether it is a well, its homes within 30 m by village, and the graves whose seepage reaches it with how much of it
+  // does (the land never changes and graves are only ever added, so each grave is looked at once). Nothing here is stored
+  // in S; whatever changes from one drink to the next (fresh graves, bodies, carcasses, weather, the sick) is read each time.
+  let spots = new Map(), nSpots = 0;
+  function spotOf(x, z) {
+    let m = spots.get(x); if (!m) { if (nSpots > 600) { spots = new Map(); nSpots = 0; } spots.set(x, (m = new Map())); }
+    let sp = m.get(z);
+    if (!sp || sp.rev !== C.buildRev || sp.nb !== S.buildings.length) {
+      const well = !!wellAt(x, z, 2.5); let homes = null;
+      for (const b of S.buildings) if (HOME[b.kind] && b.prog >= 1 && Math.abs(b.x + 1 - x) < 30 && Math.abs(b.z + 1 - z) < 30 && dist(b.x + 1, b.z + 1, x, z) < 30) { homes ??= new Map(); homes.set(b.v, (homes.get(b.v) || 0) + 1); }
+      if (!sp) nSpots++;
+      sp = { rev: C.buildRev, nb: S.buildings.length, well, homes, gs: null, gn: 0, g: [] }; m.set(z, sp);
+    }
+    const G = S.graves; if (sp.gs !== G || sp.gn > G.length) { sp.gs = G; sp.gn = 0; sp.g = []; }
+    for (; sp.gn < G.length; sp.gn++) { const g = G[sp.gn], r = reach(sp.well, g.x + 0.5, g.z + 0.5, x, z, 10); if (r > 0) sp.g.push(g, r); }
+    return sp;
   }
+  // (what the last read found, so that a drink makes nothing it does not keep: the total, rounded as foulAt gives it, and
+  // the source that fouls it most with how much)
+  let FT = 0, FK = '', FI = 0, FV = 0;
+  function foulRead(x, z) {
+    const sp = spotOf(x, z), well = sp.well; let tot = 0, any = false; FK = ''; FI = 0; FV = 0;
+    const add = (f, kind, id) => { if (f <= 0) return; tot += f; if (!any || f > FV) { any = true; FK = kind; FI = id; FV = f; } };
+    for (let i = 0, g = sp.g; i < g.length; i += 2) { const gr = g[i], fresh = S.t - gr.t < 90 * DAY, f0 = fresh ? 2 + (/flux/.test(S.dead[gr.who]?.cause || '') ? 10 : 0) : 0.3; add(f0 * g[i + 1], 'grave', gr.who); }   // only the belly sickness fouls water from the grave
+    for (const b of S.bodies) if (!b.held) add((15 + (b.ill && strain(b.ill.s)?.k === 'flux' ? 20 : 0)) * reach(well, b.x, b.z, x, z, 8), 'body', b.id);   // any body rots into the water; a flux body far worse
+    for (const it of S.items) if (it.type === 'carcass') add(10 * reach(well, it.x, it.z, x, z, 8), 'carcass', it.id);
+    // the village's own waste: homes within 30 m of where the water is drawn (rain washes it in); a well takes a third
+    const homes = sp.homes;
+    if (homes) for (const v of S.villages) { const n = homes.get(v.id); if (n && v.pop) add(0.08 * n * (S.weather.wet ? 1.5 : 1) * (1 + Math.max(0, S.weather.temp - 12) / 4) * (well ? 0.3 : 1), 'village', v.id); }
+    if (S.outbreaks.some((o) => !o.t1 && o.k === 'flux')) for (const p of S.people) { if (p.gone || !p.sick?.s || p.sick.k !== 'flux' || p.sick.st !== 1) continue; const h = C.home(p), hx = h ? h.x + 1 : p.x, hz = h ? h.z + 1 : p.z; add(25 * reach(well, hx, hz, x, z, 12), 'sick', p.id); }
+    FT = r3(tot); if (!any) FK = '';
+    return sp;
+  }
+  // (the source as a drink or a bucket records it, ['w', x, z, kind, id]: one kept per drinking place while it is the same
+  // source, so that a hundred drinks there share it; nothing ever changes a source once made)
+  const ref5 = (sp, x, z) => { let m = sp.m5; if (!m || m[3] !== FK || m[4] !== FI) sp.m5 = m = ['w', Math.round(x), Math.round(z), FK, FI]; return m; };
+  function foulAt(x, z) { foulRead(x, z); return [FT, FK ? ['w', Math.round(x), Math.round(z), FK, FI, FV] : null]; }
   C.foulAt = foulAt;
   C.sickDrink = (p, jar) => {
     const v = village(p.village); let f = 0, src = null;
-    if (jar) { if (!v || !v.jarFoul) return; [f, src] = v.jarFoul; } else [f, src] = foulAt(p.x, p.z);
-    if (f > 0 && src) expose(p, fluxStrain(), ILL.flux.water * f, src.slice(0, 5), jar ? 'jar' : 'water');
+    if (jar) { const j = v && v.jarFoul; if (!j) return; f = j[0]; src = j[1]; if (src && src.length > 5) src = src.slice(0, 5); }
+    else { const sp = foulRead(p.x, p.z); f = FT; if (f > 0 && FK) src = ref5(sp, p.x, p.z); }
+    if (f > 0 && src) expose(p, fluxStrain(), ILL.flux.water * f, src, jar ? 'jar' : 'water');
   };
-  C.sickFill = (p) => { if (!p.carry) return; const [f, src] = foulAt(p.x, p.z); if (f > 0) { p.carry[2] = f; p.carry[3] = src.slice(0, 5); } };
+  C.sickFill = (p) => { if (!p.carry) return; const sp = foulRead(p.x, p.z); if (FT > 0) { p.carry[2] = FT; p.carry[3] = ref5(sp, p.x, p.z); } };
   C.sickPour = (p, n, before) => {
     const v = village(p.village); if (!v) return; const f = p.carry?.[2] || 0, src = p.carry?.[3] || null, j = v.jarFoul || [0, null], tot = before + n;
     if (!f && !j[0]) return; const mix = r3((j[0] * before + f * n) / Math.max(1, tot));
