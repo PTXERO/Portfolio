@@ -186,7 +186,7 @@ rule('water-why', { kind: 'why', sev: 'false', tpl: 'bring water · {Q} lay sick
 rule('water-said', { kind: 'mind', sev: 'false', tpl: 'Fetching water for {Q}. / Giving {Q} water. / Brought {Q} water. / {H} brought me water. / Parched. Getting up to drink from the jar.', claim: 'one fetching water for {Q} has that plan, for {Q}; giving or having brought {Q} water, they are at {Q}\'s side (the same building, or within 2.5 m out of doors) and {Q} lives; "{H} brought me water." is written as {H} gives it, at my side, and is what is kept of who last brought it; "Parched." only while thirst is under 0.12 and sick' });
 rule('abed-why', { kind: 'why', sev: 'false', tpl: 'lie abed · I was sick with {ill} / sleep · I was worn out / Lying abed: {ing}, day N. / Sick with {ill}. Going home to lie abed.', claim: 'a sleep chosen while the sickness weighs most reads "lie abed" and names the illness the person has (never "I am worn out"); "lie abed" only when they are sick and it weighs most; "Lying abed: ..." while they lie abed, naming the illness they have and its day (d + 1)' });
 // (the words of each setting, after the name of the one who fell ill: the line must name the setting it took in)
-const SET_RE = { bed: /^shared a bed with /, house: /^slept (?:a night|\d+ nights) under one roof with /, indoors: /^was indoors with /, fire: /^sat by the fire with /, feast: /^sat close to .* at the feast\.$/, telling: /^sat beside .* at a telling\.$/,
+const SET_RE = { bed: /^shared a bed with /, house: /^slept (?:a night|\d+ nights) under the same roof as /, indoors: /^was indoors with /, fire: /^sat by the fire with /, feast: /^sat close to .* at the feast\.$/, telling: /^sat beside .* at a telling\.$/,
   work: /^worked side by side with /, play: /^played with /, tend: /^tended /, tendedby: /^was tended by /, talk: /^stopped to talk with /, near: /^(?:was near .* on \d+ days\.$|passed close by )/ };
 
 // Rules retired, with the reason (named in the report so a reader knows they were not just dropped):
@@ -1759,9 +1759,11 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       if (fs.existsSync(fx)) {
         const w2 = createSim({ state: zlib.gunzipSync(fs.readFileSync(fx)).toString('utf8') }), k2 = watch(w2, { seed: 1 }), R = k2.run.rules;
         w2.C.sickForce(w2.S.villages.find((u) => u.pop > 0), 'cough');
-        for (let k = 0; k < 8 * 24 * 6; k++) { w2.stepMs(600000); k2.look(); }
+        // (eight days, and on a day at a time, to sixteen at most, until three have fallen ill: how fast it goes round is the
+        // world's own, and what is under test is that each is read as it happens)
+        let days = 0; for (; days < 16 && (days < 8 || R['sick-cause'].events < 3 || R['sick-chain'].events < 4); days++) for (let k = 0; k < 24 * 6; k++) { w2.stepMs(600000); k2.look(); }
         const n = R['sick-cause'].events, nc = R['sick-chain'].events, ny = R['sick-say'].events, na = R['abed-why'].events + R['abed-why'].shown, nb = ['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].reduce((t, id) => t + R[id].bad + R[id].badEvents, 0);
-        ok('sick rules: a cough brought by a stranger into a lived village and let go round eight days is read as it goes (each first fever, each take, the guess, the sick abed), and passes', n >= 3 && nc >= 4 && ny >= 1 && na >= 10 && nb === 0, `${n} entries, ${nc} chain reads, ${ny} guesses, ${na} abed reads, ${nb} bad: ${JSON.stringify(['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].map((id) => R[id].ex[0]).filter(Boolean))}`);
+        ok('sick rules: a cough brought by a stranger into a lived village and let go round eight days or more is read as it goes (each first fever, each take, the guess, the sick abed), and passes', n >= 3 && nc >= 4 && ny >= 1 && na >= 10 && nb === 0, `${days} days: ${n} entries, ${nc} chain reads, ${ny} guesses, ${na} abed reads, ${nb} bad: ${JSON.stringify(['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].map((id) => R[id].ex[0]).filter(Boolean))}`);
       }
     }
     return out;

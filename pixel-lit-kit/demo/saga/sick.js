@@ -1,7 +1,7 @@
 // Emberwick Saga: sickness with real causes and real spread.
 // Every case has a cause on record: another sick person and how they met, a body, a water source and what fouled it,
 // food, cold and wet, a wound, or someone who came from outside already carrying it. Spread is measured from what
-// people actually did (who slept under one roof, sat by the fire, worked side by side, tended, talked, carried the
+// people actually did (who slept under the same roof, sat by the fire, worked side by side, tended, talked, carried the
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
@@ -19,8 +19,8 @@ export const ILL = {
   rot: { name: 'wound-rot', ing: 'feverish from a festering wound', catch: 0, dur: [5, 10], pk: [0.4, 0.9], K: 0.25 },
 };
 // How close and how long counts, per setting (weight per hour together). Outdoors the air carries it off.
-const W = { bed: 2.5, house: 1.5, indoors: 1.0, fire: 1.0, feast: 0.8, telling: 0.8, work: 0.8, play: 1.2, near: 0.4, trade: 1.0 };
-const OUT = 1.0, R = 3;                                                      // outdoor share; metres
+export const W = { bed: 2.5, house: 1.5, indoors: 1.0, fire: 1.0, feast: 0.8, telling: 0.8, work: 0.8, play: 1.2, near: 0.4, trade: 1.0 };
+export const OUT = 1.0, R = 3;                                                      // outdoor share; metres
 const HOME = { tent: 1, hut: 1 };
 const FIRE = { social: 'fire', warm: 'fire', eat: 'fire', feast: 'feast', tell: 'telling', listen: 'telling', idle: 'near' };
 const NIGHT = { bed: 1, house: 1 };                                          // settings counted by nights (noon to noon), not days
@@ -525,7 +525,7 @@ export function installSick(C) {
 
   // --- the true chain, in words. The villagers do not know it; the Chronicle shows it as what really happened. ----
   const SETTING = {
-    bed: (a, b) => `${a} shared a bed with ${b}`, house: (a, b, n) => `${a} slept ${n > 1 ? `${n} nights` : 'a night'} under one roof with ${b}`,
+    bed: (a, b) => `${a} shared a bed with ${b}`, house: (a, b, n) => `${a} slept ${n > 1 ? `${n} nights` : 'a night'} under the same roof as ${b}`,
     indoors: (a, b, n) => `${a} was indoors with ${b}${n > 1 ? ` on ${n} days` : ''}`, fire: (a, b, n) => `${a} sat by the fire with ${b}${n > 1 ? ` on ${n} days` : ''}`,
     feast: (a, b) => `${a} sat close to ${b} at the feast`, telling: (a, b) => `${a} sat beside ${b} at a telling`, work: (a, b, n) => `${a} worked side by side with ${b}${n > 1 ? ` on ${n} days` : ''}`,
     play: (a, b, n) => `${a} played with ${b}${n > 1 ? ` on ${n} days` : ''}`, tend: (a, b, n) => `${a} tended ${b}${n > 1 ? ` ${n} times` : ''}`, tendedby: (a, b, n) => `${a} was tended by ${b}${n > 1 ? ` ${n} times` : ''}`,
@@ -541,23 +541,24 @@ export function installSick(C) {
         const q = C.anyone(src[1]), r = q && c.s ? rowOf(q.id, c.s, c.t0) : null, on = r ? r[4] : q?.sick?.s === c.s ? q.sick.on : null;
         const hidden = on != null && c.t0 < on ? `, before anyone knew ${q.name} was sick` : '', f = SETTING[c.how] || SETTING.near, n = c.how === 'tend' || c.how === 'tendedby' ? Math.max(1, Math.round((c.hours || 0) / 0.33)) : c.days;
         // (who had it comes straight after their name: "sat by the fire with Asa, who had the cough, on 3 days.")
-        const who = `${q ? nm(q) : 'someone'}, who had ${ill}${hidden}`, t = f(a, '\u0000', n);
+        const who = `${q ? q.name : 'someone'}, who had ${ill}${hidden}`, t = f(a, '\u0000', n);      // (plain names on both sides: no epithet for one and not the other)
         return t.endsWith('\u0000') ? `${t.replace('\u0000', who)}.` : `${t.replace('\u0000', `${who},`)}.`;
       }
       case 'b': {     // ("died of" it only if that is what they died of; "buried" only if this one laid them in the ground)
         const dead = S.dead[src[1]], who = dead?.name ?? 'the dead', of = !!dead && dead.cause === `of ${ill}`;
         let buried = false; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (dead && e.t < dead.died) break; if (e.type === 'burial' && e.who[0] === p.id && e.who[1] === src[1]) { buried = true; break; } }
-        return `${a} ${buried ? 'carried and buried' : 'carried the body of'} ${who}, who ${of ? `died of ${ill}` : `had ${ill} when ${dead?.sex === 'f' ? 'she' : dead?.sex === 'm' ? 'he' : 'they'} died`}.`;
+        const they = !dead ? 'they' : dead.sex === p.sex ? dead.name : dead.sex === 'f' ? 'she' : 'he';      // (the name again where "he" or "she" could be either of them)
+        return `${a} ${buried ? 'carried and buried' : 'carried the body of'} ${who}, who ${of ? `died of ${ill}` : `had ${ill} when ${they} died`}.`;
       }
       case 'w': {
-        const what = src[3] === 'grave' ? `the graves, where ${C.anyone(src[4])?.name ?? 'someone'} lies` : src[3] === 'body' ? `where ${C.anyone(src[4])?.name ?? 'a body'} lay unburied` : src[3] === 'carcass' ? 'a rotting carcass' : src[3] === 'village' ? `the houses of ${village(src[4])?.name ?? 'the village'}` : `${C.anyone(src[4])?.name ?? 'a sick neighbour'}'s house, where the flux was`;
+        const what = src[3] === 'grave' ? `the graves, where ${C.anyone(src[4])?.name ?? 'someone'} lies` : src[3] === 'body' ? (C.anyone(src[4]) ? `where ${C.anyone(src[4]).name}'s body lay` : 'where a body lay') : src[3] === 'carcass' ? 'a rotting carcass' : src[3] === 'village' ? `the houses of ${village(src[4])?.name ?? 'the village'}` : `${C.anyone(src[4])?.name ?? 'a sick neighbour'}'s house, where the flux was`;
         // (a well: "the well by the graves", "the well among the houses", "the well, close to ..."; the river: "the water below ...")
         const fromWell = !!wellAt(src[1], src[2], 3), well = `the well ${src[3] === 'grave' ? 'by' : src[3] === 'village' ? 'among' : 'close to'} ${what}`;
         if (c.how === 'jar') return fromWell ? `${a} drank from the jar, filled at ${well}.` : `${a} drank from the jar, filled from the water below ${what}.`;
         return fromWell ? `${a} drank from ${well}.` : `${a} drank from the water below ${what}.`;
       }
       case 'f': { if (src[2] !== 'pot') return src[4] ? `${a} ate meat from a beast found dead.` : `${a} ate meat from a carcass that had lain ${dayWord(Math.max(1, src[3] || 1))}.`;
-        const cook = C.anyone(src[1]); return `${a} ate from the pot that ${cook ? `${cook.name} cooked while ${cook.sex === 'f' ? 'she' : 'he'}` : 'someone cooked while they'} had the flux.`; }
+        const cook = C.anyone(src[1]); return `${a} ate from the pot that ${cook ? `${cook.name} cooked while ${cook.sex === p.sex ? cook.name : cook.sex === 'f' ? 'she' : 'he'}` : 'someone cooked while they'} had the flux.`; }
       case 't': return `A trader came to the store coughing, and ${a} stood by the cart.`;
       case 'x': return `${a} came over the hills already carrying ${ill}.`;
       case 'c': return `${a} ${CHILL[src[1]] || 'took a chill'}.`;
