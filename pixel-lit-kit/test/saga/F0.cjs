@@ -1,6 +1,6 @@
 // F0: the baselines every later build is measured against (build 25, on build 24's world), checked. Standalone:
-//   node test/saga/F0.cjs            (about a minute on four cores: 65 s beside two other busy processes; SAGA_DIR=<sim
-//                                    folder> to test another copy)
+//   node test/saga/F0.cjs            (under a minute on four cores: 53 s alone, 65 s beside two other busy processes;
+//                                    SAGA_DIR=<sim folder> to test another copy)
 // 1. sim.hash(): FNV-1a over the save text; equal states hash equal (the same seed twice, a save loaded, a fork), one
 //    step of a minute changes it, and a save and load keeps it.
 // 2. The digest's projection (stats.js): a key listed in DIGEST_SKIP, added or changed (a new reason on a person, a
@@ -20,11 +20,13 @@
 //    nine more unchanged runs of each set (test/fixtures/ensemble-calib.json) within the chaos, and a valley where no
 //    child is conceived once it holds 30 people changed, on its births. (Conceiving half as likely again it finds within
 //    the chaos, and says so: a year's births hardly see it.)
-// 6. C.prof by domain: the profile changes no world (sim.hash with it on and off); its total is the step's own time,
-//    timed outside it (within 5%: a profile that missed part of the step would fall short); every domain is entered,
-//    and what no domain claims ('rest') is under a third of the step, in the profile and in the bench's shares (a
-//    domain's handlers left unwrapped would fall to 'rest'); without opts.prof there is no profile at all. (The shares
-//    themselves add up to the step by construction: 'rest' is what the domains leave.)
+// 6. C.prof by domain: the profile changes no world (sim.hash with it on and off), and without opts.prof there is no
+//    profile at all. Its total cannot fall short of the step: P.root wraps stepMs itself, so the total is the step's
+//    own time by construction, and the check that it is within 5% of the step timed outside it shows only that the
+//    wrapped stepMs is the one the API runs. The checks that bite are two, in the profile and in the bench's shares:
+//    every domain is entered, and what no domain claims ('rest') is under a third of the step. A domain whose
+//    handlers were left unwrapped is never entered, and its time falls to 'rest'. (The shares add up to the step by
+//    construction too: 'rest' is what the domains leave.)
 // 7. The dice (test/fixtures/rnd-stream.json): seeds 3 and 7 over 60 days draw as recorded, decision by decision.
 // 8. The bench seam: saga-bench --hash-only with opts.prof on every world agrees across its stride patterns, save and
 //    load and fork, and with the reference taken on build 24 (test/fixtures/hashes-b24.json), on seed 3's 60 days.
@@ -126,6 +128,8 @@ const H = require('./harness.cjs');
     for (let d = 0; d < 3; d++) { a.stepMs(DAYMS); const t0 = performance.now(); b.stepMs(DAYMS); wall += performance.now() - t0; }
     const r = b.C.prof.report(), rest = r.ms.rest || 0, quiet = stats.DOMAINS.filter((d) => d !== 'rest' && !(r.calls[d] > 0));
     check('C.prof: off by default (no profile), and the world with it on is the same world', a.C.prof === null && a.hash() === b.hash() && createSim({ state: b.save() }).hash() === a.hash());
+    // (The total is P.root's, which wraps stepMs: it is the step's time by construction and only shows the wrapped step
+    // is the one run. Every domain entered, and rest under a third, are what would catch a domain left unwrapped.)
     check('C.prof: its total is the step timed outside it (within 5%), every domain is entered, and what none claims is under a third', Math.abs(r.total - wall) <= 0.05 * wall && !quiet.length && rest < r.total / 3,
       `${r.total.toFixed(1)} of ${wall.toFixed(1)} ms timed outside, in ${r.steps} steps; ${quiet.length ? `never entered: ${quiet.join(', ')}; ` : ''}rest ${(100 * rest / r.total).toFixed(1)}%`);
   }
