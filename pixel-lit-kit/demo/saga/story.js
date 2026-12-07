@@ -471,7 +471,7 @@ export function storyOf(S, o = {}) {
       if (all.length > 2 && sameDay(all)) text += ', all on one day';
       // (four others or fewer are each named with their count; of more, the three fought most often, if any was fought twice)
       const often = per.slice(0, 3).filter((x) => x.L.length > 1);
-      text += per.length <= 4 ? `: ${list(per.map((x) => `${x.name} ${t.times(x.L, 'brawl')}`))}` : often.length ? `, most often with ${list(often.map((x) => `${x.name} (${t.times(x.L, 'brawl')})`))}` : ', once with each';
+      text += per.length <= 4 ? `: ${list(per.map((x) => `${x.name} ${t.times(x.L, 'brawl')}`))}` : often.length ? `, most often with ${list(often.map((x) => `${x.name} ${t.times(x.L, 'brawl')}`))}` : ', once with each';
       hubs.push(gather(`quarrels:${id}${best.a[0].year ? `|${best.a[0].year}` : ''}`, 'quarrel', per.map((x) => x.st), { text, counts: t.counts }, { who: [id], why: true, up: Math.min(8, 2 * (per.length - 1)) }));
       const set = new Set(best.a); Q = Q.filter((st) => !set.has(st)); for (const st of best.a) gone.add(st);
     }

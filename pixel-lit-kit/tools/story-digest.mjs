@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Emberwick Saga: the digest of one fixed week of the year-10 world, as plain text, for the reader's test (build 29).
 // It prints what a returning watcher would be told of that week (sim.story.digest: the headlines by worth, each with
-// its why and its place, then how many smaller things), and under each headline what one tap opens (the lines the
-// story folds). Beside it, in a separate file, the answers to five questions about the same week taken straight from
+// its days, its place, its why and who the people in it were then; then the smaller things, each with its days and its
+// place), and under each headline what one tap opens (the lines the story stands for). Beside it, in a separate file, the answers to five questions about the same week taken straight from
 // the raw lines, with no story code in between: who died and of what, which village is in trouble and why, the biggest
 // event, who is quarrelling, what is being built. A reader answers from the first file; the second is the key.
 //
@@ -28,29 +28,51 @@ const village = (id) => S.villages.find((v) => v.id === id)?.name ?? '';
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 // ---- the digest, as the page would say it ------------------------------------------------------------------------------
+// Every story has its days, its place and (where the record gives one) its why with the day of that cause; a headline
+// names who the people in its sentence were then; what one tap opens is listed under it, a sentence written several
+// times once, with its days.
+const dayNo = (t) => Math.floor(t / DAY), times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+const whenOf = (h) => (dayNo(h.t0) === dayNo(h.t1) ? date(h.t1) : `${date(h.t0)} to ${date(h.t1)}`);
+const whereOf = (h) => st.where(h).text || 'no village is named';
+function whyOf(h) {
+  if (h.whyAt) return `Why: see number ${h.whyAt}.`;
+  const w = h.why; if (!w) return '';
+  if (w.said !== undefined || h.kind === 'outbreak') return `Why: ${w.text} (The village does not know this.)${w.said ? ` ${w.said}${w.says === 'none' ? '' : w.right ? ' They are right.' : ' They are wrong.'}` : ''}`;
+  return `${h.kind === 'quarrel' ? (w.back > 0 ? 'This goes back to' : 'Before it') : 'Why'}: ${w.text} (${date(w.t)}${w.old ? '; an old matter' : ''})`;
+}
+// the lines a story stands for, its own and those of the stories told under it, oldest first
+function linesOf(h) { const L = st.lines(h); if (!h.under || h.bundle) return L; const has = new Set(L.map((e) => e.id)); for (const c of h.under) for (const e of linesOf(c)) if (!has.has(e.id)) { has.add(e.id); L.push(e); } return L.sort((x, y) => x.id - y.id); }
+function writtenOf(G) {
+  const days = []; for (const e of G) { const d = date(e.t), last = days[days.length - 1]; if (last && last[0] === d) last[1]++; else days.push([d, 1]); }
+  return days.length === 1 ? `written ${times(G.length)}, all on ${days[0][0]}` : `written ${times(G.length)}: ${days.map(([d, k]) => (k > 1 ? `${d} (${times(k)})` : d)).join(', ')}`;
+}
+function opens(h, out) {
+  if (h.bundle) { out.push(`   One tap opens them one by one (${h.under.length}):`); for (const c of h.under.slice(0, 12)) out.push(`     - ${c.text} (${whenOf(c)}; ${whereOf(c)})`); if (h.under.length > 12) out.push(`     - and ${h.under.length - 12} more like these`); return; }
+  const L = linesOf(h), by = new Map(); for (const e of L) { const g = by.get(e.text); if (g) g.push(e); else by.set(e.text, [e]); }
+  const G = [...by.values()];
+  out.push(`   One tap opens ${L.length === 1 ? 'its one line' : `its ${L.length} lines`}:`);
+  for (const g of G.slice(0, 12)) out.push(g.length > 1 ? `     - ${g[0].text} (${writtenOf(g)})` : `     - ${date(g[0].t)}: ${g[0].text}`);
+  if (G.length > 12) out.push(`     - and ${G.slice(12).reduce((n, g) => n + g.length, 0)} more lines`);
+}
 function digestText() {
-  const dg = st.digest({ from, to }, { max, words: 'that week' }), out = [], met = new Set();
+  const dg = st.digest({ from, to }, { max, words: 'that week' }), out = [];
   out.push(`What happened in the valley in ${NUM[days] || days} days, from ${date(from)} to ${date(to - 1)}.`);
   out.push(`${dg.lines} lines were written in that time. ${dg.faint ? `${dg.lines - dg.faintLines} of them` : 'They'} make ${dg.stories} stories; these are the ${NUM[dg.heads.length] || dg.heads.length} that matter most.`, '');
   dg.heads.forEach((h, i) => {
     out.push(`${i + 1}. ${h.text}`);
-    out.push(`   When: ${st.ago(h.t1, to - 1).rel} (${date(h.t1)})${h.open ? ', and still going on' : ''}`);
-    if (h.why) out.push(`   Why: ${h.why.text}${h.why.old ? ` (long-standing: on record since ${h.why.date})` : ''}${h.why.said ? ` ${h.why.said} That is ${h.why.right ? 'right' : 'not so'}.` : ''}`);
-    else out.push('   Why: the record gives no cause of another kind.');
-    const v = h.at && h.at.v ? village(h.at.v) : village(h.villages[0]);
-    out.push(`   Where: ${h.at ? (v ? `at ${v}` : 'a spot in the valley') : 'no one place'}`);
-    // a first mention says who someone was then
-    const who = []; for (const e of st.lines(h)) for (const id of e.who) { if (met.has(id) || who.length >= 4) continue; const g = st.gloss(id, e.t, e); if (g && g.text) { met.add(id); who.push(g.text); } }
-    if (who.length) out.push(`   Who they were then: ${who.join('; ')}.`);
-    const L = st.lines(h);
-    out.push(`   One tap opens ${L.length === 1 ? 'its one line' : `its ${L.length} lines`}:`);
-    for (const e of L.slice(0, 12)) out.push(`     - ${date(e.t)}: ${e.text}`);
-    if (L.length > 12) out.push(`     - and ${L.length - 12} more like these`);
+    out.push(`   When: ${whenOf(h)}${h.open ? ', and still going on' : ''}`);
+    out.push(`   Where: ${whereOf(h)}`);
+    const why = whyOf(h); if (why) out.push(`   ${why}`);
+    // who the people the sentence names were then (as the page says it at a first mention)
+    const lead = st.lines(h).find((e) => e.id === h.lead) || st.lines(h).pop(), who = [];
+    for (const r of h.refs) { if (r[0] !== 'p' || who.length >= 6) continue; const g = st.gloss(+r.slice(1), lead.t, lead); if (g && g.words && h.text.includes(g.name.split(' ')[0])) who.push(`${g.name.split(' ')[0]}, ${g.words}`); }
+    if (who.length) out.push(`   Who: ${who.join('; ')}.`);
+    opens(h, out);
     out.push('');
   });
   if (dg.rest) {
     out.push(`and ${NUM[dg.rest] || dg.rest} smaller ${dg.rest === 1 ? 'thing' : 'things'} (${dg.restLines} ${dg.restLines === 1 ? 'line' : 'lines'}). One tap on that opens them:`);
-    for (const h of dg.more) out.push(`     - ${h.text}${h.why ? ` Why: ${h.why.text}` : ''}`);
+    for (const h of dg.more) { const why = whyOf(h); out.push(`     - ${h.text} (${whenOf(h)}; ${whereOf(h)})${why ? ` ${why}` : ''}`); }
   }
   if (dg.faint) out.push('', `${dg.faintLines} of the ${dg.lines} lines are small talk the Chronicle keeps folded away (${dg.faint} ${dg.faint === 1 ? 'story' : 'stories'}).`);
   return out.join('\n') + '\n';

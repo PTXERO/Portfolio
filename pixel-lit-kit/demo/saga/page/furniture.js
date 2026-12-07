@@ -20,7 +20,7 @@ import { createClockPane } from './clockpane.js?b=29';
 import { createMap } from './map.js?b=29';
 import { createCoach } from './coach.js?b=29';
 import { createInView } from './inview.js?b=29';
-import { away } from './book_chronicle.js?b=29';
+import { away, wordOf } from './book_chronicle.js?b=29';
 import { SEASONS } from '../world.js?b=29';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
@@ -127,9 +127,12 @@ export function createFurniture(ctx) {
   const cuText = h('p', { class: 'cu-t' }), cuX = h('button', { type: 'button', class: 'cu-x', 'aria-label': 'Put it away' }, ico('close', 2)), cuBody = h('div', { class: 'cu-b' });
   const catchCard = h('section', { class: 'catchup', role: 'status', hidden: true, 'aria-label': 'While you were away' }, h('div', { class: 'cu-top' }, cuText, cuX), cuBody);
   cuX.onclick = () => UI.setAttr(catchCard, 'hidden', true);
-  // a tap in it puts it away: a link opens its card; 'There' opens the headline's line and flies to the place; the
-  // smaller things open the Chronicle on the time away (where the headlines stay to be found)
+  // 'Why?' on a headline unfolds its why in place. Any other tap in it puts it away: a link opens its card; 'Go there'
+  // opens the headline's line and flies to the place; the smaller things open the Chronicle on the time away (where the
+  // headlines stay to be found)
   catchCard.addEventListener('click', (e) => {
+    const y = e.target.closest('[data-cuwhy]');
+    if (y && !e.target.closest('a[data-ref]')) { const box = y.closest('.cu-h').querySelector('.cu-y'), on = y.getAttribute('aria-expanded') !== 'true'; UI.setAttr(y, 'aria-expanded', String(on)); UI.setAttr(box, 'hidden', !on); return; }
     const go = e.target.closest('[data-go]'), rest = e.target.closest('[data-rest]'), a = e.target.closest('a[data-ref]');
     if (!go && !rest && !a) return;
     e.preventDefault(); UI.setAttr(catchCard, 'hidden', true);
@@ -244,8 +247,9 @@ export function createFurniture(ctx) {
   function drawBook(force = false) {
     const s = UI.state, b = s.book && bookOf(s.book.id); if (!b) return;
     const pages = b.pages ? b.pages() : [], page = pageOf(b, pages), fresh = bk.id !== b.id || bk.page !== page;
-    const pk = `${b.id}|${pages.map((p) => `${p.id}:${p.label}`).join('|')}`;
-    if (pk !== bk.pager) { bk.pager = pk; tabs.replaceChildren(...pages.map((p) => h('button', { type: 'button', role: 'tab', 'data-page': p.id }, p.label))); }
+    // (on a phone a page may give a shorter name for its tab, so that the tabs fit the strip: its whole name is its title)
+    const phone = lay === 'phone', pk = `${b.id}|${phone}|${pages.map((p) => `${p.id}:${p.label}`).join('|')}`;
+    if (pk !== bk.pager) { bk.pager = pk; tabs.replaceChildren(...pages.map((p) => h('button', { type: 'button', role: 'tab', 'data-page': p.id, ...(phone && p.short && p.short !== p.label ? { title: p.label, 'aria-label': p.label } : {}) }, (phone && p.short) || p.label))); }
     for (const t of tabs.children) { UI.setAttr(t, 'aria-selected', String(t.dataset.page === page)); UI.setAttr(t, 'aria-current', t.dataset.page === page ? 'page' : null); }
     UI.setAttr(pager, 'hidden', pages.length < 2); UI.setAttr(prevBtn, 'hidden', !(b.swipe && pages.length > 1)); UI.setAttr(nextBtn, 'hidden', !(b.swipe && pages.length > 1));
     UI.setAttr(bookPane, 'data-book', b.id); UI.setAttr(bookBody, 'data-swipe', b.swipe ? '1' : null);
@@ -371,12 +375,14 @@ export function createFurniture(ctx) {
   }
   UI.every('second', second);
 
-  // --- coming back: the catch-up card: how long went by, who was born and who died, then the return digest (the five
-  // stories of most worth since line `from`, each with its why and 'There', and how many smaller things: the Chronicle's) --
+  // --- coming back: the catch-up card: how long went by, how many were born and how many died, then the return digest (the
+  // five stories of most worth since line `from`, each with its why and 'Go there', and how many smaller things: the
+  // Chronicle's) ----------------------------------------------------------------------------------------------------------
   const lapse = (ms) => { const m = Math.round(ms / 60000), hr = Math.round(m / 60), d = Math.round(hr / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : hr < 48 ? `${hr} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
   function catchUp({ ms, from = 0 }) {
     const d = away(from), born = d.born, died = d.died;
-    const line = `While you were away, ${lapse(ms)} went by${born || died ? `: ${[born && `${born} born`, died && `${died} died`].filter(Boolean).join(', ')}` : ''}.`;
+    const said = !born && !died ? '' : ` ${born === 0 ? 'Nobody was born' : born === 1 ? 'One child was born' : `${cap(wordOf(born))} children were born`}; ${died === 0 ? 'nobody died' : died === 1 ? 'one person died' : `${wordOf(died)} people died`}.`;
+    const line = `While you were away, ${lapse(ms)} went by.${said}`;
     cuText.textContent = line; cuBody.innerHTML = d.html; catchCard.scrollTop = 0;
     UI.setAttr(catchCard, 'hidden', false);
     return line;

@@ -223,14 +223,14 @@ const SICK = new Set(['sick', 'ill', 'outbreak']);
 function because(b) {
   const named = (text, ids) => partsHtml(UI.linkify(text, who(ids)));
   const lines = b.lines.map((l) => `<span>${named(l.text, l.ids)}</span>`).join('');
-  const say = b.say ? `<li class="ev say" style="--d:1"><span>They say: ${named(b.say.text, b.say.ids)}</span>${b.say.k === 'none' ? '' : `<small>${b.say.right ? (b.say.seen ? 'right: they could see it' : 'right, by accident') : 'wrong'}</small>`}</li>` : '';
+  const say = b.say ? `<li class="ev say" style="--d:1"><span>They say: ${named(b.say.text, b.say.ids)}</span>${b.say.k === 'none' ? '' : `<small>${b.say.right ? (b.say.seen ? 'They are right: they could see it.' : 'They are right, by accident.') : 'They are wrong.'}</small>`}</li>` : '';
   return `<li class="ev cause sick" style="--d:1">${lines}<small>(${esc(b.village)} does not know this.)</small></li>${say}`;
 }
 function causesHtml(e) {
   const b = SICK.has(e.type) && sim.C.sickBecause?.(e);
   if (b) return `<ol class="chron">${because(b)}</ol>`;
   const chain = sim.why(e.id).slice(1);
-  return `<ol class="chron">${chain.length ? chain.map(([c, d]) => evLi(c, d, 'cause')).join('') : '<li class="ev cause" style="--d:1"><span>No cause on record: it simply happened.</span></li>'}</ol>`;
+  return `<ol class="chron">${chain.length ? chain.map(([c, d]) => evLi(c, d, 'cause')).join('') : '<li class="ev cause none" style="--d:1"><span>No cause on record: it simply happened.</span></li>'}</ol>`;
 }
 // how many links a line's 'why' holds: a sickness's true chain (up to three) and what is said of it, else the causes on record
 const whyCount = (e) => { const b = SICK.has(e.type) && sim.C.sickBecause?.(e); return b ? b.lines.length + (b.say ? 1 : 0) : sim.why(e.id).length - 1; };
