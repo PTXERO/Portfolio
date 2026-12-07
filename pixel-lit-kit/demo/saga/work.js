@@ -37,14 +37,14 @@ export function installWork(C) {
   function postJobs(v) {
     const J = [], st = v.stock, pop = Math.max(1, v.pop), c = C.sun(), doy = c.doy, h = c.h, dark = c.dark, W = S.weather, day = calendar().day;
     const add = (k, prio, x, z, label, o = {}) => J.push({ k, prio, x, z, label, n: 1, ...o });
-    const lack = { wood: 0, stone: 0, thatch: 0 }; let fields = 0;
+    const lack = { wood: 0, stone: 0, thatch: 0 }, keep = fireKeep(v), spareOf = (res) => st[res] - (res === 'wood' ? keep : 0); let fields = 0;
     for (const b of S.buildings) {
       if (b.v !== v.id) continue; if (b.kind === 'field') fields++; if (b.prog >= 1) continue;
       const def = BUILD[b.kind], step = def.steps[b.step], now = needBy(b.kind, b.step), all = needOf(b.kind), name = whose(b); let short = false;
       for (const res in all) {
         const want = all[res] - (b.got[res] || 0); if (want <= 0) continue;
         const urgent = (now[res] || 0) > (b.got[res] || 0); if (urgent) short = true; lack[res] += want;
-        if (st[res] >= 1) add('supply', urgent ? 0.88 : 0.6, b.x, b.z, `carry ${res} to ${name}`, { id: b.id, key: b.id + res, res, n: Math.min(3, Math.ceil(want / CAP[res])), light: res === 'thatch', owner: b.owner, gripe: b.gripe, why: urgent ? `${name} cannot go on without ${res}` : `${name} will need ${res} soon` });
+        if (spareOf(res) >= 1) add('supply', urgent ? 0.88 : 0.6, b.x, b.z, `carry ${res} to ${name}`, { id: b.id, key: b.id + res, res, n: Math.min(3, Math.ceil(want / CAP[res])), light: res === 'thatch', owner: b.owner, gripe: b.gripe, why: urgent ? `${name} cannot go on without ${res}` : `${name} will need ${res} soon` });
       }
       if (!short) add('build', b.kind === 'hearth' ? 1.4 : b.kind === 'tent' ? 1.15 : 0.92, b.x + def.w / 2, b.z + def.d, b.kind === 'hearth' ? 'ring the fire with stones' : `${step[0]}: ${name}`, { id: b.id, n: def.w * def.d >= 6 ? 4 : def.w * def.d >= 4 ? 3 : 2, skill: b.kind === 'field' ? 'farm' : 'build', owner: b.owner, gripe: b.gripe, why: `${name} is ready for the next stage` });
     }
@@ -79,14 +79,16 @@ export function installWork(C) {
         else if (b.stage === 'grow' && b.weeds > 0.3) add('weed', 0.45 + 0.3 * b.weeds, cx, cz, 'hoe the weeds', { id: b.id, light: true, skill: 'farm', why: 'the weeds are getting ahead of the corn' });
         else if (b.stage === 'ripe') add('reap', 0.97, cx, cz, 'bring in the harvest', { id: b.id, n: 3, skill: 'farm', light: true, why: 'the corn is ripe and will not wait' });
         if (b.sheaves >= 1) add('sheaves', 0.9, cx, cz, 'carry the sheaves in', { id: b.id, key: b.id + 's', n: 2, light: true, why: 'sheaves are standing in the field' });
-      } else if (b.kind === 'oven' && st.grain >= 40 && st.bread < pop * 6 && st.wood >= 1) add('bake', 0.62, b.x, b.z, 'bake bread', { id: b.id, skill: 'cook', why: 'there is corn in the store and no bread' });
-      else if (b.kind === 'smithy' && st.ore >= 1 && st.wood >= 1 && st.tools < pop * 0.5) add('smith', 0.5, b.x, b.z, 'forge tools', { id: b.id, skill: 'craft', night: true, adult: true, why: 'the tools are wearing out' });
+      } else if (b.kind === 'oven' && st.grain >= 40 && st.bread < pop * 6 && spareOf('wood') >= 1) add('bake', 0.62, b.x, b.z, 'bake bread', { id: b.id, skill: 'cook', why: 'there is corn in the store and no bread' });
+      else if (b.kind === 'smithy' && st.ore >= 1 && spareOf('wood') >= 1 && st.tools < pop * 0.5) add('smith', 0.5, b.x, b.z, 'forge tools', { id: b.id, skill: 'craft', night: true, adult: true, why: 'the tools are wearing out' });
       else if (b.kind === 'loom' && (st.wool >= 2 || st.cloth >= 2) && st.coats < 2 + S.people.filter((p) => p.village === v.id && p.age >= WALKS && p.coat <= 0).length) add('weave', 0.5, b.x, b.z, 'weave cloth', { id: b.id, skill: 'craft', night: true, why: 'there is wool, and people without coats' });
     }
-    if (v.has.hearth && st.meat + st.fish + st.grain >= 3 && st.stew < pop * 0.8 && h > c.up - 0.3 && h < Math.min(c.down + 1.5, 21) && (v.fuel >= 1 || st.wood >= 1)) add('cook', st.stew < 1 ? 0.93 : 0.7, v.x, v.z, 'cook a pot', { n: 1 + Math.floor(pop / 15), skill: 'cook', why: st.stew < 1 ? 'the pot is empty and people will be hungry' : 'the pot is nearly empty' });
+    if (v.has.hearth && st.meat + st.fish + st.grain >= 3 && st.stew < pop * 0.8 && h > c.up - 0.3 && h < Math.min(c.down + 1.5, 21) && (v.fuel >= 1 || (h > c.down - 1.5 ? st.wood : spareOf('wood')) >= 1)) add('cook', st.stew < 1 ? 0.93 : 0.7, v.x, v.z, 'cook a pot', { n: 1 + Math.floor(pop / 15), skill: 'cook', why: st.stew < 1 ? 'the pot is empty and people will be hungry' : 'the pot is nearly empty' });
     if (st.sheaf >= 1) add('thresh', st.grain < pop * 30 ? 0.9 : 0.55, v.sx, v.sz, 'thresh the corn', { n: 2, light: true, skill: 'farm', why: 'the sheaves are in and the corn is still in the ear' });
     if (doy >= 45 && doy <= 100 && S.animals.some((a) => a.type === 'sheep' && a.v === v.id && !a.shorn && !a.gone)) add('shear', 0.6, v.px, v.pz, 'shear the sheep', { skill: 'herd', light: true, why: 'the fleeces are ready to come off' });
-    if (v.has.hearth && v.fuel < 1.2 && st.wood >= 1 && ((h > c.down - 1.5 && h < 22.5) || (W.temp < 8 && h > c.up - 0.5 && h < 22.5))) add('stoke', 0.95, v.x, v.z, 'feed the fire', { light: true, night: true, why: v.fuel > 0 ? 'the fire is burning low' : 'the fire is out' });
+    // (the fire is fed from an hour and a half before sunset until half past ten, and through a cold day as well, but by day
+    // only with wood beyond what tonight's fire must have: a village short of wood keeps it for the dark, see fireKeep)
+    if (v.has.hearth && v.fuel < 1.2 && st.wood >= 1 && ((h > c.down - 1.5 && h < 22.5) || (W.temp < 8 && h > c.up - 0.5 && h < 22.5 && spareOf('wood') >= 1))) add('stoke', 0.95, v.x, v.z, 'feed the fire', { light: true, night: true, why: v.fuel > 0 ? 'the fire is burning low' : 'the fire is out' });
     for (const b of S.bodies) if (b.v === v.id && !b.held) add('bury', 0.97, b.x, b.z, `bury ${C.anyone(b.id)?.name ?? 'the dead'}`, { id: b.id, adult: true, why: 'the dead cannot be left lying' });
     for (const p of S.people) if (p.village === v.id && !p.gone && (p.sick?.sev > 0.3 || p.wounds.some((w) => w.sev > 0.35)) && !p.sick?.tended && p.tended !== day) add('heal', 0.7, p.x, p.z, `tend ${p.name}`, { id: p.id, skill: 'heal', night: true, adult: true, why: `${p.name} is in a bad way` });
     if ((v.alert > S.t || v.customs.some((cu) => cu.k === 'watch')) && dark) { const t = C.built(v, 'tower')[0]; add('guard', v.alert > S.t ? 0.8 : 0.45, t ? t.x + 0.5 : v.px, t ? t.z + 1.6 : v.pz + 2.5, 'keep watch', { n: v.alert > S.t ? 2 : 1, night: true, adult: true, why: v.alert > S.t ? 'the wolves may come back tonight' : 'a watch is always kept' }); }
@@ -95,7 +97,7 @@ export function installWork(C) {
     if (h > 9 && h < 15 && v.taught !== day && W.kind === 'clear' && S.people.some((p) => p.village === v.id && p.age >= 4 && p.age < ADULT)) add('teach', 0.36, v.x, v.z, 'teach the children', { skill: 'lore', adult: true, why: 'the children should learn something today' });
     // streets: stone on the busiest paths when there is some to spare and daylight to work by; a light beside them; and somebody to light it at dusk
     if (v.pave && !dark && st.stone >= 1 + lack.stone) add('pave', 0.42, v.pave.x, v.pave.z, v.pave.level > 1 ? 'cobble the road' : 'lay gravel on the path', { skill: 'build', adult: true, why: v.pave.level > 1 ? 'gravel washes out, and we can dress stone now' : 'the path is mud every time it rains' });
-    if (v.lampAt && !dark && st.wood >= 2 + lack.wood) add('lamp', 0.46, v.lampAt.x, v.lampAt.z, v.lampAt.kind ? 'hang a lantern by the road' : 'set a torch by the path', { adult: true, why: 'the way home is black dark after sunset' });
+    if (v.lampAt && !dark && spareOf('wood') >= 1 + lack.wood) add('lamp', 0.46, v.lampAt.x, v.lampAt.z, v.lampAt.kind ? 'hang a lantern by the road' : 'set a torch by the path', { adult: true, why: 'the way home is black dark after sunset' });
     if (v.fuel > 0 && h > c.down - 0.3 && h < 23 && S.lamps.some((l) => l.v === v.id && !l.lit && !(l.res > S.t))) add('light', 0.86, v.x, v.z, 'light the lamps', { light: true, night: true, why: 'it is getting dark' });
     if (v.plantDue > 0 || (v.treesNear < 25 && doy < 180)) add('plant', 0.34, v.x, v.z, 'plant a sapling', { light: true, why: v.plantDue > 0 ? 'a sapling is owed for a child born' : 'the wood is getting thin' });
     for (const u of S.villages) {
@@ -129,6 +131,13 @@ export function installWork(C) {
   const wanted = (u, but = null) => (RELIEF + toRound() / 24) * C.eaters(u) * 3.05 - C.foodOf(u) - onTheWay(u, but);
   const spare = (v) => (C.foodOf(v) - LOAD) / (C.eaters(v) * 3.05) > 40;
   C.giftOpen = (v, u, but = null) => !!u && !!u.cond.famine && !v.cond.famine && spare(v) && wanted(u, but) > 0;
+  // What the fire must have kept for it at the store, whatever else is waiting on wood: two logs for tonight's fire (a log
+  // burns six hours: one lit at dusk, and one to keep it in), and one more while the village has a gathering to come or
+  // under way. Builders, the oven, the forge and the lamps take only what is above it, and so does a fire lit by day (to
+  // cook, or on a cold day); from an hour and a half before sunset the fire burns it. (Read from the store and the
+  // gathering: nothing drawn at random.)
+  function fireKeep(v) { return v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0; }
+  C.fireKeep = fireKeep;
   // What the fire wants laid by now: a little in summer, more through the autumn, most in winter, and more again in a cold valley.
   C.woodFor = () => { const doy = C.sun().doy, reserve = doy >= 180 && doy < 300 ? 8 + (doy - 180) / 120 * 40 : doy >= 300 || doy < 20 ? 25 : 6; return 4 + (S.weather.base < 8 ? 4 : 1.6) * reserve; };
   const surplus = (v, res) => (v.stock[res] || 0) - 4 - v.pop * SURPLUS[res];
@@ -222,7 +231,7 @@ export function installWork(C) {
     const go = (x, z, m) => (m ? ['go', x, z, m] : ['go', x, z]), at = (res) => go(...spot(v, res)), lift = ['do', 4, 'lift'];
     const nearest = (list, r, ok = () => true) => best(list.filter((o) => Math.abs(o.x - v.x) < r && Math.abs(o.z - v.z) < r && !(o.res > S.t) && ok(o)), (o) => -dist(o.x, o.z, p.x, p.z) - dist(o.x, o.z, v.x, v.z) * 0.5);
     switch (job.k) {
-      case 'supply': { const b = building(job.id); if (!b || b.prog >= 1) return null; const want = (needOf(b.kind)[job.res] || 0) - (b.got[job.res] || 0); if (want <= 0) return null; const to = pileAt(b); return [at(job.res), lift, ['fx', 'take', job.res, Math.min(CAP[job.res], want)], go(to[0], to[1] + 0.3), ['do', 3, 'lift'], ['fx', 'deliver', b.id]]; }
+      case 'supply': { const b = building(job.id); if (!b || b.prog >= 1) return null; const want = (needOf(b.kind)[job.res] || 0) - (b.got[job.res] || 0); if (want <= 0) return null; const wood = job.res === 'wood'; if (wood && v.stock.wood - fireKeep(v) < 1) return null; const to = pileAt(b); return [at(job.res), lift, ['fx', 'take', job.res, Math.min(CAP[job.res], want), ...(wood ? [1] : [])], go(to[0], to[1] + 0.3), ['do', 3, 'lift'], ['fx', 'deliver', b.id]]; }
       case 'build': {
         const b = building(job.id); if (!b || b.prog >= 1) return null; const def = BUILD[b.kind], step = def.steps[b.step], sk = b.kind === 'field' ? 'farm' : 'build', rate = pace(v, p, sk), left = Math.max(0.01, step[1] - b.work);
         const secs = Math.max(20, Math.min(1500, Math.round(left / rate * 3600) + 2)), s = standAt(b, p, b.step);
@@ -253,16 +262,17 @@ export function installWork(C) {
       }
       case 'sheaves': { const b = building(job.id); if (!b || b.sheaves < 1) return null; return [go(...bed(b, (p.id * 5) % (b.w * b.d))), lift, ['fx', 'sheaf', b.id]]; }
       case 'thresh': { const s = spot(v, 'sheaf'), bout = [['do', quick(v, p, 'farm', 900), 'thresh'], ['fx', 'thresh']]; return [go(s[0] + (p.id % 2) * 0.9, s[1] + 0.3), ['face', s[0], s[1] - 0.6], ...bout, ...bout, ...bout]; }
-      case 'bake': { const b = building(job.id); if (!b || v.stock.bread >= v.pop * 6 || v.stock.grain < 40) return null; return [at('food'), lift, ['fx', 'take', 'grain', 40], go(b.x + 0.5, b.z + b.d + 0.45), ['face', b.x + 0.5, b.z + 0.5], ['do', 1500, 'cook'], ['do', 3300, 'tend'], ['fx', 'bake'], ['fx', 'bring']]; }
-      case 'smith': case 'weave': { const b = building(job.id); if (!b) return null; return [go(b.x + b.w / 2 + ((p.id % 2) - 0.5) * 0.6, b.z + b.d + 0.45), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', quick(v, p, 'craft', 5400), job.k === 'smith' ? 'hammer' : 'weave'], ['fx', job.k]]; }
+      case 'bake': { const b = building(job.id); if (!b || v.stock.bread >= v.pop * 6 || v.stock.grain < 40 || v.stock.wood - fireKeep(v) < 1) return null; return [at('food'), lift, ['fx', 'take', 'grain', 40], go(b.x + 0.5, b.z + b.d + 0.45), ['face', b.x + 0.5, b.z + 0.5], ['do', 1500, 'cook'], ['do', 3300, 'tend'], ['fx', 'bake'], ['fx', 'bring']]; }
+      case 'smith': case 'weave': { const b = building(job.id); if (!b || (job.k === 'smith' && v.stock.wood - fireKeep(v) < 1)) return null; return [go(b.x + b.w / 2 + ((p.id % 2) - 0.5) * 0.6, b.z + b.d + 0.45), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', quick(v, p, 'craft', 5400), job.k === 'smith' ? 'hammer' : 'weave'], ['fx', job.k]]; }
       case 'shear': { const a = best(S.animals.filter((x) => x.type === 'sheep' && x.v === v.id && !x.shorn && !x.gone && !(x.held > S.t)), (x) => -dist(C.locate(x).x, x.z, p.x, p.z)); if (!a) return null; C.halt(a); a.held = S.t + 0.6; a.act = 'idle'; return [go(a.x + 0.45, a.z + 0.25), ['face', a.x, a.z], ['do', quick(v, p, 'herd', 1100), 'tend'], ['fx', 'shear', a.id]]; }
       case 'cook': {
-        const st = v.stock; if (st.stew >= v.pop * 0.8 || st.meat + st.fish + st.grain < 3 || !(v.fuel >= 1 || st.wood >= 1)) return null;
-        const f = C.seat(p, v, 1.15), fire = v.fuel >= 1 ? [] : [at('wood'), lift, ['fx', 'take', 'wood', 1], go(f[0], f[1]), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']];
+        // (a cold fire lit by day for the pot takes only wood beyond what tonight's fire needs: with less, the pot waits for the evening fire)
+        const st = v.stock, day = C.sun().h <= C.sun().down - 1.5; if (st.stew >= v.pop * 0.8 || st.meat + st.fish + st.grain < 3 || !(v.fuel >= 1 || (day ? st.wood - fireKeep(v) : st.wood) >= 1)) return null;
+        const f = C.seat(p, v, 1.15), fire = v.fuel >= 1 ? [] : [at('wood'), lift, ['fx', 'take', 'wood', 1, ...(day ? [1] : [])], go(f[0], f[1]), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']];
         return [...fire, at('food'), lift, ['fx', 'takeRaw', Math.min(CAP.food, Math.max(4, Math.ceil(v.pop * 1.1)))], go(f[0], f[1]), ['face', v.x + 0.5, v.z + 0.5], ['do', quick(v, p, 'cook', 2100), 'cook'], ['fx', 'cooked']];
       }
       case 'sticks': { const t = nearest(S.trees, 46, (o) => !o.stump && o.age >= 10) || nearest(S.trees, 46, (o) => !o.stump && o.age >= 4); if (!t || (v.deadwood ?? 8) < 1) return null; t.res = S.t + 0.3; const side = p.id % 2 ? 0.7 : -0.7; return [go(t.x + side, t.z + 0.5), ['face', t.x + side * 2, t.z + 0.8], ['do', 240, 'pick'], go(t.x - side * 0.8, t.z + 0.9), ['do', 240, 'pick'], ['fx', 'sticks'], ['fx', 'bring']]; }
-      case 'stoke': if (v.fuel >= 1.2) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1], go(...C.seat(p, v, 1.2)), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']];
+      case 'stoke': { if (v.fuel >= 1.2) return null; const day = C.sun().h <= C.sun().down - 1.5; if (day && v.stock.wood - fireKeep(v) < 1) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1, ...(day ? [1] : [])], go(...C.seat(p, v, 1.2)), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']]; }
       case 'bury': { const b = S.bodies.find((x) => x.id === job.id); if (!b || b.held) return null; b.held = p.id; const g = graveSpot(v); return [go(b.x, b.z + 0.3), ['do', 8, 'lift'], ['fx', 'lift', b.id], go(g[0] + 0.5, g[1] + 1.2), ['face', g[0] + 0.5, g[1] + 0.5], ['do', quick(v, p, null, 3000), 'dig'], ['fx', 'bury', b.id, g[0], g[1]], ['do', 240, 'pray']]; }
       case 'heal': { const q = C.living(job.id); if (!q || q.id === p.id) return null; const a = C.pos(q), hb = q.in && building(q.in); q.tended = calendar().day; return [hb ? go(...C.door(hb)) : go(a[0] + 0.6, a[1] + 0.3), ['fx', 'tendee', q.id]]; }      // (the rest is worked out at the patient's side: see FX.tendee)
       case 'guard': { const w = ['do', 1800, 'guard'], f = ['fx', 'guard'], s = C.claim(p, `guard:${v.id}`, C.row(job.x, job.z, 1, 0, 1, 3)); return [go(s ? s[1] : job.x + (p.id % 3) - 1, s ? s[2] : job.z), w, f, w, f]; }
@@ -270,7 +280,7 @@ export function installWork(C) {
       case 'teach': return [go(...C.seat(p, v, 2.6)), ['face', v.x + 0.5, v.z + 0.5], ['fx', 'lesson'], ['do', 2700, 'tell'], ['fx', 'teach']];
       case 'plant': { const s = T.near(v.x + between(S, -14, 14), v.z + between(S, -14, 14), 6, (x, z) => L.kind[z * N + x] === GRASS && L.occ[z * N + x] === 0 && L.wear[z * N + x] < 30, 0); if (!s) return null; return [go(s[0] + 0.5, s[1] + 0.8), ['face', s[0] + 0.5, s[1] + 0.5], ['do', 600, 'dig'], ['fx', 'plant', s[0] + 0.5, s[1] + 0.5]]; }
       case 'pave': { const r = v.pave; if (!r || L.road[r.z * N + r.x] >= r.level || v.stock.stone < 1) return null; return [at('stone'), lift, ['fx', 'take', 'stone', 1], go(r.x + 0.5, r.z + 0.5), ['do', quick(v, p, 'build', r.level > 1 ? 4200 : 2400), 'dig'], ['fx', 'pave', r.x, r.z, r.level]]; }
-      case 'lamp': { const l = v.lampAt; if (!l || v.stock.wood < 1) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1], go(l.x + 0.1, l.z + 0.45), ['face', l.x, l.z], ['do', quick(v, p, 'craft', l.kind ? 900 : 1500), l.kind ? 'hammer' : 'raise'], ['fx', 'lamp', l.id || 0, l.x, l.z, l.kind]]; }
+      case 'lamp': { const l = v.lampAt; if (!l || v.stock.wood - fireKeep(v) < 1) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1, 1], go(l.x + 0.1, l.z + 0.45), ['face', l.x, l.z], ['do', quick(v, p, 'craft', l.kind ? 900 : 1500), l.kind ? 'hammer' : 'raise'], ['fx', 'lamp', l.id || 0, l.x, l.z, l.kind]]; }
       case 'light': {
         const left = S.lamps.filter((l) => l.v === v.id && !l.lit && !(l.res > S.t)); if (!left.length || !(v.fuel > 0)) return null;
         const steps = [go(...C.seat(p, v, 1.15)), ['face', v.x + 0.5, v.z + 0.5], ['do', 20, 'tend']]; let cx = v.x, cz = v.z;      // a brand from the fire, then round the lamps by the shortest way
@@ -293,16 +303,17 @@ export function installWork(C) {
   };
 
   // --- what each finished step changes ---------------------------------------------
-  // Carrying something home: straight to a building that is waiting for it if there is one, otherwise to the store.
+  // Carrying something home: straight to a building that is waiting for it if there is one, otherwise to the store. Wood
+  // goes to the store first while it holds less than the fire's keep (fireKeep): the fire is not left cold for a wall.
   function bring(p) {
     if (!p.carry) return; const v = village(p.village), res = p.carry[0], task = p.task;
-    const b = (res === 'wood' || res === 'stone' || res === 'thatch') && best(S.buildings.filter((x) => x.v === v.id && x.prog < 1 && (needOf(x.kind)[res] || 0) > (x.got[res] || 0)), (x) => ((needBy(x.kind, x.step)[res] || 0) > (x.got[res] || 0) ? 30 : 0) - dist(x.x, x.z, p.x, p.z));
+    const b = (res === 'wood' || res === 'stone' || res === 'thatch') && (res !== 'wood' || v.stock.wood >= fireKeep(v)) && best(S.buildings.filter((x) => x.v === v.id && x.prog < 1 && (needOf(x.kind)[res] || 0) > (x.got[res] || 0)), (x) => ((needBy(x.kind, x.step)[res] || 0) > (x.got[res] || 0) ? 30 : 0) - dist(x.x, x.z, p.x, p.z));
     if (b) { const to = pileAt(b); task.steps.push(['go', to[0], to[1] + 0.3], ['do', 3, 'lift'], ['fx', 'deliver', b.id]); p.say = `Taking this straight to ${whose(b)}.`; }
     else { const to = spot(v, FOODISH[res] ? 'food' : res); task.steps.push(['go', to[0], to[1]], ['do', 3, 'lift'], ['fx', 'give']); }
   }
   const FOODISH = { bread: 1, meat: 1, fish: 1, berries: 1, grain: 1, seed: 1, wool: 1, cloth: 1, tools: 1, ore: 1 };
   FX.bring = (p) => { bring(p); };
-  FX.take = (p, res, n) => { const v = village(p.village), st = v.stock; let from = res; if (res === 'seed' && st.seed < n && st.grain >= n) from = 'grain'; const k = Math.min(n, Math.floor(st[from] || 0)); C.look(p, v, true); if (k < 1) { note(p, `There is no ${res} at the store.`); return false; } st[from] -= k; p.carry = [res, k]; };
+  FX.take = (p, res, n, spare) => { const v = village(p.village), st = v.stock; let from = res; if (res === 'seed' && st.seed < n && st.grain >= n) from = 'grain'; const k = Math.min(n, Math.floor((st[from] || 0) - (spare ? fireKeep(v) : 0))); C.look(p, v, true); if (k < 1) { note(p, spare && st[from] >= 1 ? `The ${res} left at the store is for the fire.` : `There is no ${res} at the store.`); return false; } st[from] -= k; p.carry = [res, k]; };
   // The cook takes what will not keep first, and makes it go further with grain.
   FX.takeRaw = (p, n) => { const st = village(p.village).stock, m = Math.min(Math.floor(st.meat), Math.ceil(n / 2)), f = Math.min(Math.floor(st.fish), Math.ceil(n / 2) - m), g = Math.min(Math.floor(st.grain), n - m - f), rest = n - m - f - g, m2 = Math.min(Math.floor(st.meat) - m, rest), f2 = Math.min(Math.floor(st.fish) - f, rest - m2), k = m + f + g + m2 + f2; if (k < 1) { note(p, 'There is nothing to cook.'); return false; } st.meat -= m + m2; st.fish -= f + f2; st.grain -= g; p.carry = ['pot', k, m + m2, f + f2, g]; };
   FX.cooked = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'pot') return false; if (v.fuel <= 0) { note(p, 'The fire went out under the pot.'); return false; } const k = p.carry[1]; v.stock.stew += k; v.cooked = S.t; C.sickCooked(p); v.porridge = p.carry[4] / k; p.carry = null; learn(p, 'cook', 'cook', 0.5); C.treeRev++; note(p, v.porridge > 0.75 ? 'Porridge again, but it is hot.' : 'The pot is ready.'); for (const q of S.people) if (q.village === v.id && !q.gone && Math.abs(q.x - v.x) < 9 && Math.abs(q.z - v.z) < 9) C.look(q, v, true); };
