@@ -466,6 +466,10 @@ body.lay-board.hand-left .saga #status{left:calc(var(--cover-l) + 16px)}
 .saga .chron li.cl .fold[aria-expanded=true],.saga button.more.yr[aria-expanded=true]{color:var(--soot)}
 .saga .chron li.cl-lines{margin:0 0 10px;padding:2px 0 4px 10px;border-left:2px solid var(--grain)}
 .saga .chron li.cl-lines>p{margin:2px 0 4px}
+/* a cause in a story's why: "because, 28 days before:" on one line, then the cause in the record's words */
+.saga .cl-why .ev.cause>time{display:inline}
+.saga .cl-why .ev.cause>time::after{content:":"}
+.saga .cl-why .ev.cause>time+span{display:block}
 .saga .ev.cause.soft::before{content:"before it: "}
 .saga .ev.cause.soft.far::before{content:"this goes back to: "}
 .saga .ev.cause>small{display:block;margin-top:4px;color:var(--straw)}
