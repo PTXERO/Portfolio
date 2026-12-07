@@ -15,7 +15,8 @@
 //    long-standing exactly when it is more than a year older than the story.
 // 5. The default view of 'This year' (stories with a line of weight 2 or more): no sentence twice, and no one kind more
 //    than a third of the top twenty by worth. The numbers are printed; a threshold that fails is a failure, not tuned.
-// 6. The digest: five headlines of most worth and a true count of the rest.
+// 6. The digest: five headlines of most worth and a true count of the rest; headlines, the rest and the small talk
+//    left out add up to every line since the mark.
 // 7. The same input gives the same output: a second copy of the world, and the same copy asked twice.
 // 8. Glosses are true against the record at that time: the year-10 world is the year-3 world lived on, so who each
 //    person was at the year-3 world's hour is checked against that world itself (village, baby or child, whom a
