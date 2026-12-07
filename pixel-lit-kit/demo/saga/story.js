@@ -127,7 +127,7 @@ export function storyOf(S, o = {}) {
     return (IX = { stamp, E, n, at, subj, kind, flag, oc, dth, leads, heads, builtOf, rumourOn, rumourSaid, obs, folk, plans, tales });
   }
   const person = (id) => index().folk.get(id) || S.dead[id] || null;
-  const P = (id) => person(id)?.name ?? 'someone';
+  const P = (id) => person(id)?.name ?? null;                               // (null: nobody of that id is on record; a sentence then says 'they')
 
   // ---- spans --------------------------------------------------------------------------------------------------------------
   function spanOf(x, now = S.t) {
@@ -186,7 +186,8 @@ export function storyOf(S, o = {}) {
       case 'quarrel': {
         const all = ix.leads.get(key) || [], last = L[L.length - 1], upto = []; for (const i of all) { upto.push(ix.E[i]); if (ix.E[i].id === last.id) break; }
         if (L.length === 1 && upto.length <= 1) return own(last);
-        let s = `${P(last.who[0])} and ${P(last.who[1])} came to blows ${t.times(L, 'brawl')} ${W}`;
+        const x = P(last.who[0]), y = P(last.who[1]);
+        let s = `${x && y ? `${x} and ${y}` : 'They'} came to blows ${t.times(L, 'brawl')} ${W}`;
         if (upto.length > L.length) s += `${L.length === 1 ? ':' : '; the last was'} their ${t.ord(upto, 'brawl', true)} fight`;
         return done(s);
       }
@@ -196,7 +197,7 @@ export function storyOf(S, o = {}) {
         const dirs = [...by].sort((x, y) => y[1].length - x[1].length).map(([k, lines]) => { const [from, to] = k.split('>').map(Number); return { from, to, lines }; });
         const one = (d) => (d.from ? `${V(d.from)}'s people took food from ${V(d.to)}'s store by night ${t.times(d.lines, 'raid')}` : `Food was taken from ${V(d.to)}'s store by night ${t.times(d.lines, 'raid')}`);
         let s = `${one(dirs[0])} ${W}`;
-        for (const d of dirs.slice(1)) s += `, and ${d.from ? `${V(d.from)}'s people from ${V(d.to)}'s` : `food was taken from ${V(d.to)}'s by unknown hands`} ${t.times(d.lines, 'raid')}`;
+        for (const d of dirs.slice(1)) s += `, and ${d.from ? `${V(d.from)}'s people from ${V(d.to)}'s` : `food was taken from ${V(d.to)}'s store`} ${t.times(d.lines, 'raid')}`;
         return done(s);
       }
       case 'blame': {
@@ -206,7 +207,7 @@ export function storyOf(S, o = {}) {
         let s;
         if (M.length) {
           const by = new Map(); for (const e of M) { if (!by.has(e.who[0])) by.set(e.who[0], []); by.get(e.who[0]).push(e); }
-          const named = [...by].sort((x, y) => y[1].length - x[1].length).map(([id, lines], i) => `${P(id)} ${i ? '' : 'was named '}${t.times(lines, 'rumour')}`);
+          const named = [...by].sort((x, y) => y[1].length - x[1].length).map(([id, lines], i) => `${P(id) || 'they'} ${i ? '' : P(id) ? 'was named ' : 'were named '}${t.times(lines, 'rumour')}`);
           s = `In ${V(a)}, word went round ${t.times(M, 'rumour')} ${W} about who took food from the store: ${list(named)}`;
           if (wrong.length === M.length) s += M.length > 1 ? ', every time wrongly' : ', wrongly'; else if (wrong.length) s += `, wrongly ${t.times(wrong, 'rumour')}`; else s += M.length > 1 ? ', every time rightly' : ', rightly';
           if (K.length) s += `. The truth came out ${t.times(K, 'truth')}`;
@@ -223,7 +224,7 @@ export function storyOf(S, o = {}) {
           return done(`${cap(ill)} ${open && cur ? 'is going' : 'went'} round ${V(ob.v)}: ${t.num(cases, 'case')} more fell ill ${W}`, open, first.id);
         }
         let s = `${cap(ill)} ${open && cur ? 'is going' : 'went'} round ${V(ob.v)}: ${t.num(cases, 'case')} ${open && cur ? (cases.length === 1 ? 'has fallen ill so far' : 'have fallen ill so far') : 'fell ill'}`;
-        if (ob.dead) s += dead.length === ob.dead ? `, and ${list(dead)} died of it` : ', and some died of it'; else if (!open) s += ob.other ? ', and none died of it' : ', and all lived';
+        if (ob.dead) s += dead.length === ob.dead && dead.every(Boolean) ? `, and ${list(dead)} died of it` : ', and some died of it'; else if (!open) s += ob.other ? ', and none died of it' : ', and all lived';
         if (ob.name) s += `. They call it ${named(ob.name)}`;
         return done(s, open, (end || first).id);
       }
@@ -231,7 +232,7 @@ export function storyOf(S, o = {}) {
         const plan = of(L, 'plan')[0], built = of(L, 'built')[0], rec = plan && ix.plans.get(plan.id), open = !!plan && !built && !ix.builtOf.has(plan.id) && !!rec && rec.prog < 1;
         if (!plan || !built) return { ...own(L[0]), open };
         const what = rec ? NAME[rec.kind] : (/marked out ground for ([^:.]+)[:.]/.exec(plan.text) || [])[1] || 'a building', d = Math.round((built.t - plan.t) / DAY);
-        return done(`${P(plan.who[0])} marked out ground for ${what} in ${V(plan.v)}, and it was finished ${d < 1 ? 'the same day' : d === 1 ? 'the next day' : `${t.days(plan, built)} days later`}`, false, built.id);
+        return done(`${P(plan.who[0]) || 'They'} marked out ground for ${what} in ${V(plan.v)}, and it was finished ${d < 1 ? 'the same day' : d === 1 ? 'the next day' : `${t.days(plan, built)} days later`}`, false, built.id);
       }
       case 'tale': {
         if (L.length === 1) return own(L[0]);
