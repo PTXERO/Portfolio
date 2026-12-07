@@ -247,7 +247,7 @@ function registerRecords() {
   UI.card('tale', {
     head: ({ rec: t }) => ({ name: sim.title(t), sub: [STAGE[t.stage] || t.stage, ' · ', t.lost ? `lost ${when(t.lost)}` : t.far ? 'older than anyone living' : when(t.t)], pic: glyphSvg('tale') }),
     voice: ({ rec: t, via }) => UI.telling(t.id, via),
-    now: ({ rec: t }) => { const n = carriers(t).length; return t.lost ? 'Nobody alive knows this any more.' : n ? `${cap(num(n))} carr${n === 1 ? 'ies' : 'y'} it.` : 'Nobody carries it.'; },
+    now: ({ rec: t }) => { const n = carriers(t).length, last = t.lost && t.last ? sim.person(t.last) : null; return t.lost ? ['Nobody alive knows this any more.', last ? [' ', UI.L(`p${last.id}`, last.name), ' was the last who did.'] : ''] : n ? `${cap(num(n))} carr${n === 1 ? 'ies' : 'y'} it.` : 'Nobody carries it.'; },
     why: ({ rec: t }) => { const e = t.ev && S.events.find((x) => x.id === t.ev); return e ? { lead: ['It began with this: ', UI.L(`e${e.id}`, e.text)] } : null; },
     links: ({ rec: t }) => [t.ev ? `e${t.ev}` : null, t.truth?.hero ? `p${t.truth.hero}` : null, ...carriers(t).slice(0, 4).map((p) => `p${p.id}`)].filter(Boolean),
   });
@@ -277,6 +277,19 @@ function registerRecords() {
     label: 'Who saw it', when: (c) => !c.rec.far,
     sum: (c) => { const alive = c.rec.seen.filter((id) => { const q = sim.person(id); return q && !S.dead[id]; }); return alive.length ? `${many(alive.length, 'living witness', 'living witnesses')}` : c.rec.seen.length ? 'nobody left alive who saw it' : 'nobody saw it happen'; },
     body: (c) => { const alive = c.rec.seen.filter((id) => { const q = sim.person(id); return q && !S.dead[id]; }); return `<p class="fam">${alive.length ? `${alive.slice(0, 10).map((id) => pA(id)).join(', ')}${alive.length > 10 ? ` and ${alive.length - 10} more` : ''}. While they live, a teller can be set right.` : 'Nobody alive can set a teller right.'}</p>`; },
+  });
+
+  // what came of it (build 25's): where it is cut into the standing stone, who is named after it, and what followed from it
+  const cameOf = (t) => ({ stone: Object.keys(t.stone || {}).map((vid) => [village(+vid), t.stone[vid]]).filter(([v]) => v), named: S.people.filter((p) => p.named === t.id), after: S.events.filter((e) => e.d && e.d.tale === t.id) });
+  UI.section('tale', 'came', 45, {
+    label: 'What came of it', when: (c) => { const k = cameOf(c.rec); return k.stone.length + k.named.length + k.after.length > 0; },
+    sum: (c) => { const k = cameOf(c.rec); return [k.stone.length ? `cut in stone at ${k.stone.map(([v]) => v.name).join(', ')}` : '', k.named.length ? `${many(k.named.length, 'person')} named after it` : '', k.after.length ? `${many(k.after.length, 'thing')} followed from it` : ''].filter(Boolean).join(' · '); },
+    body: (c) => {
+      const t = c.rec, k = cameOf(t);
+      return k.stone.map(([v, ver]) => `<p class="fam">Cut into the standing stone at ${A(`v${v.id}`, v.name)}: “${esc(sim.taleText(t, ver, true))}” There it can no longer change.</p>`).join('')
+        + (k.named.length ? `<p class="fam">Named after it: ${k.named.map((p) => pA(p.id)).join(', ')}.</p>` : '')
+        + (k.after.length ? `<ol class="chron">${k.after.slice(-8).map((e) => evLi(e)).join('')}</ol>` : '');
+    },
   });
 
   UI.card('custom', {

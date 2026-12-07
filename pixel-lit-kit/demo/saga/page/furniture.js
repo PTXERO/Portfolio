@@ -347,6 +347,7 @@ export function createFurniture(ctx) {
     clock.update();
     paintRail();
     mapLayer.update();
+    if (coach.on) coach.refresh();
   }
   UI.every('second', second);
 
@@ -390,7 +391,23 @@ export function createFurniture(ctx) {
   }
   applyText(UI.get('text')); applyHand(UI.get('hand'));
   relayout(); render(); second();
-  if (ctx.first) coach.start();
+  let aimed = null;
+  if (ctx.first) { coach.start(); aimAbove(); document.fonts?.ready.then(aimAbove); }
+  // On a phone the first visit's box stands over the foot of the picture: the camera is moved (the camera only) so that
+  // what was in the middle of the picture, the village where its folk are, stands in the part above the box. Aimed again
+  // when the page's lettering has come (the box's height changes with it), unless a hand has moved the picture since.
+  function aimAbove() {
+    if (lay !== 'phone' || !stage || !coach.on) return;
+    if (aimed) { if (stage.focus.x !== aimed.x || stage.focus.z !== aimed.z) return; stage.focus.x = aimed.bx; stage.focus.z = aimed.bz; }
+    const bx = stage.focus.x, bz = stage.focus.z, f = measure(), top = coach.el.getBoundingClientRect().top, cy = f.y + f.h / 2, want = (f.y + top) / 2;
+    // (the ground shown (cy - want) px below the middle becomes the middle: screenOf's own measure, turned about, so
+    // that it holds before the first frame has set the camera)
+    if (top > f.y + 80 && want < cy) {
+      const ch = parseFloat(ctx.canvas.style.height) || 1, ppz = ch / (stage.height * stage.texel / stage.back.y), a = stage.right.x, b = stage.right.z, c = ground2.x, d = ground2.z, det = a * d - b * c, k = (cy - want) / ppz;
+      if (Math.abs(det) > 1e-6) { stage.focus.x += -b * k / det; stage.focus.z += a * k / det; ctx.wake?.(); }
+    }
+    aimed = { bx, bz, x: stage.focus.x, z: stage.focus.z };
+  }
   // the tap on the picture (demo/saga.js): what it opens, or false when it opens nothing. trusted: a real finger or mouse
   // (the first visit's first step goes on only for one of those, on a person)
   function tap(x, z, scale, trusted = false) {
@@ -417,7 +434,7 @@ export function createFurniture(ctx) {
     get look() { return UI.top(); },
   };
   return {
-    tap, escape, open, measure, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, hooks, drawBook,
+    tap, escape, open, measure, aimAbove, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, hooks, drawBook,
     tick: (now) => UI.tick(now),
     get mode() { return mode; },
     get lay() { return lay; },

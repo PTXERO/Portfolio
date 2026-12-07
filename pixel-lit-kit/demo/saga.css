@@ -418,7 +418,7 @@ body.lay-board.hand-left .saga #status{left:calc(var(--cover-l) + 16px)}
 .saga li.who .ep{color:var(--flame)}
 .saga li.who .mk{flex:none;width:18px;color:var(--straw);text-align:center}
 .saga li.who.dead .fc{filter:grayscale(1);opacity:.6}
-.saga .rows a.chip{flex:none;min-height:40px}
+.saga .rows a.chip{flex:none}
 .saga .key{color:var(--straw)}
 .saga .key .kid{color:var(--flame)}
 .saga .key .asleep{opacity:.55}
@@ -431,7 +431,7 @@ body.lay-board.hand-left .saga #status{left:calc(var(--cover-l) + 16px)}
 .saga .crow{flex-wrap:wrap}
 .saga .crow>small{flex-basis:100%}
 .saga .stages .chip{min-height:36px;line-height:28px;padding:0 8px;clip-path:none}
-@media (pointer:coarse){.saga .stages .chip{min-height:44px}}
+@media (pointer:coarse){.saga .stages .chip{min-height:44px}.saga .bkbody details>summary{display:flex;align-items:center;min-height:44px}.saga .chron li.ev[data-ref],.saga .thoughts li[data-ref]{min-height:44px;box-sizing:border-box}}
 .saga .tally li{margin-bottom:4px;color:var(--straw)}
 .saga .tally li b{color:var(--bone)}
 .saga .tally li.neg b{color:var(--blood)}
@@ -483,7 +483,10 @@ body.lay-board.hand-left .saga #status{left:calc(var(--cover-l) + 16px)}
 .saga .coach .ck-t{margin:2px 0 6px;font:calc(28px * var(--k))/calc(30px * var(--k)) var(--display);font-weight:400;color:var(--flame)}
 .saga .coach .ck-x p{color:var(--bone)}
 .saga .coach .ck-x .ask{color:var(--ember)}
-.saga .coach .row{justify-content:flex-end;margin:4px 0 0}
+.saga .coach .row{justify-content:flex-end;align-items:center;margin:4px 0 0}
+.saga .coach .ck-wait{flex:1;color:var(--straw)}
+.saga .coach .ck-x p{margin:0 0 6px}
+body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 .saga .coach button{min-height:44px;min-width:72px}
 .saga .coach .ck-next{background:var(--ember);color:var(--soot);box-shadow:inset 2px 2px 0 var(--flame),inset -2px -2px 0 var(--coal)}
 .saga .coach-mark{clip-path:none;outline:3px solid var(--flame);outline-offset:2px}
