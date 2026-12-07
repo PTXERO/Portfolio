@@ -83,12 +83,15 @@ export function installWork(C) {
       else if (b.kind === 'smithy' && st.ore >= 1 && spareOf('wood') >= 1 && st.tools < pop * 0.5) add('smith', 0.5, b.x, b.z, 'forge tools', { id: b.id, skill: 'craft', night: true, adult: true, why: 'the tools are wearing out' });
       else if (b.kind === 'loom' && (st.wool >= 2 || st.cloth >= 2) && st.coats < 2 + S.people.filter((p) => p.village === v.id && p.age >= WALKS && p.coat <= 0).length) add('weave', 0.5, b.x, b.z, 'weave cloth', { id: b.id, skill: 'craft', night: true, why: 'there is wool, and people without coats' });
     }
-    if (v.has.hearth && st.meat + st.fish + st.grain >= 3 && st.stew < pop * 0.8 && h > c.up - 0.3 && h < Math.min(c.down + 1.5, 21) && (v.fuel >= 1 || (h > c.down - 1.5 ? st.wood : spareOf('wood')) >= 1)) add('cook', st.stew < 1 ? 0.93 : 0.7, v.x, v.z, 'cook a pot', { n: 1 + Math.floor(pop / 15), skill: 'cook', why: st.stew < 1 ? 'the pot is empty and people will be hungry' : 'the pot is nearly empty' });
+    const from = fireFrom(v);
+    if (v.has.hearth && st.meat + st.fish + st.grain >= 3 && st.stew < pop * 0.8 && h > c.up - 0.3 && h < Math.min(c.down + 1.5, 21) && (v.fuel >= 1 || (h > from ? st.wood : spareOf('wood')) >= 1)) add('cook', st.stew < 1 ? 0.93 : 0.7, v.x, v.z, 'cook a pot', { n: 1 + Math.floor(pop / 15), skill: 'cook', why: st.stew < 1 ? 'the pot is empty and people will be hungry' : 'the pot is nearly empty' });
     if (st.sheaf >= 1) add('thresh', st.grain < pop * 30 ? 0.9 : 0.55, v.sx, v.sz, 'thresh the corn', { n: 2, light: true, skill: 'farm', why: 'the sheaves are in and the corn is still in the ear' });
     if (doy >= 45 && doy <= 100 && S.animals.some((a) => a.type === 'sheep' && a.v === v.id && !a.shorn && !a.gone)) add('shear', 0.6, v.px, v.pz, 'shear the sheep', { skill: 'herd', light: true, why: 'the fleeces are ready to come off' });
-    // (the fire is fed from an hour and a half before sunset until half past ten, and through a cold day as well, but by day
-    // only with wood beyond what tonight's fire must have: a village short of wood keeps it for the dark, see fireKeep)
-    if (v.has.hearth && v.fuel < 1.2 && st.wood >= 1 && ((h > c.down - 1.5 && h < 22.5) || (W.temp < 8 && h > c.up - 0.5 && h < 22.5 && spareOf('wood') >= 1))) add('stoke', 0.95, v.x, v.z, 'feed the fire', { light: true, night: true, why: v.fuel > 0 ? 'the fire is burning low' : 'the fire is out' });
+    // (the fire is fed from the evening (an hour and a half before sunset, or at dusk in a village short of wood: fireFrom)
+    // until the day's work stops at the late hour (decide; the job stands until half past ten, and a gathering's fire is fed
+    // to its end: C.gatherFire), and through a cold day as well, but by day only with wood beyond what tonight's fire must
+    // have: a village short of wood keeps it for the dark, see fireKeep)
+    if (v.has.hearth && v.fuel < 1.2 && st.wood >= 1 && ((h > from && h < 22.5) || (W.temp < 8 && h > c.up - 0.5 && h < 22.5 && spareOf('wood') >= 1))) add('stoke', 0.95, v.x, v.z, 'feed the fire', { light: true, night: true, why: v.fuel > 0 ? 'the fire is burning low' : 'the fire is out' });
     for (const b of S.bodies) if (b.v === v.id && !b.held) add('bury', 0.97, b.x, b.z, `bury ${C.anyone(b.id)?.name ?? 'the dead'}`, { id: b.id, adult: true, why: 'the dead cannot be left lying' });
     for (const p of S.people) if (p.village === v.id && !p.gone && (p.sick?.sev > 0.3 || p.wounds.some((w) => w.sev > 0.35)) && !p.sick?.tended && p.tended !== day) add('heal', 0.7, p.x, p.z, `tend ${p.name}`, { id: p.id, skill: 'heal', night: true, adult: true, why: `${p.name} is in a bad way` });
     if ((v.alert > S.t || v.customs.some((cu) => cu.k === 'watch')) && dark) { const t = C.built(v, 'tower')[0]; add('guard', v.alert > S.t ? 0.8 : 0.45, t ? t.x + 0.5 : v.px, t ? t.z + 1.6 : v.pz + 2.5, 'keep watch', { n: v.alert > S.t ? 2 : 1, night: true, adult: true, why: v.alert > S.t ? 'the wolves may come back tonight' : 'a watch is always kept' }); }
@@ -134,11 +137,21 @@ export function installWork(C) {
   // What the fire must have kept for it at the store, whatever else is waiting on wood: two logs for tonight's fire (a log
   // burns six hours: one lit at dusk, and one to keep it in), and one more while the village has a gathering to come or
   // under way. Builders, the oven, the forge and one setting a lamp take only what is above it, and so does a fire lit by
-  // day (to cook, or on a cold day); from an hour and a half before sunset the fire burns it. (Lighting the lamps takes no
-  // wood from the store: see FX.lit.) (Read from the store and the
-  // gathering: nothing drawn at random.)
+  // day (to cook, or on a cold day); from the evening (fireFrom) the fire burns it. (Lighting the lamps takes no wood from
+  // the store: see FX.lit.) (Read from the store and the gathering: nothing drawn at random.)
   function fireKeep(v) { return v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0; }
-  C.fireKeep = fireKeep;
+  // The hour of the day from which the evening fire may burn the wood kept for it, and a cold fire be lit with it for the
+  // pot: an hour and a half before sunset where the store holds a whole log beyond the keep (the test every other take of
+  // wood is held to: a part of a log cannot be taken, FX.take); where it holds no more, at dusk (a fifth of an hour after
+  // sunset, before the dark at half an hour), or from an hour before a gathering due today if that is sooner (its fire is
+  // fed from then, C.gatherFire; a gathering begins at five, so this is four o'clock, before any dusk of the year). Lit
+  // earlier, the last of a village's wood would burn away in daylight and leave the dark, and the gathering, cold, though
+  // the wood was in the store that afternoon. (Read from the store, the clock and the gathering: nothing drawn at random.)
+  function fireFrom(v) {
+    const c = C.sun(); if (v.stock.wood - fireKeep(v) >= 1) return c.down - 1.5;
+    const g = v.gather, dusk = c.down + 0.3; return g && g.until > S.t ? Math.min(dusk, g.at - (S.t - c.h) - 1) : dusk;
+  }
+  Object.assign(C, { fireKeep, fireFrom });
   const KEPT = 'The wood left at the store is kept for tonight\'s fire.';      // (said when the keep stops a take: wood only)
   // What the fire wants laid by now: a little in summer, more through the autumn, most in winter, and more again in a cold valley.
   C.woodFor = () => { const doy = C.sun().doy, reserve = doy >= 180 && doy < 300 ? 8 + (doy - 180) / 120 * 40 : doy >= 300 || doy < 20 ? 25 : 6; return 4 + (S.weather.base < 8 ? 4 : 1.6) * reserve; };
@@ -269,12 +282,12 @@ export function installWork(C) {
       case 'shear': { const a = best(S.animals.filter((x) => x.type === 'sheep' && x.v === v.id && !x.shorn && !x.gone && !(x.held > S.t)), (x) => -dist(C.locate(x).x, x.z, p.x, p.z)); if (!a) return null; C.halt(a); a.held = S.t + 0.6; a.act = 'idle'; return [go(a.x + 0.45, a.z + 0.25), ['face', a.x, a.z], ['do', quick(v, p, 'herd', 1100), 'tend'], ['fx', 'shear', a.id]]; }
       case 'cook': {
         // (a cold fire lit by day for the pot takes only wood beyond what tonight's fire needs: with less, the pot waits for the evening fire)
-        const st = v.stock, day = C.sun().h <= C.sun().down - 1.5; if (st.stew >= v.pop * 0.8 || st.meat + st.fish + st.grain < 3 || !(v.fuel >= 1 || (day ? st.wood - fireKeep(v) : st.wood) >= 1)) return null;
+        const st = v.stock, day = C.sun().h <= fireFrom(v); if (st.stew >= v.pop * 0.8 || st.meat + st.fish + st.grain < 3 || !(v.fuel >= 1 || (day ? st.wood - fireKeep(v) : st.wood) >= 1)) return null;
         const f = C.seat(p, v, 1.15), fire = v.fuel >= 1 ? [] : [at('wood'), lift, ['fx', 'take', 'wood', 1, ...(day ? [1] : [])], go(f[0], f[1]), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']];
         return [...fire, at('food'), lift, ['fx', 'takeRaw', Math.min(CAP.food, Math.max(4, Math.ceil(v.pop * 1.1)))], go(f[0], f[1]), ['face', v.x + 0.5, v.z + 0.5], ['do', quick(v, p, 'cook', 2100), 'cook'], ['fx', 'cooked']];
       }
       case 'sticks': { const t = nearest(S.trees, 46, (o) => !o.stump && o.age >= 10) || nearest(S.trees, 46, (o) => !o.stump && o.age >= 4); if (!t || (v.deadwood ?? 8) < 1) return null; t.res = S.t + 0.3; const side = p.id % 2 ? 0.7 : -0.7; return [go(t.x + side, t.z + 0.5), ['face', t.x + side * 2, t.z + 0.8], ['do', 240, 'pick'], go(t.x - side * 0.8, t.z + 0.9), ['do', 240, 'pick'], ['fx', 'sticks'], ['fx', 'bring']]; }
-      case 'stoke': { if (v.fuel >= 1.2) return null; const day = C.sun().h <= C.sun().down - 1.5; if (day && v.stock.wood - fireKeep(v) < 1) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1, ...(day ? [1] : [])], go(...C.seat(p, v, 1.2)), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']]; }
+      case 'stoke': { if (v.fuel >= 1.2) return null; const day = C.sun().h <= fireFrom(v); if (day && v.stock.wood - fireKeep(v) < 1) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1, ...(day ? [1] : [])], go(...C.seat(p, v, 1.2)), ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']]; }
       case 'bury': { const b = S.bodies.find((x) => x.id === job.id); if (!b || b.held) return null; b.held = p.id; const g = graveSpot(v); return [go(b.x, b.z + 0.3), ['do', 8, 'lift'], ['fx', 'lift', b.id], go(g[0] + 0.5, g[1] + 1.2), ['face', g[0] + 0.5, g[1] + 0.5], ['do', quick(v, p, null, 3000), 'dig'], ['fx', 'bury', b.id, g[0], g[1]], ['do', 240, 'pray']]; }
       case 'heal': { const q = C.living(job.id); if (!q || q.id === p.id) return null; const a = C.pos(q), hb = q.in && building(q.in); q.tended = calendar().day; return [hb ? go(...C.door(hb)) : go(a[0] + 0.6, a[1] + 0.3), ['fx', 'tendee', q.id]]; }      // (the rest is worked out at the patient's side: see FX.tendee)
       case 'guard': { const w = ['do', 1800, 'guard'], f = ['fx', 'guard'], s = C.claim(p, `guard:${v.id}`, C.row(job.x, job.z, 1, 0, 1, 3)); return [go(s ? s[1] : job.x + (p.id % 3) - 1, s ? s[2] : job.z), w, f, w, f]; }
