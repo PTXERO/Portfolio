@@ -75,7 +75,7 @@ export function createFurniture(ctx) {
   const powersBtn = tool('powers', 'Powers: you are the weather', () => toggleBook('powers'), 'powers');
   const full = tool('full', 'Fullscreen', () => { (doc.fullscreenElement ? doc.exitFullscreen() : root.requestFullscreen())?.catch?.(() => ctx.say('Fullscreen is not allowed here.')); });
   doc.addEventListener('fullscreenchange', () => { const on = !!doc.fullscreenElement; full.title = on ? 'Leave fullscreen' : 'Fullscreen'; full.setAttribute('aria-label', full.title); full.setAttribute('aria-pressed', String(on)); });
-  const mapLayer = createMap({ canvas: ctx.canvas, free: () => measure(), focusOn: (x, z) => ctx.focusOn(x, z), open: (ref) => open(ref, { fresh: true }) });
+  const mapLayer = createMap({ canvas: ctx.canvas, free: () => measure(), focusOn: (x, z) => ctx.focusOn(x, z), open: (ref) => open(ref, { fresh: true }), tuck: () => { if (UI.state.stack.length) UI.closeCards(); } });
   rail.append(cancel, powersBtn, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), mapLayer.bigBtn, ...(doc.fullscreenEnabled ? [full] : []));
   view.append(rail);
   const paintRail = () => {
@@ -332,6 +332,7 @@ export function createFurniture(ctx) {
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
   const bookLabel = (id) => bookOf(id)?.label || 'Book';
   UI.onChange.push(() => render());
+  UI.onChange.push(() => { if (mapLayer.ui.big) mapLayer.showMap(true); });      // (the big map takes the room there now is: the cards it put away on a phone are gone by now)
   UI.onOpen.push((ref, o) => { if (o.again && isPerson(ref)) ctx.wake?.(); });
 
   // open(ref, {fresh, sibling, also}): a card on the stack. A living person opened is followed, as build 25 chose them.

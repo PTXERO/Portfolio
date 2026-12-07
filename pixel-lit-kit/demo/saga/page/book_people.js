@@ -12,7 +12,7 @@ import { esc, cap, when, faceSvg } from './cards.js?b=31';
 const view = { find: '', inView: () => true };
 const KEY = '<p class="key"><span class="kid">children in flame</span> · <span class="asleep">asleep dimmed</span> · ★ an epithet · ⌂ indoors · · off the picture</p>';
 const dot = (v) => `<i class="dot" style="background:${VCOL[v.color] || VCOL[0]}"></i>`;
-const age = (p) => sim.years(p);
+const age = (p) => (p.age < 1 / 12 ? 'newborn' : p.age < 1 ? `${Math.floor(p.age * 12)} month${Math.floor(p.age * 12) === 1 ? '' : 's'}` : sim.years(p));      // (the sim's own says '1 months' of a newborn)
 function row(p) {
   return `<li class="who${p.age < ADULT ? ' kid' : ''}${p.asleep ? ' asleep' : ''}" data-ref="p${p.id}" data-who="${p.id}"><span class="fc">${faceSvg(p)}</span><span class="nm"><b>${esc(p.name)}${p.epithet ? ' <span class="ep" title="an epithet">★</span>' : ''}</b><small>${esc(cap(p.role || (p.age < ADULT ? 'child' : 'villager')))} · ${esc(age(p))}</small></span><i class="mk" aria-label="${p.in ? 'indoors' : ''}">${p.in ? '⌂' : ''}</i></li>`;
 }

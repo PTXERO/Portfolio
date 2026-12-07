@@ -11,7 +11,7 @@
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
 import { UI, sim, S, state, village } from './hub.js?b=31';
 import { picker } from './hub.js?b=31';
-import { ADULT, MS } from '../sim.js?b=31';
+import { ADULT, MS, WALKS } from '../sim.js?b=31';
 import { BUILD } from '../build.js?b=31';
 import { NAME } from '../town.js?b=31';
 import { MOTIVE, STAGE, num } from '../legends.js?b=31';
@@ -87,16 +87,23 @@ const relWord = (a) => (a > 0.6 ? 'dear to them' : a > 0.3 ? 'friend' : a > 0.08
 const relsOf = (p) => Object.entries(p.rel).map(([id, r]) => [sim.person(+id), r.a]).filter((x) => x[0] && !x[0].dead && !S.dead[x[0].id]).sort((a, b) => b[1] - a[1]);
 const loreOf = (p) => Object.keys(p.lore || {}).map((k) => [S.tales.find((t) => t.id === +k), p.lore[k]]).filter((x) => x[0] && !x[0].lost).sort((a, b) => (a[1][4] ? 1 : 0) - (b[1][4] ? 1 : 0) || b[1][5] - a[1][5] || b[1][2] - a[1][2]);
 const lifeOf = (p) => S.events.filter((e) => e.who.includes(p.id));
-const famRefs = (p) => [p.mother, p.father, p.spouse, ...p.kids].filter(Boolean).map((id) => `p${id}`);
+// (a person's children are asked of the story module, as the family page asks: everyone whose own record names them as
+// mother or father. A dead father's own list stopped at his death, and would leave out a child born after it.)
+const kidsOf = (p) => { const f = sim.story.family(p.id); return f ? f.children.map((c) => c.id) : p.kids; };
+// (an age in words: the sim's own, but for the first year, where it says '1 months' of a child an hour old; and what a
+// child too young to walk is called, which the sim writes on its next pass over the roles, not at the birth)
+const ageOf = (p) => (p.age < 1 / 12 ? 'newborn' : p.age < 1 ? many(Math.floor(p.age * 12), 'month') : sim.years(p));
+const roleOf = (p) => (p.age < WALKS ? 'Infant' : cap(p.role || 'villager'));
+const famRefs = (p) => [p.mother, p.father, p.spouse, ...kidsOf(p)].filter(Boolean).map((id) => `p${id}`);
 function familyParts(p) {
   const mother = sim.person(p.mother), father = sim.person(p.father), spouse = sim.person(p.spouse), dead = !!S.dead[p.id];
-  return [mother || father ? `Child of ${[mother, father].filter(Boolean).map((q) => pA(q.id)).join(' and ')}` : '', spouse ? `${dead ? 'Was wed' : 'Wed'} to ${pA(spouse.id)}` : '', p.kids.length ? `Children: ${p.kids.map((id) => pA(id)).join(', ')}` : ''].filter(Boolean);
+  return [mother || father ? `Child of ${[mother, father].filter(Boolean).map((q) => pA(q.id)).join(' and ')}` : '', spouse ? `${dead ? 'Was wed' : 'Wed'} to ${pA(spouse.id)}` : '', kidsOf(p).length ? `Children: ${kidsOf(p).map((id) => pA(id)).join(', ')}` : ''].filter(Boolean);
 }
 function famSum(p) {
   const mother = sim.person(p.mother), father = sim.person(p.father), spouse = sim.person(p.spouse), bits = [];
   if (spouse) bits.push([S.dead[p.id] ? 'was wed to ' : 'wed to ', UI.L(`p${spouse.id}`, spouse.name)]);
   if (mother || father) bits.push(['child of ', ...[mother, father].filter(Boolean).flatMap((q, i) => [i ? ' and ' : '', UI.L(`p${q.id}`, q.name)])]);
-  if (p.kids.length) bits.push(p.kids.length === 1 ? 'one child' : `${num(p.kids.length)} children`);
+  const kids = kidsOf(p).length; if (kids) bits.push(kids === 1 ? 'one child' : `${num(kids)} children`);
   return bits.length ? bits.flatMap((b, i) => [i ? ' · ' : '', b]) : ['No family on record.'];
 }
 function toldOf(p) {
@@ -109,7 +116,7 @@ const relLi = ([q, a]) => `<li>${pA(q.id)}<span>${relWord(a)}</span></li>`;
 
 function registerPerson() {
   UI.card('person', {
-    head: ({ rec: p }) => { const v = village(p.village); return { name: `${p.name} ${p.family}`, epithet: p.epithet || '', sub: [cap(p.role || 'villager'), ' of ', v ? UI.L(`v${v.id}`, v.name) : '?', ` · ${sim.years(p)}`, v && v.head === p.id ? ' · head of the village' : ''], pic: faceSvg(p) }; },
+    head: ({ rec: p }) => { const v = village(p.village); return { name: `${p.name} ${p.family}`, epithet: p.epithet || '', sub: [roleOf(p), ' of ', v ? UI.L(`v${v.id}`, v.name) : '?', ` · ${ageOf(p)}`, v && v.head === p.id ? ' · head of the village' : ''], pic: faceSvg(p) }; },
     voice: ({ rec: p }) => (p.say ? { who: [UI.L(`p${p.id}`, p.name), ' thinks'], text: p.say } : null),
     now: ({ rec: p }) => doingLine(p),
     gauge: ({ rec: p }) => { const n = p.need; return [['Mood', sim.moodOf(p), 0.3], ['Fed', n.food], ['Watered', n.thirst], ['Rested', n.rest], ['Warm', n.warm], ['Company', n.social], ['Joy', n.joy]].map(([label, v, bad = 0.25]) => ({ label, v, bad })); },
@@ -153,12 +160,12 @@ function registerPerson() {
   // name (the card's `go`), so that a tap on somebody in the picture shows them without a scroll. Below, the quick look
   // keeps the latest lines that name them
   const goRow = (c) => { const w = c.rec.sex === 'f' ? 'Her' : c.rec.sex === 'm' ? 'His' : 'Their'; return [UI.L(`life${c.rec.id}`, `${w} life`), ' ', UI.L(`kin${c.rec.id}`, `${w} family`)]; };
-  const latest = (c, none) => { const n = lifeOf(c.rec).length; return n > 14 ? `the latest 14 of the ${n} lines that name them` : n ? `the ${many(n, 'line')} that name${n === 1 ? 's' : ''} them` : none; };
+  const latest = (c, none) => { const n = lifeOf(c.rec).length; const them = c.rec.sex === 'f' ? 'her' : c.rec.sex === 'm' ? 'him' : 'them'; return n > 14 ? `the latest 14 of the ${n} lines that name ${them}` : n ? `the ${many(n, 'line')} that name${n === 1 ? 's' : ''} ${them}` : none; };
   UI.section('person', 'life', 90, { label: 'Lately', live: true, sum: (c) => latest(c, 'Nothing on record yet.'), body: (c) => lifeHtml(c.rec) });
 
   // the dead (and those who walked away)
   UI.card('dead', {
-    head: ({ rec: p }) => ({ name: `${p.name} ${p.family}`, epithet: p.epithet || '', sub: [`${p.left ? 'Left' : 'Died'} ${when(p.died)} · ${sim.years(p)}${p.role ? ` · ${p.role}` : ''}`], pic: glyphSvg('dead') }),
+    head: ({ rec: p }) => ({ name: `${p.name} ${p.family}`, epithet: p.epithet || '', sub: [`${p.left ? 'Left' : 'Died'} ${when(p.died)} · ${ageOf(p)}${p.role ? ` · ${p.role}` : ''}`], pic: glyphSvg('dead') }),
     voice: ({ rec: p, via }) => { const t = S.tales.find((x) => x.truth.hero === p.id && !x.lost); return t ? UI.telling(t.id, via, p.id) : null; },
     now: ({ rec: p }) => { const v = village(p.village); return p.left ? 'Walked away and was not seen again.' : [`Died ${p.cause}.`, p.grave && v ? [' Buried in ', UI.L(`v${v.id}`, v.name), '.'] : '']; },
     links: ({ rec: p }) => [p.grave ? `g${p.grave}` : null, `v${p.village}`, ...famRefs(p)].filter(Boolean),

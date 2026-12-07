@@ -840,7 +840,7 @@ export function storyOf(S, o = {}) {
           case 'raided': { at = most((e) => e.v); const seen = L.filter((e) => e.who.length > 1); s = at && at.n === 1 ? `Took food from ${V(at.k)}'s store by night ${T()}` : `Took food from other villages' stores by night ${T()}${at ? `, most often from ${V(at.k)}'s (${T(at.L)})` : ''}`; s += seen.length === n ? (n > 1 ? ', and was seen every time' : ', and was seen') : seen.length ? `, and was seen ${T(seen)}` : ', and was never seen'; break; }
           case 'sawraid': w = most((e) => e.who[0]); at = most((e) => e.v); s = `Saw ${w && w.n === 1 && P(w.k) ? P(w.k) : 'people of other villages'} taking food from ${at && at.n === 1 ? `${V(at.k)}'s store` : 'the store'} by night ${T()}${mostly(w)}`; break;
           case 'carried': { const to = (e) => { const j = e.because.length ? ix.at(e.because[0]) : -1; return j >= 0 && E[j].type === 'famine' ? E[j].v : null; }; at = most(to); s = `Carried food to ${at && at.n === 1 && at.L.length === n ? `hungry ${V(at.k)}` : 'a hungry village'} ${T()}${more ? ' besides' : ''}${at && at.n > 1 ? `, most often to ${V(at.k)} (${T(at.L)})` : ''}`; break; }
-          case 'brought': s = `Brought a tale to a village where nobody was telling it ${T()}`; break;
+          case 'brought': s = `Brought a tale ${T()} to a village where nobody was telling it`; break;
           case 'passed': w = most(other); s = `Passed a tale on to another village${one(w) ? ` through ${P(w.k)}` : ''} ${T()}${mostly(w, 'most often through')}`; break;
           case 'corrected': { w = most(other); const gave = L.filter((e) => / let it stand corrected\.$/.test(e.text)); s = `Was challenged${one(w) ? ` by ${P(w.k)}` : ''} over a telling at the fire ${T()}${mostly(w, 'most often by')}${gave.length === n ? (n > 1 ? ', and gave way every time' : ', and gave way') : gave.length ? `, and gave way ${T(gave)}` : ''}`; break; }
           case 'challenged': w = most(other); s = `Challenged ${one(w) ? `${P(w.k)} over a telling` : 'a telling'} at the fire ${T()}${mostly(w, 'most often that of')}`; break;
@@ -849,8 +849,16 @@ export function storyOf(S, o = {}) {
           case 'blamed': { const wrong = L.filter((e) => e.d && e.d.false); at = most((e) => e.v); s = `Was named for food missing from the store ${T()}`; s += wrong.length === n ? (n > 1 ? ', every time wrongly' : ', wrongly') : wrong.length ? `, wrongly ${T(wrong)}` : n > 1 ? ', every time rightly' : ', rightly'; break; }
           case 'cleared': s = `Was cleared ${T()} when the truth came out about who had stolen`; break;
           case 'shown': s = `Was shown ${T()} to be the one who had stolen, when the truth came out`; break;
-          case 'planned': s = `Marked out ground to build on ${T()}`; break;
-          case 'built': s = `Finished a building${L.every((e) => / and (?:\d+|one) others? finished /.test(e.text)) ? ' with others' : ''} ${T()}`; break;
+          case 'planned': s = `Marked out ground ${T()} to build on`; break;
+          // (what was finished is said as the lines say it: "a field", "a hut". A field is not a building.)
+          case 'built': {
+            const by = new Map(); for (const e of L) { const m = / finished ((?:an?|the) [a-z ]+?) in /.exec(e.text), k = m ? m[1] : 'a building'; if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
+            const plural = (k) => k.replace(/^an? /, '').replace(/y$/, 'ie') + 's', withO = L.every((e) => / and (?:\d+|one) others? finished /.test(e.text)) ? ' with others' : '';
+            const things = [...by].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1));
+            if (things.length === 1) s = `Finished ${n === 1 || /^the /.test(things[0][0]) ? things[0][0] : plural(things[0][0])}${withO} ${T()}`;
+            else s = `Finished building${withO} ${T()}: ${list(things.map(([k, a]) => (a.length === 1 || /^the /.test(k) ? k : `${t.num(a, kind)} ${plural(k)}`)))}`;
+            break;
+          }
           case 'sulked': s = L.every((e) => / walked off alone, sick at heart\.$/.test(e.text)) ? `Walked off alone, sick at heart, ${T()}` : `Went off alone ${T()}`; break;
           default: s = `${L[0].text} That happened ${T()}`;
         }
@@ -957,7 +965,10 @@ export function storyOf(S, o = {}) {
       // founding line says how many: "Briris led 10 people out of Emberwick ...")
       const col = 2 + S.villages.indexOf(v), rows = []; for (const h of S.hist) if (h[col] != null) rows.push([h[0], h[col]]);
       const byYear = new Map(), yr = (y) => { if (!byYear.has(y)) byYear.set(y, { year: y, first: null, last: null, low: null, high: null, kept: 0, births: [], deaths: [], arrivals: [], left: [] }); return byYear.get(y); };
-      for (const [d, n] of rows) { const y = yr(Math.floor(d / YEARDAYS) + 1); y.kept++; if (y.first == null) { y.first = n; y.firstDay = d; } y.last = n; y.lastDay = d; y.low = y.low == null ? n : Math.min(y.low, n); y.high = y.high == null ? n : Math.max(y.high, n); }
+      // (the day a village is founded the world counts its heads before the founders have walked in: that count of none,
+      // on or before the founding day, is no count of the village, and a year's sentence does not begin with it)
+      const day0 = Math.floor(founded.t / DAY);
+      for (const [d, n] of rows) { if (n === 0 && d <= day0) continue; const y = yr(Math.floor(d / YEARDAYS) + 1); y.kept++; if (y.first == null) { y.first = n; y.firstDay = d; } y.last = n; y.lastDay = d; y.low = y.low == null ? n : Math.min(y.low, n); y.high = y.high == null ? n : Math.max(y.high, n); }
       let mine = 0; const wrote = new Map();
       for (let i = 0; i < ix.n; i++) { const e = E[i]; if (e.v !== vid) continue; mine++; const y = calendarOf(e.t).year; wrote.set(y, (wrote.get(y) || 0) + 1); const k = e.type === 'birth' ? 'births' : e.type === 'death' ? 'deaths' : e.type === 'stranger' ? 'arrivals' : ''; if (k) yr(y)[k].push(e.id); }
       for (const u of S.villages) { if (u.parent !== vid) continue; const fu = foundingOf(u.id), m = fu ? / led (\d+) people out of /.exec(fu.text) : null; if (m) yr(calendarOf(fu.t).year).left.push({ to: u.id, n: +m[1], id: fu.id }); }

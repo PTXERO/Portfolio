@@ -143,6 +143,6 @@ export function installPage() {
     body: (c) => leadsBody(c.rec),
   });
   UI.bookSection('village', 'built', 22, { label: 'What stands', also: 'village', row: true, when: (c) => c.rec.pop > 0 && !!built(c.rec), sum: (c) => `Built: ${built(c.rec)}.` });
-  UI.bookSection('village', 'stories', 4, { label: 'Its stories', also: 'village', stamp, act: storiesAct, sum: () => 'year by year, the newest first', body: (c) => storiesBody(c.rec) });
+  UI.bookSection('village', 'stories', 4, { label: 'Its stories', also: 'village', stamp, act: storiesAct, sum: () => 'year by year, the newest first; in a year, what mattered most first', body: (c) => storiesBody(c.rec) });
   UI.bookSection('village', 'years', 6, { label: 'Over the years', also: 'village', when: () => S.hist.length > 1, sum: (c) => `${many(c.rec.pop, 'soul')} here now · at most ${most(c.rec)}`, body: (c) => graph(c.rec) });
 }

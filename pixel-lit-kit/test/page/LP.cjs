@@ -472,6 +472,28 @@ const HELPERS = () => {
   }
 
   lap('grave');
+  // ---- the card of today agrees with the pages one tap away: the children it counts are the family page's (a child born
+  // after its father's death is on no list of his own), a child under a month is a newborn and an infant, and on a phone
+  // the map made big over an open card takes the room, not what the card leaves ----
+  {
+    const r = await page.evaluate(async () => {
+      const sg = window.saga, S = sg.sim.S, st = sg.sim.story, { q, card, closeAll } = window.__lp, words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+      const late = [...S.people, ...Object.values(S.dead)].filter((p) => { const F = st.family(p.id); return F && F.children.length !== (p.kids || []).length; }), kin = [];
+      for (const p of late) { await card(`p${p.id}`); const F = st.family(p.id), row = q('.cardpane .card2 details.sec[data-key="family"] summary').textContent; kin.push({ name: p.name, own: (p.kids || []).length, page: F.children.length, row, ok: row.includes(F.children.length === 1 ? 'one child' : `${words[F.children.length] || F.children.length} children`) }); }
+      const young = S.people.filter((p) => p.age < 1 / 12), heads = [];
+      for (const p of young) { await card(`p${p.id}`); heads.push({ name: p.name, days: Math.round(p.age * 365), role: p.role, head: q('.cardpane .card2 .c-head').textContent.replace(/\s+/g, ' ') }); }
+      const who = S.people.find((p) => p.age > 20); await card(`p${who.id}`, false); sg.UI.sheet('peek'); sg.layout(true); window.__fr(2); sg.furniture.second();
+      const before = sg.UI.state.stack.length; sg.furniture.map.showMap(true);
+      for (let i = 0; i < 100 && sg.UI.state.stack.length; i++) await new Promise((r) => setTimeout(r, 10));
+      window.__fr(2); sg.furniture.second();
+      const m = q('canvas.map').getBoundingClientRect(), pn = q('.mappins').getBoundingClientRect(), map = { before, stack: sg.UI.state.stack.length, w: Math.round(m.width), panel: Math.round(pn.width), span: q('.mappins .mp-span').getBoundingClientRect().height < 40 };
+      sg.furniture.map.showMap(false); await closeAll();
+      return { kin, heads, map };
+    });
+    check(`a card counts the children the family page shows (${r.kin.map((k) => `${k.name}: ${k.own} on ${k.name}'s own list, ${k.page} on the family page, the card says "${k.row.replace(/^Family/, '').trim()}"`).join('; ')}); a child under a month is a newborn and an infant on its card (${r.heads.map((h) => `${h.name}, ${h.days} days: "${h.head.trim()}"`).join('; ')}); the map made big over an open card on a phone puts the card away and is ${r.map.w} px wide, its panel ${r.map.panel} px`,
+      r.kin.length >= 1 && r.kin.every((k) => k.ok) && r.heads.length >= 1 && r.heads.every((h) => /Infant of /.test(h.head) && /· newborn/.test(h.head) && !/months/.test(h.head)) && r.map.before >= 1 && r.map.stack === 0 && r.map.w >= 300 && r.map.panel >= 300 && r.map.span, JSON.stringify(r));
+  }
+  lap('card');
   // ---- phone: every view above ---------------------------------------------------------------------------------------------------
   {
     const views = Object.entries(phones).filter(([, v]) => v), bad = views.filter(([, v]) => Object.values(v.wide).some((x) => x > 0) || v.small.length || !(v.print.min >= 4.5));

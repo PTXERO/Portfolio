@@ -149,7 +149,7 @@ function kinCounts(F) {
   const gc = F.children.reduce((k, c) => k + c.children.length, 0), par = (F.mother ? 1 : 0) + (F.father ? 1 : 0), sp = F.spouses;
   return [
     F.grandparents.length ? some(F.grandparents.length, 'grandparent') : '', par ? some(par, 'parent') : '',
-    sp.length ? (sp.length === 1 ? `a ${sp[0].rel}` : some(sp.length, 'spouse')) : '', F.siblings.length ? some(F.siblings.length, 'brother or sister', 'brothers and sisters') : '',
+    sp.length ? (sp.length === 1 ? `a ${sp[0].rel}` : some(sp.length, 'spouse')) : '', F.siblings.length === 1 && /sister|brother/.test(F.siblings[0].rel) ? `a ${F.siblings[0].rel}` : F.siblings.length ? some(F.siblings.length, 'brother or sister', 'brothers and sisters') : '',
     F.children.length ? some(F.children.length, 'child', 'children') : '', gc ? some(gc, 'grandchild', 'grandchildren') : '', F.guardian ? 'a guardian' : '', F.wards.length ? some(F.wards.length, 'ward') : '',
   ].filter(Boolean);
 }

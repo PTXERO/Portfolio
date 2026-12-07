@@ -38,6 +38,9 @@ export function createMap(ctx) {
   // both, else BELOW px under itself, the map then standing at the top of the room rather than in its middle)
   const BELOW = 290, BESIDE = 340;
   function showMap(big) {
+    // (on a phone the big map and a card do not share the screen: a pin's story closes the map to open its card, and the
+    // map made big puts the cards away, or it would be squeezed into what the sheet leaves, too small to read)
+    if (big && !ui.big && phone.matches) ctx.tuck?.();
     ui.big = big; map.classList.toggle('big', big); bigBtn.setAttribute('aria-pressed', String(big));
     const f = free(), room = f.y + f.h - f.under, side = big && f.w - 24 - BESIDE - 12 >= 440, even = (x) => Math.max(120, Math.floor(x / 2) * 2);
     const n = !big ? 176 : side ? even(Math.min(720, f.w - 24 - BESIDE - 12, room - 24)) : even(Math.min(720, f.w - 24, room - 24 - BELOW)); if (map.width !== n) map.width = map.height = n;
@@ -97,11 +100,11 @@ export function createMap(ctx) {
     const st = sim().story, key = [st.stamp(), pin.all ? 'all' : pin.year, pin.gap, pin.sel, pin.lines, pin.more, pin.un, [...pin.open].join(','), map.width].join('|');
     if (!force && key === pin.key && !panel.hidden) return;
     pin.key = key; ask();
-    const Y = pin.years, P = pin.ans, U = P.unplaced, n = pin.list.length, i = Y.findIndex((y) => y.year === pin.year), span = pin.all ? `all ${Y.length} years` : `Year ${pin.year}`;
+    const Y = pin.years, P = pin.ans, U = P.unplaced, n = pin.list.length, i = Y.findIndex((y) => y.year === pin.year), span = pin.all ? (Y.length === 1 ? 'the one year so far' : `all ${Y.length} years`) : `Year ${pin.year}`;
     let out = `<div class="mp-bar mp-years"><button type="button" data-pin="earlier"${pin.all || i <= 0 ? ' disabled' : ''}>‹ Earlier</button><b class="mp-span">${pin.all ? 'All years' : `Year ${pin.year}`}</b><button type="button" data-pin="later"${pin.all || i < 0 || i >= Y.length - 1 ? ' disabled' : ''}>Later ›</button></div>`;
     let holds = `<p class="mp-n">${P.pins.length ? `${count(P.pins.length)} ${P.pins.length === 1 ? 'pin' : 'pins'} in ${span}, each a story at a place.${n < P.pins.length ? ` The ${n} that mattered most${n < SHOWN ? ' and stand clear of each other' : ''} are numbered on the map.` : ' Each is numbered on the map, what mattered most first.'}` : `No story of ${span} has a place on the map.`}</p>`;
     if (S().villages.some((v) => late(v.founded)) || S().places.some((pl) => late(pl.t))) holds += `<p class="mp-s mp-late">The map shows the land as it is today: a name in grey had not yet been given at the end of Year ${pin.year}.</p>`;
-    holds += `<div class="mp-bar"><button type="button" data-pin="all" aria-pressed="${pin.all}">${pin.all ? 'One year at a time' : `All ${Y.length} years at once`}</button></div>`;
+    if (Y.length > 1 || pin.all) holds += `<div class="mp-bar"><button type="button" data-pin="all" aria-pressed="${pin.all}">${pin.all ? 'One year at a time' : `All ${Y.length} years at once`}</button></div>`;      // (with one year so far there is nothing to choose)
     // the stories with no one place: said how many and why they have no pin, then listed, what mattered most first
     let loose = '';
     if (U.length) {

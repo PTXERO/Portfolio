@@ -90,7 +90,13 @@ const DAY = 24, YEAR = 365 * DAY;
         // where there was only ever the one other, the row names them
         if (['fought', 'sawraid', 'passed', 'corrected', 'challenged', 'stole', 'caught'].includes(row.key)) { const o = new Set(raw.map((e) => (row.key === 'sawraid' ? e.who[0] : e.who.find((x) => x !== r.id))).filter((x) => x != null)); if (o.size === 1 && !row.text.includes(folk.get([...o][0]).name)) say(`"${row.text}" does not name the one other there ever was`); if (o.size > 1 && !mo && new RegExp(`\\b(${[...o].map((x) => folk.get(x).name).join('|')})\\b`).test(row.text)) say(`"${row.text}" names one of ${o.size} as if the only one`); }
         // 'with others' only where every line says there were others; a building is 'finished', which is all the record says of it
-        if (row.key === 'built' && (!/^Finished a building/.test(row.text) || /with others/.test(row.text) !== raw.every((e) => / and (?:\d+|one) others? finished /.test(e.text)))) say(`"${row.text}" says more than its lines of who finished the building`);
+        if (row.key === 'built') {
+          if (!/^Finished /.test(row.text) || /with others/.test(row.text) !== raw.every((e) => / and (?:\d+|one) others? finished /.test(e.text))) say(`"${row.text}" says more than its lines of who finished it`);
+          // what was finished is what the lines name, each kind with its count ("a field", "4 fields and a hut"): a field is no building
+          const by = new Map(); for (const e of raw) { const k = (/ finished ((?:an?|the) [a-z ]+?) in /.exec(e.text) || [])[1]; by.set(k, (by.get(k) || 0) + 1); }
+          for (const [k, c] of by) { const bare = String(k).replace(/^an? /, ''), pl = bare.replace(/y$/, 'ie') + 's'; if (k === undefined || !(c === 1 && raw.length === 1 ? row.text.includes(k) : by.size === 1 ? row.text.includes(`Finished ${pl}`) : row.text.includes(c === 1 ? k : `${c} ${pl}`))) say(`"${row.text}" does not say that ${c} of its lines finished ${k}`); }
+          if (/\bbuilding\b/.test(row.text) && by.size === 1) say(`"${row.text}" calls ${[...by.keys()][0]} a building`);
+        }
         if (row.key === 'fought') { const others = new Set(raw.flatMap((e) => e.who).filter((x) => x !== r.id)); const m = / with (\d+) people/.exec(row.text); if (m && +m[1] !== others.size) say(`"${row.text}" but the record has ${others.size} others`); if (!m && others.size > 1) say(`"${row.text}" leaves out that there were ${others.size} others`); }
         if (row.key === 'blamed') { const wrong = raw.filter((e) => e.d && e.d.false).length; if (/every time wrongly|, wrongly\.$/.test(row.text) ? wrong !== raw.length : /wrongly (once|twice|\d+ times)/.test(row.text) ? !row.text.includes(`wrongly ${words(wrong)}`) : wrong !== 0) say(`"${row.text}" but ${wrong} of ${raw.length} were wrong`); }
         if (row.key === 'raided') { const seenN = raw.filter((e) => e.who.length > 1).length; if (/seen every time|and was seen\.$/.test(row.text) ? seenN !== raw.length : /never seen/.test(row.text) ? seenN !== 0 : !row.text.includes(`was seen ${words(seenN)}`)) say(`"${row.text}" but was seen ${seenN} times of ${raw.length}`); }
@@ -274,7 +280,7 @@ const DAY = 24, YEAR = 365 * DAY;
       const col = 2 + S.villages.indexOf(v), rows = S.hist.filter((r) => r[col] != null).map((r) => [r[0], r[col]]);
       if (JSON.stringify(rows) !== JSON.stringify(h.numbers.rows) || h.numbers.now !== v.pop) say('head counts are not the world\'s');
       for (const y of h.numbers.years) {
-        const inY = (e) => cal(e.t).year === y.year, raw = (type) => mine.filter((e) => e.type === type && inY(e)).map((e) => e.id).join(','), yr = rows.filter((r) => Math.floor(r[0] / 365) + 1 === y.year);
+        const inY = (e) => cal(e.t).year === y.year, raw = (type) => mine.filter((e) => e.type === type && inY(e)).map((e) => e.id).join(','), yr = rows.filter((r) => Math.floor(r[0] / 365) + 1 === y.year && !(r[1] === 0 && r[0] <= Math.floor(h.founded.t / 24)));      // (but for the count of none made on its founding day, before the founders had walked in)
         if (y.births.join(',') !== raw('birth') || y.deaths.join(',') !== raw('death') || y.arrivals.join(',') !== raw('stranger')) say(`Year ${y.year}: births, deaths or arrivals are not the lines'`);
         if (yr.length ? y.first !== yr[0][1] || y.last !== yr[yr.length - 1][1] || y.low !== Math.min(...yr.map((r) => r[1])) || y.high !== Math.max(...yr.map((r) => r[1])) || y.kept !== yr.length || y.firstDay !== yr[0][0] || y.lastDay !== yr[yr.length - 1][0] : y.first !== null || y.kept !== 0) say(`Year ${y.year}: head counts are not the record's`);
         // (a head count is said with the day it was made: the older years keep few counts)
