@@ -1,19 +1,35 @@
 // Says what is happening, on the page, instead of leaving a blank picture.
 // Loaded as a plain script before the demo so it also catches loading errors.
+// Every problem goes into one box, in the order it happened: a later note (that every file arrived, say) is added under
+// an earlier error, never laid over it.
 (function () {
-  var VERSION = 'kit build 26', shown = false, started = Date.now();
+  var VERSION = 'kit build 26', started = Date.now(), said = [], box = null, bad = null, checkedAt = 0, received = '';
   var FILES = ['vendor/three.module.min.js', 'src/index.js', 'src/glsl.js', 'src/stage.js', 'src/bake.js', 'src/sprite.js', 'src/sky.js', 'src/grass.js', 'src/character.js', 'src/collide.js', 'demo/models.js', 'demo/main.js', 'demo/characters.js', 'demo/life.js', 'demo/life/sim.js', 'demo/life/props.js', 'demo/saga.js', 'demo/saga/sim.js', 'demo/saga/clock.js', 'demo/saga/world.js', 'demo/saga/wild.js', 'demo/saga/work.js', 'demo/saga/build.js', 'demo/saga/town.js', 'demo/saga/lore.js', 'demo/saga/page/props.js', 'demo/saga/page/acts.js', 'demo/saga/page/stages.js', 'demo/saga/page/shell.js', 'demo/saga/page/refs.js', 'demo/saga/page/links.js', 'demo/saga/page/stack.js', 'demo/saga/page/settings.js', 'demo/saga/page/cards.js', 'demo/saga/page/furniture.js', 'demo/saga/page/book_village.js', 'demo/saga/page/book_people.js', 'demo/saga/page/book_chronicle.js', 'demo/saga/page/book_lore.js', 'demo/saga/page/clockpane.js', 'demo/saga/page/map.js', 'demo/saga/page/coach.js', 'demo/saga/page/inview.js', 'demo/saga/page/look.js', 'demo/saga/page/chip.js', 'demo/saga/page/hub.js', 'demo/saga/page/manifest.js', 'demo/saga/page/camera.js', 'demo/saga/page/sheets.js', 'demo/saga/page/groundview.js', 'demo/saga/page/statics.js', 'demo/saga/page/houseview.js', 'demo/saga/page/folk.js', 'demo/saga/page/beasts.js', 'demo/saga/page/fx.js', 'demo/saga/page/weatherview.js', 'demo/saga/sick.js', 'demo/saga/shape.js', 'demo/saga/keep.js', 'demo/saga/legends.js', 'demo/saga/stats.js'];
   var running = function () { return window.demo || window.workshop || window.life || window.saga || window.kitBusy; };
   function line(text) { var el = document.getElementById('status'); if (el) { el.style.color = '#c8cdd8'; el.textContent = text; } }
-  function show(text) {
-    if (shown) return; shown = true;
-    var box = document.createElement('pre');
-    box.setAttribute('role', 'alert');
-    box.style.cssText = 'white-space:pre-wrap;word-break:break-word;margin:10px 0;padding:10px 12px;border:1px solid #e5484d;border-radius:6px;background:#1c1012;color:#ffb4b4;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;max-width:80ch;text-align:left';
-    box.textContent = VERSION + ' hit a problem:\n' + text + '\n\n' + navigator.userAgent;
-    var stage = document.getElementById('stage');
-    (stage && stage.parentElement ? stage.parentElement : document.body).appendChild(box);
+  // What the files said, once they have all been asked for (check, below), read against what the page is doing by now.
+  function tail() {
+    if (!bad || (running() && !said.length)) return '';                                    // (started, and nothing went wrong)
+    if (bad.length) return 'These files did not load:\n  ' + bad.join('\n  ');
+    if (said.length) return running() ? 'Every file is reachable. The script started, then stopped at the problem above.' : 'Every file is reachable. The script stopped at the problem above before it started.';
+    return 'Every file is reachable, but the script has not started after ' + checkedAt + ' s. ' + received;
   }
+  function render() {
+    var t = tail();
+    if (!said.length && !t) { if (box) { box.remove(); box = null; } return; }            // (slow, then started: nothing to say)
+    if (!document.body) { document.addEventListener('DOMContentLoaded', render, { once: true }); return; }
+    if (!box) {
+      box = document.createElement('pre');
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'white-space:pre-wrap;word-break:break-word;margin:10px 0;padding:10px 12px;border:1px solid #e5484d;border-radius:6px;background:#1c1012;color:#ffb4b4;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;max-width:80ch;text-align:left';
+      var stage = document.getElementById('stage'), host = stage && stage.parentElement ? stage.parentElement : document.body;
+      // A picture laid fixed under the page's title (the Saga's) would put the box under the title's words: over everything instead.
+      if (host !== document.body && getComputedStyle(host).position === 'fixed') { host = document.body; box.style.cssText += ';position:fixed;z-index:20;left:12px;right:12px;top:12px;margin:0;max-width:none;max-height:70vh;overflow:auto'; }
+      host.appendChild(box);
+    }
+    box.textContent = VERSION + ' hit a problem:\n' + said.concat(t ? [t] : []).join('\n\n') + '\n\n' + navigator.userAgent;
+  }
+  function show(text) { text = String(text); if (said.indexOf(text) < 0 && said.length < 8) said.push(text); render(); }
   window.kitFail = function (e) { show(String(e && (e.stack || e.message) || e)); check(); };
   window.addEventListener('error', function (e) {
     var t = e.target;
@@ -26,7 +42,12 @@
 
   var gl = document.createElement('canvas').getContext('webgl2'), gpu = 'no WebGL 2';
   if (gl) { var info = gl.getExtension('WEBGL_debug_renderer_info'); gpu = 'WebGL 2 ok' + (info ? ' (' + String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)).slice(0, 60) + ')' : ''); }
-  if (!gl) show('This browser or device does not offer WebGL 2, which the kit needs. Check that graphics (hardware) acceleration is switched on in the browser settings.');
+  // (what to do about it, in the words of the browser being used)
+  var ua = navigator.userAgent, how = /Firefox\//.test(ua) ? 'In Firefox: Settings > General > Performance, untick "Use recommended performance settings", tick "Use hardware acceleration when available", and restart Firefox. If it still fails, about:support shows the reason under Graphics (WebGL 2), and about:config should have webgl.disabled set to false.'
+    : /Edg\//.test(ua) ? 'In Edge: Settings > System and performance, switch on "Use graphics acceleration when available", and restart Edge. edge://gpu shows the reason.'
+    : /Chrome\//.test(ua) ? 'In Chrome: Settings > System, switch on "Use graphics acceleration when available", and relaunch. chrome://gpu shows the reason.'
+    : 'Check that graphics (hardware) acceleration is switched on in the browser settings.';
+  if (!gl) show('This browser could not start WebGL 2, which the kit needs to draw anything. ' + how + ' Updating the graphics driver, or another browser on this computer, usually settles it.');
   else if (!gl.getExtension('EXT_color_buffer_half_float') && !gl.getExtension('EXT_color_buffer_float')) show('This GPU cannot render to half-float textures, which the kit needs.');
   var maps = typeof HTMLScriptElement !== 'undefined' && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap');
   if (!maps) show('This browser does not support import maps, which the pages use to load three.js. Update the browser.');
@@ -36,13 +57,20 @@
   var checked = false;
   function check() {
     if (checked) return; checked = true;
-    var base = new URL('.', document.baseURI).href, bad = [], left = FILES.length;
+    var base = new URL('.', document.baseURI).href, found = [], missing = [];
+    // (the scripts the page itself has been given so far: if it is stuck, the last of them says how far it got)
+    try { performance.getEntriesByType('resource').forEach(function (r) { if (r.initiatorType !== 'fetch' && /\.js(\?|$)/.test(r.name)) found.push(r.name.replace(base, '').replace(/\?.*$/, '')); }); } catch (e) { /* no timings here */ }
+    received = 'The page has been given ' + found.length + ' script' + (found.length === 1 ? '' : 's') + (found.length ? ', the last ' + found.slice(-3).join(', ') : '') + '.';
+    // (a file that never answers is named too, after ten seconds, rather than leaving the box waiting for it)
+    var waiting = FILES.slice(), done = false;
+    function finish() { if (done) return; done = true; bad = missing.concat(waiting.map(function (f) { return f + ' (no answer after 10 s)'; })); checkedAt = Math.round((Date.now() - started) / 1000); render(); line(VERSION + ' · ' + gpu + ' · ' + (running() ? 'stopped' : 'not started')); }
+    setTimeout(finish, 10000);
     FILES.forEach(function (f) {
-      fetch(base + f, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text().then(function (t) { if (/^\s*</.test(t)) bad.push(f + ' (got a web page, not a script)'); }) : bad.push(f + ' (HTTP ' + r.status + ')'); })
-        .catch(function (e) { bad.push(f + ' (blocked or unreachable: ' + e.message + ')'); })
-        .then(function () { if (--left) return; var text = bad.length ? 'These files did not load:\n  ' + bad.join('\n  ') : 'Every file is reachable, but the script has not started.'; shown = false; show(text); line(VERSION + ' · ' + gpu + ' · not started'); });
+      fetch(base + f, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text().then(function (t) { if (/^\s*</.test(t)) missing.push(f + ' (got a web page, not a script)'); }) : missing.push(f + ' (HTTP ' + r.status + ')'); })
+        .catch(function (e) { missing.push(f + ' (blocked or unreachable: ' + e.message + ')'); })
+        .then(function () { waiting.splice(waiting.indexOf(f), 1); if (!waiting.length) finish(); });
     });
   }
-  setTimeout(function () { if (!running() && !shown) check(); }, 6000);
-  var poll = setInterval(function () { if (running()) { clearInterval(poll); var el = document.getElementById('status'); if (el && el.textContent.indexOf(VERSION) === 0) el.textContent = ''; } }, 500);
+  setTimeout(function () { if (!running() && !said.length) check(); }, 6000);
+  var poll = setInterval(function () { if (running()) { clearInterval(poll); render(); var el = document.getElementById('status'); if (el && el.textContent.indexOf(VERSION) === 0) el.textContent = ''; } }, 500);
 })();
