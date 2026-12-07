@@ -638,6 +638,16 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     o.sort((a, b) => (p.rel[b.id]?.a ?? 0) - (p.rel[a.id]?.a ?? 0) || a.id - b.id);
     return `${names3(o, p)} ${o.length > 1 ? 'are' : 'is'} at my door`;
   }
+  // Whether a gathering's fire wants feeding now: from an hour before it begins until it ends, the village has a hearth
+  // and wood in the store, the fire will not burn to the gathering's end (its fuel is hours of burning), and fewer than one
+  // (two in a village of thirty or more) are already on their way to feed it, p aside. Read from the fire, the store and
+  // the plans: nothing drawn at random.
+  function gatherFire(v, g, p) {
+    if (!v.has.hearth || !(v.stock.wood >= 1) || S.t < g.at - 1 || S.t >= g.until || v.fuel >= g.until - S.t) return false;
+    let on = 0; for (const q of S.people) if (q !== p && q.village === v.id && !q.gone && q.task && q.task.k === 'stoke' && q.task.steps.some((st, i) => i >= q.task.i && st[0] === 'fx' && st[1] === 'stoke')) on++;
+    return on < (v.pop >= 30 ? 2 : 1);
+  }
+  C.gatherFire = gatherFire;
   function decide(p) {
     const v = village(p.village);
     if (!v || p.age < WALKS) { if (p.age >= WALKS) { p.task = shapeTask({ k: 'idle', steps: [['do', 600, 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }); setWhy(p, [['take it easy', 0, '']]); advance(p); } return; }
@@ -654,6 +664,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     }
     else if (p.carry) add(2, 'put down what I am carrying', () => plan(p, 'haul', [['go', v.sx, v.sz], ['fx', 'give']], 'Carrying this back to the store.'));
     const g = v.gather;
+    // (the fire first: from an hour before a gathering until it ends, a fire that will not last to its end is fed before
+    // anyone joins in, by one who can (two at most in a big village), with wood from the store; never by a child, the
+    // sick, or one carrying the dead. Not held back by the late hour, nor by the fire having a little in it: see gatherFire)
+    if (g && p.age >= HELPS && !p.sick && !p.carry && gatherFire(v, g, p)) {
+      const before = S.t < g.at, out = !(v.fuel > 0), why = `the ${g.kind} is ${before ? 'about to begin' : 'on'} and the fire ${out ? 'is out' : 'will not last it'}`;
+      add(1.75, `feed the fire for the ${g.kind}`, () => { if (!gatherFire(v, g, p)) return false; plan(p, 'stoke', [['go', ...C.yardAt(v, 0.8, 0.3)], ['do', 4, 'lift'], ['fx', 'take', 'wood', 1], ['go', ...seat(p, v, 1.2)], ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']], `The ${g.kind} is ${before ? 'about to begin' : 'on'}, and the fire ${out ? 'is out' : 'will not last it'}. Seeing to it.`); }, why);
+    }
     if (g && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), 'the whole village is gathering');
     // (late is the small hours too: before dawn the day is not done, it has not begun; and one already at home is not going there)
     const bedSay = () => { const inside = p.in === hm.id; if (!late) return inside ? 'Worn out. Lying down.' : 'Worn out. Going to lie down.'; if (h < c.up - 0.4) return inside ? 'It is still dark. Sleeping till it is light.' : 'It is still dark. Going home to sleep till it is light.'; return inside ? 'The day is done. Time to sleep.' : 'The day is done. Going home to sleep.'; };
@@ -1720,7 +1737,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     if (p.gone) return; settle(p); if (p.age < WALKS) return;
     if (!p.wake || p.wake < S.ms) { C.stalls++; drop(p); return; }
     const v = village(p.village), k = p.task?.k; if (!v) return;
-    const g = v.gather; if (g && S.t >= g.at && S.t < g.at + 1 && k !== 'feast' && k !== 'tell' && k !== 'listen' && k !== 'fight' && k !== 'flee' && k !== 'douse' && !p.sick) return drop(p);
+    const g = v.gather; if (g && S.t >= g.at && S.t < g.at + 1 && k !== 'feast' && k !== 'tell' && k !== 'listen' && k !== 'fight' && k !== 'flee' && k !== 'douse' && k !== 'stoke' && !p.sick) return drop(p);
     const n = p.need; if (k !== 'eat' && k !== 'drink' && k !== 'sleep' && k !== 'fight' && k !== 'flee' && k !== 'warm' && (n.thirst < 0.08 || n.warm < 0.1 || (n.food < 0.08 && (p.seen?.food ?? 1) > 0))) drop(p);
     // (a line that said nothing was pressing, when something now is, says no more than where they are going: words only)
     if (p.say && (n.food < 0.2 || n.thirst < 0.15 || n.warm < 0.25 || hurt(p))) unpressed(p);
