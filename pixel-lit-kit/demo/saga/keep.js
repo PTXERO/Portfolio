@@ -44,7 +44,8 @@ const KEEP = 2, OWN = 3;
 //                    ('found') before writing over it; where that copy cannot be kept, nothing is written and the keeper
 //                    holds. take() then says 'found' once.
 //   copy(why, o)     keeps a copy of the record as it is now; resolves to whether it was kept. o.drop: the key of one of
-//                    the watcher's own copies to let go in the same change.
+//                    the watcher's own copies to let go in the same change. A record that lies in localStorage while
+//                    the database is there is copied into the database, where there is room for it.
 //   back(key, build, o)   makes the copy `key` the record. The record that was is put aside as a copy first (why:
 //                    'back') unless o.aside is false; o.drop as for copy. The copy itself stays kept while its record is
 //                    an older build's than `build`. Resolves to whether it was done.
@@ -75,7 +76,10 @@ export function createKeeper(slot = 'saga') {
   })();
   const nm = (key) => `${LOCAL}-${key}`, names = [nm(slot), `${nm(slot)}-world`], INDEX = `${slot}-copies`, LINDEX = nm(INDEX);
   const forget = () => { for (const n of names) try { localStorage.removeItem(n); } catch { /* not allowed */ } };
-  const hourOf = (rec) => (Number.isFinite(rec.t) ? rec.t : rec.state && Number.isFinite(rec.state.t) ? rec.state.t : null);
+  // (the record as it lies in localStorage, where an earlier visit had no database to put it in)
+  const localRec = () => { try { const note = JSON.parse(localStorage.getItem(names[0]) || 'null'), state = note && localStorage.getItem(names[1]); return note && state ? { ...note, state } : null; } catch { return null; } };
+  // (the world's hour: on the note since build 31; before that in the world itself, which in localStorage is its save text)
+  const hourOf = (rec) => { if (Number.isFinite(rec.t)) return rec.t; let w = rec.state; if (typeof w === 'string') try { w = JSON.parse(w); } catch { w = null; } return w && Number.isFinite(w.t) ? w.t : null; };
   const markOf = (key, at, rec, why) => ({ key, at, b: Number.isFinite(rec.b) ? rec.b : null, saved: rec.at || 0, t: hourOf(rec), why });
   const own = (list) => list.filter((m) => m.why !== 'update');
   // what stays of `list` once the machine has let go what it may: of the copies made before an update the newest KEEP
@@ -122,12 +126,14 @@ export function createKeeper(slot = 'saga') {
     box.setIndex({ list: now.list, same: stay, at: c.at, from: now.from, undo: now.undo }); return now;
   };
   // in the database: the record, the copy asked for and the index are read and the plan's writes made in one transaction
-  const inDb = (key, plan) => new Promise((ok) => {
+  // (o.local: where the database holds no record, the one lying in localStorage is the record, so that a copy of it is
+  // kept here, where there is room for it; in localStorage a second world of any age does not fit)
+  const inDb = (key, plan, o = {}) => new Promise((ok) => {
     let out = null;
     try {
       const tx = db.transaction(STORE, 'readwrite'), store = tx.objectStore(STORE), g1 = store.get(slot), g2 = key ? store.get(key) : null, g3 = store.get(INDEX);
       g3.onsuccess = () => {
-        const box = { live: g1.result || null, copy: g2 && g2.result ? g2.result.rec : null, index: g3.result || null, put: (k, v) => store.put(v, k), putCopy: (k, mark, rec) => store.put({ kept: mark, rec }, k), del: (k) => store.delete(k), setIndex: (ix) => store.put(ix, INDEX) };
+        const box = { live: g1.result || (o.local ? localRec() : null), copy: g2 && g2.result ? g2.result.rec : null, index: g3.result || null, put: (k, v) => store.put(v, k), putCopy: (k, mark, rec) => store.put({ kept: mark, rec }, k), del: (k) => store.delete(k), setIndex: (ix) => store.put(ix, INDEX) };
         try { out = plan(box); } catch { out = null; try { tx.abort(); } catch { /* it has failed already */ } }
       };
       tx.oncomplete = () => ok(out); tx.onerror = tx.onabort = () => ok(null);
@@ -146,9 +152,9 @@ export function createKeeper(slot = 'saga') {
     }
   };
   // a plan tried in the database and, if nothing of the kind lies there, in localStorage: whether it was done
-  async function change(key, plan) {
+  async function change(key, plan, o) {
     await ready;
-    if (db) { const out = await inDb(key, plan); if (out !== 'none') return out && out !== 'full' ? learn(out) : false; }
+    if (db) { const out = await inDb(key, plan, o); if (out !== 'none') return out && out !== 'full' ? learn(out) : false; }
     if (how === 'none') return false;
     const out = inLocal(key, plan); return out && out !== 'none' && out !== 'full' ? learn(out) : false;
   }
@@ -209,7 +215,7 @@ export function createKeeper(slot = 'saga') {
     }
     return Promise.resolve(false);
   }
-  const copy = (why = 'update', o = {}) => change(null, planCopy(why, o, Date.now()));
+  const copy = (why = 'update', o = {}) => change(null, planCopy(why, o, Date.now()), { local: true });
   const back = async (key, build = Infinity, o = {}) => (copies.some((m) => m.key === key) ? change(key, planBack(key, build, o, Date.now())) : false);
   // fits(key, build): whether going back to `key`, the valley of now put aside first, needs none of the watcher's copies let go
   const fits = (key, build = Infinity) => own(copies).filter((m) => !(m.key === key && m.b >= build)).length < OWN;

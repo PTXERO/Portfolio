@@ -522,7 +522,7 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 .saga .keepnote{padding-bottom:10px}
 .saga .keepnote .kn-acts{margin:6px 0 0;padding-right:8px}
 .saga .keepnote .kn-acts button{min-height:44px;min-width:72px}
-.saga .keepnote:not([hidden])~.catchup{top:calc(var(--cover-t) + 22px + var(--kn-h,0px));max-height:calc(100% - var(--cover-t) - var(--cover-b) - 34px - var(--kn-h,0px))}
+.saga .catchup.under{top:calc(var(--cover-t) + 22px + var(--kn-h,0px));max-height:calc(100% - var(--cover-t) - var(--cover-b) - 34px - var(--kn-h,0px))}
 .saga .catchup .cu-top{display:flex;gap:8px;align-items:flex-start}
 .saga .catchup .cu-t{flex:1;margin:4px 0;color:var(--bone)}
 .saga .catchup .cu-x{flex:none;width:44px;min-height:44px;padding:0;color:var(--straw)}

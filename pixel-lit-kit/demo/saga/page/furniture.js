@@ -142,7 +142,7 @@ export function createFurniture(ctx) {
   });
   // A notice that stays until it is tapped (saga.js tellKept: what was kept before an update, what could not be read,
   // when nothing done is being kept): a sentence, a button or two, and a way to put it away. Nothing in it runs by
-  // itself. It stands where the catch-up card does; with both up, the catch-up card stands below it (--kn-h).
+  // itself. It stands where the catch-up card does; with both up, the catch-up card stands below it (.under, --kn-h).
   const knText = h('p', { class: 'cu-t' }), knX = h('button', { type: 'button', class: 'cu-x', 'aria-label': 'Put it away' }, ico('close', 2)), knActs = h('div', { class: 'row kn-acts' });
   const noteCard = h('section', { class: 'catchup keepnote', role: 'status', hidden: true, 'aria-label': 'About the valley kept in this browser' }, h('div', { class: 'cu-top' }, knText, knX), knActs);
   let noteActs = [];
@@ -150,7 +150,7 @@ export function createFurniture(ctx) {
   function notice(spec) {
     noteActs = spec ? spec.acts || [] : [];
     if (spec) { UI.setText(knText, spec.text); knActs.replaceChildren(...noteActs.map((a, i) => h('button', { type: 'button', 'data-kn': String(i) }, a.label))); UI.setAttr(noteCard, 'data-id', spec.id || ''); }
-    UI.setAttr(noteCard, 'hidden', !spec); noteRoom();
+    UI.setAttr(noteCard, 'hidden', !spec); catchCard.classList.toggle('under', !!spec); noteRoom();
     return !!spec;
   }
   knX.onclick = () => notice(null);
@@ -160,7 +160,7 @@ export function createFurniture(ctx) {
   const inview = createInView({ screenOf: (pos) => screenOf(pos, free0 || measure()), free: () => free0 || measure(), open: (ref) => open(ref, { fresh: true }), canvas: ctx.canvas });
   UI.visible = (ref) => inview.visible(ref);
   for (const b of books()) b.set?.({ inView: (ref) => inview.visible(ref) });
-  saga.append(strip, bar, board, coach.el, noteCard, catchCard, inview.el);
+  saga.append(strip, bar, board, coach.el, catchCard, noteCard, inview.el);      // (the catch-up card first: it is the page's one '.catchup' to whoever looks for it; the notice is drawn over it)
   body.prepend(inview.link);
   applyText = (v) => { root.style.setProperty('--k', v === 'larger' ? String(4 / 3) : '1'); body.classList.toggle('larger', v === 'larger'); if (lay) relayout(); };
   applyHand = (v) => { body.classList.toggle('hand-left', v === 'left'); if (lay) relayout(); };
