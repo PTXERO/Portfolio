@@ -1,8 +1,8 @@
 // Emberwick Saga: the story layer. Every event records what caused it; the notable ones become tales
 // (legends.js); places get names; people explain the sky with whatever just happened; rumour blames
 // the wrong person; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=29';
-import { DAY, YEAR, calendarOf } from './clock.js?b=29';
+import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=30';
+import { DAY, YEAR, calendarOf } from './clock.js?b=30';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, sick: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 
 export function installLore(C) {
