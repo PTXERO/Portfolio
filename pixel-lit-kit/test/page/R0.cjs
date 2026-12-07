@@ -33,8 +33,9 @@
 //           order (the fire before the field beside it) has build 24's thing among its Also chips (both counted apart).
 //   stamps  every relative import under saga.html is there and carries the build's stamp; in a copy, node tools/stamp.cjs 99 stamps
 //           all of them (the preloads too), and every other change it makes is a stamp; each module preloaded is one the
-//           page imports, as it imports it, and each page module is preloaded; the other pages, and all they load, are
-//           as build 24 has them.
+//           page imports, as it imports it, and each page module is preloaded; the size demo/diagnose.js takes for
+//           the largest file a page waits for is that file's; the other pages, and all they load, are as build 24
+//           has them.
 //   frame   the guard on what a frame costs (build 30), in every default run: this tree's frame against build 24's as
 //           build 24 was shipped (its own grass: nothing laid over it here, so that what the grass costs is in the
 //           comparison), at a phone's size (390x844, 2 pixels to the point) with the furniture of both builds out of
@@ -50,7 +51,9 @@
 //           the whole frame, to the end of its drawing, each build with its own furniture, within 5%; the script
 //           alone, pictures of equal size (the furniture out), within 5%; the first frame of a live page on Slow 4G
 //           with the CPU 4x slower, from an empty cache, no slower (within 5%), and no file fetched a second time on
-//           the way to it (build 30: demo/diagnose.js did, on any connection that needed more than six seconds).
+//           the way to it (build 30: demo/diagnose.js did, on any connection that needed more than six seconds), nor
+//           on a connection of 200 kbit/s, an eighth of Slow 4G, where the largest file is the last one coming for a
+//           quarter of a minute (there no box may say a file did not load, either).
 //           (What this was until build 30, and why it is restated. The frames were timed with each build's own
 //           furniture, 30 in a row a side, the whole frame and the script alone each within 5% by the middle of eight
 //           rounds' ratios, and since build 28 with this tree's grass laid over build 24. Three things were wrong with
@@ -457,6 +460,12 @@ function stamps() {
   const imported = new Set([...g.seen].flatMap(([f, qs]) => qs.map((q) => `./${f}${q ? `?${q}` : ''}`))), mods = [...g.seen.keys()].filter((f) => f.startsWith('demo/saga/page/') || f === 'demo/saga.js');
   const stray = g.preloads.filter((p) => !imported.has(p)), missing = mods.filter((f) => !g.preloads.includes(`./${f}?b=${b}`));
   check(`each of the ${g.preloads.length} preloads is a module the page imports, as it imports it, and each page module is preloaded`, g.preloads.length && !stray.length && !missing.length, [stray.length ? `not imported: ${stray.join(', ')}` : '', missing.length ? `not preloaded: ${missing.join(', ')}` : ''].filter(Boolean).join('; ') || `${mods.length} page modules`);
+  // demo/diagnose.js takes how long a slow connection can keep a page waiting for one file from the size of the largest
+  // file a page waits for (its BIG): held to the files it lists as they are in the tree
+  const dg = fs.readFileSync(path.join(root, 'demo/diagnose.js'), 'utf8'), big = +((dg.match(/var BIG = ([\d.e]+);/) || [])[1] || 0);
+  const listed = (((dg.match(/var FILES = \[([^\]]*)\]/) || ['', ''])[1]).match(/'[^']+'/g) || []).map((f) => f.slice(1, -1));
+  const largest = listed.reduce((m, f) => { const n = fs.existsSync(path.join(root, f)) ? fs.statSync(path.join(root, f)).size : 0; return n > m.n ? { n, f } : m; }, { n: 0, f: 'none' });
+  check(`demo/diagnose.js takes the largest file a page waits for as ${big} bytes: no smaller than the largest it lists, no more than half as large again`, listed.length > 0 && big >= largest.n && big <= largest.n * 1.5, `${largest.f}, ${largest.n} bytes, the largest of the ${listed.length} it lists`);
   // the other pages, as build 24 has them but for their stamps: what differs from build 24 is the Saga's page and its
   // tests (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's
   // tools/.cache, are no one's), and the baselines' (F0: sim.hash in sim.js, stats.js, the bench and its fixtures) and
@@ -586,6 +595,30 @@ async function speed(A, B, look, B0) {
   // six seconds in, slow or stuck alike: on this connection twice the bytes, 129 requests where 65 were needed)
   check(`on Slow 4G the page asks for ${A.asked} files up to its first frame, no more than a load needs (${la.n}): none is fetched a second time`, A.asked <= la.n, `build 24 asks for ${B.asked}, where its load needs ${lb.n}`);
   check(`the first frame on Slow 4G with the CPU 4x slower comes at ${(median(fa) / 1000).toFixed(2)} s against build 24's ${(median(fb) / 1000).toFixed(2)} s (medians of 3, alternating): no slower`, median(fa) <= median(fb) * 1.05, `${fa.map((v) => (v / 1000).toFixed(2)).join(', ')} against ${fb.map((v) => (v / 1000).toFixed(2)).join(', ')} s`);
+  // A connection slower still: 200 kbit/s and 400 ms a request, an eighth of Slow 4G (the processor not slowed). There the
+  // largest file is the last one coming for about a quarter of a minute, with nothing else arriving. The diagnostics as
+  // build 30 first had them ("six seconds with nothing new") took that for a page that was stuck: at 150 kbit/s every
+  // file was asked for again at 110 s and a box named files as not loaded from 120 s until the page started at 134 s.
+  // They now take how long to wait from how fast this connection's own files have come (demo/diagnose.js, patience).
+  const slower = async (b) => {
+    const ctx = await lanes[0].newContext(VP.desktop);
+    await ctx.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((ts) => { f(ts); if (!window.__first && window.saga?.owes?.().started) window.__first = performance.now(); }); });
+    const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), ends = [];
+    await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 200e3 / 8, uploadThroughput: 750e3 / 8 });
+    cdp.on('Network.loadingFinished', () => ends.push(Date.now()));
+    b.tally.n = 0; const t0 = Date.now(); let box = '', first = 0;
+    page.goto(`${b.url}/saga.html?seed=7&rate=1`).catch(() => {});
+    while (!first && Date.now() - t0 < 240000) {
+      const now = await page.evaluate(() => ({ box: document.querySelector('pre[role=alert]')?.textContent || '', first: window.__first || 0 })).catch(() => null);
+      if (now) { if (now.box) box = now.box; first = now.first; }
+      if (!first) await new Promise((r) => setTimeout(r, 400));
+    }
+    let gap = 0; for (let i = 1; i < ends.length; i++) gap = Math.max(gap, ends[i] - ends[i - 1]);
+    const asked = b.tally.n; await ctx.close(); return { first, asked, box, gap };
+  };
+  const sl = await slower(A);
+  check(`on a connection of 200 kbit/s (an eighth of Slow 4G) the page asks for ${sl.asked} files up to its first frame, no more than a load needs (${la.n}), and no box says a file did not load`, sl.first > 0 && sl.asked <= la.n && !sl.box,
+    `${sl.first ? `first frame at ${(sl.first / 1000).toFixed(1)} s` : 'no first frame within 240 s'}; the longest wait with nothing new arriving ${(sl.gap / 1000).toFixed(1)} s${sl.box ? `; the box: "${sl.box.replace(/\s+/g, ' ').slice(0, 200)}"` : ''}`);
   console.log(`(speed in ${secs(t)} s)`);
 }
 
