@@ -91,6 +91,9 @@ rule('fire-lit-said', { kind: 'mind', sev: 'false', tpl: '... by the fire ... (w
 rule('cold-line', { kind: 'say', sev: 'stale', tpl: 'Cold to the bone. Going to the fire.', claim: 'I am still cold (warm < 0.85) and the fire is lit' });
 rule('cold-fire-out', { kind: 'say', sev: 'stale', tpl: 'Cold, and the fire is out. ...', claim: 'the fire is still out' });
 rule('why-n-sitting', { kind: 'why', sev: 'false', tpl: 'sit by the fire a while · N were sitting by the fire (or at the hearth)', claim: 'N others are sitting (seated, awake) by the fire as it is weighed' });
+rule('why-gather-fire', { kind: 'why', sev: 'false', tpl: 'feed the fire for the {K} · the {K} was about to begin (was on) and the fire was out (would not last it)', claim: 'as it is weighed: the village keeps a {K}, beginning within the hour ("about to begin") or begun and not ended ("on"); "out", the fire has no fuel; "would not last it", it has some, and fewer hours of it than are left of the {K}' });
+rule('gather-fire-said', { kind: 'mind', sev: 'false', tpl: 'The {K} is about to begin (is on), and the fire is out (will not last it). Seeing to it. (when said)', claim: 'when said: as for why-gather-fire, and there is wood in the store to feed it with' });
+rule('fire-keep-said', { kind: 'mind', sev: 'false', tpl: 'The wood left at the store is for the fire. (when said)', claim: 'when said: the village has a hearth, the store holds a log or more, and no whole log is spare beyond what the fire is kept (two logs, three with a gathering on or coming)' });
 rule('why-fire', { kind: 'why', sev: 'false', tpl: 'feed the fire · the fire was out / the fire was burning low', claim: 'as it is weighed: "out", the fire has no fuel; "burning low", it has some, and less than enough to need no feeding (1.2)' });
 rule('why-at-fire', { kind: 'why', sev: 'false', tpl: 'tell {T} · {P} was there at the fire', claim: '{P} is awake, out of doors, within 6.5 m of the hearth each way, as it is weighed' });
 rule('why-tense', { kind: 'card', sev: 'stale', tpl: '(any reason on the card, at every look)', claim: 'a reason shown after the moment it was weighed is in the past tense (the card says when they chose): no "is", "are", "am", "has" or "have"' });
@@ -202,7 +205,7 @@ const KINDS = () => ({ say: 0, why: 0, mind: 0, card: 0, scene: 0, event: 0 });
 const TOT = { runs: [], samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])) };
 const SEASON = ['spring', 'summer', 'autumn', 'winter'];
 // rules the selftest also tries on scenes it stages (a festival with guests; the fire, a call, a game, a row, an incident)
-const STAGED = new Set(['guest-hour', 'why-everyone-there', 'witness-awake', 'word-seen', 'place-agree', 'fire-all', 'sun-up', 'call-asleep', 'wet-sit', 'wet-claim', 'wet-said', 'indoors-line', 'door-near', 'gift-need', 'begun-tale', 'went-off', 'quiet-door', 'door-company', 'door-seen', 'play-waiting',
+const STAGED = new Set(['guest-hour', 'why-everyone-there', 'why-gather-fire', 'gather-fire-said', 'fire-keep-said', 'witness-awake', 'word-seen', 'place-agree', 'fire-all', 'sun-up', 'call-asleep', 'wet-sit', 'wet-claim', 'wet-said', 'indoors-line', 'door-near', 'gift-need', 'begun-tale', 'went-off', 'quiet-door', 'door-company', 'door-seen', 'play-waiting',
   'not-home-in-sight', 'waiting-in-sight', 'call-in-sight', 'call-end', 'good-talk-real', 'blows-said', 'word-near', 'play-solo-false', 'play-solo-said', 'woodpile-low', 'cold-line', 'cold-fire-out', 'grave-grief', 'row-names', 'row-all', 'coming-home', 'coming-home-said', 'play-apart']);
 const looksAt = (id) => ['say', 'card', 'scene'].includes(RULES[id].kind);       // counted per look, not per thing written or done
 
@@ -379,7 +382,11 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     return [o.length ? 'one-other' : 'nobody', `${o.length ? `only ${o[0].name} sitting` : 'nobody else sitting'}${whyNot(v, p) ? `; holding a seat but not sitting: ${whyNot(v, p)}` : ''}`];
   }
   // "Sitting by the fire with A, B and 3 others.": every name seated at the fire now, enough seated for the count, and me there
-  const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the others\b)(.+?)\.$/;
+  // a gathering's fire, as weighed ("the festival is about to begin and the fire is out") and as said ("The festival is on,
+// and the fire will not last it. Seeing to it."): [, kind, when, fire]
+const RE_GFIRE = /^the (wedding|festival|feast) (?:is|was) (about to begin|on) and the fire ((?:is|was) out|(?:will|would) not last it)$/;
+const RE_GFIRESAID = /^The (wedding|festival|feast) is (about to begin|on), and the fire (is out|will not last it)\. Seeing to it\.$/;
+const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the others\b)(.+?)\.$/;
   function chkFireNames(p, m) {
     const v = vil(p); if (!v) return null; const seated = seatedAt(v, p), items = listOf(m[1]); let names = 0, more = 0;
     if (p.leg || dist(p, hearth(v)) > 4.6) return ['me-not-there', `${p.name} was ${f1(dist(p, hearth(v)))} m from the fire, ${doingOf(p)}`];
@@ -708,6 +715,16 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     for (const q of S.people) { if (q === p || q.gone || !playing(q) || dist(p, q) >= 3) continue; if (playNames(q.say).includes(callsBy(q, p)) && !mine.includes(callsBy(p, q))) return [mine.length ? 'left-out' : 'alone', brief(q, p)]; }
     return null;
   }
+  // the gathering and its fire, as said: the village keeps that gathering, within the hour or under way as said, and the
+  // fire is out, or has fewer hours of fuel than are left of it (fuel counts the hours it will burn)
+  const chkGatherFire = (p, m) => {
+    const v = vil(p), g = v && v.gather, k = m[1], soon = m[2] === 'about to begin', out = /out$/.test(m[3]), f = v ? v.fuel : 0;
+    if (!g) return ['no-gathering', 'the village keeps nothing now'];
+    if (g.kind !== k) return ['other-gathering', `the village keeps a ${g.kind}`];
+    if (soon ? !(S.t >= g.at - 1 && S.t < g.at) : !(S.t >= g.at && S.t < g.until)) return ['not-then', `the ${g.kind} is from ${clock(g.at)} to ${clock(g.until)}; it is ${clock(S.t)}`];
+    if (out) return f > 0 ? ['burning', `the fire had fuel ${f1(f)}`] : null;
+    return !(f > 0) ? ['out', 'the fire was out'] : f >= g.until - S.t ? ['would-last', `the fire had fuel ${f1(f)}, ${f1(g.until - S.t)} h of the ${g.kind} left`] : null;
+  };
   const SAY = [
     { id: 'play-partner', re: RE_PLAY, f: chkPlay }, { id: 'play-partner', re: RE_PLAYBY, f: chkPlay }, { id: 'play-mutual', re: RE_PLAY, f: chkMutual }, { id: 'play-apart', re: RE_PLAY, f: chkPlayApart },
     { id: 'fire-names', re: RE_FIRENAMES, f: chkFireNames }, { id: 'fire-all', re: RE_FIRELINE, f: chkFireAll },
@@ -830,6 +847,8 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     if (AGO.test(text) && STOREISH.test(text)) { event('ago-true', p, text, chkAgo(p, text), e); keepSaid(p, text); }
     else if (bareLook(text)) { event('ago-true', p, text, chkBare(p, p.seen ? p.seen.t : -1e9, S.t), e); keepSaid(p, text); }
     if (/when I (?:last )?looked\b/.test(text)) event('looked-self', p, text, chkLooked(p, text), e);
+    if (text === 'The wood left at the store is for the fire.') { const v = vil(p), keep = v && v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0; event('fire-keep-said', p, text, !v || !v.has.hearth ? ['no-hearth', 'the village has no hearth'] : !(v.stock.wood >= 1) ? ['no-wood', `the store had ${f1(v.stock.wood)} wood`] : v.stock.wood - keep >= 1 ? ['spare', `the store had ${f1(v.stock.wood)} wood, ${f1(v.stock.wood - keep)} beyond the fire's ${keep}`] : null, e); }
+    if ((m = text.match(RE_GFIRESAID))) { const v = vil(p); event('gather-fire-said', p, text, chkGatherFire(p, m) || (v && !(v.stock.wood >= 1) ? ['no-wood', `the store had ${f1(v.stock.wood)} wood`] : null), e); }
     if (/^The day is done\./.test(text)) { const h = S.t % 24; event('day-done-said', p, text, h < 12 ? ['before-dawn', `said at ${clock(S.t)}, sunrise ${clock(Math.floor(S.t / 24) * 24 + w.sun().up)}`] : null, e); }
     if (/Nobody had cooked\.$/.test(text)) event('nobody-cooked', p, text, chkCooked(p), e);
     if (/sleeping under canvas/i.test(text)) event('roof-motive', p, text, chkRoof(p, text), e);
@@ -942,6 +961,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       else if (why === 'I could do with company') event('why-company', p, line, n.social >= 0.7 ? ['company-full', `company ${f1(n.social)}`] : null, list);
       else if ((m = why.match(/^(\S+) (?:is|are|was|were) sitting (?:by the fire|at the hearth)$/)) && wordNum(m[1]) > 0) { const v = vil(p), k = wordNum(m[1]), o = v ? seatedAt(v, p) : []; event('why-n-sitting', p, line, o.length < k ? [o.length ? 'fewer' : 'none-seated', `${o.length} seated${o.length ? ` (${o.map((q) => q.name).join(', ')})` : ''}; counted but not sitting: ${whyNot(v, p) || '(seat taken by a plan that ended)'}`] : null, list); }
       else if (/^nothing (?:presses|pressed)$/.test(why)) { const x = pressing(n, p); event('why-nothing-presses', p, line, x.length ? ['need', x.join(', ')] : null, list); }
+      else if ((m = why.match(RE_GFIRE))) event('why-gather-fire', p, line, chkGatherFire(p, m), list);
       else if ((m = why.match(/^the fire (?:is|was) (out|burning low)$/))) { const v = vil(p), f = v ? v.fuel : 0; event('why-fire', p, line, m[1] === 'out' ? (f > 0 ? ['burning', `the fire had fuel ${f1(f)}`] : null) : !(f > 0) ? ['out', 'the fire was out'] : f >= 1.2 ? ['burning-well', `the fire had fuel ${f1(f)}`] : null, list); }
       else if ((m = why.match(/^(\S+) (?:is|was) there at the fire$/))) { const q = named(m[1], p), v = vil(p), h = v && hearth(v), a = q && at(q); event('why-at-fire', p, line, !q ? ['no-such-person', m[1]] : q.asleep || q.in ? ['not-about', brief(q, p)] : Math.abs(a[0] - h[0]) >= 6.6 || Math.abs(a[1] - h[1]) >= 6.6 ? ['not-at-fire', `${brief(q, p)}; ${f1(dist(q, h))} m from the hearth`] : null, list); }
       else if (label === 'sit at my own door' && why !== 'to sit a while at my own door') {
@@ -1199,7 +1219,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
     'go and listen': ['listen'], 'run for shelter': ['flee'], 'face the wolf': ['fight'], 'go and see what fell': ['star'], 'go visiting': ['trade'], 'go and settle': ['found', 'settle'],
     'go off alone': ['sulk'], 'join in': ['feast'], 'stand a moment and think again': ['idle'], 'be seen to': ['tended'], 'run from the wolves': ['flee'],
   };
-  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
+  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
 
   // ---- deeds, watched as they happen (each wrapper reads, then calls the real one with the same arguments) ----
@@ -1720,6 +1740,24 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
       v.gather = null; const wb1 = we.badEvents; q.why = [['join the festival', 1.6, 'the whole village was gathering']];
       ok('why-everyone-there: the reason with nothing kept fails', we.badEvents === wb1 + 1);
     }
+    // why-gather-fire and gather-fire-said (build 27): a gathering's fire, weighed and said, held to a gathering and a fire
+    // made up here (each put back as it was): out and about to begin passes; burning, or with fuel to outlast it, or the
+    // gathering hours off or not kept at all, fails; said with no wood in the store fails
+    { const tweak = (o, kv, fn) => { const old = {}; for (const k in kv) { old[k] = o[k]; o[k] = kv[k]; } try { return fn(); } finally { Object.assign(o, old); } };
+      const ev = (id, fn) => { const r = run.rules[id], e0 = r.events, b0 = r.badEvents, s0 = { ...r.subs }; fn(); const sub = Object.keys(r.subs).find((k) => r.subs[k] !== (s0[k] || 0)); return [r.events - e0, r.badEvents - b0, sub || null]; };
+      const q = S.people.find((x) => !x.gone && x.village === v.id && x.age >= ADULT && hookedP.has(x)), g0 = { kind: 'festival', at: S.t + 0.5, until: S.t + 5, name: 'the Test', say: 'Keeping the Test.' };
+      const W = (why) => ev('why-gather-fire', () => onWhy(q, [['feed the fire for the festival', 1.75, why]])), soon = 'the festival was about to begin and the fire was out', short = 'the festival was on and the fire would not last it';
+      const r = [tweak(v, { gather: g0, fuel: 0 }, () => W(soon)), tweak(v, { gather: g0, fuel: 3 }, () => W(soon)), tweak(v, { gather: { ...g0, at: S.t - 1 }, fuel: 2 }, () => W(short)), tweak(v, { gather: { ...g0, at: S.t - 1 }, fuel: 9 }, () => W(short)),
+        tweak(v, { gather: { ...g0, at: S.t + 3, until: S.t + 7.5 }, fuel: 0 }, () => W(soon)), tweak(v, { gather: null, fuel: 0 }, () => W(soon)), tweak(v, { gather: { ...g0, kind: 'wedding' }, fuel: 0 }, () => W(soon))];
+      ok('why-gather-fire: out and about to begin passes; burning, fuel to outlast it, hours off, nothing kept, another gathering each fail', r[0][1] === 0 && r[0][0] === 1 && r[1][2] === 'burning' && r[2][1] === 0 && r[3][2] === 'would-last' && r[4][2] === 'not-then' && r[5][2] === 'no-gathering' && r[6][2] === 'other-gathering', JSON.stringify(r));
+      const said = 'The festival is about to begin, and the fire is out. Seeing to it.', S1 = () => ev('gather-fire-said', () => onNote(q, [S.ms, said])), st = v.stock;
+      const a = tweak(v, { gather: g0, fuel: 0, stock: { ...st, wood: 5 } }, () => S1()), b = tweak(v, { gather: g0, fuel: 0, stock: { ...st, wood: 0 } }, () => S1()), c = tweak(v, { gather: g0, fuel: 4, stock: { ...st, wood: 5 } }, () => S1());
+      ok('gather-fire-said: said with the fire out and wood in the store passes; with no wood, or the fire burning, fails', a[1] === 0 && a[0] === 1 && b[2] === 'no-wood' && c[2] === 'burning', JSON.stringify([a, b, c]));
+      // fire-keep-said: two logs kept with no gathering (three with one coming); said with two in the store passes, with
+      // three and a gathering coming passes, with three and none fails (one is spare), with none fails
+      const K1 = () => ev('fire-keep-said', () => onNote(q, [S.ms, 'The wood left at the store is for the fire.']));
+      const k = [tweak(v, { gather: null, stock: { ...st, wood: 2 } }, () => K1()), tweak(v, { gather: g0, stock: { ...st, wood: 3 } }, () => K1()), tweak(v, { gather: null, stock: { ...st, wood: 3 } }, () => K1()), tweak(v, { gather: null, stock: { ...st, wood: 0 } }, () => K1())];
+      ok('fire-keep-said: the kept logs said as kept passes; a log spare beyond them, or no wood at all, fails', k[0][0] === 1 && k[0][1] === 0 && k[1][1] === 0 && k[2][2] === 'spare' && k[3][2] === 'no-wood', JSON.stringify(k)); }
     // witness-awake: a star's finder is named when they get there, outside the day's round (FX.star, as their plan reaches
     // it), and read then against who was about as it fell: here two stars kept as fallen (one while the finder stood where it
     // came down, one while they stood awake 45 m off) and the finder's entry written for each with them at the spot
