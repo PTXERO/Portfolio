@@ -21,6 +21,7 @@
 //   sim.story.gloss(id, t, e)   who a person was at a time, as far as the record can truly say
 //   sim.story.ago(t, now)       a date in words beside the full date: { rel: '12 days ago', full: 'Year 10, Autumn 37' }
 //   sim.story.lines(story)      the lines a story folds, oldest first (what a tap unfolds)
+//   sim.story.where(story)      the place a row names beside its date: { v, text: 'Hartrest' | 'the valley' | '' }
 //   sim.story.rank(list)        any part of a listing (one year of the all-years span) ranked among themselves by the
 //                               listing's own rule: copies, most worth first, each with its worth and rank there
 //   sim.story.became(id)        the tale the line with that id became ({ id, title }), or null
@@ -495,7 +496,7 @@ export function storyOf(S, o = {}) {
       const text = kind === 'quarrel'
         ? `${t.per(rest.flatMap((st) => (st.bundle ? st.under : [st])).map(one), 'brawl', 'pair')} other pairs came to blows ${W}, ${t.times(all, 'brawl')} in all`
         : `${t.per(rest.map(one), 'tale', 'tale')} other tales travelled to another village ${W}`;
-      const set = new Set(rest); out = out.filter((st) => !set.has(st)); out.push(gather(`${kind === 'quarrel' ? 'quarrels' : 'tales'}:others${rest[0].year ? `|${rest[0].year}` : ''}`, kind, rest, { text, counts: t.counts }, { least: true }));
+      const set = new Set(rest); out = out.filter((st) => !set.has(st)); out.push(gather(`${kind === 'quarrel' ? 'quarrels' : 'tales'}:others:${rest[0].key}`, kind, rest, { text, counts: t.counts }, { least: true }));
     }
     return out;
   }
@@ -517,6 +518,16 @@ export function storyOf(S, o = {}) {
     return { span: res.span, heads, more: rest, rest: rest.length, restLines: sum(rest), stories: told.length, faint: faint.length, faintLines: sum(faint), lines: res.lines };
   }
   const lines = (st) => { const ix = index(); return st.ids.map((id) => ix.E[ix.at(id)]).filter(Boolean); };
+  // where(st): the place a row names beside its date, { v: a village id or null, text }: the story's own village (a
+  // hunger's, an outbreak's), or the one village all its lines are under; 'the valley' where they are under several, or
+  // under none and it is the valley's weather; '' where the record names no place.
+  const HOME = /^(hunger|blame|outbreak|wolves|trader|blight|scarcity|founding):/, VALLEY = new Set(['storm', 'drought', 'frost', 'bounty', 'festival']);
+  function where(st) {
+    const vs = st.villages || [], valley = { v: null, text: 'the valley' };
+    if (st.kind === 'hunger' && (st.under || []).some((c) => c.kind === 'hunger')) return valley;
+    if (vs.length && (vs.length === 1 || (HOME.test(st.key) && !st.bundle)) && vil(vs[0])) return { v: vs[0], text: V(vs[0]) };
+    return vs.length > 1 || VALLEY.has(st.kind) ? valley : { v: null, text: '' };
+  }
   // became(id): the tale the line became, as the valley names it (null: it became none). Kept until a tale is begun.
   let taleOf = null, taleN = -1;
   function became(id) {
@@ -580,7 +591,7 @@ export function storyOf(S, o = {}) {
     return { rel, full };
   }
 
-  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser };
+  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does).
 export function installStory(C) { C.story = storyOf(C.S, { title: C.title }); }
