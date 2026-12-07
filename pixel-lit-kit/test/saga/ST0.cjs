@@ -37,7 +37,7 @@ const DAY = 24, YEAR = 365 * DAY;
   const timings = {};
   for (const [name, sim] of worlds) {
     const S = sim.S, st = sim.story, E = S.events, byId = new Map(E.map((e) => [e.id, e]));
-    T.check(`${name}: sim.story answers stories, digest, lines, gloss and ago`, st && ['stories', 'digest', 'lines', 'gloss', 'ago'].every((k) => typeof st[k] === 'function'));
+    T.check(`${name}: sim.story answers stories, digest, lines, gloss and ago`, st && ['stories', 'digest', 'lines', 'gloss', 'ago', 'rank', 'became', 'stamp'].every((k) => typeof st[k] === 'function'));
     if (name === 'year 10') {                                               // (timed first, before anything is remembered)
       let t = performance.now(); st.stories('year'); timings.yearCold = performance.now() - t;
       t = performance.now(); st.stories('all'); timings.all = performance.now() - t;
@@ -168,6 +168,21 @@ const DAY = 24, YEAR = 365 * DAY;
       `${hl} + ${dg.restLines} + ${dg.faintLines} = ${dg.lines} lines (${dg.faint} small-talk stories)`);
     const wk = st.digest({ from: week.from, to: week.to }, { max: 3 });
     T.check(`${name}: a digest of a named week, three headlines`, wk.heads.length === Math.min(3, wk.stories) && wk.rest === wk.stories - wk.heads.length, `${wk.heads.length} + ${wk.rest}`);
+
+    // 6b. what the page asks beside these: a year of the all-years span ranked among its own, the tale a line became, the stamp
+    {
+      const whole = st.stories('all').stories, was = whole.map((x) => x.worth), yr = whole.filter((x) => x.year === cal.year && x.w >= 2), R = st.rank(yr), bad = [];
+      const perKind = new Map(); for (const x of R) { if (!perKind.has(x.kind)) perKind.set(x.kind, []); perKind.get(x.kind).push(x); }
+      for (const [k, a] of perKind) { a.sort((p, q) => p.rank - q.rank); a.forEach((x, r) => { if (x.rank !== r + 1 || x.worth !== Math.round(x.worth0 / (1 + r / 2) * 10) / 10 || (r && x.worth0 > a[r - 1].worth0)) bad.push(`${k} ${r + 1}`); }); }
+      if (R.some((x, i) => i && x.worth > R[i - 1].worth)) bad.push('not most worth first');
+      if (R.length !== yr.length || R.some((x) => !yr.some((y) => y.key === x.key && y.text === x.text && y !== x))) bad.push('not the same stories, copied');
+      if (whole.some((x, i) => x.worth !== was[i])) bad.push('the listing was changed');
+      const tales = S.tales.filter((t) => t.ev != null), first = new Map(); for (const t of tales) if (!first.has(t.ev)) first.set(t.ev, t);
+      const wrong = [...first].filter(([ev, t]) => { const b = st.became(ev); return !b || b.id !== t.id || b.title !== sim.title(t); }), none = E.find((e) => !first.has(e.id));
+      const stamp = st.stamp();
+      T.check(`${name}: a year of the all-years span ranks among its own by the listing's rule; a line's tale is the record's; the stamp is steady`, !bad.length && !wrong.length && (!none || st.became(none.id) === null) && typeof stamp === 'string' && st.stamp() === stamp && (st.stories('year'), st.stamp() === stamp),
+        bad.join('; ') || `${R.length} stories of Year ${cal.year} ranked, ${first.size} lines that became tales, stamp ${stamp}`);
+    }
 
     // 9. dates in words
     if (name === 'year 10') {

@@ -14,6 +14,11 @@
 //   sim.story.gloss(id, t, e)   who a person was at a time, as far as the record can truly say
 //   sim.story.ago(t, now)       a date in words beside the full date: { rel: '12 days ago', full: 'Year 10, Autumn 37' }
 //   sim.story.lines(story)      the lines a story folds, oldest first (what a tap unfolds)
+//   sim.story.rank(list)        any part of a listing (one year of the all-years span) ranked among themselves by the
+//                               listing's own rule: copies, most worth first, each with its worth and rank there
+//   sim.story.became(id)        the tale the line with that id became ({ id, title }), or null
+//   sim.story.stamp()           a short key that changes when the record does (a line written, a tale begun, a new day):
+//                               a page draws again only when it changes. It reads four lengths and builds nothing.
 //
 // A story: { key, kind, ids (the lines it folds, oldest first), n, w (its weightiest line's weight), lead (the line to
 // open), who, villages, at ({x, z} to go to, or null), open (still going on), t0, t1, text (one true sentence), quoted
@@ -26,7 +31,8 @@
 //   why     the nearest cause on record that is of ANOTHER kind (a fight's why is never another fight): { id, text,
 //           t, date, old (more than a year before the story began: long-standing), n (how many of the story's lines
 //           hang on it) }; for sickness, text is the true cause in words and said is what the village says, with
-//           right (whether that is so). null where the record gives none.
+//           right (whether that is so) and says (the kind of thing said; 'none': they say nobody knows). null where
+//           the record gives none.
 //   worth   importance, not raw weight: the kind, how rare it is (the first of its kind in a year counts for more
 //           than the fortieth), deaths, people and villages touched; then, within one listing, each further story of
 //           a kind counts for less than the one before it.
@@ -284,7 +290,7 @@ export function storyOf(S, o = {}) {
   // The cause of another kind behind a story: the one most of its lines hang on (the nearest, where they are level).
   function whyOf(kind, key, idx, t0) {
     const ix = IX, E = ix.E;
-    const said = (ob) => (ob && ob.say ? { said: ob.say.text, right: !!ob.say.right } : {});
+    const said = (ob) => (ob && ob.say ? { said: ob.say.text, right: !!ob.say.right, says: ob.say.k } : {});
     if (kind === 'outbreak') { const ob = ix.obs.get(+key.split(':')[1]); if (ob && ob.why) return { id: ob.ev || E[idx[0]].id, text: ob.why, t: ob.t0, date: label(ob.t0), old: false, n: idx.length, ...said(ob) }; }
     // (causes are counted by the story they belong to, so forty fights each set off by a different raid point at the
     // raids; the line given is the earliest of them: where it began)
@@ -317,7 +323,7 @@ export function storyOf(S, o = {}) {
     const worth0 = base / (1 + Math.log2(1 + prior) / 2) + 22 * Math.min(4, deaths);
     const refs = [...villages.map((id) => `v${id}`), ...who.slice(0, 12).map((id) => `p${id}`)]; if (kind === 'tale') refs.unshift(`t${key.split(':')[1].replace(/\|.*/, '')}`);
     return { key, kind, ids: L.map((e) => e.id), n: L.length, w, lead: told.lead, who, villages, at: spot, open: !!told.open, t0, t1, text: told.text, quoted: !!told.quoted,
-      counts: told.counts || [], marks: told.marks || [], names: told.names || [], why: whyOf(kind, key, idx, t0), deaths, prior, worth: worth0, refs };
+      counts: told.counts || [], marks: told.marks || [], names: told.names || [], why: whyOf(kind, key, idx, t0), deaths, prior, worth: worth0, worth0, refs };
   }
   function stories(x, now = S.t) {
     const ix = index(), E = ix.E, sp = spanOf(x, now), mk = `${sp.key}|${Math.floor(S.t)}`;
@@ -349,14 +355,21 @@ export function storyOf(S, o = {}) {
       out = rest;
     }
     // within one listing each further story of a kind counts for less than the one before it
-    const byKind = new Map(); for (const st of out) { if (!byKind.has(st.kind)) byKind.set(st.kind, []); byKind.get(st.kind).push(st); }
-    for (const [, sts] of byKind) { sts.sort((p, q) => q.worth - p.worth || q.t1 - p.t1); sts.forEach((st, r) => { st.rank = r + 1; st.worth = Math.round(st.worth / (1 + r / 2) * 10) / 10; }); }
+    lessEach(out);
     out.sort((p, q) => p.t1 - q.t1 || p.ids[p.ids.length - 1] - q.ids[q.ids.length - 1]);
     const res = { span: { key: sp.key, from: sp.since != null ? (lo < ix.n ? E[lo].t : S.t) : sp.from, to: sp.to, since: sp.since ?? null }, stories: out, lines: hi - lo };
     if (memo.size > 12) memo.clear();
     memo.set(mk, res); return res;
   }
   const byWorth = (p, q) => q.worth - p.worth || q.t1 - p.t1 || (p.key < q.key ? -1 : 1);
+  // (the listing's rule: among the stories given, each further story of a kind counts for less than the one before it)
+  function lessEach(sts) {
+    const byKind = new Map(); for (const st of sts) { if (!byKind.has(st.kind)) byKind.set(st.kind, []); byKind.get(st.kind).push(st); }
+    for (const [, a] of byKind) { a.sort((p, q) => q.worth0 - p.worth0 || q.t1 - p.t1); a.forEach((st, r) => { st.rank = r + 1; st.worth = Math.round(st.worth0 / (1 + r / 2) * 10) / 10; }); }
+  }
+  // rank(list): a part of a listing ranked among themselves (a year of the all-years span, where worth counts every
+  // year together): copies, most worth first; the listing they came from is left as it was.
+  function rank(list) { const out = list.map((st) => ({ ...st })); lessEach(out); return out.sort(byWorth); }
   // digest(mark, { max, min, words }): since a mark (an event id: every line after it; { t }: from that hour; or any
   // span stories() takes, as { from, to }), the stories of most worth and how many more there are. A story counts only
   // if one of its lines weighs at least min (2: what the Chronicle shows by default).
@@ -370,6 +383,15 @@ export function storyOf(S, o = {}) {
     return { span: res.span, heads, more: rest, rest: rest.length, restLines: sum(rest), stories: seenAt.length, faint: faint.length, faintLines: sum(faint), lines: res.lines };
   }
   const lines = (st) => { const ix = index(); return st.ids.map((id) => ix.E[ix.at(id)]).filter(Boolean); };
+  // became(id): the tale the line became, as the valley names it (null: it became none). Kept until a tale is begun.
+  let taleOf = null, taleN = -1;
+  function became(id) {
+    if (taleN !== S.tales.length) { taleN = S.tales.length; taleOf = new Map(); for (const t of S.tales) if (t.ev != null && !taleOf.has(t.ev)) taleOf.set(t.ev, t); }
+    const t = taleOf.get(id); return t ? { id: t.id, title: title(t) } : null;
+  }
+  // stamp(): changes when a line is written or let go, a tale begun, a rumour or an outbreak recorded, or the day turns
+  // (dates in words are counted from today).
+  const stamp = () => { const E = S.events, n = E.length; return `${n}|${n ? E[0].id : 0}|${n ? E[n - 1].id : 0}|${S.tales.length}|${S.rumours.length}|${(S.outbreaks || []).length}|${Math.floor(S.t / DAY)}`; };
 
   // ---- who someone was at a time ---------------------------------------------------------------------------------------------
   // Only what the record can truly give for then. Age, and with it 'a baby' or 'a child', follows from the birth on
@@ -404,7 +426,7 @@ export function storyOf(S, o = {}) {
     else if (then.role === 'Child') words = vn ? `a child of ${vn}, aged ${yrs}` : `a child, aged ${yrs}`;
     else if (then.role && then.role !== 'Villager') words = vn ? `${ROLE_WORD(then.role)} of ${vn}` : ROLE_WORD(then.role);
     else if (vn) words = `of ${vn}`;
-    const now = p ? { role: p.role || null, village: p.village, text: `${p.role && p.role !== 'Villager' ? `${ROLE_WORD(p.role)} of` : 'of'} ${V(p.village)} today` } : { dead: true, left: !!d.left, died: d.died, text: d.left ? `left the valley ${ago(d.died).rel}` : `died ${ago(d.died).rel}` };
+    const now = p ? { role: p.role || null, as: p.role && p.role !== 'Villager' ? ROLE_WORD(p.role) : null, village: p.village, text: `${p.role && p.role !== 'Villager' ? `${ROLE_WORD(p.role)} of` : 'of'} ${V(p.village)} today` } : { dead: true, left: !!d.left, died: d.died, text: d.left ? `left the valley ${ago(d.died).rel}` : `died ${ago(d.died).rel}` };
     return { id, name: r.name, text: words ? `${r.name}, ${words}` : null, words, then, now };
   }
 
@@ -423,7 +445,7 @@ export function storyOf(S, o = {}) {
     return { rel, full };
   }
 
-  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth };
+  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does).
 export function installStory(C) { C.story = storyOf(C.S, { title: C.title }); }
