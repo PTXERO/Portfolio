@@ -139,6 +139,7 @@ export function installWork(C) {
   // gathering: nothing drawn at random.)
   function fireKeep(v) { return v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0; }
   C.fireKeep = fireKeep;
+  const KEPT = 'The wood left at the store is kept for tonight\'s fire.';      // (said when the keep stops a take: wood only)
   // What the fire wants laid by now: a little in summer, more through the autumn, most in winter, and more again in a cold valley.
   C.woodFor = () => { const doy = C.sun().doy, reserve = doy >= 180 && doy < 300 ? 8 + (doy - 180) / 120 * 40 : doy >= 300 || doy < 20 ? 25 : 6; return 4 + (S.weather.base < 8 ? 4 : 1.6) * reserve; };
   const surplus = (v, res) => (v.stock[res] || 0) - 4 - v.pop * SURPLUS[res];
@@ -314,7 +315,7 @@ export function installWork(C) {
   }
   const FOODISH = { bread: 1, meat: 1, fish: 1, berries: 1, grain: 1, seed: 1, wool: 1, cloth: 1, tools: 1, ore: 1 };
   FX.bring = (p) => { bring(p); };
-  FX.take = (p, res, n, spare) => { const v = village(p.village), st = v.stock; let from = res; if (res === 'seed' && st.seed < n && st.grain >= n) from = 'grain'; const k = Math.min(n, Math.floor((st[from] || 0) - (spare ? fireKeep(v) : 0))); C.look(p, v, true); if (k < 1) { note(p, spare && st[from] >= 1 ? `The ${res} left at the store is for the fire.` : `There is no ${res} at the store.`); return false; } st[from] -= k; p.carry = [res, k]; };
+  FX.take = (p, res, n, spare) => { const v = village(p.village), st = v.stock; let from = res; if (res === 'seed' && st.seed < n && st.grain >= n) from = 'grain'; const k = Math.min(n, Math.floor((st[from] || 0) - (spare ? fireKeep(v) : 0))); C.look(p, v, true); if (k < 1) { note(p, spare && st[from] >= 1 ? KEPT : `There is no ${res} at the store.`); return false; } st[from] -= k; p.carry = [res, k]; };
   // The cook takes what will not keep first, and makes it go further with grain.
   FX.takeRaw = (p, n) => { const st = village(p.village).stock, m = Math.min(Math.floor(st.meat), Math.ceil(n / 2)), f = Math.min(Math.floor(st.fish), Math.ceil(n / 2) - m), g = Math.min(Math.floor(st.grain), n - m - f), rest = n - m - f - g, m2 = Math.min(Math.floor(st.meat) - m, rest), f2 = Math.min(Math.floor(st.fish) - f, rest - m2), k = m + f + g + m2 + f2; if (k < 1) { note(p, 'There is nothing to cook.'); return false; } st.meat -= m + m2; st.fish -= f + f2; st.grain -= g; p.carry = ['pot', k, m + m2, f + f2, g]; };
   FX.cooked = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'pot') return false; if (v.fuel <= 0) { note(p, 'The fire went out under the pot.'); return false; } const k = p.carry[1]; v.stock.stew += k; v.cooked = S.t; C.sickCooked(p); v.porridge = p.carry[4] / k; p.carry = null; learn(p, 'cook', 'cook', 0.5); C.treeRev++; note(p, v.porridge > 0.75 ? 'Porridge again, but it is hot.' : 'The pot is ready.'); for (const q of S.people) if (q.village === v.id && !q.gone && Math.abs(q.x - v.x) < 9 && Math.abs(q.z - v.z) < 9) C.look(q, v, true); };
@@ -415,8 +416,10 @@ export function installWork(C) {
     const want = S.buildings.reduce((n, b) => n + (b.v === v.id && b.kind === 'field' ? b.w * b.d * 6 : 0), 0) * 1.15; if (st.seed < want) { const s = Math.min(8, want - st.seed); st.seed += s; g -= s; }      // next year's seed is put by first
     st.grain += g; st.thatch += 0.5; learn(p, 'farm', 'farm', 0.25);
   };
-  FX.bake = (p) => { const st = village(p.village).stock; if (!p.carry || p.carry[0] !== 'grain' || st.wood < 1) return false; st.wood -= 1; p.carry = ['bread', p.carry[1]]; learn(p, 'cook', 'cook', 1.3); note(p, `${num(p.carry[1]).charAt(0).toUpperCase()}${num(p.carry[1]).slice(1)} loaves, hot from the oven.`); };
-  FX.smith = (p) => { const st = village(p.village).stock; if (st.ore < 1 || st.wood < 1) return false; st.ore--; st.wood--; st.tools += 1 + (p.skill.craft > 6 ? 1 : 0); learn(p, 'craft', 'craft', 1.5); };
+  // (the oven and the forge burn their log when the work is done, and only one beyond the fire's keep, as it is then: the
+  // store may have fallen while they worked)
+  FX.bake = (p) => { const v = village(p.village), st = v.stock; if (!p.carry || p.carry[0] !== 'grain' || st.wood < 1) return false; if (st.wood - fireKeep(v) < 1) { note(p, KEPT); return false; } st.wood -= 1; p.carry = ['bread', p.carry[1]]; learn(p, 'cook', 'cook', 1.3); note(p, `${num(p.carry[1]).charAt(0).toUpperCase()}${num(p.carry[1]).slice(1)} loaves, hot from the oven.`); };
+  FX.smith = (p) => { const v = village(p.village), st = v.stock; if (st.ore < 1 || st.wood < 1) return false; if (st.wood - fireKeep(v) < 1) { note(p, KEPT); return false; } st.ore--; st.wood--; st.tools += 1 + (p.skill.craft > 6 ? 1 : 0); learn(p, 'craft', 'craft', 1.5); };
   FX.weave = (p) => { const st = village(p.village).stock; learn(p, 'craft', 'craft', 1.5); if (st.cloth >= 2) { st.cloth -= 2; st.coats++; } else if (st.wool >= 2) { st.wool -= 2; st.cloth++; } else return false; };
   FX.pave = (p, x, z, level) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'stone' || L.road[z * N + x] >= level) return false; p.carry = null; C.layRoad(v, x, z, level, p); learn(p, 'build', 'build', 0.4); note(p, level > 1 ? 'Cobbles set. That will outlast me.' : 'Gravel down. No more mud here.'); };
   FX.lamp = (p, id, x, z, kind) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; p.carry = null; const l = v.lampAt; if (!l || Math.abs(l.x - x) > 0.01 || Math.abs(l.z - z) > 0.01) return false; if (C.setLamp(v, l, p) === false) return false; learn(p, 'craft', 'build', 0.3); };
