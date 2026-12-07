@@ -335,6 +335,10 @@ export function makeApi(w, chk = null, { look = 1 / 6 } = {}) {
     else if (v.fuel > 0) { v.fuel = 0; C.dirty.add(v.z * S.N + v.x); C.fireOut(v); }
     api.settle(); return v.fuel;
   };
+  // the hour v's fire will be out, as the hourly burn has it (wild.js: its fuel down by one on each hour, so fuel f is out
+  // on the f-th hour from now, a part of one counting whole); a cold fire, this hour (its first log, put on now, is out six
+  // hours from it). Worked out here from the fire and the clock, so a scene reads it the same under any sim.
+  api.outAt = (v) => Math.floor(S.t + 1e-9) + (v.fuel > 0 ? Math.ceil(v.fuel - 1e-9) : 0);
 
   // ---- things that happen -------------------------------------------------------------------------------------------------
   // an incident (a trader, a falling star, a god's hand...): fn() is the sim's own, run now; the chronicle entries it writes,

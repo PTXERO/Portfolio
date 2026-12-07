@@ -71,7 +71,7 @@
 //   the hour clock(h, {doy}) (once the scene has begun), step(min), until(fn, max), at(min, fn), each(fn), look(), settle(),
 //           now(), minute()
 //   the world needs(p, {food, thirst, warm, rest, social, tales}), weather('rain'|'snow'|'storm'|'clear', {temp, hold}),
-//           store(v, {water, wood, stew, food, ...}), pot(v, n), fire(v, on, fuel), food(v), foodDays(v)
+//           store(v, {water, wood, stew, food, ...}), pot(v, n), fire(v, on, fuel), outAt(v), food(v), foodDays(v)
 //   happenings festival(v, {in, tale}), famine(v), theft(v, {thief, caught}), trader(v, {tale}), star(x, z), wolves(x, z, {stalk}),
 //           incident(fn), build(p, {kind}), die(p), wound(p, sev), fever(p, sev, kind), luck(fn, ok, tries)
 //   sickness sick(v, kind, {now}) (a stranger who brings it, C.sickForce), sickLog() (each dose credited, each that took,

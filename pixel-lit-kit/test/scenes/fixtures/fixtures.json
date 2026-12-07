@@ -29,10 +29,14 @@
  },
  "s1_w912@16.5": {
   "scenes": [
+   "fire-dusk",
    "fire-keep",
    "gather-fire",
    "gather-fire-fed",
    "gather-fire-nowood",
+   "gather-fire-once",
+   "gather-fire-onelog",
+   "gather-fire-outlast",
    "gather-fire-thirsty",
    "guest-hour",
    "lamp-strand"
