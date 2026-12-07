@@ -249,8 +249,10 @@ const DAY = 24, YEAR = 365 * DAY;
       for (const y of h.numbers.years) {
         const inY = (e) => cal(e.t).year === y.year, raw = (type) => mine.filter((e) => e.type === type && inY(e)).map((e) => e.id).join(','), yr = rows.filter((r) => Math.floor(r[0] / 365) + 1 === y.year);
         if (y.births.join(',') !== raw('birth') || y.deaths.join(',') !== raw('death') || y.arrivals.join(',') !== raw('stranger')) say(`Year ${y.year}: births, deaths or arrivals are not the lines'`);
-        if (yr.length ? y.first !== yr[0][1] || y.last !== yr[yr.length - 1][1] || y.low !== Math.min(...yr.map((r) => r[1])) || y.high !== Math.max(...yr.map((r) => r[1])) : y.first !== null) say(`Year ${y.year}: head counts are not the record's`);
-        const allowed = [y.year, ...y.counts.flatMap((c) => digits(c.as)), ...y.marks.map((k) => k.n)], loose = digits(y.text).filter((n) => { const i = allowed.indexOf(n); if (i < 0) return true; allowed.splice(i, 1); return false; });
+        if (yr.length ? y.first !== yr[0][1] || y.last !== yr[yr.length - 1][1] || y.low !== Math.min(...yr.map((r) => r[1])) || y.high !== Math.max(...yr.map((r) => r[1])) || y.kept !== yr.length || y.firstDay !== yr[0][0] || y.lastDay !== yr[yr.length - 1][0] : y.first !== null || y.kept !== 0) say(`Year ${y.year}: head counts are not the record's`);
+        // (a head count is said with the day it was made: the older years keep few counts)
+        for (const k of y.marks) if (k.on !== cal(k.day * DAY).label.replace(/^Year \d+, /, '') || !(y.text.includes(`${k.n} people on ${k.on}`) || y.text.includes(`${k.n} on ${k.on}`) || y.text.includes(`${k.n} people at the one count kept, on ${k.on}`))) say(`"${y.text}" does not say the count of ${k.n} with its day, ${k.on}`);
+        const allowed = [y.year, ...y.counts.flatMap((c) => digits(c.as)), ...y.marks.flatMap((k) => [k.n, ...digits(k.on)])], loose = digits(y.text).filter((n) => { const i = allowed.indexOf(n); if (i < 0) return true; allowed.splice(i, 1); return false; });
         if (loose.length || y.counts.some((c) => c.n !== c.ids.length || !y.text.includes(c.as)) || y.marks.some((k) => !rows.some((r) => r[0] === k.day && r[1] === k.n))) say(`"${y.text}" holds a number that is not a count of lines or a head count on record`);
         const nb = y.births.length, nd = y.deaths.length; if ((nb > 0) !== /birth/.test(y.text) || (nd > 0) !== /death/.test(y.text) || (y.arrivals.length > 0) !== /strangers/.test(y.text)) say(`"${y.text}" leaves a count out`);
       }

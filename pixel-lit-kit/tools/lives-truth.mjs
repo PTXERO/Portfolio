@@ -101,11 +101,11 @@ for (const id of nums(arg.villages, [1831, 2491, 4435])) {
   say(`  villages founded out of it: ${S.villages.filter((u) => u.parent === id).map((u) => `${u.name} (${date(u.founded)})`).join(', ') || 'none'}`);
   say(`  lines of this village: ${mine.length}`);
   say(`    by kind: ${tally(mine.map((e) => e.type)).map(([k, n]) => `${k} ${n}`).join(', ')}`);
-  say('  by year (lines of the village; births, deaths, strangers taken in and weddings are counts of lines of those kinds; head counts are the world\'s own, one a day, thinned to every second day or less when more than about two years old):');
+  say('  by year (lines of the village; births, deaths, strangers taken in and weddings are counts of lines of those kinds; head counts are the world\'s own: it counts once a day, keeps the newest 750 and thins the older ones, so an early year keeps a handful):');
   for (let y = 1; y <= year(S.t); y++) {
     const L = mine.filter((e) => year(e.t) === y), hc = rows.filter((h) => Math.floor(h[0] / 365) + 1 === y), n = (k) => L.filter((e) => e.type === k).length;
     if (!L.length && !hc.length) continue;
-    say(`    Year ${y}: ${L.length} lines; births ${n('birth')}, deaths ${n('death')}, strangers taken in ${n('stranger')}, weddings ${n('wedding')}; head counts: ${hc.length ? `${hc.length} kept, first ${hc[0][1]}, last ${hc[hc.length - 1][1]}, lowest ${Math.min(...hc.map((h) => h[1]))}, highest ${Math.max(...hc.map((h) => h[1]))}` : 'none kept'}`);
+    say(`    Year ${y}: ${L.length} lines; births ${n('birth')}, deaths ${n('death')}, strangers taken in ${n('stranger')}, weddings ${n('wedding')}; head counts: ${hc.length ? `${hc.length} kept, first ${hc[0][1]} (${date(hc[0][0] * DAY)}), last ${hc[hc.length - 1][1]} (${date(hc[hc.length - 1][0] * DAY)}), lowest ${Math.min(...hc.map((h) => h[1]))}, highest ${Math.max(...hc.map((h) => h[1]))}` : 'none kept'}`);
   }
   const dead = Object.values(S.dead).filter((d) => d.village === id).sort((a, b) => a.died - b.died);
   say(`  the dead whose village this was: ${dead.filter((d) => !d.left).length}`);

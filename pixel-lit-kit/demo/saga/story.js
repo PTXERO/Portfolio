@@ -927,22 +927,23 @@ export function storyOf(S, o = {}) {
       const led = fst ? lines(fst).find((e) => e.type === 'exodus') || null : null;
       const founded = { t: f ? f.t : v.founded, date: label(f ? f.t : v.founded), by: f ? f.who[0] || null : null, from: v.parent || null, id: f ? f.id : null, text: f ? f.text : '', led: led ? { id: led.id, text: led.text } : null, why: fst ? fst.why : null, refs: fst ? fst.refs : [`v${vid}`] };
       const heads = headsOf(vid).map((h) => { const r = rec(h.id), nm = h.name || 'They'; return { ...h, text: h.still ? `${v.name} has looked to ${nm} since ${h.fromDate}.` : h.to != null ? `${v.name} looked to ${nm} from ${h.fromDate} until ${h.died && r ? `${HIS(r)} death, ` : ''}${h.toDate}.` : `${v.name} looked to ${nm} from ${h.fromDate}.` }; });
-      // its numbers: the head counts the world keeps (one a day; the older half thinned as the record grows), and the births,
-      // deaths and arrivals its lines tell of
+      // its numbers: the head counts the world keeps (it counts once a day, and thins the older counts as the record grows,
+      // so a year long past keeps a handful: a year's sentence says on which days its first and last kept counts were made),
+      // and the births, deaths and arrivals its lines tell of
       const col = 2 + S.villages.indexOf(v), rows = []; for (const h of S.hist) if (h[col] != null) rows.push([h[0], h[col]]);
-      const byYear = new Map(), yr = (y) => { if (!byYear.has(y)) byYear.set(y, { year: y, first: null, last: null, low: null, high: null, births: [], deaths: [], arrivals: [] }); return byYear.get(y); };
-      for (const [d, n] of rows) { const y = yr(Math.floor(d / YEARDAYS) + 1); if (y.first == null) { y.first = n; y.firstDay = d; } y.last = n; y.lastDay = d; y.low = y.low == null ? n : Math.min(y.low, n); y.high = y.high == null ? n : Math.max(y.high, n); }
+      const byYear = new Map(), yr = (y) => { if (!byYear.has(y)) byYear.set(y, { year: y, first: null, last: null, low: null, high: null, kept: 0, births: [], deaths: [], arrivals: [] }); return byYear.get(y); };
+      for (const [d, n] of rows) { const y = yr(Math.floor(d / YEARDAYS) + 1); y.kept++; if (y.first == null) { y.first = n; y.firstDay = d; } y.last = n; y.lastDay = d; y.low = y.low == null ? n : Math.min(y.low, n); y.high = y.high == null ? n : Math.max(y.high, n); }
       let mine = 0;
       for (let i = 0; i < ix.n; i++) { const e = E[i]; if (e.v !== vid) continue; mine++; const k = e.type === 'birth' ? 'births' : e.type === 'death' ? 'deaths' : e.type === 'stranger' ? 'arrivals' : ''; if (k) yr(calendarOf(e.t).year)[k].push(e.id); }
       const years = [...byYear.values()].sort((a, b) => a.year - b.year).map((y) => {
         const t = teller(), L = (ids) => ids.map((id) => E[ix.at(id)]), parts = [];
-        if (y.first != null) { t.marks.push({ n: y.first, what: 'heads', day: y.firstDay }, { n: y.last, what: 'heads', day: y.lastDay }); parts.push(y.firstDay === y.lastDay ? `${y.first} people on the one day counted` : `${y.first} people at the first count and ${y.last} at the last`); }
+        if (y.first != null) { const on = (d) => label(d * DAY).replace(/^Year -?\d+, /, ''), a = on(y.firstDay), b = on(y.lastDay); t.marks.push({ n: y.first, what: 'heads', day: y.firstDay, on: a }, { n: y.last, what: 'heads', day: y.lastDay, on: b }); parts.push(y.firstDay === y.lastDay ? `${y.first} people at the one count kept, on ${a}` : `${y.first} people on ${a} and ${y.last} on ${b}`); }
         const b = y.births.length ? `${t.num(L(y.births), 'birth')} ${y.births.length === 1 ? 'birth' : 'births'}` : '', d = y.deaths.length ? `${t.num(L(y.deaths), 'death')} ${y.deaths.length === 1 ? 'death' : 'deaths'}` : '';
         if (b || d) parts.push([b, d].filter(Boolean).join(' and '));
         if (y.arrivals.length) parts.push(`strangers were taken in ${t.times(L(y.arrivals), 'stranger')}`);
-        return { year: y.year, first: y.first, last: y.last, low: y.low, high: y.high, births: y.births, deaths: y.deaths, arrivals: y.arrivals, text: `Year ${y.year}: ${parts.join('; ') || 'nothing counted'}.`, counts: t.counts, marks: t.marks };
+        return { year: y.year, first: y.first, last: y.last, low: y.low, high: y.high, kept: y.kept, firstDay: y.firstDay ?? null, lastDay: y.lastDay ?? null, births: y.births, deaths: y.deaths, arrivals: y.arrivals, text: `Year ${y.year}: ${parts.join('; ') || 'nothing counted'}.`, counts: t.counts, marks: t.marks };
       });
-      const numbers = { now: v.pop, gives: 'One count of heads a day; counts more than about two years old are kept every second day or less often.', rows, years };
+      const numbers = { now: v.pop, gives: 'The world counts heads once a day. The newest 750 counts are all kept; older ones are thinned, every second one dropped each time the record passes 1,500 counts, so a year long past keeps only a handful.', rows, years };
       const per = new Map(); for (const st of all.stories) { if (!st.villages.includes(vid)) continue; if (!per.has(st.year)) per.set(st.year, []); per.get(st.year).push(st); }
       const told = [...per].sort((a, b) => b[0] - a[0]).map(([year, sts]) => {
         const ranked = rank(sts); let n = 0;
