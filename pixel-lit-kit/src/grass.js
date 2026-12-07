@@ -48,17 +48,28 @@ void main(){
   // bound taken a twentieth too large and a fiftieth of a column more: no rounding on any graphics chip reaches so far.
   // Those asked are asked in the same order as before, so the first to say yes is the same blade, and the picture is the
   // same to the pixel.
-  int grown=stunt?uMaxH:MAXH;float way=uWind*uSide,most=abs(way)*2.4/float(grown),above=float(max(grown,2))+1.0;
+  // All of that holds for a wind that is a plain number. One that is not (not a number at all, or beyond a million,
+  // where the products above could overflow) bounds nothing: "plain" is then false, by a test that such a number
+  // fails however a chip compares it, and every column of every row is asked, as before build 30.
+  int grown=stunt?uMaxH:MAXH;float way=uWind*uSide,most=abs(way)*2.4/float(grown),above=float(max(grown,2))+1.0;bool plain=abs(way)<1e6;
   // Is a foot's disc within reach of any blade this pixel may ask? The blades stand at most 2 columns and MAXH rows from
   // it on the screen: "span" on the ground, taken a tenth too far and a texel more. Beyond that every blade asked is
   // outside every disc, where pressAt is exactly 0 (smoothstep is 1 from the disc's edge on), so it need not be worked out.
+  // A disc is passed over only where that is certain: it has a radius (above a millionth, so that the two edges
+  // pressAt gives smoothstep are the right way round and apart: with a radius of nought or less its answer is not
+  // defined, and one chip presses the whole field flat where another presses nothing); its strength is a plain number;
+  // and it has no strength (pressAt then takes the larger of nought and something not above nought) or its rim is
+  // further off than span. The test is written the other way round, "unless all of that, ask", so that a number that
+  // is not a number, which fails every comparison, lands on asking: pressAt is then worked out as before build 30.
   vec2 g0=groundOf(cell);int feet=0;
   float span=(2.0*length(uUp.xz)+float(MAXH)*length(uRight.xz))*uTexel/abs(uRight.x*uUp.z-uRight.z*uUp.x)*1.1+uTexel;
-  for(int i=0;i<4;i++)if(uPress[i].w>0.0&&distance(g0,uPress[i].xy)<uPress[i].z+span)feet=4;
+  for(int i=0;i<4;i++)if(!(uPress[i].z>1e-6&&abs(uPress[i].w)<1e6&&(uPress[i].w<=0.0||distance(g0,uPress[i].xy)>=uPress[i].z+span)))feet=4;
   // Roots lower on screen are nearer the lens: test those first.
   for(int k=min(uMaxH,MAXH);k>=0&&blade.x<0.0;k--){
-    float reach=k==0?0.0:(most*(feet>0?above:float(k)+1.0))*1.05+.02;
-    int cols=reach<.5?0:reach<1.5?1:2,lo=max(max(-2,-uCols),way<0.0?-cols:0),hi=min(min(2,uCols),way>0.0?cols:0);
+    float reach=k==0&&plain?0.0:(most*(feet>0?above:float(k)+1.0))*1.05+.02;
+    // (reach<.5 and reach<1.5 are false for a reach that is not a number: two columns, the widest. The wind's way cuts
+    // a side off only for a plain wind that is certainly not blowing that way; nought leans nothing, so both go.)
+    int cols=reach<.5?0:reach<1.5?1:2,lo=max(max(-2,-uCols),plain&&way>=0.0?0:-cols),hi=min(min(2,uCols),plain&&way<=0.0?0:cols);
     for(int du=lo;du<=hi;du++){
       ivec2 c=ivec2(cell)-ivec2(du,k);
       vec4 h=kitHash(c);
