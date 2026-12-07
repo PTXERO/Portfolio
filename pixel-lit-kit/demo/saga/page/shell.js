@@ -6,11 +6,11 @@
 // per-frame and per-second clocks run when the page's own frame calls tick().
 //   const UI = createShell({doc, win, history, storage, sim})   (each optional: in node there is no document, and the
 //   stack keeps a memory history)
-import { createRefs, registerWorldRefs, refOf } from './refs.js?b=25';
-import { L, linkify, parts, plain, key, live, render, h } from './links.js?b=25';
-import { reduce, createStack, createMemoryHistory, hashOf, parseHash, BARE } from './stack.js?b=25';
-import { createSettings } from './settings.js?b=25';
-import { num } from '../legends.js?b=25';
+import { createRefs, registerWorldRefs, refOf } from './refs.js?b=26';
+import { L, linkify, parts, plain, key, live, render, h } from './links.js?b=26';
+import { reduce, createStack, createMemoryHistory, hashOf, parseHash, BARE } from './stack.js?b=26';
+import { createSettings } from './settings.js?b=26';
+import { num } from '../legends.js?b=26';
 
 // The card's slots, in the one order every card has (ui.md 2.1, O25.1).
 export const SLOTS = ['head', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'];
