@@ -30,7 +30,9 @@
 //           hut put to bed, one frame drawn that is not a sync frame.
 //   smoke   nothing smokes: no hut has a fire in the sim; the only flames drawn stand on a hearth with fuel or a fire.
 //   camp    (with 'all') the camp at noon (seed 7, no houses yet) draws as build 24 draws it, at 1280x800 and at 390x844
-//           (2 to the point), on Full: the same to the pixel (79edf51, unpacked into R0_REF as test/page/R0.cjs does).
+//           (2 to the point), on Full: the same to the pixel (79edf51, unpacked into R0_REF as test/page/R0.cjs does;
+//           since build 28 served with build 28's grass laid over it, as R0 serves it: test/page/R0-grass.cjs), every
+//           piece of furniture of both builds out of the layout, as R0 has them since build 26 (UI-1).
 //           test/page/R0.cjs sets the rest of the page against build 24, the roofed buildings left out.
 //   world   sim.hash() of each world in the page, after it has been drawn and dressed, is the hash node made it with.
 // Run: node test/page/HL.cjs       the default (O34: kept short): about 50 s on four cores, alone (47 to 50 s)
@@ -43,11 +45,13 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
 const { execSync } = require('child_process'), { pathToFileURL } = require('url');
+const { grassOver } = require('./R0-grass.cjs');
 
 const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.join(__dirname, 'out');
 const REF = path.resolve(process.env.R0_REF || path.join(os.tmpdir(), 'r0-build24'));
 const VP = { desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } };
 const ROOFED = ['hut', 'store', 'smithy', 'loom', 'well', 'tower'];
+const FURNITURE = '#panel,.mast,#status,.saga .map,.saga .tools,.saga .strip,.saga .bar,.saga .board,.saga .coach,.saga .catchup,.saga .inview{display:none!important}';
 const results = [], check = (name, pass, detail = '') => { results.push(!!pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  (${detail})`); };
 const T0 = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1);
 // the default run and 'all' (see Run above)
@@ -60,11 +64,11 @@ if (!fs.existsSync(path.join(REF, 'saga.html'))) {
   fs.mkdirSync(REF, { recursive: true }); execSync(`git archive --format=tar 79edf51:${sub} | tar -x -C "${REF}"`, { cwd: top, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 const worlds = {}, TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json' };
-const serve = (dir) => new Promise((ok) => {
+const serve = (dir, over = {}) => new Promise((ok) => {
   const s = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
     if (u.startsWith('/hl/')) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(worlds[u.slice(4)] || ''); }
-    fs.readFile(path.join(dir, u), (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream' }); res.end(d); });
+    (over[u.slice(1)] ? (cb) => cb(null, over[u.slice(1)]) : (cb) => fs.readFile(path.join(dir, u), cb))((e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream' }); res.end(d); });
   });
   s.listen(0, () => ok({ s, url: `http://localhost:${s.address().port}` }));
 });
@@ -120,9 +124,13 @@ const FREEZE = () => {
   // slower under SwiftShader), and each page's start waited for by the clock, not by its frames
   const GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
   const lanes = await Promise.all([chromium.launch(GL), chromium.launch(GL)]);
-  const A = await serve(root), B = await serve(REF), errors = [];
-  const open = async (b, vp, lane = 0) => {
-    const ctx = await lanes[lane].newContext(VP[vp]); await ctx.addInitScript(FREEZE); const page = await ctx.newPage();
+  const A = await serve(root), B = await serve(REF, grassOver(root, REF)), errors = [];       // (build 24 with build 28's grass)
+  // (bare: every piece of furniture of both builds out of the layout, as test/page/R0.cjs's BARE, so that each picture fills
+  // the window: since build 26 the furniture round the picture is not build 24's)
+  const open = async (b, vp, lane = 0, bare = false) => {
+    const ctx = await lanes[lane].newContext(VP[vp]); await ctx.addInitScript(FREEZE);
+    if (bare) await ctx.addInitScript((css) => { addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.append(st); }); }, FURNITURE);
+    const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(`${b.url}/saga.html?seed=7&manual=1&rate=0&look=0`); await page.waitForFunction(() => window.saga && window.saga.panel, null, { timeout: 180000, polling: 100 });
     await page.evaluate(async () => { await document.fonts.ready; window.saga.panel.fold(); window.saga.layout(true); });
@@ -337,7 +345,7 @@ const FREEZE = () => {
   // ---- the camp, as build 24 draws it ----
   t = Date.now();
   for (const vp of CAMPS) {
-    const [x, y] = await Promise.all([open(A, vp), open(B, vp, 1)]);
+    const [x, y] = await Promise.all([open(A, vp, 0, true), open(B, vp, 1, true)]);
     const [ix] = await Promise.all([show(x.page, 'camp', { dress: true }), show(y.page, 'camp')]); hashes.camp = ix.hash;
     const [sx, sy] = await Promise.all([shot(x.page), shot(y.page)]), [p, q] = await decode([sx, sy]);
     let n = 0; for (let i = 0; i < p.w * p.h; i++) if (p.data[4 * i] !== q.data[4 * i] || p.data[4 * i + 1] !== q.data[4 * i + 1] || p.data[4 * i + 2] !== q.data[4 * i + 2]) n++;

@@ -20,10 +20,14 @@ const server = http.createServer((req, res) => {
 // pixel what they were while the kit grows things only the Saga asks for (a sprite's sway is off unless asked for; the
 // baker keeps its materials). Another graphics card rounds a little differently, so the hashes are compared only on
 // SwiftShader and the check says it was skipped anywhere else. A change meant to alter one of these demos updates the hash.
+// Since build 28 the three pages' frames are build 28's: under thick grass a gap between the blades is the grass's own
+// shade, no longer a speck of bare soil (src/grass.js), which changes 0.5% to 0.9% of each picture, every pixel of it one
+// where soil showed; test/page/GR.cjs draws build 26's grass beside it and holds them to that (build 18's hashes there).
+// The baked sheets are build 18's still.
 const GOLDEN = {
-  index: { day: '651ff02b', night: 'faa21ea7', dusk: '786d9f52' },
-  life: { f0: '666e537c', f1: 'ac890b2b' },
-  characters: { f0: '2bc41ef2', f1: '54ea6473' },
+  index: { day: '047a823b', night: 'eca42b54', dusk: '8b02d302' },
+  life: { f0: 'c7a9ccb6', f1: '1a7bee2b' },
+  characters: { f0: '90254a1e', f1: '8407e721' },
   bakes: { wanderer: '394e1026', fire: 'd231dd46', tree0: '6f6a8da1', tree1: '38857158', stone0: '8a915014', person: 'd3c42970' },
 };
 // In the page: an FNV-1a hash of bytes, and the stamp the page's own modules are loaded with (so that a test imports the
@@ -55,7 +59,7 @@ server.listen(0, async () => {
     const d = window.demo, st = d.stage, R = st.renderer, gl = R.getContext(), out = [], check = (name, pass, detail) => out.push({ name, pass: !!pass, detail });
     const sw = software(), golden = (name, got, want) => check(name, !sw || Object.keys(want).every((k) => got[k] === want[k]), sw ? Object.keys(want).map((k) => `${k} ${got[k]}${got[k] === want[k] ? '' : ` (want ${want[k]})`}`).join(', ') : 'skipped: hashes are kept for SwiftShader only');
     const at = (h, t) => { d.clock.hour = h; d.frame(t); return hex(fnv(st.readPixels())); };
-    golden('campfire demo is pixel-identical to build 18', { day: at(12.5, 3), night: at(23, 3), dusk: at(17.3, 7.25) }, GOLDEN.index); d.clock.hour = 12.5;
+    golden('campfire demo is pixel-identical to build 28 (build 18 but for the gaps in its grass)', { day: at(12.5, 3), night: at(23, 3), dusk: at(17.3, 7.25) }, GOLDEN.index); d.clock.hour = 12.5;
     const read = (sheet) => { const w = sheet.target.width, h = sheet.target.height, buf = new Uint8Array(w * h * 4); let hsh = 0x811c9dc5; gl.bindFramebuffer(gl.FRAMEBUFFER, R.properties.get(sheet.target).__webglFramebuffer); for (const k of [0, 1]) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); hsh = fnv(buf, hsh); } gl.readBuffer(gl.COLOR_ATTACHMENT0); R.resetState(); return hex(hsh); };
     const b = stamp(), K = await import(`./src/index.js${b}`), { bakeMaterials } = await import(`./src/bake.js${b}`), G = await import(`./demo/saga/page/stages.js${b}`), P = await import(`./demo/saga/page/props.js${b}`);
     const man = K.createCharacter(K.completeSpec({ slots: {} })), person = K.bakeSprite(st, man.object, { cell: 64, directions: 8, frames: 8, pose: man.pose('walk') });
@@ -264,7 +268,8 @@ server.listen(0, async () => {
 
   results.unshift(...early);
 
-  // 14. Emberwick and the character workshop, at fixed moments, are drawn as build 18 drew them.
+  // 14. Emberwick and the character workshop, at fixed moments, are drawn as build 18 drew them (since build 28, but for
+  //     the gaps in their grass).
   for (const [name, url, ready, hook] of [['life', 'life.html?manual=1', () => window.life, 'life'], ['characters', 'characters.html?manual=1&hour=13', () => window.workshop, 'workshop']]) {
     const other = await browser.newPage({ viewport: { width: 1440, height: 860 } });
     other.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); other.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
@@ -273,7 +278,7 @@ server.listen(0, async () => {
       const w = window[hook], st = w.stage, sw = software();
       if (w.view) w.view.people.forEach((p, i) => { p.t = i * 0.37; });                     // their idle loops start where they started in build 18
       w.frame(0); const f0 = hex(fnv(st.readPixels())); for (let i = 1; i <= 20; i++) w.frame(i * 0.05); const f1 = hex(fnv(st.readPixels()));
-      return { name: `${name === 'life' ? 'Emberwick' : 'character workshop'} is pixel-identical to build 18`, pass: !sw || (f0 === want.f0 && f1 === want.f1), detail: sw ? `first frame ${f0}${f0 === want.f0 ? '' : ` (want ${want.f0})`}, a second on ${f1}${f1 === want.f1 ? '' : ` (want ${want.f1})`}` : 'skipped: hashes are kept for SwiftShader only' };
+      return { name: `${name === 'life' ? 'Emberwick' : 'character workshop'} is pixel-identical to build 28 (build 18 but for the gaps in its grass)`, pass: !sw || (f0 === want.f0 && f1 === want.f1), detail: sw ? `first frame ${f0}${f0 === want.f0 ? '' : ` (want ${want.f0})`}, a second on ${f1}${f1 === want.f1 ? '' : ` (want ${want.f1})`}` : 'skipped: hashes are kept for SwiftShader only' };
     }, [name, hook, GOLDEN[name]]));
     await other.close();
   }

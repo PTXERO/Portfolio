@@ -13,7 +13,12 @@
 //           between two of its own loads is its noise (always 0 so far), and the split may not exceed it; otherwise the
 //           split is held to 0. (Since the house looks, HL, the buildings with roofs, a hut, the store, the smithy, the
 //           loom, the well and the tower, are left out of both pictures, and their shadows with them: the rest is to the
-//           pixel as build 24 draws it. test/page/HL.cjs looks at the houses.)
+//           pixel as build 24 draws it. test/page/HL.cjs looks at the houses.) Since build 28 the grass is drawn anew
+//           (thicker, a gap under thick grass the grass's own shade, a softer tone field), so build 24 is served with
+//           build 28's grass laid over it, on its side alone and for every part (this tree's src/grass.js, and build 24's
+//           demo/saga.js with groundview.js's three changes to the mask and the ground made the same way:
+//           test/page/R0-grass.cjs; nothing is written into R0_REF): the rest is to the pixel as build 24 draws it.
+//           test/page/GR.cjs looks at the grass.
 //   world   frames drawn of a world held still (240; 600 with 'all'), with somebody followed and their card open and then
 //           the view panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one)
 //           leave the world as build 24 leaves it (the save to the byte; and the chosen person's card says what build
@@ -59,6 +64,7 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const { execFileSync, execSync } = require('child_process'), { pathToFileURL } = require('url');
+const { grassOver } = require('./R0-grass.cjs');
 
 const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.join(__dirname, 'out');
 const REV = process.env.R0_REV || '79edf51', REF = path.resolve(process.env.R0_REF || path.join(os.tmpdir(), 'r0-build24'));
@@ -123,13 +129,13 @@ async function makeWorlds(want) {
 
 // ---- serving --------------------------------------------------------------------------------------------------------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png' };
-function serve(dir, name) {
+function serve(dir, name, over = {}) {
   const tally = { n: 0, bytes: 0, js: 0, jsBytes: 0 };
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
     if (url.startsWith('/r0/')) { const t = worlds[url.slice(4)]; res.writeHead(t == null ? 404 : 200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(t ?? ''); }
-    const file = path.join(dir, url.replace(/\/$/, '/index.html'));
-    fs.readFile(file, (err, data) => {
+    const rel = url.replace(/\/$/, '/index.html'), file = path.join(dir, rel);
+    (over[rel.slice(1)] ? (cb) => cb(null, over[rel.slice(1)]) : (cb) => fs.readFile(file, cb))((err, data) => {
       if (err) { res.writeHead(404); return res.end(); }
       tally.n++; tally.bytes += data.length; if (file.endsWith('.js')) { tally.js++; tally.jsBytes += data.length; }
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }); res.end(data);
@@ -429,8 +435,11 @@ function stamps() {
   // tests (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's
   // tools/.cache, are no one's), and the baselines' (F0: sim.hash in sim.js, stats.js, the bench and its fixtures) and
   // the README; and since build 27 the world (the fire's wood: work.js and sim.js; sick.js, for who is to bring water to
-  // the sick, which the gathering's fire asks)
-  const ours = (f) => f === 'saga.html' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
+  // the sick, which the gathering's fire asks); and since build 28 the grass (src/grass.js: a gap under thick grass is
+  // the grass's own shade, and createGround's soft; the Campfire, Emberwick and the workshop, which load it, are held to
+  // build 26's pictures but for a few pixels by test/page/GR.cjs, and build 24's side of the pixels draws it too,
+  // test/page/R0-grass.cjs)
+  const ours = (f) => f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
     || /^demo\/saga\/(sim|stats|work|sick)\.js$/.test(f) || /^tools\/(fixtures|saga-bench)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
@@ -499,7 +508,7 @@ async function speed(A, B, look) {
   unpack();
   const need = new Set([...(want('pixels') ? MARKS : []), ...(want('world') ? ['card', 'work'] : []), ...(want('taps') ? ['card', 'camp', 'graves'] : []), ...(want('speed') ? ['work'] : [])]);
   const look = await makeWorlds(need);
-  const A = await serve(root, '25'), B = await serve(REF, '24'), GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+  const A = await serve(root, '25'), B = await serve(REF, '24', grassOver(root, REF)), GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
   lanes = await Promise.all([chromium.launch(GL), chromium.launch(GL), chromium.launch(GL)]);
   cmpPage = await (await lanes[2].newContext()).newPage();
   if (want('stamps')) stamps();
