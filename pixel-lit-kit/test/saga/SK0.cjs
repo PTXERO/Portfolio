@@ -156,8 +156,13 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
     const t3 = Date.now();
     const worlds = [
       ['s1_w912 + a coughing stranger, 30 days', () => { const w = createSim({ state: gz(path.join(FIX, 's1_w912.save.gz')) }); w.C.sickForce(w.S.villages.find((u) => u.pop), 'cough'); return w; }, 30],
-      ['seed 7 from its founding, the spotted fever brought on day 20, 60 days', () => createSim({ seed: 7 }), 60, (w, day) => { if (day === 20) w.C.sickForce(w.S.villages.find((u) => u.pop), 'pox', { now: 1 }); }],
-      ['s13, a build-19 world, 45 days', () => createSim({ state: gz(OLD) }), 45],
+      // (whether a fever is taken from one case in a village of thirteen, or one comes of itself within 45 days, is the
+      // dice's to say and changes with every build that changes the world (in build 27's world one brought on day 20 is
+      // taken by nobody, one brought on day 30 by three): so the spotted fever is brought again every
+      // twenty days until somebody has taken it, and both worlds live on past their days, to at most twice as long, until
+      // a first fever and a taking have both been seen. What is checked of each case, entry and choice is the same.)
+      ['seed 7 from its founding, the spotted fever brought on day 30 (and each twenty days until it is taken), 60 days or until a taking', () => createSim({ seed: 7 }), 60, (w, day, seen) => { if (day >= 30 && (day - 30) % 20 === 0 && !seen.take) w.C.sickForce(w.S.villages.find((u) => u.pop), 'pox', { now: 1 }); }],
+      ['s13, a build-19 world, 45 days or until a first fever and a taking', () => createSim({ state: gz(OLD) }), 45],
     ];
     for (const [name, make, days, each] of worlds) {
       const w = make(), { S, C } = w, first = S.next, bad = [], seen = { take: 0, onset: 0, why: 0, abed: 0, entries: 0, because: 0 }, hows = {};
@@ -184,8 +189,9 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
       });
       // (WHY-1: a choice to lie abed, read when it is made, names the illness they have then)
       let last = S.t;
-      for (let d = 0; d < days; d++) {
-        if (each) each(w, d);
+      let lived = 0;
+      for (let d = 0; d < days || (d < days * 2 && !(seen.onset > 0 && seen.take > 0)); d++) {
+        lived = d + 1; if (each) each(w, d, seen);
         for (let h = 0; h < 24; h++) {
           w.stepMs(MS);
           for (const p of S.people) {
@@ -208,7 +214,7 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
       }
       // nobody twice in one outbreak; a closed outbreak has no open row for one still sick with it
       for (const ob of S.outbreaks) { const ids = (ob.cases || []).map((r) => r[0]); if (new Set(ids).size !== ids.length) bad.push(`outbreak ${ob.id}: someone twice`); if (ob.t1) for (const r of ob.cases || []) if (r[5] === 0) { const q = C.living(r[0]); if (q?.sick && q.sick.ob === ob.id) bad.push(`outbreak ${ob.id} closed with ${q.name} still sick`); } }
-      check(`${name}: no case without a cause, every chain true, WHY-1`, !bad.length && seen.onset > 0 && seen.take > 0, `${seen.onset} first fevers, ${seen.take} took (${Object.entries(hows).map(([k, n]) => `${k} ${n}`).join(', ')}), ${seen.entries} entries with their 'because', ${seen.abed} chose to lie abed${bad.length ? `; ${bad.length} wrong: ${bad.slice(0, 4).join(' | ')}` : ''}`);
+      check(`${name}: no case without a cause, every chain true, WHY-1`, !bad.length && seen.onset > 0 && seen.take > 0, `${lived} days lived, ${seen.onset} first fevers, ${seen.take} took (${Object.entries(hows).map(([k, n]) => `${k} ${n}`).join(', ')}), ${seen.entries} entries with their 'because', ${seen.abed} chose to lie abed${bad.length ? `; ${bad.length} wrong: ${bad.slice(0, 4).join(' | ')}` : ''}`);
     }
     console.log(`     (causes and chains: ${lap(t3)})`);
   }

@@ -202,7 +202,7 @@ const RETIRED = {
 // ---- counting ----------------------------------------------------------------------------------------------------------
 const blank = () => ({ shown: 0, bad: 0, events: 0, badEvents: 0, visible: 0, subs: {}, ex: [] });
 const KINDS = () => ({ say: 0, why: 0, mind: 0, card: 0, scene: 0, event: 0 });
-const TOT = { runs: [], samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])) };
+const TOT = { runs: [], samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0, co: 0, coNamed: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])) };
 const SEASON = ['spring', 'summer', 'autumn', 'winter'];
 // rules the selftest also tries on scenes it stages (a festival with guests; the fire, a call, a game, a row, an incident)
 const STAGED = new Set(['guest-hour', 'why-everyone-there', 'why-gather-fire', 'gather-fire-said', 'fire-keep-said', 'witness-awake', 'word-seen', 'place-agree', 'fire-all', 'sun-up', 'call-asleep', 'wet-sit', 'wet-claim', 'wet-said', 'indoors-line', 'door-near', 'gift-need', 'begun-tale', 'went-off', 'quiet-door', 'door-company', 'door-seen', 'play-waiting',
@@ -233,7 +233,7 @@ function warmWorld(seed, warm) {
 // and a falling star kept for its finder's entry, read when they get there).
 function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}) {
   const S = w.S, C = w.C;
-  const run = { seed, warm, days, stage, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
+  const run = { seed, warm, days, stage, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0, co: 0, coNamed: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
   const clock = (t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
   const when = () => { const t = S.t, d = Math.floor(t / 24); return `day ${d} ${clock(t)} (${SEASON[Math.floor((d % 365) / 91.25)]})`; };
   const who = (p) => `${p.name} ${p.family} (${p.age < 1 ? 'baby' : Math.floor(p.age) + 'y'}, #${p.id})`;
@@ -1408,7 +1408,13 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       // a child at a go of a game, drawn in among the fire and its seats
       if (playing(p) && phase(p) === 'do' && !p.in && !p.leg) { const v = vil(p); if (v) { shown('play-in-fire'); const d = dist(p, hearth(v)); if (d < 3.6) { bad('play-in-fire', p, text || '(at play)', `${f1(d)} m from the hearth of ${v.name}${v.fuel > 0 ? ', the fire burning' : ''}`, v.fuel > 0 ? 'fire-lit' : 'fire-out'); mark(p, 'play-in-fire'); } } }
       // the floor for joint play: in a lived-in village, how many children at their play spot have a playmate named
-      if (playing(p) && phase(p) === 'do' && warm) { run.play.looks++; if (playNames(text).length) run.play.named++; }
+      // (the floor is kept on the looks where somebody was there to play with: another child of the village at play at the
+      // same moment. A world with two or three children has most of its play alone for want of anybody, which says
+      // nothing of the joint-play fix; two at play at once and neither naming the other is what it must not come back to.)
+      if (playing(p) && phase(p) === 'do' && warm) {
+        const named = playNames(text).length > 0, co = S.people.some((q) => q !== p && !q.gone && q.village === p.village && playing(q) && phase(q) === 'do');
+        run.play.looks++; if (named) run.play.named++; if (co) { run.play.co++; if (named) run.play.coNamed++; }
+      }
     }
     // groups sitting together whose lines ignore one another
     const sitters = folk.filter((q) => !q.in && !q.io && !q.leg && !q.asleep && q.task && (LEISURE.has(q.task.k) || q.task.k === 'eat' || q.task.k === 'listen' || q.task.k === 'tell') && phase(q) === 'do');
@@ -1977,7 +1983,7 @@ async function cli() {
   for (const run of runs) {
     TOT.runs.push({ seed: run.seed, warm: run.warm, days: run.days, stage: run.stage || 0, from: run.from, samples: run.samples, awake: run.awake, anyBad: run.anyBad, anyHard: run.anyHard, byKind: run.byKind, play: run.play, pop: run.pop, kids: run.kids, secs: run.secs, errors: run.errors.slice(0, 3), rules: Object.fromEntries(Object.entries(run.rules).map(([k, r]) => [k, { shown: r.shown, bad: r.bad, events: r.events, badEvents: r.badEvents, visible: r.visible }])) });
     TOT.samples += run.samples; TOT.awake += run.awake; TOT.anyBad += run.anyBad; TOT.anyHard += run.anyHard; for (const k in run.byKind) TOT.byKind[k] += run.byKind[k];
-    if (run.warm) { TOT.play.looks += run.play.looks; TOT.play.named += run.play.named; }
+    if (run.warm) { TOT.play.looks += run.play.looks; TOT.play.named += run.play.named; TOT.play.co += run.play.co; TOT.play.coNamed += run.play.coNamed; }
     for (const [k, r] of Object.entries(run.rules)) { const t = TOT.rules[k]; for (const f of ['shown', 'bad', 'events', 'badEvents', 'visible']) t[f] += r[f]; for (const [s, n] of Object.entries(r.subs)) t.subs[s] = (t.subs[s] || 0) + n; t.pool = (t.pool || []).concat(r.ex.map((e) => ({ ...e, run: `${run.seed}:${run.warm}:${run.days}` }))); }
     if (run.errors.length) say(`\n  ${run.errors.length} errors in the checker for seed ${run.seed}:\n${run.errors[0]}`);
   }
@@ -1993,7 +1999,7 @@ async function cli() {
   say(`${TOT.samples} person-looks (${(TOT.samples * EVERY / 60).toFixed(0)} person-hours), ${TOT.awake} of them awake.`);
   say(`Something false or unknowable visible on the card: ${fmt(pct(TOT.anyHard, TOT.samples))}% of person-hours (any finding incl. stale/odd: ${fmt(pct(TOT.anyBad, TOT.samples))}%).`);
   say(`  in the line itself ${fmt(pct(TOT.byKind.say, TOT.samples))}%, in the weighed reasons ${fmt(pct(TOT.byKind.why, TOT.samples))}%, in the mind log ${fmt(pct(TOT.byKind.mind, TOT.samples))}%, the highlighted pick ${fmt(pct(TOT.byKind.card, TOT.samples))}%, the picture ${fmt(pct(TOT.byKind.scene, TOT.samples))}%.`);
-  say(`  children at their play spot naming a playmate, lived-in runs: ${TOT.play.named} of ${TOT.play.looks} looks (${fmt(pct(TOT.play.named, TOT.play.looks))}%; the joint-play fix must keep this at 40% or more).\n`);
+  say(`  children at their play spot naming a playmate, lived-in runs: ${TOT.play.named} of ${TOT.play.looks} looks (${fmt(pct(TOT.play.named, TOT.play.looks))}%); with another child of the village at play at that moment, ${TOT.play.coNamed} of ${TOT.play.co} (${fmt(pct(TOT.play.coNamed, TOT.play.co))}%; the joint-play fix must keep this at 40% or more).\n`);
   say(`looks: for a line, the card or the picture, how many looks found it shown; for a thought, a reason or a deed, how many were written, weighed or done.`);
   say(`%ph: share of person-hours with a false one visible (a thought for as long as it stays in the log, a reason while its list is on the card).\n`);
   say('rule'.padEnd(21), 'kind'.padEnd(5), 'sev'.padEnd(10), 'looks'.padStart(9), 'false'.padStart(8), '%'.padStart(6), '%ph'.padStart(6), ' result ', 'example');
@@ -2005,8 +2011,8 @@ async function cli() {
     table.push({ rule: k, kind: R0.kind, sev: R0.sev, hard: R0.hard, looks: of, false: n, pct: +pct(n, of).toFixed(3), pctPH: +pct(vis, TOT.samples).toFixed(3), result: fail ? 'FAIL' : n ? 'report' : 'ok', example: ex ? { ...ex } : null });
     say(k.padEnd(21), R0.kind.padEnd(5), R0.sev.padEnd(10), String(of).padStart(9), String(n).padStart(8), fmt(pct(n, of)).padStart(6), fmt(pct(vis, TOT.samples)).padStart(6), (fail ? ' FAIL   ' : n ? ' report ' : ' ok     '), cut(exs, 120));
   }
-  const floorLow = TOT.play.looks >= 200 && TOT.play.named < 0.4 * TOT.play.looks;
-  say(`\n${hardFails} hard rule${hardFails === 1 ? '' : 's'} broken.${floorLow ? ` And only ${fmt(pct(TOT.play.named, TOT.play.looks))}% of play looks in the lived-in runs name a playmate (at least 40% wanted).` : ''}`);
+  const floorLow = TOT.play.co >= 200 && TOT.play.coNamed < 0.4 * TOT.play.co;
+  say(`\n${hardFails} hard rule${hardFails === 1 ? '' : 's'} broken.${floorLow ? ` And only ${fmt(pct(TOT.play.coNamed, TOT.play.co))}% of play looks in the lived-in runs with another child at play name a playmate (at least 40% wanted).` : ''}`);
   // a rule nothing in these runs gave it a look at has tested nothing: name them, so a reworded line or a thing that stopped happening is seen
   const untested = table.filter((t) => !t.looks).map((t) => t.rule);
   if (untested.length) say(`Not tried in these runs (0 looks): ${untested.join(', ')}.${untested.some((k) => STAGED.has(k)) ? ` (${untested.filter((k) => STAGED.has(k)).join(', ')} ${untested.filter((k) => STAGED.has(k)).length === 1 ? 'is' : 'are'} also tried by --selftest on a staged scene.)` : ''}`);
@@ -2016,7 +2022,7 @@ async function cli() {
     for (const t of failing) { const e = t.example; say(`  ${t.rule} [${e.sub}] seed ${e.seed}, ${e.when}, ${e.who}: "${e.line}"\n      ${e.truth}`); }
   }
   say(`Retired (not run, with the reason): ${Object.entries(RETIRED).map(([k, r]) => `${k}: ${r}`).join('; ')}.`);
-  const out = { dir: DIR, simhash: SIMHASH, every: EVERY, runs: RUNS, untested, retired: RETIRED, mode: arg.runs ? 'custom' : arg.full ? 'full' : 'quick', when: new Date().toISOString(), secs: (Date.now() - T0) / 1000, hardFails, playFloor: { looks: TOT.play.looks, named: TOT.play.named, low: floorLow }, table, rules: RULES, totals: TOT };
+  const out = { dir: DIR, simhash: SIMHASH, every: EVERY, runs: RUNS, untested, retired: RETIRED, mode: arg.runs ? 'custom' : arg.full ? 'full' : 'quick', when: new Date().toISOString(), secs: (Date.now() - T0) / 1000, hardFails, playFloor: { looks: TOT.play.looks, named: TOT.play.named, co: TOT.play.co, coNamed: TOT.play.coNamed, low: floorLow }, table, rules: RULES, totals: TOT };
   if (arg.json) { fs.writeFileSync(arg.json, JSON.stringify(out, null, 1)); say(`details: ${arg.json}`); }
   if (arg.strict && (hardFails || floorLow)) process.exit(1);
 }
