@@ -30,8 +30,12 @@
 //   node tools/fixtures.mjs --judge [--dir=<sim>] [--jobs=4] [--runs=<folder of set-k.json>]   (a build's nine runs of each
 //                          set against ensemble.json: within the chaos, or which headline statistics moved; about five
 //                          minutes on four cores)
-// --dir is the sim that makes the build-24 fixtures (default demo/saga: build 25 lives build 24's world exactly). Old
-// builds come from --old, or are taken out of git into a temporary folder. The ensemble and the golden points run as
+// --dir is the sim that makes the measuring fixtures, golden.json, ensemble.json, ensemble-calib.json and rnd-stream.json
+// (default demo/saga): they record the world of build WORLD (27, the first build since F0 to change the world: the fire's
+// wood kept, a gathering's fire fed). The saved worlds of build 24 (saga-b24-y3, saga-b24-y10, saga-chain-b24,
+// saga-g3-start) stay build 24's: they are made and checked by build 24's own sim (79edf51), as the saga-bNN-d40 are by
+// theirs, whatever --dir says (until build 26 demo/saga lived build 24's world exactly and made them). Old builds come
+// from --old, or are taken out of git into a temporary folder. The ensemble and the golden points run as
 // child processes, --jobs at a time. Making everything takes the better part of an hour on four cores: the year-10
 // world alone takes some forty minutes on one core (2380 s beside other work), the ensemble some thirteen, its
 // calibration some fifteen.
@@ -44,6 +48,7 @@ import { pathToFileURL, fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(HERE, '..');
+export const WORLD = 27;                                                  // (the build whose world the measuring fixtures record)
 export const FIX = path.join(ROOT, 'test/fixtures');
 const args = (argv = process.argv.slice(2)) => Object.fromEntries(argv.map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
 const DAY = 24 * 3600000;
@@ -199,13 +204,13 @@ export function rndStream(M, seed, days = 60) {
 // ---- the world fixtures --------------------------------------------------------------------------------------------------
 export const RECIPES = {};
 for (const n of Object.keys(BUILDS)) RECIPES[`saga-b${n}-d40.json.gz`] = { about: `seed 3 lived 40 days by build ${n} (${BUILDS[n]})`, old: +n, make: async (A) => { const M = await loadSim(oldDir(+n, A)), w = M.createSim({ seed: 3 }); live(w, 40, 1); return w.save(); } };
-RECIPES['saga-b24-y3.json.gz'] = { about: 'seed 7 lived to day 960 (year 3, day 230) in 30-day strides', make: async (A, M) => live(M.createSim({ seed: 7 }), 960).save() };
-RECIPES['saga-b24-y10.json.gz'] = { about: 'saga-b24-y3 lived on to day 3515 (year 10, day 230) in 30-day strides', after: ['saga-b24-y3.json.gz'], make: async (A, M) => live(M.createSim({ state: readFixture('saga-b24-y3.json.gz') }), 3515 - 960).save() };
+RECIPES['saga-b24-y3.json.gz'] = { about: 'seed 7 lived to day 960 (year 3, day 230) in 30-day strides', world: 24, make: async (A, M) => live(M.createSim({ seed: 7 }), 960).save() };
+RECIPES['saga-b24-y10.json.gz'] = { about: 'saga-b24-y3 lived on to day 3515 (year 10, day 230) in 30-day strides', after: ['saga-b24-y3.json.gz'], world: 24, make: async (A, M) => live(M.createSim({ state: readFixture('saga-b24-y3.json.gz') }), 3515 - 960).save() };
 RECIPES['saga-chain-b24.json.gz'] = {
-  about: 'saga-b24-y3 lived 10 days, a stranger with the cough sent to its first peopled village (C.sickForce), 18 days more', after: ['saga-b24-y3.json.gz'],
+  about: 'saga-b24-y3 lived 10 days, a stranger with the cough sent to its first peopled village (C.sickForce), 18 days more', after: ['saga-b24-y3.json.gz'], world: 24,
   make: async (A, M) => { const w = live(M.createSim({ state: readFixture('saga-b24-y3.json.gz') }), 10, 1), v = w.S.villages.find((u) => u.pop > 0); if (!w.C.sickForce(v, 'cough')) throw new Error('the stranger did not come'); return live(w, 18, 1).save(); },
 };
-RECIPES['saga-g3-start.json.gz'] = { about: 'seed 12 lived to day 362 (its first year, day 362) in 30-day strides', make: async (A, M) => live(M.createSim({ seed: 12 }), 362).save() };
+RECIPES['saga-g3-start.json.gz'] = { about: 'seed 12 lived to day 362 (its first year, day 362) in 30-day strides', world: 24, make: async (A, M) => live(M.createSim({ seed: 12 }), 362).save() };
 RECIPES['golden.json'] = {
   about: 'the golden points G1-G3 (digests at checkpoints, stepped an hour and a minute at a time, which must agree)', after: ['saga-b24-y3.json.gz', 'saga-g3-start.json.gz'], json: true,
   make: async (A, M) => {
@@ -217,7 +222,7 @@ RECIPES['golden.json'] = {
       for (const k of pt.want || []) if (!a.events[k]) throw new Error(`${p}: no ${k} in the span`);
       points[p] = { about: pt.about, start: pt.start, days: pt.days, digests: a.digests, end: { hash: a.hash, births: a.births, deaths: a.deaths, byCause: a.byCause, events: a.events, years: a.year } };
     }
-    return JSON.stringify({ about: 'Golden points (F0, build 25 on build 24\'s world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.', made: made(M), points }, null, 1) + '\n';
+    return JSON.stringify({ about: `Golden points (F0, build ${WORLD}'s world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.`, made: made(M), points }, null, 1) + '\n';
   },
 };
 RECIPES['ensemble.json'] = {
@@ -277,7 +282,7 @@ RECIPES['rnd-stream.json'] = {
   about: 'draws on the dice per decision and per plan chosen, seeds 3 and 7, 60 days', json: true,
   make: async (A, M) => JSON.stringify({ about: 'The dice (F0): each decision\'s draws (decide, inclusive of what it called) and the plan it chose, seeds 3 and 7 over 60 days in day strides; dayHashes: FNV-1a of the stream "person:draws:plan;" to the end of each day, so a build that must not move the dice can find the first day it does.', made: made(M), seeds: [rndStream(M, 3), rndStream(M, 7)] }, null, 1) + '\n',
 };
-function made(M) { return { by: 'tools/fixtures.mjs', sim: path.relative(ROOT, M.DIR) || M.DIR, build: 24 }; }
+function made(M) { return { by: 'tools/fixtures.mjs', sim: path.relative(ROOT, M.DIR) || M.DIR, build: WORLD }; }
 
 // ---- running ---------------------------------------------------------------------------------------------------------------
 async function pool(items, jobs, fn) { const q = [...items]; await Promise.all(Array.from({ length: Math.max(1, jobs) }, async () => { while (q.length) await fn(q.shift()); })); }
@@ -296,7 +301,8 @@ async function main() {
   const names = order(pickNames(A.make || A.check || '')); let bad = 0;
   for (const n of names) {
     const r = RECIPES[n]; if (!r) { console.log(`no fixture ${n}`); bad++; continue; }
-    const t0 = Date.now(), text = await r.make(A, M), body = r.json ? Buffer.from(text) : gz(text), file = path.join(FIX, n), secs = ((Date.now() - t0) / 1000).toFixed(0);
+    const Mr = r.world ? await loadSim(oldDir(r.world, A)) : M;          // (build 24's saved worlds by build 24's own sim)
+    const t0 = Date.now(), text = await r.make(A, Mr), body = r.json ? Buffer.from(text) : gz(text), file = path.join(FIX, n), secs = ((Date.now() - t0) / 1000).toFixed(0);
     if (A.make) { fs.mkdirSync(FIX, { recursive: true }); fs.writeFileSync(file + '.tmp', body); fs.renameSync(file + '.tmp', file); console.log(`made  ${n} (${(body.length / 1024).toFixed(0)} KB, ${secs} s)`); continue; }
     const have = fs.existsSync(file) ? (r.json ? fs.readFileSync(file, 'utf8') : readFixture(n)) : null, same = have === (r.json ? text : text);
     if (!same) bad++; console.log(`${same ? 'same' : 'DIFF'}  ${n} (${secs} s)${have == null ? ': not made' : ''}`);

@@ -9,8 +9,9 @@
 //                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
-//     (test/fixtures/hashes-b24.json is the reference taken on build 24, 79edf51, with --roundtrip; --prof makes every
-//     world with opts.prof on, which must change nothing)
+//     (test/fixtures/hashes-b27.json is the reference taken on build 27, which changed the world, with --roundtrip;
+//     hashes-b24.json the one taken on build 24, 79edf51, kept as builds 24 to 26 lived; --prof makes every world with
+//     opts.prof on, which must change nothing)
 //   node tools/saga-bench.mjs --strides [--case=s7w912] [--days=2] [--fps=30]
 //   node tools/saga-bench.mjs --golden            (the golden points of test/fixtures/golden.json, digests checked)
 //   node tools/saga-bench.mjs --kept=<other sim folder> [--days=3]   (every saved world in test/fixtures and

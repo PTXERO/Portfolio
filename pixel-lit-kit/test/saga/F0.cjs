@@ -1,4 +1,6 @@
-// F0: the baselines every later build is measured against (build 25, on build 24's world), checked. Standalone:
+// F0: the baselines every later build is measured against (build 25, on build 24's world; since build 27, which changed
+// the world, the golden points, the ensemble, its calibration, the dice and the bench's reference are build 27's, and the
+// saved worlds stay build 24's), checked. Standalone:
 //   node test/saga/F0.cjs            (under a minute on four cores: 53 s alone, 65 s beside two other busy processes;
 //                                    SAGA_DIR=<sim folder> to test another copy)
 // 1. sim.hash(): FNV-1a over the save text; equal states hash equal (the same seed twice, a save loaded, a fork), one
@@ -29,11 +31,13 @@
 //    construction too: 'rest' is what the domains leave.)
 // 7. The dice (test/fixtures/rnd-stream.json): seeds 3 and 7 over 60 days draw as recorded, decision by decision.
 // 8. The bench seam: saga-bench --hash-only with opts.prof on every world agrees across its stride patterns, save and
-//    load and fork, and with the reference taken on build 24 (test/fixtures/hashes-b24.json), on seed 3's 60 days.
+//    load and fork, and with the reference taken on build 27 (test/fixtures/hashes-b27.json; hashes-b24.json is kept, build
+//    24's world as it was), on seed 3's 60 days.
 // 9. The chain fixture: saga-chain-b24 holds an open outbreak whose every case has its cause on record (a source, how
-//    it was caught, and a Chronicle entry with its 'because'), and is made again byte for byte from its recipe.
+//    it was caught, and a Chronicle entry with its 'because'), and is made again byte for byte from its recipe by build
+//    24's own sim (79edf51, from git: it is build 24's world, and since build 27 demo/saga lives another).
 // The whole reference list (eight runs, lived worlds) is node tools/saga-bench.mjs --hash-only --roundtrip
-// --ref=test/fixtures/hashes-b24.json (about three minutes on four cores), and test/perf-hash.cjs.
+// --ref=test/fixtures/hashes-b27.json (about three minutes on four cores), and test/perf-hash.cjs.
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { performance } = require('perf_hooks');
 const H = require('./harness.cjs');
 (async () => {
@@ -45,7 +49,7 @@ const H = require('./harness.cjs');
   const jobs = [
     ...['G2', 'G3', 'G1'].flatMap((p) => [[`golden ${p} hour`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=3600000', dirArg]], [`golden ${p} minute`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=60000', dirArg]]]),
     ['chain recipe', ['tools/fixtures.mjs', '--check=saga-chain-b24', dirArg]],
-    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b24.json', dirArg]],
+    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b27.json', dirArg]],
     ['rnd 3', ['tools/fixtures.mjs', '--child=rnd', '--seed=3', dirArg]], ['rnd 7', ['tools/fixtures.mjs', '--child=rnd', '--seed=7', dirArg]],
     ['domains', ['tools/saga-bench.mjs', '--only=domains', '--cases=s7fresh', '--domainDays=4', '--reps=1', dirArg]],
     ['ensemble young 0', ['tools/fixtures.mjs', '--child=ensemble', '--set=young', '--copy=0', dirArg]],
@@ -164,7 +168,7 @@ const H = require('./harness.cjs');
   // ---- 8. the bench seam -----------------------------------------------------------------------------------------------------
   {
     const g = got['hash seam'];
-    check('bench seam: --hash-only with opts.prof on: every stride pattern, save and load and fork agree, and equal build 24\'s reference', g.code === 0 && /all stride patterns agree/.test(g.out) && /every checkpoint equals/.test(g.out), g.code === 0 ? `seed 3, 60 days (${g.secs.toFixed(0)} s)` : g.out.split('\n').filter((l) => /DIFF|#/.test(l)).slice(-4).join(' / '));
+    check('bench seam: --hash-only with opts.prof on: every stride pattern, save and load and fork agree, and equal build 27\'s reference', g.code === 0 && /all stride patterns agree/.test(g.out) && /every checkpoint equals/.test(g.out), g.code === 0 ? `seed 3, 60 days (${g.secs.toFixed(0)} s)` : g.out.split('\n').filter((l) => /DIFF|#/.test(l)).slice(-4).join(' / '));
   }
   // ---- 9. the chain fixture --------------------------------------------------------------------------------------------------
   {
@@ -173,7 +177,7 @@ const H = require('./harness.cjs');
     const bad = cases.filter(([, r]) => !why(r));
     check('chain fixture: an open outbreak, every case with its cause on record', open.length >= 1 && cases.length >= 2 && !bad.length, `${open.length} open (${open.map((o) => `${o.k}, ${o.n} cases`).join('; ')}), ${cases.length - bad.length} of ${cases.length} cases with source, how and a 'because'`);
     const g = got['chain recipe'];
-    check('chain fixture: made again from its recipe, byte for byte', g.code === 0 && /^same/m.test(g.out), g.out.trim().split('\n').pop());
+    check('chain fixture: made again from its recipe by build 24\'s sim, byte for byte', g.code === 0 && /^same/m.test(g.out), g.out.trim().split('\n').pop());
   }
   T.done();
 })().catch((e) => { console.error(e); process.exit(1); });

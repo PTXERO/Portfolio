@@ -3,7 +3,7 @@
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
-  "build": 24
+  "build": 27
  },
  "head": [
   "pop",
@@ -28,46 +28,40 @@
    "days": 365,
    "stats": {
     "animals": {
-     "mean": 15,
-     "sd": 2.236,
-     "min": 10,
-     "max": 17
+     "mean": 15.889,
+     "sd": 2.522,
+     "min": 11,
+     "max": 20
     },
     "births": {
      "mean": 1.889,
-     "sd": 0.601,
+     "sd": 0.782,
      "min": 1,
      "max": 3
     },
     "buildings": {
-     "mean": 43.111,
-     "sd": 6.791,
+     "mean": 41.333,
+     "sd": 5.701,
      "min": 33,
-     "max": 55
+     "max": 48
     },
     "cases": {
-     "mean": 5.444,
-     "sd": 5.48,
+     "mean": 4.778,
+     "sd": 5.608,
      "min": 0,
      "max": 17
     },
     "deaths": {
-     "mean": 0.444,
-     "sd": 0.726,
+     "mean": 1,
+     "sd": 1,
      "min": 0,
-     "max": 2
-    },
-    "deaths:cradle": {
-     "mean": 0.111,
-     "sd": 0.333,
-     "min": 0,
-     "max": 1
+     "max": 3
     },
     "deaths:drowned": {
-     "mean": 0.222,
-     "sd": 0.441,
+     "mean": 0.778,
+     "sd": 0.667,
      "min": 0,
-     "max": 1
+     "max": 2
     },
     "deaths:falling tree": {
      "mean": 0.111,
@@ -75,27 +69,33 @@
      "min": 0,
      "max": 1
     },
-    "famineHours": {
-     "mean": 93.778,
-     "sd": 239.013,
-     "min": 0,
-     "max": 722
-    },
-    "graves": {
-     "mean": 0.333,
-     "sd": 0.5,
+    "deaths:the flux": {
+     "mean": 0.111,
+     "sd": 0.333,
      "min": 0,
      "max": 1
     },
+    "famineHours": {
+     "mean": 16,
+     "sd": 48,
+     "min": 0,
+     "max": 144
+    },
+    "graves": {
+     "mean": 1,
+     "sd": 1,
+     "min": 0,
+     "max": 3
+    },
     "homes": {
-     "mean": 11.556,
-     "sd": 2.007,
+     "mean": 10.333,
+     "sd": 1.323,
      "min": 8,
-     "max": 14
+     "max": 12
     },
     "lamps": {
-     "mean": 4.667,
-     "sd": 1.225,
+     "mean": 4.778,
+     "sd": 1.302,
      "min": 3,
      "max": 7
     },
@@ -106,51 +106,51 @@
      "max": 0
     },
     "monuments": {
-     "mean": 0.111,
-     "sd": 0.333,
+     "mean": 0.556,
+     "sd": 0.527,
      "min": 0,
      "max": 1
     },
     "newTales": {
-     "mean": 7.889,
-     "sd": 2.369,
+     "mean": 7,
+     "sd": 1.803,
      "min": 4,
-     "max": 11
+     "max": 10
     },
     "outbreaks": {
-     "mean": 2.333,
-     "sd": 1.118,
+     "mean": 1.889,
+     "sd": 1.167,
      "min": 0,
-     "max": 3
+     "max": 4
     },
     "outbreaks2": {
-     "mean": 1,
-     "sd": 0.707,
+     "mean": 0.778,
+     "sd": 0.833,
      "min": 0,
      "max": 2
     },
     "pop": {
-     "mean": 23.778,
-     "sd": 3.734,
-     "min": 19,
-     "max": 29
+     "mean": 22.222,
+     "sd": 3.667,
+     "min": 18,
+     "max": 27
     },
     "roads": {
-     "mean": 97.556,
-     "sd": 13.455,
+     "mean": 94.333,
+     "sd": 15.025,
      "min": 71,
-     "max": 118
+     "max": 117
     },
     "tales": {
-     "mean": 10.889,
-     "sd": 2.369,
+     "mean": 10,
+     "sd": 1.803,
      "min": 7,
-     "max": 14
+     "max": 13
     },
     "tellings": {
-     "mean": 116,
-     "sd": 20.549,
-     "min": 87,
+     "mean": 110.889,
+     "sd": 19.445,
+     "min": 83,
      "max": 142
     },
     "villages": {
@@ -160,81 +160,89 @@
      "max": 1
     },
     "worn": {
-     "mean": 357.333,
-     "sd": 48.785,
+     "mean": 343.556,
+     "sd": 36.923,
      "min": 283,
-     "max": 464
+     "max": 411
     }
    },
    "base": {
-    "pop": 29,
+    "pop": 25,
     "villages": 1,
     "births": 2,
-    "deaths": 0,
+    "deaths": 1,
     "left": 0,
-    "byCause": {},
-    "buildings": 55,
-    "homes": 13,
-    "monuments": 0,
-    "tales": 14,
-    "newTales": 11,
+    "byCause": {
+     "drowned": 1
+    },
+    "buildings": 47,
+    "homes": 10,
+    "monuments": 1,
+    "tales": 10,
+    "newTales": 7,
     "tellings": 128,
-    "cases": 4,
-    "outbreaks": 3,
-    "outbreaks2": 1,
-    "famineHours": 722,
-    "worn": 341,
-    "roads": 108,
+    "cases": 2,
+    "outbreaks": 2,
+    "outbreaks2": 0,
+    "famineHours": 144,
+    "worn": 318,
+    "roads": 84,
     "lamps": 3,
-    "graves": 0,
+    "graves": 1,
     "animals": 15
    },
    "copies": [
     {
-     "pop": 28,
+     "pop": 19,
      "villages": 1,
-     "births": 2,
-     "deaths": 0,
+     "births": 3,
+     "deaths": 3,
      "left": 0,
-     "byCause": {},
-     "buildings": 48,
-     "homes": 14,
-     "monuments": 0,
-     "tales": 13,
-     "newTales": 10,
-     "tellings": 132,
-     "cases": 4,
-     "outbreaks": 3,
+     "byCause": {
+      "the flux": 1,
+      "drowned": 2
+     },
+     "buildings": 39,
+     "homes": 10,
+     "monuments": 1,
+     "tales": 11,
+     "newTales": 8,
+     "tellings": 124,
+     "cases": 5,
+     "outbreaks": 2,
      "outbreaks2": 1,
-     "famineHours": 122,
-     "worn": 464,
-     "roads": 118,
-     "lamps": 7,
-     "graves": 0,
-     "animals": 10
+     "famineHours": 0,
+     "worn": 341,
+     "roads": 99,
+     "lamps": 6,
+     "graves": 3,
+     "animals": 11
     },
     {
-     "pop": 25,
+     "pop": 20,
      "villages": 1,
      "births": 2,
-     "deaths": 0,
+     "deaths": 2,
      "left": 0,
-     "byCause": {},
-     "buildings": 42,
-     "homes": 12,
-     "monuments": 0,
-     "tales": 14,
-     "newTales": 11,
-     "tellings": 142,
-     "cases": 12,
-     "outbreaks": 3,
-     "outbreaks2": 2,
+     "byCause": {
+      "drowned": 1,
+      "falling tree": 1
+     },
+     "buildings": 38,
+     "homes": 11,
+     "monuments": 1,
+     "tales": 11,
+     "newTales": 8,
+     "tellings": 110,
+     "cases": 2,
+     "outbreaks": 1,
+     "outbreaks2": 1,
      "famineHours": 0,
-     "worn": 374,
-     "roads": 106,
-     "lamps": 5,
-     "graves": 0,
-     "animals": 17
+     "worn": 334,
+     "roads": 102,
+     "lamps": 6,
+     "graves": 2,
+     "animals": 16
     },
     {
      "pop": 19,
@@ -283,30 +291,30 @@
      "animals": 17
     },
     {
-     "pop": 23,
+     "pop": 20,
      "villages": 1,
      "births": 1,
      "deaths": 0,
      "left": 0,
      "byCause": {},
-     "buildings": 41,
-     "homes": 11,
+     "buildings": 36,
+     "homes": 9,
      "monuments": 0,
      "tales": 11,
      "newTales": 8,
-     "tellings": 131,
+     "tellings": 120,
      "cases": 3,
      "outbreaks": 2,
      "outbreaks2": 1,
      "famineHours": 0,
-     "worn": 359,
-     "roads": 90,
+     "worn": 350,
+     "roads": 76,
      "lamps": 4,
      "graves": 0,
      "animals": 16
     },
     {
-     "pop": 21,
+     "pop": 26,
      "villages": 1,
      "births": 3,
      "deaths": 1,
@@ -314,72 +322,71 @@
      "byCause": {
       "drowned": 1
      },
-     "buildings": 37,
-     "homes": 10,
+     "buildings": 45,
+     "homes": 11,
      "monuments": 1,
-     "tales": 10,
-     "newTales": 7,
-     "tellings": 129,
-     "cases": 4,
-     "outbreaks": 3,
-     "outbreaks2": 1,
-     "famineHours": 0,
-     "worn": 343,
-     "roads": 96,
-     "lamps": 5,
-     "graves": 1,
-     "animals": 15
-    },
-    {
-     "pop": 23,
-     "villages": 1,
-     "births": 2,
-     "deaths": 2,
-     "left": 0,
-     "byCause": {
-      "drowned": 1,
-      "cradle": 1
-     },
-     "buildings": 46,
-     "homes": 14,
-     "monuments": 0,
-     "tales": 10,
-     "newTales": 7,
-     "tellings": 89,
-     "cases": 0,
-     "outbreaks": 0,
+     "tales": 13,
+     "newTales": 10,
+     "tellings": 142,
+     "cases": 2,
+     "outbreaks": 2,
      "outbreaks2": 0,
      "famineHours": 0,
-     "worn": 362,
-     "roads": 100,
-     "lamps": 6,
+     "worn": 411,
+     "roads": 108,
+     "lamps": 5,
      "graves": 1,
-     "animals": 14
+     "animals": 18
     },
     {
-     "pop": 19,
+     "pop": 26,
      "villages": 1,
      "births": 2,
      "deaths": 1,
      "left": 0,
      "byCause": {
-      "falling tree": 1
+      "drowned": 1
+     },
+     "buildings": 48,
+     "homes": 12,
+     "monuments": 1,
+     "tales": 10,
+     "newTales": 7,
+     "tellings": 101,
+     "cases": 0,
+     "outbreaks": 0,
+     "outbreaks2": 0,
+     "famineHours": 0,
+     "worn": 369,
+     "roads": 117,
+     "lamps": 7,
+     "graves": 1,
+     "animals": 16
+    },
+    {
+     "pop": 18,
+     "villages": 1,
+     "births": 1,
+     "deaths": 1,
+     "left": 0,
+     "byCause": {
+      "drowned": 1
      },
      "buildings": 38,
      "homes": 10,
      "monuments": 0,
-     "tales": 10,
-     "newTales": 7,
-     "tellings": 103,
-     "cases": 4,
-     "outbreaks": 3,
-     "outbreaks2": 1,
+     "tales": 8,
+     "newTales": 5,
+     "tellings": 83,
+     "cases": 11,
+     "outbreaks": 4,
+     "outbreaks2": 2,
      "famineHours": 0,
-     "worn": 322,
-     "roads": 89,
+     "worn": 318,
+     "roads": 92,
      "lamps": 4,
      "graves": 1,
-     "animals": 17
+     "animals": 20
     }
    ]
   },
@@ -391,46 +398,52 @@
    "days": 365,
    "stats": {
     "animals": {
-     "mean": 14.444,
-     "sd": 1.944,
+     "mean": 14.556,
+     "sd": 1.424,
      "min": 12,
-     "max": 19
+     "max": 17
     },
     "births": {
-     "mean": 6.222,
-     "sd": 1.986,
-     "min": 3,
-     "max": 10
+     "mean": 6.444,
+     "sd": 1.509,
+     "min": 4,
+     "max": 9
     },
     "buildings": {
-     "mean": 95.222,
-     "sd": 7.362,
-     "min": 89,
-     "max": 112
+     "mean": 91,
+     "sd": 5.809,
+     "min": 82,
+     "max": 99
     },
     "cases": {
-     "mean": 17.778,
-     "sd": 16.269,
-     "min": 6,
-     "max": 49
+     "mean": 16.556,
+     "sd": 10.26,
+     "min": 4,
+     "max": 35
     },
     "deaths": {
-     "mean": 0.444,
-     "sd": 0.726,
+     "mean": 0.889,
+     "sd": 1.054,
+     "min": 0,
+     "max": 3
+    },
+    "deaths:childbirth": {
+     "mean": 0.222,
+     "sd": 0.441,
+     "min": 0,
+     "max": 1
+    },
+    "deaths:falling tree": {
+     "mean": 0.222,
+     "sd": 0.667,
      "min": 0,
      "max": 2
     },
-    "deaths:childbirth": {
-     "mean": 0.111,
-     "sd": 0.333,
-     "min": 0,
-     "max": 1
-    },
     "deaths:the flux": {
-     "mean": 0.111,
-     "sd": 0.333,
+     "mean": 0.222,
+     "sd": 0.667,
      "min": 0,
-     "max": 1
+     "max": 2
     },
     "deaths:the lung fever": {
      "mean": 0.222,
@@ -439,28 +452,28 @@
      "max": 1
     },
     "famineHours": {
-     "mean": 629.333,
-     "sd": 163.56,
-     "min": 528,
-     "max": 1056
+     "mean": 603.111,
+     "sd": 141.655,
+     "min": 456,
+     "max": 936
     },
     "graves": {
-     "mean": 5.444,
-     "sd": 0.726,
+     "mean": 5.667,
+     "sd": 1,
      "min": 5,
-     "max": 7
+     "max": 8
     },
     "homes": {
-     "mean": 33.556,
-     "sd": 2.351,
-     "min": 31,
-     "max": 37
+     "mean": 31.556,
+     "sd": 2.555,
+     "min": 27,
+     "max": 35
     },
     "lamps": {
-     "mean": 15.556,
-     "sd": 1.878,
-     "min": 14,
-     "max": 20
+     "mean": 14.889,
+     "sd": 1.965,
+     "min": 12,
+     "max": 19
     },
     "left": {
      "mean": 0,
@@ -469,52 +482,52 @@
      "max": 0
     },
     "monuments": {
-     "mean": 2.111,
-     "sd": 0.333,
+     "mean": 2,
+     "sd": 0,
      "min": 2,
-     "max": 3
+     "max": 2
     },
     "newTales": {
-     "mean": 8.222,
-     "sd": 2.279,
+     "mean": 7.889,
+     "sd": 1.453,
      "min": 6,
-     "max": 13
+     "max": 11
     },
     "outbreaks": {
-     "mean": 4.222,
-     "sd": 1.716,
+     "mean": 3.667,
+     "sd": 1.118,
      "min": 2,
-     "max": 8
+     "max": 5
     },
     "outbreaks2": {
-     "mean": 2.333,
-     "sd": 0.866,
+     "mean": 2.667,
+     "sd": 1.414,
      "min": 1,
-     "max": 4
+     "max": 5
     },
     "pop": {
-     "mean": 54,
-     "sd": 5.385,
-     "min": 43,
-     "max": 60
+     "mean": 50.778,
+     "sd": 3.42,
+     "min": 46,
+     "max": 56
     },
     "roads": {
-     "mean": 321.667,
-     "sd": 44.878,
-     "min": 286,
-     "max": 431
+     "mean": 308,
+     "sd": 37.061,
+     "min": 266,
+     "max": 389
     },
     "tales": {
-     "mean": 33.222,
-     "sd": 2.279,
+     "mean": 32.889,
+     "sd": 1.453,
      "min": 31,
-     "max": 38
+     "max": 36
     },
     "tellings": {
-     "mean": 481.778,
-     "sd": 92.119,
+     "mean": 477.778,
+     "sd": 77.913,
      "min": 444,
-     "max": 727
+     "max": 685
     },
     "villages": {
      "mean": 3,
@@ -523,58 +536,129 @@
      "max": 3
     },
     "worn": {
-     "mean": 861.444,
-     "sd": 83.048,
-     "min": 732,
-     "max": 1008
+     "mean": 852.111,
+     "sd": 46.991,
+     "min": 797,
+     "max": 958
     }
    },
    "base": {
-    "pop": 51,
+    "pop": 53,
     "villages": 3,
-    "births": 10,
-    "deaths": 1,
+    "births": 6,
+    "deaths": 0,
     "left": 0,
-    "byCause": {
-     "childbirth": 1
-    },
-    "buildings": 90,
-    "homes": 31,
+    "byCause": {},
+    "buildings": 89,
+    "homes": 33,
     "monuments": 2,
-    "tales": 34,
-    "newTales": 9,
-    "tellings": 456,
-    "cases": 30,
-    "outbreaks": 5,
-    "outbreaks2": 2,
-    "famineHours": 600,
-    "worn": 874,
-    "roads": 299,
+    "tales": 31,
+    "newTales": 6,
+    "tellings": 446,
+    "cases": 6,
+    "outbreaks": 4,
+    "outbreaks2": 1,
+    "famineHours": 528,
+    "worn": 844,
+    "roads": 306,
     "lamps": 14,
-    "graves": 6,
-    "animals": 14
+    "graves": 5,
+    "animals": 17
    },
    "copies": [
     {
-     "pop": 56,
+     "pop": 50,
      "villages": 3,
      "births": 6,
      "deaths": 0,
      "left": 0,
      "byCause": {},
-     "buildings": 98,
-     "homes": 37,
+     "buildings": 90,
+     "homes": 32,
      "monuments": 2,
-     "tales": 34,
-     "newTales": 9,
-     "tellings": 457,
-     "cases": 6,
-     "outbreaks": 4,
-     "outbreaks2": 1,
-     "famineHours": 576,
-     "worn": 855,
-     "roads": 322,
+     "tales": 33,
+     "newTales": 8,
+     "tellings": 450,
+     "cases": 21,
+     "outbreaks": 5,
+     "outbreaks2": 4,
+     "famineHours": 528,
+     "worn": 837,
+     "roads": 294,
+     "lamps": 15,
+     "graves": 5,
+     "animals": 14
+    },
+    {
+     "pop": 51,
+     "villages": 3,
+     "births": 9,
+     "deaths": 1,
+     "left": 0,
+     "byCause": {
+      "the lung fever": 1
+     },
+     "buildings": 86,
+     "homes": 30,
+     "monuments": 2,
+     "tales": 33,
+     "newTales": 8,
+     "tellings": 460,
+     "cases": 26,
+     "outbreaks": 3,
+     "outbreaks2": 2,
+     "famineHours": 552,
+     "worn": 857,
+     "roads": 271,
+     "lamps": 13,
+     "graves": 6,
+     "animals": 14
+    },
+    {
+     "pop": 56,
+     "villages": 3,
+     "births": 7,
+     "deaths": 1,
+     "left": 0,
+     "byCause": {
+      "childbirth": 1
+     },
+     "buildings": 98,
+     "homes": 35,
+     "monuments": 2,
+     "tales": 32,
+     "newTales": 7,
+     "tellings": 453,
+     "cases": 21,
+     "outbreaks": 5,
+     "outbreaks2": 4,
+     "famineHours": 696,
+     "worn": 859,
+     "roads": 332,
      "lamps": 16,
+     "graves": 6,
+     "animals": 12
+    },
+    {
+     "pop": 52,
+     "villages": 3,
+     "births": 5,
+     "deaths": 0,
+     "left": 0,
+     "byCause": {},
+     "buildings": 99,
+     "homes": 31,
+     "monuments": 2,
+     "tales": 36,
+     "newTales": 11,
+     "tellings": 685,
+     "cases": 13,
+     "outbreaks": 3,
+     "outbreaks2": 2,
+     "famineHours": 626,
+     "worn": 958,
+     "roads": 389,
+     "lamps": 19,
      "graves": 5,
      "animals": 15
     },
@@ -582,164 +666,97 @@
      "pop": 54,
      "villages": 3,
      "births": 6,
-     "deaths": 0,
-     "left": 0,
-     "byCause": {},
-     "buildings": 91,
-     "homes": 32,
-     "monuments": 2,
-     "tales": 32,
-     "newTales": 7,
-     "tellings": 451,
-     "cases": 6,
-     "outbreaks": 3,
-     "outbreaks2": 2,
-     "famineHours": 648,
-     "worn": 782,
-     "roads": 291,
-     "lamps": 16,
-     "graves": 5,
-     "animals": 15
-    },
-    {
-     "pop": 51,
-     "villages": 3,
-     "births": 6,
-     "deaths": 0,
-     "left": 0,
-     "byCause": {},
-     "buildings": 91,
-     "homes": 31,
-     "monuments": 2,
-     "tales": 31,
-     "newTales": 6,
-     "tellings": 444,
-     "cases": 12,
-     "outbreaks": 4,
-     "outbreaks2": 3,
-     "famineHours": 552,
-     "worn": 823,
-     "roads": 292,
-     "lamps": 14,
-     "graves": 5,
-     "animals": 14
-    },
-    {
-     "pop": 60,
-     "villages": 3,
-     "births": 5,
-     "deaths": 0,
-     "left": 0,
-     "byCause": {},
-     "buildings": 112,
-     "homes": 37,
-     "monuments": 3,
-     "tales": 38,
-     "newTales": 13,
-     "tellings": 727,
-     "cases": 36,
-     "outbreaks": 8,
-     "outbreaks2": 3,
-     "famineHours": 576,
-     "worn": 1008,
-     "roads": 431,
-     "lamps": 20,
-     "graves": 5,
-     "animals": 19
-    },
-    {
-     "pop": 53,
-     "villages": 3,
-     "births": 7,
      "deaths": 2,
      "left": 0,
      "byCause": {
-      "the lung fever": 1,
-      "the flux": 1
+      "the flux": 2
      },
-     "buildings": 90,
-     "homes": 32,
-     "monuments": 2,
-     "tales": 35,
-     "newTales": 10,
-     "tellings": 458,
-     "cases": 49,
-     "outbreaks": 5,
-     "outbreaks2": 4,
-     "famineHours": 576,
-     "worn": 831,
-     "roads": 306,
-     "lamps": 14,
-     "graves": 7,
-     "animals": 14
-    },
-    {
-     "pop": 60,
-     "villages": 3,
-     "births": 5,
-     "deaths": 0,
-     "left": 0,
-     "byCause": {},
-     "buildings": 98,
+     "buildings": 97,
      "homes": 35,
      "monuments": 2,
      "tales": 32,
      "newTales": 7,
-     "tellings": 453,
-     "cases": 6,
-     "outbreaks": 2,
-     "outbreaks2": 2,
-     "famineHours": 1056,
-     "worn": 934,
-     "roads": 335,
-     "lamps": 16,
+     "tellings": 457,
+     "cases": 35,
+     "outbreaks": 3,
+     "outbreaks2": 3,
+     "famineHours": 936,
+     "worn": 873,
+     "roads": 321,
+     "lamps": 15,
      "graves": 5,
-     "animals": 12
+     "animals": 14
     },
     {
-     "pop": 58,
+     "pop": 49,
      "villages": 3,
-     "births": 8,
+     "births": 4,
      "deaths": 0,
      "left": 0,
      "byCause": {},
-     "buildings": 98,
-     "homes": 34,
+     "buildings": 90,
+     "homes": 30,
      "monuments": 2,
-     "tales": 31,
-     "newTales": 6,
-     "tellings": 444,
-     "cases": 7,
-     "outbreaks": 4,
-     "outbreaks2": 2,
-     "famineHours": 528,
-     "worn": 914,
-     "roads": 333,
+     "tales": 33,
+     "newTales": 8,
+     "tellings": 458,
+     "cases": 16,
+     "outbreaks": 5,
+     "outbreaks2": 5,
+     "famineHours": 554,
+     "worn": 797,
+     "roads": 290,
      "lamps": 15,
      "graves": 5,
-     "animals": 13
+     "animals": 16
     },
     {
-     "pop": 43,
+     "pop": 46,
      "villages": 3,
-     "births": 3,
+     "births": 8,
+     "deaths": 3,
+     "left": 0,
+     "byCause": {
+      "falling tree": 2,
+      "childbirth": 1
+     },
+     "buildings": 82,
+     "homes": 27,
+     "monuments": 2,
+     "tales": 34,
+     "newTales": 9,
+     "tellings": 447,
+     "cases": 4,
+     "outbreaks": 2,
+     "outbreaks2": 1,
+     "famineHours": 456,
+     "worn": 802,
+     "roads": 266,
+     "lamps": 12,
+     "graves": 8,
+     "animals": 15
+    },
+    {
+     "pop": 46,
+     "villages": 3,
+     "births": 7,
      "deaths": 1,
      "left": 0,
      "byCause": {
       "the lung fever": 1
      },
-     "buildings": 89,
-     "homes": 33,
+     "buildings": 88,
+     "homes": 31,
      "monuments": 2,
      "tales": 32,
      "newTales": 7,
-     "tellings": 446,
-     "cases": 8,
+     "tellings": 444,
+     "cases": 7,
      "outbreaks": 3,
      "outbreaks2": 2,
      "famineHours": 552,
-     "worn": 732,
-     "roads": 286,
+     "worn": 842,
+     "roads": 303,
      "lamps": 15,
      "graves": 6,
      "animals": 14
