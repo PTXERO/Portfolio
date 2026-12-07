@@ -6,7 +6,7 @@
 //            its lesser quarrels and travelling tales in one closing row each; seventy at a time and 'Earlier' for the rest.
 //   rows     a row's first line is its date and the village it is about (its name, not only its colour), its sentence
 //            spans the whole row, and its buttons stand in one row under it (a single line's beside its date).
-//   unfold   'Show all N lines' unfolds a story into the lines the record has, oldest first, a sentence written several
+//   unfold   'Show all N lines' ('Show both lines' of two) unfolds a story into the lines the record has, oldest first, a sentence written several
 //            times shown once with how often and on which days: the lines add up to N, each number in its sentence equal
 //            to the lines of that kind; one form of date in one list. A story made of stories unfolds into them. A tap on
 //            the row folds it away again.
@@ -60,8 +60,8 @@ const HELPERS = () => {
   const closeAll = async () => { UI.closeAll(); for (let i = 0; i < 200 && (UI.state.stack.length || UI.state.book || UI.state.menu); i++) await new Promise((r) => setTimeout(r, 5)); };
   const open = async (page) => { await closeAll(); UI.openBook('chronicle', page); sg.layout(true); window.__fr(2); sg.furniture.second(); UI.sheet('full'); sg.layout(true); sg.furniture.second(); };
   // the rows of the page itself (a story unfolded into stories has rows of its own inside it, which these are not)
-  const rowsOf = () => { const drawn = book().rows(); return qa('.bkbody > ol.chron > li.cl.st').map((li) => { const i = +li.dataset.s, f = q('.fold', li), m = f && f.textContent.match(/^Show all (\d+) lines$/), v = q('.cl-v', li);
-    return { i, key: drawn[i].key, text: sentence(q('.cl-t', li)), time: q('time', li).textContent, title: q('time', li).title, place: v ? v.textContent : '', square: !!(v && q('.vc', v)), n: m ? +m[1] : null, fold: f ? f.textContent : '', all: drawn[i].all, why: !!q('.why2', li), there: !!q('.there', li), single: !!li.dataset.e, sentW: q('.cl-t', li).getBoundingClientRect().width, rowW: li.getBoundingClientRect().width }; }); };
+  const rowsOf = () => { const drawn = book().rows(); return qa('.bkbody > ol.chron > li.cl.st').map((li) => { const i = +li.dataset.s, f = q('.fold', li), m = f && f.textContent.match(/^Show (?:all (\d+)|both) lines$/), v = q('.cl-v', li);
+    return { i, key: drawn[i].key, text: sentence(q('.cl-t', li)), time: q('time', li).textContent, title: q('time', li).title, place: v ? v.textContent : '', square: !!(v && q('.vc', v)), n: m ? +(m[1] || 2) : null, fold: f ? f.textContent : '', all: drawn[i].all, why: !!q('.why2', li), there: !!q('.there', li), single: !!li.dataset.e, sentW: q('.cl-t', li).getBoundingClientRect().width, rowW: li.getBoundingClientRect().width }; }); };
   // the row of the story with that key, wherever it now stands (rows unfolded inside another take numbers too)
   const rowOf = (key) => { const i = book().rows().findIndex((s) => s.key === key); return i < 0 ? null : q(`.bkbody li.cl.st[data-s="${i}"]`); };
   // the lines a story stands for: its own and those of the stories told under it, oldest first
@@ -233,7 +233,7 @@ const HELPERS = () => {
     const cOk = r.counts.length > 0 && r.counts.every((c) => c.said && (c.all || (c.shown === c.n && (c.number === null || c.number === c.n)))), oneForm = [REL, BARE, FULL].some((f) => r.times.every((t) => one(f).test(t)));
     numbers.unfold = { story: r.text, lines: r.lines, rows: r.rows };
     check(`a tap unfolds a story into its lines: "${r.text}" into its ${r.lines} lines, oldest first, word for word as the record has them, in ${r.rows} rows: a sentence written several times stands once with how often and when (${r.once}); "${pick.fold}" becomes "${r.button}"; "${r.lead}"`,
-      r.isBox && r.lines === r.all && r.all === pick.n && r.groups && r.order && r.rows < r.lines && r.expanded === 'true' && pick.fold === `Show all ${r.all} lines` && r.button === 'Fold away' && r.lead === 'As it was written, oldest first:', JSON.stringify({ rows: r.rows, lines: r.lines, all: r.all, groups: r.groups, order: r.order }));
+      r.isBox && r.lines === r.all && r.all === pick.n && r.groups && r.order && r.rows < r.lines && r.expanded === 'true' && pick.fold === (r.all === 2 ? 'Show both lines' : `Show all ${r.all} lines`) && r.button === 'Fold away' && r.lead === 'As it was written, oldest first:', JSON.stringify({ rows: r.rows, lines: r.lines, all: r.all, groups: r.groups, order: r.order }));
     check(`each number in the sentence is the count of the lines unfolded (${r.counts.map((c) => `"${c.as}": ${c.shown} ${c.what} lines`).join(', ')}), and the list keeps to one form of date ("${r.times[0]}" to "${r.times[r.times.length - 1]}")`, cOk && oneForm, JSON.stringify(r.counts));
     await toTop(pick.key);
     await shot('unfolded');

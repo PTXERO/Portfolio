@@ -99,7 +99,7 @@ module.exports = [
   ['PC14', 'card:person', "return /^Skills: /.test(sec('skills').textContent.trim())"],
   ['PC15', 'card:bodied', "return /^Body: /.test(sec('body').textContent.trim())"],
   ['PC16', 'card:person', "return /Child of|Wed to|Children:/.test(body('family'))"],
-  ['PC17', 'card:hero', "return /There is a tale of them|Named after the/.test(body('family'))"],
+  ['PC17', 'card:hero', "return /There is a tale of (?:her|him|them)|Named after the/.test(body('family'))"],
   ['PC18', 'card:person', "const b = body('close'); return b.includes('Closest') && b.includes('Coolest')"],
   ['PC19', 'card:person', "return !!sec('life') && body('life').length > 10"],
   ['PC20', 'card:person', "return sg.state.sel === +top().slice(1)", "the person whose card is on top is chosen: the ring is drawn under them"],

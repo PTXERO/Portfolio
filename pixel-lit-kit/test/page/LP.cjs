@@ -1,23 +1,33 @@
 // LP, lives and places (build 31), on the page at a phone's size (390 x 844, touch), in the world of ten years
 // (test/fixtures/saga-b24-y10.json.gz, Year 10, Autumn 49), its clock held.
-//   life     a person's card leads to their life ('Their life'): how much it holds said first, then what mattered, the
-//            oldest first, a sentence each with its day whole and its village; then the everyday as counted rows. Every
+//   life     a person's card leads to their life ('Her life', 'His life') right under the name, in view with the sheet as
+//            a tap opens it: how much it holds said once, then what mattered, the oldest first, a sentence each with its
+//            day whole and its village; then the everyday as counted rows. Every
 //            row that stands for several lines unfolds into exactly that many ('Show all N lines'), for the living and
 //            the dead; 'Why?' gives the cause in the record's words; 'Go there' flies the picture to the place.
-//   tree     'Their family': three generations as rows, each generation a step further in, every name a row to pick; a
+//   tree     'Her family', 'His family': three generations as rows, each generation a step further in, every name a row to pick; a
 //            dead forebear greyed and said dead with the year; the page of the family's name, everybody who bore it.
-//   village  a village's page in the Village book: how it began (who left where, who chose the ground, the cause on
-//            record and how long before), whom it has looked to, its numbers year by year, its stories under a heading
-//            for each year with the lines and stories of that year counted.
+//   village  a village's page in the Village book opens on its history, one block that stands open: how it began, told
+//            once (the founding as one story, the cause on record and how long before open under it), then its stories
+//            year by year, each year a button that says how many stories it holds (the newest open, three to a year
+//            until 'Show all'), then whom it has looked to and its numbers year by year (with who left to found another
+//            village); no gloss between a name and its byname.
 //   pins     the big map: the pins of a year (sim.story.pins), the twenty that mattered most and stand clear numbered;
 //            'Earlier' and 'Later' move a year at a time and the pins with them; a tap on a pin gives its story's
-//            sentence, its day and village, 'Go there' and its lines.
+//            sentence, its day and village, 'Go there' in a foot that stays in view, and its lines brought into view. A
+//            pin the record gives no spot stands at the fire of the one village its story is of; a story of several
+//            villages or of none is listed under the map without a pin; the names give way to the pins; under a past
+//            year a name not yet given is grey and a pin says "where ... now is".
 //   grave    a tap on a grave in the picture opens who lies there: name, age, when, of what, who laid them in the
-//            ground, their kin, their life one tap away.
-//   kept     a valley put away as build 29 did (no build on the record) and opened now leaves a copy as it was, to the
-//            byte; the clock says so, with 'Go back'; going back puts today's valley aside and opens the copy, to the
-//            byte; 'Undo going back' returns today's; a write that fails leaves the copies as they were; a record a
-//            newer build wrote is neither opened nor written over, and the page says so.
+//            ground, their kin, their life one tap away; a tale that has changed in the telling says the name in it is
+//            no longer theirs.
+//   kept     in two browsers of its own, beside the rest: a valley put away as build 29 did (no build on the record) and
+//            opened now leaves a copy as it was, to the byte; a card that stays says so, and its button opens the clock
+//            at 'Kept valleys', with 'Go back'; going back puts today's valley aside and opens the copy, to the byte; a
+//            second press at once loses nothing; 'Undo going back' returns today's; a write that fails leaves the
+//            copies as they were; when no copy can be kept, or a read gives no answer, or a newer version wrote the
+//            record, the valley is not written over and the page says so on a card that stays, with no first-visit
+//            coach over a valley that is not new.
 //   phone    nothing scrolls sideways (the page, a card, the book, its tabs, the map's panel), every button and row is
 //            44 px or more, dates and small print stand out from the page (4.5 to 1 or more).
 //   rest     with everything closed the page asks sim.story nothing, at the start and after all of this; the world's
@@ -51,12 +61,12 @@ const HELPERS = () => {
   const sg = window.saga, UI = sg.UI, q = (s, el = document) => el.querySelector(s), qa = (s, el = document) => [...el.querySelectorAll(s)];
   const sentence = (el) => { const c = el.cloneNode(true); for (const x of c.querySelectorAll('.gl, .going')) x.remove(); return c.textContent.trim(); };
   const closeAll = async () => { if (sg.furniture.map.ui.big) sg.furniture.map.showMap(false); UI.closeAll(); for (let i = 0; i < 200 && (UI.state.stack.length || UI.state.book || UI.state.menu); i++) await new Promise((r) => setTimeout(r, 5)); };
-  const settle = () => { sg.layout(true); window.__fr(2); sg.furniture.second(); UI.sheet('full'); sg.layout(true); sg.furniture.second(); };
-  const card = async (ref) => { await closeAll(); sg.furniture.open(ref, { fresh: true }); settle(); };
+  const settle = (full = true) => { sg.layout(true); window.__fr(2); sg.furniture.second(); if (full) UI.sheet('full'); sg.layout(true); sg.furniture.second(); };
+  const card = async (ref, full = true) => { await closeAll(); sg.furniture.open(ref, { fresh: true }); settle(full); };      // (full false: the sheet as a tap opens it)
   const sec = (key, scope = '.cardpane .card2') => q(`${scope} details.sec[data-key="${key}"]`);
   // nothing wider than its box: the page, the card, the book's body, the book's tabs, the panel under the map
   const over = (el) => (el && el.clientWidth ? el.scrollWidth - el.clientWidth : 0);
-  const wide = () => ({ page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth, card: over(q('.cardpane')), book: over(q('.bkbody')), tabs: over(q('.pg-tabs')), pins: over(q('.mappins')), clock: over(q('.clockpane')) });
+  const wide = () => ({ page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth, card: over(q('.cardpane')), book: over(q('.bkbody')), tabs: over(q('.pg-tabs')), pins: over(q('.mappins .mp-scroll')), clock: over(q('.clockpane')) });
   // every button, toggle, chip and row that takes a tap, where it is shown: its height (and a button's width)
   const taps = (scope) => qa(`${scope} button, ${scope} label.check, ${scope} li[data-ref], ${scope} li[data-act], ${scope} li[data-pin], ${scope} a.chip, ${scope} .row[data-key=go] a`).filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
   const small = (scope) => taps(scope).filter((el) => { const r = el.getBoundingClientRect(); return r.height < 43.5 || (el.tagName === 'BUTTON' && r.width < 43.5); }).map((el) => { const r = el.getBoundingClientRect(); return `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 20)}" ${r.width.toFixed(0)}x${r.height.toFixed(0)}`; });
@@ -100,6 +110,8 @@ const HELPERS = () => {
   });
   await page.evaluate(HELPERS);
   const shot = async (name, pg = page) => { await pg.screenshot({ path: path.join(OUT, `LP-${name}-phone.png`) }); if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); fs.copyFileSync(path.join(OUT, `LP-${name}-phone.png`), path.join(process.env.SHOTS, `LP-${name}-phone.png`)); } };
+  // (the kept copy is checked in two browsers of its own beside all the rest: its waits are long, and it shares nothing)
+  const keptRun = keptChecks().catch((e) => { check('the checks of the kept copy ran to their end', false, String(e && e.stack ? e.stack : e).slice(0, 500)); });
   const rest = (label) => page.evaluate(async () => {
     const sg = window.saga, sum = () => Object.values(window.__asked).reduce((a, b) => a + b, 0); await window.__lp.closeAll(); sg.furniture.second();
     const a = sum(), t = sg.sim.S.t;
@@ -126,15 +138,17 @@ const HELPERS = () => {
     return { living: living.id, dead: dead ? dead.id : null };
   });
   const lifeOn = async (id, kind) => {
-    await page.evaluate((id) => window.__lp.card(`p${id}`), id);
-    const go = await page.evaluate(() => { const { qa } = window.__lp, a = qa('.cardpane .card2 .row[data-key=go] a'), row = a[0] && a[0].closest('.row'), first = document.querySelector('.cardpane .card2 .c-secs [data-key]'); return { links: a.map((x) => x.textContent), refs: a.map((x) => x.dataset.ref), h: a.map((x) => Math.round(x.getBoundingClientRect().height)), first: first ? first.dataset.key : '', top: Math.round(row.getBoundingClientRect().top), screen: innerHeight }; });
+    // the card as a tap opens it, the sheet not pulled up: where the row to the life and the family stands in it
+    const tap = await page.evaluate(async (id) => { const { q, card } = window.__lp; await card(`p${id}`, false); const row = q('.cardpane .card2 .row[data-key=go]'), r = row.getBoundingClientRect(), pane = q('.cardpane').getBoundingClientRect(), under = row.previousElementSibling; return { sheet: window.saga.UI.state.sheet, top: Math.round(r.top), bottom: Math.round(r.bottom), paneTop: Math.round(pane.top), paneBottom: Math.round(Math.min(pane.bottom, innerHeight)), under: under ? under.className : '', sex: window.saga.UI.resolve(`p${id}`).rec.sex }; }, id);
+    await page.evaluate(() => window.__lp.settle());
+    const go = await page.evaluate(() => { const { qa } = window.__lp, a = qa('.cardpane .card2 .row[data-key=go] a'), row = a[0] && a[0].closest('.row'), first = document.querySelector('.cardpane .card2 .c-secs [data-key]'); return { links: a.map((x) => x.textContent), refs: a.map((x) => x.dataset.ref), h: a.map((x) => Math.round(x.getBoundingClientRect().height)), first: first ? first.dataset.key : '', top: Math.round(row.getBoundingClientRect().top), screen: innerHeight }; }); go.tap = tap;
     await page.tap(`.cardpane .card2 .row[data-key=go] a[data-ref="life${id}"]`);
     const r = await page.evaluate(async (id) => {
       const { q, qa, sentence, sec, unfold, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.sim.story, S = sg.sim.S; settle();
       const L = st.life(id), cardEl = q('.cardpane .card2'), m = sec('mattered'), e = sec('everyday');
       const mrows = qa('li.cl.st[data-m]', m), rrows = e ? qa('li.cl.st[data-r]', e) : [];
       const rowOf = (li, x) => ({ text: sentence(q('.cl-t', li)), want: x.text, time: q('time', li).textContent, title: q('time', li).title, place: q('.cl-v', li) ? q('.cl-v', li).textContent : '', v: x.v != null ? (S.villages.find((v) => v.id === x.v) || {}).name || '' : '', n: +li.dataset.n, fold: q('.fold', li) ? q('.fold', li).textContent : '', why: !!q('.why2', li), there: q('.there', li) ? q('.there', li).dataset.go : null, sentW: q('.cl-t', li).getBoundingClientRect().width, rowW: li.getBoundingClientRect().width });
-      const out = { top: UI.top(), stack: UI.state.stack.slice(), ref: cardEl.dataset.ref, name: q('.c-head h2', cardEl).textContent.trim(), now: q('p.now', cardEl).textContent, lines: L.lines, named: S.events.filter((ev) => ev.who.includes(id)).length, M: L.milestones.length, R: L.routine.length, Lname: L.name,
+      const out = { top: UI.top(), stack: UI.state.stack.slice(), ref: cardEl.dataset.ref, name: q('.c-head h2', cardEl).textContent.trim(), now: q('p.now', cardEl).textContent, lines: L.lines, named: S.events.filter((ev) => ev.who.includes(id)).length, M: L.milestones.length, R: L.routine.length, RL: L.routine.reduce((n, x) => n + x.n, 0), Lname: L.name,
         order: !!m && (!e || !!(m.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)), open: [m && m.open, e ? e.open : null], sums: [q('summary', m).textContent, e ? q('summary', e).textContent : ''],
         ms: mrows.map((li, i) => rowOf(li, L.milestones[i])), rs: rrows.map((li, i) => rowOf(li, L.routine[i])), oldest: L.milestones.every((x, i) => !i || x.t >= L.milestones[i - 1].t), kinds: [...new Set(L.milestones.map((x) => x.kind))], deedWord: /\bdeeds?\b/i.test(m.textContent),
         phone: phone('.cardpane'), cardH: q('.cardpane').scrollHeight, paneH: q('.cardpane').clientHeight, foot: (() => { const f = q('.c-links', cardEl); if (!f) return null; const r = f.getBoundingClientRect(), p = q('.cardpane').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), pane: Math.round(p.bottom), chips: qa('a.chip', f).map((a) => a.dataset.ref) }; })() };
@@ -155,10 +169,11 @@ const HELPERS = () => {
   {
     const { go, r } = await lifeOn(who.living, 'living');
     phones.life = r.phone; numbers.life = { id: who.living, name: r.name, lines: r.lines, mattered: r.M, counts: r.R, unfolded: r.unfolded.length, cardPx: r.cardH };
-    check(`a person's card leads to their life and their family in its first row (${go.links.join(', ')}; ${go.h.join(' and ')} px tall, ${go.top} px down a screen of ${go.screen}), and a tap opens the life on the stack, Back returning to the card`,
-      go.links.join('|') === 'Their life|Their family' && go.refs.join('|') === `life${who.living}|kin${who.living}` && go.h.every((h) => h >= 44) && go.first === 'go' && go.top < go.screen && r.top === `life${who.living}` && r.stack.join('|') === `p${who.living}|life${who.living}` && r.ref === `life${who.living}`, JSON.stringify({ go, stack: r.stack }));
-    const holds = `${many(r.lines, 'line')} of the record name ${r.Lname}. Here: the ${many(r.M, 'thing')} that mattered, the oldest first${r.R ? `, then the everyday in ${many(r.R, 'count')}` : ''}.`;
-    check(`the life says first how much it holds ("${r.now}"): ${r.named} lines of the record name them, and the card is ${r.cardH} px tall in a pane of ${r.paneH}`, r.now === holds && r.lines === r.named, `want "${holds}"; the record names them in ${r.named} lines`);
+    const W = go.tap.sex === 'f' ? 'Her' : go.tap.sex === 'm' ? 'His' : 'Their';
+    check(`a person's card leads to the life and the family right under the name (${go.links.join(', ')}; ${go.h.join(' and ')} px tall), in view with the sheet as a tap opens it (the row from ${go.tap.top} to ${go.tap.bottom} px, the sheet from ${go.tap.paneTop} to ${go.tap.paneBottom}), and a tap opens the life on the stack, Back returning to the card`,
+      go.links.join('|') === `${W} life|${W} family` && go.refs.join('|') === `life${who.living}|kin${who.living}` && go.h.every((h) => h >= 44) && /\bc-head\b/.test(go.tap.under) && go.tap.top >= go.tap.paneTop && go.tap.bottom <= go.tap.paneBottom && r.top === `life${who.living}` && r.stack.join('|') === `p${who.living}|life${who.living}` && r.ref === `life${who.living}`, JSON.stringify({ go, stack: r.stack }));
+    const holds = `The Chronicle holds ${many(r.lines, 'line')} that name${r.lines === 1 ? 's' : ''} ${r.Lname}.`;
+    check(`the life says first how much it holds, once ("${r.now}"), and each heading what stands under it ("${r.sums[0]}", "${r.sums[1]}"): ${r.named} lines of the record name them, and the card is ${r.cardH} px tall in a pane of ${r.paneH}`, r.now === holds && r.lines === r.named && !/mattered|everyday|counts?\b/i.test(r.now) && r.sums[0] === `What mattered${many(r.M, 'thing')}, the oldest first` && (!r.R || r.sums[1] === `Day to daythe everyday, added up: ${many(r.RL, 'line')} in ${many(r.R, 'row')}`), `want "${holds}"; the record names them in ${r.named} lines; sums ${JSON.stringify(r.sums)}`);
     const narrow = [...r.ms, ...r.rs].filter((x) => x.sentW < x.rowW - 1).length;
     check(`what mattered comes first (${r.sums[0]}), the oldest first, then the everyday (${r.sums[1]}): ${r.ms.length} sentences each with its day whole ("${r.ms[0].time}" to "${r.ms[r.ms.length - 1].time}") and its village in words, each sentence the whole row wide`,
       r.order && r.open[0] === true && r.open[1] !== false && r.ms.length === r.M && r.rs.length === r.R && r.oldest && r.ms.every((x) => x.text === x.want && whole.test(x.time) && x.place === x.v) && r.rs.every((x) => x.text === x.want && whole.test(x.time)) && !narrow && !r.deedWord,
@@ -195,7 +210,7 @@ const HELPERS = () => {
     const u = r.unfolded, badU = u.filter((x) => x.lines !== x.n || x.count !== x.n || !x.same || !x.folded), last = r.ms[r.ms.length - 1];
     numbers.deadLife = { id: who.dead, name: r.name, lines: r.lines, mattered: r.M, counts: r.R };
     check(`a dead person's card leads to their life the same way (${r.name}: "${r.now}"); its last thing that mattered is the death ("${last.text}"), and its ${u.length} counted rows unfold into their counts (${u.map((x) => `${x.n}: ${x.lines}`).join(', ')})`,
-      go.links[0] === 'Their life' && r.ref === `life${who.dead}` && r.lines === r.named && r.ms.length === r.M && r.oldest && u.length >= 1 && !badU.length && r.foot && r.foot.chips.some((c) => /^g\d+$/.test(c)) && r.foot.bottom <= r.foot.pane + 1, JSON.stringify({ go: go.links, bad: badU.length, foot: r.foot }));
+      go.links[0] === `${go.tap.sex === 'f' ? 'Her' : go.tap.sex === 'm' ? 'His' : 'Their'} life` && r.ref === `life${who.dead}` && r.lines === r.named && r.ms.length === r.M && r.oldest && u.length >= 1 && !badU.length && r.foot && r.foot.chips.some((c) => /^g\d+$/.test(c)) && r.foot.bottom <= r.foot.pane + 1, JSON.stringify({ go: go.links, bad: badU.length, foot: r.foot }));
     phones.deadLife = r.phone;
   }
 
@@ -222,7 +237,7 @@ const HELPERS = () => {
     const a = await treeOf(pick.three[0]);
     phones.tree = a.phone; numbers.tree = { id: pick.three[0], name: a.name, rows: a.rows.length, threeGenerations: pick.three.length, deadForebear: pick.deadUp, both: pick.both.length, people: pick.people };
     const steps = [a.gp[0], a.par[0], a.self[0]].map((x) => (x ? x.left : -1));
-    check(`'Their family' shows three generations as rows (${a.name}: "${a.now}"): ${a.gp.length} grandparents, ${a.par.length} parents, then ${a.me}, each generation a step further in (${steps.join(', ')} px), nothing past the screen's ${a.screen} px`,
+    check(`the family's page shows three generations as rows (${a.name}: "${a.now}"): ${a.gp.length} grandparents, ${a.par.length} parents, then ${a.me}, each generation a step further in (${steps.join(', ')} px), nothing past the screen's ${a.screen} px`,
       a.top === `kin${pick.three[0]}` && a.heads.slice(0, 3).join('|') === `Grandparents|Parents|${a.me}` && a.gp.map((x) => x.ref).join() === a.want.gp.map((id) => `p${id}`).join() && a.gp.length >= 1 && a.par.map((x) => x.ref).join() === a.want.par.map((id) => `p${id}`).join() && a.par.length >= 1 && a.self[0] && a.self[0].self && steps[0] < steps[1] && steps[1] < steps[2] && a.rows.every((x) => x.right <= a.screen), JSON.stringify({ heads: a.heads, steps, want: a.want }));
     check(`every name on the tree is a row to pick, 44 px or more, and opens that person (${a.rows.length} rows: ${a.rows.slice(0, 5).map((x) => x.name).join(', ')}…)`, a.rows.length === a.people + 1 && a.rows.every((x) => x.links && x.h >= 44), JSON.stringify(a.rows.filter((x) => !x.links || x.h < 44).slice(0, 3)));
     await page.evaluate(() => { document.querySelector('.cardpane').scrollTop = 0; });
@@ -245,40 +260,67 @@ const HELPERS = () => {
   }
 
   lap('tree');
-  // ---- village: how it began, whom it looked to, its numbers, its stories by year ------------------------------------------------
+  // ---- village: its history first and open (how it began, its stories by year), then whom it looked to and its numbers ---------
   {
     const r = await page.evaluate(async () => {
       const { q, qa, sentence, phone, closeAll, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.sim.story, S = sg.sim.S;
       const vid = (S.villages.map((v) => st.village(v.id)).filter((V) => V && V.parent != null && V.founded && V.founded.why).sort((a, b) => b.lines - a.lines)[0] || {}).id;
-      await closeAll(); UI.openBook('village', String(vid)); settle();
-      const sec = (k) => q(`.bkbody details.sec[data-key="${k}"]`), V = st.village(vid), body = q('.bkbody');
-      for (const k of ['began', 'leads', 'years', 'stories']) { const d = sec(k); if (d && !d.open) q('summary', d).click(); }
-      await new Promise((res) => setTimeout(res, 60));
-      const began = sec('began'), leads = sec('leads'), years = sec('years'), stories = sec('stories'), day = (t) => sg.sim.calendar(t).day;
-      const heads = qa('h3.yr-h', stories).map((h) => ({ text: h.childNodes[0].textContent.trim(), small: q('small', h).textContent, rows: (() => { let n = 0; for (let x = h.nextElementSibling; x && !x.matches('h3.yr-h'); x = x.nextElementSibling) n += qa(':scope > li.cl.st, :scope li.cl.st', x).filter((li) => li.parentElement === x).length; return n; })() }));
-      const out = { id: vid, name: V.name, parent: (S.villages.find((v) => v.id === V.parent) || {}).name,         began: began ? began.textContent : '', said: began ? qa('li.cl > .cl-t', began).map(sentence) : [], founded: V.founded.text, led: V.founded.led ? V.founded.led.text : '', why: V.founded.why.text, gap: day(V.founded.t) - day(V.founded.why.t), there: began && q('.there', began) ? q('.there', began).dataset.go : null,
-        leads: leads ? leads.textContent : '', heads: V.heads.map((h) => h.text), headNames: V.heads.map((h) => h.name),
-        years: years ? years.textContent : '', graph: !!(years && q('canvas.graph', years)), yearTexts: V.numbers.years.map((y) => y.text), gives: V.numbers.gives || '',
-        storyHeads: heads, want: V.years.map((y) => ({ year: y.year, lines: y.lines, stories: y.stories.length, here: y.stories.reduce((n, s) => n + s.here, 0) })), order: qa('.bkbody details.sec').map((d) => d.dataset.key) };
-      // the newest year whole: every story of it a row
+      await closeAll(); UI.openBook('village', String(vid)); settle(); await new Promise((res) => setTimeout(res, 60));
+      const sec = (k) => q(`.bkbody details.sec[data-key="${k}"]`), V = st.village(vid), body = q('.bkbody'), day = (t) => sg.sim.calendar(t).day;
+      // the page as it opens: what stands on it in order, and what is open without a tap
+      const out = { id: vid, name: V.name, parent: (S.villages.find((v) => v.id === V.parent) || {}).name, order: qa('.bkbody h3.sec-h, .bkbody details.sec').map((x) => x.dataset.key), heads: qa('.bkbody h3.sec-h').map((x) => x.textContent), open: qa('.bkbody details.sec').filter((d) => d.open).map((d) => d.dataset.key), firstTop: Math.round(q('.bkbody h3.sec-h').getBoundingClientRect().top), bodyBottom: Math.round(body.getBoundingClientRect().bottom) };
+      // how it began: one story, its why open under it; 'Show all N lines' unfolds the leaving and the founding as written
+      const began = sec('began'), f = V.founded, fs = f.story, brow = () => q('li.cl.st', sec('began'));
+      Object.assign(out, { began: began.textContent, beganRows: qa('li.cl.st', began).length, said: qa('li.cl.st > .cl-t', began).map(sentence), founded: fs ? fs.text : f.text, foundedN: fs ? fs.n : 1, why: f.why.text, gap: day(f.t) - day(f.why.t), whyOpen: !!q('.cl-why', began), there: q('.there', began) ? q('.there', began).dataset.go : null, fold: q('.fold', began) ? q('.fold', began).textContent : '' });
+      if (q('.fold', brow())) { q('.fold', brow()).click(); const box = qa('.cl-lines', sec('began'))[0], rows = box ? qa(':scope > ol.chron > li.cl', box) : []; out.beganLines = rows.map((x) => +x.dataset.e); out.beganWant = st.lines(fs).map((e) => e.id); out.beganSaid = rows.map((x) => sentence(q('.cl-t', x))); q('.fold', brow()).click(); out.beganFolded = !q('.cl-lines', sec('began')); }
+      // its stories: a button for each year saying how many stories it holds, the newest open; the founding is not told again
+      const stories = sec('stories'), skip = fs ? fs.key : '', want = V.years.map((y) => ({ year: y.year, stories: y.stories.filter((s) => s.key !== skip).length, all: y.stories.length, texts: y.stories.filter((s) => s.key !== skip).map((s) => s.text) })).filter((y) => y.stories);
+      const btns = () => qa('h3.yr-h > button.yr-t', sec('stories')), rowsUnder = (b) => { const rows = []; for (let x = b.parentElement.nextElementSibling; x && !x.matches('h3.yr-h'); x = x.nextElementSibling) if (x.matches('ol.chron')) rows.push(...qa(':scope > li.cl.st', x)); return rows; };
+      out.want = want; out.storyHeads = btns().map((b) => ({ text: b.childNodes[0].textContent.trim(), small: q('small', b).textContent, open: b.getAttribute('aria-expanded') === 'true', h: Math.round(b.getBoundingClientRect().height), w: Math.round(b.getBoundingClientRect().width), rows: rowsUnder(b).length }));
       const more = q('button.more.yr', stories); out.moreLabel = more ? more.textContent : ''; if (more) more.click();
-      const first = q('h3.yr-h', stories); let n = 0, times = []; for (let x = first.nextElementSibling; x && !x.matches('h3.yr-h'); x = x.nextElementSibling) for (const li of qa('li.cl.st', x)) { n++; times.push(q('time', li).textContent); }
-      out.whole = n; out.times = times; out.named = qa('li.cl.st .cl-v', stories).filter((v) => v.textContent.trim() === V.name).length;
+      out.whole = rowsUnder(btns()[0]).length; out.times = rowsUnder(btns()[0]).map((li) => q('time', li).textContent); out.named = qa('li.cl.st .cl-v', sec('stories')).filter((v) => v.textContent.trim() === V.name).length;
+      // the year of the founding (an older year, shut), opened by its button and shown whole
+      const fy = V.years.find((y) => y.stories.some((s) => s.key === skip)), fi = fy ? want.findIndex((y) => y.year === fy.year) : -1, last = fi > 0 ? fi : btns().length - 1; out.fYear = want[last].year; out.fAll = fy && fi > 0 ? fy.stories.length : -1; out.fShown = want[last].stories;
+      btns()[last].click(); out.oldOpen = btns()[last].getAttribute('aria-expanded') === 'true'; out.oldRows = rowsUnder(btns()[last]).length;
+      const m2 = [...qa('button.more.yr', sec('stories'))].find((b) => +b.dataset.year === want[last].year); if (m2) m2.click();
+      out.oldWhole = rowsUnder(btns()[last]).map((li) => sentence(q('.cl-t', li))); out.again = out.oldWhole.filter((t) => t === out.founded).length;
+      btns()[last].click(); out.oldShut = btns()[last].getAttribute('aria-expanded') === 'false' && rowsUnder(btns()[last]).length === 0;
+      // whom it has looked to, and its numbers (each opened by a tap)
+      for (const k of ['leads', 'years']) { const d = sec(k); if (d && !d.open) q('summary', d).click(); }
+      await new Promise((res) => setTimeout(res, 60));
+      const leads = sec('leads'), years = sec('years');
+      Object.assign(out, { leads: leads ? leads.textContent : '', headTexts: V.heads.map((h) => h.text), years: years ? years.textContent : '', yearsSum: years ? q('summary', years).textContent : '', pop: (S.villages.find((v) => v.id === vid) || {}).pop, graph: !!(years && q('canvas.graph', years)), yearTexts: V.numbers.years.map((y) => y.text), gives: V.numbers.gives || '' });
       body.scrollTop = began.offsetTop - 4; out.phone = phone('.bookpane'); out.bodyH = body.scrollHeight;
+      // every village's page: no gloss stands between a name and its byname ("Yrel (whom Hartrest looks to) Starfinder"); and
+      // the mother village's numbers say who left to found another
+      out.split = []; out.left = [];
+      for (const v of S.villages) {
+        await closeAll(); UI.openBook('village', String(v.id)); settle(); await new Promise((res) => setTimeout(res, 30));
+        for (const g of qa('.bkbody details.sec[data-key=began] .cl-t .gl, .bkbody details.sec[data-key=stories] .cl-t .gl')) { const nx = g.nextSibling && g.nextSibling.nodeType === 3 ? g.nextSibling.textContent : ''; if (/^ (?:the )?[A-Z]/.test(nx)) out.split.push(`${v.name}: ${g.parentElement.textContent.slice(0, 90)}`); }
+        const H = st.village(v.id), gone = H.numbers.years.flatMap((y) => (y.left || []).map((x) => ({ year: y.year, n: x.n, to: (S.villages.find((u) => u.id === x.to) || {}).name, text: y.text })));
+        if (gone.length) { const d = q('.bkbody details.sec[data-key=years]'); if (d && !d.open) q('summary', d).click(); await new Promise((res) => setTimeout(res, 30)); const t = q('.bkbody details.sec[data-key=years]').textContent; for (const x of gone) out.left.push({ of: v.name, ...x, said: x.text.includes(`${x.n} left to found ${x.to}`) && t.includes(x.text) }); }
+      }
+      await closeAll(); UI.openBook('village', String(vid)); settle(); q('.bkbody').scrollTop = 0;
       return out;
     });
-    phones.village = r.phone; numbers.village = { id: r.id, name: r.name, years: r.want.length, newest: r.want[0] || null, heads: r.heads.length, pagePx: r.bodyH };
-    const beforeText = r.gap === 0 ? 'the same day' : r.gap === 1 ? 'the day before' : `${r.gap} days before`;
-    check(`${r.name}'s page tells how it began: "${r.founded}" with the cause on record ("${r.why}", ${beforeText}), and 'Go there' to the first fire`,
-      r.said.includes(r.founded) && (!r.led || r.said.includes(r.led)) && r.began.includes(r.why) && r.began.includes(beforeText) && !!r.there && r.order.indexOf('began') >= 0 && r.order.indexOf('began') < r.order.indexOf('leads') && r.order.indexOf('leads') < r.order.indexOf('years') && r.order.indexOf('years') < r.order.indexOf('stories'), JSON.stringify({ began: r.began.slice(0, 260), order: r.order }));
-    check(`and whom it has looked to: "${r.heads[0]}" (${r.heads.length} ${r.heads.length === 1 ? 'head' : 'heads'} on record)`, r.heads.length >= 1 && r.heads.every((h) => r.leads.includes(h)), r.leads.slice(0, 200));
-    if (r.heads.length === 1) limit(`${r.name} has had one head only on this record, as has every village of it: 'who it looked to in turn' has one turn to show`);
-    check(`its numbers stand under the graph year by year (${r.yearTexts.length} sentences: "${r.yearTexts[0]}"${r.gives ? `; "${r.gives}"` : ''})`, r.graph && r.yearTexts.length >= 1 && r.yearTexts.every((t) => r.years.includes(t)) && (!r.gives || r.years.includes(r.gives)), r.years.slice(0, 300));
-    const newestFirst = r.want, sh = r.storyHeads, falling = r.want.every((y, i) => !i || y.year < r.want[i - 1].year);
-    check(`its stories stand by year, the newest first, each heading counting its year (${sh.map((h) => `${h.text}: ${h.small}`).join('; ')}), three to a year until 'Show all' (${r.moreLabel}: ${r.whole} rows), one form of date under a heading ("${r.times[0]}"), the village not named again on its own page`,
-      falling && sh.length === newestFirst.length && sh.every((h, i) => h.text === `Year ${newestFirst[i].year}` && h.small === `${many(newestFirst[i].lines, 'line')} in ${many(newestFirst[i].stories, 'story', 'stories')}` && newestFirst[i].here === newestFirst[i].lines && h.rows === Math.min(3, newestFirst[i].stories)) && r.whole === newestFirst[0].stories && r.times.every((t) => bare.test(t)) && r.named === 0,
-      JSON.stringify({ heads: sh.slice(0, 3), want: newestFirst.slice(0, 3), whole: r.whole, named: r.named, times: r.times.filter((t) => !bare.test(t)).slice(0, 3) }));
+    phones.village = r.phone; numbers.village = { id: r.id, name: r.name, years: r.want.length, newest: r.want[0] || null, pagePx: r.bodyH };
     await shot('village');
+    check(`${r.name}'s page opens on its history, in one block under '${r.heads[0]}' that stands open without a tap: how it began, then its stories by year, then who leads and the numbers; '${r.heads[1]}' follows (${r.order.join(', ')})`,
+      r.order.slice(0, 6).join() === 'h-history,began,stories,leads,years,h-now' && r.heads[0] === 'Its history' && r.heads[1] === 'How it stands now' && r.open.includes('began') && r.open.includes('stories') && r.firstTop < r.bodyBottom, JSON.stringify({ order: r.order, open: r.open, top: r.firstTop }));
+    const beforeText = r.gap === 0 ? 'the same day' : r.gap === 1 ? 'the day before' : `${r.gap} days before`;
+    check(`it tells how it began once: one story ("${r.founded}") with the cause on record open under it ("${r.why}", ${beforeText}), '${r.fold}' unfolding the leaving and the founding as they were written, and 'Go there' to the first fire`,
+      r.beganRows === 1 && r.said.length === 1 && r.said[0] === r.founded && r.whyOpen && r.began.includes(r.why) && r.began.includes(beforeText) && !!r.there && r.fold === (r.foundedN === 2 ? 'Show both lines' : `Show all ${r.foundedN} lines`) && r.beganLines.join() === r.beganWant.join() && r.beganLines.length === r.foundedN && r.beganFolded, JSON.stringify({ began: r.began.slice(0, 260), said: r.said, lines: r.beganSaid }));
+    const sh = r.storyHeads, falling = r.want.every((y, i) => !i || y.year < r.want[i - 1].year);
+    check(`its stories stand by year, the newest first, each year a button that says how many stories it holds (${sh.map((h) => `${h.text}: ${h.small}`).join('; ')}), the newest open with three until '${r.moreLabel}' (${r.whole} rows), the older shut until tapped (Year ${r.fYear}: ${r.oldRows} rows, ${r.oldWhole.length} shown whole), one form of date under a heading ("${r.times[0]}"), the village not named again on its own page`,
+      falling && sh.length === r.want.length && sh.every((h, i) => h.text === `Year ${r.want[i].year}` && h.small === many(r.want[i].stories, 'story', 'stories') && h.open === (i === 0) && h.h >= 44 && h.rows === (i === 0 ? Math.min(3, r.want[i].stories) : 0)) && r.whole === r.want[0].stories && r.oldOpen && r.oldRows === Math.min(3, r.fShown) && r.oldWhole.length === r.fShown && r.oldShut && r.times.every((t) => bare.test(t)) && r.named === 0,
+      JSON.stringify({ heads: sh.slice(0, 3), want: r.want.slice(0, 3).map((y) => [y.year, y.stories]), whole: r.whole, old: [r.oldOpen, r.oldRows, r.oldWhole.length, r.oldShut], named: r.named, times: r.times.filter((t) => !bare.test(t)).slice(0, 3) }));
+    check(`the founding is told once on the page: under 'How it began', and not again among the ${r.oldWhole.length} stories of Year ${r.fYear}, its year (the story module lists ${r.fAll} for that year, the founding among them)`, r.again === 0 && r.fAll === r.fShown + 1, JSON.stringify({ again: r.again, all: r.fAll, shown: r.oldWhole.length }));
+    check(`and whom it has looked to: "${r.headTexts[0]}" (${r.headTexts.length} ${r.headTexts.length === 1 ? 'head' : 'heads'} on record)`, r.headTexts.length >= 1 && r.headTexts.every((h) => r.leads.includes(h)), r.leads.slice(0, 200));
+    if (r.headTexts.length === 1) limit(`${r.name} has had one head only on this record, as has every village of it: 'who it looked to in turn' has one turn to show`);
+    check(`its numbers stand under the graph year by year (${r.yearTexts.length} sentences: "${r.yearTexts[r.yearTexts.length - 1]}"; "${r.gives}"), the heading counting this village's own people (${r.yearsSum.replace('Over the years', '').trim()}), and nothing of how the program keeps its counts`,
+      r.graph && r.yearTexts.length >= 1 && r.yearTexts.every((t) => r.years.includes(t)) && r.gives === 'The older a year, the fewer of its head counts are still on record.' && r.years.includes(r.gives) && r.yearsSum.includes(`${many(r.pop, 'soul')} here now`) && !/in the valley now/.test(r.yearsSum) && !/thinned|1,500|750|counts are all kept|once a day/.test(r.years), r.years.slice(0, 300));
+    check(`a year's numbers say who left to found another village (${r.left.map((x) => `${x.of}, Year ${x.year}: ${x.n} left to found ${x.to}`).join('; ')})`, r.left.length >= 1 && r.left.every((x) => x.said), JSON.stringify(r.left.filter((x) => !x.said).slice(0, 3)));
+    check(`on no village's page does a gloss stand between a name and its byname (${r.split.length} such in the founding and the stories of the five villages)`, r.split.length === 0, r.split.slice(0, 3).join(' | ') || 'none');
   }
 
   lap('village');
@@ -308,6 +350,55 @@ const HELPERS = () => {
     const shared = b.keys.filter((k) => a.keys.includes(k)).length;
     check(`'Earlier' and 'Later' move a year at a time and the pins with them: Year ${a.year} (${a.pins} pins), Year ${b.year} (${b.pins}), Year ${c.year} (${c.pins}), and back to Year ${d.year} with the same ${d.shown} numbered (${shared} of Year ${b.year}'s numbered stories run on into Year ${a.year} and are pinned in both)`,
       b.year === a.year - 1 && c.year === a.year - 2 && b.span === `Year ${b.year}` && b.says === sayOf(b) && c.says === sayOf(c) && b.inYear && c.inYear && b.keys.join() !== a.keys.join() && c.keys.join() !== b.keys.join() && shared < b.shown && b.shown === Math.min(20, b.clear) && c.shown === Math.min(20, c.clear) && b.later === false && d.year === a.year && d.keys.join() === a.keys.join(), JSON.stringify({ b: [b.year, b.pins, b.shown], c: [c.year, c.pins, c.shown], shared }));
+    // a pin the record gives no spot: it stands at the fire of the one village its story is of, and says so
+    const loose = await page.evaluate(() => {
+      const { q, qa } = window.__lp, sg = window.saga, st = sg.sim.story, S = sg.sim.S, M = sg.furniture.map, P = M.pins, panel = q('.mappins'), vil = (id) => S.villages.find((v) => v.id === id);
+      const out = { asked: 0, inexact: 0, bad: [], unplaced: 0, both: 0 };
+      for (const sp of ['all', ...st.years().map((y) => ({ year: y.year }))]) {
+        const A = st.pins(sp, { gap: P.gap }); out.asked++; out.unplaced += A.unplaced.length;
+        const pinned = new Set(A.pins.map((p) => p.story.key)); out.both += A.unplaced.filter((u) => pinned.has(u.key)).length;
+        for (const p of A.pins) if (!p.exact) { out.inexact++; const v = vil(p.v), w = st.where(p.story); if (!v || p.x !== v.x || p.z !== v.z || w.v !== p.v) out.bad.push([p.text.slice(0, 60), p.v, v && v.name]); }
+      }
+      // on the page: the first numbered pin of this year that the record gives no spot
+      const p = P.list.find((x) => !x.exact); out.has = !!p;
+      if (p) { P.sel = p.key; P.top = true; M.update(); M.drawMap(); const v = vil(p.v); out.village = v.name; out.spot = q('.mp-pin .mp-s', panel) ? q('.mp-pin .mp-s', panel).textContent : ''; out.place = q('.mp-w .cl-v', panel) ? q('.mp-w .cl-v', panel).textContent : ''; out.text = p.text; out.at = [p.x, p.z]; out.fire = [v.x, v.z]; P.sel = null; M.update(); M.drawMap(); }
+      // the stories of this year that are of no one place: listed under the map, none of them pinned
+      const A = P.ans, list = () => qa('.mp-unl > li', panel); out.unSays = q('.mp-un', panel) ? q('.mp-un', panel).textContent : ''; out.unFirst = list().length; out.unWant = A.unplaced.length;
+      const all = q('[data-pin=un]', panel); out.unMore = all ? all.textContent : ''; if (all) all.click();
+      out.unRows = list().map((li) => q('span', li).textContent); out.unTexts = A.unplaced.map((u) => u.text); out.unH = Math.min(...list().map((li) => li.getBoundingClientRect().height)); out.unRefs = list().every((li) => /^e\d+$/.test(li.dataset.ref || '') && sg.UI.linkable(li.dataset.ref));
+      out.pinTexts = A.pins.map((x) => x.text); out.wedding = A.unplaced.find((u) => /^The Wedding of Dugar and Gwena came new to/.test(u.text)); out.wedding = out.wedding ? out.wedding.text : '';
+      if (q('[data-pin=un]', panel)) q('[data-pin=un]', panel).click();
+      return out;
+    });
+    check(`a pin the record gives no spot stands at the fire of the one village its story is of (${loose.inexact} such pins over ${loose.asked} askings: every year and all of them; ${loose.bad.length} elsewhere), and says so: "${loose.text}" at ${loose.place}, "${loose.spot}"`,
+      loose.inexact > 0 && loose.bad.length === 0 && loose.has && loose.at.join() === loose.fire.join() && loose.place.includes(loose.village) && loose.spot === `The record gives this story no spot: the pin stands at the fire of ${loose.village}, whose story it is.`, JSON.stringify({ bad: loose.bad.slice(0, 3), spot: loose.spot, place: loose.place, village: loose.village }));
+    check(`a story of several villages or of none takes no pin: it is listed under the map ("${loose.unSays}"), ${loose.unFirst} at first and all ${loose.unRows.length} on '${loose.unMore}', each a row to tap that opens its line; "${loose.wedding}" is among them and on no pin`,
+      loose.unWant > 0 && loose.both === 0 && loose.unRows.length === loose.unWant && loose.unRows.join('|') === loose.unTexts.join('|') && loose.unFirst === Math.min(4, loose.unWant) && loose.unH >= 44 && loose.unRefs && loose.unSays === `${loose.unWant} stories of Year ${a.year} are of no one place (of several villages, or of none) and have no pin, what mattered most first:` && !!loose.wedding && !loose.pinTexts.includes(loose.wedding), JSON.stringify({ want: loose.unWant, rows: loose.unRows.length, both: loose.both, says: loose.unSays, wedding: loose.wedding }));
+    // the names give way to the pins; under a past year a name not yet given is grey, and a pin says "where ... now is"
+    const lettered = () => page.evaluate(() => {
+      const { q } = window.__lp, sg = window.saga, S = sg.sim.S, M = sg.furniture.map, P = M.pins, cv = q('canvas.map'), k = cv.width / S.N, W = cv.width, H = cv.height;
+      const box = (p) => { const x = Math.max(1, Math.min(W - 22, Math.round(p.x * k) - 10)), y = Math.max(1, Math.min(H - 18, Math.round(p.z * k) - 8)); return [x, y, x + 21, y + 17]; };
+      const names = M.names(), boxes = P.list.map(box), hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], rect = ([, x0, y0, w]) => [x0, y0 - 11, x0 + w, y0 + 1];
+      const cut = names.filter((n) => boxes.some((b) => hit(rect(n), b))).map((n) => n[4]), crossed = []; for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (hit(rect(names[i]), rect(names[j]))) crossed.push(`${names[i][4]} / ${names[j][4]}`);
+      const y = sg.sim.story.years().find((x) => x.year === P.year), grey = names.filter((n) => n[5] === '#9a917f').map((n) => n[0]);
+      const lateV = P.all || y.now ? [] : S.villages.filter((v) => v.founded >= y.to).map((v) => `v${v.id}`), latePl = P.all || y.now ? [] : S.places.filter((pl) => pl.t != null && pl.t >= y.to).map((pl) => `pl${pl.id}`), shown = new Set(names.map((n) => n[0]));
+      return { span: P.all ? 'all years' : `Year ${P.year}`, names: names.length, villages: names.filter((n) => n[0][0] === 'v').length, wantVillages: S.villages.length, places: S.places.length, out: S.places.filter((pl) => !shown.has(`pl${pl.id}`)).map((pl) => pl.name), cut, crossed, grey, want: [...lateV, ...latePl.filter((r) => shown.has(r))], says: q('.mappins .mp-late') ? q('.mappins .mp-late').textContent : '' };
+    });
+    const n10 = await lettered();
+    await page.evaluate(() => { const M = window.saga.furniture.map, P = M.pins; P.all = true; P.sel = null; M.update(); M.drawMap(); });
+    const nAll = await lettered();
+    const y1 = await page.evaluate(() => {
+      const { q } = window.__lp, sg = window.saga, M = sg.furniture.map, P = M.pins, panel = q('.mappins'); P.all = false; P.year = sg.sim.story.years()[0].year; P.sel = null; M.update(); M.drawMap();
+      const p = P.list.find((x) => x.place && !x.place.named), n = P.list.find((x) => x.place && x.place.named), read = (x) => { if (!x) return ''; P.sel = x.key; P.top = true; M.update(); M.drawMap(); return q('.mp-w .cl-v', panel) ? q('.mp-w .cl-v', panel).textContent : ''; };
+      const out = { late: p ? { name: p.place.name, says: read(p) } : null, named: n ? { name: n.place.name, says: read(n) } : null, notYet: P.ans.pins.filter((x) => x.place && !x.place.named).length, placed: P.ans.pins.filter((x) => x.place).length }; P.sel = null; M.update(); M.drawMap(); return out;
+    });
+    const n1 = await lettered();
+    await page.evaluate((year) => { const M = window.saga.furniture.map, P = M.pins; P.year = year; P.sel = null; M.update(); M.drawMap(); }, a.year);
+    const spans = [n10, nAll, n1];
+    check(`the names on the map give way to the pins: no name lies under a pin's box or across another name (${spans.map((s) => `${s.span}: ${s.names} names, ${s.cut.length} cut, ${s.crossed.length} crossed${s.out.length ? `, ${s.out.join(' and ')} left out for want of room` : ''}`).join('; ')}), and every village is lettered`,
+      spans.every((s) => s.cut.length === 0 && s.crossed.length === 0 && s.villages === s.wantVillages && s.out.length <= 3), JSON.stringify(spans.map((s) => ({ span: s.span, cut: s.cut, crossed: s.crossed.slice(0, 4), out: s.out }))));
+    check(`under a past year the map says what was not yet there: in ${n1.span} the ${n1.grey.length} names given later are grey and the panel says so ("${n1.says}"); a pin at a place named later says "${y1.late ? y1.late.says : ''}" (${y1.notYet} of that year's ${y1.placed} pins at a named place); this year and all years have no grey name`,
+      n1.grey.length > 0 && n1.grey.slice().sort().join() === n1.want.slice().sort().join() && /^The map shows the land as it is today: a name in grey had not yet been given at the end of Year \d+\.$/.test(n1.says) && n10.grey.length === 0 && nAll.grey.length === 0 && !n10.says && !nAll.says && !!y1.late && y1.late.says.startsWith(`where ${y1.late.name} now is`) && (!y1.named || y1.named.says.startsWith(y1.named.name)), JSON.stringify({ grey: n1.grey, want: n1.want, says: n1.says, y1 }));
     // a tap on a pin: the third by worth
     const spot = await page.evaluate(() => { const sg = window.saga, cv = document.querySelector('canvas.map'), r = cv.getBoundingClientRect(), p = sg.furniture.map.pins.list[2], N = sg.sim.S.N; return { x: r.left + cv.clientLeft + p.x * cv.clientWidth / N, y: r.top + cv.clientTop + p.z * cv.clientHeight / N, key: p.key }; });
     await page.touchscreen.tap(spot.x + 2, spot.y - 2);
@@ -315,12 +406,12 @@ const HELPERS = () => {
       const { q, qa, sentence, phone } = window.__lp, sg = window.saga, st = sg.sim.story, P = sg.furniture.map.pins, panel = q('.mappins'), p = P.ans.pins.find((x) => x.key === P.sel), v = p && p.v != null ? sg.sim.S.villages.find((x) => x.id === p.v) : null;
       const out = { sel: P.sel, no: q('.mp-pin .mp-span', panel) ? q('.mp-pin .mp-span', panel).childNodes[0].textContent : '', text: q('.mp-t', panel) ? sentence(q('.mp-t', panel)) : '', want: p ? p.text : '', place: q('.mp-w .cl-v', panel) ? q('.mp-w .cl-v', panel).textContent : '', v: v ? v.name : '', date: q('.mp-w a.ln, .mp-w time', panel) ? q('.mp-w a.ln, .mp-w time', panel).textContent : '', go: q('.mp-foot .there', panel) ? q('.mp-foot .there', panel).dataset.go : '', at: p ? `${p.x},${p.z}` : '', n: p ? p.n : 0, of: p ? p.of : 0, exact: p ? p.exact : null, spot: q('.mp-s', panel) ? q('.mp-s', panel).textContent : '', fold: q('[data-pin=lines]', panel) ? q('[data-pin=lines]', panel).textContent : '' };
       const foot = q('.mp-foot', panel).getBoundingClientRect(), box = panel.getBoundingClientRect(); out.foot = [Math.round(foot.top), Math.round(foot.bottom), Math.round(box.bottom)]; out.phone = phone('.mappins');
-      if (q('[data-pin=lines]', panel)) { q('[data-pin=lines]', panel).click(); const rows = qa('.mp-lines > ol.chron > li.cl', q('.mappins')); out.lines = rows.reduce((k, x) => k + (+x.dataset.k || 1), 0); out.more = q('.mappins .mp-lines > button.more') ? q('.mappins .mp-lines > button.more').textContent : ''; q('.mappins [data-pin=lines]').click(); }
+      if (q('[data-pin=lines]', panel)) { q('[data-pin=lines]', panel).click(); const rows = qa('.mp-lines > ol.chron > li.cl', q('.mappins')), sc = q('.mappins .mp-scroll').getBoundingClientRect(); out.linesAt = [Math.round(q('.mappins .mp-lines').getBoundingClientRect().top), Math.round(sc.top), Math.round(sc.bottom), Math.round(q('.mappins .mp-foot').getBoundingClientRect().top)]; out.lineTimes = qa('.mp-lines time', q('.mappins')).map((x) => x.textContent); out.lines = rows.reduce((k, x) => k + (+x.dataset.k || 1), 0); out.more = q('.mappins .mp-lines > button.more') ? q('.mappins .mp-lines > button.more').textContent : ''; q('.mappins [data-pin=lines]').click(); }
       return out;
     });
     phones.pins = t.phone;
-    check(`a tap on a pin gives its story (${t.no}: "${t.text}"), its day (${t.date}) and its village in words (${t.place}), and 'Go there' stays in view at the panel's foot${t.fold ? `; '${t.fold}' shows ${t.lines}` : ''}`,
-      t.sel === spot.key && /^Number 3 of \d+$/.test(t.no) && t.text === t.want && t.text.length > 0 && bare.test(t.date) && (!t.v || t.place.includes(t.v)) && t.go === t.at && t.foot[1] <= t.foot[2] + 1 && (t.n > 1 ? (t.fold === (t.n === 2 ? 'Show both lines' : `Show all ${t.n} lines`) && (t.lines === t.n || /more of its lines/.test(t.more))) : !t.fold) && (t.exact ? (t.n < t.of ? t.spot === `${t.n} of the story's ${t.of} lines ${t.n === 1 ? 'was' : 'were'} written here.` : true) : /^The record gives this story no spot: the pin stands at the fire/.test(t.spot)), JSON.stringify(t));
+    check(`a tap on a pin gives its story (${t.no}: "${t.text}"), its day (${t.date}) and its village in words (${t.place}), and 'Go there' stays in view in a foot under what scrolls${t.fold ? `; '${t.fold}' shows ${t.lines} and brings the first of them into view (${t.linesAt[0] - t.linesAt[1]} px under the top of what scrolls, the foot on none of it), their days in the pin's own form ("${t.lineTimes[0]}")` : ''}`,
+      t.sel === spot.key && /^Number 3 of \d+$/.test(t.no) && t.text === t.want && t.text.length > 0 && bare.test(t.date) && (!t.v || t.place.includes(t.v)) && t.go === t.at && t.foot[1] <= t.foot[2] + 1 && (t.n > 1 ? t.linesAt[0] >= t.linesAt[1] - 1 && t.linesAt[0] < t.linesAt[2] - 40 && t.linesAt[2] <= t.linesAt[3] + 1 && t.lineTimes.length > 0 && t.lineTimes.every((x) => bare.test(x)) : true) && (t.n > 1 ? (t.fold === (t.n === 2 ? 'Show both lines' : `Show all ${t.n} lines`) && (t.lines === t.n || /more of its lines/.test(t.more))) : !t.fold) && (t.exact ? (t.n < t.of ? t.spot === `${t.n} of the story's ${t.of} lines ${t.n === 1 ? 'was' : 'were'} written here.` : true) : /^The record gives this story no spot: the pin stands at the fire/.test(t.spot)), JSON.stringify(t));
     await shot('pins');
     await page.tap('.mappins .mp-foot .there');
     const g = await page.evaluate(() => { const sg = window.saga; return { big: sg.furniture.map.ui.big, hidden: document.querySelector('.mappins').hidden, fly: sg.state.fly && { ...sg.state.fly }, focus: [sg.stage.focus.x, sg.stage.focus.z], half: sg.sim.S.N / 2 }; });
@@ -362,6 +453,24 @@ const HELPERS = () => {
     }
   }
 
+  // a grave under a tale that has changed in the telling: the card says the name in it is no longer theirs
+  {
+    const g = await page.evaluate(async () => {
+      const { q, card } = window.__lp, sg = window.saga, UI = sg.UI, S = sg.sim.S;
+      for (const t of S.tales) {
+        if (t.lost || !t.truth || t.truth.hero == null) continue;
+        const gr = S.graves.find((x) => x.who === t.truth.hero), tell = gr ? UI.telling(t.id, null, t.truth.hero) : null; if (!tell || !tell.other) continue;
+        await card(`g${gr.id}`); const fig = q('.cardpane .card2 figure.voice');
+        const said = { grave: q('.cardpane .card2 .c-head h2').textContent.trim(), name: t.truth.name, other: tell.other, caption: fig ? q('figcaption', fig).textContent : '', quote: fig ? q('blockquote', fig).textContent : '' };
+        await card(`p${t.truth.hero}`); const f2 = q('.cardpane .card2 figure.voice'); said.card = f2 ? q('figcaption', f2).textContent : ''; return said;
+      }
+      return null;
+    });
+    if (!g) limit('no grave on this record lies under a tale whose telling has taken another name: the note such a grave bears is not shown');
+    else check(`a grave under a tale that has changed in the telling says so in the page's own words, apart from the villagers' (${g.grave}: "${g.caption}" over ${g.quote.slice(0, 44)}…), and so does the dead person's card`,
+      g.caption.endsWith(`As it is told now the name has become ${g.other}: it was ${g.name}.`) && g.quote.includes(g.other) && !g.quote.includes(g.name) && g.card === g.caption, JSON.stringify(g));
+  }
+
   lap('grave');
   // ---- phone: every view above ---------------------------------------------------------------------------------------------------
   {
@@ -385,104 +494,164 @@ const HELPERS = () => {
   await ctx.close(); lap('rest again');
   console.log(`(lives and places in ${secs(T0)} s: ${laps.join(', ')})`);
 
-  // ---- kept: a copy before the update, Go back, undo, a failed write, a newer record -------------------------------------------------
-  {
-    const T1 = Date.now(), kctx = await browser.newContext(PHONE), kp = await kctx.newPage(), kerr = [];
-    kp.on('pageerror', (e) => kerr.push(e.message)); kp.on('console', (m) => { if (m.type() === 'error') kerr.push(m.text()); });
-    // in the page: the store as it lies in this browser, and the world's save text of a record
+  // ---- kept: a copy before the update, the card that says so, Go back (and a second press), undo, a failed write, a copy
+  // that cannot be kept, a read that gives no answer, a newer record. Two browsers of its own, beside the checks above. ----
+  await keptRun;
+  async function keptChecks() {
+    const T1 = Date.now();
+    // in the page: the store as it lies in this browser, the world's save text of a record, and the browser made to fail
+    // (sessionStorage.__fail: 'copy' a copy will not go into the database; 'slow' a read is never answered)
     const TOOLS = () => {
-      window.__db = () => new Promise((ok, no) => { const o = indexedDB.open('emberwick', 1); o.onupgradeneeded = () => o.result.createObjectStore('kept'); o.onsuccess = () => ok(o.result); o.onerror = () => no(o.error); });
-      window.__keys = async () => { const db = await window.__db(); const k = await new Promise((ok) => { const r = db.transaction('kept').objectStore('kept').getAllKeys(); r.onsuccess = () => ok(r.result); }); db.close(); return k; };
-      window.__get = async (key) => { const db = await window.__db(); const v = await new Promise((ok) => { const r = db.transaction('kept').objectStore('kept').get(key); r.onsuccess = () => ok(r.result); }); db.close(); return v; };
-      window.__put = async (key, v) => { const db = await window.__db(); await new Promise((ok, no) => { const tx = db.transaction('kept', 'readwrite'); tx.objectStore('kept').put(v, key); tx.oncomplete = ok; tx.onerror = () => no(tx.error); }); db.close(); };
+      const P = IDBObjectStore.prototype, put0 = P.put, get0 = P.get, open0 = IDBFactory.prototype.open;
+      const mode = () => { try { return sessionStorage.getItem('__fail') || ''; } catch { return ''; } };
+      window.__fails = { put: 0, get: 0 };
+      P.put = function (v, k) {
+        if (mode() === 'copy' && this.name === 'kept' && this.transaction.db.name === 'emberwick' && typeof k === 'string' && k.startsWith('saga-kept:')) { window.__fails.put++; const r = put0.apply(this, arguments); try { this.transaction.abort(); } catch { /* gone already */ } return r; }
+        return put0.apply(this, arguments);
+      };
+      P.get = function () {
+        if (mode() === 'slow' && this.name === 'kept' && this.transaction.db.name === 'emberwick' && window.__fails.get < 2) { window.__fails.get++; return {}; }
+        return get0.apply(this, arguments);
+      };
+      const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+      window.__db = () => new Promise((ok, no) => { const o = open0.call(indexedDB, 'emberwick', 1); o.onupgradeneeded = () => o.result.createObjectStore('kept'); o.onsuccess = () => ok(o.result); o.onerror = () => no(o.error); });
+      window.__keys = async () => { const db = await window.__db(), k = await req(db.transaction('kept').objectStore('kept').getAllKeys()); db.close(); return k; };
+      window.__get = async (key) => { const db = await window.__db(), v = await req(get0.call(db.transaction('kept').objectStore('kept'), key)); db.close(); return v; };
+      window.__put = async (key, v) => { const db = await window.__db(); await new Promise((ok, no) => { const tx = db.transaction('kept', 'readwrite'); put0.call(tx.objectStore('kept'), v, key); tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); }); db.close(); };
       window.__sim = async () => { const html = await (await fetch('/saga.html')).text(), b = (html.match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1]; return import(`/demo/saga/sim.js${b}`); };
       // the save text of a record's world, and the record's own note (everything but the world)
       window.__text = async (rec) => { const { createSim } = await window.__sim(), s = createSim({ state: rec.state }); return { text: s.save(), hash: s.hash() }; };
       window.__note = (rec) => { const n = { ...rec }; delete n.state; return JSON.stringify(n, Object.keys(n).sort()); };
+      // what the watcher is shown: the card that stays (its words and buttons), the first-visit coach
+      window.__ui = () => { const n = document.querySelector('.keepnote'), c = document.querySelector('.coach'); return { notice: n && !n.hidden ? { id: n.dataset.id, text: n.querySelector('.cu-t').textContent, buttons: [...n.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return { label: b.textContent || b.getAttribute('aria-label') || '', w: Math.round(r.width), h: Math.round(r.height) }; }) } : null, coach: !!c && !c.hidden }; };
     };
-    await kctx.addInitScript(TOOLS);
-    const ready = async (held = false) => { await kp.waitForFunction((held) => window.saga && window.saga.furniture && window.saga.owes && window.saga.owes().started && (held || window.saga.keeper.last > 0), held, { timeout: 120000, polling: 100 }); };
+    const open = async () => { const b = await chromium.launch(GL), kctx = await b.newContext(PHONE); await kctx.addInitScript(TOOLS); const kp = await kctx.newPage(), kerr = []; kp.on('pageerror', (e) => kerr.push(e.message)); kp.on('console', (m) => { if (m.type() === 'error') kerr.push(m.text()); }); return { b, kp, kerr }; };
+    const ready = (kp, held = false) => kp.waitForFunction((held) => window.saga && window.saga.furniture && window.saga.owes && window.saga.owes().started && (held || window.saga.keeper.last > 0), held, { timeout: 180000, polling: 100 });
     // a valley as build 29 put it away: the world of ten years, paused, three days ago; no build on the record
-    await kp.goto(`${origin}/lp/blank`);
-    const planted = await kp.evaluate(async () => {
+    const plant = (kp) => kp.evaluate(async () => {
       const { createSim } = await window.__sim(), text = await (await fetch('/ch/world')).text(), sim = createSim({ state: text });
       const rec = { v: 1, at: Date.now() - 3 * 86400000, rate: 0, was: 1, away: true, held: '', snowLay: false, view: { x: 0, z: 0, zoom: 3, sel: 0, follow: false }, state: sim.S };
       const save = sim.save(), hash = sim.hash(); await window.__put('saga', rec);
       return { at: rec.at, hash, bytes: new TextEncoder().encode(save).length, note: window.__note(rec), label: sim.calendar().label };
     });
-    await kp.goto(`${origin}/saga.html?look=6`); await ready();
-    const first = await kp.evaluate(async (planted) => {
-      const sg = window.saga, keys = await window.__keys(), copies = sg.keeper.copies.map((m) => ({ ...m })), c = copies[0] ? await window.__get(copies[0].key) : null, live = await window.__get('saga');
-      const t = c ? await window.__text(c.rec) : null, { createSim } = await window.__sim(), orig = createSim({ state: await (await fetch('/ch/world')).text() }).save();
-      return { keys, copies, note: c ? window.__note(c.rec) : '', same: !!t && t.text === orig, bytes: t ? new TextEncoder().encode(t.text).length : 0, hash: t ? t.hash : '', mark: c ? c.kept : null, liveB: live ? live.b : null, build: sg.look.build, world: sg.sim.hash(), said: (document.querySelector('.status, #status') || {}).textContent || '', index: await window.__get('saga-copies') };
-    }, planted);
-    numbers.kept = { saveBytes: planted.bytes, build: first.build };
-    check(`a valley put away as build 29 did (${planted.label}, no build on its record) and opened now leaves a copy of that record as it was: its note the same and its world the same save text to the byte (${first.bytes.toLocaleString('en')} bytes), marked with the day and as an earlier build's, before the page wrote its own (build ${first.liveB})`,
-      first.copies.length === 1 && first.copies[0].why === 'update' && first.copies[0].b === null && first.keys.includes(first.copies[0].key) && first.note === planted.note && first.same && first.bytes === planted.bytes && first.hash === planted.hash && first.mark && first.mark.saved === planted.at && Math.abs(first.mark.at - Date.now()) < 120000 && first.liveB === first.build && first.world === planted.hash, JSON.stringify({ keys: first.keys, copies: first.copies, liveB: first.liveB, said: first.said }));
-    // the clock says so
-    await kp.evaluate(() => { const UI = window.saga.UI; if (!UI.state.menu) UI.toggleMenu('worlds'); });
-    await kp.waitForSelector('.clockpane .keptc .keptl button', { timeout: 20000 });
-    const pane = await kp.evaluate(() => {
-      const q = (s, el = document) => el.querySelector(s), box = q('.clockpane .keptc'), b = q('.keptl button', box), r = b.getBoundingClientRect(), pane = q('.clockpane'), h3 = [...pane.querySelectorAll('h3')].find((h) => h.nextElementSibling === box);
-      h3.scrollIntoView({ block: 'start' });
-      const lum = (c) => { const [x, y, z] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v = +v / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
-      const con = (el) => { let bg = 'rgb(0, 0, 0)'; for (let x = el; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) { bg = c; break; } } const a = lum(getComputedStyle(el).color), d = lum(bg); return +((Math.max(a, d) + 0.05) / (Math.min(a, d) + 0.05)).toFixed(1); };
-      return { head: h3 ? h3.textContent : '', text: box.textContent, item: q('.keptl li p', box).textContent, button: b.textContent, size: [Math.round(r.width), Math.round(r.height)], wide: pane.scrollWidth - pane.clientWidth, page: document.documentElement.scrollWidth - innerWidth, contrast: Math.min(...[...box.querySelectorAll('p')].map(con)), day: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) };
-    });
-    check(`the clock says in plain words that a copy from before the update is kept ("${pane.item}"), under '${pane.head}', with '${pane.button}' (${pane.size.join(' x ')} px), and that the last two copies are kept`,
-      pane.item === `Your valley as an earlier build left it, at ${planted.label}. Kept on ${pane.day}, before the update first opened it.` && pane.button === 'Go back' && pane.size[1] >= 44 && /The last two copies are kept\./.test(pane.text) && /so going back can be undone\./.test(pane.text) && pane.wide <= 0 && pane.page <= 0 && pane.contrast >= 4.5, JSON.stringify(pane));
-    await kp.waitForTimeout(150); await shot('kept', kp);
-    // today's valley made another: an hour lived, and put away
-    const today = await kp.evaluate(async () => { const sg = window.saga; sg.UI.closeAll(); sg.sim.stepMs(3600000); await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { hash: sg.sim.hash(), kept: t.hash, bytes: new TextEncoder().encode(t.text).length, label: sg.sim.calendar().label, note: window.__note(live) }; });
-    // a write that fails: the world will not go into the database, and its text cannot be made
-    const failed = await kp.evaluate(async () => {
-      const sg = window.saga, before = await window.__keys(), c0 = await window.__get(sg.keeper.copies[0].key), n0 = window.__note(c0.rec), live0 = window.__note(await window.__get('saga'));
-      const ok = await sg.keeper.write({ v: 1, b: sg.look.build, at: Date.now() }, { t: 1, no: () => {} }, () => { throw new Error('no text'); });
-      const none = await sg.keeper.back('saga-kept:0', sg.look.build);
-      const after = await window.__keys(), c1 = await window.__get(sg.keeper.copies[0].key), t1 = await window.__text(c1.rec);
-      return { ok, none, keys: before.join() === after.join(), note: window.__note(c1.rec) === n0, hash: t1.hash, live: window.__note(await window.__get('saga')) === live0, copies: sg.keeper.copies.length };
-    });
-    check('a write that fails (a world the database will not take) keeps nothing new and leaves the record and its copy as they were, the copy still the same to the byte; going back to a copy that is not there changes nothing',
-      failed.ok === false && failed.none === false && failed.keys && failed.note && failed.hash === planted.hash && failed.live && failed.copies === 1, JSON.stringify(failed));
-    // Go back
-    await kp.evaluate(() => { const UI = window.saga.UI; if (!UI.state.menu) UI.toggleMenu('worlds'); });
-    await kp.waitForSelector('.clockpane .keptc .keptl button', { timeout: 20000 });
-    await Promise.all([kp.waitForNavigation({ timeout: 120000 }), kp.evaluate(() => document.querySelector('.clockpane .keptc .keptl button').click())]);
-    await ready();
-    const back = await kp.evaluate(async () => {
-      const sg = window.saga, copies = sg.keeper.copies.map((m) => ({ ...m })), recs = []; for (const m of copies) { const c = await window.__get(m.key), t = await window.__text(c.rec); recs.push({ why: m.why, b: m.b, hash: t.hash, bytes: new TextEncoder().encode(t.text).length, note: window.__note(c.rec) }); }
-      const { createSim } = await window.__sim(), orig = createSim({ state: await (await fetch('/ch/world')).text() }).save();
-      return { copies, recs, world: sg.sim.hash(), same: sg.sim.save() === orig, bytes: new TextEncoder().encode(sg.sim.save()).length, label: sg.sim.calendar().label, keys: (await window.__keys()).length, rate: sg.state.rate, owed: sg.owes().owed };
-    });
-    check(`'Go back' opens the copy: the valley on the screen is the one build 29 left, its save text the same to the byte (${back.bytes.toLocaleString('en')} bytes, ${back.label}), and today's valley is put aside as a copy in its turn (${today.label}, to the byte), the copy gone back to still kept: two copies`,
-      back.world === planted.hash && back.same && back.bytes === planted.bytes && back.owed === 0 && back.copies.length === 2 && back.recs.some((x) => x.why === 'update' && x.hash === planted.hash && x.note === planted.note) && back.recs.some((x) => x.why === 'back' && x.hash === today.kept && x.b === first.build && x.bytes === today.bytes) && today.hash === today.kept && today.hash !== planted.hash, JSON.stringify({ world: back.world, planted: planted.hash, today: today.hash, recs: back.recs.map((x) => [x.why, x.b, x.hash]), owed: back.owed }));
-    // undo
-    await kp.evaluate(() => { const UI = window.saga.UI; if (!UI.state.menu) UI.toggleMenu('worlds'); });
-    await kp.waitForSelector('.clockpane .keptc .keptl button', { timeout: 20000 });
-    const undo = await kp.evaluate(() => [...document.querySelectorAll('.clockpane .keptc .keptl li')].map((li) => ({ text: li.querySelector('p').textContent, button: li.querySelector('button').textContent, h: Math.round(li.querySelector('button').getBoundingClientRect().height) })));
-    await Promise.all([kp.waitForNavigation({ timeout: 120000 }), kp.evaluate(() => [...document.querySelectorAll('.clockpane .keptc .keptl button')].find((b) => b.textContent === 'Undo going back').click())]);
-    await ready();
-    const undone = await kp.evaluate(async () => {
-      const sg = window.saga, copies = sg.keeper.copies.map((m) => ({ ...m })), recs = []; for (const m of copies) { const c = await window.__get(m.key), t = await window.__text(c.rec); recs.push({ why: m.why, b: m.b, hash: t.hash }); }
-      return { world: sg.sim.hash(), bytes: new TextEncoder().encode(sg.sim.save()).length, copies, recs, label: sg.sim.calendar().label };
-    });
-    check(`going back can be undone: the clock then lists both copies ("${undo.map((u) => `${u.text} [${u.button}]`).join('" and "')}"), and 'Undo going back' opens today's valley again, to the byte (${undone.label}, ${undone.bytes.toLocaleString('en')} bytes); the copy from before the update is still kept, and two copies in all`,
-      undo.length === 2 && undo.some((u) => u.button === 'Undo going back' && u.text.startsWith(`The valley you had when you went back, at ${today.label}. Put aside on `)) && undo.some((u) => u.button === 'Go back') && undo.every((u) => u.h >= 44) && undone.world === today.hash && undone.bytes === today.bytes && undone.copies.length === 2 && undone.recs.some((x) => x.why === 'update' && x.hash === planted.hash), JSON.stringify({ undo, world: undone.world, today: today.hash, recs: undone.recs }));
-    // a record a newer build wrote
-    await kp.goto(`${origin}/lp/blank`);
-    const newer = await kp.evaluate(async (build) => { const rec = await window.__get('saga'); rec.b = build + 3; rec.at = 12345; await window.__put('saga', rec); return { b: rec.b }; }, first.build);
-    await kp.goto(`${origin}/saga.html?look=6`); await ready(true); await kp.waitForTimeout(1600);
-    const held = await kp.evaluate(async (today) => {
-      const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); if (!sg.UI.state.menu) sg.UI.toggleMenu('worlds'); await new Promise((r) => setTimeout(r, 300));
-      const box = document.querySelector('.clockpane .keptc');
-      return { held: sg.keeper.held, b: live.b, at: live.at, hash: t.hash, world: sg.sim.hash(), last: sg.keeper.last, text: box ? box.textContent : '', copies: sg.keeper.copies.length, build: sg.look.build, keys: (await window.__keys()).length };
-    }, today);
-    check(`a record a newer build wrote (build ${newer.b}) is neither opened nor written over: after 1.6 s (the page puts a world away within its first second) and a call to keep it lies as it was (${held.b}, the same world), the page shows another valley, and the clock says so plainly ("${held.text.slice(0, 96)}…")`,
-      !!held.held && held.b === newer.b && held.at === 12345 && held.hash === today.hash && held.world !== today.hash && held.last === 0 && held.copies === 2 && held.text === `This browser holds a valley that a newer version of this page saved (build ${newer.b}). This page is build ${held.build}: it has not opened that valley and will not write over it, so nothing done here is kept. Load the page again to get the newer version.`, JSON.stringify(held));
-    const e = kerr.filter((x) => !/GL Driver/.test(x));
-    check('no page errors while keeping, going back and undoing', !e.length, e.join(' | ').slice(0, 300) || 'none');
-    await kctx.close();
-    console.log(`(the kept copy in ${secs(T1)} s)`);
+    const clock = async (kp) => { await kp.evaluate(() => { const UI = window.saga.UI; if (!UI.state.menu) UI.toggleMenu('worlds'); }); await kp.waitForSelector('.clockpane .keptc', { timeout: 20000 }); };
+    const rows = (kp) => kp.evaluate(() => [...document.querySelectorAll('.clockpane .keptc .keptl li')].map((li) => { const b = li.querySelector('button'), r = b && b.getBoundingClientRect(); return { text: li.querySelector('p').textContent, button: b ? b.textContent : '', w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 }; }));
+    const press = (kp, label) => Promise.all([kp.waitForNavigation({ timeout: 180000 }), kp.evaluate((label) => [...document.querySelectorAll('.clockpane .keptc .keptl button')].find((b) => b.textContent === label).click(), label)]);
+    const stored = (kp) => kp.evaluate(async () => { const sg = window.saga, recs = []; for (const m of sg.keeper.copies) { const c = await window.__get(m.key), t = await window.__text(c.rec); recs.push({ why: m.why, b: m.b, hash: t.hash, bytes: new TextEncoder().encode(t.text).length, note: window.__note(c.rec) }); } return recs; });
+
+    // -- the first browser: the copy before the update, the card, Go back, a second press, undo --
+    const chainA = async () => {
+      const { b, kp, kerr } = await open();
+      await kp.goto(`${origin}/lp/blank`);
+      const planted = await plant(kp);
+      await kp.goto(`${origin}/saga.html?look=6`); await ready(kp); const opened = Date.now();
+      const first = await kp.evaluate(async () => {
+        const sg = window.saga, keys = await window.__keys(), copies = sg.keeper.copies.map((m) => ({ ...m })), c = copies[0] ? await window.__get(copies[0].key) : null, live = await window.__get('saga');
+        const t = c ? await window.__text(c.rec) : null, { createSim } = await window.__sim(), orig = createSim({ state: await (await fetch('/ch/world')).text() }).save();
+        return { keys, copies, note: c ? window.__note(c.rec) : '', same: !!t && t.text === orig, bytes: t ? new TextEncoder().encode(t.text).length : 0, hash: t ? t.hash : '', mark: c ? c.kept : null, liveB: live ? live.b : null, build: sg.look.build, world: sg.sim.hash(), ui: window.__ui() };
+      });
+      numbers.kept = { saveBytes: planted.bytes, build: first.build };
+      check(`a valley put away as build 29 did (${planted.label}, no build on its record) and opened now leaves a copy of that record as it was: its note the same and its world the same save text to the byte (${first.bytes.toLocaleString('en')} bytes), marked with the day and as an earlier version's, before the page wrote its own (build ${first.liveB})`,
+        first.copies.length === 1 && first.copies[0].why === 'update' && first.copies[0].b === null && first.keys.includes(first.copies[0].key) && first.note === planted.note && first.same && first.bytes === planted.bytes && first.hash === planted.hash && first.mark && first.mark.saved === planted.at && Math.abs(first.mark.at - Date.now()) < 120000 && first.liveB === first.build && first.world === planted.hash, JSON.stringify({ keys: first.keys, copies: first.copies, liveB: first.liveB }));
+      // today's valley made another: an hour lived, and put away
+      const today = await kp.evaluate(async () => { const sg = window.saga; sg.sim.stepMs(3600000); await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { hash: sg.sim.hash(), kept: t.hash, bytes: new TextEncoder().encode(t.text).length, label: sg.sim.calendar().label, note: window.__note(live) }; });
+      // a write that fails: the world will not go into the database, and its text cannot be made
+      const failed = await kp.evaluate(async () => {
+        const sg = window.saga, before = await window.__keys(), c0 = await window.__get(sg.keeper.copies[0].key), n0 = window.__note(c0.rec), live0 = window.__note(await window.__get('saga'));
+        const ok = await sg.keeper.write({ v: 1, b: sg.look.build, at: Date.now() }, { t: 1, no: () => {} }, () => { throw new Error('no text'); });
+        const none = await sg.keeper.back('saga-kept:0', sg.look.build);
+        const after = await window.__keys(), c1 = await window.__get(sg.keeper.copies[0].key), t1 = await window.__text(c1.rec);
+        return { ok, none, keys: before.join() === after.join(), note: window.__note(c1.rec) === n0, hash: t1.hash, live: window.__note(await window.__get('saga')) === live0, copies: sg.keeper.copies.length };
+      });
+      check('a write that fails (a world the database will not take) keeps nothing new and leaves the record and its copy as they were, the copy still the same to the byte; going back to a copy that is not there changes nothing',
+        failed.ok === false && failed.none === false && failed.keys && failed.note && failed.hash === planted.hash && failed.live && failed.copies === 1, JSON.stringify(failed));
+      // the card that says a copy was kept: still there ten seconds on, and its button leads to the copy
+      await kp.waitForTimeout(Math.max(0, 10000 - (Date.now() - opened)));
+      const stay = await kp.evaluate(() => window.__ui()), waited = ((Date.now() - opened) / 1000).toFixed(1);
+      await kp.evaluate(() => [...document.querySelectorAll('.keepnote button')].find((x) => x.textContent === 'See what is kept').click());
+      await kp.waitForSelector('.clockpane .keptc .keptl button', { timeout: 20000 }); await kp.waitForTimeout(250);
+      const pane = await kp.evaluate(() => {
+        const q = (s, el = document) => el.querySelector(s), box = q('.clockpane .keptc'), btn = q('.keptl button', box), r = btn.getBoundingClientRect(), pane = q('.clockpane'), h3 = [...pane.querySelectorAll('h3')].find((h) => h.nextElementSibling === box);
+        const lum = (c) => { const [x, y, z] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v = +v / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+        const con = (el) => { let bg = 'rgb(0, 0, 0)'; for (let x = el; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) { bg = c; break; } } const a = lum(getComputedStyle(el).color), d = lum(bg); return +((Math.max(a, d) + 0.05) / (Math.min(a, d) + 0.05)).toFixed(1); };
+        return { menu: window.saga.UI.state.menu, head: h3 ? h3.textContent : '', headTop: h3 ? Math.round(h3.getBoundingClientRect().top) : -1, paneTop: Math.round(pane.getBoundingClientRect().top), paneBottom: Math.round(pane.getBoundingClientRect().bottom), text: box.textContent, item: q('.keptl li p', box).textContent, button: btn.textContent, size: [Math.round(r.width), Math.round(r.height)], wide: pane.scrollWidth - pane.clientWidth, page: document.documentElement.scrollWidth - innerWidth, contrast: Math.min(...[...box.querySelectorAll('p')].map(con)), day: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) };
+      });
+      const n0 = first.ui.notice, n1 = stay.notice, see = n1 ? n1.buttons.find((x) => x.label === 'See what is kept') : null;
+      check(`the page says that a copy was kept on a card that stays ("${n0 ? n0.text : ''}"): still there ${waited} s after the page opened, and its 'See what is kept' (${see ? `${see.w} x ${see.h}` : 'none'} px) opens the clock at '${pane.head}' (the heading ${pane.headTop - pane.paneTop} px under the pane's top)`,
+        !!n0 && n0.id === 'copied' && n0.text === 'This page has been updated. A copy of your valley as it was before is kept.' && !!n1 && n1.id === 'copied' && n1.text === n0.text && +waited >= 9.5 && !!see && see.h >= 44 && n1.buttons.every((x) => x.h >= 44 && x.w >= 44) && !!pane.menu && pane.head === 'Kept valleys' && pane.headTop >= pane.paneTop - 1 && pane.headTop < pane.paneTop + 120, JSON.stringify({ first: n0, later: n1, menu: pane.menu, headTop: pane.headTop, pane: [pane.paneTop, pane.paneBottom] }));
+      check(`the clock says in plain words which valley is kept ("${pane.item}"), with '${pane.button}' (${pane.size.join(' x ')} px), what is kept and for how long, and no word of the program`,
+        pane.item === `Your valley as an earlier version of this page left it, at ${planted.label}. Kept on ${pane.day}, before the update first opened it.` && pane.button === 'Go back' && pane.size[0] >= 120 && pane.size[1] >= 44 && /A valley is never written over without a copy of it being kept first in this browser/.test(pane.text) && /The last two copies from before updates are kept, and up to three valleys that you put aside yourself\./.test(pane.text) && /so going back can be undone\./.test(pane.text) && !/\bbuild\b/i.test(pane.text) && pane.wide <= 0 && pane.page <= 0 && pane.contrast >= 4.5, JSON.stringify(pane));
+      await kp.waitForTimeout(150); await shot('kept', kp);
+      // Go back
+      await press(kp, 'Go back'); await ready(kp);
+      const back = await kp.evaluate(async () => {
+        const sg = window.saga, { createSim } = await window.__sim(), orig = createSim({ state: await (await fetch('/ch/world')).text() }).save();
+        return { world: sg.sim.hash(), same: sg.sim.save() === orig, bytes: new TextEncoder().encode(sg.sim.save()).length, label: sg.sim.calendar().label, owed: sg.owes().owed, ui: window.__ui() };
+      });
+      back.recs = await stored(kp);
+      check(`'Go back' opens the copy: the valley on the screen is the one build 29 left, its save text the same to the byte (${back.bytes.toLocaleString('en')} bytes, ${back.label}), and today's valley is put aside as a copy in its turn (${today.label}, to the byte), the copy gone back to still kept: two copies; the card says so ("${back.ui.notice ? back.ui.notice.text : ''}")`,
+        back.world === planted.hash && back.same && back.bytes === planted.bytes && back.owed === 0 && back.recs.length === 2 && back.recs.some((x) => x.why === 'update' && x.hash === planted.hash && x.note === planted.note) && back.recs.some((x) => x.why === 'back' && x.hash === today.kept && x.b === first.build && x.bytes === today.bytes) && today.hash === today.kept && today.hash !== planted.hash && !!back.ui.notice && back.ui.notice.id === 'back' && back.ui.notice.text === 'You have gone back. The valley you left is kept too, so this can be undone.', JSON.stringify({ world: back.world, planted: planted.hash, today: today.hash, recs: back.recs.map((x) => [x.why, x.b, x.hash]), owed: back.owed, notice: back.ui.notice }));
+      // a second press: the clock offers none for the valley on the screen, and the page's own way back changes nothing
+      await clock(kp); await kp.waitForSelector('.clockpane .keptc .keptl li', { timeout: 20000 });
+      const undo = await rows(kp);
+      await Promise.all([kp.waitForNavigation({ timeout: 180000 }), kp.evaluate(() => { const sg = window.saga; sg.goBack(sg.keeper.copies.find((m) => m.why === 'update').key); })]);
+      await ready(kp);
+      const twice = { world: await kp.evaluate(() => window.saga.sim.hash()), recs: await stored(kp) };
+      const here = undo.find((u) => u.text.endsWith('This is the valley on the screen now.'));
+      check(`'Go back' cannot be pressed twice: the copy on the screen has no button ("${here ? here.text : ''}"), and going back to it again at once, by the page's own function, leaves the valley you had still kept (${today.label}, the same to the byte: ${twice.recs.length} copies)`,
+        !!here && here.button === '' && here.text.startsWith('Your valley as an earlier version of this page left it') && twice.world === planted.hash && twice.recs.length === 2 && twice.recs.some((x) => x.why === 'back' && x.hash === today.kept && x.bytes === today.bytes) && twice.recs.some((x) => x.why === 'update' && x.hash === planted.hash), JSON.stringify({ undo, world: twice.world, recs: twice.recs.map((x) => [x.why, x.b, x.hash]) }));
+      // undo
+      await clock(kp); await kp.waitForSelector('.clockpane .keptc .keptl button', { timeout: 20000 });
+      await press(kp, 'Undo going back'); await ready(kp);
+      const undone = { ...(await kp.evaluate(() => { const sg = window.saga; return { world: sg.sim.hash(), bytes: new TextEncoder().encode(sg.sim.save()).length, label: sg.sim.calendar().label }; })), recs: await stored(kp) };
+      check(`going back can be undone: the clock lists both valleys ("${undo.map((u) => `${u.text}${u.button ? ` [${u.button}]` : ''}`).join('" and "')}"), and 'Undo going back' opens today's valley again, to the byte (${undone.label}, ${undone.bytes.toLocaleString('en')} bytes); the copy from before the update is still kept`,
+        undo.length === 2 && undo.some((u) => u.button === 'Undo going back' && u.h >= 44 && u.w >= 120 && u.text.startsWith(`The valley you had when you went back, at ${today.label}. Put aside on `)) && undone.world === today.hash && undone.bytes === today.bytes && undone.recs.some((x) => x.why === 'update' && x.hash === planted.hash), JSON.stringify({ undo, world: undone.world, today: today.hash, recs: undone.recs.map((x) => [x.why, x.b, x.hash]) }));
+      const e = kerr.filter((x) => !/GL Driver/.test(x));
+      check('no page errors while keeping, going back and undoing', !e.length, e.join(' | ').slice(0, 300) || 'none');
+      await b.close();
+    };
+
+    // -- the second browser: a copy that cannot be kept, a read that gives no answer, a record a newer version wrote --
+    const chainB = async () => {
+      const { b, kp, kerr } = await open();
+      await kp.goto(`${origin}/lp/blank`);
+      const planted = await plant(kp);
+      await kp.evaluate(() => sessionStorage.setItem('__fail', 'copy'));
+      await kp.goto(`${origin}/saga.html?look=6`); await ready(kp, true); await kp.waitForTimeout(1600);
+      const none = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { held: sg.keeper.held, world: sg.sim.hash(), note: window.__note(live), hash: t.hash, b: live.b === undefined ? null : live.b, copies: sg.keeper.copies.length, keys: await window.__keys(), last: sg.keeper.last, fails: window.__fails.put, ui: window.__ui(), build: sg.look.build }; });
+      const nb = none.ui.notice ? none.ui.notice.buttons.map((x) => x.label) : [];
+      check(`when no copy can be kept before an update (the browser refused it ${none.fails} ${none.fails === 1 ? 'time' : 'times'}), the valley is opened and nothing is written over it: after 1.6 s and a call to keep, the record lies as build 29 left it, and a card that stays says so ("${none.ui.notice ? none.ui.notice.text : ''}") with '${nb.join("' and '")}'`,
+        !!none.held && none.held.why === 'nocopy' && none.world === planted.hash && none.note === planted.note && none.hash === planted.hash && none.b === null && none.copies === 0 && none.last === 0 && none.fails >= 1 && !!none.ui.notice && none.ui.notice.id === 'nocopy' && none.ui.notice.text === 'This page has been updated, and no copy of your valley as it was could be kept first. So that your valley is not written over, nothing done now is kept.' && nb.includes('Try again') && nb.includes('Go on without a copy') && none.ui.notice.buttons.every((x) => x.h >= 44) && !none.ui.coach, JSON.stringify(none));
+      await kp.evaluate(() => { sessionStorage.removeItem('__fail'); [...document.querySelectorAll('.keepnote button')].find((x) => x.textContent === 'Try again').click(); });
+      await kp.waitForFunction(() => { const n = document.querySelector('.keepnote'); return n && !n.hidden && n.dataset.id === 'copied'; }, null, { timeout: 30000, polling: 100 });
+      const tried = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'); return { held: sg.keeper.held, b: live.b, last: sg.keeper.last, world: sg.sim.hash(), ui: window.__ui() }; });
+      tried.recs = await stored(kp);
+      check(`'Try again' keeps the copy once the browser takes it (the same to the byte), says so, and only then is the valley put away in this version's form (build ${tried.b})`,
+        !tried.held && tried.recs.length === 1 && tried.recs[0].why === 'update' && tried.recs[0].hash === planted.hash && tried.recs[0].note === planted.note && tried.recs[0].bytes === planted.bytes && tried.b === none.build && tried.last > 0 && tried.ui.notice.text === 'This page has been updated. A copy of your valley as it was before is kept.', JSON.stringify({ held: tried.held, recs: tried.recs.map((x) => [x.why, x.b, x.hash]), b: tried.b, notice: tried.ui.notice }));
+      // a read that gives no answer (the record read with the page away, so that nothing puts it away meanwhile)
+      await kp.goto(`${origin}/lp/blank`);
+      const was = await kp.evaluate(async () => { const live = await window.__get('saga'), t = await window.__text(live); sessionStorage.setItem('__fail', 'slow'); return { note: window.__note(live), hash: t.hash, keys: (await window.__keys()).join() }; });
+      await kp.goto(`${origin}/saga.html?look=6`); await ready(kp, true); await kp.waitForTimeout(1600);
+      const unread = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { held: sg.keeper.held, world: sg.sim.hash(), note: window.__note(live), hash: t.hash, keys: (await window.__keys()).join(), last: sg.keeper.last, unanswered: window.__fails.get, ui: window.__ui() }; });
+      check(`a read that gives no answer (${unread.unanswered} left unanswered) ends with the valley untouched: the page shows a new valley and says so on a card that stays ("${unread.ui.notice ? unread.ui.notice.text : ''}"), with 'Try again' and no first-visit coach; after 1.6 s and a call to keep, the record and its copy lie as they were`,
+        !!unread.held && unread.held.why === 'unread' && unread.unanswered >= 1 && unread.world !== was.hash && unread.note === was.note && unread.hash === was.hash && unread.keys === was.keys && unread.last === 0 && !!unread.ui.notice && unread.ui.notice.id === 'unread' && unread.ui.notice.text === 'The valley kept in this browser could not be read just now. It has not been touched. What you see is a new valley, and nothing done in it is kept.' && unread.ui.notice.buttons.some((x) => x.label === 'Try again' && x.h >= 44) && !unread.ui.coach, JSON.stringify(unread));
+      // a record a newer version wrote
+      await kp.goto(`${origin}/lp/blank`);
+      const newer = await kp.evaluate(async () => { sessionStorage.removeItem('__fail'); const html = await (await fetch('/saga.html')).text(), build = +((html.match(/demo\/saga\.js\?b=(\d+)/) || [0, 0])[1]); const rec = await window.__get('saga'); rec.b = build + 3; rec.at = 12345; await window.__put('saga', rec); return { b: rec.b }; });
+      await kp.goto(`${origin}/saga.html?look=6`); await ready(kp, true); await kp.waitForTimeout(1600);
+      const held = await kp.evaluate(async () => {
+        const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live), ui = window.__ui(); if (!sg.UI.state.menu) sg.UI.toggleMenu('worlds'); await new Promise((r) => setTimeout(r, 300));
+        const box = document.querySelector('.clockpane .keptc');
+        return { held: sg.keeper.held, b: live.b, at: live.at, hash: t.hash, world: sg.sim.hash(), last: sg.keeper.last, text: box ? box.querySelector('p').textContent : '', button: box && box.querySelector('button') ? box.querySelector('button').textContent : '', copies: sg.keeper.copies.length, build: sg.look.build, ui };
+      });
+      check(`a record a newer version of the page wrote is neither opened nor written over: after 1.6 s (the page puts a world away within its first second) and a call to keep it lies as it was (the same world), the page shows another valley with no first-visit coach, and says the valley is safe ("${held.ui.notice ? held.ui.notice.text : ''}"); the clock says so too, with '${held.button}'`,
+        !!held.held && held.held.why === 'newer' && held.b === newer.b && held.at === 12345 && held.hash === was.hash && held.world !== was.hash && held.last === 0 && !held.ui.coach && !!held.ui.notice && held.ui.notice.id === 'newer' && held.ui.notice.text === 'Your valley is safe. A newer version of this page saved it, and this older page has left it as it is. What you see is a new valley, and nothing done in it is kept. Load the page again to get the newer version.' && held.text === 'This browser holds a valley that a newer version of this page saved. This older page has not opened that valley and will not write over it, so nothing done here is kept. Load the page again to get the newer version.' && held.button === 'Load the page again' && !/\bbuild\b/i.test(held.text + held.ui.notice.text), JSON.stringify(held));
+      const e = kerr.filter((x) => !/GL Driver/.test(x));
+      check('no page errors while a copy could not be kept, a read was not answered and a newer record was held', !e.length, e.join(' | ').slice(0, 300) || 'none');
+      await b.close();
+    };
+    await Promise.all([chainA(), chainB()]);
+    console.log(`(the kept copy in ${secs(T1)} s, beside the rest)`);
   }
 
   await browser.close(); server.close();

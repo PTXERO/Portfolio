@@ -24,7 +24,7 @@
 //            catch-up card says how long went by and who was born and died (the world's own count of what was told
 //            meanwhile), then (build 29) up to five headlines of what happened, each led by its date, a link to its line
 //            (its card opens), and the smaller things; somebody coming back sees no first visit.
-//   kinds    every kind the world holds opens its card in the grammar's one order (head, also, voice, now, gauge, why,
+//   kinds    every kind the world holds opens its card in the grammar's one order (head, go, also, voice, now, gauge, why,
 //            sections, links, actions); the voice, where there is one, names who speaks, is never empty and never starts
 //            with an act label, and no card counts heads ("five of six think"); every link resolves; every section has a
 //            one-line summary and a body; the card bar names the kind.
@@ -175,7 +175,7 @@ async function desk(browser) {
       outbreak: S.outbreaks?.[0] && `ob${S.outbreaks[0].id}`, weather: 'wx0',
     };
     // -- every kind's card, in one order
-    const SLOTS = ['head', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'];
+    const SLOTS = ['head', 'go', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'];
     const LABEL = /^“?\s*[A-Z][a-z]+(?: [a-z]+){0,2}: /, COUNTED = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) of (?:the )?(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+|them|us) (?:think|say|agree)/i;
     out.kinds = [];
     for (const [want, ref] of Object.entries(refs)) {
