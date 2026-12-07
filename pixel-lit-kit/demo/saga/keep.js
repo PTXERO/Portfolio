@@ -38,14 +38,18 @@ const KEEP = 2, OWN = 3;
 //   ready            resolves to where things are kept: 'database', 'local' or 'none'
 //   read()           resolves to what was last put away: the note with `state` added (an object, or save text), or null;
 //                    it also learns which copies are kept. Where the database is there and did not answer, or answered
-//                    with an error, `unread` is set: null then means "not known", not "nothing is kept".
+//                    with an error, `unread` is set: null then means "not known", not "nothing is kept". (So too where
+//                    the database opened here before and now does not open at all.)
 //   carry()          the page carries on the world it read here: writes may replace the record without looking first
 //   write(note, world, text)   puts away `note` (small, plain) with the world: `world` is the simulation's state object,
 //                    copied on the spot; `text()` makes its save text, and is only called if the text is needed.
 //                    Resolves to whether it was kept (never, while held). The first write of a world the page did not
 //                    read here looks, in the same transaction, for a valley lying in its place, and keeps that as a copy
 //                    ('found') before writing over it; where that copy cannot be kept, nothing is written and the keeper
-//                    holds. take() then says 'found' once.
+//                    holds. take() then says 'found' once. A write the database will not take goes to localStorage as
+//                    text, marked as following the database's record; read() then gives that text, the later of the
+//                    two, and the database's record is kept as a copy before the next write there. A write
+//                    localStorage refuses leaves the text and note it had.
 //   copy(why, o)     keeps a copy of the record as it is now; resolves to whether it was kept. o.drop: the key of one of
 //                    the watcher's own copies to let go in the same change. A record that lies in localStorage while
 //                    the database is there is copied into the database, where there is room for it.
@@ -60,7 +64,7 @@ const KEEP = 2, OWN = 3;
 //                    it, or null: one before 31), saved (when it was last put away), t (the world's hour), why }
 //   room             whether one more of the watcher's own copies can be kept
 export function createKeeper(slot = 'saga') {
-  let db = null, how = 'none', last = 0, copies = [], same = null, from = null, undo = null, held = null, unread = '', carried = false, news = '', lying = false;
+  let db = null, how = 'none', last = 0, copies = [], same = null, from = null, undo = null, held = null, unread = '', carried = false, news = '', lying = false, dbAt = null;
   const ready = (async () => {
     try {
       const open = indexedDB.open(DB, 1);
@@ -174,17 +178,20 @@ export function createKeeper(slot = 'saga') {
     if (db) try {
       const store = db.transaction(STORE).objectStore(STORE), [kept, index] = await within(4000, Promise.all([asked(store.get(slot)), asked(store.get(INDEX))]));
       if (index) { copies = index.list || []; same = index.same && kept && kept.at === index.at ? index.same : null; from = index.from && still(copies, index.from.key) ? index.from : null; undo = still(copies, index.undo); }   // (same: unless another page has written since)
-      if (kept && kept.state) inDbase = kept;
+      if (kept && kept.state) { inDbase = kept; dbAt = kept.at; }
     } catch { unread = 'silent'; return null; }                                              // (the database is there and gave no answer: what it holds is not known)
     // (the valley as text in localStorage: all there is where there is no database, or where the database holds none. With
-    // one in each place, the one put away later is the valley: a write the database would not take goes to localStorage
-    // (see write), and what was lived since is there. The older one, in the database, then lies in the way of the next
-    // write there: it is kept as a copy first, as any valley this page did not open is (`lying`: carry does not lift it).)
+    // one in each place the database's is the valley, unless the text says it is that very valley carried on: a write the
+    // database would not take goes to localStorage with `over`, the time of the database's record it follows (see
+    // toLocal), and what was lived since is there. The older one, in the database, then lies in the way of the next
+    // write there: it is kept as a copy first, as any valley this page did not open is (`lying`: carry does not lift it).
+    // A text with no such mark, or one for another record, is left where it lies: an older build's, or a valley begun on
+    // a visit when the database was not there at all.)
     try {
       const index = inDbase ? null : JSON.parse(localStorage.getItem(LINDEX) || 'null'), note = JSON.parse(localStorage.getItem(names[0]) || 'null'), state = note && localStorage.getItem(names[1]);
       if (index && !copies.length) { copies = index.list || []; same = index.same && note && note.at === index.at ? index.same : null; from = index.from && still(copies, index.from.key) ? index.from : null; undo = still(copies, index.undo); }
       const text = note && state ? { ...note, state } : null;
-      if (inDbase && !(text && text.at > inDbase.at)) return inDbase;
+      if (inDbase && !(text && text.over != null && text.over === inDbase.at && text.at > inDbase.at)) return inDbase;
       if (inDbase) { lying = true; same = null; }
       return text;
     } catch { return inDbase; }
@@ -211,7 +218,7 @@ export function createKeeper(slot = 'saga') {
     let was = null, noted = false;
     try {
       was = localStorage.getItem(names[0]);
-      localStorage.setItem(names[0], JSON.stringify(note)); noted = true; localStorage.setItem(names[1], text()); last = Date.now();
+      localStorage.setItem(names[0], JSON.stringify(db && dbAt != null ? { ...note, over: dbAt } : note)); noted = true; localStorage.setItem(names[1], text()); last = Date.now();
       if (same) { same = null; try { localStorage.setItem(LINDEX, JSON.stringify({ list: copies, same, from, undo })); } catch { /* it is only a note */ } }
       return true;
     } catch { if (noted) try { if (was == null) localStorage.removeItem(names[0]); else localStorage.setItem(names[0], was); } catch { /* the text it had still opens with the newer note */ } }
@@ -232,7 +239,7 @@ export function createKeeper(slot = 'saga') {
         };
       }
       return new Promise((ok) => {
-        tx.oncomplete = () => { last = Date.now(); same = null; carried = true; lying = false; if (list) { copies = list; news = 'found'; } ok(true); };
+        tx.oncomplete = () => { last = Date.now(); same = null; carried = true; lying = false; dbAt = note.at; if (list) { copies = list; news = 'found'; } ok(true); };
         // (no room for a copy of the valley lying in the way: nothing is written over it. Where this page's valley was
         // read as text, the later of the two, it goes on being kept as text, where it lies; otherwise the keeper holds)
         tx.onerror = tx.onabort = () => { if (full && lying) return ok(toLocal(note, text, true)); if (full) held = { why: 'found' }; ok(false); };

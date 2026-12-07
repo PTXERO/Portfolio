@@ -26,7 +26,7 @@
 //   kept     in three browsers of its own, beside the rest (the third on a small valley: a seed in the address and 'Go
 //            back', another world begun after going back, an hour lived after going back, a copy a newer version
 //            saved, the database answering with an error, the valley kept as text and a write refused, the later of
-//            two valleys, the first visit's card waiting); in the first two: a valley put away as build 29 did (no build on the record) and
+//            two valleys, a text valley that is not the database's carried on, the first visit's card waiting); in the first two: a valley put away as build 29 did (no build on the record) and
 //            opened now leaves a copy as it was, to the byte; a card that stays says so, and its button opens the clock
 //            at 'Kept valleys', with 'Go back'; going back puts today's valley aside and opens the copy, to the byte; a
 //            second press at once loses nothing; 'Undo going back' returns today's; a write that fails leaves the
@@ -755,6 +755,16 @@ const HELPERS = () => {
       check(`where the valley is kept as text: a write the database would not take goes to localStorage (${text.chars.toLocaleString('en')} characters); a write localStorage then refuses (no room) leaves the note and the text last put away as they were; the next visit opens the later of the two valleys; with ${full.own} valleys put aside already and no room for another, the older valley in the database is left as it is and the valley goes on being kept as text; with room, the older one is kept as a copy before the database's is written over ("${later.ui.notice ? later.ui.notice.text : ''}")`,
         text.ok1 === true && text.ok2 === false && text.kept && text.whole && text.at > text.dbAt && full.world === text.world && full.own === 3 && full.ok === true && !full.held && full.live === other.world && full.textT === full.hour
         && later.world === full.now && later.live === full.now && !later.held && laterH.includes(`found:${other.world}`) && later.ui.notice && later.ui.notice.id === 'found', JSON.stringify({ text, full, later, laterH }));
+      // a text valley that does not say it carries on the database's valley is left where it lies, however late its date
+      const plain = await kp.evaluate(async () => {
+        const sg = window.saga; sg.sim.stepMs(2 * 3600000); const ok = await sg.keep(), world = sg.sim.hash(), note = JSON.parse(localStorage.getItem('emberwick-kept-saga')), marked = note.over != null;
+        delete note.over; note.at = Date.now() + 86400000; localStorage.setItem('emberwick-kept-saga', JSON.stringify(note));
+        return { ok, world, marked, text: localStorage.getItem('emberwick-kept-saga-world').length };
+      });
+      await kp.reload(); await ready(kp);
+      const plain2 = await kp.evaluate(() => ({ world: window.saga.sim.hash(), text: localStorage.getItem('emberwick-kept-saga-world').length, how: window.saga.keeper.how, held: window.saga.keeper.held }));
+      check('a valley as text that is not marked as carrying on the database\'s valley (an older build\'s, or one begun on a visit when the database was not there) does not open in its place, however late its date, and is left as it lies',
+        plain.ok === true && plain.marked && plain2.world === plain.world && plain2.world !== later.world && plain2.text === plain.text && plain2.how === 'database' && !plain2.held, JSON.stringify({ plain, plain2 }));
       // the first visit's card waits while a card about the kept valley is up
       await kp.goto(`${origin}/saga.html?look=6&first=1&rate=0`); await ready(kp, true);
       const waits = await kp.evaluate(() => { const sg = window.saga, c = document.querySelector('.coach'), up = () => !c.hidden && getComputedStyle(c).display !== 'none'; sg.furniture.notice(null); const a = up(); sg.furniture.notice({ id: 'failing', text: 'This browser is not taking the valley just now.', acts: [] }); const b = up(); sg.furniture.notice(null); return { before: a, during: b, after: up(), on: sg.furniture.coach.on }; });
