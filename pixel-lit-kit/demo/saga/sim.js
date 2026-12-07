@@ -740,13 +740,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
           const busy = on.get(job.k)?.get(job.key ?? job.id ?? 0) || 0; if (busy >= job.n) continue;
           // (the jobs are looked at every ten minutes, and a fire can be fed in less: one fed since then wants nothing, and one
           // still wanting it is said as it is now, from the fire itself, which anyone in the village can see)
-          if (job.k === 'stoke' && v.fuel >= 1.2) continue;
+          if (job.k === 'stoke' && v.fuel >= C.fireLow()) continue;
           // (and the same for the jar and the pot: one filled, or cooked, since the jobs were looked at is no longer a job, as
           // it would not be posted now; so nobody weighs filling a jar that somebody has just filled, they themselves even)
           if ((job.k === 'water' && v.stock.water >= Math.max(8, v.pop)) || (job.k === 'cook' && v.stock.stew >= v.pop * 0.8)) continue;
           // (and food for a starving neighbour: none once what is there and on its way will see them through; see giftOpen)
           if (job.k === 'gift' && !C.giftOpen(v, village(job.id))) continue;
-          const jwhy = job.k === 'stoke' ? (v.fuel > 0 ? 'the fire is burning low' : 'the fire is out') : job.why;
+          const jwhy = job.k === 'stoke' ? C.fireWhy(v) : job.why;
           const sk = job.skill ? p.skill[job.skill] : 3, old = p.age > ELDER && !job.light ? 0.6 : 1, mine = job.owner ? C.cares(p, job) : 1;
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
           // (about the store: what this person saw, and when; worked out only for a job that is taken or shown on the card)
