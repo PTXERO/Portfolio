@@ -91,7 +91,7 @@ rule('fire-lit-said', { kind: 'mind', sev: 'false', tpl: '... by the fire ... (w
 rule('cold-line', { kind: 'say', sev: 'stale', tpl: 'Cold to the bone. Going to the fire.', claim: 'I am still cold (warm < 0.85) and the fire is lit' });
 rule('cold-fire-out', { kind: 'say', sev: 'stale', tpl: 'Cold, and the fire is out. ...', claim: 'the fire is still out' });
 rule('why-n-sitting', { kind: 'why', sev: 'false', tpl: 'sit by the fire a while · N were sitting by the fire (or at the hearth)', claim: 'N others are sitting (seated, awake) by the fire as it is weighed' });
-rule('why-gather-fire', { kind: 'why', sev: 'false', tpl: 'feed the fire for the {K} · the {K} was about to begin (was on) and the fire was out (would not last it)', claim: 'as it is weighed: the village keeps a {K}, beginning within the hour ("about to begin") or begun and not ended ("on"); "out", the fire has no fuel; "would not last it", it has some, and fewer hours of it than are left of the {K}' });
+rule('why-gather-fire', { kind: 'why', sev: 'false', tpl: 'feed the fire for the {K} · the {K} was about to begin (was on) and the fire was out (would not last it)', claim: 'as it is weighed: the village keeps a {K}, beginning within the hour ("about to begin") or begun and not ended ("on"); "out", the fire has no fuel; "would not last it", it has some, and will be out by the hour the {K} ends (its fuel burns down by one on each hour, so a fire with fuel f is out on the f-th hour from now, a part of one counting whole)' });
 rule('gather-fire-said', { kind: 'mind', sev: 'false', tpl: 'The {K} is about to begin (is on), and the fire is out (will not last it). Seeing to it. (when said)', claim: 'when said: as for why-gather-fire, and there is wood in the store to feed it with' });
 rule('fire-keep-said', { kind: 'mind', sev: 'false', tpl: 'The wood left at the store is kept for tonight\'s fire. (when said)', claim: 'when said: the village has a hearth, the store holds a log or more, and no whole log is spare beyond what the fire is kept (two logs, three with a gathering on or coming)' });
 rule('why-fire', { kind: 'why', sev: 'false', tpl: 'feed the fire · the fire was out / the fire was burning low', claim: 'as it is weighed: "out", the fire has no fuel; "burning low", it has some, and less than enough to need no feeding (1.2)' });
@@ -716,14 +716,17 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return null;
   }
   // the gathering and its fire, as said: the village keeps that gathering, within the hour or under way as said, and the
-  // fire is out, or has fewer hours of fuel than are left of it (fuel counts the hours it will burn)
+  // fire is out, or will be out by the hour it ends: the fuel burns down by one on each hour (C.hourly), so a fire with
+  // fuel f is out on the f-th hour from now, a part of one counting whole (build 27 r2: fuel read as hours from this minute
+  // gave a fire lit at 16:31 with six until 22:31, where it is out at 22:00)
+  const outAt = (f) => Math.floor(S.t + 1e-9) + (f > 0 ? Math.ceil(f - 1e-9) : 0);
   const chkGatherFire = (p, m) => {
     const v = vil(p), g = v && v.gather, k = m[1], soon = m[2] === 'about to begin', out = /out$/.test(m[3]), f = v ? v.fuel : 0;
     if (!g) return ['no-gathering', 'the village keeps nothing now'];
     if (g.kind !== k) return ['other-gathering', `the village keeps a ${g.kind}`];
     if (soon ? !(S.t >= g.at - 1 && S.t < g.at) : !(S.t >= g.at && S.t < g.until)) return ['not-then', `the ${g.kind} is from ${clock(g.at)} to ${clock(g.until)}; it is ${clock(S.t)}`];
     if (out) return f > 0 ? ['burning', `the fire had fuel ${f1(f)}`] : null;
-    return !(f > 0) ? ['out', 'the fire was out'] : f >= g.until - S.t ? ['would-last', `the fire had fuel ${f1(f)}, ${f1(g.until - S.t)} h of the ${g.kind} left`] : null;
+    return !(f > 0) ? ['out', 'the fire was out'] : outAt(f) > g.until ? ['would-last', `the fire had fuel ${f1(f)}, out at ${clock(outAt(f))}, the ${g.kind} ending at ${clock(g.until)}`] : null;
   };
   const SAY = [
     { id: 'play-partner', re: RE_PLAY, f: chkPlay }, { id: 'play-partner', re: RE_PLAYBY, f: chkPlay }, { id: 'play-mutual', re: RE_PLAY, f: chkMutual }, { id: 'play-apart', re: RE_PLAY, f: chkPlayApart },
@@ -1748,8 +1751,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const q = S.people.find((x) => !x.gone && x.village === v.id && x.age >= ADULT && hookedP.has(x)), g0 = { kind: 'festival', at: S.t + 0.5, until: S.t + 5, name: 'the Test', say: 'Keeping the Test.' };
       const W = (why) => ev('why-gather-fire', () => onWhy(q, [['feed the fire for the festival', 1.75, why]])), soon = 'the festival was about to begin and the fire was out', short = 'the festival was on and the fire would not last it';
       const r = [tweak(v, { gather: g0, fuel: 0 }, () => W(soon)), tweak(v, { gather: g0, fuel: 3 }, () => W(soon)), tweak(v, { gather: { ...g0, at: S.t - 1 }, fuel: 2 }, () => W(short)), tweak(v, { gather: { ...g0, at: S.t - 1 }, fuel: 9 }, () => W(short)),
-        tweak(v, { gather: { ...g0, at: S.t + 3, until: S.t + 7.5 }, fuel: 0 }, () => W(soon)), tweak(v, { gather: null, fuel: 0 }, () => W(soon)), tweak(v, { gather: { ...g0, kind: 'wedding' }, fuel: 0 }, () => W(soon))];
-      ok('why-gather-fire: out and about to begin passes; burning, fuel to outlast it, hours off, nothing kept, another gathering each fail', r[0][1] === 0 && r[0][0] === 1 && r[1][2] === 'burning' && r[2][1] === 0 && r[3][2] === 'would-last' && r[4][2] === 'not-then' && r[5][2] === 'no-gathering' && r[6][2] === 'other-gathering', JSON.stringify(r));
+        tweak(v, { gather: { ...g0, at: S.t + 3, until: S.t + 7.5 }, fuel: 0 }, () => W(soon)), tweak(v, { gather: null, fuel: 0 }, () => W(soon)), tweak(v, { gather: { ...g0, kind: 'wedding' }, fuel: 0 }, () => W(soon)),
+        // (out on the hour the gathering ends, with more fuel than hours left from this minute: it does not last it; out an hour later, it does)
+        tweak(v, { gather: { ...g0, at: S.t - 1, until: Math.floor(S.t) + 5 }, fuel: 5 }, () => W(short)), tweak(v, { gather: { ...g0, at: S.t - 1, until: Math.floor(S.t) + 5 }, fuel: 6 }, () => W(short))];
+      ok('why-gather-fire: out and about to begin passes; burning, fuel to outlast it, hours off, nothing kept, another gathering each fail; out on the hour it ends passes, an hour after fails', r[0][1] === 0 && r[0][0] === 1 && r[1][2] === 'burning' && r[2][1] === 0 && r[3][2] === 'would-last' && r[4][2] === 'not-then' && r[5][2] === 'no-gathering' && r[6][2] === 'other-gathering' && r[7][0] === 1 && r[7][1] === 0 && r[8][2] === 'would-last', JSON.stringify(r));
       const said = 'The festival is about to begin, and the fire is out. Seeing to it.', S1 = () => ev('gather-fire-said', () => onNote(q, [S.ms, said])), st = v.stock;
       const a = tweak(v, { gather: g0, fuel: 0, stock: { ...st, wood: 5 } }, () => S1()), b = tweak(v, { gather: g0, fuel: 0, stock: { ...st, wood: 0 } }, () => S1()), c = tweak(v, { gather: g0, fuel: 4, stock: { ...st, wood: 5 } }, () => S1());
       ok('gather-fire-said: said with the fire out and wood in the store passes; with no wood, or the fire burning, fails', a[1] === 0 && a[0] === 1 && b[2] === 'no-wood' && c[2] === 'burning', JSON.stringify([a, b, c]));
