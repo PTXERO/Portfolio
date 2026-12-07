@@ -62,9 +62,11 @@ export function createMap(ctx) {
     const front = p.near != null ? pin.list.find((q) => q.key === p.near) : p, no = front ? pin.list.indexOf(front) + 1 : 0;
     return no ? { p, front, no } : null;
   }
+  // a pin's box on the map: about its place, and whole inside the map where the place is at the land's edge
+  const boxAt = (p, k) => [Math.max(1, Math.min(map.width - PIN_W - 1, Math.round(p.x * k) - (PIN_W - 1) / 2)), Math.max(1, Math.min(map.height - PIN_H - 1, Math.round(p.z * k) - (PIN_H - 1) / 2))];
   function drawPins(c, k) {
     const one = (p, no, on) => {
-      const x = Math.round(p.x * k) - (PIN_W - 1) / 2, y = Math.round(p.z * k) - (PIN_H - 1) / 2;
+      const [x, y] = boxAt(p, k);
       c.fillStyle = '#17110c'; c.fillRect(x - 1, y - 1, PIN_W + 2, PIN_H + 2); c.fillStyle = on ? '#ffd27a' : '#3a2b1e'; c.fillRect(x, y, PIN_W, PIN_H);
       c.fillStyle = on ? '#17110c' : '#ff9a3c'; c.fillRect(x, y, PIN_W, 1); c.fillRect(x, y + PIN_H - 1, PIN_W, 1); c.fillRect(x, y, 1, PIN_H); c.fillRect(x + PIN_W - 1, y, 1, PIN_H);
       c.fillStyle = on ? '#17110c' : '#ffd27a'; c.fillText(String(no), x + (PIN_W + 1) / 2, y + PIN_H - 4);
@@ -180,7 +182,7 @@ export function createMap(ctx) {
     // a pin's own box first (it is drawn over the names); then a name (the village's last: drawn over the places'), with a
     // few pixels' grace about the letters; then the nearest pin within a thumb's reach; then the land
     const k = map.width / S().N, pins = ui.big ? pin.list : [], take = (p) => { pin.sel = p.key; pin.lines = 0; pin.more = false; pin.open.clear(); panel.scrollTop = 0; paint(true); drawMap(); };
-    const on = pins.find((p) => Math.abs(p.x * k - mx) <= PIN_W / 2 + 1 && Math.abs(p.z * k - my) <= PIN_H / 2 + 1); if (on) return take(on);
+    const on = pins.find((p) => { const [x, y] = boxAt(p, k); return mx >= x - 1 && mx <= x + PIN_W && my >= y - 1 && my <= y + PIN_H; }); if (on) return take(on);
     const hit = names().reverse().find(([, x0, y0, w]) => mx >= x0 - 3 && mx <= x0 + w + 3 && my >= y0 - 15 && my <= y0 + 4);
     if (hit) { if (phone.matches && ui.big) showMap(false); ctx.open(hit[0]); return; }
     let best = null, bd = REACH; for (const p of pins) { const dd = Math.hypot(p.x * k - mx, p.z * k - my); if (dd <= bd) { best = p; bd = dd; } }
