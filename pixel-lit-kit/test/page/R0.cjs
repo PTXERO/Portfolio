@@ -66,7 +66,7 @@
 //           which is what a watcher's laptop draws, and which build 30's grass meets; the script alone held to its 5%
 //           where the pictures are equal, its number with the furniture in printed beside it, about 1.17, not hidden.
 //           The limits are as they were, 5%. The script's own measure is good to about a twentieth either way (build
-//           24's script alone took 9.2 to 10.2 ms over five pairs of pages), so when it reads over 5% the pages are
+//           24's script alone took 9.2 to 10.2 ms over six pairs of pages), so when it reads over 5% the pages are
 //           opened afresh and it is timed again, twice at most, and it fails if it is over every time. README, build 30.)
 // Run: node test/page/R0.cjs                      stamps; pixels of two bookmarks at a phone's size at looks 0 and 6;
 //                                                 world (240 frames held still); taps at both sizes; frame (O34: kept
@@ -569,7 +569,7 @@ async function speed(A, B, look, B0) {
   };
   const furn = await timed(false); let eq = await timed(true); const tried = [eq.r.js];
   // (The script alone takes about 10 ms, and build 24's own moves by a twentieth from one pair of pages to the next:
-  // 9.2 to 10.2 ms over five pairs. So one timing cannot hold a 5% limit: over it, the two are opened afresh and timed
+  // 9.2 to 10.2 ms over six pairs. So one timing cannot hold a 5% limit: over it, the two are opened afresh and timed
   // again, twice at most, and the check fails only if the script is over every time. That sees a script a tenth
   // dearer; a rise smaller than the measure's own spread it cannot see, and no single timing could.)
   while (eq.r.js > 1.05 && tried.length < 3) { const again = await timed(true); tried.push(again.r.js); if (again.r.js < eq.r.js) eq = again; }
