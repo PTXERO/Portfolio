@@ -438,9 +438,10 @@ function stamps() {
   // the sick, which the gathering's fire asks); and since build 28 the grass (src/grass.js: a gap under thick grass is
   // the grass's own shade, and createGround's soft; the Campfire, Emberwick and the workshop, which load it, are held to
   // build 26's pictures but for a few pixels by test/page/GR.cjs, and build 24's side of the pixels draws it too,
-  // test/page/R0-grass.cjs)
+  // test/page/R0-grass.cjs); and since build 29 the stories (demo/saga/story.js, a reader of the record beside stats.js
+  // that sim.js loads, and tools/story-digest.mjs, which prints a week of them)
   const ours = (f) => f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
-    || /^demo\/saga\/(sim|stats|work|sick)\.js$/.test(f) || /^tools\/(fixtures|saga-bench)\.mjs$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
@@ -461,12 +462,13 @@ async function speed(A, B, look) {
   const la = await load(A), lb = await load(B);
   // (what F0 and HL add on purpose, counted apart: the sim's digest and sim.hash, and props.js's roofs and windows)
   const size = (d, f) => (fs.existsSync(path.join(d, f)) ? fs.statSync(path.join(d, f)).size : 0), propsJs = fs.readFileSync(path.join(A.dir, 'demo/saga/page/props.js'), 'utf8');
-  const f0 = size(A.dir, 'demo/saga/stats.js') + size(A.dir, 'demo/saga/sim.js') - size(B.dir, 'demo/saga/sim.js'), hl = (propsJs.match(/\/\/ --- roofs and windows \(build 25\)[\s\S]*?(?=\/\/ --- homes and workshops)/) || [''])[0].length;
+  // (and since build 29 the stories: story.js, which sim.js loads beside stats.js, is counted with the baselines' bytes)
+  const f0 = size(A.dir, 'demo/saga/stats.js') + size(A.dir, 'demo/saga/story.js') + size(A.dir, 'demo/saga/sim.js') - size(B.dir, 'demo/saga/sim.js'), hl = (propsJs.match(/\/\/ --- roofs and windows \(build 25\)[\s\S]*?(?=\/\/ --- homes and workshops)/) || [''])[0].length;
   // (and since build 26 the shell, UI-0 and UI-1, new files the page loads on purpose: its core, the cards and the furniture)
   // (UI-1's second half retired panel.js into the books, the clock pane and the map: its bytes leave the split's own)
   const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture', 'book_village', 'book_people', 'book_chronicle', 'book_lore', 'clockpane', 'map', 'coach', 'inview'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
-    `${(own / 1024).toFixed(1)} KB but for F0's ${(f0 / 1024).toFixed(1)} KB (stats.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
+    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms, alternating, on the busy world lived at 1x, the people walking: each frame timed to the end of its drawing
   // (both in one browser, as build 25 timed them: the rounds take turns, so neither draws while the other is timed)
   const x = await open(A, 'desktop', q, { freeze: false }), y = await open(B, 'desktop', q, { freeze: false });
