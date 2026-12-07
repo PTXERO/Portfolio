@@ -54,13 +54,22 @@ void main(){
     }
   }
   if(blade.x<0.0){
-    // Bare soil between the blades.
-    vec2 g=groundOf(cell);
-    vec3 soil=uSoil*(.82+.36*kitHash(ivec2(cell)).x);
+    // Between the blades. Where the grass is thin, bare soil; under thick grass, the grass's own shade: the lower blades
+    // seen down between the tips, a dark green from the blades' colours, so that a gap reads as depth and not as a speck
+    // of earth. Wherever the terrain map has a colour (a path, a field, sand), that shows instead, as before.
+    vec2 g=groundOf(cell);vec4 m=maskAt(g);
     vec3 sp=vec3(g.x,0.0,g.y),up=vec3(0.0,1.0,0.0);vec2 rnd=kitHash(ivec2(cell)).xy;
+    vec3 soil=uSoil*(.82+.36*rnd.x);
+    vec4 tn=uHasTint>.5?textureLod(uTint,(g-uBounds.xy)/uBounds.zw,0.0):vec4(0.0);
+    float under=smoothstep(.45,.8,m.r)*(1.0-tn.a),sun=kitSunVis(sp,up,rnd);
+    if(under>0.0){
+      float tuft=kitNoise(g*.8)*.65+kitNoise(g*2.3+5.1)*.35;
+      soil=mix(soil,mix(uBlade[0],uBlade[1],tuft*.8)*(.52+.16*rnd.x),under);
+      sun*=1.0-.45*under;                                  // (the blades round it keep off some of the sun)
+    }
     if(uHasTint>.5){
       // An optional terrain map: rgb replaces the soil colour, mask.b marks water.
-      vec4 tn=textureLod(uTint,(g-uBounds.xy)/uBounds.zw,0.0);float wet=maskAt(g).b;
+      float wet=m.b;
       soil=mix(soil,tn.rgb*(.86+.28*rnd.x),tn.a);
       if(wet>.5){
         float rip=kitNoise(g*vec2(1.1,2.3)+vec2(uTime*.22,uTime*.31))*.6+kitNoise(g*3.7-vec2(uTime*.4,0.0))*.4;
@@ -70,7 +79,7 @@ void main(){
       }else soil=mix(soil,vec3(.8,.84,.9),uSnow*step(.3-uSnow*.25,kitNoise(g*1.9)*.6+rnd.x*.4));
     }
     gl_FragDepth=gl_FragCoord.z;
-    gl_FragColor=vec4(kitShade(soil,up,sp,0.0,kitSunVis(sp,up,rnd),rnd),1.0);
+    gl_FragColor=vec4(kitShade(soil,up,sp,0.0,sun,rnd),1.0);
     return;
   }
   float t=row/max(1.0,rows-1.0);
