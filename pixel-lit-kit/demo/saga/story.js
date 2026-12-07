@@ -27,6 +27,16 @@
 //   sim.story.became(id)        the tale the line with that id became ({ id, title }), or null
 //   sim.story.stamp()           a short key that changes when the record does (a line written, a tale begun, a new day):
 //                               a page draws again only when it changes. It reads four lengths and builds nothing.
+//   sim.story.life(id)          one person's life, alive or dead: the milestones in time order, each a true sentence with
+//                               its date, its lines and its why, and the everyday folded into counted rows ("Fought 351
+//                               times with 15 people, most often with Mika (120 times).")
+//   sim.story.family(id)        three generations round one person, the dead with the year they died
+//   sim.story.familyName(name)  everyone who bore a family name, and how each is tied to the others
+//   sim.story.village(id)       a village's history: its founding and why, whom it looked to in turn, its head counts, its
+//                               stories year by year, its dead
+//   sim.story.pins(span, o)     the places where something happened in a span, gathered by story and ranked for a map
+//   sim.story.years()           the years on record and how many lines each holds
+//                               (these six are set out in full where they are written, below)
 //
 // A story: { key, kind, ids (the lines it folds, oldest first), n, w (its weightiest line's weight), lead (the line to
 // open), who, villages, at ({x, z} to go to, or null), open (still going on), t0, t1, text (one true sentence), quoted
@@ -591,7 +601,408 @@ export function storyOf(S, o = {}) {
     return { rel, full };
   }
 
-  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where };
+  // ==== lives, families, villages and places (build 31) ========================================================================
+  // Four more questions, answered as the others are: by reading only, nothing until asked, the answer kept until a line
+  // is written or the hour turns. The shapes are set out at each function.
+  //
+  // Who is on record: the living, and the dead and gone as the world keeps them. (Somebody who has just died stands in
+  // both lists until the world sweeps: the dead record is the one read.)
+  const rec = (id) => (id ? S.dead[id] || index().folk.get(id) || null : null);
+  const HIM = (r) => (r.sex === 'f' ? 'her' : r.sex === 'm' ? 'him' : 'them'), HIS = (r) => (r.sex === 'f' ? 'her' : r.sex === 'm' ? 'his' : 'their');
+  const KIN = (r, f, m, x) => (r.sex === 'f' ? f : r.sex === 'm' ? m : x);
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const keep = (key, make) => { index(); const mk = `${key}|${Math.floor(S.t)}`; if (memo.has(mk)) return memo.get(mk); const out = make(); if (memo.size > 12) memo.clear(); memo.set(mk, out); return out; };
+  // One pass over the record and the people: the lines that name each person, each person's children (by the child's own
+  // record of its mother and father), wards, the dead who were wed to someone when they died, and who bore each family name.
+  let WX = null;
+  function whoIndex() {
+    const ix = index(), key = `${ix.stamp}|${S.people.length}`; if (WX && WX.key === key) return WX;
+    const E = ix.E, by = new Map(), kids = new Map(), wards = new Map(), late = new Map(), names = new Map(), all = [];
+    const push = (m, k, x) => { const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); };
+    for (let i = 0; i < ix.n; i++) for (const id of E[i].who) { const a = by.get(id); if (!a) by.set(id, [i]); else if (a[a.length - 1] !== i) a.push(i); }
+    for (const k in S.dead) all.push(S.dead[k]); for (const p of S.people) if (!S.dead[p.id]) all.push(p);
+    all.sort((a, b) => a.born - b.born || a.id - b.id);
+    for (const r of all) {
+      if (r.mother) push(kids, r.mother, r.id); if (r.father && r.father !== r.mother) push(kids, r.father, r.id);
+      if (r.guardian) push(wards, r.guardian, r.id); if (r.dead && r.spouse) push(late, r.spouse, r.id); push(names, r.family, r.id);
+    }
+    return (WX = { key, by, kids, wards, late, names, all });
+  }
+  // The founding line of a village, and the first village of all (the one with no parent).
+  const foundingOf = (vid) => { const h = IX.heads.get(vid), j = h ? IX.at(h[0][2]) : -1; return j >= 0 && IX.E[j].type === 'founding' ? IX.E[j] : null; };
+  // Whom a village looked to, in turn: the founding line and each 'now looks to' line. to: the hour the next was looked to
+  // (null: nobody after); still: the village looks to them today.
+  function headsOf(vid) {
+    const v = vil(vid), h = index().heads.get(vid) || [];
+    return h.map(([t, who, ev], k) => { const next = h[k + 1] || null, r = rec(who), last = !next; return { id: who, name: r ? r.name : null, v: vid, from: t, fromDate: label(t), to: next ? next[0] : r && r.dead && last ? r.died : null, toDate: next ? label(next[0]) : r && r.dead && last ? label(r.died) : null, still: last && !!v && v.head === who && !!r && !r.dead, died: !!r && !!r.dead && (next ? Math.abs(next[0] - r.died) < DAY : true), ev, next: next ? next[1] : null }; });
+  }
+  const lookedTo = (h, r) => (h.still ? `${V(h.v)} has looked to ${HIM(r)} ever since.` : h.died ? `${V(h.v)} looked to ${HIM(r)} until ${HIS(r)} death.` : h.to != null ? `${V(h.v)} looked to ${HIM(r)} until it turned to ${P(h.next) || 'another'}.` : '');
+
+  // life(id): one person's life, alive or dead (null: nobody of that id is on record).
+  //   { id, name, family, sex, epithet, dead, left (walked out of the valley: not known dead), born, died, age (whole years, now
+  //     or at death), village (now or at death), lines (how many lines name them), milestones, routine, death, tales }
+  //   milestones  in time order, one row each: { key, kind, type (its line's kind), t, t1, date (the full date), text (one
+  //               sentence about the person: it is said of them, so it does not begin with their name), quoted, quotes,
+  //               ids (the lines it stands for that name the person, oldest first), n, lead (the line to open), also (lines
+  //               that bear it out without naming the person), v (village), at ({x, z} or null), why, tale (the tale that
+  //               line became: { id, title }, or null), counts, marks, open (still going on), refs }
+  //     kind      came, born, child, wed, founded, head, moved, sick, hurt, buried, deed, death, other
+  //     quoted    true: the text is a line of the record, word for word. 'tail': it is that line from after the person's
+  //               name to its end ("Stood against the pack and killed a wolf."). false: a made sentence; then quotes lists
+  //               every run of words taken from a line ({ id, words }), and counts and marks every other number in it.
+  //     why       the cause on record: { id, kind, text, t, date }; for a sickness the true cause in the record's words,
+  //               and, for the first to fall ill, apart from it what the village says: said, right, says.
+  //   routine     the everyday, folded by kind, most lines first: { key, kind (the line's kind), n, ids, text, counts, marks,
+  //               with ({ id, name, n }: the commonest other party, or null), where ({ v, name, n }: the commonest village,
+  //               or null), t0, t1, first, last (full dates), refs }
+  //   death       for the dead: { t, date, cause (the record's words: 'of the flux'), age, v, ev, by (who laid them in the
+  //               ground, or null), buried (that line's id), grave ({ id, x, z, v } or null), first (the village's first
+  //               grave), text, why }; null for the living and for those who walked out
+  //   tales       the tales told of them: { id, title, ev, lost }
+  // What is a milestone and what is routine. A kind of line is routine when, in a valley of ten years, one person can
+  // have more than four of them (fights, raids, food carried to the hungry, tales carried, blame and the truth of it,
+  // tellings challenged, thefts, ground marked out, buildings finished); every other line is a milestone. A routine line that
+  // became a tale is lifted out as a deed. Each line that names the person is in exactly one milestone or one routine row.
+  const ROUTINE = { brawl: ['fought', 'fought'], raid: ['raided', 'sawraid'], gift: ['carried', 'carried'], tale: ['brought', 'passed'], dispute: ['corrected', 'challenged'], theft: ['stole', 'caught'], rumour: ['blamed', 'blamed'], truth: ['cleared', 'shown'], plan: ['planned', 'planned'], built: ['built', 'built'] };
+  const DEED = new Set(['wolfkill', 'starfall', 'carving', 'road', 'lamp', 'trade', 'belief', 'healing', 'epithet', 'adoption']);
+  function life(id) {
+    const r = rec(id); if (!r) return null;
+    return keep(`life:${id}`, () => {
+      const wx = whoIndex(), ix = IX, E = ix.E, mine = (wx.by.get(id) || []).map((i) => E[i]), dead = !!r.dead, him = HIM(r), his = HIS(r), used = new Set(), ms = [];
+      const nameRe = new RegExp(`^${esc(r.name)}(?: ${esc(r.family)})?(?: the [A-Z][A-Za-z'-]*| [A-Z][A-Za-z'-]*)? (?=[a-z])`);
+      // a line as it is said of the person: from after their name where the line begins with it, else the line whole
+      const said = (e) => { const m = nameRe.exec(e.text), rest = m ? e.text.slice(m[0].length) : ''; return m && !/^(and|or|with) /.test(rest) ? { text: cap(rest), quoted: 'tail' } : { text: e.text, quoted: true }; };
+      const refsOf = (L, more = []) => { const vs = [], ps = []; for (const e of L) { if (e.v != null && !vs.includes(e.v)) vs.push(e.v); for (const x of e.who) if (x !== id && !ps.includes(x)) ps.push(x); } return [...vs.map((v) => `v${v}`), ...ps.slice(0, 12).map((p) => `p${p}`), ...more]; };
+      const causeOf = (e, own) => { for (const b of e.because) { if (own.has(b)) continue; const j = ix.at(b); if (j < 0) continue; const c = E[j], sick = SICK.has(c.type) && c.d && c.d.why; return { id: c.id, kind: c.type, text: sick ? c.d.why : c.text, t: c.t, date: label(c.t) }; } return null; };
+      const add = (kind, L, text, o = {}) => {
+        const lead = o.lead || L[0] || null, own = new Set(L.map((e) => e.id)), t0 = o.t ?? (lead ? lead.t : 0), tale = lead ? became(lead.id) : null, also = o.also || [];
+        for (const e of L) used.add(e.id);
+        const m = { key: `${kind}:${lead ? lead.id : also[0] || 0}`, kind, type: lead ? lead.type : '', t: t0, t1: L.length ? L[L.length - 1].t : t0, date: label(t0), text, quoted: o.quoted || false, quotes: o.quotes || [], ids: L.map((e) => e.id), n: L.length,
+          lead: lead ? lead.id : also[0] || null, also, v: o.v ?? (lead ? lead.v : null), at: lead && lead.x != null ? { x: lead.x, z: lead.z } : null, why: o.why !== undefined ? o.why : lead ? causeOf(lead, own) : null, tale, counts: o.counts || [], marks: o.marks || [], open: !!o.open,
+          refs: [...refsOf(L, tale ? [`t${tale.id}`] : []), ...(o.refs || [])], ...o.more };
+        ms.push(m); return m;
+      };
+      const quote = (kind, e, o) => add(kind, [e], said(e).text, { quoted: said(e).quoted, ...o });
+
+      // ---- sickness: the lines of one bout together (the person's own, and those that name them as the first to have it)
+      const bouts = [], boutOf = new Map();
+      for (const e of mine) {
+        if (!SICK.has(e.type) || !e.d) continue;
+        const own = e.who[0] === id, ob = e.d.ob || 0;
+        let g = null;
+        if (ob) { for (let k = bouts.length - 1; k >= 0 && !g; k--) if (bouts[k].ob === ob) g = bouts[k]; if (g && own && g.own.some((x) => x.d.k === e.d.k)) g = null; }
+        else for (const b of e.because) if (boutOf.has(b)) { g = boutOf.get(b); break; }
+        if (!g) bouts.push(g = { ob, L: [], own: [] });
+        g.L.push(e); if (own) g.own.push(e); boutOf.set(e.id, g);
+      }
+      const whyOfBout = (g) => {
+        const on = g.own[0]; if (!on || !on.d.why) return null;
+        const ob = g.ob ? ix.obs.get(g.ob) : null, w = { id: on.id, kind: on.type, text: on.d.why, t: on.t, date: label(on.t) };
+        if (ob && ob.first === id && ob.say) Object.assign(w, { said: ob.say.text, right: !!ob.say.right, says: ob.say.k });
+        return w;
+      };
+
+      // ---- death, and what led to it: the sickness or the accident it came of, the death, the burial
+      const D = mine.find((e) => e.type === 'death' && e.who[0] === id) || null;
+      let death = null;
+      if (D) {
+        const t = teller(), B = mine.find((e) => e.type === 'burial' && e.who[1] === id) || null, A = mine.filter((e) => e.type === 'accident' && e.who[0] === id && D.because.includes(e.id));
+        const F = bouts.find((g) => g.L.some((e) => D.because.includes(e.id))) || null, lost = mine.filter((e) => e.type === 'lost' && e.who[0] === id && e.because.includes(D.id));
+        const L = [...(F ? F.L : []), ...A, D, ...(B ? [B] : []), ...lost].sort((a, b) => a.id - b.id), base = said(D), quotes = [];
+        let text = base.text, made = false;
+        if (F && F.own.length && base.quoted === 'tail') { const n = t.days(F.own[0], D); text = `${text.slice(0, -1)}, ${n < 1 ? 'within a day of' : n === 1 ? 'a day after' : `${n} days after`} falling ill.`; made = true; }
+        if (B) { const first = /: the first grave in /.test(B.text); text += ` ${P(B.who[0]) || 'They'} laid ${him} in the ground${first ? `: the first grave in ${V(B.v)}` : ''}.`; made = true; }
+        for (const e of lost) { text += ` ${e.text}`; quotes.push({ id: e.id, words: e.text }); made = true; }
+        if (made) quotes.unshift({ id: D.id, words: base.quoted === 'tail' ? base.text.charAt(0).toLowerCase() + base.text.slice(1, -1) : base.text });
+        const own = new Set(L.map((e) => e.id)), why = F ? whyOfBout(F) : causeOf(D, own), gr = S.graves.find((x) => x.who === id) || null;
+        if (F) bouts.splice(bouts.indexOf(F), 1);
+        death = { t: D.t, date: label(D.t), cause: r.cause, age: r.age, v: D.v, ev: D.id, by: B ? B.who[0] : null, buried: B ? B.id : null, grave: gr ? { id: gr.id, x: gr.x, z: gr.z, v: gr.v } : null, first: !!B && /: the first grave in /.test(B.text), text, why };
+        add('death', L, text, { lead: D, t: D.t, quoted: made ? false : base.quoted, quotes: made ? quotes : [], why, marks: t.marks, more: { cause: r.cause, by: death.by, grave: death.grave } });
+      }
+      for (const g of bouts) {
+        const on = g.own[0] || null, e0 = on || g.L[0], ob = g.ob ? ix.obs.get(g.ob) : null, ill = ILL[e0.d.k]?.name ?? 'a sickness', vn = V(e0.v), turned = on ? g.own.find((e) => e.d.k !== on.d.k) : null;
+        const first = g.L.some((e) => e.who[0] !== id) || (!!ob && ob.first === id && ob.n > 1);
+        let s, open = false;
+        if (!on) s = `Was the first to have ${ill} when it went round ${vn}`;
+        else {
+          s = first ? `Was the first in ${vn} to fall ill when ${ill} went round` : `Fell ill with ${ill}`;
+          if (turned) s += `, which turned to ${ILL[turned.d.k]?.name ?? 'something worse'}`;
+          // how it ended, where the record can say: still ill; over it (the living who no longer have it, the outbreak's own
+          // note of the case, or an outbreak that ended while they lived); for the dead with none of these, nothing
+          const ownIds = new Set(g.own.map((e) => e.id)), row = ob && ob.cases ? ob.cases.filter((c) => c[0] === id && ownIds.has(c[8])).pop() : null, cur = !dead && !!r.sick && ownIds.has(r.sick.ev);
+          if (cur) { s += ', and is ill with it still'; open = true; }
+          else if (!dead || (row && row[5] === 1) || (!row && ob && ob.t1 && r.died > ob.t1)) s += ', and got over it';       // (or it had left the village before they died)
+          else if (row && row[5] === 3) s += `, and was still ill at ${his} death`;
+        }
+        add('sick', g.L, `${s}.`, { lead: e0, why: whyOfBout(g), open });
+      }
+
+      // ---- every other line, in the record's order
+      const rows = new Map();
+      for (const e of mine) {
+        if (used.has(e.id)) continue;
+        const i = e.who.indexOf(id), rk = ROUTINE[e.type];
+        if (rk && !became(e.id)) { const k = rk[i ? 1 : 0]; if (!rows.has(k)) rows.set(k, { kind: e.type, L: [] }); rows.get(k).L.push(e); used.add(e.id); continue; }
+        if (rk) { quote('deed', e); continue; }
+        switch (e.type) {
+          case 'stranger': { const o = e.who.filter((x) => x !== id); add('came', [e], `Came out of the wild${o.length ? ` with ${list(o.map((x) => P(x) || 'another'))}` : ', a stranger,'} and asked ${V(e.v)} for a place at the fire.`); break; }
+          case 'birth': {
+            const born = e.who.filter((x) => { const c = rec(x); return !!c && c.mother === e.who[0] && Math.abs(c.born - e.t) < DAY; }), first = /: the first child born in /.test(e.text) ? `: the first child born in ${V(e.v)}` : '';
+            if (born.includes(id)) {
+              const twin = born.filter((x) => x !== id), nm = /, named after (the .+? of .+?)(?=: the first child born in |\.$)/.exec(e.text), M = P(r.mother), F = r.father && e.who.includes(r.father) ? P(r.father) : null;
+              add('born', [e], `Born in ${V(e.v)} to ${list([M || 'a mother not on record', ...(F ? [F] : [])])}${twin.length ? `, a twin with ${list(twin.map((x) => P(x) || 'another'))}` : ''}${nm ? `, named after ${nm[1]}` : ''}${first}.`, { quotes: nm ? [{ id: e.id, words: nm[1] }] : [] });
+            } else {
+              const other = e.who.find((x) => x !== id && !born.includes(x)), kid = (x) => { const c = rec(x); return `${KIN(c, 'a daughter', 'a son', 'a child')}, ${c.name},`; };
+              const what = born.length > 1 ? `twins, ${list(born.map((x) => P(x) || 'another'))},` : born.length ? kid(born[0]) : 'a child';
+              // (a child born after its father's death is told as that)
+              const text = dead && r.died < e.t ? `After ${his} death ${other ? P(other) || 'another' : 'another'} bore ${what.replace(/^a /, `${his} `).replace(/^twins/, `${his} twins`)}${first}.` : `Had ${what}${other ? ` with ${P(other) || 'another'}` : ''}${first}.`;
+              add('child', [e], text.replace(/,(?=[:.])/, ''), { more: { children: born } });
+            }
+            break;
+          }
+          case 'wedding': {
+            const q = e.who.find((x) => x !== id), qr = rec(q), cross = /, joining /.test(e.text), first = /: the first wedding at the fire of /.test(e.text) ? `: the first wedding at the fire of ${V(e.v)}` : '';
+            // (where the two were of different villages one of them moved: the one whose joining of their village is of that hour)
+            const moved = (x) => !!x && !x.dead && x.joined != null && Math.abs(x.joined - e.t) < 1;
+            const go = !cross ? '' : moved(r) ? `, and went to live in ${V(r.village)}` : moved(qr) ? `, who came to live in ${V(qr.village)}` : '';
+            add('wed', [e], `Wed ${P(q) || 'another'}${go}${first}.`, { more: { spouse: q || null, moved: cross && moved(r) ? r.village : null }, refs: cross && moved(r) ? [`v${r.village}`] : [] });
+            break;
+          }
+          case 'founding': case 'head': {
+            // (with it, how long the village looked to them: until the next it looked to, their death, or today)
+            const h = headsOf(e.v).find((x) => x.ev === e.id) || null, tail = h ? lookedTo(h, r) : '';
+            if (e.type === 'founding') { const b = said(e); add('founded', [e], tail ? `${b.text} ${tail}` : b.text, tail ? { quotes: [{ id: e.id, words: b.quoted === 'tail' ? b.text.charAt(0).toLowerCase() + b.text.slice(1) : b.text }], more: { looked: h } } : { quoted: b.quoted, more: { looked: h } }); }
+            else add('head', [e], h && h.still ? `${V(e.v)} came to look to ${him}, and does still.` : `${V(e.v)} came to look to ${him}.${tail ? ` ${tail}` : ''}`, { more: { looked: h } });
+            break;
+          }
+          case 'exodus': {
+            const u = S.villages.find((x) => x.parent === e.v && x.founded >= e.t - 1 && x.founded - e.t < 3 * DAY) || null, m = / and (one other|[a-z-]+ others) packed /.exec(e.text);
+            if (m) add('moved', [e], `Left ${V(e.v)} with ${m[1]} to found ${u ? `a new village, ${u.name}` : 'a new village'}.`, { quotes: [{ id: e.id, words: m[1] }], more: { to: u ? u.id : null }, refs: u ? [`v${u.id}`] : [] });
+            else quote('moved', e);
+            break;
+          }
+          case 'burial': quote(i === 0 ? 'buried' : 'other', e); break;
+          case 'attack': case 'accident': quote('hurt', e); break;
+          case 'leaving': quote('moved', e); break;
+          default: quote(DEED.has(e.type) ? 'deed' : 'other', e);
+        }
+      }
+
+      // ---- what no line says of them by name, but the record bears out
+      // The first party: whoever was born before the first fire, and neither came out of the wild nor was born here.
+      const v0 = S.villages.find((v) => !v.parent) || null, f0 = v0 ? foundingOf(v0.id) : null;
+      if (f0 && r.born < f0.t && !ms.some((m) => m.kind === 'came' || m.kind === 'born' || m.lead === f0.id)) add('came', [], `Came over the hills with the first party, to the place they called ${v0.name}.`, { also: [f0.id], t: f0.t, v: v0.id, why: null, refs: [`v${v0.id}`] });
+      // A founding party: the living who joined the village they are in at the very hour of its first fire.
+      const home = vil(r.village), fh = home && home.parent ? foundingOf(home.id) : null;
+      if (fh && !dead && r.joined != null && Math.abs(r.joined - fh.t) < 1 && r.born < fh.t - 1 && fh.who[0] !== id && !ms.some((m) => m.kind === 'moved' && m.to === home.id)) {
+        add('moved', [], `Left ${V(home.parent)} with the party that founded ${home.name}.`, { also: [fh.id], t: fh.t, v: home.id, why: null, more: { to: home.id }, refs: [`v${home.parent}`, `v${home.id}`] });
+      }
+      // the same line twice in one day (a wolf savaged them twice that night) is told once, with the count
+      for (let k = 0; k < ms.length; k++) {
+        const m = ms[k]; if (!m.quoted || m.n !== 1) continue;
+        const same = ms.filter((x, j) => j > k && x.quoted && x.n === 1 && x.kind === m.kind && x.text === m.text && calendarOf(x.t).day === calendarOf(m.t).day); if (!same.length) continue;
+        const t = teller(), words = m.quoted === 'tail' ? m.text.charAt(0).toLowerCase() + m.text.slice(1) : m.text, all = [m, ...same].sort((a, b) => a.lead - b.lead);
+        for (const x of same) ms.splice(ms.indexOf(x), 1);
+        Object.assign(m, { ids: all.map((x) => x.ids[0]), n: all.length, t1: all[all.length - 1].t, text: `${m.text} That happened ${t.times(all.map((x) => E[ix.at(x.ids[0])]), m.type)} that day.`, quoted: false, quotes: [{ id: m.ids[0], words }], counts: t.counts });
+      }
+      ms.sort((a, b) => a.t - b.t || (a.lead || 0) - (b.lead || 0));
+
+      // ---- the everyday, counted
+      const routine = [];
+      for (const [key, { kind, L }] of rows) {
+        const t = teller(), n = L.length, more = ms.some((m) => m.kind === 'deed' && m.type === kind);
+        // the commonest other party of a row, or the commonest village: [key, its lines], the latest where two are level
+        const most = (of) => { const by = new Map(); for (const e of L) { const k = of(e); if (k == null) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(e); } let top = null; for (const [k, a] of by) if (!top || a.length > top[1].length || (a.length === top[1].length && a[a.length - 1].id > top[1][top[1].length - 1].id)) top = [k, a]; return top ? { k: top[0], L: top[1], n: by.size, one: [...by.values()].map((a) => a[a.length - 1]) } : null; };
+        const other = (e) => e.who.find((x) => x !== id) ?? null, T = (a = L, what = kind) => t.times(a, what);
+        // (the commonest other party is named where there are several and one of them stands out: more than one line)
+        const mostly = (m, lead = 'most often') => (m && P(m.k) && m.n > 1 && m.L.length > 1 ? `, ${lead} ${P(m.k)} (${T(m.L)})` : '');
+        const one = (m) => !!(m && m.n === 1 && P(m.k));   // there was only ever the one other, and the record knows them
+        let s, w = null, at = null;
+        switch (key) {
+          case 'fought': w = most(other); s = w && P(w.k) && w.n === 1 ? `Fought ${P(w.k)} ${T()}` : `Fought ${T()}${w && w.n > 1 ? ` with ${t.per(w.one, kind, 'person')} people` : ''}${mostly(w, 'most often with')}`; break;
+          case 'raided': { at = most((e) => e.v); const seen = L.filter((e) => e.who.length > 1); s = at && at.n === 1 ? `Took food from ${V(at.k)}'s store by night ${T()}` : `Took food from other villages' stores by night ${T()}${at ? `, most often from ${V(at.k)}'s (${T(at.L)})` : ''}`; s += seen.length === n ? (n > 1 ? ', and was seen every time' : ', and was seen') : seen.length ? `, and was seen ${T(seen)}` : ', and was never seen'; break; }
+          case 'sawraid': w = most((e) => e.who[0]); at = most((e) => e.v); s = `Saw ${w && w.n === 1 && P(w.k) ? P(w.k) : 'people of other villages'} taking food from ${at && at.n === 1 ? `${V(at.k)}'s store` : 'the store'} by night ${T()}${mostly(w)}`; break;
+          case 'carried': { const to = (e) => { const j = e.because.length ? ix.at(e.because[0]) : -1; return j >= 0 && E[j].type === 'famine' ? E[j].v : null; }; at = most(to); s = `Carried food to ${at && at.n === 1 && at.L.length === n ? `hungry ${V(at.k)}` : 'a hungry village'} ${T()}${more ? ' besides' : ''}${at && at.n > 1 ? `, most often to ${V(at.k)} (${T(at.L)})` : ''}`; break; }
+          case 'brought': s = `Brought a tale to a village where nobody was telling it ${T()}`; break;
+          case 'passed': w = most(other); s = `Passed a tale on to another village${one(w) ? ` through ${P(w.k)}` : ''} ${T()}${mostly(w, 'most often through')}`; break;
+          case 'corrected': { w = most(other); const gave = L.filter((e) => / let it stand corrected\.$/.test(e.text)); s = `Was challenged${one(w) ? ` by ${P(w.k)}` : ''} over a telling at the fire ${T()}${mostly(w, 'most often by')}${gave.length === n ? (n > 1 ? ', and gave way every time' : ', and gave way') : gave.length ? `, and gave way ${T(gave)}` : ''}`; break; }
+          case 'challenged': w = most(other); s = `Challenged ${one(w) ? `${P(w.k)} over a telling` : 'a telling'} at the fire ${T()}${mostly(w, 'most often that of')}`; break;
+          case 'stole': w = most(other); s = `Was caught${one(w) ? ` by ${P(w.k)}` : ''} taking food from the store ${T()}${mostly(w, 'most often by')}`; break;
+          case 'caught': w = most(other); s = `Caught ${one(w) ? P(w.k) : 'people'} taking food from the store ${T()}${mostly(w)}`; break;
+          case 'blamed': { const wrong = L.filter((e) => e.d && e.d.false); at = most((e) => e.v); s = `Was named for food missing from the store ${T()}`; s += wrong.length === n ? (n > 1 ? ', every time wrongly' : ', wrongly') : wrong.length ? `, wrongly ${T(wrong)}` : n > 1 ? ', every time rightly' : ', rightly'; break; }
+          case 'cleared': s = `Was cleared ${T()} when the truth came out about who had stolen`; break;
+          case 'shown': s = `Was shown ${T()} to be the one who had stolen, when the truth came out`; break;
+          case 'planned': s = `Marked out ground to build on ${T()}`; break;
+          case 'built': s = `Did the most work on a building that was finished, ${T()}`; break;
+          default: s = `${L[0].text} That happened ${T()}`;
+        }
+        const wr = w && rec(w.k) ? { id: w.k, name: rec(w.k).name, n: w.L.length } : null, wh = at && vil(at.k) ? { v: at.k, name: V(at.k), n: at.L.length } : null;
+        routine.push({ key, kind, n, ids: L.map((e) => e.id), text: `${s}.`, counts: t.counts, marks: t.marks, with: wr, where: wh, t0: L[0].t, t1: L[n - 1].t, first: label(L[0].t), last: label(L[n - 1].t), refs: refsOf(L) });
+      }
+      routine.sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1));
+      const tales = S.tales.filter((x) => x.truth && x.truth.hero === id).map((x) => ({ id: x.id, title: title(x), ev: x.ev || null, lost: !!x.lost }));
+      return { id, name: r.name, family: r.family, sex: r.sex, epithet: r.epithet || '', dead: dead && !r.left, left: !!r.left, born: r.born, died: dead ? r.died : null, age: Math.floor(r.age), village: r.village, lines: mine.length, milestones: ms, routine, death, tales };
+    });
+  }
+
+  // family(id): three generations round one person, from the people's own records of mother, father, spouse and children.
+  //   { id, person, mother, father (a node or null: not on record), grandparents ([node + { through: 'mother' | 'father' }]),
+  //     spouses ([node + { now (wed to them today, or at the person's own death), wed (the wedding line's id, or null) }]),
+  //     siblings ([node + { half }]), children ([node + { other (the other parent's id), children: [node] }]),
+  //     guardian (who took the person in), wards, people (how many others the tree holds) }
+  //   a node: { id, name, family, sex, born, dead, left, died, year (the year they died, or left), age, village, place (its
+  //             name), rel ('mother', 'wife', 'half-brother', 'grandson', ...) }
+  // Children are everyone whose own record names the person as mother or father (so a child born after its father's
+  // death is there, though his record of children stopped at his death).
+  function node(id, rel, more) {
+    const r = rec(id); if (!r) return null;
+    const gone = !!r.dead;
+    return { id, name: r.name, family: r.family, sex: r.sex, born: r.born, dead: gone && !r.left, left: !!r.left, died: gone ? r.died : null, year: gone ? calendarOf(r.died).year : null, age: Math.floor(r.age), village: r.village, place: V(r.village), rel, ...more };
+  }
+  const kidsOf = (wx, x) => { const r = rec(x), a = (wx.kids.get(x) || []).slice(); if (r) for (const k of r.kids || []) if (!a.includes(k) && rec(k)) a.push(k); return a.sort((p, q) => rec(p).born - rec(q).born || p - q); };
+  const spousesOf = (wx, x) => {
+    const r = rec(x), out = [], put = (q, wed) => { if (!q || q === x || !rec(q)) return; const o = out.find((s) => s.id === q); if (o) { if (wed) o.wed = wed; } else out.push({ id: q, wed: wed || null }); };
+    for (const q of wx.late.get(x) || []) put(q);
+    for (const i of wx.by.get(x) || []) { const e = IX.E[i]; if (e.type === 'wedding') put(e.who.find((q) => q !== x), e.id); }
+    put(r.spouse);
+    return out.map((s) => ({ ...s, now: r.spouse === s.id }));
+  };
+  function family(id) {
+    const r = rec(id); if (!r) return null;
+    return keep(`family:${id}`, () => {
+      const wx = whoIndex(), seen = new Set(), N = (x, rel, more) => { const n = node(x, rel, more); if (n && x !== id) seen.add(x); return n; };
+      const rel = (x, f, m, o) => { const q = rec(x); return q ? KIN(q, f, m, o) : o; };
+      const mother = N(r.mother, 'mother'), father = N(r.father, 'father'), grandparents = [];
+      for (const [p, through] of [[r.mother, 'mother'], [r.father, 'father']]) { const q = rec(p); if (!q) continue; for (const [g, w] of [[q.mother, 'grandmother'], [q.father, 'grandfather']]) { const n = N(g, w, { through }); if (n) grandparents.push(n); } }
+      const spouses = spousesOf(wx, id).map((s) => N(s.id, rel(s.id, 'wife', 'husband', 'spouse'), { now: s.now, wed: s.wed }));
+      const sibs = []; for (const p of [r.mother, r.father]) if (p) for (const k of kidsOf(wx, p)) if (k !== id && !sibs.includes(k)) sibs.push(k);
+      const siblings = sibs.sort((p, q) => rec(p).born - rec(q).born || p - q).map((k) => { const q = rec(k), half = !(q.mother === r.mother && q.father === r.father); return N(k, `${half ? 'half-' : ''}${rel(k, 'sister', 'brother', 'sibling')}`, { half }); });
+      const children = kidsOf(wx, id).map((k) => { const q = rec(k); return N(k, rel(k, 'daughter', 'son', 'child'), { other: (q.mother === id ? q.father : q.mother) || null, children: kidsOf(wx, k).map((g) => N(g, rel(g, 'granddaughter', 'grandson', 'grandchild'))) }); });
+      const guardian = !r.dead && r.guardian ? N(r.guardian, 'guardian') : null, wards = (wx.wards.get(id) || []).map((k) => N(k, 'ward'));
+      return { id, person: node(id, 'self'), mother, father, grandparents, spouses, siblings, children, guardian, wards, people: seen.size };
+    });
+  }
+  // familyName(name): everyone who bore a family name, the eldest first, with how each is tied to the others.
+  //   { name, n, living, dead, people: [node + { how (words), by ('birth' | 'arrival'), mother, father, spouse (ids, where they
+  //     are on record) }], villages: [{ v, name, n }] (where the living are) }; null where nobody bore it
+  // how: a child of whom ("daughter of Halin and Lowyn"), else whose wife or husband among the name's bearers, else that
+  // they came to the valley with the name. A name can be a father's byname (a child of Uston Wolfsbane is a Wolfsbane).
+  function familyName(name) {
+    const wx = whoIndex(), ids = wx.names.get(name); if (!ids) return null;
+    return keep(`name:${name}`, () => {
+      const people = ids.map((x) => {
+        const r = rec(x), m = rec(r.mother), f = rec(r.father), sp = spousesOf(wx, x).map((s) => s.id), mate = sp.map(rec).find((q) => q.family === name) || null;
+        let how, by = 'arrival';
+        if (m || f) { by = 'birth'; how = `${KIN(r, 'daughter', 'son', 'child')} of ${list([m, f].filter(Boolean).map((q) => q.name))}`; if (f && f.family !== name && f.epithet === name) how += `; the name is ${f.name}'s byname`; }
+        else if (mate) how = `${KIN(r, 'wife', 'husband', 'spouse')} of ${mate.name}; came to the valley with the name`;
+        else how = 'came to the valley with the name';
+        return node(x, 'self', { how, by, mother: m ? m.id : null, father: f ? f.id : null, spouse: sp });
+      });
+      const at = new Map(); for (const p of people) if (!p.dead && !p.left) at.set(p.village, (at.get(p.village) || 0) + 1);
+      return { name, n: people.length, living: people.filter((p) => !p.dead && !p.left).length, dead: people.filter((p) => p.dead).length, people, villages: [...at].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([v, n]) => ({ v, name: V(v), n })) };
+    });
+  }
+
+  // village(id): a village's history (null: no such village).
+  //   { id, name, parent, founded, heads, numbers, years, lines, dead, gone, daughters }
+  //   founded   { t, date, by (the person the founding line names), from (the village they left, or null), id (the founding
+  //               line), text (that line, word for word), led ({ id, text }: the line of the leaving before it, or null),
+  //               why (the cause on record, as a story's why, or null), refs }
+  //   heads     whom it looked to, in turn: { id, name, from, fromDate, to, toDate, still, died, ev (the line), text }
+  //   numbers   { now, gives (what the record keeps, in words), rows ([day, heads]: every count on record, as kept),
+  //               years: [{ year, first, last, low, high (head counts on record that year), births, deaths, arrivals (the
+  //               lines' ids), text (one sentence; counts and marks account for its numbers) }] }
+  //   years     its stories year by year, the newest year first: { year, lines, stories }: the stories of the all-years
+  //               listing that hold a line of this village (or are its own), ranked among that year's by worth; each is a
+  //               copy with `here`, how many of its lines are this village's. Every line of the village is in exactly one.
+  //   dead      who died of it: { id, name, family, t, date, cause, age, ev, grave ({ id, x, z } or null) }, oldest first
+  //   gone      who walked out and did not come back; daughters: the villages founded from it: { id, name, t, date }
+  function village(vid) {
+    const v = vil(vid); if (!v) return null;
+    return keep(`village:${vid}`, () => {
+      const all = stories('all'), ix = IX, E = ix.E, f = foundingOf(vid), fst = all.stories.find((st) => st.key === `founding:${vid}`) || null;
+      const led = fst ? lines(fst).find((e) => e.type === 'exodus') || null : null;
+      const founded = { t: f ? f.t : v.founded, date: label(f ? f.t : v.founded), by: f ? f.who[0] || null : null, from: v.parent || null, id: f ? f.id : null, text: f ? f.text : '', led: led ? { id: led.id, text: led.text } : null, why: fst ? fst.why : null, refs: fst ? fst.refs : [`v${vid}`] };
+      const heads = headsOf(vid).map((h) => { const r = rec(h.id), nm = h.name || 'They'; return { ...h, text: h.still ? `${v.name} has looked to ${nm} since ${h.fromDate}.` : h.to != null ? `${v.name} looked to ${nm} from ${h.fromDate} until ${h.died && r ? `${HIS(r)} death, ` : ''}${h.toDate}.` : `${v.name} looked to ${nm} from ${h.fromDate}.` }; });
+      // its numbers: the head counts the world keeps (one a day; the older half thinned as the record grows), and the births,
+      // deaths and arrivals its lines tell of
+      const col = 2 + S.villages.indexOf(v), rows = []; for (const h of S.hist) if (h[col] != null) rows.push([h[0], h[col]]);
+      const byYear = new Map(), yr = (y) => { if (!byYear.has(y)) byYear.set(y, { year: y, first: null, last: null, low: null, high: null, births: [], deaths: [], arrivals: [] }); return byYear.get(y); };
+      for (const [d, n] of rows) { const y = yr(Math.floor(d / YEARDAYS) + 1); if (y.first == null) { y.first = n; y.firstDay = d; } y.last = n; y.lastDay = d; y.low = y.low == null ? n : Math.min(y.low, n); y.high = y.high == null ? n : Math.max(y.high, n); }
+      let mine = 0;
+      for (let i = 0; i < ix.n; i++) { const e = E[i]; if (e.v !== vid) continue; mine++; const k = e.type === 'birth' ? 'births' : e.type === 'death' ? 'deaths' : e.type === 'stranger' ? 'arrivals' : ''; if (k) yr(calendarOf(e.t).year)[k].push(e.id); }
+      const years = [...byYear.values()].sort((a, b) => a.year - b.year).map((y) => {
+        const t = teller(), L = (ids) => ids.map((id) => E[ix.at(id)]), parts = [];
+        if (y.first != null) { t.marks.push({ n: y.first, what: 'heads', day: y.firstDay }, { n: y.last, what: 'heads', day: y.lastDay }); parts.push(y.firstDay === y.lastDay ? `${y.first} people on the one day counted` : `${y.first} people at the first count and ${y.last} at the last`); }
+        const b = y.births.length ? `${t.num(L(y.births), 'birth')} ${y.births.length === 1 ? 'birth' : 'births'}` : '', d = y.deaths.length ? `${t.num(L(y.deaths), 'death')} ${y.deaths.length === 1 ? 'death' : 'deaths'}` : '';
+        if (b || d) parts.push([b, d].filter(Boolean).join(' and '));
+        if (y.arrivals.length) parts.push(`strangers were taken in ${t.times(L(y.arrivals), 'stranger')}`);
+        return { year: y.year, first: y.first, last: y.last, low: y.low, high: y.high, births: y.births, deaths: y.deaths, arrivals: y.arrivals, text: `Year ${y.year}: ${parts.join('; ') || 'nothing counted'}.`, counts: t.counts, marks: t.marks };
+      });
+      const numbers = { now: v.pop, gives: 'One count of heads a day; counts more than about two years old are kept every second day or less often.', rows, years };
+      const per = new Map(); for (const st of all.stories) { if (!st.villages.includes(vid)) continue; if (!per.has(st.year)) per.set(st.year, []); per.get(st.year).push(st); }
+      const told = [...per].sort((a, b) => b[0] - a[0]).map(([year, sts]) => {
+        const ranked = rank(sts); let n = 0;
+        for (const st of ranked) { st.here = 0; for (const id of st.ids) if (E[ix.at(id)].v === vid) st.here++; n += st.here; }
+        return { year, lines: n, stories: ranked };
+      });
+      const gr = new Map(); for (const g of S.graves) gr.set(g.who, g);
+      const dead = [], gone = [];
+      for (const k in S.dead) { const d = S.dead[k]; if (d.village !== vid) continue; const g = gr.get(d.id); (d.left ? gone : dead).push({ id: d.id, name: d.name, family: d.family, t: d.died, date: label(d.died), cause: d.left ? null : d.cause, age: Math.floor(d.age), ev: d.ev || null, grave: g ? { id: g.id, x: g.x, z: g.z } : null }); }
+      dead.sort((a, b) => a.t - b.t || a.id - b.id); gone.sort((a, b) => a.t - b.t || a.id - b.id);
+      const daughters = S.villages.filter((u) => u.parent === vid).map((u) => ({ id: u.id, name: u.name, t: u.founded, date: label(u.founded) }));
+      return { id: vid, name: v.name, parent: v.parent || null, founded, heads, numbers, years: told, lines: mine, dead, gone, daughters };
+    });
+  }
+
+  // pins(span, o): the places on the map where something happened in a span (any span stories() takes), gathered by story.
+  //   { span, pins, clear, stories, lines }
+  //   a pin: { key, story (the story it stands for), kind, text (the story's sentence), ids (the story's lines at this
+  //            place, oldest first), n, of (how many lines the story has in all), x, z, exact (the record gives this very
+  //            spot; false: the record gives the story no spot, and the pin stands at its village's fire), v (the village
+  //            its lines are of, or null), place ({ id, name }: the named place it lies in, or null), t0, t1, date (of its
+  //            last line), worth, rank (1 for the first), near (the key of the pin of more worth that it would crowd, or
+  //            null), more (how many pins of less worth it stands in front of) }
+  // A story's lines within o.near (6) metres of each other are one pin; a story with lines at several places has a pin
+  // at each, the place with the most lines first and each further place counting for less. Only stories with a line of
+  // weight o.min (2) or more are pinned. The pins come most worth first, in two runs: first those that stand at least
+  // o.gap (6) metres from every pin before them (`clear` of them: a map that shows the first twenty shows no two on top
+  // of each other while clear is twenty or more), then the ones they crowd out, each naming the pin it is near.
+  function pins(x, o = {}) {
+    const gap = o.gap ?? 6, min = o.min ?? 2, R = o.near ?? 6, sp = spanOf(x);
+    return keep(`pins:${sp.key}|${gap}|${min}|${R}`, () => {
+      const res = stories(x), ix = IX, E = ix.E, out = [];
+      for (const st of res.stories) {
+        if (st.w < min) continue;
+        const cl = [];
+        for (const id of st.ids) { const e = E[ix.at(id)]; if (e.x == null || e.z == null) continue; let c = cl.find((q) => apart(q, e) <= R); if (!c) cl.push(c = { x: e.x, z: e.z, L: [], exact: true }); c.L.push(e); }
+        if (!cl.length) { if (!st.at) continue; cl.push({ x: st.at.x, z: st.at.z, L: lines(st), exact: false }); }
+        cl.sort((p, q) => q.L.length - p.L.length || q.L[q.L.length - 1].id - p.L[p.L.length - 1].id);
+        cl.forEach((c, i) => {
+          const vs = new Map(); for (const e of c.L) if (e.v != null) vs.set(e.v, (vs.get(e.v) || 0) + 1);
+          let v = null, vn = 0; for (const [k, n] of vs) if (n > vn) { v = k; vn = n; } if (v == null) v = where(st).v;
+          let place = null, pd = Infinity; for (const p of S.places) { const d = apart(p, c); if (d < p.r && d < pd) { place = { id: p.id, name: p.name }; pd = d; } }
+          const last = c.L[c.L.length - 1];
+          out.push({ key: `${st.key}@${i}`, story: st, kind: st.kind, text: st.text, ids: c.L.map((e) => e.id), n: c.L.length, of: st.n, x: c.x, z: c.z, exact: c.exact, v, place, t0: c.L[0].t, t1: last.t, date: label(last.t), worth: Math.round(st.worth / (1 + i) * 10) / 10, rank: 0, near: null, more: 0 });
+        });
+      }
+      out.sort((p, q) => q.worth - p.worth || q.n - p.n || q.t1 - p.t1 || (p.key < q.key ? -1 : 1));
+      const clear = [], crowded = [];
+      for (const p of out) { const q = clear.find((c) => apart(c, p) < gap); if (q) { p.near = q.key; q.more++; crowded.push(p); } else clear.push(p); }
+      const ranked = [...clear, ...crowded]; ranked.forEach((p, i) => { p.rank = i + 1; });
+      return { span: res.span, pins: ranked, clear: clear.length, stories: res.stories.length, lines: res.lines };
+    });
+  }
+  // years(): the years on record, the oldest first: { year, from, to (hours), lines, now (the year it is) }.
+  function years() {
+    const ix = index(), E = ix.E, y1 = calendarOf(S.t).year, out = [];
+    for (let y = 1; y <= y1; y++) out.push({ year: y, from: (y - 1) * YEAR, to: y * YEAR, lines: 0, now: y === y1 });
+    for (let i = 0; i < ix.n; i++) { const y = calendarOf(E[i].t).year; if (y >= 1 && y <= y1) out[y - 1].lines++; }
+    return out;
+  }
+
+  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does).
 export function installStory(C) { C.story = storyOf(C.S, { title: C.title }); }
