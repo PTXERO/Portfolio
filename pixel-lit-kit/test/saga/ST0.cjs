@@ -162,6 +162,9 @@ const DAY = 24, YEAR = 365 * DAY;
     T.check(`${name}: the digest is five headlines of most worth and a true count of the rest`, dg.heads.length === Math.min(5, all.length) && dg.rest === all.length - dg.heads.length && dg.stories === all.length && restIds.every((s) => s.worth <= least)
       && dg.restLines === restIds.reduce((n, s) => n + s.n, 0) && dg.heads.every((h, i) => !i || h.worth <= dg.heads[i - 1].worth) && dg.heads.every((h) => h.text && (h.at === null || (typeof h.at.x === 'number' && typeof h.at.z === 'number')) && (h.why === null || typeof h.why.text === 'string')),
     `${dg.heads.length} headlines and ${dg.rest} smaller things (${dg.restLines} lines) since event ${mark}; ${dg.heads.filter((h) => h.why).length} with a why, ${dg.heads.filter((h) => h.at).length} with a place`);
+    const hl = dg.heads.reduce((n, h) => n + h.n, 0);
+    T.check(`${name}: the digest loses no line: headlines, the smaller things and the small talk add up to every line since the mark`, dg.more.length === dg.rest && dg.more.every((s, i) => restIds.includes(s) && (!i || s.worth <= dg.more[i - 1].worth)) && hl + dg.restLines + dg.faintLines === dg.lines && dg.lines === S.events.filter((e) => e.id > mark).length,
+      `${hl} + ${dg.restLines} + ${dg.faintLines} = ${dg.lines} lines (${dg.faint} small-talk stories)`);
     const wk = st.digest({ from: week.from, to: week.to }, { max: 3 });
     T.check(`${name}: a digest of a named week, three headlines`, wk.heads.length === Math.min(3, wk.stories) && wk.rest === wk.stories - wk.heads.length, `${wk.heads.length} + ${wk.rest}`);
 

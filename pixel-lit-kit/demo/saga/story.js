@@ -8,8 +8,9 @@
 //                               or year now), 'all' (every year, a year at a time), { year: n }, { from, to } in hours,
 //                               or { since: id } (every line after event id); { words: 'while you were away' } gives
 //                               the words a sentence uses for the span. -> { span, stories, lines }
-//   sim.story.digest(mark, o)   since a mark (an event id, or { t: hours }): the o.max (5) stories of most worth, and how
-//                               many more there are. -> { span, heads, rest, restLines, stories }
+//   sim.story.digest(mark, o)   since a mark (an event id, { t: hours } or { from, to }): the o.max (5) stories of most
+//                               worth, and how many more there are. -> { span, heads, more (the rest, by worth), rest,
+//                               restLines, stories, faint, faintLines (small talk below o.min), lines }
 //   sim.story.gloss(id, t, e)   who a person was at a time, as far as the record can truly say
 //   sim.story.ago(t, now)       a date in words beside the full date: { rel: '12 days ago', full: 'Year 10, Autumn 37' }
 //   sim.story.lines(story)      the lines a story folds, oldest first (what a tap unfolds)
@@ -362,7 +363,10 @@ export function storyOf(S, o = {}) {
     const max = o.max ?? 5, min = o.min ?? 2, words = o.words || 'since then';
     const res = stories(mark != null && typeof mark === 'object' ? (mark.t != null ? { from: mark.t, words } : { words, ...mark }) : { since: mark ?? 0, words });
     const seenAt = res.stories.filter((st) => st.w >= min).sort(byWorth), heads = seenAt.slice(0, max), rest = seenAt.slice(max);
-    return { span: res.span, heads, rest: rest.length, restLines: rest.reduce((n, st) => n + st.n, 0), stories: seenAt.length, lines: res.lines };
+    const sum = (L) => L.reduce((n, st) => n + st.n, 0), faint = res.stories.filter((st) => st.w < min);
+    // heads, then more (the rest, by worth: what a tap on 'and N smaller things' opens), then faint (small talk below min).
+    // Every line of the span is in exactly one of the three: lines === sum of heads + restLines + faintLines.
+    return { span: res.span, heads, more: rest, rest: rest.length, restLines: sum(rest), stories: seenAt.length, faint: faint.length, faintLines: sum(faint), lines: res.lines };
   }
   const lines = (st) => { const ix = index(); return st.ids.map((id) => ix.E[ix.at(id)]).filter(Boolean); };
 
