@@ -53,8 +53,9 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
     };
     const w = base.fork(); hours(w, 10);
     { const inc = w.S.people.filter((p) => !p.gone && p.inc); triple(w, 'mid-incubation', inc.length > 0 && !w.S.outbreaks.length, `${inc.length} carrying it unseen, no case yet`); }
-    // (on until the outbreak has three cases, or ten days)
-    for (let h = 0; h < 240 && !(w.S.outbreaks.find((o) => !o.t1)?.n >= 3); h++) hours(w, 1);
+    // (on until the outbreak has three cases, or twenty days: in build 27's world the third case comes at 253 h, in build
+    // 24's it came within ten days)
+    for (let h = 0; h < 480 && !(w.S.outbreaks.find((o) => !o.t1)?.n >= 3); h++) hours(w, 1);
     { const ob = w.S.outbreaks.find((o) => !o.t1); triple(w, 'mid-outbreak', !!ob && ob.n >= 3, ob ? `${ob.n} cases, ${carrying(w.S).length} carrying it` : 'no open outbreak'); }
     {
       // (a chill building, and one not long over: one soaked wading the cold river with the cold in them (the sim's own
