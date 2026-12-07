@@ -61,7 +61,7 @@ const DAY = 24, YEAR = 365 * DAY;
 
     // ---- 2. a life: every line once, counts true, sentences true ---------------------------------------------------------
     // the routine kinds, as the record has them: which row a line of that kind falls in, by the person's part in it
-    const ROW = { brawl: () => 'fought', raid: (i) => (i ? 'sawraid' : 'raided'), gift: () => 'carried', tale: (i) => (i ? 'passed' : 'brought'), dispute: (i) => (i ? 'challenged' : 'corrected'), theft: (i) => (i ? 'caught' : 'stole'), rumour: () => 'blamed', truth: (i) => (i ? 'shown' : 'cleared'), plan: () => 'planned', built: () => 'built' };
+    const ROW = { brawl: () => 'fought', raid: (i) => (i ? 'sawraid' : 'raided'), gift: () => 'carried', tale: (i) => (i ? 'passed' : 'brought'), dispute: (i) => (i ? 'challenged' : 'corrected'), theft: (i) => (i ? 'caught' : 'stole'), rumour: () => 'blamed', truth: (i) => (i ? 'shown' : 'cleared'), plan: () => 'planned', built: () => 'built', sulk: () => 'sulked' };
     const bad2 = [], bad3 = []; let nMs = 0, nRows = 0, nCounts = 0, nQuoted = 0, nMade = 0, nWhy = 0, nLines = 0, most = 0;
     const lives = new Map();
     for (const r of all) {

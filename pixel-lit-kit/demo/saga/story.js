@@ -28,8 +28,8 @@
 //   sim.story.stamp()           a short key that changes when the record does (a line written, a tale begun, a new day):
 //                               a page draws again only when it changes. It reads four lengths and builds nothing.
 //   sim.story.life(id)          one person's life, alive or dead: the milestones in time order, each a true sentence with
-//                               its date, its lines and its why, and the everyday folded into counted rows ("Fought 351
-//                               times with 15 people, most often with Mika (120 times).")
+//                               its date, its lines and its why, and the everyday folded into counted rows ("Fought 139
+//                               times with 9 people, most often with Rutha (72 times).")
 //   sim.story.family(id)        three generations round one person, the dead with the year they died
 //   sim.story.familyName(name)  everyone who bore a family name, and how each is tied to the others
 //   sim.story.village(id)       a village's history: its founding and why, whom it looked to in turn, its head counts, its
@@ -667,9 +667,10 @@ export function storyOf(S, o = {}) {
   //   tales       the tales told of them: { id, title, ev, lost }
   // What is a milestone and what is routine. A kind of line is routine when, in a valley of ten years, one person can
   // have more than four of them (fights, raids, food carried to the hungry, tales carried, blame and the truth of it,
-  // tellings challenged, thefts, ground marked out, buildings finished); every other line is a milestone. A routine line that
-  // became a tale is lifted out as a deed. Each line that names the person is in exactly one milestone or one routine row.
-  const ROUTINE = { brawl: ['fought', 'fought'], raid: ['raided', 'sawraid'], gift: ['carried', 'carried'], tale: ['brought', 'passed'], dispute: ['corrected', 'challenged'], theft: ['stole', 'caught'], rumour: ['blamed', 'blamed'], truth: ['cleared', 'shown'], plan: ['planned', 'planned'], built: ['built', 'built'] };
+  // tellings challenged, thefts, ground marked out, buildings finished; and walking off alone sick at heart, of which a
+  // young valley keeps five in three weeks for one person); every other line is a milestone. A routine line that became
+  // a tale is lifted out as a deed. Each line that names the person is in exactly one milestone or one routine row.
+  const ROUTINE = { brawl: ['fought', 'fought'], raid: ['raided', 'sawraid'], gift: ['carried', 'carried'], tale: ['brought', 'passed'], dispute: ['corrected', 'challenged'], theft: ['stole', 'caught'], rumour: ['blamed', 'blamed'], truth: ['cleared', 'shown'], plan: ['planned', 'planned'], built: ['built', 'built'], sulk: ['sulked', 'sulked'] };
   const DEED = new Set(['wolfkill', 'starfall', 'carving', 'road', 'lamp', 'trade', 'belief', 'healing', 'epithet', 'adoption']);
   function life(id) {
     const r = rec(id); if (!r) return null;
@@ -840,6 +841,7 @@ export function storyOf(S, o = {}) {
           case 'shown': s = `Was shown ${T()} to be the one who had stolen, when the truth came out`; break;
           case 'planned': s = `Marked out ground to build on ${T()}`; break;
           case 'built': s = `Did the most work on a building that was finished, ${T()}`; break;
+          case 'sulked': s = L.every((e) => / walked off alone, sick at heart\.$/.test(e.text)) ? `Walked off alone, sick at heart, ${T()}` : `Went off alone ${T()}`; break;
           default: s = `${L[0].text} That happened ${T()}`;
         }
         const wr = w && rec(w.k) ? { id: w.k, name: rec(w.k).name, n: w.L.length } : null, wh = at && vil(at.k) ? { v: at.k, name: V(at.k), n: at.L.length } : null;
