@@ -90,7 +90,7 @@ function graph(v) {
   vs.forEach((u, i) => line((r) => r[2 + i], VCOL[u.color] || VCOL[0])); line((r) => r[1], '#efe3c8');
   const own = vs.indexOf(v); if (own >= 0) { c.fillStyle = VCOL[v.color] || VCOL[0]; let was = null; for (let x = 0; x < W; x++) { const y = yOf(hist[Math.round(x / (W - 1) * (n - 1))][2 + own]); if (was == null) was = y; c.fillRect(x, Math.min(y, was) - 1, 1, Math.abs(y - was) + 2); was = y; } }
   const key = document.createElement('p'); key.className = 'gkey';
-  key.innerHTML = `People alive, by village: ${vs.map((u) => `<i class="dot" style="background:${VCOL[u.color] || VCOL[0]}"></i>${esc(u.name)}`).join(' ')}. The pale line is everyone${own >= 0 ? `, the thick one ${esc(v.name)}` : ''}. Most at once: ${max > 10 || hist.some((r) => r[1] === max) ? Math.max(...hist.map((r) => r[1])) : max}.`;
+  key.innerHTML = `People alive, by village: ${vs.map((u) => `<i class="dot" style="background:${VCOL[u.color] || VCOL[0]}"></i>${esc(u.name)}`).join(' ')}. The pale line is everyone.${own >= 0 ? ` The thick line is ${esc(v.name)}.` : ''} Most at once: ${max > 10 || hist.some((r) => r[1] === max) ? Math.max(...hist.map((r) => r[1])) : max}.`;
   box.append(key);
   const told2 = v ? sim.story.village(v.id) : null;
   if (told2 && told2.numbers.years.length) {

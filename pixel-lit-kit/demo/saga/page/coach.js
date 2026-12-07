@@ -30,7 +30,7 @@ export function createCoach(o) {
   const STEPS = [
     null,
     () => { const f = founding(); return ['Tap anyone', `${f ? `<p>${evText(f)}</p>` : ''}<p class="ask">Everyone here is busy with something. Tap a person to see what they are doing, and why.</p>`]; },
-    () => ['This is time', '<p>The clock up here is theirs: a second is a second. Tap it to make time run faster, let a night or a season go by, or turn back to an earlier moment. The four books below ask how the village is doing, who is who, what happened, and what they believe.</p>'],
+    () => ['This is time', '<p>The clock up here is theirs: a second is a second. Tap it to make time run faster, let a night or a season go by, or turn back to an earlier moment. The four books below ask how the village is doing, who is who, what happened, and what they believe. A person\'s card opens their life and their family, and the Map shows where each year\'s stories happened.</p>'],
     () => ['You are the weather', '<p>You are not their ruler. Rain, lightning, wolves, a stranger, a bounty, a falling star: pick a power, then a place on the land, and watch what they decide it meant.</p>'],
   ];
   let shown = '';
