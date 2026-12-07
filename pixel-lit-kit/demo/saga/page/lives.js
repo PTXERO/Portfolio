@@ -1,13 +1,14 @@
 // Emberwick Saga, the page: lives and places (build 31). Four cards that answer who somebody was, from what the record
 // holds (demo/saga/story.js: sim.story.life, family, familyName), each opened from a card and so on the stack: Back
 // returns to where it was opened from, and it has an address like any card.
-//   a life          (#card-life<id>) opened from a person's card, the living and the dead alike, by 'Their life': first
+//   a life          (#card-life<id>) opened from a person's card, the living and the dead alike, by 'Her life' or 'His
+//                   life' under the name: first
 //                   what mattered, oldest first, a sentence each with its day and its village; then the everyday as
 //                   counted rows ("Fought 20 times with 8 people ..."), each one tap from the lines it counts ('Show all
 //                   20 lines'). 'Why?' gives the cause on record in the record's words, with how long before it was; a
 //                   sickness's true cause is marked as what the village does not know, and what they say of it stands
 //                   apart. 'Go there' takes the picture to the place. The person's own card stays the quick look.
-//   a family        (#card-kin<id>) 'Their family': three generations each way as rows, the oldest at the top and each
+//   a family        (#card-kin<id>) 'Her family' or 'His family': three generations each way as rows, the oldest at the top and each
 //                   generation set in a step further (a drawn tree of boxes does not fit a phone: two names fill its
 //                   width). Everybody is a row to pick; the dead are greyed and say when they died; a parent the record
 //                   does not have is said in words, not left as an empty place.
@@ -26,6 +27,9 @@ const fullName = (p) => `${p.name}${p.family ? ` ${p.family}` : ''}`;
 const owns = (name) => `${name}'s`;
 const listOf = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 const HER = (sex) => (sex === 'f' ? 'her' : sex === 'm' ? 'him' : 'them');
+const HERS = (sex) => (sex === 'f' ? 'her' : sex === 'm' ? 'his' : 'their');
+// one of a thing is 'a' of it, beside the counts in figures ("a wife and 3 children", never "a wife and 1 child")
+const some = (n, one, more = one + 's') => (n === 1 ? `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}` : `${n} ${more}`);
 const aged = (age) => (age < 1 ? 'not yet a year old' : `aged ${Math.floor(age)}`);
 const yearsOld = (age) => (age < 1 ? 'not yet a year old' : `${Math.floor(age)} year${Math.floor(age) === 1 ? '' : 's'} old`);
 const chipLink = (ref, text) => `<a class="ln" href="#card-${ref}" data-ref="${ref}">${esc(text)}</a>`;
@@ -101,16 +105,16 @@ function lifeSub(L) {
   if (L.dead) return [`Died ${L.diedDate}, ${aged(L.age)} · ${born}`];
   return [cap(yearsOld(L.age)), v ? [' · of ', UI.L(`v${v.id}`, v.name)] : '', ` · ${born}`];
 }
-// how much the page holds, said before it: the lines that name them, what mattered, the everyday
+// how much the page holds, said once before it: the lines that name them. What follows is not announced here: each
+// heading below says what it holds ("What mattered: 4 things, the oldest first").
 function lifeHolds(L) {
-  const M = L.milestones.length, R = L.routine.length;
-  return `${L.lines ? `${many(L.lines, 'line')} of the record name${L.lines === 1 ? 's' : ''}` : 'No line of the record names'} ${L.name}. Here: the ${many(M, 'thing')} that mattered, the oldest first${R ? `, then the everyday in ${many(R, 'count')}` : ''}.`;
+  return L.lines ? `The Chronicle holds ${many(L.lines, 'line')} that name${L.lines === 1 ? 's' : ''} ${L.name}.` : `No line of the Chronicle names ${L.name}.`;
 }
 function registerLife() {
   const lifeOf = (c) => sim.story.life(c.rec.id);
   UI.card('life', {
     head: (c) => { const L = lifeOf(c), p = c.rec; return L ? { name: `${L.name} ${L.family}`.trim(), epithet: L.epithet || '', sub: lifeSub(L), pic: L.dead || L.left ? glyphSvg('dead') : faceSvg(p) } : { name: fullName(p), pic: glyphSvg('dead') }; },
-    now: (c) => { const L = lifeOf(c); return L ? lifeHolds(L) : 'Nothing of their life is on record.'; },
+    now: (c) => { const L = lifeOf(c); return L ? lifeHolds(L) : `Nothing of ${owns(c.rec.name)} life is on record.`; },
     links: (c) => { const L = lifeOf(c), id = c.rec.id; return [`kin${id}`, L && L.death && L.death.grave ? `g${L.death.grave.id}` : null].filter(Boolean); },
     open: ['mattered', 'everyday'],
   });
@@ -122,12 +126,12 @@ function registerLife() {
   });
   UI.section('life', 'everyday', 20, {
     label: 'Day to day', when: (c) => { const L = lifeOf(c); return !!L && L.routine.length > 0; }, stamp, act: lifeAct,
-    sum: (c) => { const R = lifeOf(c).routine, n = R.reduce((k, r) => k + r.n, 0); return `${many(n, 'line')} of the everyday, counted in ${many(R.length, 'row')}`; },
+    sum: (c) => { const R = lifeOf(c).routine, n = R.reduce((k, r) => k + r.n, 0); return `the everyday, added up: ${many(n, 'line')} in ${many(R.length, 'row')}`; },
     body: (c) => { const L = lifeOf(c), vw = viewOf(L.id); return `<ol class="chron">${L.routine.map((r, i) => routineRow(r, i, vw)).join('')}</ol>`; },
   });
   UI.section('life', 'tales', 30, {
-    label: 'Told of them', row: true, when: (c) => { const L = lifeOf(c); return !!L && L.tales.some((t) => UI.linkable(`t${t.id}`)); },
-    sum: (c) => { const T = lifeOf(c).tales.filter((t) => UI.linkable(`t${t.id}`)); return [T.length === 1 ? 'There is a tale of them: ' : 'There are tales of them: ', ...T.flatMap((t, i) => [i ? ', ' : '', UI.L(`t${t.id}`, t.title), t.lost ? ' (lost)' : '']), '.']; },
+    label: (c) => `Told of ${HER(c.rec.sex)}`, row: true, when: (c) => { const L = lifeOf(c); return !!L && L.tales.some((t) => UI.linkable(`t${t.id}`)); },
+    sum: (c) => { const T = lifeOf(c).tales.filter((t) => UI.linkable(`t${t.id}`)), her = HER(c.rec.sex); return [T.length === 1 ? `There is a tale of ${her}: ` : `There are tales of ${her}: `, ...T.flatMap((t, i) => [i ? ', ' : '', UI.L(`t${t.id}`, t.title), t.lost ? ' (lost)' : '']), '.']; },
   });
 }
 
@@ -144,9 +148,9 @@ const rowsOf = (rows) => `<ul class="rows kin">${rows.join('')}</ul>`;
 function kinCounts(F) {
   const gc = F.children.reduce((k, c) => k + c.children.length, 0), par = (F.mother ? 1 : 0) + (F.father ? 1 : 0), sp = F.spouses;
   return [
-    F.grandparents.length ? many(F.grandparents.length, 'grandparent') : '', par ? many(par, 'parent') : '',
-    sp.length ? (sp.length === 1 ? `a ${sp[0].rel}` : many(sp.length, 'spouse')) : '', F.siblings.length ? many(F.siblings.length, 'brother or sister', 'brothers and sisters') : '',
-    F.children.length ? many(F.children.length, 'child', 'children') : '', gc ? many(gc, 'grandchild', 'grandchildren') : '', F.guardian ? 'a guardian' : '', F.wards.length ? many(F.wards.length, 'ward') : '',
+    F.grandparents.length ? some(F.grandparents.length, 'grandparent') : '', par ? some(par, 'parent') : '',
+    sp.length ? (sp.length === 1 ? `a ${sp[0].rel}` : some(sp.length, 'spouse')) : '', F.siblings.length ? some(F.siblings.length, 'brother or sister', 'brothers and sisters') : '',
+    F.children.length ? some(F.children.length, 'child', 'children') : '', gc ? some(gc, 'grandchild', 'grandchildren') : '', F.guardian ? 'a guardian' : '', F.wards.length ? some(F.wards.length, 'ward') : '',
   ].filter(Boolean);
 }
 const gensOf = (F) => [F.grandparents.length > 0, !!(F.mother || F.father), true, F.children.length > 0, F.children.some((c) => c.children.length > 0)].filter(Boolean).length;
@@ -162,7 +166,7 @@ function treeHtml(F) {
     out.push(h4(F.children.some((c) => c.children.length) ? 'Children, and their children' : 'Children') + rowsOf(F.children.flatMap((c) => [kinRow(c, { g: 3, rel: withOf(c) }), ...c.children.map((g) => kinRow(g, { g: 4 }))])));
   }
   if (F.guardian) out.push(h4('Raised by') + rowsOf([kinRow(F.guardian, { g: 1 })]));
-  if (F.wards.length) out.push(h4('In their care') + rowsOf(F.wards.map((n) => kinRow(n, { g: 3 }))));
+  if (F.wards.length) out.push(h4(`In ${HERS(me.sex)} care`) + rowsOf(F.wards.map((n) => kinRow(n, { g: 3 }))));
   return out.join('');
 }
 function registerFamily() {
@@ -175,7 +179,7 @@ function registerFamily() {
   });
   UI.section('kin', 'tree', 10, {
     label: 'The family', when: (c) => { const F = famOf(c); return !!F && F.people > 0; }, stamp: () => sim.story.stamp(),
-    sum: () => 'pick a name to read about them',
+    sum: () => 'pick a name to read of that person',
     body: (c) => treeHtml(famOf(c)),
   });
 
@@ -201,7 +205,7 @@ function registerGrave() {
   const near = (F) => (F ? [F.mother, F.father, ...F.spouses, ...F.siblings, ...F.children].filter(Boolean) : []);
   UI.card('grave', {
     head: (c) => { const v = village(c.rec.v); return { name: cap(UI.nameOf(c.ref) || 'a grave'), sub: v ? ['in ', UI.L(`v${v.id}`, v.name)] : '', pic: glyphSvg('grave') }; },
-    voice: (c) => { const L = lifeOf(c), t = L && L.tales.find((x) => !x.lost); return t ? UI.telling(t.id, c.via) : null; },
+    voice: (c) => { const L = lifeOf(c), t = L && L.tales.find((x) => !x.lost); return t ? UI.telling(t.id, c.via, L.id) : null; },      // (and whether the name in the telling is still theirs)
     now: (c) => {
       const L = lifeOf(c), D = L && L.death, v = village(c.rec.v);
       if (!L || !D) return `A grave${v ? ` in ${v.name}` : ''}. The record does not say who lies here.`;
@@ -221,7 +225,7 @@ function registerGrave() {
     body: (c) => { const D = deathOf(c); return whyHtml(D.why, D.t); },
   });
   UI.section('grave', 'kin', 30, {
-    label: 'Their kin', when: (c) => !!lifeOf(c), stamp: () => sim.story.stamp(),
+    label: (c) => { const L = lifeOf(c); return `${cap(HERS(L ? L.sex : ''))} kin`; }, when: (c) => !!lifeOf(c), stamp: () => sim.story.stamp(),
     sum: (c) => { const k = near(famOf(c)).length; return k ? `${many(k, 'person', 'people')} on record, the nearest` : 'none on record'; },
     body: (c) => { const k = near(famOf(c)); return k.length ? rowsOf(k.map((n) => kinRow(n))) : `<p class="muted">No kin of ${esc(owns(lifeOf(c).name))} are on record.</p>`; },
   });

@@ -101,7 +101,10 @@ export function told(text, refs, t, e, seen, o = {}) {
       words = noteOf(g, o.card, str(i + 1));
     }
     if (!words) continue;
-    const by = /^ the [A-Z][\p{L}'’-]+/u.exec(str(i + 1)); if (by) { out += esc(by[0]); parts[i + 1] = str(i + 1).slice(by[0].length); }
+    // (the note follows the whole of a name: a byname, "Dusa the Wronged (...)", and their own family name or byname
+    // where the line gives it after the name it links, "Yrel Starfinder (...)")
+    const nx = str(i + 1), rec = UI.resolve(p.ref)?.rec, own = rec ? [rec.epithet, rec.family].find((w) => w && nx.startsWith(` ${w}`) && !/^[\p{L}]/u.test(nx.slice(w.length + 1))) : '';
+    const by = /^ the [A-Z][\p{L}'’-]+/u.exec(nx) || (own ? [` ${own}`] : null); if (by) { out += esc(by[0]); parts[i + 1] = nx.slice(by[0].length); }
     out += `<span class="gl"> (${esc(words)})</span>`;
   }
   return out;
@@ -207,9 +210,11 @@ function writtenOf(G, form) {
 }
 // Lines as the record wrote them, oldest first, `shown` of them at most, a sentence written several times once with its
 // days; then a button for the rest (o.more: its attributes). For a story unfolded, and for a counted row of somebody's
-// life (lives.js). o.bare: the list stands under a heading that says the year; o.view: the page that draws it.
+// life (lives.js). o.bare: the list stands under a heading that says the year; o.form: the one form of date the page
+// already uses over the list (the map's pin says "Autumn 31 to Autumn 45": its lines then say the day too, not "18 days
+// ago"); o.view: the page that draws it.
 export function written(L, shown, seen, o = {}) {
-  const G = sameOf(L), form = formOf(L, o.bare), more = G.slice(shown).reduce((k, g) => k + g.length, 0);
+  const G = sameOf(L), form = o.form ?? formOf(L, o.bare), more = G.slice(shown).reduce((k, g) => k + g.length, 0);
   let out = `<p class="muted">As it was written, oldest first:</p><ol class="chron">${G.slice(0, shown).map((g) => line(g[g.length - 1], seen, g.length > 1 ? { k: g.length, date: dateOf(g[0].t, g[g.length - 1].t, form), note: writtenOf(g, form), view: o.view } : { date: dateOf(g[0].t, g[0].t, form), view: o.view })).join('')}</ol>`;
   if (more > 0) out += `<button type="button" class="more" data-act="lines"${o.more ? ` ${o.more}` : ''}>${more} more of its lines</button>`;
   return out;
@@ -222,7 +227,7 @@ export function written(L, shown, seen, o = {}) {
 export function storyRow(st, i, seen, bare, vw = view) {
   const L = sim.story.lines(st), e = leadOf(st, L), all = st.all || st.n, single = all === 1, y = whyOfStory(st, e), wopen = !!y && vw.open.has(`s:${st.key}`), shown = single ? 0 : vw.unfold.get(st.key) || 0;
   const w = st.worth >= ERA_GREAT ? 4 : st.worth >= GREAT ? 3 : 2, btn = [];   // (the sentence's colour follows what the story is worth, not its weightiest line)
-  if (!single) btn.push(`<button type="button" class="fold" data-act="fold" data-s="${i}" aria-expanded="${shown > 0}">${shown ? 'Fold away' : st.bundle ? 'Show them one by one' : `Show all ${all} lines`}</button>`);
+  if (!single) btn.push(`<button type="button" class="fold" data-act="fold" data-s="${i}" aria-expanded="${shown > 0}">${shown ? 'Fold away' : st.bundle ? 'Show them one by one' : all === 2 ? 'Show both lines' : `Show all ${all} lines`}</button>`);
   if (y) btn.push(`<button type="button" class="why2" data-why="s${i}" data-n="${y.n}" aria-expanded="${wopen}">Why?</button>`);
   if (st.at) btn.push(`<button type="button" class="there" data-go="${st.at.x},${st.at.z}">Go there</button>`);
   const place = sim.story.where(st);

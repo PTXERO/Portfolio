@@ -1,4 +1,4 @@
-// Emberwick Saga, the page: the cards (UI-1). Every pickable kind's card in the shell's one grammar (head, Also, voice,
+// Emberwick Saga, the page: the cards (UI-1). Every pickable kind's card in the shell's one grammar (head, where it leads, Also, voice,
 // now, gauge, Why, sections, links, actions: shell.js SLOTS), the pickers that are the shell's own (the gathering slot,
 // 12, and the village's green, 85), and the renderer that draws the card on top of the stack and keeps its live fields
 // true once a second. Reading the world for a card never writes it.
@@ -101,7 +101,7 @@ function famSum(p) {
 }
 function toldOf(p) {
   const about = S.tales.filter((t) => t.truth.hero === p.id), namedFor = p.named ? S.tales.find((t) => t.id === p.named) : null;
-  return (about.length ? `<p class="fam">${S.dead[p.id] ? 'Remembered in' : 'There is a tale of them:'} ${about.map((t) => A(`t${t.id}`) + (t.lost ? ' (lost)' : '')).join(', ')}.</p>` : '') + (namedFor ? `<p class="fam">Named after the ${esc(p.name)} of ${A(`t${namedFor.id}`)}.</p>` : '');
+  return (about.length ? `<p class="fam">${S.dead[p.id] ? 'Remembered in' : `There is a tale of ${p.sex === 'f' ? 'her' : p.sex === 'm' ? 'him' : 'them'}:`} ${about.map((t) => A(`t${t.id}`) + (t.lost ? ' (lost)' : '')).join(', ')}.</p>` : '') + (namedFor ? `<p class="fam">Named after the ${esc(p.name)} of ${A(`t${namedFor.id}`)}.</p>` : '');
 }
 const lifeHtml = (p) => { const bio = lifeOf(p).slice(-14).reverse(); return bio.length ? `<ol class="chron">${bio.map((e) => evLi(e)).join('')}</ol>` : '<p class="muted">Nothing on record yet.</p>'; };
 const loreLi = ([t, L]) => { const from = L[3] ? sim.person(L[3]) : null; return `<li><span>${A(`t${t.id}`)}<small>${L[4] === 0 ? 'was there' : from ? `had it from ${esc(from.name)}` : t.far ? 'brought it from over the hills' : 'heard it told'}${L[0] ? ` · tells it: “${esc(sim.taleText(t, L[0]))}”` : ''}</small></span><b>${L[5] ? `told ${L[5]}×` : `heard ${L[2]}×`}</b></li>`; };
@@ -120,11 +120,12 @@ function registerPerson() {
     },
     links: ({ rec: p }) => [`v${p.village}`, ...famRefs(p), p.home ? `b${p.home}` : null].filter(Boolean),
     actions: ({ rec: p }) => [{ label: state.follow && state.sel === p.id ? 'Stop following' : 'Follow', follow: p.id }],
+    go: (c) => goRow(c),
     open: [],
   });
   // the rumour about them: what the village believes, and whether it is true
   const rumourOf = (p) => S.rumours.find((r) => r.open && r.about === p.id);
-  UI.section('person', 'said', 3, { label: 'Said of them', row: true, when: (c) => !!rumourOf(c.rec), sum: (c) => { const p = c.rec, r = rumourOf(p); return [`The village believes ${p.name} is a thief. `, r.truth === p.id ? 'They are right.' : ['They are wrong: it was ', UI.L(`p${r.truth}`), '.']]; } });
+  UI.section('person', 'said', 3, { label: (c) => `Said of ${c.rec.sex === 'f' ? 'her' : c.rec.sex === 'm' ? 'him' : 'them'}`, row: true, when: (c) => !!rumourOf(c.rec), sum: (c) => { const p = c.rec, r = rumourOf(p); return [`The village believes ${p.name} is a thief. `, r.truth === p.id ? 'They are right.' : ['They are wrong: it was ', UI.L(`p${r.truth}`), '.']]; } });
   UI.section('person', 'mind', 20, {
     label: 'Going through their mind', live: true,
     sum: (c) => { const m = c.rec.mind[c.rec.mind.length - 1]; return m ? m[1] : 'Nothing in particular.'; },
@@ -148,22 +149,22 @@ function registerPerson() {
     sum: (c) => { const r = relsOf(c.rec).slice(0, 3); return ['closest: ', ...r.flatMap(([q], i) => [i ? ', ' : '', UI.L(`p${q.id}`, q.name)])]; },
     body: (c) => { const rel = relsOf(c.rec); return `<div class="cols"><div><h3>Closest</h3><ul>${rel.slice(0, 3).map(relLi).join('')}</ul></div><div><h3>Coolest</h3><ul>${rel.slice(-2).reverse().map(relLi).join('')}</ul></div></div>`; },
   });
-  // their life and their family, each a page of its own (lives.js), one tap from here; below, the quick look keeps the
-  // latest lines that name them
-  const goRow = (c) => [UI.L(`life${c.rec.id}`, 'Their life'), ' ', UI.L(`kin${c.rec.id}`, 'Their family')];
+  // their life and their family, each a page of its own (lives.js), one tap from here: the two stand right under the
+  // name (the card's `go`), so that a tap on somebody in the picture shows them without a scroll. Below, the quick look
+  // keeps the latest lines that name them
+  const goRow = (c) => { const w = c.rec.sex === 'f' ? 'Her' : c.rec.sex === 'm' ? 'His' : 'Their'; return [UI.L(`life${c.rec.id}`, `${w} life`), ' ', UI.L(`kin${c.rec.id}`, `${w} family`)]; };
   const latest = (c, none) => { const n = lifeOf(c.rec).length; return n > 14 ? `the latest 14 of the ${n} lines that name them` : n ? `the ${many(n, 'line')} that name${n === 1 ? 's' : ''} them` : none; };
-  UI.section('person', 'go', 2, { label: 'Their life and family', row: true, sum: goRow });
   UI.section('person', 'life', 90, { label: 'Lately', live: true, sum: (c) => latest(c, 'Nothing on record yet.'), body: (c) => lifeHtml(c.rec) });
 
   // the dead (and those who walked away)
   UI.card('dead', {
     head: ({ rec: p }) => ({ name: `${p.name} ${p.family}`, epithet: p.epithet || '', sub: [`${p.left ? 'Left' : 'Died'} ${when(p.died)} · ${sim.years(p)}${p.role ? ` · ${p.role}` : ''}`], pic: glyphSvg('dead') }),
-    voice: ({ rec: p, via }) => { const t = S.tales.find((x) => x.truth.hero === p.id && !x.lost); return t ? UI.telling(t.id, via) : null; },
+    voice: ({ rec: p, via }) => { const t = S.tales.find((x) => x.truth.hero === p.id && !x.lost); return t ? UI.telling(t.id, via, p.id) : null; },
     now: ({ rec: p }) => { const v = village(p.village); return p.left ? 'Walked away and was not seen again.' : [`Died ${p.cause}.`, p.grave && v ? [' Buried in ', UI.L(`v${v.id}`, v.name), '.'] : '']; },
     links: ({ rec: p }) => [p.grave ? `g${p.grave}` : null, `v${p.village}`, ...famRefs(p)].filter(Boolean),
+    go: (c) => goRow(c),
   });
   UI.section('dead', 'family', 20, { label: 'Family', sum: (c) => famSum(c.rec), body: (c) => familyParts(c.rec).map((x) => `<p class="fam">${x}.</p>`).join('') + toldOf(c.rec) || '<p class="muted">No family on record.</p>' });
-  UI.section('dead', 'go', 2, { label: 'Their life and family', row: true, sum: goRow });
   UI.section('dead', 'life', 90, { label: 'Last on record', sum: (c) => latest(c, 'Nothing on record.'), body: (c) => lifeHtml(c.rec) });
 }
 
@@ -179,6 +180,7 @@ function registerVillage() {
     },
     gauge: ({ rec: v }) => (v.pop ? [{ label: 'Food', v: Math.min(1, sim.foodDays(v) / 60), bad: 0.1 }, { label: 'Wood', v: Math.min(1, (v.stock.wood || 0) / (20 + v.pop * 4)), bad: 0.15 }] : null),
     links: ({ rec: v }) => [v.head ? `p${v.head}` : null, ...S.buildings.filter((b) => b.v === v.id && b.kind === 'hearth').map((b) => `b${b.id}`)].filter(Boolean),
+    open: ['began', 'stories'],                                                     // (its history stands open: book_village.js)
   });
   UI.section('village', 'stores', 10, {
     label: 'Stores', when: (c) => c.rec.pop > 0, live: true,
@@ -444,6 +446,7 @@ export function createCardView({ doc = document, host, debug = false }) {
   const specOf = (kind, key) => UI.sectionsOf(kind).find((s) => s.key === key);
   function sectionNode(m, s) {
     const spec = specOf(m.kind, s.key) || {};
+    if (spec.heading) return { el: h('h3', { class: 'sec-h', 'data-key': s.key }, s.label), sum: h('span', null), row: true };      // (a heading over the sections that follow: 'Its history')
     if (spec.row || !spec.body) { const p = h('p', { class: 'row', 'data-key': s.key }); UI.setText(p, s.sum); return { el: p, sum: p, row: true }; }
     const sum = h('span', { class: 'sum' }), body = h('div', { class: 'sbody' });
     UI.setText(sum, s.sum);
@@ -468,6 +471,7 @@ export function createCardView({ doc = document, host, debug = false }) {
   function build(ref, m) {
     const el = h('article', { class: 'card2', 'data-ref': ref, 'data-kind': m.kind });
     const head = headNode(m); el.append(head.el);
+    if (m.go) { const go = h('p', { class: 'row c-go', 'data-key': 'go', 'data-slot': 'go' }); UI.setText(go, m.go); el.append(go); }      // (where the card leads, right under its name)
     const alsoEl = alsoNode(m); if (alsoEl) el.append(alsoEl);
     const voiceEl = m.voice ? UI.voiceNode(m.voice) : null; if (voiceEl) el.append(voiceEl);
     const now = h('p', { class: 'now', 'data-slot': 'now' }); if (m.now) UI.setText(now, m.now); else now.hidden = true; el.append(now);
@@ -480,7 +484,7 @@ export function createCardView({ doc = document, host, debug = false }) {
   }
   const swap = (oldEl, newEl, before) => { if (oldEl && newEl) oldEl.replaceWith(newEl); else if (oldEl) oldEl.remove(); else if (newEl) cur.el.insertBefore(newEl, before()); };
   // what follows a slot in the grammar's order (where a slot that was empty goes when it fills)
-  const after = (slot) => () => { const order = ['head', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'], i = order.indexOf(slot); for (const k of order.slice(i + 1)) { const n = cur.el.querySelector(`:scope > [data-slot="${k}"]`); if (n) return n; } return null; };
+  const after = (slot) => () => { const order = ['head', 'go', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'], i = order.indexOf(slot); for (const k of order.slice(i + 1)) { const n = cur.el.querySelector(`:scope > [data-slot="${k}"]`); if (n) return n; } return null; };
   const view = {
     el: null, ref: null, ms: 0,
     // show(ref, {also}) -> the card's element (built afresh for a new ref or kind, else patched)

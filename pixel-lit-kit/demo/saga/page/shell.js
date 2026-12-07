@@ -13,8 +13,8 @@ import { createSettings } from './settings.js?b=29';
 import { num } from '../legends.js?b=29';
 
 // The card's slots, in the one order every card has (ui.md 2.1, O25.1).
-export const SLOTS = ['head', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'];
-const SPEC_KEYS = new Set(['head', 'voice', 'now', 'gauge', 'why', 'links', 'actions', 'open']);
+export const SLOTS = ['head', 'go', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'];
+const SPEC_KEYS = new Set(['head', 'go', 'voice', 'now', 'gauge', 'why', 'links', 'actions', 'open']);      // (go: where the card leads, a row of links right under its name)
 // The clock menu's segments (ui.md 1.7).
 export const SEGMENTS = ['speed', 'back', 'ahead', 'worlds', 'comfort'];
 export const TOUCH_R = 22, TOUCH_R_BIG = 28;                                      // the touch box: 44 px targets, or 56
@@ -153,11 +153,12 @@ export function createShell(env = {}) {
     const head = spec.head(ctx) || {};
     if (!head.name) throw new Error(`card '${ctx.kind}': head(ctx) gives no name`);
     const m = { ref, kind: ctx.kind, head, also: [...new Set(opts.also || [])].filter((a) => a !== ref && R.resolve(a)).slice(0, 3) };
+    m.go = spec.go ? parts(spec.go(ctx)) : null;
     m.voice = spec.voice ? UI.voice(spec.voice(ctx)) : null;
     m.now = spec.now ? parts(spec.now(ctx)) : null; if (m.now && !plain(m.now).trim()) m.now = null;
     m.gauge = spec.gauge ? spec.gauge(ctx) ?? null : null;
     m.why = spec.why ? whyOf(spec.why(ctx)) : null;
-    m.sections = UI.sectionsOf(ctx.kind).filter((s) => !s.when || s.when(ctx)).map((s) => ({ key: s.key, label: s.label || s.key, order: s.order, sum: parts(s.sum(ctx)), plan: s.plan || null, deps: s.deps, open: openFolds.has(s.key) }));
+    m.sections = UI.sectionsOf(ctx.kind).filter((s) => !s.when || s.when(ctx)).map((s) => ({ key: s.key, label: (typeof s.label === 'function' ? s.label(ctx) : s.label) || s.key, order: s.order, sum: parts(s.sum(ctx)), plan: s.plan || null, deps: s.deps, open: openFolds.has(s.key) }));
     m.links = [...new Set(spec.links ? spec.links(ctx) || [] : [])].filter((l) => l !== ref && R.linkable(l));
     const acts = spec.actions ? [...(spec.actions(ctx) || [])].slice(0, 3) : [];
     if (R.posOf(ref) && !acts.some((a) => a.label === 'Show on the picture')) acts.unshift({ label: 'Show on the picture', show: ref });
@@ -165,11 +166,15 @@ export function createShell(env = {}) {
     return m;
   };
   UI.body = (ref, key, opts) => { const ctx = ctxOf(ref, opts); const s = ctx && UI.sectionsOf(ctx.kind).find((q) => q.key === key); return s && s.body ? s.body(ctx) : null; };
-  UI.fold = (kind, key, open) => { const all = { ...(UI.get('open') || {}) }, keys = new Set(all[kind] || []); if (open) keys.add(key); else keys.delete(key); all[kind] = [...keys]; UI.set('open', all); };
+  // (a fold opened or shut is remembered for its kind, beginning from the folds the kind opens with)
+  UI.fold = (kind, key, open) => { const all = { ...(UI.get('open') || {}) }, keys = new Set(all[kind] || (UI.cardOf(kind) || {}).open || []); if (open) keys.add(key); else keys.delete(key); all[kind] = [...keys]; UI.set('open', all); };
   // telling(taleId, via) -> {who, text} or null: a tale's words as the person you came from tells it ('as Maeya tells it,
   // and ten others'), or with no via (or one who does not carry it) as most of its living carriers tell it. Only the
   // living who hold that very version are counted.
-  UI.telling = (taleId, via = null) => {
+  // about (a person's id): on that person's own card or grave, the caption also says when the name in the telling is no
+  // longer theirs (a tale changes in the telling: the deed given to somebody better known, or to the teller's forebear),
+  // in the page's own words outside the quoted ones: what the villagers say and what is true are kept apart.
+  UI.telling = (taleId, via = null, about = null) => {
     const S = sim && sim.S; if (!S) return null;
     const tale = R.resolve(`t${taleId}`)?.rec; if (!tale) return null;
     const carriers = S.people.filter((p) => !p.gone && !S.dead[p.id] && p.lore && p.lore[tale.id]);
@@ -185,7 +190,8 @@ export function createShell(env = {}) {
     const others = carriers.filter((p) => p !== teller && p.lore[tale.id][0] === ver).length;
     const text = sim.taleText(tale, ver);
     if (!text) return null;
-    return { who: ['as ', UI.L(`p${teller.id}`, teller.name), ' tells it', others ? `, and ${num(others)} other${others === 1 ? '' : 's'}` : ''], text, ver, teller: `p${teller.id}`, n: others + 1 };
+    const f = ver && tale.vers[ver] ? tale.vers[ver].f : tale.truth, other = about != null && tale.truth.hero === about && f.name !== tale.truth.name ? f.name : '';
+    return { who: ['as ', UI.L(`p${teller.id}`, teller.name), ' tells it', others ? `, and ${num(others)} other${others === 1 ? '' : 's'}` : '', other ? `. As it is told now the name has become ${other}: it was ${tale.truth.name}.` : ''], text, ver, teller: `p${teller.id}`, n: others + 1, other };
   };
 
   // --- picking --------------------------------------------------------------------------------------------------------

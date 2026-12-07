@@ -67,7 +67,7 @@ function input(el) { if (el.dataset.find) { view.find = el.value; const box = el
 export function installPage() {
   UI.book(20, 'people', {
     label: 'People', key: 'p', question: "Who's who?",
-    help: 'Everyone in the valley, by the roof they sleep under, oldest first. Tap anyone for their card: what they are doing and why, what they carry in their heads, who they hold dear. From the card, \'Their life\' tells what mattered in it and counts the rest, and \'Their family\' shows three generations and the page of the family\'s name. The dead are kept on a page of their own, with their graves; a tap on a grave in the picture opens who lies there.',
+    help: 'Everyone in the valley, by the roof they sleep under, oldest first. Tap anyone for their card: what they are doing and why, what they carry in their heads, who they hold dear. Under the name on the card, \'Her life\' or \'His life\' tells what mattered in it and counts the rest, and \'Her family\' or \'His family\' shows three generations and the page of the family\'s name. The dead are kept on a page of their own, with their graves; a tap on a grave in the picture opens who lies there.',
     pages, first: 'all', draw, stamp, patch, input, set: (o) => Object.assign(view, o),
   });
 }
