@@ -250,15 +250,18 @@ export function installSick(C) {
     if (mates.length && mates.every((c) => c.asleep)) return `${q.name} lies sick with ${ill}, and everyone at home is asleep`;
     return `${q.name} lies sick with ${ill}, with nobody at home free to bring ${her} water`;      // (away, busy, sick, too small, or asleep with a little one awake)
   }
-  C.waterOption = (p, v, add) => {
-    if (p.sick || p.carry || p.asleep) return;
+  // The one lying sick and thirsty whom p should bring water to now, if any (the first on the village's list p is the carer for)
+  function waterTo(p, v) {
+    if (p.sick || p.carry || p.asleep || !v.thirsty) return null;
     for (const id of v.thirsty) {
       const q = C.living(id); if (!q || q === p || q.village !== v.id || !abedSick(q)) continue;
       C.settle(q); if (q.need.thirst >= THIRSTY || C.waterComing(q) || carerFor(q) !== p) continue;
-      add(1.3, 'bring water', () => bring(p, v, q), waterWhy(p, q));
-      return;
+      return q;
     }
-  };
+    return null;
+  }
+  C.waterOption = (p, v, add) => { const q = waterTo(p, v); if (q) add(1.3, 'bring water', () => bring(p, v, q), waterWhy(p, q)); };
+  C.waterDue = (p, v) => !!waterTo(p, v);
   // To the jar (or the water, when the jar is believed dry), then to the bedside: in at the door, or beside them where they lie.
   const drawSteps = (p, v, id) => { const w = C.waterFor(p, v); return w ? [['go', w.x, w.z], ['face', w.fx, w.fz], ['do', 20, 'lift'], ['fx', 'drawFor', id]] : null; };
   function bring(p, v, q) {

@@ -666,8 +666,9 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     const g = v.gather;
     // (the fire first: from an hour before a gathering until it ends, a fire that will not last to its end is fed before
     // anyone joins in, by one who can (two at most in a big village), with wood from the store; never by a child, the
-    // sick, or one carrying the dead. Not held back by the late hour, nor by the fire having a little in it: see gatherFire)
-    if (g && p.age >= HELPS && !p.sick && !p.carry && gatherFire(v, g, p)) {
+    // sick, or one carrying the dead, nor by one with a need that will not wait (parched, starving, frozen) or a sick one
+    // lying parched to bring water to. Not held back by the late hour, nor by the fire having a little in it: see gatherFire)
+    if (g && p.age >= HELPS && !p.sick && !p.carry && n.thirst >= 0.15 && n.food >= 0.15 && n.warm >= 0.2 && gatherFire(v, g, p) && !(v.thirsty && C.waterDue(p, v))) {
       const before = S.t < g.at, out = !(v.fuel > 0), why = `the ${g.kind} is ${before ? 'about to begin' : 'on'} and the fire ${out ? 'is out' : 'will not last it'}`;
       add(1.75, `feed the fire for the ${g.kind}`, () => { if (!gatherFire(v, g, p)) return false; plan(p, 'stoke', [['go', ...C.yardAt(v, 0.8, 0.3)], ['do', 4, 'lift'], ['fx', 'take', 'wood', 1], ['go', ...seat(p, v, 1.2)], ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']], `The ${g.kind} is ${before ? 'about to begin' : 'on'}, and the fire ${out ? 'is out' : 'will not last it'}. Seeing to it.`); }, why);
     }
