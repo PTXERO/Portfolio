@@ -161,7 +161,7 @@ const FREEZE = () => {
 let lanes = [];
 // Every piece of furniture round the picture, build 24's (its panel, the map, the tools, the status line, the title) and
 // build 26's (the strip, the bar, the board): out of the layout, so that each build's picture fills the window.
-const BARE = '#panel,.mast,#status,.saga .map,.saga .tools,.saga .strip,.saga .bar,.saga .board{display:none!important}';
+const BARE = '#panel,.mast,#status,.saga .map,.saga .tools,.saga .strip,.saga .bar,.saga .board,.saga .coach,.saga .catchup,.saga .inview{display:none!important}';
 async function open(b, vp, query, { freeze = true, lane = 0, bare = false } = {}) {
   const ctx = await lanes[lane].newContext(VP[vp]); if (freeze) await ctx.addInitScript(FREEZE);
   if (bare) await ctx.addInitScript((css) => { addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.append(st); }); }, BARE);
@@ -453,9 +453,10 @@ async function speed(A, B, look) {
   const size = (d, f) => (fs.existsSync(path.join(d, f)) ? fs.statSync(path.join(d, f)).size : 0), propsJs = fs.readFileSync(path.join(A.dir, 'demo/saga/page/props.js'), 'utf8');
   const f0 = size(A.dir, 'demo/saga/stats.js') + size(A.dir, 'demo/saga/sim.js') - size(B.dir, 'demo/saga/sim.js'), hl = (propsJs.match(/\/\/ --- roofs and windows \(build 25\)[\s\S]*?(?=\/\/ --- homes and workshops)/) || [''])[0].length;
   // (and since build 26 the shell, UI-0 and UI-1, new files the page loads on purpose: its core, the cards and the furniture)
-  const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui;
+  // (UI-1's second half retired panel.js into the books, the clock pane and the map: its bytes leave the split's own)
+  const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture', 'book_village', 'book_people', 'book_chronicle', 'book_lore', 'clockpane', 'map', 'coach', 'inview'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
-    `${(own / 1024).toFixed(1)} KB but for F0's ${(f0 / 1024).toFixed(1)} KB (stats.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's seven files), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
+    `${(own / 1024).toFixed(1)} KB but for F0's ${(f0 / 1024).toFixed(1)} KB (stats.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms, alternating, on the busy world lived at 1x, the people walking: each frame timed to the end of its drawing
   // (both in one browser, as build 25 timed them: the rounds take turns, so neither draws while the other is timed)
   const x = await open(A, 'desktop', q, { freeze: false }), y = await open(B, 'desktop', q, { freeze: false });

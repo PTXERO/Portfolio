@@ -17,7 +17,7 @@
 //           however fast time is let pass).
 //   markers a marker left in that snowy world once the snow has stopped (the frost holding), and returned to after the
 //           thaw, shows the roofs white again, as they were; one left after the thaw, in the frost with no snow since,
-//           shows them bare (panel.js's 'Turn back time', clicked: the marker keeps whether snow lay, and the world is
+//           shows them bare (the clock pane's 'Turn back time', clicked: the marker keeps whether snow lay, and the world is
 //           bound again with it).
 //   skip    the year-3 world (saga-b24-y3, autumn, in a frost) put away in the keeper as the page would have kept it,
 //           and the page opened with ?skip=2: snow falls on the second day and the frost holds, so the roofs are white
@@ -301,12 +301,12 @@ const FREEZE = () => {
         out.marks = [m1, m2].map((m) => (m ? `${m.label}${m.snowLay ? ', snow lying' : ''}` : 'none'));
         // returning: the world bound again from the marker, two frames drawn, and what its roofed buildings in view show
         const back = (i) => {
-          snaps.splice(0, snaps.length, m1, m2); sg.panel.show('powers'); sg.panel.update(true);
+          snaps.splice(0, snaps.length, m1, m2); if (sg.UI.state.menu !== 'back') sg.UI.toggleMenu('back'); sg.panel.update(true);
           const b = document.querySelector(`[data-snap="${i}"]`); if (!b) return null; b.click(); draw(2);
           const roofs = [...sg.statics.values()].filter((e) => e.b && ROOFED.includes(e.b.kind) && e.b.prog >= 1 && e.sprites[0].object.visible);
           return { n: roofs.length, snowy: roofs.filter((e) => (e.look || '').endsWith('snow')).length, fell: wv.snowFell, white: st.roofsWhite(), ground: +wv.snow.toFixed(2), kind: sg.sim.S.weather.kind, said: sg.panel.ui.note || '' };
         };
-        out.back1 = back(0); out.back2 = back(1); sg.panel.show('chronicle');
+        out.back1 = back(0); out.back2 = back(1); sg.UI.closeAll();
         return out;
       }, { THAW, FROST, ROOFED });
       check(`snow, after: the snow stops in a frost and the ${seq.n} roofs keep it; a thaw takes it off on the next frame; frost again with no snow falling leaves them bare`,

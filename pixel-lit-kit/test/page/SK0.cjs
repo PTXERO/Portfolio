@@ -57,7 +57,7 @@ const server = http.createServer((req, res) => {
     return { stamp: b, ev, whys, before: sim.save(), sick: sim.S.people.filter((p) => !p.gone && p.sick).length, id };
   }, who ? who.id : 0);
   fs.mkdirSync(OUT, { recursive: true });
-  if (await page.$('.mast .begin')) { await page.click('.mast .begin'); await page.waitForTimeout(150); }      // (the title card folded away, as the first tap does)
+  await page.evaluate(() => window.saga.panel.fold());                     // (the first visit put away, as Skip does)
 
   // ---- the card of one lying abed ----
   if (who) {
@@ -75,12 +75,13 @@ const server = http.createServer((req, res) => {
   } else check('someone lay abed with the cough in 30 days', false, 'nobody');
 
   // ---- the Chronicle's 'because' ----
-  const book = async () => { await page.evaluate(async () => { const UI = window.saga.UI; UI.closeAll(); for (let i = 0; i < 100 && UI.state.stack.length; i++) await new Promise((r) => setTimeout(r, 5)); UI.openBook('chronicle'); window.saga.panel.update(true); }); };
+  const book = async () => { await page.evaluate(async () => { const UI = window.saga.UI; UI.closeAll(); for (let i = 0; i < 100 && UI.state.stack.length; i++) await new Promise((r) => setTimeout(r, 5)); UI.openBook('chronicle', 'year'); window.saga.panel.update(true); }); };
   await book();
   const opened = [];
-  // (the great ones are listed in the Chronicle and opened with a tap, on the event's card; a single case's entry ('ill')
-  // opens as a tap on it in a card's life opens it: its card, by its ref)
-  const open = async (id) => { const sel = `.bookpane ol.chron li.ev[data-e="${id}"]`; if (await page.$(sel)) { await page.click(sel); } else await page.evaluate((x) => window.saga.furniture.open(`e${x}`, { fresh: true }), id); await page.waitForTimeout(150); };
+  // (the great ones are listed in the Chronicle's year and opened with a tap on the line (on its date, clear of the names
+  // in it, which open their own cards), on the event's card; a single case's entry ('ill') opens as a tap on it in a
+  // card's life opens it: its card, by its ref)
+  const open = async (id) => { const sel = `.bookpane ol.chron li.ev[data-e="${id}"] time`; if (await page.$(sel)) { await page.click(sel); } else await page.evaluate((x) => window.saga.furniture.open(`e${x}`, { fresh: true }), id); await page.waitForTimeout(150); };
   const shut = book;
   // (every sickness entry of the world, not only the last few)
   for (const id of info.ev.slice().reverse()) {
