@@ -4,33 +4,41 @@
 // a board beside the picture) and a wide window (lay-board: one strip with the books at its right end, a board down the
 // right-hand side). The strip holds the clock (a button: the clock pane), the season and the weather, a warning when a
 // village goes hungry and the now-line (the newest event, until UI-3 scores what is happening). The bar holds pause, the
-// time chip and the four books. The rail holds the tools over the picture. The board (or the sheet) holds the card on top
-// of the stack, a book (build 25's five tabs, hosted until UI-1b) or the clock pane.
+// time chip and the four books. The rail holds the tools over the picture: a power's Cancel, the Powers, zoom, the map,
+// fullscreen (and the picture step, chip.js). The board (or the sheet) holds the card on top of the stack, a book (its
+// pages in a pager, its '?' in the card bar) or the clock pane (clockpane.js).
+// Over the picture, now and then: the first visit (coach.js), the catch-up card for somebody coming back (until UI-3's
+// digest), and the list of what is in view (inview.js).
 // The camera rule: when the board or the sheet comes and goes the picture keeps its place, and the thing whose card is on
 // top is flown into the part of the picture left free if it would be hidden.
-// It schedules nothing of its own: its once-a-second writes run on the page's frame (tick), and write only what changed.
+// It schedules nothing of its own: its once-a-second writes run on the page's frame (tick), and write only what changed;
+// a book is drawn again only when the key of what it shows (its stamp) changes, and otherwise only its live marks patched.
 import { UI, sim, S, state, stage, ground2, wx } from './hub.js?b=25';
-import { createPanel } from './panel.js?b=25';
-import { createCardView, kindWord } from './cards.js?b=25';
+import { createCardView, kindWord, esc } from './cards.js?b=25';
+import { createClockPane } from './clockpane.js?b=25';
+import { createMap } from './map.js?b=25';
+import { createCoach } from './coach.js?b=25';
+import { createInView } from './inview.js?b=25';
 import { SEASONS } from '../world.js?b=25';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
-// The books: four in the bar, each carrying one of build 25's tabs until UI-1b gives them pages of their own; Powers is
-// reached from its tab, from the clock pane, and at #book-powers.
-const BOOKS = [[10, 'village', 'Village', 'v', 'history'], [20, 'people', 'People', 'p', 'people'], [30, 'chronicle', 'Chronicle', 'c', 'chronicle'], [40, 'lore', 'Lore', 'l', 'legends'], [50, 'powers', 'Powers', null, 'powers']];
-const TAB_BOOK = Object.fromEntries(BOOKS.map((b) => [b[4], b[1]]));
+// build 25's tab names, as the page and its tests still ask for them (saga.panel.show): the book that carries each
+const TAB_BOOK = { chronicle: 'chronicle', people: 'people', legends: 'lore', history: 'village', powers: 'powers' };
 const ICON = {
   village: ['.#.......', '.####....', '.######..', '.####....', '.#.......', '.#..###..', '.#.#####.', '.#.#.#.#.', '#########'],
   people: ['...###...', '...###...', '...###...', '....#....', '.#######.', '.#.###.#.', '...###...', '...#.#...', '..##.##..'],
   chronicle: ['.#######.', '#.......#', '#.#####.#', '#.......#', '#.###...#', '#.......#', '#.#####.#', '#.......#', '.#######.'],
   lore: ['....#....', '....##...', '...###...', '..####.#.', '..#####..', '.###.###.', '.##...##.', '.###.###.', '..#####..'],
+  powers: ['.....###.', '....###..', '...###...', '..######.', '....###..', '...###...', '..###....', '..##.....', '.#.......'],
   play: ['.........', '.##......', '.####....', '.######..', '.########', '.######..', '.####....', '.##......', '.........'],
   pause: ['.........', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.###.###.', '.........'],
   glass: ['#########', '.#.....#.', '.##...##.', '..##.##..', '...###...', '..#.#.#..', '.#..#..#.', '.#.###.#.', '#########'],
   close: ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'],
+  plus: ['.........', '...###...', '...###...', '.#######.', '.#######.', '.#######.', '...###...', '...###...', '.........'],
+  minus: ['.........', '.........', '.........', '.#######.', '.#######.', '.#######.', '.........', '.........', '.........'],
+  full: ['###...###', '#.......#', '#.......#', '.........', '.........', '.........', '#.......#', '#.......#', '###...###'],
 };
 const icoHtml = (name, px = 2) => { let d = ''; ICON[name].forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') { let w = 1; while (row[x + w] === '#') w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w - 1; } }); return `<svg class="ico" viewBox="0 0 9 9" width="${9 * px}" height="${9 * px}" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="${d}"/></svg>`; };
-const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 
 // The viewer's comfort (settings.js): the text step (Larger, 4/3, on a 3x phone whose short side is under 400 px,
 // until changed, then as chosen) and the hand the rails sit for.
@@ -39,39 +47,44 @@ function largerFirst() { try { return (devicePixelRatio || 1) >= 3 && Math.min(s
 export function installPage() {
   UI.setting('text', { label: 'Text size', values: ['standard', 'larger'], default: largerFirst, apply: (v) => applyText(v) });
   UI.setting('hand', { label: 'Hand', values: ['right', 'left'], default: 'right', apply: (v) => applyHand(v) });
-  for (const [o, id, label, key, tab] of BOOKS) UI.book(o, id, { label, key, tab });
 }
 
 // createFurniture(ctx) -> the furniture, made over the page's picture. ctx: {canvas, layout, setRate, pass, syncClock,
-// stepWith, yours, setTool, zoomBy, focusOn, bind, createSim, say, setAway, keeps, wake}
+// stepWith, yours, setTool, zoomBy, focusOn, bind, createSim, say, setAway, keeps, wake, first (the first visit is due),
+// hint (the one line said when the first visit is skipped)}
 export function createFurniture(ctx) {
   const doc = document, body = doc.body, root = doc.documentElement, view = ctx.canvas.parentElement, saga = view.parentElement;
   const h = (tag, attrs, ...kids) => { const el = doc.createElement(tag); if (attrs) for (const k in attrs) if (attrs[k] != null && attrs[k] !== false) el.setAttribute(k, attrs[k] === true ? '' : attrs[k]); for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : doc.createTextNode(String(c))); return el; };
   const ico = (name, px) => { const t = doc.createElement('template'); t.innerHTML = icoHtml(name, px); return t.content.firstChild; };
   let lay = '', mode = null, cover = '', free0 = null, sized = '';
+  const books = () => UI.books(), bookOf = (id) => books().find((b) => b.id === id) || null;
+  const valOf = (x) => (typeof x === 'function' ? x() : x);
 
-  // --- the rail (the tools over the picture: chip.js puts the picture step here too) ------------------------------
-  const rail = h('div', { class: 'tools rail', role: 'toolbar', 'aria-label': 'The picture' });
-  view.append(rail);
-
-  // --- build 25's tabs and time controls, hosted -------------------------------------------------------------------
-  const cardHost = h('div', { class: 'pane cardpane' }), bookPane = h('div', { class: 'pane bookpane' }), clockPane = h('div', { class: 'pane clockpane' });
-  const pctx = Object.create(ctx);                                    // (ctx's getters, sim and keeps, read through)
-  const panel = createPanel(Object.assign(pctx, {
-    rail, state,
-    free: () => measure(),
-    visible: () => mode === 'book',
-    showTab: (tab) => { const id = TAB_BOOK[tab]; if (id) UI.openBook(id); },
-    openRef: (ref) => open(ref, {}),
-    closeAll: () => UI.closeAll(),
-    select: (id) => open(`p${id}`, {}),
-  }));
-  const P = panel.parts;
+  // --- the clock pane, the map ----------------------------------------------------------------------------------------
+  const clock = createClockPane(Object.assign(Object.create(ctx), { coach: () => { UI.closeAll(); coach.start(); } }));
+  const cardHost = h('div', { class: 'pane cardpane' }), bookPane = h('div', { class: 'pane bookpane' });
   const cards = createCardView({ doc, host: cardHost, debug: new URLSearchParams(location.search).has('debug') });
+
+  // --- the rail: the tools over the picture (chip.js puts the picture step here too) ----------------------------------
+  const tool = (name, label, fn, cls) => { const b = h('button', { type: 'button', title: label, 'aria-label': label, class: cls }, ICON[name] ? ico(name) : name); b.onclick = fn; return b; };
+  const rail = h('div', { class: 'tools rail', role: 'toolbar', 'aria-label': 'The picture' });
+  // a power has been picked and waits for a place: this takes it back (on a keyboard, Esc does too)
+  const cancel = h('button', { type: 'button', class: 'cancel', hidden: true }); cancel.onclick = () => ctx.setTool(null);
+  const powersBtn = tool('powers', 'Powers: you are the weather', () => toggleBook('powers'), 'powers');
+  const full = tool('full', 'Fullscreen', () => { (doc.fullscreenElement ? doc.exitFullscreen() : root.requestFullscreen())?.catch?.(() => ctx.say('Fullscreen is not allowed here.')); });
+  doc.addEventListener('fullscreenchange', () => { const on = !!doc.fullscreenElement; full.title = on ? 'Leave fullscreen' : 'Fullscreen'; full.setAttribute('aria-label', full.title); full.setAttribute('aria-pressed', String(on)); });
+  const mapLayer = createMap({ canvas: ctx.canvas, free: () => measure(), focusOn: (x, z) => ctx.focusOn(x, z), open: (ref) => open(ref, { fresh: true }) });
+  rail.append(cancel, powersBtn, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), mapLayer.bigBtn, ...(doc.fullscreenEnabled ? [full] : []));
+  view.append(rail);
+  const paintRail = () => {
+    UI.setAttr(cancel, 'hidden', !state.tool);
+    if (state.tool) UI.setText(cancel, `Cancel ${({ star: 'falling star' })[state.tool] || state.tool}`);
+    UI.setAttr(powersBtn, 'aria-pressed', String(!!state.tool || (mode === 'book' && UI.state.book?.id === 'powers')));
+  };
 
   // --- the strip -----------------------------------------------------------------------------------------------------
   const sclk = h('time', { class: 'sclk' }), srate = h('span', { class: 'srate' });
-  const clockBtn = h('button', { type: 'button', class: 'sclock', 'aria-label': 'The clock: how fast time runs, letting time pass, your clock', title: 'The clock (T)' }, sclk, srate);
+  const clockBtn = h('button', { type: 'button', class: 'sclock', 'aria-label': 'The clock: how fast time runs, letting time pass, turning back, worlds', title: 'The clock (T)' }, sclk, srate);
   clockBtn.onclick = () => UI.toggleMenu('speed');
   const fDay = h('span', { class: 'day' }), fSky = h('span', { class: 'sky' }), fPop = h('span', { class: 'pop' });
   const facts = h('p', { class: 'facts' }, fDay, fSky, fPop);
@@ -79,33 +92,45 @@ export function createFurniture(ctx) {
   warn.onclick = () => { const r = warn.dataset.ref; if (r) open(r, { fresh: true }); };
   const nowText = h('span', { class: 'nl-t' }), nowLine = h('button', { type: 'button', class: 'nowline', title: 'What happened last: its card' }, h('span', { class: 'nl-m', 'aria-hidden': 'true' }, '▸'), nowText);
   nowLine.onclick = () => { const r = nowLine.dataset.ref; if (r) open(r, { fresh: true }); };
-  const strip = h('header', { class: 'strip' }, h('div', { class: 's1' }, P.sigil, clockBtn, facts, warn), nowLine, P.skipping);
+  const strip = h('header', { class: 'strip' }, h('div', { class: 's1' }, clockBtn, facts, warn), nowLine, clock.skipping);
 
   // --- the bar: pause, the time chip, the four books -------------------------------------------------------------------
   const pause = h('button', { type: 'button', class: 'pause' }); pause.onclick = () => ctx.setRate(state.rate ? 0 : state.was || 1);
   const chipText = h('span', null), chip = h('button', { type: 'button', class: 'tchip', title: 'How fast time runs (T)' }, ico('glass', 1), chipText);
   chip.onclick = () => UI.toggleMenu('speed');
-  const bookBtns = BOOKS.filter((b) => b[0] < 50).map(([, id, label]) => { const b = h('button', { type: 'button', class: 'book', 'data-book': id, 'aria-pressed': 'false', title: `${label} (${label[0]})` }, ico(id), h('span', null, label)); b.onclick = () => toggleBook(id); return b; });
+  const bookBtns = books().filter((b) => b.bar !== false).map((b) => { const el = h('button', { type: 'button', class: 'book', 'data-book': b.id, 'aria-pressed': 'false', title: `${b.label}: ${b.question || ''} (${(b.key || '').toUpperCase()})` }, ico(b.id), h('span', null, b.label)); el.onclick = () => toggleBook(b.id); return el; });
   const bar = h('nav', { class: 'bar', 'aria-label': 'Time and the books' }, pause, chip, ...bookBtns);
 
   // --- the board (the sheet on a phone): a card bar over the card, a book or the clock pane --------------------------------
   const backTo = h('span', null, 'Picture'), backBtn = h('button', { type: 'button', class: 'cback', title: 'Back (Esc)' }, '‹ ', backTo);
   backBtn.onclick = () => UI.back();
   const xBtn = h('button', { type: 'button', class: 'cx', title: 'Close', 'aria-label': 'Close' }, ico('close', 2)); xBtn.onclick = () => UI.closeAll();
+  const helpBtn = h('button', { type: 'button', class: 'chelp', hidden: true, 'aria-expanded': 'false', 'aria-controls': 'bkhelp', title: 'What is this book?' }, '?');
   const kindEl = h('span', { class: 'ckind' }), dots = h('span', { class: 'cdots', 'aria-hidden': 'true' }), grip = h('span', { class: 'cgrip', 'aria-hidden': 'true' }, kindEl, dots);
-  const cbar = h('div', { class: 'cbar' }, backBtn, grip, xBtn);
-  bookPane.append(P.tabs, P.body);
-  const cBig = h('time', { class: 'cbig' }), cLine = h('p', { class: 'cline' });
-  const textBtns = [['standard', 'Standard'], ['larger', 'Larger']].map(([v, label]) => { const b = h('button', { type: 'button', 'data-text': v }, label); b.onclick = () => { UI.set('text', v); paintComfort(); }; return b; });
-  const handBtns = [['right', 'Right'], ['left', 'Left']].map(([v, label]) => { const b = h('button', { type: 'button', 'data-hand': v }, label); b.onclick = () => { UI.set('hand', v); paintComfort(); }; return b; });
-  const toPowers = h('button', { type: 'button' }, 'Powers, the loom, turning back and worlds'); toPowers.onclick = () => UI.openBook('powers');
-  clockPane.append(h('div', { class: 'chead' }, cBig, cLine), P.time,
-    h('h3', null, 'Comfort'), h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Text'), ...textBtns), h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Hand'), ...handBtns),
-    h('h3', null, 'More'), h('div', { class: 'row' }, toPowers),
-    h('p', { class: 'hint' }, 'Keys: V P C L the books, T the clock, Space pause, , and . the speed, + and - zoom, Esc back.'));
-  const board = h('section', { class: 'board', id: 'board', hidden: true, 'aria-label': 'Cards and books' }, cbar, cardHost, bookPane, clockPane);
-  saga.append(strip, bar, board);
-  const paintComfort = () => { for (const b of textBtns) UI.setAttr(b, 'aria-pressed', String(UI.get('text') === b.dataset.text)); for (const b of handBtns) UI.setAttr(b, 'aria-pressed', String(UI.get('hand') === b.dataset.hand)); };
+  const cbar = h('div', { class: 'cbar' }, backBtn, grip, helpBtn, xBtn);
+  // a book: its pages in a pager (‹ and › too, for a book of villages, and a swipe), its '?' folded away, its page
+  const prevBtn = h('button', { type: 'button', class: 'pg-step', 'data-step': '-1', 'aria-label': 'The one before', hidden: true }, '‹');
+  const nextBtn = h('button', { type: 'button', class: 'pg-step', 'data-step': '1', 'aria-label': 'The next one', hidden: true }, '›');
+  const tabs = h('div', { class: 'pg-tabs', role: 'tablist' });
+  const pager = h('nav', { class: 'pager', 'aria-label': 'Pages' }, prevBtn, tabs, nextBtn);
+  const helpEl = h('p', { class: 'help', id: 'bkhelp', hidden: true });
+  const bookBody = h('div', { class: 'bkbody' }), bookCardHost = h('div', { class: 'bkcard' });
+  bookPane.append(pager, helpEl, bookBody);
+  const bookCards = createCardView({ doc, host: bookCardHost });
+  helpBtn.onclick = () => { const on = helpEl.hidden; UI.setAttr(helpEl, 'hidden', !on); UI.setAttr(helpBtn, 'aria-expanded', String(on)); };
+  const board = h('section', { class: 'board', id: 'board', hidden: true, 'aria-label': 'Cards and books' }, cbar, cardHost, bookPane, clock.el);
+
+  // --- over the picture: the first visit, the catch-up card, what is in view --------------------------------------------
+  const coach = createCoach({ clock: clockBtn, powers: powersBtn, open: (ref) => open(ref, { fresh: true }), done: (how) => { if (how === 'skip') ctx.hint?.(); } });
+  const cuText = h('p', { class: 'cu-t' }), cuX = h('button', { type: 'button', class: 'cu-x', 'aria-label': 'Put it away' }, ico('close', 2));
+  const catchCard = h('section', { class: 'catchup', role: 'status', hidden: true, 'aria-label': 'While you were away' }, cuText, cuX);
+  cuX.onclick = () => UI.setAttr(catchCard, 'hidden', true);
+  catchCard.addEventListener('click', (e) => { const a = e.target.closest('a[data-ref]'); if (a) { e.preventDefault(); UI.setAttr(catchCard, 'hidden', true); open(a.dataset.ref, { fresh: true }); } });
+  const inview = createInView({ screenOf: (pos) => screenOf(pos, free0 || measure()), free: () => free0 || measure(), open: (ref) => open(ref, { fresh: true }), canvas: ctx.canvas });
+  UI.visible = (ref) => inview.visible(ref);
+  for (const b of books()) b.set?.({ inView: (ref) => inview.visible(ref) });
+  saga.append(strip, bar, board, coach.el, catchCard, inview.el);
+  body.prepend(inview.link);
   applyText = (v) => { root.style.setProperty('--k', v === 'larger' ? String(4 / 3) : '1'); body.classList.toggle('larger', v === 'larger'); if (lay) relayout(); };
   applyHand = (v) => { body.classList.toggle('hand-left', v === 'left'); if (lay) relayout(); };
 
@@ -187,57 +212,122 @@ export function createFurniture(ctx) {
       if (px < f.x + m || px > f.x + f.w - m || py < f.y + m || py > f.y + f.h - m) { state.fly = { x: wx(pos[0]), z: wx(pos[1]) }; ctx.wake?.(); }
     }
   }
+  // the camera flown to a place (a book's 'There', a card's 'Show on the picture'): on a phone the sheet steps down to let
+  // the place be seen
+  function fly(x, z) { state.follow = false; state.fly = { x: wx(x), z: wx(z) }; if (lay === 'phone' && UI.state.sheet !== 'peek') UI.sheet('peek'); ctx.wake?.(); }
+
+  // --- a book --------------------------------------------------------------------------------------------------------------
+  // Its page drawn again only when the key of what it shows (stamp) changed, its scroll kept (a new page starts at its top),
+  // its folds kept open; a book of villages shows each village's own card (card), patched each second as the card is.
+  const bk = { id: null, page: null, stamp: null, pager: null, card: false };
+  const pageOf = (b, pages) => { const p = UI.state.book?.page; return p != null && (!pages.length || pages.some((x) => x.id === p)) ? p : valOf(b.first) ?? pages[0]?.id ?? null; };
+  function drawBook(force = false) {
+    const s = UI.state, b = s.book && bookOf(s.book.id); if (!b) return;
+    const pages = b.pages ? b.pages() : [], page = pageOf(b, pages), fresh = bk.id !== b.id || bk.page !== page;
+    const pk = `${b.id}|${pages.map((p) => `${p.id}:${p.label}`).join('|')}`;
+    if (pk !== bk.pager) { bk.pager = pk; tabs.replaceChildren(...pages.map((p) => h('button', { type: 'button', role: 'tab', 'data-page': p.id }, p.label))); }
+    for (const t of tabs.children) { UI.setAttr(t, 'aria-selected', String(t.dataset.page === page)); UI.setAttr(t, 'aria-current', t.dataset.page === page ? 'page' : null); }
+    UI.setAttr(pager, 'hidden', pages.length < 2); UI.setAttr(prevBtn, 'hidden', !(b.swipe && pages.length > 1)); UI.setAttr(nextBtn, 'hidden', !(b.swipe && pages.length > 1));
+    UI.setAttr(bookPane, 'data-book', b.id); UI.setAttr(bookBody, 'data-swipe', b.swipe ? '1' : null);
+    if (fresh && bk.id !== b.id) { UI.setAttr(helpEl, 'hidden', true); UI.setAttr(helpBtn, 'aria-expanded', 'false'); }
+    UI.setText(helpEl, b.help || ''); UI.setAttr(helpBtn, 'hidden', !b.help);
+    if (fresh) { const t = tabs.querySelector('[aria-current=page]'); if (t && t.scrollIntoView && tabs.scrollWidth > tabs.clientWidth) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    if (b.card) {
+      if (!bk.card || fresh) { bookCards.clear(); bookBody.replaceChildren(bookCardHost); bookBody.scrollTop = 0; bk.card = true; }
+      bookCards.show(b.card(page));
+    } else {
+      const st = b.stamp ? b.stamp(page) : null;
+      if (force || fresh || bk.card || st == null || st !== bk.stamp) {
+        if (bk.card) { bookCards.clear(); bk.card = false; }
+        bk.stamp = st;
+        const out = b.draw(page), scrolled = bookBody.scrollTop, opened = [...bookBody.querySelectorAll('details')].map((d) => d.open), focus = doc.activeElement && bookBody.contains(doc.activeElement) && doc.activeElement.dataset.find ? doc.activeElement.selectionStart : null;
+        if (typeof out === 'string') bookBody.innerHTML = out; else bookBody.replaceChildren(out);
+        if (!fresh) { bookBody.querySelectorAll('details').forEach((d, i) => { if (opened[i]) d.open = true; }); bookBody.scrollTop = scrolled; } else bookBody.scrollTop = 0;
+        if (focus != null) { const i = bookBody.querySelector('[data-find]'); if (i) { i.focus(); i.setSelectionRange(focus, focus); } }
+      }
+      b.patch?.(bookBody);
+    }
+    bk.id = b.id; bk.page = page;
+  }
+  function leaveBook() { if (bk.card) { bookCards.clear(); bookBody.replaceChildren(); bk.card = false; bk.id = null; } }
+  function stepPage(d) { const s = UI.state, b = s.book && bookOf(s.book.id); if (!b || !b.pages) return; const pages = b.pages(), i = pages.findIndex((p) => p.id === pageOf(b, pages)); if (pages.length < 2) return; UI.openBook(b.id, pages[(i + d + pages.length) % pages.length].id); }
+  // a swipe across a book of villages steps from one to the next
+  let swipe = null;
+  bookBody.addEventListener('pointerdown', (e) => { if (bookBody.dataset.swipe && e.isPrimary) swipe = { x: e.clientX, y: e.clientY }; });
+  bookBody.addEventListener('pointerup', (e) => { const sw = swipe; swipe = null; if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) stepPage(dx < 0 ? 1 : -1); });
+  bookBody.addEventListener('pointercancel', () => { swipe = null; });
+  bookPane.addEventListener('input', (e) => { const s = UI.state, b = s.book && bookOf(s.book.id); if (b && b.input) { b.input(e.target); bk.stamp = b.stamp ? b.stamp(pageOf(b, b.pages ? b.pages() : [])) : null; } });
 
   // --- what is on top: the card, a book, the clock pane ------------------------------------------------------------------
   const isPerson = (ref) => UI.kindOf(ref) === 'person';
+  let menuWas = false;
   function render() {
-    const s = UI.state;
+    const s = UI.state, was = mode;
     mode = s.menu ? 'clock' : s.stack.length ? 'card' : s.book ? 'book' : null;
     UI.setAttr(board, 'hidden', !mode); UI.setAttr(board, 'data-mode', mode || null);
-    UI.setAttr(cardHost, 'hidden', mode !== 'card'); UI.setAttr(bookPane, 'hidden', mode !== 'book'); UI.setAttr(clockPane, 'hidden', mode !== 'clock');
+    UI.setAttr(cardHost, 'hidden', mode !== 'card'); UI.setAttr(bookPane, 'hidden', mode !== 'book'); UI.setAttr(clock.el, 'hidden', mode !== 'clock');
     const top = UI.top(), below = s.stack[s.stack.length - 2];
     // who is chosen: the person whose card is on top (their ring, the camera following them), else nobody
     const p = mode === 'card' && isPerson(top) ? +top.slice(1) : 0;
     if (p !== state.sel) { state.sel = p; if (!p) state.follow = false; }
     if (mode === 'card') { cards.show(top); UI.setText(kindEl, kindWord(UI.kindOf(top))); }
-    else if (mode === 'book') { const b = UI.books().find((x) => x.id === s.book.id) || UI.books()[0]; if (panel.ui.tab !== b.tab) { panel.ui.tab = b.tab; panel.ui.fresh = true; } UI.setText(kindEl, b.label); }
+    else if (mode === 'book') { drawBook(); UI.setText(kindEl, bookLabel(s.book.id)); }
     else if (mode === 'clock') UI.setText(kindEl, 'The clock');
     if (mode !== 'card') cards.clear();
+    if (mode !== 'book' && was === 'book') leaveBook();
+    if (mode !== 'book') UI.setAttr(helpBtn, 'hidden', true);
     UI.setText(backTo, mode === 'clock' ? (top ? UI.nameOf(top) : s.book ? bookLabel(s.book.id) : 'Picture') : below ? cap(UI.nameOf(below)) : s.book && mode === 'card' ? bookLabel(s.book.id) : 'Picture');
     UI.setText(dots, mode === 'card' ? '•'.repeat(Math.min(16, s.stack.length)) : '');
     for (const b of bookBtns) UI.setAttr(b, 'aria-pressed', String(mode === 'book' && s.book.id === b.dataset.book));
     UI.setAttr(clockBtn, 'aria-expanded', String(mode === 'clock')); UI.setAttr(chip, 'aria-expanded', String(mode === 'clock'));
-    if (mode === 'book' || mode === 'clock') panel.update(true);
-    if (mode === 'clock') second();
+    if (mode === 'clock') { clock.update(true); if (s.menu !== menuWas) clock.show(s.menu); second(); }
+    menuWas = s.menu;
+    paintRail();
     sizeSheet(); reframe();
     if (p && state.follow) { const at = sim.pos(sim.person(p), [0, 0, -1]); stage.focus.x = wx(at[0]); stage.focus.z = wx(at[1]); state.fly = null; }
     ctx.wake?.();
   }
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
-  const bookLabel = (id) => UI.books().find((b) => b.id === id)?.label || 'Book';
+  const bookLabel = (id) => bookOf(id)?.label || 'Book';
   UI.onChange.push(() => render());
   UI.onOpen.push((ref, o) => { if (o.again && isPerson(ref)) ctx.wake?.(); });
 
   // open(ref, {fresh, sibling, also}): a card on the stack. A living person opened is followed, as build 25 chose them.
   function open(ref, o = {}) {
-    if (o.also) remember(ref, o.also);
+    if (o.also) cardsAlso.set(ref, o.also);
     if (isPerson(ref)) state.follow = o.follow ?? true;
     return UI.open(ref, { fresh: !!o.fresh, sibling: !!o.sibling });
   }
-  const remember = (ref, also) => { cardsAlso.set(ref, also); };
   const cardsAlso = new Map();
   const showCard = cards.show; cards.show = (ref, opts = {}) => showCard(ref, { ...opts, also: opts.also || cardsAlso.get(ref) });
   function toggleBook(id) { const s = UI.state; if (s.book && s.book.id === id && !s.stack.length && !s.menu) UI.closeAll(); else UI.openBook(id); }
 
-  // clicks inside the board and the strip: a link opens on the stack (an Also chip in place of the top), an action acts
+  // clicks inside the board: in a book, its own controls (why, There, its toggles, a page, ‹ ›) and its rows; anywhere, a
+  // link opens on the stack (an Also chip in place of the top), an action acts
   board.addEventListener('click', (e) => {
+    if (bookPane.contains(e.target)) {
+      const t = e.target.closest('[data-why],[data-go],[data-act],[data-page],[data-step],[data-ref]'), s = UI.state, b = s.book && bookOf(s.book.id);
+      if (t && b && bookPane.contains(t)) {
+        const d = t.dataset;
+        if (d.why) { e.preventDefault(); if (b.why?.(+d.why)) drawBook(true); return; }
+        if (d.go) { e.preventDefault(); const [x, z] = d.go.split(',').map(Number); fly(x, z); return; }
+        if (d.act) { if (b.act?.(d.act, t)) drawBook(true); paintRail(); return; }
+        if (d.page) { UI.openBook(b.id, d.page); return; }
+        if (d.step) { stepPage(+d.step); return; }
+        if (d.ref && !d.also) { e.preventDefault(); open(d.ref); return; }
+      }
+    }
     const a = e.target.closest('[data-ref]');
-    if (a && board.contains(a) && !a.closest('.bookpane [data-p], .bookpane [data-e], .bookpane [data-v]')) { e.preventDefault(); const ref = a.dataset.ref; if (a.dataset.also) open(ref, { sibling: true }); else open(ref); return; }
-    const b = e.target.closest('[data-action]');
-    if (b) { const act = cards.action(b.dataset.action); if (!act) return; if (act.follow) { const on = !(state.follow && state.sel === act.follow); state.follow = on; if (on) render(); else cards.patch(); } else if (act.show) { const pos = UI.posOf(act.show); if (pos) { state.follow = false; state.fly = { x: wx(pos[0]), z: wx(pos[1]) }; if (lay === 'phone') UI.sheet('peek'); ctx.wake?.(); } } }
+    if (a && board.contains(a)) { e.preventDefault(); const ref = a.dataset.ref; if (a.dataset.also) open(ref, { sibling: true }); else open(ref); return; }
+    const btn = e.target.closest('[data-action]');
+    if (btn) {
+      const v = bookPane.contains(btn) ? bookCards : cards, act = v.action(btn.dataset.action); if (!act) return;
+      if (act.follow) { const on = !(state.follow && state.sel === act.follow); state.follow = on; if (on) render(); else cards.patch(); }
+      else if (act.show) { const pos = UI.posOf(act.show); if (pos) fly(pos[0], pos[1]); }
+    }
   });
 
-  // --- the second clock: the strip's figures, the card's live fields, the hosted tabs -------------------------------------
+  // --- the second clock: the strip's figures, the card's live fields, the open book, the clock pane, the map ------------------
   function second() {
     const st = S, cal = sim.calendar(), secs = Math.floor(st.ms / 1000) % 86400, rate = state.rate;
     UI.setText(sclk, `${String(Math.floor(secs / 3600)).padStart(2, '0')}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}`);
@@ -252,23 +342,40 @@ export function createFurniture(ctx) {
     UI.setText(nowText, e ? e.text : 'Nothing has happened yet.'); UI.setAttr(nowLine, 'data-ref', e ? `e${e.id}` : null);
     const shows = rate ? 'pause' : 'play';
     if (pause.dataset.shows !== shows) { pause.dataset.shows = shows; pause.replaceChildren(ico(rate ? 'pause' : 'play', 2)); pause.title = rate ? 'Pause (space)' : 'Play (space)'; pause.setAttribute('aria-label', rate ? 'Pause' : 'Play'); pause.setAttribute('aria-pressed', String(!rate)); }
-    if (mode === 'clock') { const c = sim.sun(); UI.setText(cBig, `${String(Math.floor(secs / 3600)).padStart(2, '0')}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`); UI.setText(cLine, `${SEASONS[cal.season]} ${cal.dos}, Year ${cal.year} · ${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.weather.kind]}, ${Math.round(st.weather.temp)}° · sun up ${hhmm(c.up)}, down ${hhmm(c.down)}`); paintComfort(); }
     if (mode === 'card') cards.patch();
-    panel.update();
+    else if (mode === 'book') drawBook();
+    clock.update();
+    paintRail();
+    mapLayer.update();
   }
   UI.every('second', second);
 
-  // --- keys: the books, the clock, Esc back ----------------------------------------------------------------------------------
+  // --- coming back: the catch-up card (until UI-3's digest): how long went by, who was born and who died, the newest thing --
+  const lapse = (ms) => { const m = Math.round(ms / 60000), hr = Math.round(m / 60), d = Math.round(hr / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : hr < 48 ? `${hr} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
+  function catchUp({ ms, from = 0 }) {
+    const news = S.events.filter((x) => x.id > from), count = (type) => news.filter((x) => x.type === type).length, born = count('birth'), died = count('death');
+    const last = [...news].reverse().find((x) => x.w >= 2) || news[news.length - 1];
+    const line = `While you were away, ${lapse(ms)} went by${born || died ? `: ${[born && `${born} born`, died && `${died} died`].filter(Boolean).join(', ')}` : ''}.`;
+    // the newest thing is the one link (its card names whoever else it was about)
+    cuText.innerHTML = `${esc(line)}${last ? ` <span class="cu-n">Newest: <a class="ln" href="#card-e${last.id}" data-ref="e${last.id}">${esc(last.text)}</a></span>` : ''}`;
+    UI.setAttr(catchCard, 'hidden', false);
+    return line;
+  }
+
+  // --- keys: the books, the clock, what is in view, Esc back ---------------------------------------------------------------------
   function escape() {
+    if (inview.open) { inview.hide(); return true; }
+    if (coach.on) { coach.skip(); return true; }
     if (state.tool) { ctx.setTool(null); return true; }
     if (state.skip) { ctx.pass(0); return true; }
     if (UI.state.stack.length || UI.state.book || UI.state.menu) { UI.back(); return true; }
+    if (!catchCard.hidden) { UI.setAttr(catchCard, 'hidden', true); return true; }
     return false;
   }
   addEventListener('keydown', (e) => {
-    if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toLowerCase(), b = BOOKS.find((x) => x[3] === k);
-    if (b) { e.preventDefault(); toggleBook(b[1]); } else if (k === 't') { e.preventDefault(); UI.toggleMenu('speed'); }
+    if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || inview.open) return;
+    const k = e.key.toLowerCase(), b = books().find((x) => x.key === k);
+    if (b) { e.preventDefault(); toggleBook(b.id); } else if (k === 't') { e.preventDefault(); UI.toggleMenu('speed'); } else if (k === 'i') { e.preventDefault(); inview.show(); }
   });
 
   // --- start ------------------------------------------------------------------------------------------------------------------
@@ -283,26 +390,45 @@ export function createFurniture(ctx) {
   }
   applyText(UI.get('text')); applyHand(UI.get('hand'));
   relayout(); render(); second();
-  // the tap on the picture (demo/saga.js): what it opens, or false when it opens nothing
-  function tap(x, z, scale) {
+  if (ctx.first) coach.start();
+  // the tap on the picture (demo/saga.js): what it opens, or false when it opens nothing. trusted: a real finger or mouse
+  // (the first visit's first step goes on only for one of those, on a person)
+  function tap(x, z, scale, trusted = false) {
     const hit = UI.pickAt(x, z, scale), s = UI.state, bare = !s.stack.length && !s.book && !s.menu;
     if (hit && hit.order < 85) {
       // tapping the same spot again opens the next of what is there (Maeya and Dugar, sharing a point, both reachable)
       const here = [hit.ref, ...hit.also]; let ref = hit.ref;
       if (UI.top() === ref && here.length > 1) ref = here[1];
       open(ref, { fresh: !bare, also: here.filter((r) => r !== ref) });
+      coach.tapped(ref, trusted);
       return true;
     }
     if (!bare) { UI.closeAll(); return true; }
     if (hit) { open(hit.ref, {}); return true; }
     return false;
   }
+  // the hooks the tests and the page reach (saga.ui): open a card, where a thing is on the page, the state over the
+  // picture, whether a thing is in view, and look: the card on top of the stack
+  const hooks = {
+    open: (ref, o = {}) => open(ref, { fresh: true, ...o }),
+    screenOf: (ref) => { const pos = UI.posOf(ref); return pos ? screenOf(pos, free0 || measure()) : null; },
+    state: () => { const s = UI.state; return { mode, lay, book: s.book && { ...s.book }, menu: s.menu, stack: [...s.stack], sheet: s.sheet, d: s.d, coach: coach.step, inview: inview.open, catchup: !catchCard.hidden }; },
+    visible: (ref) => inview.visible(ref),
+    get look() { return UI.top(); },
+  };
   return {
-    tap, escape, open, measure, relayout, render, second, panel, cards, strip, bar, board, rail,
+    tap, escape, open, measure, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, hooks, drawBook,
     tick: (now) => UI.tick(now),
     get mode() { return mode; },
     get lay() { return lay; },
-    // build 25's panel, as the page and the tests still call it (UI-1b retires it)
-    compat: { update: (force) => { panel.update(force); if (force) second(); }, show: (tab) => panel.show(tab), fold: () => panel.fold(), acted: (tool, ev) => panel.acted(tool, ev), get ui() { return panel.ui; }, free: () => measure(), showMap: (big) => panel.showMap(big), foresee: (w) => panel.foresee(w) },
+    // build 25's panel, as the page and the tests still call it (saga.panel): update, a tab by its old name (the book that
+    // carries it), fold (the first visit put away: nothing is hushed any more), a power's outcome, the loom, the map
+    compat: {
+      update: (force) => { clock.update(force); paintRail(); if (force) { if (mode === 'book') drawBook(true); second(); } else mapLayer.update(); },
+      show: (tab) => { const id = TAB_BOOK[tab] || tab; if (bookOf(id)) UI.openBook(id); },
+      fold: () => { coach.skip(); return false; },
+      acted: (t, ev) => { clock.acted(t, ev); if (mode === 'book') drawBook(true); },
+      get ui() { return clock.ui; }, free: () => measure(), showMap: (big) => mapLayer.showMap(big), foresee: (w) => clock.foresee(w),
+    },
   };
 }

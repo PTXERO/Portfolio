@@ -41,6 +41,7 @@ export function advance(dt) { time += dt; frames++; }
 export const TAU = Math.PI * 2, clamp = (x) => Math.max(0, Math.min(1, x));
 export const wx = (x) => x - HALF, sx = (x) => x + HALF;                          // tile to world, world to tile
 export const village = (id) => S.villages.find((u) => u.id === id);
+export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'];        // a village's colour (v.color), on the map and in the books
 export const hash = (i) => { let h = Math.imul(i, 374761393) ^ 668265263; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const years = (y) => { const m = Math.round(y * 12); return y < 1 / 12 ? 'newborn' : y < 1 ? `${m} month${m === 1 ? '' : 's'} old` : `${Math.floor(y)} year${Math.floor(y) === 1 ? '' : 's'} old`; };
 

@@ -16,9 +16,17 @@
 //   fx          the ring under whoever is chosen, the aim of a power
 //   weatherview the wind, the sky's light, rain and snow, lightning
 //   look, chip  build 20's picture step and its button (the plan's 'keys'; demo/saga.js makes them before the stage)
-//   acts, props, stages, panel   the actions, the models, the buildings' steps, build 25's tabs (hosted by the furniture)
+//   acts, props, stages   the actions, the models, the buildings' steps
 //   cards       every kind's card in the shell's grammar, the gathering slot (12) and the village's green (85), the renderer
-//   furniture   the three layouts: the strip, the bar, the rail, the board or sheet, the camera rule, the text step
+//   book_village, book_people, book_chronicle, book_lore   the four books (UI-1), each a question: how are we doing, who's
+//               who, what happened and why, what do they believe (build 25's five tabs, panel.js, carried into them)
+//   clockpane   what lies behind the clock: speed, letting time pass, your clock, turning back, the loom, worlds, comfort;
+//               and the weather's powers, a book of their own until UI-2's belt
+//   map         the whole land, small on a wide window and big from the rail; its names open their cards
+//   coach       the first visit, in three steps, once
+//   inview      pick from what is in view (the skip link, Enter on the picture): every picker's list, and what is visible
+//   furniture   the three layouts: the strip, the bar, the rail, the board or sheet, the book frame, the camera rule, the
+//               text step, the catch-up card
 //   (the shell itself, shell.js with refs, links, stack and settings, is made by hub.js: UI)
 // Modules the plan adds later join this list when they are written (none is made empty ahead of time: each file is a
 // request): bridgeview and overview (render); talkview, gathercard and acts_talk (CV3), faithcard (FA-0), acts_faith
@@ -39,8 +47,15 @@ import * as chip from './chip.js?b=25';
 import * as acts from './acts.js?b=25';
 import * as props from './props.js?b=25';
 import * as stages from './stages.js?b=25';
-import * as panel from './panel.js?b=25';
 import * as cards from './cards.js?b=25';
+import * as bookVillage from './book_village.js?b=25';
+import * as bookPeople from './book_people.js?b=25';
+import * as bookChronicle from './book_chronicle.js?b=25';
+import * as bookLore from './book_lore.js?b=25';
+import * as clockpane from './clockpane.js?b=25';
+import * as map from './map.js?b=25';
+import * as coach from './coach.js?b=25';
+import * as inview from './inview.js?b=25';
 import * as furniture from './furniture.js?b=25';
 
-export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, panel, cards, furniture];
+export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, clockpane, map, coach, inview, furniture];

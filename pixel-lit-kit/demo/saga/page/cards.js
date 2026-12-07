@@ -503,3 +503,6 @@ export function createCardView({ doc = document, host, debug = false }) {
   };
   return view;
 }
+
+// (what the books share with the cards: links from a record's own refs, the words, a sickness's 'because', the pictures)
+export { A, pA, esc, cap, many, when, evText, causesHtml, faceSvg, glyphSvg, thoughtWord, SICK };

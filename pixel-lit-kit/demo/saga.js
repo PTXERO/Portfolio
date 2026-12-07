@@ -29,7 +29,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 25,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 26,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
@@ -217,10 +217,11 @@ function repay(budget, any = false) {
 }
 const lapse = (ms) => { const m = Math.round(ms / 60000), h = Math.round(m / 60), d = Math.round(h / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : h < 48 ? `${h} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
 // Back after time away: how long the world went on by itself, and who came and went meanwhile.
-function welcome(k) {
-  const news = S.events.filter((e) => e.id > k.event), count = (type) => news.filter((e) => e.type === type).length, born = count('birth'), died = count('death');
-  say(`While you were away, ${lapse(S.ms - k.from + (k.before || 0))} went by${born || died ? `: ${[born && `${born} born`, died && `${died} died`].filter(Boolean).join(', ')}` : ''}.`);
-}
+// The catch-up card says it (furniture.js catchUp), with the newest thing that happened, until UI-3's digest.
+function welcome(k) { furniture.catchUp({ ms: S.ms - k.from + (k.before || 0), from: k.event }); }
+// what was last on record when the world began to be paid what it was owed (the catch-up card counts from there)
+let paidEv = 0;
+const lastEv = () => (S.events.length ? S.events[S.events.length - 1].id : 0);
 function keep() {
   if (!keeper || !started) return Promise.resolve(false);
   const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
@@ -273,11 +274,12 @@ function frame(now) {
       // waiting for it long, nor shown frames far apart meanwhile (a frame that turns an hour, the world's heaviest step,
       // draws no picture: the last one stays up a frame longer)
       if (owed <= 3 * MS) {
+        if (!paid) paidEv = lastEv();
         if (owed < 10000) { paid += owed; live(owed); owed = 0; } else { const o = owed; blind = Math.floor((S.ms + Math.min(owed, 60000)) / MS) !== Math.floor(S.ms / MS); repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
       } else {
         const n = owed; owed = 0; snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, before: paid, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; paid = 0; panel?.update(true); }
     }
-    if (owed <= 0 && paid && !state.skip) { if (paid >= MS / 2) say(`While you were away, ${lapse(paid)} went by.`); paid = 0; }
+    if (owed <= 0 && paid && !state.skip) { if (paid >= MS / 2) furniture.catchUp({ ms: paid, from: paidEv }); paid = 0; }
   }
   // A valley that keeps your time follows your clock itself, not a count of frames, so it cannot fall behind it
   // however slowly the frames come. If it finds itself far from your clock (it was told to wait), it lets go.
@@ -383,9 +385,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.isPrimary) { fingers.clear(); state.pinch = null; }                 // a first finger: whatever was thought to be down before is not
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
   if (state.tool) { const p = stage.groundAt(e.clientX, e.clientY); aim.position.set(p.x, 0.05, p.z); aim.visible = true; }
-  const hush = panel?.fold();                                                // a touch that puts the title page away is not also a choice of somebody
   state.fly = null;
-  if (fingers.size === 1) state.pan = { x: e.clientX, y: e.clientY, fx: stage.focus.x, fz: stage.focus.z, moved: false, hush, slack: e.pointerType === 'touch' ? 10 : 4 };
+  if (fingers.size === 1) state.pan = { x: e.clientX, y: e.clientY, fx: stage.focus.x, fz: stage.focus.z, moved: false, slack: e.pointerType === 'touch' ? 10 : 4 };
   else { grip(); if (state.pan) state.pan.moved = true; }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -414,11 +415,11 @@ function lift(e) {
 canvas.addEventListener('pointerup', (e) => {
   if (e.pointerType === 'touch') aim.visible = false;
   if (lift(e)) return;
-  const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved || pan.hush) return;
+  const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
   if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; panel?.acted(state.tool, ev); setTool(null); return; }
   const p1 = stage.groundAt(e.clientX + 16, e.clientY), scale = 16 / Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z));
-  if (furniture.tap(x, z, scale)) return;
+  if (furniture.tap(x, z, scale, e.isTrusted)) return;          // (a real finger or mouse: the first visit's first step waits for one)
   const told = hub.tell(x, z); if (told) return say(told);
   const pl = sim.placeAt(x, z, 2); say(pl ? pl.name : HINT);
 });
@@ -489,9 +490,11 @@ say('Waking the people…'); await next();
   // (Full is build 19: everybody who is out and about, before the first frame, in the world's own order.)
   else for (const p of S.people) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
 }
-furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, wake: () => { if (!manual) wake(); } }));
+// The first visit (coach.js) is for somebody new to this browser: never for a world coming back, never twice (?first=1 asks
+// for it all the same). Skipped, it leaves the one line of how to look about in the status line.
+const first = query.get('first') === '1' || (!kept && !UI.get('coached'));
+furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
 panel = furniture.compat;
-if (kept) panel.fold();                                                             // no title page for somebody coming back
 UI.load();                                                                          // an address (#card-p12, #book-lore, #clock) opens over the picture
 // The picture step: applied now and whenever it changes, and shown among the tools over the picture, where it can be
 // chosen. The first time this machine is given a lighter picture, the status line says so, once.
@@ -546,8 +549,8 @@ function applyLook(st = null) {
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
-Object.assign(window.saga, { UI, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
-say(HINT);
+Object.assign(window.saga, { UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
+if (!furniture.coach.on) say(HINT);                                              // (the first visit says it its own way)
 // From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has
 // gone by since it was last put away is counted on the first frame.
 seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); started = true;
@@ -572,7 +575,7 @@ if (lighter) {
     const due = owed > 0 && owed <= 3 * MS && !state.skip && busy < (done ? 1000 : 4000), more = resync && busy < (done ? (kept ? 1000 : 0) : 4000);
     if ((done && !due && !more) || performance.now() - t > 4000) break;
     const t1 = performance.now();
-    if (due) { const o = owed; repay(25, true); paid += o - owed; if (owed <= 0) { if (paid >= MS / 2) say(`While you were away, ${lapse(paid)} went by.`); paid = 0; } }
+    if (due) { if (!paid) paidEv = lastEv(); const o = owed; repay(25, true); paid += o - owed; if (owed <= 0) { if (paid >= MS / 2) furniture.catchUp({ ms: paid, from: paidEv }); paid = 0; } }
     else if (more) { setResync(false); syncStatics(view, 25); }
     busy += performance.now() - t1;
     await new Promise((r) => setTimeout(r, due || more ? 0 : 20));
