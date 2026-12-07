@@ -197,13 +197,22 @@ export function createFurniture(ctx) {
     const dx = wx(pos[0]) - stage.focus.x, dz = wx(pos[1]) - stage.focus.z;
     return [f.x + f.w / 2 + (dx * stage.right.x + dz * stage.right.z) * ppx, f.y + f.h / 2 + (dx * ground2.x + dz * ground2.z) * ppz];
   }
+  // The ground (in the world's units, from the middle) that stands dx, dy page px from the middle of the picture: screenOf
+  // turned about. It needs no frame to have set the camera (stage.groundAt does: before the first frame, as on a page
+  // driven frame by frame or a phone whose strip settles early, it would put the camera in the middle of the land).
+  function groundOff(dx, dy) {
+    const cw = parseFloat(ctx.canvas.style.width) || 1, ch = parseFloat(ctx.canvas.style.height) || 1;
+    const ppx = cw / (stage.width * stage.texel), ppz = ch / (stage.height * stage.texel / stage.back.y);
+    const a = stage.right.x * ppx, b = stage.right.z * ppx, c = ground2.x * ppz, d = ground2.z * ppz, det = a * d - b * c;
+    return Math.abs(det) < 1e-9 ? [0, 0] : [(d * dx - b * dy) / det, (a * dy - c * dx) / det];
+  }
   // The free rect changed: the ground under its new middle becomes the middle (so the picture stays where it is), then
   // the layout; and if the thing on top would be hidden, the camera flies it into the middle of what is left.
   function reframe() {
     if (!stage) return;
     const f = measure(), was = free0;
     if (!was || was.x !== f.x || was.y !== f.y || was.w !== f.w || was.h !== f.h) {
-      if (was && !(state.follow && state.sel)) { const g = stage.groundAt(f.x + f.w / 2, f.y + f.h / 2); stage.focus.x = g.x; stage.focus.z = g.z; }
+      if (was && !(state.follow && state.sel)) { const [gx, gz] = groundOff(f.x + f.w / 2 - (was.x + was.w / 2), f.y + f.h / 2 - (was.y + was.h / 2)); stage.focus.x += gx; stage.focus.z += gz; }
       free0 = f; ctx.layout();
     }
     const ref = mode === 'card' ? UI.top() : null, pos = ref && UI.posOf(ref);
@@ -400,12 +409,8 @@ export function createFurniture(ctx) {
     if (lay !== 'phone' || !stage || !coach.on) return;
     if (aimed) { if (stage.focus.x !== aimed.x || stage.focus.z !== aimed.z) return; stage.focus.x = aimed.bx; stage.focus.z = aimed.bz; }
     const bx = stage.focus.x, bz = stage.focus.z, f = measure(), top = coach.el.getBoundingClientRect().top, cy = f.y + f.h / 2, want = (f.y + top) / 2;
-    // (the ground shown (cy - want) px below the middle becomes the middle: screenOf's own measure, turned about, so
-    // that it holds before the first frame has set the camera)
-    if (top > f.y + 80 && want < cy) {
-      const ch = parseFloat(ctx.canvas.style.height) || 1, ppz = ch / (stage.height * stage.texel / stage.back.y), a = stage.right.x, b = stage.right.z, c = ground2.x, d = ground2.z, det = a * d - b * c, k = (cy - want) / ppz;
-      if (Math.abs(det) > 1e-6) { stage.focus.x += -b * k / det; stage.focus.z += a * k / det; ctx.wake?.(); }
-    }
+    // (the ground shown (cy - want) px below the middle becomes the middle)
+    if (top > f.y + 80 && want < cy) { const [gx, gz] = groundOff(0, cy - want); stage.focus.x += gx; stage.focus.z += gz; ctx.wake?.(); }
     aimed = { bx, bz, x: stage.focus.x, z: stage.focus.z };
   }
   // the tap on the picture (demo/saga.js): what it opens, or false when it opens nothing. trusted: a real finger or mouse
