@@ -65,12 +65,33 @@
     var waiting = FILES.slice(), done = false;
     function finish() { if (done) return; done = true; bad = missing.concat(waiting.map(function (f) { return f + ' (no answer after 10 s)'; })); checkedAt = Math.round((Date.now() - started) / 1000); render(); line(VERSION + ' · ' + gpu + ' · ' + (running() ? 'stopped' : 'not started')); }
     setTimeout(finish, 10000);
+    // (Only the beginning of each file is read, and the rest of it let go: that is enough to tell a script from a web
+    // page, and it does not make a slow connection carry every file a second time.)
     FILES.forEach(function (f) {
-      fetch(base + f, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text().then(function (t) { if (/^\s*</.test(t)) missing.push(f + ' (got a web page, not a script)'); }) : missing.push(f + ' (HTTP ' + r.status + ')'); })
+      fetch(base + f, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) return missing.push(f + ' (HTTP ' + r.status + ')');
+        var web = function (t) { if (/^\s*</.test(t)) missing.push(f + ' (got a web page, not a script)'); };
+        if (!r.body || !r.body.getReader || typeof TextDecoder === 'undefined') return r.text().then(web);
+        var reader = r.body.getReader();
+        return reader.read().then(function (c) { web(c.value ? new TextDecoder().decode(c.value) : ''); return reader.cancel().catch(function () { /* already ended */ }); });
+      })
         .catch(function (e) { missing.push(f + ' (blocked or unreachable: ' + e.message + ')'); })
         .then(function () { waiting.splice(waiting.indexOf(f), 1); if (!waiting.length) finish(); });
     });
   }
-  setTimeout(function () { if (!running() && !said.length) check(); }, 6000);
+  // Six seconds without a start: is the page stuck, or only slow? While files are still arriving (more of them than at
+  // the last look) it is slow: wait, and look again in six seconds. Only when six seconds pass with nothing new is every
+  // file asked for. (Until build 30 every file was asked for at six seconds whatever the reason. On a connection that
+  // needs longer than that for the page's files, anything under about 3 Mbit/s, that fetched all of them a second time,
+  // past the cache, while the first fetch was still under way: twice the bytes on exactly the connections that are slow,
+  // and at sixteen seconds a box saying files had not loaded that were still on their way.)
+  var arrived = 0;
+  (function look() {
+    setTimeout(function () {
+      if (running() || said.length) return;
+      var n = 0; try { n = performance.getEntriesByType('resource').length; } catch (e) { /* no timings here: ask, as before */ }
+      if (n > arrived) { arrived = n; look(); } else check();
+    }, 6000);
+  })();
   var poll = setInterval(function () { if (running()) { clearInterval(poll); render(); var el = document.getElementById('status'); if (el && el.textContent.indexOf(VERSION) === 0) el.textContent = ''; } }, 500);
 })();
