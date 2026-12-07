@@ -153,7 +153,7 @@ export const BLADES = [['#3f7a3a', '#58984a', '#7db85a', '#a6d27a'], ['#2f6a34',
 export const FLOWERS = ['#e9e2cf', '#e2a232', '#d8443c', '#8b60b2', '#4b80c2', '#e58fb0'];
 // The ground itself, made once, when the first world is bound.
 export function makeGround() {
-  if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a' }); ground.object.renderOrder = -2; stage.scene.add(ground.object); }      // first: the far half of the ring is laid on it before anything stands there
+  if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a', soft: 1 }); ground.object.renderOrder = -2; stage.scene.add(ground.object); }      // first: the far half of the ring is laid on it before anything stands there
 }
 function groundStep() {
   const { whole } = view;
