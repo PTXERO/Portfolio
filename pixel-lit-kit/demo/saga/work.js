@@ -133,8 +133,9 @@ export function installWork(C) {
   C.giftOpen = (v, u, but = null) => !!u && !!u.cond.famine && !v.cond.famine && spare(v) && wanted(u, but) > 0;
   // What the fire must have kept for it at the store, whatever else is waiting on wood: two logs for tonight's fire (a log
   // burns six hours: one lit at dusk, and one to keep it in), and one more while the village has a gathering to come or
-  // under way. Builders, the oven, the forge and the lamps take only what is above it, and so does a fire lit by day (to
-  // cook, or on a cold day); from an hour and a half before sunset the fire burns it. (Read from the store and the
+  // under way. Builders, the oven, the forge and one setting a lamp take only what is above it, and so does a fire lit by
+  // day (to cook, or on a cold day); from an hour and a half before sunset the fire burns it. (Lighting the lamps takes no
+  // wood from the store: see FX.lit.) (Read from the store and the
   // gathering: nothing drawn at random.)
   function fireKeep(v) { return v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0; }
   C.fireKeep = fireKeep;
@@ -419,7 +420,9 @@ export function installWork(C) {
   FX.weave = (p) => { const st = village(p.village).stock; learn(p, 'craft', 'craft', 1.5); if (st.cloth >= 2) { st.cloth -= 2; st.coats++; } else if (st.wool >= 2) { st.wool -= 2; st.cloth++; } else return false; };
   FX.pave = (p, x, z, level) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'stone' || L.road[z * N + x] >= level) return false; p.carry = null; C.layRoad(v, x, z, level, p); learn(p, 'build', 'build', 0.4); note(p, level > 1 ? 'Cobbles set. That will outlast me.' : 'Gravel down. No more mud here.'); };
   FX.lamp = (p, id, x, z, kind) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; p.carry = null; const l = v.lampAt; if (!l || Math.abs(l.x - x) > 0.01 || Math.abs(l.z - z) > 0.01) return false; if (C.setLamp(v, l, p) === false) return false; learn(p, 'craft', 'build', 0.3); };
-  FX.lit = (p, id) => { const v = village(p.village), l = S.lamps.find((x) => x.id === id); if (!l || l.lit) return false; l.lit = S.t; l.res = 0; v.stock.wood = Math.max(0, v.stock.wood - 0.02); C.treeRev++; if (!v.firsts.lit) v.firsts.lit = emit('lamp', `${nm(p)} lit the lights along the path at ${v.name} as the sun went down.`, { who: [p.id], v: v.id, x: l.x, z: l.z, w: 1 }); };
+  // (a lamp is lit with a brand from the fire and burns what it was made of when it was set: nothing is taken from the
+  // store, so no lighting leaves the fire's last log nibbled below a whole one, which no take can lift)
+  FX.lit = (p, id) => { const v = village(p.village), l = S.lamps.find((x) => x.id === id); if (!l || l.lit) return false; l.lit = S.t; l.res = 0; C.treeRev++; if (!v.firsts.lit) v.firsts.lit = emit('lamp', `${nm(p)} lit the lights along the path at ${v.name} as the sun went down.`, { who: [p.id], v: v.id, x: l.x, z: l.z, w: 1 }); };
   FX.shear = (p, id) => { const v = village(p.village), a = aniById.get(id); if (!a || a.gone || a.shorn) return false; a.shorn = true; a.held = 0; v.stock.wool += 2; learn(p, 'herd', 'herd', 0.3); };
   FX.stoke = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; const was = v.fuel; v.fuel += p.carry[1] * 6; p.carry = null; if (was <= 0) { C.dirty.add(v.z * N + v.x); C.stirFire(v); note(p, 'The fire is lit.'); } C.look(p, v, true); };
   FX.lift = (p, id) => { const b = S.bodies.find((x) => x.id === id); if (!b) return false; C.sickBody(p, b); b.held = p.id; b.x = -99; p.carry = ['body', 1, id]; };
