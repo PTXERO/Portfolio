@@ -28,6 +28,10 @@
  },
  "s1_w912@16.5": {
   "scenes": [
+   "fire-keep",
+   "gather-fire",
+   "gather-fire-fed",
+   "gather-fire-nowood",
    "guest-hour"
   ],
   "lived": "10.50 h",
@@ -46,6 +50,7 @@
   "scenes": [
    "asked-tale",
    "begun-tale",
+   "gather-fire-late",
    "rain-in"
   ],
   "lived": "13.00 h",

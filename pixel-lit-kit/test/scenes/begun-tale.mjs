@@ -7,7 +7,7 @@ export default {
   setup(api) {
     api.weather('clear', { hold: true });
     const v = api.village(2341), tale = 2613, [a, b] = ['Mivin', 'Noda'].map(api.person);
-    api.fire(v, true, 4);
+    api.fire(v, true, 5);                                                  // (enough to outlast the festival: since build 27 a fire that would not is fed first, ahead of a tale)
     for (const q of ['Pibin', 'Jogar', 'Brador', 'Tylen'].map(api.person)) api.place(q, 'fire', { secs: 3600 });
     api.festival(v, { at: api.S.t - 0.05, tale, name: 'the Bear Night' });     // (begun three minutes ago)
     api.place(a, [v.x + 3.5, v.z + 2], { secs: 600 }); api.place(b, [v.x + 24, v.z + 10], { secs: 600 });
