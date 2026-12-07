@@ -217,7 +217,8 @@ function repay(budget, any = false) {
 }
 const lapse = (ms) => { const m = Math.round(ms / 60000), h = Math.round(m / 60), d = Math.round(h / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : h < 48 ? `${h} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
 // Back after time away: how long the world went on by itself, and who came and went meanwhile.
-// The catch-up card says it (furniture.js catchUp), with the newest thing that happened, until UI-3's digest.
+// The catch-up card says it (furniture.js catchUp), with the five things that mattered most since (build 29: the
+// stories' digest, read only when the card is shown).
 function welcome(k) { furniture.catchUp({ ms: S.ms - k.from + (k.before || 0), from: k.event }); }
 // what was last on record when the world began to be paid what it was owed (the catch-up card counts from there)
 let paidEv = 0;
