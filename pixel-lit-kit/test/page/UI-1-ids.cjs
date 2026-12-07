@@ -70,7 +70,7 @@ module.exports = [
   ['K13', 'bare', "return 'touching' in UI && typeof UI.setText === 'function'"],
   ['K14', 'bare', "return typeof UI.every === 'function' && typeof UI.tick === 'function'"],
   // --- the chronicle -------------------------------------------------------------------------------------------------------
-  ['CH1', 'book:chronicle:today', "return qa('.pg-tabs [data-page]').map((b) => b.textContent).join('|') === 'Today|This season|This year|Eras' && !!q('.bkbody input[data-act=great]')"],
+  ['CH1', 'book:chronicle:today', "const t = qa('.pg-tabs [data-page]').map((b) => b.textContent).join('|'); return (t === 'Today|This season|This year|Eras' || t === 'Today|This season|This year|Eras|While away') && !!q('.bkbody input[data-act=great]')"],      // (build 29: once somebody has come back, as after T9's catch-up card, a fifth page holds the time they were gone)
   ['CH2', 'book:chronicle', "return !q('.chelp').hidden && /Pick an event to see why it happened/.test(q('#bkhelp').textContent)"],
   ['CH3', 'book:chronicle:year', "const l = qa('.bkbody li.cl'); return l.length > 0 && l.every((li) => li.querySelector('time')) && l.some((li) => li.querySelector('.vc'))"],
   ['CH4', 'book:chronicle:year', "const w = q('.bkbody .why2'); w.click(); return !!q('.bkbody li.cl-why ol.chron')"],

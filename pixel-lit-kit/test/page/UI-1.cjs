@@ -22,7 +22,8 @@
 //   hooks    saga.ui: open, screenOf, state, visible, and look (the card on top of the stack).
 //   back     a kept world come back to after two days away (the keeper's note, time passing while away): the
 //            catch-up card says how long went by and who was born and died (the world's own count of what was told
-//            meanwhile), and links the newest event (its card opens); somebody coming back sees no first visit.
+//            meanwhile), then (build 29) up to five headlines of what happened, each led by its date, a link to its line
+//            (its card opens), and the smaller things; somebody coming back sees no first visit.
 //   kinds    every kind the world holds opens its card in the grammar's one order (head, also, voice, now, gauge, why,
 //            sections, links, actions); the voice, where there is one, names who speaks, is never empty and never starts
 //            with an act label, and no card counts heads ("five of six think"); every link resolves; every section has a
@@ -588,15 +589,18 @@ async function back(browser) {
   const t1 = Date.now(), shown = await page.waitForFunction(() => !document.querySelector('.catchup').hidden, null, { timeout: 120000, polling: 250 }).then(() => true, () => false), took = secs(t1);
   const lastKept = JSON.parse(WORLDS.y10).events.reduce((m, e) => Math.max(m, e.id), 0);
   const r = await page.evaluate((lastKept) => {
-    const sg = window.saga, el = document.querySelector('.catchup'), a = el.querySelector('a[data-ref]'), news = sg.sim.S.events.filter((e) => e.id > lastKept);
-    return { found: !!sg.found, text: el.querySelector('.cu-t').textContent, link: a ? a.dataset.ref : null, linkText: a ? a.textContent : '', coach: sg.furniture.coach.on, coached: sg.UI.get('coached'), news: news.length, born: news.filter((e) => e.type === 'birth').length, died: news.filter((e) => e.type === 'death').length, newest: news.length ? `e${news[news.length - 1].id}` : null };
+    // (since build 29 the card is the return digest: up to five headlines, each led by its date, a link to its line; then the smaller things)
+    const sg = window.saga, el = document.querySelector('.catchup'), a = el.querySelector('a[data-ref]'), news = sg.sim.S.events.filter((e) => e.id > lastKept), more = el.querySelector('.cu-more');
+    return { found: !!sg.found, text: el.querySelector('.cu-t').textContent, link: a ? a.dataset.ref : null, linkText: a ? a.textContent : '', coach: sg.furniture.coach.on, coached: sg.UI.get('coached'), news: news.length, born: news.filter((e) => e.type === 'birth').length, died: news.filter((e) => e.type === 'death').length, newest: news.length ? `e${news[news.length - 1].id}` : null,
+      heads: [...el.querySelectorAll('.cu-h')].map((li) => li.querySelector('.cu-s').textContent.slice(0, 60)), dates: [...el.querySelectorAll('.cu-h > a.cu-d')].every((d) => /^e\d+$/.test(d.dataset.ref) && news.some((e) => `e${e.id}` === d.dataset.ref)), more: more ? more.textContent : '', none: !!el.querySelector('.cu-none'), worthy: news.some((e) => e.w >= 2) };
   }, lastKept);
   if (r.link) await page.click('.catchup a[data-ref]');
   const after = await page.evaluate(() => ({ top: window.saga.ui.look, hidden: document.querySelector('.catchup').hidden, kind: window.saga.UI.kindOf(window.saga.ui.look || '') }));
   // (its counts are the world's: the births and deaths told since the world was put away)
   const said = (w) => +((r.text.match(new RegExp(`(\\d+) ${w}`)) || [0, 0])[1]), born = said('born') === r.born && said('died') === r.died;
-  check(`coming back after ${AWAY} hours away: the catch-up card ("${r.text.split(' Newest')[0]}", ${took} s after the page was ready), its counts the world's (${r.news} things told meanwhile, ${r.born} born, ${r.died} died), its newest event a link ("${r.linkText.slice(0, 50)}")`, shown && r.found && /^While you were away, (\d+ (minutes?|hours|days)|a year|[\d.]+ years) went by/.test(r.text) && born && !!r.link, JSON.stringify(r).slice(0, 300));
-  check("the newest event's card opens from it, the card put away; somebody coming back sees no first visit", after.top === r.link && after.kind === 'event' && after.hidden && !r.coach && r.coached === false, JSON.stringify(after));
+  check(`coming back after ${AWAY} hours away: the catch-up card ("${r.text}", ${took} s after the page was ready), its counts the world's (${r.news} things told meanwhile, ${r.born} born, ${r.died} died), then ${r.heads.length} headline${r.heads.length === 1 ? '' : 's'} of what happened meanwhile, each led by its date, a link to its line ("${r.linkText}": "${(r.heads[0] || '').slice(0, 50)}"), and "${r.more}"`,
+    shown && r.found && /^While you were away, (\d+ (minutes?|hours|days)|a year|[\d.]+ years) went by/.test(r.text) && born && r.worthy && !!r.link && r.heads.length >= 1 && r.heads.length <= 5 && r.dates && !r.none && /^(and \d+ smaller things?|Open the Chronicle)$/.test(r.more), JSON.stringify(r).slice(0, 400));
+  check("a headline's line opens its card from its date, the card put away; somebody coming back sees no first visit", after.top === r.link && after.kind === 'event' && after.hidden && !r.coach && r.coached === false, JSON.stringify(after));
   const e = errors.filter((x) => !/GL Driver/.test(x)); check('coming back: no page errors', !e.length, e.join(' | ').slice(0, 300) || 'none');
   await ctx.close();
   console.log(`(coming back in ${secs(t)} s)`);
