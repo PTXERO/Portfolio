@@ -309,7 +309,8 @@ front of it, wind moves the grass, a map softened from cells gives the same
 numbers patch by patch as whole and turns a slanting row of cells into one
 even ribbon, a patch of a map reaches the graphics card, a camera pan is
 pixel-identical after shifting, the demos and every baked sheet are
-pixel-identical to the build before, and in a Saga storm a tree's crown
+pixel-identical to the build before (the demos' frames are build 28's since
+the gaps in their grass were given its shade: `test/page/GR.cjs`), and in a Saga storm a tree's crown
 sways while the foot of its trunk stays put. `node test/banner.cjs` checks
 that a village's banner is one piece of cloth in every frame of its wave.
 
