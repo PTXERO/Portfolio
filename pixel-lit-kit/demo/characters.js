@@ -1,5 +1,5 @@
 import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle,
-  createCharacter, completeSpec, randomSpec, createHitboxes, SLOTS, CLIPS, PRESETS } from '../src/index.js?b=29';
+  createCharacter, completeSpec, randomSpec, createHitboxes, SLOTS, CLIPS, PRESETS } from '../src/index.js?b=30';
 
 // Character workshop: one editable character in front, the ready-made
 // variations lined up behind. Every change rebuilds the model from its spec,

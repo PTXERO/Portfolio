@@ -35,7 +35,7 @@ const path = require('path'), fs = require('fs'), http = require('http'), { path
 const H = require('./harness.cjs');
 const PAGE = path.join(H.ROOT, 'demo/saga/page');
 const FILES = ['shell.js', 'refs.js', 'stack.js', 'links.js', 'settings.js'];
-const mod = (f) => import(pathToFileURL(path.join(PAGE, f)).href + '?b=29');
+const mod = (f) => import(pathToFileURL(path.join(PAGE, f)).href + '?b=30');
 
 // ---- a small DOM for node: enough for the shell's writes, and a count of every change ------------------------------------
 function fakeDoc() {
@@ -436,8 +436,8 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
     const PAGE_HTML = `<!doctype html><meta charset="utf-8"><title>UI-0</title><body><p id="t"></p>
 <script>window.calls = []; for (const n of ['setTimeout', 'setInterval', 'requestAnimationFrame', 'requestIdleCallback', 'queueMicrotask']) { const was = window[n]; window[n] = function (...a) { if (window.counting) calls.push(n); return was.apply(this, a); }; }</script>
 <script type="module">
-import { createShell } from './demo/saga/page/shell.js?b=29';
-import { createSim } from './demo/saga/sim.js?b=29';
+import { createShell } from './demo/saga/page/shell.js?b=30';
+import { createSim } from './demo/saga/sim.js?b=30';
 window.go = async () => {
   const text = await (await fetch('./fixture/y3.json')).text();
   const sim = createSim({ state: text }), h0 = sim.hash(), out = {};
