@@ -122,7 +122,7 @@ void main(){
 //   wind, windDir: how hard and which way it blows. These are the stage's own wind uniforms (see kitWind in glsl.js),
 //   shared with every sprite that sways, so the grass and the trees bend to one wind.
 //   soft: the tufts' tone field, 0 (clumps: neighbouring blades share a tone, light and dark patches a metre or so across
-//   with clear edges, as built 26) to 1 (broader, gentler swells, and each blade more its own tone, so that one tone
+//   with clear edges, as in build 26) to 1 (broader, gentler swells, and each blade more its own tone, so that one tone
 //   gives way to the next over a dithered band instead of an edge).
 export function createGround(stage, {
   size = 40, mask, tint = null, blades, flowers, soil = '#3a2f2a', wind = 1, windDir = [0.8, 0.6], soft = 0,
