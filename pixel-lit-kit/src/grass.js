@@ -5,6 +5,9 @@ const FRAG = /* glsl */ `${UTIL}${LIGHT}${WIND}
 uniform sampler2D uMask;uniform vec4 uBounds;
 uniform vec3 uBlade[4],uFlower[6],uSoil;
 uniform float uFlowerCount,uSnow,uHasTint;uniform sampler2D uTint;
+// The tufts' tone field (createGround's soft): its two scales and their weights, and how a blade's tone is read from it
+// (gain, each blade's own share, offset).
+uniform vec4 uTuftField;uniform vec3 uTuftTone;
 uniform vec4 uPress[4];
 // How tall a blade may grow (rows, at most MAXH) and how far it may lean (columns, at most 2): ground.shorten() lowers
 // them for a slower machine.
@@ -54,13 +57,22 @@ void main(){
     }
   }
   if(blade.x<0.0){
-    // Bare soil between the blades.
-    vec2 g=groundOf(cell);
-    vec3 soil=uSoil*(.82+.36*kitHash(ivec2(cell)).x);
+    // Between the blades. Where the grass is thin, bare soil; under thick grass, the grass's own shade: the lower blades
+    // seen down between the tips, a dark green from the blades' colours, so that a gap reads as depth and not as a speck
+    // of earth. Wherever the terrain map has a colour (a path, a field, sand), that shows instead, as before.
+    vec2 g=groundOf(cell);vec4 m=maskAt(g);
     vec3 sp=vec3(g.x,0.0,g.y),up=vec3(0.0,1.0,0.0);vec2 rnd=kitHash(ivec2(cell)).xy;
+    vec3 soil=uSoil*(.82+.36*rnd.x);
+    vec4 tn=uHasTint>.5?textureLod(uTint,(g-uBounds.xy)/uBounds.zw,0.0):vec4(0.0);
+    float under=smoothstep(.45,.8,m.r)*(1.0-tn.a),sun=kitSunVis(sp,up,rnd);
+    if(under>0.0){
+      float tuft=kitNoise(g*uTuftField.x)*uTuftField.z+kitNoise(g*uTuftField.y+5.1)*uTuftField.w;
+      soil=mix(soil,mix(uBlade[0],uBlade[1],tuft*.8)*(.52+.16*rnd.x),under);
+      sun*=1.0-.45*under;                                  // (the blades round it keep off some of the sun)
+    }
     if(uHasTint>.5){
       // An optional terrain map: rgb replaces the soil colour, mask.b marks water.
-      vec4 tn=textureLod(uTint,(g-uBounds.xy)/uBounds.zw,0.0);float wet=maskAt(g).b;
+      float wet=m.b;
       soil=mix(soil,tn.rgb*(.86+.28*rnd.x),tn.a);
       if(wet>.5){
         float rip=kitNoise(g*vec2(1.1,2.3)+vec2(uTime*.22,uTime*.31))*.6+kitNoise(g*3.7-vec2(uTime*.4,0.0))*.4;
@@ -70,14 +82,14 @@ void main(){
       }else soil=mix(soil,vec3(.8,.84,.9),uSnow*step(.3-uSnow*.25,kitNoise(g*1.9)*.6+rnd.x*.4));
     }
     gl_FragDepth=gl_FragCoord.z;
-    gl_FragColor=vec4(kitShade(soil,up,sp,0.0,kitSunVis(sp,up,rnd),rnd),1.0);
+    gl_FragColor=vec4(kitShade(soil,up,sp,0.0,sun,rnd),1.0);
     return;
   }
   float t=row/max(1.0,rows-1.0);
   // Tufts: neighbouring blades share a tone from a smooth field, then each
   // blade climbs one step toward its tip.
-  float tuft=kitNoise(root*.8)*.65+kitNoise(root*2.3+5.1)*.35;
-  int tone=int(clamp(floor(tuft*2.7+blade.z*.5),0.0,2.0))+(t>.6?1:0);
+  float tuft=kitNoise(root*uTuftField.x)*uTuftField.z+kitNoise(root*uTuftField.y+5.1)*uTuftField.w;
+  int tone=int(clamp(floor(tuft*uTuftTone.x+blade.z*uTuftTone.y+uTuftTone.z),0.0,2.0))+(t>.6?1:0);
   vec3 albedo=uBlade[tone];
   if(flower&&row>=rows-1.0){
     // Flower colours gather in drifts; a third of them stray.
@@ -109,8 +121,11 @@ void main(){
 //   (feet, wheels, a landed object). Update ground.press[i] each frame.
 //   wind, windDir: how hard and which way it blows. These are the stage's own wind uniforms (see kitWind in glsl.js),
 //   shared with every sprite that sways, so the grass and the trees bend to one wind.
+//   soft: the tufts' tone field, 0 (clumps: neighbouring blades share a tone, light and dark patches a metre or so across
+//   with clear edges, as in build 26) to 1 (broader, gentler swells, and each blade more its own tone, so that one tone
+//   gives way to the next over a dithered band instead of an edge).
 export function createGround(stage, {
-  size = 40, mask, tint = null, blades, flowers, soil = '#3a2f2a', wind = 1, windDir = [0.8, 0.6],
+  size = 40, mask, tint = null, blades, flowers, soil = '#3a2f2a', wind = 1, windDir = [0.8, 0.6], soft = 0,
 } = {}) {
   const colors = (list, n) => Array.from({ length: n }, (_, i) => new THREE.Color(list[Math.min(i, list.length - 1)]));
   const press = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)), air = kitWind(stage);
@@ -121,8 +136,11 @@ export function createGround(stage, {
     uBlade: { value: colors(blades, 4) }, uFlower: { value: colors(flowers, 6) },
     uFlowerCount: { value: Math.min(6, flowers.length) }, uSoil: { value: new THREE.Color(soil) },
     uPress: { value: press }, uTint: { value: tint || mask }, uHasTint: { value: tint ? 1 : 0 }, uSnow: { value: 0 },
-    uMaxH: { value: 6 }, uCols: { value: 2 },
+    uMaxH: { value: 6 }, uCols: { value: 2 }, uTuftField: { value: new THREE.Vector4() }, uTuftTone: { value: new THREE.Vector3() },
   };
+  // (at soft 0 these are build 26's constants exactly, so that its tufts come out to the bit)
+  const k = Math.max(0, Math.min(1, soft)), m = (a, b) => (k ? a + (b - a) * k : a);
+  uniforms.uTuftField.value.set(m(0.8, 0.5), m(2.3, 1.6), m(0.65, 0.6), m(0.35, 0.4)); uniforms.uTuftTone.value.set(m(2.7, 2.2), m(0.5, 0.9), m(0, 0.05));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({
     uniforms, fragmentShader: FRAG,
     vertexShader: 'uniform mat4 uViewProj;varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=uViewProj*vec4(vWorld,1.0);}',

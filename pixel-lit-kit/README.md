@@ -50,6 +50,9 @@ and nothing is fetched from anywhere else.
    low sun shines through them. Grass, trees, bushes, reeds and corn all lean
    to one wind (`WIND` in `src/glsl.js`): the same gusts run across a meadow
    and through a wood, and a turning wind does not make the field jump.
+   Between the blades of thick grass the pixel shows the grass's own shade,
+   the lower blades seen down between the tips, so a gap reads as depth and
+   not as a speck of earth; only where the grass is thin does bare soil show.
 7. **Post** (`src/stage.js`). Stepped ground mist, lamp halos in flat rings
    and a Bayer-dithered vignette. A halo is the air about a lamp glowing, so
    what stands well in front of the lamp hides it: a tree between the eye and
@@ -103,6 +106,7 @@ stage.render(performance.now() / 1000);
 - `seenOnly(object)` marks a part of a model as for the eye only: it is baked into the sheet, and throws no shadow when the model stands as a caster. `castOnly(object)` marks a part as for the lights only: it throws a shadow and is never drawn. Use them where what is seen is too fine to throw its own shadow well, or too costly: leaves, fur, a fence of a hundred pickets. `object.clone()` keeps the marks, so the copy handed over as `caster` needs nothing more.
 - `stage.resize(width, height)` gives the picture a new size in texels without touching the world, its lights or its sheets; `stage.width` and `stage.height` say what it is now. It returns true if anything changed. A canvas that changes size is wiped, so `render()` again before the page is next shown. `demo/saga.js` uses it to keep a picture that fills the window at whatever zoom.
 - A world kept on a grid needs a smooth map before the ground reads it, or every tile shows as a square. A 2D canvas can blur a picture (`context.filter`), but not in every browser: iPhones have no such thing, and a page that leans on it draws squares there and nowhere else. `softener(cells, px, blur)` does the sum in plain arithmetic, the same everywhere. It gives a function `soften(source, channels, ax, az, bx, bz)` that returns the pixels of that rectangle of the softened picture of a grid of `cells` by `cells` numbers, `px` pixels to a cell, each cell spread by a Gaussian of `blur` cells. Any rectangle gives exactly the numbers the whole picture would, so a few changed cells cost only their surroundings; put the numbers in a `THREE.DataTexture` and hand that to `createGround` as `mask` or `tint`.
+- `createGround(stage, { soft })` sets how the blades' tones gather. At `0` (the default) neighbouring blades share a tone, in light and dark clumps a metre or so across with clear edges. At `1` the clumps become broad, gentle swells and each blade is more its own tone, so one shade gives way to the next over a dithered band instead of an edge. It costs nothing: only the numbers change. The Saga's meadows use `1`; the Campfire and Emberwick keep `0`.
 - `stage.patch(texture, x, y, width, height)` sends one rectangle of a data texture to the graphics card, for a map that changes a little at a time (`texture.needsUpdate` sends all of it). `demo/saga/page/groundview.js` keeps the saga's ground this way: tiles and footprints softened into two maps, repainted in blocks of four tiles where something changed.
 - `demo/main.js` is the full worked example.
 

@@ -40,7 +40,10 @@ function paintTile(i) {
   if (k === WATER) { b = 255; tr = 30; tg = 74; tb = 104; ta = 1; } else if (k === SHALLOW) { b = 255; tr = 58; tg = 118; tb = 136; ta = 1; }
   else if (k === SAND) { r = 14; tr = 176; tg = 152; tb = 106; ta = 1; } else if (k === ROCK) { r = 26; tr = 112; tg = 110; tb = 116; ta = 1; }
   else {
-    r = Math.max(8, 140 + fert * 0.42); g = hash(i * 7 + (x >> 2) * 31 + (z >> 2) * 17) < 0.3 ? 40 + fert * 0.75 : 18;
+    // Open grass grows thick: 0.85 of the most the grass can be on the poorest ground, all of it on the richest (four
+    // lattice cells in five or more have a blade), and taller where the land is richer, so that the earth hardly shows
+    // between the blades. (Build 26 had 0.65 to 0.97, and poor ground showed a dark speck of earth in a pixel in ten.)
+    r = Math.min(255, 205 + fert * 0.2); g = hash(i * 7 + (x >> 2) * 31 + (z >> 2) * 17) < 0.3 ? 40 + fert * 0.75 : 18;
     if (occ > 0) { r = 18; tr = 86; tg = 70; tb = 54; ta = 0.85; } else if (soil) { r = 0; g = 0; tr = 70; tg = 50; tb = 34; ta = 1; }
     if (burnt > 30) { r *= 1 - burnt / 255; g = 0; tr = 28; tg = 25; tb = 24; ta = burnt / 255; }
   }
@@ -65,14 +68,14 @@ function soften(x0, z0, x1, z1) {
       const r = a[i * 3], g = a[i * 3 + 1], wet = a[i * 3 + 2], F = trod ? f[i] : 0; let sr = b[i * 4], sg = b[i * 4 + 1], sb = b[i * 4 + 2], sa = b[i * 4 + 3];
       if (F > 0.5) {
         // trodden: first the grass is bent and thinned, its flowers gone and its straw showing; then it wears through to
-        // the colour of a path, or of the stone laid on it
+        // the colour of a path, or of the stone laid on it (bent flat, the thicker grass thins to about what build 26's did)
         const dry = 1 - wet / 255, bent = clamp(F / BENT1), thru = clamp((F - BARE0) / (BARE1 - BARE0)), p = thru * dry, q = 1 - p, G = maps.laid ? gv[i] : 0; let pr = PATH[0], pg = PATH[1], pb = PATH[2];
         if (G > 0.02) {
           // gravel is speckled pebble by pebble; cobbles are set in courses, each stone a little lighter or darker than the next
           const px = ax + x, pz = az + z, k1 = Math.min(1, G), k2 = clamp(G - 1), row = pz >> 1, n1 = hash(pz * 8191 + px) - 0.5, n2 = hash(row * 4099 + ((px + (row & 1) * 2) >> 2)) - 0.5, tone = 1 + (n1 * 0.34 * (1 - k2) + (n2 * 0.3 + n1 * 0.08) * k2) * k1;
           pr = (PATH[0] + (GRAVEL[0] - PATH[0]) * k1 + (COBBLE[0] - GRAVEL[0]) * k2) * tone; pg = (PATH[1] + (GRAVEL[1] - PATH[1]) * k1 + (COBBLE[1] - GRAVEL[1]) * k2) * tone; pb = (PATH[2] + (GRAVEL[2] - PATH[2]) * k1 + (COBBLE[2] - GRAVEL[2]) * k2) * tone;
         }
-        const short = r * (1 - 0.45 * bent), bare = Math.min(r, 8) * (1 - Math.min(1, G)); md[o] = short + (bare - short) * thru; md[o + 1] = g * (1 - bent);       // (a weed or two in a dirt path; none in stone)
+        const short = r * (1 - 0.54 * bent), bare = Math.min(r, 8) * (1 - Math.min(1, G)); md[o] = short + (bare - short) * thru; md[o + 1] = g * (1 - bent);       // (a weed or two in a dirt path; none in stone)
         const s = bent * 0.8 * dry * (1 - thru), u = 1 - s; sr = BENT[0] * s + sr * u; sg = BENT[1] * s + sg * u; sb = BENT[2] * s + sb * u; sa = s + sa * u;
         sr = pr * p + sr * q; sg = pg * p + sg * q; sb = pb * p + sb * q; sa = p + sa * q;
       } else { md[o] = r; md[o + 1] = g; }
@@ -150,7 +153,7 @@ export const BLADES = [['#3f7a3a', '#58984a', '#7db85a', '#a6d27a'], ['#2f6a34',
 export const FLOWERS = ['#e9e2cf', '#e2a232', '#d8443c', '#8b60b2', '#4b80c2', '#e58fb0'];
 // The ground itself, made once, when the first world is bound.
 export function makeGround() {
-  if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a' }); ground.object.renderOrder = -2; stage.scene.add(ground.object); }      // first: the far half of the ring is laid on it before anything stands there
+  if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a', soft: 1 }); ground.object.renderOrder = -2; stage.scene.add(ground.object); }      // first: the far half of the ring is laid on it before anything stands there
 }
 function groundStep() {
   const { whole } = view;
