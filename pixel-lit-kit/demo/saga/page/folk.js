@@ -157,7 +157,7 @@ export function animOf(p, e, now) {
   if (p.asleep) return 'sleep';
   const a = p.act, load = p.carry ? CARRIED[p.carry[0]] || 'carry_sack' : null;
   if (p.leg || p.io) return load || (a === 'run' ? 'run' : a === 'sneak' ? 'hunt' : nursing(p, e, now) ? 'carry_baby' : 'walk');
-  if (ACTS[a]) return a;
+  if (ACTS[a] && !BASE_AT[a]) return a;                               // (talk, cheer, idle and walk are the base sheet's, as ever)
   if (a === 'talk' || a === 'cheer') return a;
   if (load) return load;                                              // standing with it in their arms
   return a === 'work' ? 'hammer' : nursing(p, e, now) ? 'rock' : 'idle';

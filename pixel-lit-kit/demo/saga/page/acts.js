@@ -69,6 +69,10 @@ export const ACTS = {
   duck: [6, 0, null, null], duck_baby: [6, 0, null, 'baby'],
   // a loop of -1 is no loop: the frames are spread once over however long the deed takes
   cast: [4, -1, 'spear', null],
+  // The kit's own clips, given rows so that the table names every pose a card or a test can ask for: talking, cheering,
+  // standing, walking (folk.js draws these four from the base sheet, frame for frame as before), and a hand laid on
+  // something in front of them (a stone, a door, a shoulder), two held poses.
+  talk: [2, 1.1, null, null], cheer: [2, 0.8, null, null], idle: [2, 1.8, null, null], walk: [4, 0, null, null], touch: [2, 1.6, null, null],
 };
 // Heavy work and close work: the cloak comes off for it, however cold the day, and goes back on afterwards.
 const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'fight', 'dance', 'cook', 'tend']);
@@ -325,6 +329,10 @@ export function equip(model) {
     pray() {      // on both knees, hands together, head bowed
       kneel(0.2 + 0.12 * (1 - u), true); head.rotation.x = 0.4 + 0.1 * (1 - u); if (R.eyes) R.eyes.scale.y = 0.15;
       for (const arm of [armL, armR]) handC(arm, arm.side * 0.03, d.torsoH * 0.6, d.tr * 0.8 + 0.1, 0.5);
+    },
+    touch() {     // a hand reached out and laid on what is before them, the head bowed to it; then drawn back a little
+      body(0.03 + 0.03 * u, 0.08 + 0.1 * u); feet(0.12, -0.06, 0.1); head.rotation.set(0.18 + 0.12 * u, 0, 0);
+      hand(armR, [-0.1, 0.8, 0.28 + 0.14 * u], 0.3); hand(armL, [0.2, 0.52, 0.05], 0.15);
     },
     tell() {      // on their feet by the fire with a tale to tell: drawn in close, one arm flung wide, drawn in again, then the other
       const out = Math.abs(s), near = 1 - out;
