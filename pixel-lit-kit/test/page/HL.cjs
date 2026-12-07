@@ -31,7 +31,7 @@
 //   smoke   nothing smokes: no hut has a fire in the sim; the only flames drawn stand on a hearth with fuel or a fire.
 //   camp    (with 'all') the camp at noon (seed 7, no houses yet) draws as build 24 draws it, at 1280x800 and at 390x844
 //           (2 to the point), on Full: the same to the pixel (79edf51, unpacked into R0_REF as test/page/R0.cjs does;
-//           since build 27 served with build 27's grass laid over it, as R0 serves it: test/page/R0-grass.cjs), every
+//           since build 28 served with build 28's grass laid over it, as R0 serves it: test/page/R0-grass.cjs), every
 //           piece of furniture of both builds out of the layout, as R0 has them since build 26 (UI-1).
 //           test/page/R0.cjs sets the rest of the page against build 24, the roofed buildings left out.
 //   world   sim.hash() of each world in the page, after it has been drawn and dressed, is the hash node made it with.
@@ -124,7 +124,7 @@ const FREEZE = () => {
   // slower under SwiftShader), and each page's start waited for by the clock, not by its frames
   const GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
   const lanes = await Promise.all([chromium.launch(GL), chromium.launch(GL)]);
-  const A = await serve(root), B = await serve(REF, grassOver(root, REF)), errors = [];       // (build 24 with build 27's grass)
+  const A = await serve(root), B = await serve(REF, grassOver(root, REF)), errors = [];       // (build 24 with build 28's grass)
   // (bare: every piece of furniture of both builds out of the layout, as test/page/R0.cjs's BARE, so that each picture fills
   // the window: since build 26 the furniture round the picture is not build 24's)
   const open = async (b, vp, lane = 0, bare = false) => {

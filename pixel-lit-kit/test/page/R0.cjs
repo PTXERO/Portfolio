@@ -13,9 +13,9 @@
 //           between two of its own loads is its noise (always 0 so far), and the split may not exceed it; otherwise the
 //           split is held to 0. (Since the house looks, HL, the buildings with roofs, a hut, the store, the smithy, the
 //           loom, the well and the tower, are left out of both pictures, and their shadows with them: the rest is to the
-//           pixel as build 24 draws it. test/page/HL.cjs looks at the houses.) Since build 27 the grass is drawn anew
+//           pixel as build 24 draws it. test/page/HL.cjs looks at the houses.) Since build 28 the grass is drawn anew
 //           (thicker, a gap under thick grass the grass's own shade, a softer tone field), so build 24 is served with
-//           build 27's grass laid over it, on its side alone and for every part (this tree's src/grass.js, and build 24's
+//           build 28's grass laid over it, on its side alone and for every part (this tree's src/grass.js, and build 24's
 //           demo/saga.js with groundview.js's three changes to the mask and the ground made the same way:
 //           test/page/R0-grass.cjs; nothing is written into R0_REF): the rest is to the pixel as build 24 draws it.
 //           test/page/GR.cjs looks at the grass.
@@ -435,9 +435,10 @@ function stamps() {
   // tests (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's
   // tools/.cache, are no one's), and the baselines' (F0: sim.hash in sim.js, stats.js, the bench and its fixtures) and
   // the README; and since build 27 the world (the fire's wood: work.js and sim.js; sick.js, for who is to bring water to
-  // the sick, which the gathering's fire asks); and the grass (src/grass.js: a gap under thick grass is the grass's own
-  // shade, and createGround's soft; the Campfire and Emberwick, which load it, are held to build 26's pictures but for a
-  // few pixels by test/page/GR.cjs, and build 24's side of the pixels draws it too, test/page/R0-grass.cjs)
+  // the sick, which the gathering's fire asks); and since build 28 the grass (src/grass.js: a gap under thick grass is
+  // the grass's own shade, and createGround's soft; the Campfire, Emberwick and the workshop, which load it, are held to
+  // build 26's pictures but for a few pixels by test/page/GR.cjs, and build 24's side of the pixels draws it too,
+  // test/page/R0-grass.cjs)
   const ours = (f) => f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
     || /^demo\/saga\/(sim|stats|work|sick)\.js$/.test(f) || /^tools\/(fixtures|saga-bench)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
