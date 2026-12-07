@@ -13,9 +13,9 @@
 // that line's card, as every line does. 'Only the great events' keeps what mattered most; seventy stories at a time,
 // and 'Earlier' for seventy more, back to the first day.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, village, VCOL } from './hub.js?b=28';
-import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=28';
-import { SEASONS } from '../world.js?b=28';
+import { UI, sim, village, VCOL } from './hub.js?b=29';
+import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=29';
+import { SEASONS } from '../world.js?b=29';
 
 const ZOOMS = [['today', 'Today'], ['season', 'This season'], ['year', 'This year'], ['eras', 'Eras']];
 const SPAN = { today: 'day', season: 'season', year: 'year', eras: 'all' };

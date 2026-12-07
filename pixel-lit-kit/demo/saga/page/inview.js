@@ -6,9 +6,9 @@
 // The lists are the shell's (UI.pickerList, one for each picker), and UI.visible(ref) says whether a thing is in view:
 // the People book's 'off the picture' mark is the same test. Reading only: nothing here writes to the world, and nothing
 // is scheduled; it is drawn when it opens.
-import { UI, sim, S } from './hub.js?b=28';
-import { WALKS } from '../sim.js?b=28';
-import { esc, cap } from './cards.js?b=28';
+import { UI, sim, S } from './hub.js?b=29';
+import { WALKS } from '../sim.js?b=29';
+import { esc, cap } from './cards.js?b=29';
 
 // every pickable kind's instances, as refs (the same records the pickers find)
 export function installPage() {
