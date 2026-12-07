@@ -128,7 +128,7 @@ export function createKeeper(slot = 'saga') {
       const tx = db.transaction(STORE, 'readwrite'), store = tx.objectStore(STORE), g1 = store.get(slot), g2 = key ? store.get(key) : null, g3 = store.get(INDEX);
       g3.onsuccess = () => {
         const box = { live: g1.result || null, copy: g2 && g2.result ? g2.result.rec : null, index: g3.result || null, put: (k, v) => store.put(v, k), putCopy: (k, mark, rec) => store.put({ kept: mark, rec }, k), del: (k) => store.delete(k), setIndex: (ix) => store.put(ix, INDEX) };
-        try { out = plan(box); } catch { out = null; tx.abort(); }
+        try { out = plan(box); } catch { out = null; try { tx.abort(); } catch { /* it has failed already */ } }
       };
       tx.oncomplete = () => ok(out); tx.onerror = tx.onabort = () => ok(null);
     } catch { ok(null); }
