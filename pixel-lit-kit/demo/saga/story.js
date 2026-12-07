@@ -640,8 +640,9 @@ export function storyOf(S, o = {}) {
   const lookedTo = (h, r) => (h.still ? `${V(h.v)} has looked to ${HIM(r)} ever since.` : h.died ? `${V(h.v)} looked to ${HIM(r)} until ${HIS(r)} death.` : h.to != null ? `${V(h.v)} looked to ${HIM(r)} until it turned to ${P(h.next) || 'another'}.` : '');
 
   // life(id): one person's life, alive or dead (null: nobody of that id is on record).
-  //   { id, name, family, sex, epithet, dead, left (walked out of the valley: not known dead), born, died, age (whole years, now
-  //     or at death), village (now or at death), lines (how many lines name them), milestones, routine, death, tales }
+  //   { id, name, family, sex, epithet, dead, left (walked out of the valley: not known dead), born, bornDate (null for those
+  //     born before the first fire: the record has their age, not a day), died, diedDate, age (whole years, now or at death),
+  //     village (now or at death), lines (how many lines name them), milestones, routine, death, tales }
   //   milestones  in time order, one row each: { key, kind, type (its line's kind), t, t1, date (the full date), text (one
   //               sentence about the person: it is said of them, so it does not begin with their name), quoted, quotes,
   //               ids (the lines it stands for that name the person, oldest first), n, lead (the line to open), also (lines
@@ -842,7 +843,7 @@ export function storyOf(S, o = {}) {
       }
       routine.sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1));
       const tales = S.tales.filter((x) => x.truth && x.truth.hero === id).map((x) => ({ id: x.id, title: title(x), ev: x.ev || null, lost: !!x.lost }));
-      return { id, name: r.name, family: r.family, sex: r.sex, epithet: r.epithet || '', dead: dead && !r.left, left: !!r.left, born: r.born, died: dead ? r.died : null, age: Math.floor(r.age), village: r.village, lines: mine.length, milestones: ms, routine, death, tales };
+      return { id, name: r.name, family: r.family, sex: r.sex, epithet: r.epithet || '', dead: dead && !r.left, left: !!r.left, born: r.born, bornDate: r.born >= 0 ? label(r.born) : null, died: dead ? r.died : null, diedDate: dead ? label(r.died) : null, age: Math.floor(r.age), village: r.village, lines: mine.length, milestones: ms, routine, death, tales };
     });
   }
 
@@ -851,14 +852,15 @@ export function storyOf(S, o = {}) {
   //     spouses ([node + { now (wed to them today, or at the person's own death), wed (the wedding line's id, or null) }]),
   //     siblings ([node + { half }]), children ([node + { other (the other parent's id), children: [node] }]),
   //     guardian (who took the person in), wards, people (how many others the tree holds) }
-  //   a node: { id, name, family, sex, born, dead, left, died, year (the year they died, or left), age, village, place (its
-  //             name), rel ('mother', 'wife', 'half-brother', 'grandson', ...) }
+  //   a node: { id, name, family, sex, born, bornDate (null for those born before the first fire: the valley's calendar
+  //             has no date for them, only their age), dead, left, died, year (the year they died, or left), age, village,
+  //             place (its name), rel ('mother', 'wife', 'half-brother', 'grandson', ...) }
   // Children are everyone whose own record names the person as mother or father (so a child born after its father's
   // death is there, though his record of children stopped at his death).
   function node(id, rel, more) {
     const r = rec(id); if (!r) return null;
     const gone = !!r.dead;
-    return { id, name: r.name, family: r.family, sex: r.sex, born: r.born, dead: gone && !r.left, left: !!r.left, died: gone ? r.died : null, year: gone ? calendarOf(r.died).year : null, age: Math.floor(r.age), village: r.village, place: V(r.village), rel, ...more };
+    return { id, name: r.name, family: r.family, sex: r.sex, born: r.born, bornDate: r.born >= 0 ? label(r.born) : null, dead: gone && !r.left, left: !!r.left, died: gone ? r.died : null, year: gone ? calendarOf(r.died).year : null, age: Math.floor(r.age), village: r.village, place: V(r.village), rel, ...more };
   }
   const kidsOf = (wx, x) => { const r = rec(x), a = (wx.kids.get(x) || []).slice(); if (r) for (const k of r.kids || []) if (!a.includes(k) && rec(k)) a.push(k); return a.sort((p, q) => rec(p).born - rec(q).born || p - q); };
   const spousesOf = (wx, x) => {

@@ -72,7 +72,7 @@ const DAY = 24, YEAR = 365 * DAY;
       const twice = [...seen.values()].filter((n) => n > 1).length, none = mine.filter((e) => !seen.has(e.id)).length, strange = [...seen.keys()].filter((id) => !byId.has(id) || !byId.get(id).who.includes(r.id)).length;
       if (twice || none || strange || L.lines !== mine.length) say(`${twice} lines in two rows, ${none} in none, ${strange} that do not name them, ${L.lines} lines said for ${mine.length}`);
       if (L.milestones.some((m, i) => i && m.t < L.milestones[i - 1].t)) say('milestones out of time order');
-      if (L.dead !== isDead(r) || L.left !== !!r.left || L.name !== r.name || L.family !== r.family) say('is not the person on record');
+      if (L.dead !== isDead(r) || L.left !== !!r.left || L.name !== r.name || L.family !== r.family || L.bornDate !== (r.born >= 0 ? cal(r.born).label : null) || L.diedDate !== (r.dead ? cal(r.died).label : null) || L.age !== Math.floor(r.age)) say('is not the person on record');
       // routine rows: straight from the record
       const want = new Map(); for (const e of mine) { const f = ROW[e.type]; if (!f || taleOf.has(e.id)) continue; const k = f(e.who.indexOf(r.id)); if (!want.has(k)) want.set(k, []); want.get(k).push(e); }
       if (L.routine.length !== want.size) say(`${L.routine.length} routine rows where the record has ${want.size} kinds`);
@@ -191,7 +191,7 @@ const DAY = 24, YEAR = 365 * DAY;
     const bad5 = []; let nKin = 0, nGrand = 0, nSp = 0;
     const ids = (a) => a.map((n) => n.id).sort((x, y) => x - y).join(','), kidsOf = (id) => all.filter((c) => c.mother === id || c.father === id || (folk.get(id).kids || []).includes(c.id)).map((c) => c.id).sort((x, y) => x - y);
     const fams = new Map(); for (const r of all) fams.set(r.id, st.family(r.id));
-    const nodeOk = (n) => { const q = folk.get(n.id); return !!q && n.name === q.name && n.family === q.family && n.dead === isDead(q) && n.left === !!q.left && n.village === q.village && n.place === vname(q.village) && (q.dead ? n.year === cal(q.died).year && n.died === q.died : n.year === null && n.died === null); };
+    const nodeOk = (n) => { const q = folk.get(n.id); return !!q && n.name === q.name && n.family === q.family && n.sex === q.sex && n.bornDate === (q.born >= 0 ? cal(q.born).label : null) && n.dead === isDead(q) && n.left === !!q.left && n.village === q.village && n.place === vname(q.village) && (q.dead ? n.year === cal(q.died).year && n.died === q.died : n.year === null && n.died === null); };
     for (const r of all) {
       const f = fams.get(r.id), say = (m) => { if (bad5.length < 10) bad5.push(`${r.name} ${r.family}: ${m}`); };
       const flat = [f.person, f.mother, f.father, ...f.grandparents, ...f.spouses, ...f.siblings, ...f.children, ...f.children.flatMap((c) => c.children), f.guardian, ...f.wards].filter(Boolean);
