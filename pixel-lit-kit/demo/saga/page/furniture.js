@@ -345,10 +345,12 @@ export function createFurniture(ctx) {
         if (d.act) { if (b.act?.(d.act, t)) drawBook(true); paintRail(); return; }
         if (d.page) { UI.openBook(b.id, d.page); return; }
         if (d.step) { stepPage(+d.step); return; }
-        if (d.ref && !d.also) { e.preventDefault(); open(d.ref); return; }
+        if (d.ref && !d.also && !t.matches('.card2')) { e.preventDefault(); open(d.ref); return; }
       }
     }
+    // (a card's own frame carries its ref too: a tap that lands on nothing of its own, a section's heading say, opens nothing)
     const a = e.target.closest('[data-ref]');
+    if (a && a.matches('.card2')) return;
     if (a && board.contains(a)) { e.preventDefault(); const ref = a.dataset.ref; if (a.dataset.also) open(ref, { sibling: true }); else open(ref); return; }
     const btn = e.target.closest('[data-action]');
     if (btn) {
