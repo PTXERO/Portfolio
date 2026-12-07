@@ -8,7 +8,7 @@
 // fullscreen (and the picture step, chip.js). The board (or the sheet) holds the card on top of the stack, a book (its
 // pages in a pager, its '?' in the card bar) or the clock pane (clockpane.js).
 // Over the picture, now and then: the first visit (coach.js), the catch-up card for somebody coming back (since build 29
-// the return digest: five headlines by what they are worth, each with its why and 'There', then how many smaller things
+// the return digest: five headlines by what they are worth, each with its why and 'Go there', then how many smaller things
 // there are; the stories are the Chronicle's, book_chronicle.js away), and the list of what is in view (inview.js).
 // The camera rule: when the board or the sheet comes and goes the picture keeps its place, and the thing whose card is on
 // top is flown into the part of the picture left free if it would be hidden.
@@ -235,7 +235,7 @@ export function createFurniture(ctx) {
       if (px < f.x + m || px > f.x + f.w - m || py < f.y + m || py > f.y + f.h - m) { state.fly = { x: wx(pos[0]), z: wx(pos[1]) }; ctx.wake?.(); }
     }
   }
-  // the camera flown to a place (a book's 'There', a card's 'Show on the picture'): on a phone the sheet steps down to let
+  // the camera flown to a place (a book's 'Go there', a card's 'Show on the picture'): on a phone the sheet steps down to let
   // the place be seen
   function fly(x, z) { state.follow = false; state.fly = { x: wx(x), z: wx(z) }; if (lay === 'phone' && UI.state.sheet !== 'peek') UI.sheet('peek'); ctx.wake?.(); }
 
@@ -326,7 +326,7 @@ export function createFurniture(ctx) {
   const showCard = cards.show; cards.show = (ref, opts = {}) => showCard(ref, { ...opts, also: opts.also || cardsAlso.get(ref) });
   function toggleBook(id) { const s = UI.state; if (s.book && s.book.id === id && !s.stack.length && !s.menu) UI.closeAll(); else UI.openBook(id); }
 
-  // clicks inside the board: in a book, its own controls (why, There, its toggles, a page, ‹ ›) and its rows; anywhere, a
+  // clicks inside the board: in a book, its own controls (Why?, Go there, its toggles, a page, ‹ ›) and its rows; anywhere, a
   // link opens on the stack (an Also chip in place of the top), an action acts
   board.addEventListener('click', (e) => {
     if (bookPane.contains(e.target)) {

@@ -92,7 +92,7 @@ function more() {
   let out = '';
   const rum = S.rumours.slice(-12).reverse();
   out += '<h3>Rumours</h3>' + (rum.length ? rum.map((r) => `<p class="${r.about === r.truth ? '' : 'warn'}">${esc(S.villages.find((v) => v.id === r.v)?.name)} ${r.open ? 'believes' : 'believed'} ${pA(r.about)} a thief. ${r.about === r.truth ? memo('True.') : `${memo('False: it was ')}${pA(r.truth)}.${r.open ? '' : ' The truth came out.'}`}</p>`).join('') : '<p class="muted">None.</p>');
-  out += '<h3>Named places</h3>' + (S.places.length ? `<ul class="rows">${S.places.map((p) => `<li class="prow" data-ref="pl${p.id}"><span>${esc(p.name)}</span><button type="button" class="there" data-go="${p.x},${p.z}">There</button></li>`).join('')}</ul>` : '<p class="muted">No place has a name yet.</p>');
+  out += '<h3>Named places</h3>' + (S.places.length ? `<ul class="rows">${S.places.map((p) => `<li class="prow" data-ref="pl${p.id}"><span>${esc(p.name)}</span><button type="button" class="there" data-go="${p.x},${p.z}">Go there</button></li>`).join('')}</ul>` : '<p class="muted">No place has a name yet.</p>');
   return out;
 }
 
