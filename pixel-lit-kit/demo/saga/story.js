@@ -197,6 +197,10 @@ export function storyOf(S, o = {}) {
     };
   }
   const own = (e) => ({ text: e.text, quoted: true, lead: e.id });
+  // a line written several times over is told once, with the count after it: "Mika killed another wolf, 3 times that
+  // year" (a line of more than one sentence keeps its own full stops: "... That happened twice that year")
+  const ONE = /^[^.!?]+\.$/;
+  const again = (text, times, W) => (ONE.test(text) ? `${text.slice(0, -1)}, ${times} ${W}` : `${text} That happened ${times} ${W}`);
   const of = (L, ...types) => L.filter((e) => types.includes(e.type));
   // tell(kind, key, L, W, cur): the sentence for the lines L (oldest first) of one story; W the span in words; cur
   // whether the span reaches now (only then is anything said in the present tense). -> { text, lead, quoted, counts, marks, open }
@@ -332,7 +336,7 @@ export function storyOf(S, o = {}) {
       default: {
         // one happening and what hangs on it (a death and its burial, a founding and the leaving before it, a power and
         // what it set off): its own line says it. Or the same sentence several times over: told once, with the count.
-        if (key.startsWith('same:') && L.length > 1) return done(`${L[0].text} That happened ${t.times(L, L[0].type)} ${W}`);
+        if (key.startsWith('same:') && L.length > 1) return done(again(L[0].text, t.times(L, L[0].type), W));
         const first = L.find((e) => IX.flag[IX.at(e.id)] & 1) || L[0];
         return own(first);
       }
@@ -373,7 +377,7 @@ export function storyOf(S, o = {}) {
     }
     const m = /^(hunger|blame|outbreak|wolves|trader|blight|scarcity|founding):(\d+)/.exec(key);
     let home = m ? +m[2] : 0; if (kind === 'outbreak') home = ix.obs.get(home)?.v ?? 0;
-    if (home && !villages.includes(home)) villages.unshift(home);
+    if (home) { const k = villages.indexOf(home); if (k > 0) villages.splice(k, 1); if (k) villages.unshift(home); }      // (its own village first: a founding is the new village's, not the one they left)
     if (!spot) { const v = vil(home || villages[0]); if (v) spot = { x: v.x, z: v.z, v: v.id }; }
     if (kind === 'outbreak') { const ob = ix.obs.get(+key.split(':')[1]); if (ob) deaths = Math.max(deaths, ob.dead || 0); }
     // how often before: the lines of this kind of thing in the year before this story's first
@@ -411,7 +415,7 @@ export function storyOf(S, o = {}) {
       for (const [, sts] of merged) {
         const idx = sts.flatMap((st) => st.ids.map((id) => ix.at(id))).sort((p, q) => p - q), heads = sts.map((st) => E[ix.at(st.lead)]).sort((p, q) => p.id - q.id), t = teller(), first = sts[0];
         const st = build(first.kind, first.key, idx, first.words, first.cur);
-        st.text = `${first.text} That happened ${t.times(heads, heads[0].type)} ${first.words}.`; st.quoted = false; st.counts = t.counts; st.marks = []; st.lead = heads[heads.length - 1].id; st.open = sts.some((s) => s.open); st.words = first.words; st.cur = first.cur; st.year = first.year; st.dead = null; st.clause = '';
+        st.text = `${again(first.text, t.times(heads, heads[0].type), first.words)}.`; st.quoted = false; st.counts = t.counts; st.marks = []; st.lead = heads[heads.length - 1].id; st.open = sts.some((s) => s.open); st.words = first.words; st.cur = first.cur; st.year = first.year; st.dead = null; st.clause = '';
         st.key = `${first.key}+${sts.length - 1}`; rest.push(st);
       }
       out = rest;
@@ -536,6 +540,9 @@ export function storyOf(S, o = {}) {
     const vs = st.villages || [], valley = { v: null, text: 'the valley' };
     if (st.kind === 'hunger' && (st.under || []).some((c) => c.kind === 'hunger')) return valley;
     if (vs.length && (vs.length === 1 || (HOME.test(st.key) && !st.bundle)) && vil(vs[0])) return { v: vs[0], text: V(vs[0]) };
+    // (one happening and what hangs on it, a star that fell near Millwick and the omen read of it in Emberwick, is of the
+    // village its own line is under)
+    if (vs.length > 1 && !GATHERED.has(st.kind) && !st.bundle && st.lead != null) { const ix = index(), j = ix.at(st.lead), v = j >= 0 ? ix.E[j].v : null; if (v != null && vil(v)) return { v, text: V(v) }; }
     return vs.length > 1 || VALLEY.has(st.kind) ? valley : { v: null, text: '' };
   }
   // became(id): the tale the line became, as the valley names it (null: it became none). Kept until a tale is begun.
@@ -576,8 +583,8 @@ export function storyOf(S, o = {}) {
     }
     const vn = then.village != null ? V(then.village) : '', yrs = Math.floor(age);
     let words = null;
-    // (whom a village looked to then; 'and still does' where it looks to them today, so the past does not read as over)
-    if (then.leads != null) { const still = !!p && vil(then.leads)?.head === id; words = still && t >= S.t - DAY ? `whom ${V(then.leads)} looks to` : `whom ${V(then.leads)} looked to${still ? ', and still does' : ''}`; }
+    // (whom a village looked to then: 'looks to' where it looks to them today as it did then, so the past does not read as over)
+    if (then.leads != null) { const still = !!p && vil(then.leads)?.head === id; words = still ? `whom ${V(then.leads)} looks to` : `whom ${V(then.leads)} looked to then`; }
     else if (then.role === 'Infant') words = vn ? `a baby of ${vn}` : 'a baby';
     else if (then.role === 'Child') words = vn ? `a child of ${vn}, aged ${yrs}` : `a child, aged ${yrs}`;
     else if (then.role && then.role !== 'Villager') words = vn ? `${ROLE_WORD(then.role)} of ${vn}` : ROLE_WORD(then.role);
@@ -669,7 +676,8 @@ export function storyOf(S, o = {}) {
   // have more than four of them (fights, raids, food carried to the hungry, tales carried, blame and the truth of it,
   // tellings challenged, thefts, ground marked out, buildings finished; and walking off alone sick at heart, of which a
   // young valley keeps five in three weeks for one person); every other line is a milestone. A routine line that became
-  // a tale is lifted out as a deed. Each line that names the person is in exactly one milestone or one routine row.
+  // a tale is lifted out as a deed, and so is a 'built' line that is no building finished (a first fire ringed with
+  // stones, a tent pitched). Each line that names the person is in exactly one milestone or one routine row.
   const ROUTINE = { brawl: ['fought', 'fought'], raid: ['raided', 'sawraid'], gift: ['carried', 'carried'], tale: ['brought', 'passed'], dispute: ['corrected', 'challenged'], theft: ['stole', 'caught'], rumour: ['blamed', 'blamed'], truth: ['cleared', 'shown'], plan: ['planned', 'planned'], built: ['built', 'built'], sulk: ['sulked', 'sulked'] };
   const DEED = new Set(['wolfkill', 'starfall', 'carving', 'road', 'lamp', 'trade', 'belief', 'healing', 'epithet', 'adoption']);
   function life(id) {
@@ -749,6 +757,8 @@ export function storyOf(S, o = {}) {
       for (const e of mine) {
         if (used.has(e.id)) continue;
         const i = e.who.indexOf(id), rk = ROUTINE[e.type];
+        // (a first fire ringed with stones, a tent pitched: the record's own sentence, not one more building finished)
+        if (e.type === 'built' && !/ finished /.test(e.text)) { quote(/ ringed the first fire of /.test(e.text) ? 'deed' : 'other', e); continue; }
         if (rk && !became(e.id)) { const k = rk[i ? 1 : 0]; if (!rows.has(k)) rows.set(k, { kind: e.type, L: [] }); rows.get(k).L.push(e); used.add(e.id); continue; }
         if (rk) { quote('deed', e); continue; }
         switch (e.type) {
@@ -808,9 +818,9 @@ export function storyOf(S, o = {}) {
       for (let k = 0; k < ms.length; k++) {
         const m = ms[k]; if (!m.quoted || m.n !== 1) continue;
         const same = ms.filter((x, j) => j > k && x.quoted && x.n === 1 && x.kind === m.kind && x.text === m.text && calendarOf(x.t).day === calendarOf(m.t).day); if (!same.length) continue;
-        const t = teller(), words = m.quoted === 'tail' ? m.text.charAt(0).toLowerCase() + m.text.slice(1) : m.text, all = [m, ...same].sort((a, b) => a.lead - b.lead);
+        const t = teller(), whole = m.quoted === 'tail' ? m.text.charAt(0).toLowerCase() + m.text.slice(1) : m.text, words = ONE.test(m.text) ? whole.slice(0, -1) : whole, all = [m, ...same].sort((a, b) => a.lead - b.lead);
         for (const x of same) ms.splice(ms.indexOf(x), 1);
-        Object.assign(m, { ids: all.map((x) => x.ids[0]), n: all.length, t1: all[all.length - 1].t, text: `${m.text} That happened ${t.times(all.map((x) => E[ix.at(x.ids[0])]), m.type)} that day.`, quoted: false, quotes: [{ id: m.ids[0], words }], counts: t.counts });
+        Object.assign(m, { ids: all.map((x) => x.ids[0]), n: all.length, t1: all[all.length - 1].t, text: `${again(m.text, t.times(all.map((x) => E[ix.at(x.ids[0])]), m.type), 'that day')}.`, quoted: false, quotes: [{ id: m.ids[0], words }], counts: t.counts });
       }
       ms.sort((a, b) => a.t - b.t || (a.lead || 0) - (b.lead || 0));
 
@@ -840,7 +850,7 @@ export function storyOf(S, o = {}) {
           case 'cleared': s = `Was cleared ${T()} when the truth came out about who had stolen`; break;
           case 'shown': s = `Was shown ${T()} to be the one who had stolen, when the truth came out`; break;
           case 'planned': s = `Marked out ground to build on ${T()}`; break;
-          case 'built': s = `Did the most work on a building that was finished, ${T()}`; break;
+          case 'built': s = `Finished a building${L.every((e) => / and (?:\d+|one) others? finished /.test(e.text)) ? ' with others' : ''} ${T()}`; break;
           case 'sulked': s = L.every((e) => / walked off alone, sick at heart\.$/.test(e.text)) ? `Walked off alone, sick at heart, ${T()}` : `Went off alone ${T()}`; break;
           default: s = `${L[0].text} That happened ${T()}`;
         }
@@ -916,45 +926,59 @@ export function storyOf(S, o = {}) {
   //   { id, name, parent, founded, heads, numbers, years, lines, dead, gone, daughters }
   //   founded   { t, date, by (the person the founding line names), from (the village they left, or null), id (the founding
   //               line), text (that line, word for word), led ({ id, text }: the line of the leaving before it, or null),
-  //               why (the cause on record, as a story's why, or null), refs }
+  //               why (the cause on record, as a story's why, or null), story (the founding as one story: the leaving and
+  //               the first fire, its sentence the founding line; null where no line tells it), refs }
   //   heads     whom it looked to, in turn: { id, name, from, fromDate, to, toDate, still, died, ev (the line), text }
   //   numbers   { now, gives (what the record keeps, in words), rows ([day, heads]: every count on record, as kept),
   //               years: [{ year, first, last, low, high (head counts on record that year), births, deaths, arrivals (the
-  //               lines' ids), text (one sentence; counts and marks account for its numbers) }] }
-  //   years     its stories year by year, the newest year first: { year, lines, stories }: the stories of the all-years
-  //               listing that hold a line of this village (or are its own), ranked among that year's by worth; each is a
-  //               copy with `here`, how many of its lines are this village's. Every line of the village is in exactly one.
+  //               lines' ids), left ([{ to, n, id }]: those who left to found another village, as that village's founding
+  //               line counts them), text (one sentence; counts and marks account for its numbers) }] }
+  //   years     its stories year by year, the newest year first: { year, lines (the village's lines written that year),
+  //               stories }: the stories of the all-years listing that hold a line of this village, tidied a year at a
+  //               time as the Chronicle tidies one (fold: a death under the outbreak it came of, a tale's spread under the
+  //               thing it tells; lesser: the lesser quarrels in one closing story), each a copy with `here`, how many of
+  //               the lines it stands for are this village's, and `own`, whether it is this village's story (its own
+  //               village, or half its lines or more). Its own stories first, in each group the most worth first, a
+  //               closing story last. A story stands under the year it began, though it run over the new year. Every
+  //               line of the village is in exactly one.
   //   dead      who died of it: { id, name, family, t, date, cause, age, ev, grave ({ id, x, z } or null) }, oldest first
   //   gone      who walked out and did not come back; daughters: the villages founded from it: { id, name, t, date }
+  const idsOf = (st) => (st.under && !st.bundle ? [...st.ids, ...st.under.flatMap(idsOf)] : st.ids);
   function village(vid) {
     const v = vil(vid); if (!v) return null;
     return keep(`village:${vid}`, () => {
       const all = stories('all'), ix = IX, E = ix.E, f = foundingOf(vid), fst = all.stories.find((st) => st.key === `founding:${vid}`) || null;
       const led = fst ? lines(fst).find((e) => e.type === 'exodus') || null : null;
-      const founded = { t: f ? f.t : v.founded, date: label(f ? f.t : v.founded), by: f ? f.who[0] || null : null, from: v.parent || null, id: f ? f.id : null, text: f ? f.text : '', led: led ? { id: led.id, text: led.text } : null, why: fst ? fst.why : null, refs: fst ? fst.refs : [`v${vid}`] };
+      const founded = { t: f ? f.t : v.founded, date: label(f ? f.t : v.founded), by: f ? f.who[0] || null : null, from: v.parent || null, id: f ? f.id : null, text: f ? f.text : '', led: led ? { id: led.id, text: led.text } : null, why: fst ? fst.why : null, story: fst, refs: fst ? fst.refs : [`v${vid}`] };
       const heads = headsOf(vid).map((h) => { const r = rec(h.id), nm = h.name || 'They'; return { ...h, text: h.still ? `${v.name} has looked to ${nm} since ${h.fromDate}.` : h.to != null ? `${v.name} looked to ${nm} from ${h.fromDate} until ${h.died && r ? `${HIS(r)} death, ` : ''}${h.toDate}.` : `${v.name} looked to ${nm} from ${h.fromDate}.` }; });
       // its numbers: the head counts the world keeps (it counts once a day, and thins the older counts as the record grows,
       // so a year long past keeps a handful: a year's sentence says on which days its first and last kept counts were made),
-      // and the births, deaths and arrivals its lines tell of
+      // the births, deaths and arrivals its lines tell of, and those who left it to found another village (that village's
+      // founding line says how many: "Briris led 10 people out of Emberwick ...")
       const col = 2 + S.villages.indexOf(v), rows = []; for (const h of S.hist) if (h[col] != null) rows.push([h[0], h[col]]);
-      const byYear = new Map(), yr = (y) => { if (!byYear.has(y)) byYear.set(y, { year: y, first: null, last: null, low: null, high: null, kept: 0, births: [], deaths: [], arrivals: [] }); return byYear.get(y); };
+      const byYear = new Map(), yr = (y) => { if (!byYear.has(y)) byYear.set(y, { year: y, first: null, last: null, low: null, high: null, kept: 0, births: [], deaths: [], arrivals: [], left: [] }); return byYear.get(y); };
       for (const [d, n] of rows) { const y = yr(Math.floor(d / YEARDAYS) + 1); y.kept++; if (y.first == null) { y.first = n; y.firstDay = d; } y.last = n; y.lastDay = d; y.low = y.low == null ? n : Math.min(y.low, n); y.high = y.high == null ? n : Math.max(y.high, n); }
-      let mine = 0;
-      for (let i = 0; i < ix.n; i++) { const e = E[i]; if (e.v !== vid) continue; mine++; const k = e.type === 'birth' ? 'births' : e.type === 'death' ? 'deaths' : e.type === 'stranger' ? 'arrivals' : ''; if (k) yr(calendarOf(e.t).year)[k].push(e.id); }
+      let mine = 0; const wrote = new Map();
+      for (let i = 0; i < ix.n; i++) { const e = E[i]; if (e.v !== vid) continue; mine++; const y = calendarOf(e.t).year; wrote.set(y, (wrote.get(y) || 0) + 1); const k = e.type === 'birth' ? 'births' : e.type === 'death' ? 'deaths' : e.type === 'stranger' ? 'arrivals' : ''; if (k) yr(y)[k].push(e.id); }
+      for (const u of S.villages) { if (u.parent !== vid) continue; const fu = foundingOf(u.id), m = fu ? / led (\d+) people out of /.exec(fu.text) : null; if (m) yr(calendarOf(fu.t).year).left.push({ to: u.id, n: +m[1], id: fu.id }); }
       const years = [...byYear.values()].sort((a, b) => a.year - b.year).map((y) => {
         const t = teller(), L = (ids) => ids.map((id) => E[ix.at(id)]), parts = [];
         if (y.first != null) { const on = (d) => label(d * DAY).replace(/^Year -?\d+, /, ''), a = on(y.firstDay), b = on(y.lastDay); t.marks.push({ n: y.first, what: 'heads', day: y.firstDay, on: a }, { n: y.last, what: 'heads', day: y.lastDay, on: b }); parts.push(y.firstDay === y.lastDay ? `${y.first} people at the one count kept, on ${a}` : `${y.first} people on ${a} and ${y.last} on ${b}`); }
-        const b = y.births.length ? `${t.num(L(y.births), 'birth')} ${y.births.length === 1 ? 'birth' : 'births'}` : '', d = y.deaths.length ? `${t.num(L(y.deaths), 'death')} ${y.deaths.length === 1 ? 'death' : 'deaths'}` : '';
+        const b = y.births.length ? `${t.num(L(y.births), 'birth', '1')} ${y.births.length === 1 ? 'birth' : 'births'}` : '', d = y.deaths.length ? `${t.num(L(y.deaths), 'death', '1')} ${y.deaths.length === 1 ? 'death' : 'deaths'}` : '';
         if (b || d) parts.push([b, d].filter(Boolean).join(' and '));
         if (y.arrivals.length) parts.push(`strangers were taken in ${t.times(L(y.arrivals), 'stranger')}`);
-        return { year: y.year, first: y.first, last: y.last, low: y.low, high: y.high, kept: y.kept, firstDay: y.firstDay ?? null, lastDay: y.lastDay ?? null, births: y.births, deaths: y.deaths, arrivals: y.arrivals, text: `Year ${y.year}: ${parts.join('; ') || 'nothing counted'}.`, counts: t.counts, marks: t.marks };
+        for (const x of y.left) { t.marks.push({ n: x.n, what: 'left', id: x.id, to: x.to }); parts.push(`${x.n} left to found ${V(x.to)}`); }
+        return { year: y.year, first: y.first, last: y.last, low: y.low, high: y.high, kept: y.kept, firstDay: y.firstDay ?? null, lastDay: y.lastDay ?? null, births: y.births, deaths: y.deaths, arrivals: y.arrivals, left: y.left, text: `Year ${y.year}: ${parts.join('; ') || 'nothing counted'}.`, counts: t.counts, marks: t.marks };
       });
-      const numbers = { now: v.pop, gives: 'The world counts heads once a day. The newest 750 counts are all kept; older ones are thinned, every second one dropped each time the record passes 1,500 counts, so a year long past keeps only a handful.', rows, years };
+      const numbers = { now: v.pop, gives: 'The older a year, the fewer of its head counts are still on record.', rows, years };
       const per = new Map(); for (const st of all.stories) { if (!st.villages.includes(vid)) continue; if (!per.has(st.year)) per.set(st.year, []); per.get(st.year).push(st); }
-      const told = [...per].sort((a, b) => b[0] - a[0]).map(([year, sts]) => {
-        const ranked = rank(sts); let n = 0;
-        for (const st of ranked) { st.here = 0; for (const id of st.ids) if (E[ix.at(id)].v === vid) st.here++; n += st.here; }
-        return { year, lines: n, stories: ranked };
+      const told = [...new Set([...per.keys(), ...wrote.keys()])].sort((a, b) => b - a).map((year) => {
+        const tidy = lesser(rank(fold(per.get(year) || []))).map((st) => {
+          let here = 0; for (const id of idsOf(st)) if (E[ix.at(id)].v === vid) here++;
+          return { ...st, here, own: where(st).v === vid || here * 2 >= (st.all || st.n) };
+        });
+        tidy.sort((p, q) => (p.last ? 1 : 0) - (q.last ? 1 : 0) || (p.own ? 0 : 1) - (q.own ? 0 : 1) || byWorth(p, q));
+        return { year, lines: wrote.get(year) || 0, stories: tidy };
       });
       const gr = new Map(); for (const g of S.graves) gr.set(g.who, g);
       const dead = [], gone = [];
@@ -966,13 +990,18 @@ export function storyOf(S, o = {}) {
   }
 
   // pins(span, o): the places on the map where something happened in a span (any span stories() takes), gathered by story.
-  //   { span, pins, clear, stories, lines }
+  //   { span, pins, clear, unplaced, stories, lines }
   //   a pin: { key, story (the story it stands for), kind, text (the story's sentence), ids (the story's lines at this
   //            place, oldest first), n, of (how many lines the story has in all), x, z, exact (the record gives this very
-  //            spot; false: the record gives the story no spot, and the pin stands at its village's fire), v (the village
-  //            its lines are of, or null), place ({ id, name }: the named place it lies in, or null), t0, t1, date (of its
-  //            last line), worth, rank (1 for the first), near (the key of the pin of more worth that it would crowd, or
-  //            null), more (how many pins of less worth it stands in front of) }
+  //            spot; false: the record gives the story no spot, it is one village's, and the pin stands at that village's
+  //            fire), v (the village its lines are of, or null; of a pin that is not exact, the village at whose fire it
+  //            stands), place ({ id, name, named }: the named place it lies in, or null; named: the place had its name
+  //            by the pin's last line, else it is "where Wolf Hollow now is"), t0, t1, date (of its last line), worth,
+  //            rank (1 for the first), near (the key of the pin of more worth that it would crowd, or null), more (how
+  //            many pins of less worth it stands in front of) }
+  //   unplaced  the stories with no place to stand at: the record gives them no spot and they are of several villages, or
+  //            of none (a tale that came new to three villages, a mild spell): { key, story, kind, text, ids, n, t0, t1,
+  //            date, worth }, the most worth first. A map lists them; it does not pin them.
   // A story's lines within o.near (6) metres of each other are one pin; a story with lines at several places has a pin
   // at each, the place with the most lines first and each further place counting for less. Only stories with a line of
   // weight o.min (2) or more are pinned. The pins come most worth first, in two runs: first those that stand at least
@@ -981,26 +1010,31 @@ export function storyOf(S, o = {}) {
   function pins(x, o = {}) {
     const gap = o.gap ?? 6, min = o.min ?? 2, R = o.near ?? 6, sp = spanOf(x);
     return keep(`pins:${sp.key}|${gap}|${min}|${R}`, () => {
-      const res = stories(x), ix = IX, E = ix.E, out = [];
+      const res = stories(x), ix = IX, E = ix.E, out = [], unplaced = [];
       for (const st of res.stories) {
         if (st.w < min) continue;
         const cl = [];
         for (const id of st.ids) { const e = E[ix.at(id)]; if (e.x == null || e.z == null) continue; let c = cl.find((q) => apart(q, e) <= R); if (!c) cl.push(c = { x: e.x, z: e.z, L: [], exact: true }); c.L.push(e); }
-        if (!cl.length) { if (!st.at) continue; cl.push({ x: st.at.x, z: st.at.z, L: lines(st), exact: false }); }
+        if (!cl.length) {
+          const u = vil(where(st).v), L = lines(st), last = L[L.length - 1];
+          if (!u) { unplaced.push({ key: st.key, story: st, kind: st.kind, text: st.text, ids: st.ids, n: st.n, t0: L[0].t, t1: last.t, date: label(last.t), worth: st.worth }); continue; }
+          cl.push({ x: u.x, z: u.z, L, exact: false, v: u.id });
+        }
         cl.sort((p, q) => q.L.length - p.L.length || q.L[q.L.length - 1].id - p.L[p.L.length - 1].id);
         cl.forEach((c, i) => {
-          const vs = new Map(); for (const e of c.L) if (e.v != null) vs.set(e.v, (vs.get(e.v) || 0) + 1);
-          let v = null, vn = 0; for (const [k, n] of vs) if (n > vn) { v = k; vn = n; } if (v == null) v = where(st).v;
-          let place = null, pd = Infinity; for (const p of S.places) { const d = apart(p, c); if (d < p.r && d < pd) { place = { id: p.id, name: p.name }; pd = d; } }
+          let v = c.v ?? null;
+          if (v == null) { const vs = new Map(); for (const e of c.L) if (e.v != null) vs.set(e.v, (vs.get(e.v) || 0) + 1); let vn = 0; for (const [k, n] of vs) if (n > vn) { v = k; vn = n; } if (v == null) v = where(st).v; }
           const last = c.L[c.L.length - 1];
+          let place = null, pd = Infinity; for (const p of S.places) { const d = apart(p, c); if (d < p.r && d < pd) { place = { id: p.id, name: p.name, named: p.t == null || last.t >= p.t }; pd = d; } }
           out.push({ key: `${st.key}@${i}`, story: st, kind: st.kind, text: st.text, ids: c.L.map((e) => e.id), n: c.L.length, of: st.n, x: c.x, z: c.z, exact: c.exact, v, place, t0: c.L[0].t, t1: last.t, date: label(last.t), worth: Math.round(st.worth / (1 + i) * 10) / 10, rank: 0, near: null, more: 0 });
         });
       }
       out.sort((p, q) => q.worth - p.worth || q.n - p.n || q.t1 - p.t1 || (p.key < q.key ? -1 : 1));
+      unplaced.sort((p, q) => q.worth - p.worth || q.t1 - p.t1 || (p.key < q.key ? -1 : 1));
       const clear = [], crowded = [];
       for (const p of out) { const q = clear.find((c) => apart(c, p) < gap); if (q) { p.near = q.key; q.more++; crowded.push(p); } else clear.push(p); }
       const ranked = [...clear, ...crowded]; ranked.forEach((p, i) => { p.rank = i + 1; });
-      return { span: res.span, pins: ranked, clear: clear.length, stories: res.stories.length, lines: res.lines };
+      return { span: res.span, pins: ranked, clear: clear.length, unplaced, stories: res.stories.length, lines: res.lines };
     });
   }
   // years(): the years on record, the oldest first: { year, from, to (hours), lines, now (the year it is) }.

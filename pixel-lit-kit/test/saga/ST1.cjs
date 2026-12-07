@@ -74,7 +74,7 @@ const DAY = 24, YEAR = 365 * DAY;
       if (L.milestones.some((m, i) => i && m.t < L.milestones[i - 1].t)) say('milestones out of time order');
       if (L.dead !== isDead(r) || L.left !== !!r.left || L.name !== r.name || L.family !== r.family || L.bornDate !== (r.born >= 0 ? cal(r.born).label : null) || L.diedDate !== (r.dead ? cal(r.died).label : null) || L.age !== Math.floor(r.age)) say('is not the person on record');
       // routine rows: straight from the record
-      const want = new Map(); for (const e of mine) { const f = ROW[e.type]; if (!f || taleOf.has(e.id)) continue; const k = f(e.who.indexOf(r.id)); if (!want.has(k)) want.set(k, []); want.get(k).push(e); }
+      const want = new Map(); for (const e of mine) { const f = ROW[e.type]; if (!f || taleOf.has(e.id) || (e.type === 'built' && !/ finished /.test(e.text))) continue; const k = f(e.who.indexOf(r.id)); if (!want.has(k)) want.set(k, []); want.get(k).push(e); }
       if (L.routine.length !== want.size) say(`${L.routine.length} routine rows where the record has ${want.size} kinds`);
       for (const row of L.routine) {
         nRows++;
@@ -89,10 +89,14 @@ const DAY = 24, YEAR = 365 * DAY;
         if (mo) { const x = [row.with, row.where].find((q) => q && q.name === mo[1]); if (!x || words(x.n) !== mo[2] || x.n < 2) say(`"${row.text}" but ${mo[1]} is in ${x ? x.n : 'none'} of its lines`); }
         // where there was only ever the one other, the row names them
         if (['fought', 'sawraid', 'passed', 'corrected', 'challenged', 'stole', 'caught'].includes(row.key)) { const o = new Set(raw.map((e) => (row.key === 'sawraid' ? e.who[0] : e.who.find((x) => x !== r.id))).filter((x) => x != null)); if (o.size === 1 && !row.text.includes(folk.get([...o][0]).name)) say(`"${row.text}" does not name the one other there ever was`); if (o.size > 1 && !mo && new RegExp(`\\b(${[...o].map((x) => folk.get(x).name).join('|')})\\b`).test(row.text)) say(`"${row.text}" names one of ${o.size} as if the only one`); }
+        // 'with others' only where every line says there were others; a building is 'finished', which is all the record says of it
+        if (row.key === 'built' && (!/^Finished a building/.test(row.text) || /with others/.test(row.text) !== raw.every((e) => / and (?:\d+|one) others? finished /.test(e.text)))) say(`"${row.text}" says more than its lines of who finished the building`);
         if (row.key === 'fought') { const others = new Set(raw.flatMap((e) => e.who).filter((x) => x !== r.id)); const m = / with (\d+) people/.exec(row.text); if (m && +m[1] !== others.size) say(`"${row.text}" but the record has ${others.size} others`); if (!m && others.size > 1) say(`"${row.text}" leaves out that there were ${others.size} others`); }
         if (row.key === 'blamed') { const wrong = raw.filter((e) => e.d && e.d.false).length; if (/every time wrongly|, wrongly\.$/.test(row.text) ? wrong !== raw.length : /wrongly (once|twice|\d+ times)/.test(row.text) ? !row.text.includes(`wrongly ${words(wrong)}`) : wrong !== 0) say(`"${row.text}" but ${wrong} of ${raw.length} were wrong`); }
         if (row.key === 'raided') { const seenN = raw.filter((e) => e.who.length > 1).length; if (/seen every time|and was seen\.$/.test(row.text) ? seenN !== raw.length : /never seen/.test(row.text) ? seenN !== 0 : !row.text.includes(`was seen ${words(seenN)}`)) say(`"${row.text}" but was seen ${seenN} times of ${raw.length}`); }
       }
+      // a line of building that finished nothing (the stones set round a first fire) is told in the record's own words
+      for (const e of mine) if (e.type === 'built' && !/ finished /.test(e.text) && !taleOf.has(e.id)) { const m = L.milestones.find((x) => x.lead === e.id); if (!m || (m.quoted !== true && m.quoted !== 'tail') || (/ ringed the first fire of /.test(e.text) && m.kind !== 'deed')) say(`"${e.text}" is not told in its own words`); }
       // every sentence: counts, quotes, numbers, why
       for (const m of [...L.milestones, ...L.routine]) {
         const own = new Set(m.ids), sayS = (x) => say3(`"${m.text}" ${x}`), allowed = [];
@@ -227,10 +231,30 @@ const DAY = 24, YEAR = 365 * DAY;
     T.check(`${name}: a family name lists everyone who bore it, once, tied as the records have them`, !bad5b.length && bearers === all.length, bad5b.join(' | ') || `${famNames.length} names, ${bearers} bearers`);
 
     // ---- 5. a village's history accounts for every line of the village ---------------------------------------------------------
-    const bad6 = []; let vLines = 0, vStories = 0;
+    const bad6 = []; let vLines = 0, vStories = 0, vLeft = 0, vOver = 0;
+    const idsOf = (s) => (s.under && !s.bundle ? [...s.ids, ...s.under.flatMap(idsOf)] : s.ids);
     for (const v of S.villages) {
       const h = st.village(v.id), say = (m) => { if (bad6.length < 10) bad6.push(`${v.name}: ${m}`); }, mine = E.filter((e) => e.v === v.id), seen = new Map();
-      for (const y of h.years) { let n = 0; for (const s of y.stories) { vStories++; let here = 0; for (const id of s.ids) { seen.set(id, (seen.get(id) || 0) + 1); if (byId.get(id).v === v.id) here++; } if (here !== s.here) say(`"${s.text}" says ${s.here} lines here for ${here}`); if (!s.villages.includes(v.id)) say(`"${s.text}" is not of this village`); if (s.year !== y.year) say('a story under the wrong year'); n += here; } if (n !== y.lines) say(`Year ${y.year} says ${y.lines} lines for ${n}`); if (y.stories.some((s, i) => i && s.worth > y.stories[i - 1].worth)) say(`Year ${y.year} is not by worth`); }
+      let told = 0;
+      for (const y of h.years) {
+        // a year's count of lines is of the lines the village wrote in that year of the calendar, whatever story they are in
+        // (a story that runs over the new year stands whole under the year it began: its lines are counted where they fall)
+        const wrote = mine.filter((e) => cal(e.t).year === y.year).length; let n = 0;
+        if (y.lines !== wrote) say(`Year ${y.year} says ${y.lines} lines; the village wrote ${wrote} in that year`);
+        y.stories.forEach((s, i) => {
+          vStories++; let here = 0;
+          for (const id of idsOf(s)) { seen.set(id, (seen.get(id) || 0) + 1); if (byId.get(id).v === v.id) here++; }
+          if (here !== s.here) say(`"${s.text}" says ${s.here} lines here for ${here}`);
+          if (!s.villages.includes(v.id)) say(`"${s.text}" is not of this village`);
+          if (s.year !== y.year) say('a story under the wrong year');
+          if (s.own !== (st.where(s).v === v.id || here * 2 >= (s.all || s.n))) say(`"${s.text}" is wrong about whether it is this village's own story`);
+          const p = y.stories[i - 1];
+          if (p) { const a = [p.last ? 1 : 0, p.own ? 0 : 1], b = [s.last ? 1 : 0, s.own ? 0 : 1]; if (a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && s.worth > p.worth)))) say(`Year ${y.year} is not in order (its own stories first, the most worth first, a closing story last)`); }
+          n += here;
+        });
+        told += n; if (n !== wrote) vOver++;
+      }
+      if (told !== mine.length) say(`its stories stand for ${told} of its ${mine.length} lines`);
       const twice = [...seen.values()].filter((n) => n > 1).length, none = mine.filter((e) => !seen.has(e.id)).length;
       if (twice || none || h.lines !== mine.length || h.years.reduce((n, y) => n + y.lines, 0) !== mine.length) say(`${twice} lines in two stories, ${none} of its lines in none, ${h.lines} lines said for ${mine.length}`);
       if (h.years.some((y, i) => i && y.year >= h.years[i - 1].year)) say('years are not newest first');
@@ -238,6 +262,9 @@ const DAY = 24, YEAR = 365 * DAY;
       // founding, and whom it looked to
       const f = E.find((e) => e.type === 'founding' && e.v === v.id), looks = E.filter((e) => (e.type === 'founding' || e.type === 'head') && e.v === v.id);
       if (!f || h.founded.id !== f.id || h.founded.text !== f.text || h.founded.by !== f.who[0] || h.founded.from !== (v.parent || null) || h.founded.t !== f.t) say('founding is not the founding line');
+      // the founding as one story: the story that holds the founding line (and the leaving, where there was one), the very one the years list
+      if (h.founded.story && !(idsOf(h.founded.story).includes(f.id) && (!h.founded.led || idsOf(h.founded.story).includes(h.founded.led.id)) && h.years.some((y) => y.stories.some((s) => s.key === h.founded.story.key || (s.under || []).some((c) => c.key === h.founded.story.key))))) say('the founding story is not the story of its founding line');
+      if (v.parent && !h.founded.story) say('a village founded from another has no founding story');
       if (h.founded.led && !(byId.get(h.founded.led.id)?.type === 'exodus' && byId.get(h.founded.led.id).v === v.parent && byId.get(h.founded.led.id).text === h.founded.led.text)) say('the leaving is not a leaving from its parent');
       if (h.founded.why && !(byId.get(h.founded.why.id) && [byId.get(h.founded.why.id).text, byId.get(h.founded.why.id).d?.why].includes(h.founded.why.text))) say('the why of its founding is not on record');
       if (h.heads.length !== looks.length || h.heads.some((x, i) => x.ev !== looks[i].id || x.id !== looks[i].who[0] || x.from !== looks[i].t || (i + 1 < looks.length ? x.to !== looks[i + 1].t : false))) say('whom it looked to is not the founding and now-looks-to lines');
@@ -251,19 +278,23 @@ const DAY = 24, YEAR = 365 * DAY;
         if (y.births.join(',') !== raw('birth') || y.deaths.join(',') !== raw('death') || y.arrivals.join(',') !== raw('stranger')) say(`Year ${y.year}: births, deaths or arrivals are not the lines'`);
         if (yr.length ? y.first !== yr[0][1] || y.last !== yr[yr.length - 1][1] || y.low !== Math.min(...yr.map((r) => r[1])) || y.high !== Math.max(...yr.map((r) => r[1])) || y.kept !== yr.length || y.firstDay !== yr[0][0] || y.lastDay !== yr[yr.length - 1][0] : y.first !== null || y.kept !== 0) say(`Year ${y.year}: head counts are not the record's`);
         // (a head count is said with the day it was made: the older years keep few counts)
-        for (const k of y.marks) if (k.on !== cal(k.day * DAY).label.replace(/^Year \d+, /, '') || !(y.text.includes(`${k.n} people on ${k.on}`) || y.text.includes(`${k.n} on ${k.on}`) || y.text.includes(`${k.n} people at the one count kept, on ${k.on}`))) say(`"${y.text}" does not say the count of ${k.n} with its day, ${k.on}`);
-        const allowed = [y.year, ...y.counts.flatMap((c) => digits(c.as)), ...y.marks.flatMap((k) => [k.n, ...digits(k.on)])], loose = digits(y.text).filter((n) => { const i = allowed.indexOf(n); if (i < 0) return true; allowed.splice(i, 1); return false; });
-        if (loose.length || y.counts.some((c) => c.n !== c.ids.length || !y.text.includes(c.as)) || y.marks.some((k) => !rows.some((r) => r[0] === k.day && r[1] === k.n))) say(`"${y.text}" holds a number that is not a count of lines or a head count on record`);
+        // those who left to found another village: that village's founding line says how many, and it was founded from here in this year
+        for (const k of y.marks) if (k.what === 'left') { vLeft++; const fu = byId.get(k.id), u = vById.get(k.to); if (!fu || !u || fu.type !== 'founding' || fu.v !== k.to || u.parent !== v.id || cal(fu.t).year !== y.year || !fu.text.includes(` led ${k.n} people out of ${v.name}`) || !y.text.includes(`${k.n} left to found ${u.name}`) || !y.left.some((x) => x.to === k.to && x.n === k.n && x.id === k.id)) say(`"${y.text}" is wrong about who left to found a village`); }
+        const went = S.villages.filter((u) => u.parent === v.id && founding(u.id) && cal(founding(u.id).t).year === y.year);
+        if (went.length !== y.marks.filter((k) => k.what === 'left').length || (went.length > 0) !== /left to found/.test(y.text)) say(`"${y.text}" leaves out those who left to found a village`);
+        for (const k of y.marks) if (k.what === 'left') continue; else if (k.on !== cal(k.day * DAY).label.replace(/^Year \d+, /, '') || !(y.text.includes(`${k.n} people on ${k.on}`) || y.text.includes(`${k.n} on ${k.on}`) || y.text.includes(`${k.n} people at the one count kept, on ${k.on}`))) say(`"${y.text}" does not say the count of ${k.n} with its day, ${k.on}`);
+        const allowed = [y.year, ...y.counts.flatMap((c) => digits(c.as)), ...y.marks.flatMap((k) => (k.what === 'left' ? [k.n] : [k.n, ...digits(k.on)]))], loose = digits(y.text).filter((n) => { const i = allowed.indexOf(n); if (i < 0) return true; allowed.splice(i, 1); return false; });
+        if (loose.length || y.counts.some((c) => c.n !== c.ids.length || !y.text.includes(c.as)) || y.marks.some((k) => k.what !== 'left' && !rows.some((r) => r[0] === k.day && r[1] === k.n))) say(`"${y.text}" holds a number that is not a count of lines or a head count on record`);
         const nb = y.births.length, nd = y.deaths.length; if ((nb > 0) !== /birth/.test(y.text) || (nd > 0) !== /death/.test(y.text) || (y.arrivals.length > 0) !== /strangers/.test(y.text)) say(`"${y.text}" leaves a count out`);
       }
       const dead = Object.values(S.dead).filter((d) => d.village === v.id && !d.left).sort((a, b) => a.died - b.died || a.id - b.id), gone = Object.values(S.dead).filter((d) => d.village === v.id && d.left);
       if (ids(h.dead) !== ids(dead) || h.dead.some((d, i) => d.id !== dead[i].id || d.cause !== dead[i].cause || d.t !== dead[i].died || (d.grave ? d.grave.id : 0) !== (S.graves.find((g) => g.who === d.id)?.id || 0)) || ids(h.gone) !== ids(gone)) say('its dead are not the world\'s dead of it');
       if (ids(h.daughters) !== ids(S.villages.filter((u) => u.parent === v.id))) say('its daughters are not the villages founded from it');
     }
-    T.check(`${name}: a village's history accounts for every line of the village, its founding, whom it looked to, its numbers and its dead`, !bad6.length, bad6.join(' | ') || `${S.villages.length} villages, ${vLines} lines in ${vStories} stories`);
+    T.check(`${name}: a village's history accounts for every line of the village, its founding, whom it looked to, its numbers and its dead`, !bad6.length, bad6.join(' | ') || `${S.villages.length} villages, ${vLines} lines in ${vStories} stories; ${vOver} years hold a story that runs over a new year; ${vLeft} leavings to found a village counted`);
 
     // ---- 6. pins ----------------------------------------------------------------------------------------------------------------
-    const bad7 = [], N = S.N, now = cal(S.t); let nPins = 0; const clearOf = {};
+    const bad7 = [], N = S.N, now = cal(S.t); let nPins = 0, nLoose = 0, nFire = 0, nOld = 0; const clearOf = {};
     for (const [label, sp, o] of [['this year', 'year', {}], ['all years', 'all', {}], ['a past year', { year: Math.max(1, now.year - 2) }, {}], ['a week', { from: S.t - 7 * DAY, to: S.t + 1 }, {}], ['this year, wider apart', 'year', { gap: 12 }]]) {
       const res = st.pins(sp, o), gap = o.gap ?? 6, say = (m) => { if (bad7.length < 10) bad7.push(`${label}: ${m}`); }, list = st.stories(sp).stories, keys = new Set(list.map((s) => s.key)), lineIn = new Map();
       clearOf[label] = `${res.clear} of ${res.pins.length}`;
@@ -274,6 +305,9 @@ const DAY = 24, YEAR = 365 * DAY;
         if (!p.ids.length || p.n !== p.ids.length || p.ids.some((id) => !p.story.ids.includes(id))) say(`"${p.text}" has a pin with lines the story does not hold`);
         const L = p.ids.map((id) => byId.get(id));
         if (p.exact ? L.some((e) => e.x == null || Math.hypot(e.x - p.x, e.z - p.z) > 6) || !L.some((e) => e.x === p.x && e.z === p.z) : p.story.ids.some((id) => byId.get(id).x != null) || !S.villages.some((v) => v.x === p.x && v.z === p.z)) say(`"${p.text}" has a pin that is not where its lines are`);
+        // a pin the record gives no spot stands at the fire of the one village the story is of, and names that village: never one village's fire under another's name
+        if (!p.exact) { nFire++; const u = vById.get(p.v), w = st.where(p.story).v; if (!u || u.x !== p.x || u.z !== p.z || w !== p.v) say(`"${p.text}" has a pin said to be ${u ? u.name : 'no village'}'s that stands at ${S.villages.find((q) => q.x === p.x && q.z === p.z)?.name}'s fire`); }
+        if (p.place) { const q = S.places.find((x) => x.id === p.place.id); if (!q || p.place.named !== (q.t == null || p.t1 >= q.t)) say(`"${p.text}" is wrong about whether ${p.place.name} had its name yet`); if (!p.place.named) nOld++; }
         if (p.exact) for (const id of p.ids) lineIn.set(`${p.story.key}|${id}`, (lineIn.get(`${p.story.key}|${id}`) || 0) + 1);
         if (p.v != null && !vById.has(p.v)) say('a pin of no village'); if (p.place && !S.places.some((q) => q.id === p.place.id && q.name === p.place.name && Math.hypot(q.x - p.x, q.z - p.z) < q.r)) say('a pin in a place it is not in');
         if (p.t0 !== L[0].t || p.t1 !== L[L.length - 1].t || p.date !== cal(p.t1).label || p.rank !== i + 1) say('a pin with the wrong time or rank');
@@ -282,9 +316,18 @@ const DAY = 24, YEAR = 365 * DAY;
       });
       if (res.pins.reduce((n, p) => n + p.more, 0) !== res.pins.length - res.clear) say('the pins behind others do not add up');
       if ([...lineIn.values()].some((n) => n > 1)) say('a line in two pins of one story');
-      for (const s of list) if (s.w >= 2) { const placed = s.ids.filter((id) => byId.get(id).x != null); if ((placed.length || s.at) && !res.pins.some((p) => p.story.key === s.key)) say(`"${s.text}" has a place and no pin`); if (placed.some((id) => !lineIn.has(`${s.key}|${id}`))) say(`"${s.text}" has a placed line in no pin`); }
+      // a story the record gives no spot and no one village is listed, not pinned: every story of weight is the one or the other
+      res.unplaced.forEach((u, i) => {
+        nLoose++;
+        const w = u.story ? st.where(u.story).v : 0, L = u.ids.map((id) => byId.get(id));
+        if (!u.story || !keys.has(u.story.key) || u.key !== u.story.key || u.story.w < 2 || u.text !== u.story.text || u.n !== u.ids.length || u.ids.join() !== u.story.ids.join() || u.kind !== u.story.kind) say('a story without a place that is not a story of the span');
+        else if (L.some((e) => e.x != null) || (w != null && vById.has(w))) say(`"${u.text}" is listed as having no place, and has one`);
+        else if (u.t0 !== L[0].t || u.t1 !== L[L.length - 1].t || u.date !== cal(u.t1).label) say(`"${u.text}" is listed with the wrong time`);
+        if (i && u.worth > res.unplaced[i - 1].worth) say('the stories without a place are not by worth');
+      });
+      for (const s of list) if (s.w >= 2) { const placed = s.ids.filter((id) => byId.get(id).x != null), pinned = res.pins.some((p) => p.story.key === s.key), loose = res.unplaced.some((u) => u.key === s.key); if (pinned === loose) say(`"${s.text}" is ${pinned ? 'both pinned and listed as having no place' : 'neither pinned nor listed as having no place'}`); if (placed.some((id) => !lineIn.has(`${s.key}|${id}`))) say(`"${s.text}" has a placed line in no pin`); }
     }
-    T.check(`${name}: every pin has a place inside the land and a story that holds its lines; clear pins are clear of each other`, !bad7.length && nPins > 50, bad7.join(' | ') || `${nPins} pins over five askings; clear of each other: ${Object.entries(clearOf).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    T.check(`${name}: every pin has a place inside the land and a story that holds its lines; clear pins are clear of each other`, !bad7.length && nPins > 50, bad7.join(' | ') || `${nPins} pins over five askings, ${nFire} of them at the fire of their story's one village, ${nOld} in a place not yet named, and ${nLoose} stories with no one place listed without a pin; clear of each other: ${Object.entries(clearOf).map(([k, v]) => `${k} ${v}`).join(', ')}`);
     // answers are kept, and do not push out the Chronicle's listings: asked again, the same answer comes back unbuilt
     const y0 = st.stories('year'), one = all[0].id, l0 = st.life(one), f0 = st.family(one), h0 = st.village(S.villages[0].id), p0 = st.pins('year');
     for (const r of all.slice(1, 26)) { st.life(r.id); st.family(r.id); }

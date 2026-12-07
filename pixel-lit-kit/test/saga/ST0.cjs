@@ -100,7 +100,8 @@ const DAY = 24, YEAR = 365 * DAY;
       if (/, all in one night/.test(s.text) && !(L[L.length - 1].t - L[0].t < 12)) say('says one night of raids more than twelve hours apart');
       // (a made sentence may quote a line of its own whole, as 'The corn stands ripe at Millden. That happened 4 times':
       // the numbers inside that line are the record's)
-      let rest = s.text; for (const id of own) { const t = byId.get(id).text; if (rest.startsWith(t)) { rest = rest.slice(t.length); break; } }
+      // (or, of a line of one sentence, without its full stop: 'Mika killed another wolf, 3 times that year.')
+      let rest = s.text; for (const id of own) { const t = byId.get(id).text; if (rest.startsWith(t)) { rest = rest.slice(t.length); break; } if (/^[^.!?]+\.$/.test(t) && rest.startsWith(`${t.slice(0, -1)}, `)) { rest = rest.slice(t.length); break; } }
       if (s.under && !s.bundle) for (const c of s.under) if ((c.base || c).quoted) rest = rest.split((c.base || c).text).join('');      // (a story said after it in the record's own words)
       // (and the names the record gives: a tale's title, a sickness's name, a festival's)
       for (const nm of s.names) { if (!recordNames.has(nm)) say(`uses a name the record does not give: ${nm}`); rest = rest.split(nm).join(''); }
