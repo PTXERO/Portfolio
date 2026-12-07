@@ -11,7 +11,7 @@
 // the wind from calm to a gale twice the page's strongest, leaning either way; snow lying; no feet; one wide disc
 // pressed flat in a gale; four discs, one pressed twice as hard; then what no page asks of the ground but the kit's
 // ground must still draw as it did (a disc of no radius, of a radius or a strength below nought, a wind blowing
-// backwards, a lean of nought, numbers that are not numbers); then a field and meadow, the land south-west, ground
+// backwards, a lean of nought, numbers that are not numbers: twelve scenes); then a field and meadow, the land south-west, ground
 // burnt in a patch with a line trodden across it, and the night village by lamplight, calm and in a gale with snow.
 // Run: node test/page/GS.cjs            a phone's size at Full and at Short grass (looks 0 and 3), about a minute
 //      node test/page/GS.cjs all        a phone's and a laptop's size at all seven looks (about five minutes)
@@ -81,14 +81,17 @@ async function scenes(page, quick) {
     again('four discs, one of strength 2, wind left', () => { G.uPress.value.forEach((d, i) => d.set(st.focus.x + i * 1.5 - 2, st.focus.z + i - 1.5, 0.8 + i * 0.4, i === 2 ? 2 : 0.6)); U.uSide.value = -1; U.uWind.value = 1.25; });
     // 2b. what no page of the kit asks of its ground, which the ground has to draw as it did all the same: a disc of
     // no radius, of a radius below nought (the shader's smoothstep then has its edges the wrong way round, and under
-    // this renderer the whole field is pressed flat), of a strength below nought or that is not a number; a wind
-    // blowing backwards, a lean of nought and of a half, a wind that is not a number, a wind without end
+    // this renderer the whole field is pressed flat), of a strength below nought or that is not a number, at a place
+    // that is not a number; a wind blowing backwards, a lean of nought and of a half, a wind that is not a number, a
+    // wind without end
     const disc = (r, s) => G.uPress.value[0].set(st.focus.x + 0.5, st.focus.z + 0.5, r, s);
     again('odd: a disc of no radius', () => disc(0, 1));
     again('odd: a disc of radius -1', () => disc(-1, 1));
     again('odd: a disc of radius -0.5 and strength 0.6 in a gale, wind left', () => { disc(-0.5, 0.6); U.uWind.value = 2.6; U.uSide.value = -1; });
     again('odd: a disc of strength -1', () => disc(0.5, -1));
     again('odd: a disc whose strength is not a number', () => disc(0.5, NaN));
+    again('odd: a disc at no place (not a number)', () => G.uPress.value[0].set(NaN, st.focus.z, 0.5, 1));
+    again('odd: a disc of no strength at no place', () => G.uPress.value[0].set(NaN, NaN, 0.5, 0));
     again('odd: a wind of -1.25', () => { U.uWind.value = -1.25; });
     again('odd: a lean of nought', () => { U.uSide.value = 0; U.uWind.value = 1.25; });
     again('odd: a lean of a half, to the left', () => { U.uSide.value = -0.5; U.uWind.value = 2.6; });
