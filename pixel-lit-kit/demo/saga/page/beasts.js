@@ -1,6 +1,6 @@
 // Emberwick Saga, the page: the animals (moved from demo/saga.js). Sheep, deer and wolves at their size, walking, running,
 // grazing or standing; and what a tap on one says.
-import { sim, S, view, wx, time, village, years, frame, teller } from './hub.js?b=25';
+import { sim, S, view, wx, time, village, years, frame, teller, picker } from './hub.js?b=25';
 import { YEAR, DAY } from '../sim.js?b=25';
 import * as P from './props.js?b=25';
 import { sheet, place, kill, shadow } from './sheets.js?b=25';
@@ -44,18 +44,18 @@ function fleece(a, y, v) {
   if (a.held === 0) return !v?.pop ? '' : since < 0 ? ', shorn last year' : y - since / YEAR >= 0.8 ? ', shorn this year' : '';
   return a.mum ? ', in its first fleece' : '';
 }
-function tellAnimal(x, z) {
-  let a = null, bd = 1.0; for (const o of S.animals) { if (o.gone) continue; sim.pos(o, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.2); if (d < bd) { bd = d; a = o; } }
-  if (a) {
-    const y = (S.t - a.born) / YEAR, f = a.sex === 'f', small = y < 0.75, v = a.v && village(a.v), due = a.due ? Math.max(1, Math.round((a.due - S.t) / 24)) : 0;
-    const name = a.type === 'sheep' ? (small ? `A ${f ? 'ewe' : 'ram'} lamb` : f ? 'A ewe' : 'A ram') : a.type === 'deer' ? (small ? `A ${f ? 'doe' : 'buck'} fawn` : f ? 'A doe' : 'A stag') : small ? `A wolf cub, ${f ? 'female' : 'male'}` : f ? 'A she-wolf' : 'A dog wolf';
-    return `${name}, ${years(y)}${due ? `, ${a.type === 'sheep' ? 'in lamb' : 'carrying a fawn'}, due in ${due > 13 ? `${Math.round(due / 7)} weeks` : `${due} day${due === 1 ? '' : 's'}`}` : ''}${HEEL[a.type] && y * 12 < HEEL[a.type] && a.mum && S.animals.some((m) => m.id === a.mum && !m.gone) ? ', keeping by its mother' : ''}${fleece(a, y, v)}${v ? `. One of ${v.name}'s flock` : ''}.`;
-  }
-  return null;
+// What a tap on an animal says (and its card's line): what it is, its age, its young, its fleece, whose flock.
+export function animalLine(a) {
+  const y = (S.t - a.born) / YEAR, f = a.sex === 'f', small = y < 0.75, v = a.v && village(a.v), due = a.due ? Math.max(1, Math.round((a.due - S.t) / 24)) : 0;
+  const name = a.type === 'sheep' ? (small ? `A ${f ? 'ewe' : 'ram'} lamb` : f ? 'A ewe' : 'A ram') : a.type === 'deer' ? (small ? `A ${f ? 'doe' : 'buck'} fawn` : f ? 'A doe' : 'A stag') : small ? `A wolf cub, ${f ? 'female' : 'male'}` : f ? 'A she-wolf' : 'A dog wolf';
+  return `${name}, ${years(y)}${due ? `, ${a.type === 'sheep' ? 'in lamb' : 'carrying a fawn'}, due in ${due > 13 ? `${Math.round(due / 7)} weeks` : `${due} day${due === 1 ? '' : 's'}`}` : ''}${HEEL[a.type] && y * 12 < HEEL[a.type] && a.mum && S.animals.some((m) => m.id === a.mum && !m.gone) ? ', keeping by its mother' : ''}${fleece(a, y, v)}${v ? `. One of ${v.name}'s flock` : ''}.`;
 }
+function nearest(x, z) { let a = null, bd = 1.0; for (const o of S.animals) { if (o.gone) continue; sim.pos(o, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.2); if (d < bd) { bd = d; a = o; } } return a ? [a, bd] : null; }
+function tellAnimal(x, z) { const n = nearest(x, z); return n ? animalLine(n[0]) : null; }
+function pickAnimal(x, z, s) { const n = nearest(x, z); return n ? [{ ref: `an${n[0].id}`, d: n[1], r: 1.0 * s }] : null; }
 // Another world bound (demo/saga.js bind): none of this one's animals is drawn any more.
 export function clearBeasts() { for (const [, s] of beasts) kill(s); beasts.clear(); }
 export function installPage() {
   frame(70, 'animals', animals);
-  teller(10, tellAnimal);
+  teller(10, tellAnimal); picker(35, 'animal', pickAnimal);
 }

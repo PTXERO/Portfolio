@@ -193,33 +193,45 @@ export function clearStatics() {
   for (const [, e] of statics) for (const s of e.sprites) kill(s); statics.clear(); woods = []; dressed.clear();
   for (const f of falling) kill(f.s); falling.length = 0; hidden.clear();
 }
-// A tap on a grave chooses the dead person who lies in it.
+// A tap on a grave finds the grave (its card names who lies in it and opens theirs).
 function pickGrave(x, z) {
-  const g = S.graves.find((q) => Math.abs(q.x + 0.5 - x) < 0.8 && Math.abs(q.z + 0.5 - z) < 0.9); return g ? { id: g.who, ref: g } : null;
+  let out = null; for (const g of S.graves) if (Math.abs(g.x + 0.5 - x) < 0.8 && Math.abs(g.z + 0.5 - z) < 0.9) (out ||= []).push({ ref: `g${g.id}`, d: Math.hypot(g.x + 0.5 - x, g.z + 0.5 - z), r: Infinity });
+  return out;
 }
-// What a tap says of a lamp, a tree or a bush.
+// What a lamp, a tree or a bush is, in a line: said by a tap that finds nothing else (tellers), and the now-line of its card.
+export function lampLine(l) { const by = sim.person(l.by); return `${l.kind ? 'An iron lantern' : 'A torch on a post'} beside the path${by ? `, set there by ${by.name}` : ''}. ${l.lit ? (l.kind ? 'It will burn till morning.' : 'It is lit: a torch lasts about six hours.') : 'Somebody lights it at dusk with a brand from the fire.'}`; }
+export function treeLine(t) {
+  const oak = !!t.kind, kind = oak ? 'oak' : 'pine', an = oak ? 'An' : 'A', yrs = Math.max(1, Math.round(t.age * 0.6));       // a tree's age counts growing seasons at five to three
+  if (t.stump) return oak && !t.rot ? 'An oak stump. It will send up new shoots.' : `${an} ${kind} stump, rotting where it stands.`;
+  if (t.dead) return `A dead ${kind}, still standing. It will come down in a few years, if nobody fells it for firewood first.`;
+  return `${an} ${kind}${t.age < 10 ? ' sapling' : ''}, about ${yrs} year${yrs === 1 ? '' : 's'} old${t.cop ? ', grown again from a cut stump' : ''}${t.age / t.span > 0.8 ? ', and near the end of its time' : t.age >= 30 ? ', old enough to seed' : ''}.`;
+}
+export function bushLine(n) { const y = (S.t - n.born) / YEAR; return y < 2 ? `A young bush, ${years(y)}: it will not bear for another ${Math.max(1, Math.round((2 - y) * 12))} months.` : `A berry bush, ${years(y)}: ${n.n >= 2 ? `${Math.floor(n.n)} handfuls of berries on it` : 'nothing on it now'}.`; }
 function tellLamp(x, z) {
   const l = S.lamps.find((q) => Math.hypot(q.x - x, q.z - z - 0.3) < 0.8);
-  if (l) { const by = sim.person(l.by); return `${l.kind ? 'An iron lantern' : 'A torch on a post'} beside the path${by ? `, set there by ${by.name}` : ''}. ${l.lit ? (l.kind ? 'It will burn till morning.' : 'It is lit: a torch lasts about six hours.') : 'Somebody lights it at dusk with a brand from the fire.'}`; }
-  return null;
+  return l ? lampLine(l) : null;
 }
 function tellTree(x, z) {
   let t = null, bd = 0.9; for (const o of S.trees) { const d = Math.hypot(o.x - x, o.z - z - 0.25); if (d < bd) { bd = d; t = o; } }
-  if (t) {
-    const oak = !!t.kind, kind = oak ? 'oak' : 'pine', an = oak ? 'An' : 'A', yrs = Math.max(1, Math.round(t.age * 0.6));       // a tree's age counts growing seasons at five to three
-    if (t.stump) return oak && !t.rot ? 'An oak stump. It will send up new shoots.' : `${an} ${kind} stump, rotting where it stands.`;
-    if (t.dead) return `A dead ${kind}, still standing. It will come down in a few years, if nobody fells it for firewood first.`;
-    return `${an} ${kind}${t.age < 10 ? ' sapling' : ''}, about ${yrs} year${yrs === 1 ? '' : 's'} old${t.cop ? ', grown again from a cut stump' : ''}${t.age / t.span > 0.8 ? ', and near the end of its time' : t.age >= 30 ? ', old enough to seed' : ''}.`;
-  }
-  return null;
+  return t ? treeLine(t) : null;
 }
 function tellBush(x, z) {
   const n = S.nodes.find((q) => q.type === 'bush' && Math.hypot(q.x - x, q.z - z - 0.2) < 0.8);
-  if (n) { const y = (S.t - n.born) / YEAR; return y < 2 ? `A young bush, ${years(y)}: it will not bear for another ${Math.max(1, Math.round((2 - y) * 12))} months.` : `A berry bush, ${years(y)}: ${n.n >= 2 ? `${Math.floor(n.n)} handfuls of berries on it` : 'nothing on it now'}.`; }
-  return null;
+  return n ? bushLine(n) : null;
+}
+// A tap on a lamp (36), or on a tree, a stump or a bush (80): each within the reach its line was always told at.
+function pickLamp(x, z) {
+  let out = null; for (const l of S.lamps) { const d = Math.hypot(l.x - x, l.z - z - 0.3); if (d < 0.8) (out ||= []).push({ ref: `lp${l.id}`, d, r: Infinity }); }
+  return out;
+}
+function pickTree(x, z) {
+  let out = null;
+  for (const o of S.trees) { const d = Math.hypot(o.x - x, o.z - z - 0.25); if (d < 0.9) (out ||= []).push({ ref: `tr${o.id}`, d, r: Infinity }); }
+  for (const n of S.nodes) if (n.type === 'bush') { const d = Math.hypot(n.x - x, n.z - z - 0.2); if (d < 0.8) (out ||= []).push({ ref: `tr${n.id}`, d, r: Infinity }); }
+  return out;
 }
 export function installPage() {
   frame(40, 'falling', fallen); frame(44, 'sync', sync); frame(52, 'woods', thin);
-  picker(30, 'grave', pickGrave);
+  picker(30, 'grave', pickGrave); picker(36, 'lamp', pickLamp); picker(80, 'tree', pickTree);
   teller(20, tellLamp); teller(30, tellTree); teller(40, tellBush);
 }

@@ -72,12 +72,20 @@ export function describe(b) {
   if (home.length) t += ` Home to ${home.map((p) => p.name).join(', ')}.`;
   return t;
 }
-// A tap on a building: what it is, who chose the spot and why, how far along it is.
+// A tap on a building: the building under the point (its card says what it is, who chose the spot and why, how far
+// along it is). The village's fire is its own kind, picked before the buildings (38).
 function pickBuilding(x, z) {
-  const b = S.buildings.find((q) => x >= q.x && x < q.x + q.w && z >= q.z - 0.5 && z < q.z + q.d); return b ? { id: b.id, ref: b } : null;
+  let out = null;
+  for (const q of S.buildings) if (q.kind !== 'hearth' && x >= q.x && x < q.x + q.w && z >= q.z - 0.5 && z < q.z + q.d) (out ||= []).push({ ref: `b${q.id}`, d: Math.hypot(q.x + q.w / 2 - x, q.z + q.d / 2 - z), r: Infinity });
+  return out;
+}
+function pickFire(x, z) {
+  let out = null;
+  for (const q of S.buildings) if (q.kind === 'hearth' && x >= q.x - 0.25 && x < q.x + q.w + 0.25 && z >= q.z - 0.6 && z < q.z + q.d + 0.1) (out ||= []).push({ ref: `b${q.id}`, d: Math.hypot(q.x + 0.5 - x, q.z + 0.5 - z), r: Infinity });
+  return out;
 }
 export function installPage() {
   frame(60, 'doors', open); frame(80, 'lights', shine);
   light('hearth', hearths); light('fire', fires); light('building', braziers); light('lamp', lamps);
-  picker(45, 'building', pickBuilding);
+  picker(38, 'fire', pickFire); picker(45, 'building', pickBuilding);
 }

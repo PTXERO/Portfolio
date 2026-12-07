@@ -7,11 +7,11 @@ import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=25';
 import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=25';
 import { createKeeper } from './saga/keep.js?b=25';
 import * as hub from './saga/page/hub.js?b=25';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=25';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=25';
 import { PAGE_MODULES } from './saga/page/manifest.js?b=25';
 import { ACTS } from './saga/page/acts.js?b=25';
 import * as P from './saga/page/props.js?b=25';
-import { createPanel } from './saga/page/panel.js?b=25';
+import { createFurniture } from './saga/page/furniture.js?b=25';
 import { createLook } from './saga/page/look.js?b=25';
 import { createChip } from './saga/page/chip.js?b=25';
 import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=25';
@@ -23,7 +23,7 @@ import { aim } from './saga/page/fx.js?b=25';
 import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=25';
 import { describe } from './saga/page/houseview.js?b=25';
 
-const canvas = document.getElementById('stage'), panelEl = document.getElementById('panel'), status = document.getElementById('status');
+const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
 window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
@@ -38,7 +38,7 @@ const look = createLook({
 setLook(look);
 setKnobs(look.knobs()); let zoomUp = K.zoomUp;
 // the frame clock's own (see loop, below the frame)
-let drawnAt = -Infinity, firstAt = 0, calm = 3000, lastWork = 0, lastInput = 0, panelAt = 0, frameT0 = 0, noisy = false, paid = 0, bakeMs = 0;
+let drawnAt = -Infinity, firstAt = 0, calm = 3000, lastWork = 0, lastInput = 0, frameT0 = 0, noisy = false, paid = 0, bakeMs = 0;
 let repayMs = 0, backAt = -Infinity, stepped = false, bakeEnd = 0, postMs = 0, idleMs = 0;     // a frame's time repaying (and when the page was last come back to, or repaid), whether it drew tiles of a sheet, its time after the bakes, and how long the page sat idle before it
 let saidAt = -1e9, asideDue = 0, lookLine = null;
 const say = (t) => { if (!status) return; status.textContent = t; status.classList.remove('said'); void status.offsetWidth; status.classList.add('said'); saidAt = performance.now(); lookLine = null; };
@@ -61,14 +61,14 @@ const kLow = wide ? Math.max(1, Math.min(k0 - 1, Math.ceil(k0 / 2))) : Math.max(
 // How far out the view may go: never so far that the picture is more texels than a small machine can shade.
 // A lighter picture step can bring that a whole step or two closer (look.js: zoomUp).
 const kMin = () => { let k = kLow; while (k < k0 && innerWidth * innerHeight * ratio() ** 2 / (k * k) > 9e5) k++; return Math.min(kMax, k + zoomUp); };
-let zoom = wide ? Math.max(kMin(), k0 - 1) : k0, css = zoom / ratio(), bufW = 0, bufH = 0, tidy = 0, panel = null, settling = null, wiped = false;
+let zoom = wide ? Math.max(kMin(), k0 - 1) : k0, css = zoom / ratio(), bufW = 0, bufH = 0, tidy = 0, panel = null, furniture = null, settling = null, wiped = false;
 // The watcher's own zoom while a lighter step holds the view closer than it (null: the view is as the watcher left it).
 // When the step climbs back the view goes back to it; a zoom by hand meanwhile becomes the watcher's own. (steering: the
 // step itself is moving the view.)
 let own = null, steering = false;
 const even = (v) => Math.ceil(v / 2) * 2;
-// The part of the window the panel leaves free, in CSS pixels. Whatever is being looked at sits in the middle of that.
-const freeRect = () => panel?.free() ?? { x: 0, y: 0, w: innerWidth, h: innerHeight };
+// The part of the window the furniture leaves free, in CSS pixels. Whatever is being looked at sits in the middle of that.
+const freeRect = () => furniture?.measure() ?? { x: 0, y: 0, w: innerWidth, h: innerHeight };
 function layout(now = false) {
   const r = ratio(), f = freeRect(), level = Math.max(1, Math.floor(zoom + 1e-3)), needW = even(f.w * r / level) + 2, needH = even(f.h * r / level) + 2;
   // Too small: take room for the whole window at once, so that dragging the panel about does not mean a new buffer every frame.
@@ -106,6 +106,7 @@ function bind(next, snowLay = false) {
   sim.dirty.clear(); sim.flash.length = 0; paintAll(); bindWeather(snowLay);
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; setResync(true); setCold(S.weather.base < 4);
   if (state.sel && !sim.person(state.sel)) state.sel = 0;
+  if (furniture && UI.state.stack.length && !UI.resolve(UI.top())) UI.closeCards();          // (a card of the world that was)
   owed = 0; unkept = true;
 }
 window.saga = { stage, state };
@@ -303,12 +304,9 @@ function frame(now) {
     state.lastDay = cal.day; const yearly = cal.year !== state.lastYear; state.lastYear = cal.year;
     if (yearly || now - snapAt > (state.skip ? 10000 : 2500)) { snapAt = now; snapshot(yearly ? `Year ${cal.year} begins` : cal.label, yearly); }
   } else if (!state.snaps.length) snapshot(`${cal.label}, ${hhmm(S.t % 24)}`);
-  // the open card: every twelfth frame (every sixth in a skip), or on a lighter step twice a second in a skip and once otherwise
-  // (on a lighter step the card is redrawn after the frame, when the page has a moment, so that it does not hold one up)
-  if (panel && (K.panelEvery ? now - panelAt >= (state.skip ? K.panelEvery / 2 : K.panelEvery) : frames % (state.skip ? 6 : 12) === 0)) { panelAt = now; if (K.panelEvery) cardLater(); else panel.update(); }
+  // the furniture's clocks (furniture.js): once a second of frames, the strip, the open card's live fields, the tabs
+  furniture?.tick(now);
 }
-let cardDue = false;
-const cardLater = () => { if (cardDue) return; cardDue = true; const go = () => { cardDue = false; panel?.update(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 0); };
 // --- the frame clock ------------------------------------------------------------------
 // A frame is drawn whenever the screen shows one, but no oftener than the picture's step allows (look.js: cap); on a
 // lighter step, ten a second while time stands still and nobody has touched anything for three seconds, and after six
@@ -318,7 +316,7 @@ const cardLater = () => { if (cardDue) return; cardDue = true; const go = () => 
 // press of Stop is still felt). Each drawn frame tells the look how long it took.
 let quietSince = 0, rafDue = false, nap = 0, skipHeld = false;
 function tick(now) {
-  const since = now - drawnAt, quiet = K.rung > 0 && state.rate === 0 && !state.skip && !settling && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !noisy && !owed;
+  const since = now - drawnAt, quiet = K.rung > 0 && state.rate === 0 && !state.skip && !settling && !state.fly && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !noisy && !owed;
   if (!quiet) quietSince = 0; else if (!quietSince) quietSince = now;
   const stillFor = quiet ? now - Math.max(lastInput, quietSince) : 0, still = stillFor > 3000;
   if (stillFor > 6000) return false;                                        // asleep: see wake()
@@ -359,14 +357,15 @@ document.addEventListener('visibilitychange', () => {
 // --- input ---------------------------------------------------------------------------
 const coarse = matchMedia('(pointer: coarse)').matches;
 const HINT = `Drag to look around, ${coarse ? 'pinch' : 'scroll'} to zoom. Tap a person to read their mind; tap a building, an animal, a tree or a path to hear about it.`;
-function focusOn(x, z) { state.follow = false; stage.focus.set(wx(x), 0.8, wx(z)); }
+function focusOn(x, z) { state.follow = false; state.fly = null; stage.focus.set(wx(x), 0.8, wx(z)); }
+// Choosing somebody opens their card (the living are followed, as build 25 chose them; the dead are found at their grave).
 function select(id, follow = true) {
-  state.sel = id; const p = S.people.find((q) => q.id === id); state.follow = follow && !!p;
-  if (p) { sim.pos(p, at); stage.focus.set(wx(at[0]), 0.8, wx(at[1])); } else { const d = sim.person(id), g = d && S.graves.find((x) => x.who === id); if (g) focusOn(g.x, g.z); }
-  panel?.show('people');
+  const p = S.people.find((q) => q.id === id);
+  if (!p) { const d = sim.person(id), g = d && S.graves.find((x) => x.who === id); if (g) focusOn(g.x, g.z); }
+  furniture?.open(`p${id}`, { fresh: true, follow: follow && !!p });
 }
-// What a building is (houseview.js describe), and what a touch on something that is neither a person nor a building says
-// (the page modules' tellers, hub.tell: an animal, a lamp, a tree, a bush, the path underfoot), are the page modules'.
+// What a tap opens (furniture.js tap, through the shell's pickers: hub.picker) and what a touch on anything else says
+// (the page modules' tellers, hub.tell: the path underfoot) are the page modules'.
 // One finger, or the mouse, drags the land about. Two fingers pinch it nearer or further, and carry it along with them.
 const fingers = new Map(), clampK = (z) => Math.max(kMin(), Math.min(kMax, z));
 const between = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)) }; };
@@ -385,6 +384,7 @@ canvas.addEventListener('pointerdown', (e) => {
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
   if (state.tool) { const p = stage.groundAt(e.clientX, e.clientY); aim.position.set(p.x, 0.05, p.z); aim.visible = true; }
   const hush = panel?.fold();                                                // a touch that puts the title page away is not also a choice of somebody
+  state.fly = null;
   if (fingers.size === 1) state.pan = { x: e.clientX, y: e.clientY, fx: stage.focus.x, fz: stage.focus.z, moved: false, hush, slack: e.pointerType === 'touch' ? 10 : 4 };
   else { grip(); if (state.pan) state.pan.moved = true; }
 });
@@ -417,10 +417,8 @@ canvas.addEventListener('pointerup', (e) => {
   const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved || pan.hush) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
   if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; panel?.acted(state.tool, ev); setTool(null); return; }
-  const hit = hub.pick(x, z);
-  if (hit?.kind === 'person') return select(hit.id);
-  if (hit?.kind === 'grave') return select(hit.id, false);
-  if (hit?.kind === 'building') return say(describe(hit.ref));
+  const p1 = stage.groundAt(e.clientX + 16, e.clientY), scale = 16 / Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z));
+  if (furniture.tap(x, z, scale)) return;
   const told = hub.tell(x, z); if (told) return say(told);
   const pl = sim.placeAt(x, z, 2); say(pl ? pl.name : HINT);
 });
@@ -444,7 +442,7 @@ canvas.addEventListener('gestureend', (e) => { e.preventDefault(); if (trackpad)
 // Space pauses; the comma and full stop keys step down and up through the speeds.
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey) return;
-  if (e.key === '+' || e.key === '=') zoomBy(1); else if (e.key === '-') zoomBy(-1); else if (e.key === 'Escape') { if (state.skip) pass(0); setTool(null); }
+  if (e.key === '+' || e.key === '=') zoomBy(1); else if (e.key === '-') zoomBy(-1); else if (e.key === 'Escape') furniture?.escape();
   else if (e.key === ' ') { e.preventDefault(); setRate(state.rate ? 0 : state.was || 1); }
   else if (e.key === ',' || e.key === '.') { const i = SPEEDS.indexOf(state.rate || state.was) + (e.key === '.' ? 1 : -1); setRate(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i))]); }
 });
@@ -491,8 +489,10 @@ say('Waking the people…'); await next();
   // (Full is build 19: everybody who is out and about, before the first frame, in the world's own order.)
   else for (const p of S.people) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
 }
-panel = createPanel(hub.panel({ el: panelEl, get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; } }));
+furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, wake: () => { if (!manual) wake(); } }));
+panel = furniture.compat;
 if (kept) panel.fold();                                                             // no title page for somebody coming back
+UI.load();                                                                          // an address (#card-p12, #book-lore, #clock) opens over the picture
 // The picture step: applied now and whenever it changes, and shown among the tools over the picture, where it can be
 // chosen. The first time this machine is given a lighter picture, the status line says so, once.
 // When a step brings the view closer, the watcher's own zoom is remembered, and given back as the step climbs again.
@@ -546,7 +546,7 @@ function applyLook(st = null) {
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
-Object.assign(window.saga, { look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
+Object.assign(window.saga, { UI, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 say(HINT);
 // From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has
 // gone by since it was last put away is counted on the first frame.

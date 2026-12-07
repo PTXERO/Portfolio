@@ -1,8 +1,9 @@
 /* Emberwick Saga page. The furniture round the picture, made of what the valley is made of: dark timber, firelight,
    straw and bone, drawn in whole pixels like the world itself. */
 
-/* Layout: the picture fills the window. On a wide screen one timber board stands down the right-hand side. On a phone the
-   clock lies along the top, the tabs along the bottom, and what a tab holds comes up between them as a sheet. */
+/* Layout: the picture fills the window. A strip lies along the top (the clock, the season and the weather, what happened
+   last); on a phone a bar along the bottom holds pause, the speed and the four books, and a card or a book rises between
+   them as a sheet; on a wide window the books sit at the strip's end and a board stands down the right-hand side. */
 :root{
   color-scheme:dark;
   --soot:#120e0b;       /* behind everything, and every outline */
@@ -24,7 +25,8 @@
   --ink:#20222b;        /* ...and the ink in them */
   --type:"Jersey 10",ui-monospace,Menlo,Consolas,monospace;
   --display:"Jacquard 12","Jersey 10",ui-serif,Georgia,serif;
-  --size:calc(56px / 3);                          /* at this size one dot of the lettering is exactly one pixel */
+  --k:1;                                          /* the text step: 4/3 for Larger (furniture.js) */
+  --size:calc(56px / 3 * var(--k));               /* at k 1 one dot of the lettering is exactly one pixel */
   --notch:polygon(2px 0,calc(100% - 2px) 0,calc(100% - 2px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 2px) calc(100% - 2px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 2px),0 calc(100% - 2px),0 2px,2px 2px);
   --edge:2px 0 0 var(--soot),-2px 0 0 var(--soot),0 2px 0 var(--soot),0 -2px 0 var(--soot),2px 2px 0 var(--soot),-2px 2px 0 var(--soot),2px -2px 0 var(--soot),-2px -2px 0 var(--soot);
   --cover-t:0px;--cover-r:0px;--cover-b:0px;--cover-l:0px;      /* how much of each side of the window the panel covers: set by the page */
@@ -34,7 +36,7 @@
 @font-face{font-family:"Jacquard 12";src:url(../vendor/fonts/jacquard-12.woff2) format("woff2");font-display:swap}
 
 html,body{height:100%;margin:0;padding:0;overflow:hidden;background:var(--soot);color:var(--bone)}
-body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothing:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+body{font:var(--size)/calc(20px * var(--k)) var(--type);font-synthesis:none;-webkit-font-smoothing:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
 [hidden]{display:none!important}
 ::selection{background:var(--ember);color:var(--soot)}
 :focus-visible{outline:2px solid var(--flame);outline-offset:2px}
@@ -76,12 +78,6 @@ body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothin
 .saga .ico[width="9"]{display:inline-block;vertical-align:-1px}
 
 /* --- the clock and the speed of time ------------------------------------------------------------------------------ */
-.saga .top{background:var(--board);padding:10px 14px 10px}
-.saga .when{display:flex;align-items:center;gap:8px}
-.saga .clock{display:flex;flex:1;font-size:calc(var(--size) * 2);line-height:40px;height:40px;color:var(--ember);text-shadow:2px 2px 0 var(--coal)}
-.saga .clock i,.saga .clock b{display:block;width:16px;text-align:center;font-style:normal;font-weight:400}
-.saga .clock b{width:8px}
-.saga .when button{flex:none;min-width:40px;height:36px;padding:2px 6px}
 .saga .facts{display:flex;flex-wrap:wrap;gap:0 6px;margin:2px 0 0;color:var(--straw)}
 .saga .facts span:not(:last-child)::after{content:" ·";color:var(--grain)}       /* the dot trails, so a second line never starts with one */
 .saga .facts .pop{color:var(--bone)}
@@ -128,7 +124,7 @@ body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothin
 .saga i,.saga em{font-style:normal}
 .saga small{font-size:inherit;color:var(--straw)}
 /* headings: the name of a part of the page in the old hand, and a dotted line to the edge */
-.saga h3{display:flex;align-items:center;gap:6px;margin:16px 0 6px;font:21px/24px var(--display);font-weight:400;color:var(--flame)}
+.saga h3{display:flex;align-items:center;gap:6px;margin:16px 0 6px;font:calc(21px * var(--k))/calc(24px * var(--k)) var(--display);font-weight:400;color:var(--flame)}
 .saga h3:first-child{margin-top:2px}
 .saga h3::after{content:"";flex:1;min-width:12px;height:2px;background:repeating-linear-gradient(90deg,var(--grain) 0 2px,transparent 2px 6px)}
 .saga h3 button.link{color:inherit}
@@ -268,76 +264,183 @@ body{font:var(--size)/20px var(--type);font-synthesis:none;-webkit-font-smoothin
 /* What can lie over the picture is kept a hair short of opaque. A browser that knows a thing hides part of a canvas may
    leave that part undrawn, and at least one (Chromium drawing in software, as the tests here run it) then draws the wrong
    part of the picture. Nothing that can be seen through at all is treated that way. */
-.saga #panel,.saga .top,.saga .dock,.saga .map.big,.mast .title-page{opacity:.999}
+.saga .strip,.saga .bar,.saga .board,.saga .map.big,.mast .title-page{opacity:.999}
 
-/* --- a wide screen: one board down the right-hand side -------------------------------------------------------------- */
-@media (min-width:900px){
-  .saga #panel{position:fixed;z-index:5;top:0;right:0;bottom:0;width:400px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--board);border-left:2px solid var(--soot);box-shadow:inset 2px 0 0 var(--lip)}
-  .saga #panel[data-sheet="0"]{display:none}
-  .saga .top{padding-left:16px}
-  .saga .sigil,.saga .ratebtn{display:none}
-  .saga .dock{flex:1;min-height:0;display:flex;flex-direction:column}
-  .saga .tabs{padding:0 12px 0 14px}
-  .saga .sheet{flex:1;min-height:0;display:flex;flex-direction:column;margin-left:2px;border-top:2px solid var(--soot);box-shadow:inset 0 2px 0 #0d0a08}
-  .saga .body{flex:1;min-height:0}
-  .mast{left:16px;top:12px;max-width:min(640px,calc(100vw - var(--cover-r) - 32px))}
-  body.mast-off .mast .lede{display:none}                 /* the few words of welcome go once anything has been touched */
-  /* bottom left: the tools in a row, the map standing on them, and what was last said beside the map */
-  .saga .tools{left:16px;bottom:14px}
-  .saga .map{display:block;left:16px;bottom:64px}
-  .saga #status{left:210px;bottom:64px;max-width:min(560px,calc(100vw - var(--cover-r) - 226px))}
-}
+/* --- the furniture (demo/saga/page/furniture.js) ------------------------------------------------------------------- */
+/* The layout is a class on body, chosen by the window's shape: lay-phone (upright: strip on top, bar at the bottom, a
+   sheet between), lay-side (a phone on its side: the books on a rail down the right, the board beside the picture) and
+   lay-board (a wide window: the books at the strip's right end, a board down the right). hand-left mirrors each. The page
+   sets --strip-h, --bar-h and --bar-w from what is laid out, and --sheet-px on the sheet; --cover-* is the part of each
+   side of the window the furniture covers (the picture is centred in the rest). */
+.saga .strip{position:fixed;z-index:5;left:0;right:0;top:0;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:calc(4px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 4px max(8px,env(safe-area-inset-left,0px));background:var(--board);border-bottom:2px solid var(--soot);box-shadow:inset 0 -2px 0 var(--grain)}
+.saga .strip .s1{display:flex;align-items:center;gap:6px;min-width:0}
+.saga .sigil{flex:none;width:36px;min-width:36px;padding:0;font:calc(21px * var(--k))/28px var(--display);color:var(--flame)}
+.saga .sclock{flex:none;display:flex;align-items:baseline;gap:6px;min-height:40px;padding:0 8px}
+.saga .sclock .sclk{font-size:calc(var(--size) * 2);line-height:calc(36px * var(--k));color:var(--ember);text-shadow:2px 2px 0 var(--coal)}
+.saga .sclock .srate{color:var(--straw)}
+.saga .sclock[aria-expanded=true] .sclk,.saga .sclock[aria-expanded=true] .srate{color:var(--soot);text-shadow:none}
+.saga .strip .facts{display:block;flex:1;min-width:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saga .strip .warn{flex:none;margin:0;min-height:32px;padding:0 8px;color:var(--bone);background:#5a2218;box-shadow:inset 2px 2px 0 var(--blood),inset -2px -2px 0 #2b0f0a}
+.saga .nowline{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:32px;padding:0 6px;text-align:left;color:var(--bone);background:none;box-shadow:none;clip-path:none;border:0}
+.saga .nowline:hover{background:var(--plank)}
+.saga .nowline .nl-m{flex:none;color:var(--ember)}
+.saga .nowline .nl-t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.saga .strip:has(.skipping:not([hidden])) .nowline{display:none}
+.saga .strip .skipping{margin:0;min-height:32px}
 
-/* --- a phone: the clock along the top, the tabs along the bottom, a sheet between ------------------------------------ */
-@media (max-width:899px){
-  .saga #panel{display:contents}
-  .saga .top{position:fixed;z-index:5;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 6px max(10px,env(safe-area-inset-left,0px));border-bottom:2px solid var(--soot);box-shadow:inset 0 -2px 0 var(--grain)}
-  .saga .sigil{width:36px;min-width:36px;padding:0;font:21px/28px var(--display);color:var(--flame)}
-  .saga .ratebtn{min-width:56px}
-  .saga .time{display:none;max-width:480px}
-  .saga .top.open .time{display:block}
-  .saga .facts{white-space:nowrap;overflow:hidden}
-  .saga .facts .sun{display:none}
-  .saga .dock{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;flex-direction:column-reverse;max-height:calc(100% - var(--cover-t))}
-  .saga .tabs{flex:none;padding:2px max(2px,env(safe-area-inset-right,0px)) calc(2px + env(safe-area-inset-bottom,0px)) max(2px,env(safe-area-inset-left,0px));border-top:2px solid var(--soot)}
-  .saga .tabs button{min-height:52px}
-  .saga .sheet{display:flex;flex-direction:column;min-height:0;border-top:2px solid var(--soot)}
-  .saga #panel[data-sheet="0"] .sheet{display:none}
-  .saga #panel[data-sheet="1"] .sheet{height:46vh;height:46dvh}
-  .saga #panel[data-sheet="2"] .sheet{height:100vh}
-  .saga .grip{display:flex;flex:none;position:relative;align-items:center;gap:8px;height:38px;padding:0 6px 0 12px;background:var(--board);border-bottom:2px solid var(--soot);box-shadow:inset 0 2px 0 var(--lip);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
-  .saga .grip i{position:absolute;left:50%;top:8px;width:36px;height:10px;margin-left:-18px;background:repeating-linear-gradient(0deg,var(--lip) 0 2px,transparent 2px 4px)}
-  .saga .grip strong{flex:1;font:21px/24px var(--display);color:var(--flame)}
-  .saga .grip .shut{width:32px;min-width:32px;height:28px;padding:0}
-  .saga .body{flex:1;min-height:0;padding:10px max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px))}
-  .saga .hide{display:none}
-  /* the title page is folded behind the capital E in the corner; unfolded, it sits in the middle of the picture */
-  .mast{inset:calc(var(--cover-t) + var(--corner-t)) var(--cover-r) var(--cover-b) var(--cover-l);display:grid;place-items:center;padding:12px}
-  .mast .title-page{max-width:400px;max-height:100%;overflow:auto;box-sizing:border-box;padding:12px 14px 14px;background:var(--board);border:2px solid var(--soot);box-shadow:inset 0 0 0 2px var(--lip),0 0 0 2px var(--soot);pointer-events:auto}
-  .mast h1{text-shadow:2px 2px 0 var(--soot)}
-  .mast .lede{text-shadow:none;color:var(--straw)}
-  .mast .begin{display:block}
-  body.mast-off .mast{display:none}
-  .saga #status{left:max(10px,env(safe-area-inset-left,0px));right:calc(var(--cover-r) + max(62px,var(--chip-w,40px) + 22px));bottom:calc(var(--cover-b) + 10px)}
-  .saga #status.said{animation:said 9s steps(1) forwards}
-  .saga .tools{right:calc(var(--cover-r) + max(8px,env(safe-area-inset-right,0px)));bottom:calc(var(--cover-b) + 10px);flex-direction:column;align-items:flex-end}
-}
+.saga .bar{position:fixed;z-index:6;box-sizing:border-box;display:grid;gap:2px;background:var(--board)}
+.saga .bar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:max(52px,calc(26px + 20px * var(--k)));padding:4px 0 2px;color:var(--straw)}
+.saga .bar button:hover{color:var(--bone)}
+.saga .bar button[aria-pressed=true]:not(.pause),.saga .bar button[aria-expanded=true]{color:var(--soot)}
+.saga .bar button span{display:block;max-width:100%;overflow:hidden;white-space:nowrap}
+.saga .bar .pause{color:var(--ember)}
+/* with Larger text the labels under the icons stay at the standard step, so all four names fit a phone's width */
+body.larger .saga .bar button span,body.larger .saga .bookpane .tabs button span{font-size:calc(56px / 3);line-height:20px}
+.saga .bar .pause[aria-pressed=true]{background:var(--plank);color:var(--flame);box-shadow:inset 2px 2px 0 var(--lip),inset -2px -2px 0 var(--pit)}
+
+.saga .board{position:fixed;z-index:5;box-sizing:border-box;display:flex;flex-direction:column;background:var(--pit)}
+.saga .cbar{flex:none;display:flex;align-items:center;gap:6px;padding:2px 4px;background:var(--board);border-bottom:2px solid var(--soot);box-shadow:inset 0 2px 0 var(--lip)}
+.saga .cbar button{flex:none;min-height:44px}
+.saga .cbar .cback{display:flex;align-items:center;max-width:46%;padding:0 10px;color:var(--ember)}
+.saga .cbar .cback span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.saga .cbar .cx{width:44px;min-width:44px;padding:0;color:var(--straw)}
+.saga .cgrip{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;color:var(--straw);touch-action:none;-webkit-user-select:none;user-select:none}
+.saga .cgrip .ckind{font:calc(21px * var(--k))/calc(24px * var(--k)) var(--display);color:var(--flame);max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.saga .cgrip .cdots{line-height:10px;letter-spacing:2px;color:var(--lip)}
+.saga .board .pane{flex:1;min-height:0}
+.saga .cardpane,.saga .clockpane{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--grain) var(--pit)}
+.saga .clockpane{padding:10px 14px 28px}
+.saga .bookpane{display:flex;flex-direction:column}
+.saga .bookpane .tabs{flex:none;padding:2px;border-bottom:2px solid var(--soot)}
+.saga .bookpane .tabs button{min-height:44px}
+.saga .bookpane .body{flex:1;min-height:0}
+.saga .chead{margin-bottom:6px}
+.saga .chead .cbig{display:block;font-size:calc(var(--size) * 2);line-height:calc(40px * var(--k));color:var(--ember);text-shadow:2px 2px 0 var(--coal)}
+.saga .chead .cline{margin:0;color:var(--straw)}
+.saga .muted{color:var(--straw)}
+
+/* the rail: the tools over the picture */
+.saga .tools.rail{position:fixed;z-index:3;display:flex;gap:6px}
+.saga .tools.rail button{min-width:44px;min-height:44px}
+
+/* --- a phone held upright ------------------------------------------------------------------------------------------ */
+body.lay-phone .saga .bar{left:0;right:0;bottom:0;grid-template-columns:44px 66px repeat(4,minmax(0,1fr));padding:2px max(2px,env(safe-area-inset-right,0px)) calc(2px + env(safe-area-inset-bottom,0px)) max(2px,env(safe-area-inset-left,0px));border-top:2px solid var(--soot)}
+body.lay-phone .saga .board{left:0;right:0;bottom:var(--bar-h);height:var(--sheet-px,64%);border-top:2px solid var(--soot)}
+body.lay-phone .saga .cgrip{cursor:grab}
+body.lay-phone .saga .cgrip::before{content:"";width:36px;height:6px;margin-bottom:2px;background:repeating-linear-gradient(0deg,var(--lip) 0 2px,transparent 2px 4px)}
+body.lay-phone .saga .card2,body.lay-phone .saga .clockpane>*,body.lay-phone .saga .bookpane .body>*{max-width:640px;margin-left:auto;margin-right:auto}
+body.lay-phone .saga .tools.rail{right:calc(var(--cover-r) + max(8px,env(safe-area-inset-right,0px)));bottom:calc(var(--cover-b) + 10px);flex-direction:column;align-items:flex-end}
+body.lay-phone.rail-off .saga .tools.rail{display:none}
+body.lay-phone .saga #status{left:max(10px,env(safe-area-inset-left,0px));right:calc(var(--cover-r) + 66px);bottom:calc(var(--cover-b) + 10px)}
+body.lay-phone .saga #status.said,body.lay-side .saga #status.said{animation:said 9s steps(1) forwards}
+body.lay-phone.hand-left .saga .tools.rail{right:auto;left:max(8px,env(safe-area-inset-left,0px));align-items:flex-start}
+body.lay-phone.hand-left .saga #status{left:66px;right:max(10px,env(safe-area-inset-right,0px))}
+body.lay-phone.hand-left .saga .bar{grid-template-columns:repeat(4,minmax(0,1fr)) 66px 44px}
+body.lay-phone.hand-left .saga .bar .pause{order:2}
+body.lay-phone.hand-left .saga .bar .tchip{order:1}
+/* the title page is folded behind the capital E in the corner; unfolded, it sits in the middle of the picture */
+body.lay-phone .mast,body.lay-side .mast{inset:var(--cover-t) var(--cover-r) var(--cover-b) var(--cover-l);display:grid;place-items:center;padding:12px}
+body.lay-phone .mast .title-page,body.lay-side .mast .title-page{max-width:400px;max-height:100%;overflow:auto;box-sizing:border-box;padding:12px 14px 14px;background:var(--board);border:2px solid var(--soot);box-shadow:inset 0 0 0 2px var(--lip),0 0 0 2px var(--soot);pointer-events:auto}
+body.lay-phone .mast h1,body.lay-side .mast h1{text-shadow:2px 2px 0 var(--soot)}
+body.lay-phone .mast .lede,body.lay-side .mast .lede{text-shadow:none;color:var(--straw)}
+body.lay-phone .mast .begin,body.lay-side .mast .begin{display:block}
+body.lay-phone.mast-off .mast,body.lay-side.mast-off .mast{display:none}
+
+/* --- a phone on its side ------------------------------------------------------------------------------------------- */
+body.lay-side .saga .strip{right:var(--bar-w);flex-direction:row;align-items:center;gap:6px}
+body.lay-side .saga .strip .s1{flex:none}
+body.lay-side .saga .strip .facts{display:none}
+body.lay-side .saga .nowline,body.lay-side .saga .strip .skipping{flex:1}
+body.lay-side .saga .bar{top:0;bottom:0;right:0;width:86px;grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr);padding:max(2px,env(safe-area-inset-top,0px)) max(2px,env(safe-area-inset-right,0px)) max(2px,env(safe-area-inset-bottom,0px)) 2px;border-left:2px solid var(--soot)}
+body.lay-side .saga .bar button{min-height:0}
+body.lay-side .saga .board{top:var(--strip-h);bottom:0;right:var(--bar-w);width:min(390px,48%);border-left:2px solid var(--soot)}
+body.lay-side .saga .tools.rail{left:max(8px,env(safe-area-inset-left,0px));top:calc(var(--strip-h) + 8px);flex-direction:column}
+body.lay-side .saga #status{left:66px;right:calc(var(--cover-r) + 10px);bottom:10px}
+body.lay-side.hand-left .saga .strip{right:0;left:var(--bar-w)}
+body.lay-side.hand-left .saga .bar{right:auto;left:0;border-left:0;border-right:2px solid var(--soot)}
+body.lay-side.hand-left .saga .board{right:auto;left:var(--bar-w);border-left:0;border-right:2px solid var(--soot)}
+body.lay-side.hand-left .saga .tools.rail{left:auto;right:max(8px,env(safe-area-inset-right,0px))}
+body.lay-side.hand-left .saga #status{left:calc(var(--cover-l) + 10px);right:66px}
+body.lay-side .saga .skip .note{flex-basis:auto;min-height:0}
+
+/* --- a wide window --------------------------------------------------------------------------------------------------- */
+body.lay-board .saga .strip{flex-direction:row;align-items:center;gap:8px;padding:6px calc(var(--bar-w) + 12px) 6px 14px}
+body.lay-board .saga .strip .s1{flex:0 1 auto;max-width:50%}
+body.lay-board .saga .nowline,body.lay-board .saga .strip .skipping{flex:1}
+body.lay-board .saga .bar{top:0;right:0;height:var(--strip-h);grid-auto-flow:column;grid-auto-columns:auto;align-items:center;padding:0 12px 2px 0;background:none}
+body.lay-board .saga .bar button{flex-direction:row;gap:6px;min-height:44px;padding:2px 10px}
+body.lay-board .saga .bar .pause,body.lay-board .saga .bar .tchip{padding:2px 8px}
+body.lay-board .saga .board{top:var(--strip-h);right:0;bottom:0;width:442px;border-left:2px solid var(--soot);box-shadow:inset 2px 0 0 var(--lip)}
+body.lay-board .saga .board .cbar{margin-left:2px}
+body.lay-board .saga .tools.rail{left:16px;bottom:14px}
+body.lay-board .saga .map{display:block;left:16px;bottom:72px}
+body.lay-board .saga .map.big{bottom:auto}
+body.lay-board .saga #status{left:210px;bottom:72px;max-width:min(560px,calc(100vw - var(--cover-r) - 226px))}
+body.lay-board.hand-left .saga .board{right:auto;left:0;border-left:0;border-right:2px solid var(--soot)}
+body.lay-board.hand-left .saga .tools.rail{left:auto;right:16px}
+body.lay-board.hand-left .saga .map{left:auto;right:16px}
+body.lay-board.hand-left .saga #status{left:calc(var(--cover-l) + 16px)}
+body.lay-board .mast{left:16px;top:calc(var(--strip-h) + 12px);max-width:min(640px,calc(100vw - var(--cover-r) - 32px))}
+body.lay-board.mast-off .mast .lede{display:none}                 /* the few words of welcome go once anything has been touched */
+body.lay-board.mast-off .mast{display:none}
+
+/* --- the card (demo/saga/page/cards.js): one grammar, in one order, for every kind ------------------------------------ */
+/* head and Also, the voice (the villagers' words, on parchment, naming who), the now-line (the page's voice), the gauge,
+   Why, the sections folded to one line each, the links, the actions. */
+.saga .card2{padding:10px 14px 28px}
+.saga .c-head{display:flex;gap:10px;align-items:flex-start;margin-bottom:6px}
+.saga .c-head .pic{flex:none;width:36px;height:36px;display:grid;place-items:center;background:var(--board);box-shadow:0 0 0 2px var(--soot),0 0 0 4px var(--grain);color:var(--straw)}
+.saga .c-head .pic svg{display:block;width:36px;height:36px;image-rendering:pixelated}
+.saga .c-head .names{min-width:0}
+.saga .c-head h2{margin:0;font:calc(21px * var(--k))/calc(24px * var(--k)) var(--display);font-weight:400;color:var(--bone);overflow-wrap:anywhere}
+.saga .c-head h2 em{font:var(--size)/calc(20px * var(--k)) var(--type);color:var(--ember)}
+.saga .c-head .sub{margin:2px 0 0;color:var(--straw)}
+.saga .card2 a.ln{color:var(--ember);text-decoration:none}
+.saga .card2 a.ln:hover{color:var(--flame);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
+.saga .c-also,.saga .c-links,.saga .c-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px}
+.saga .card2 a.chip{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;color:var(--ember);text-decoration:none;background:var(--plank);box-shadow:inset 2px 2px 0 var(--lip),inset -2px -2px 0 var(--pit),0 0 0 2px var(--soot);clip-path:var(--notch)}
+.saga .card2 a.chip:hover{background:var(--plank-hi);color:var(--flame)}
+@media (pointer:coarse){.saga .card2 a.chip,.saga .c-actions button{min-height:44px}}
+.saga .card2 figure.voice{margin:6px 0 4px}
+.saga .card2 figure.voice figcaption{color:var(--straw);margin-bottom:2px}
+.saga .card2 figure.voice blockquote{margin:2px 0 14px}
+.saga .card2 .now{margin:4px 0 8px;color:var(--bone)}
+.saga .card2 .c-gauge{margin:4px 0 8px}
+.saga .card2 .c-why{margin-bottom:6px}
+.saga .card2 .c-why .lead{margin:0 0 6px;color:var(--bone)}
+.saga .card2 .c-why .alts{margin-top:4px}
+.saga .card2 .alts .weigh li{grid-template-columns:minmax(0,1fr) 72px 34px}
+.saga .card2 .alts .score{color:var(--lip);text-align:right}
+.saga .c-secs{margin:8px 0}
+.saga .c-secs .row{display:block;margin:0;padding:6px 0;color:var(--straw);border-top:2px solid var(--board)}
+.saga .c-secs details.sec{margin:0;border-top:2px solid var(--board)}
+.saga .c-secs details.sec>summary{display:flex;gap:8px;align-items:baseline;min-height:32px;padding:6px 0 0;box-sizing:border-box}
+.saga .c-secs details.sec>summary b{flex:none;color:var(--bone)}
+.saga .c-secs details.sec>summary .sum{flex:1;min-width:0;color:var(--straw);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.saga .c-secs details.sec[open]>summary .sum{white-space:normal}
+.saga .c-secs .sbody{padding:4px 0 8px 12px}
+.saga .card2 .memo{color:var(--dusk)}
+@media (pointer:coarse){.saga .c-secs details.sec>summary{min-height:44px;padding-top:10px}}
+
+
+/* --- the edge points where later packages add their own rules, each to its own block -------------------------------- */
+/* END[MN7] */
+/* END[W7] */
+/* END[H10] */
+/* END[T5] */
+/* END[T7] */
+/* END[MK10] */
+/* END[MK12] */
+/* END[UI-2] */
+/* END[PW] */
+/* END[R4a] */
+/* END[UI-3] */
+/* END[UI-4] */
+/* END[CV1] */
+/* END[CV3] */
+/* END[CV6] */
+/* END[EX6] */
+/* END[SK] */
+
 @keyframes said{0%,86%{opacity:1}90%{opacity:.66}94%{opacity:.33}100%{opacity:0}}
-
-/* --- a phone on its side: the clock in the corner, the sheet as a board down the right ------------------------------- */
-@media (max-width:899px) and (orientation:landscape) and (max-height:520px){
-  .saga .top{right:auto;box-sizing:border-box;max-width:calc(100% - min(380px,48%) - 8px);border-right:2px solid var(--soot)}
-  .saga .dock{left:auto;top:0;width:min(380px,48%);max-height:none;flex-direction:column;pointer-events:none}
-  .saga #panel[data-sheet="0"] .dock{bottom:auto}
-  .saga .dock>*{pointer-events:auto}
-  .saga .tabs{padding:2px max(2px,env(safe-area-inset-right,0px)) 2px 2px;border-top:0;border-left:2px solid var(--soot);border-bottom:2px solid var(--soot)}
-  .saga .tabs button{min-height:46px}
-  .saga .sheet{flex:1;border-top:0;border-left:2px solid var(--soot)}
-  .saga #panel[data-sheet="1"] .sheet,.saga #panel[data-sheet="2"] .sheet{height:auto}
-  .saga .grip{cursor:default}
-  .saga .grip i{display:none}
-  .saga .tools{flex-direction:row;right:auto;left:max(10px,env(safe-area-inset-left,0px));bottom:10px}
-  .saga #status{right:calc(var(--cover-r) + 10px);bottom:60px}
-  .saga .skip .note{flex-basis:auto;min-height:0}
-}
 @media (prefers-reduced-motion:reduce){.saga .fire.live{animation:none}.saga #status.said{animation:none}}

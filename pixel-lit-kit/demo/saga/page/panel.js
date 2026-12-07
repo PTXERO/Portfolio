@@ -1,21 +1,20 @@
-// Emberwick Saga: the page around the picture. The clock and how fast it runs, the chronicle with causes,
-// people and what is going through their minds, the tales they carry and how those changed in the telling, history, and the powers.
+// Emberwick Saga: build 25's five tabs, hosted by the furniture (furniture.js) until UI-1b turns them into the four books
+// and retires this file. What it still makes: the speed of time, letting time pass and your clock (the clock pane), the
+// chronicle, the people, the legends, history and the powers (the books pane), the tools over the picture (the rail)
+// and the map. The clock, the facts and the cards are the furniture's and the cards' (cards.js). Every write it makes is
+// made only when what it shows has changed.
 import { DAY, SEASON, YEAR, ADULT, WALKS, SPEEDS, MS } from '../sim.js?b=25';
 import { BUILD } from '../build.js?b=25';
 import { NAME } from '../town.js?b=25';
 import { SEASONS, WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=25';
 import { MOTIVE, STAGE } from '../legends.js?b=25';
-import { ILL } from '../sick.js?b=25';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'];
-const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', corrected: 'Set right in front of everyone', slighted: 'Made little of in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Got well again', sick: 'Sick', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
 // How long something takes, said the way a person would say it.
 const span = (secs) => (secs < 90 ? `${Math.max(1, Math.round(secs))} s` : secs < 5400 ? `${Math.round(secs / 60)} min` : secs < 129600 ? `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0)} h` : `${(secs / 86400).toFixed(secs < 864000 ? 1 : 0)} days`);
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-const DOING = { go: 'on the way', face: 'turning to it', do: 'at it', in: 'going in', out: 'coming out', sleep: 'asleep', fx: 'finishing' };
-const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
 const TOOLS = [['rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Strikes where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'A hungry pack appears.'], ['stranger', 'Stranger', 'Someone walks out of the wild.'], ['bounty', 'Bounty', 'Rich soil, heavy bushes, tall grain.'], ['star', 'Falling star', 'Sky-iron lands where you point.']];
 
 // Pixel icons, drawn the way the speech bubbles over people's heads are: rows of dots, one colour. Nine by nine.
@@ -41,25 +40,21 @@ const TABS = [['chronicle', 'Chronicle'], ['people', 'People'], ['legends', 'Leg
 const FONT = '18.6667px "Jersey 10", ui-monospace, Menlo, Consolas, monospace';            // the size at which its dots are whole pixels
 
 export function createPanel(ctx) {
-  const { el, state, select, focusOn, setTool, canvas } = ctx;
+  const { state, focusOn, setTool, canvas } = ctx;
   const S = () => ctx.sim.S, sim = () => ctx.sim;
   const ui = { tab: 'chronicle', sheet: 1, fresh: false, open: 0, tale: 0, jump: false, major: false, key: '', html: '', held: false, village: 0, vision: null, lastVision: null, big: false, note: '' };
   const when = (t) => sim().calendar(t).label, vOf = (id) => S().villages.find((v) => v.id === id);
   const pLink = (id, text) => { const p = sim().person(id); return p ? `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(text ?? p.name)}</button>` : esc(text ?? '?'); };
+  const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  const attr = (e, k, v) => { const val = v == null || v === false ? null : String(v); if (e.getAttribute(k) !== val) { if (val === null) e.removeAttribute(k); else e.setAttribute(k, val); } };
   const linkNames = (e) => { let t = esc(e.text); for (const id of e.who) { const p = sim().person(id); if (p && t.includes(p.name)) t = t.replace(p.name, `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(p.name)}</button>`); } return t; };
 
-  // --- frame of the panel ---------------------------------------------------------
-  // On a wide screen all of this is one board down the right-hand side. On a phone it comes apart: the clock lies along the
-  // top, the tabs along the bottom, and what a tab holds comes up between them as a sheet that can be dragged taller or away.
-  const phone = matchMedia('(max-width:899px)'), root = document.documentElement;
-  ui.sheet = phone.matches ? 0 : 1;                                             // 0 shut, 1 open, 2 open as far as it goes
-  // The clock: each figure in a cell of its own, so the time does not shuffle sideways as the seconds change.
-  const cells = [...'00:00:00'].map((ch) => h(ch === ':' ? 'b' : 'i', { textContent: ch })), clock = h('time', { className: 'clock', role: 'timer' }, ...cells);
-  const date = h('span', { className: 'day' }), sky = h('span', { className: 'sky' }), sunTimes = h('span', { className: 'sun' }), pop = h('span', { className: 'pop' });
-  const pause = h('button', { type: 'button', className: 'pause' }); pause.onclick = () => ctx.setRate(state.rate ? 0 : state.was || 1);
-  // On a phone the speeds are folded away under the clock. This button says how fast time runs, and unfolds them.
-  const rateBtn = h('button', { type: 'button', className: 'ratebtn', title: 'How fast time runs, and letting time pass' }); rateBtn.setAttribute('aria-expanded', 'false');
-  rateBtn.onclick = () => rateBtn.setAttribute('aria-expanded', String(top.classList.toggle('open')));
+  // --- what the furniture hosts ------------------------------------------------------------------------------------
+  // The furniture (furniture.js) lays these out: the title page's capital in the strip, the speeds, the skips and your
+  // clock in the clock pane, a skip's progress in the strip, the five tabs and their page in the board, the tools on the
+  // rail and the map over the picture. ctx.free() is the furniture's free rect; ctx.visible() says whether the tabs' page
+  // is showing (it is drawn only then); ctx.showTab(tab) brings the board up on a tab.
+  const phone = { get matches() { return !document.body.classList.contains('lay-board'); } }, root = document.documentElement;   // (the furniture's layout)
   // The title page. On a phone it is a card over the middle of the picture when the page opens, and folds away behind
   // the illuminated capital at the first touch of anything else: the land, a tab, a tool, or its own Begin.
   const sigil = h('button', { type: 'button', className: 'sigil', textContent: 'E', title: 'About Emberwick Saga, and the other pages' });
@@ -68,67 +63,33 @@ export function createPanel(ctx) {
   // Folds the card away if it is showing, and says whether it was: a touch that only put the title away should do nothing else.
   const fold = () => { const was = phone.matches && !document.body.classList.contains('mast-off'); about(false); return was; };
   document.querySelector('.mast .begin')?.addEventListener('click', fold);
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.mast, .sigil, #stage')) about(false); }, true);
-  canvas.addEventListener('wheel', () => about(false), { passive: true });
-  // Speed: a slider that can only rest on the listed speeds. 1x is real time.
+  // The speed of time: a slider with a stop for each speed, and the speeds named under it.
   const slider = h('input', { type: 'range', id: 'saga-speed', min: 0, max: SPEEDS.length - 1, step: 1, ariaLabel: 'Speed of time' }); slider.setAttribute('list', 'saga-speeds');
   slider.oninput = () => ctx.setRate(SPEEDS[+slider.value]);
   const stops = h('datalist', { id: 'saga-speeds' }, ...SPEEDS.map((_, i) => h('option', { value: i })));
   const ticks = h('div', { className: 'ticks', ariaHidden: 'true' }, ...SPEEDS.map((r) => { const b = h('button', { type: 'button', textContent: r, tabIndex: -1 }); b.onclick = () => ctx.setRate(r); return b; }));
   const rateText = h('output', { className: 'rate' });
   const speeds = h('div', { className: 'speed' }, h('div', { className: 'slide' }, slider, stops, ticks), rateText);
-  // Letting time pass: the world runs ahead as fast as the machine can go, to the moment asked for.
+  // Letting time pass: an hour, to dawn, a day, a week, a season, a year. While it runs, how far it has got, and Stop.
   const skipBtn = (label, hours, title) => { const b = h('button', { type: 'button', textContent: label, title }); b.onclick = () => ctx.pass(typeof hours === 'function' ? hours() : hours); return b; };
   const toDawn = () => { const c = sim().sun(); return ((c.up - c.h + 24) % 24) || 24; };
   const skipStop = h('button', { type: 'button', textContent: 'Stop' }); skipStop.onclick = () => ctx.pass(0);
   const skipBar = h('b', {}), skipText = h('span', {});
   const skipping = h('div', { className: 'skipping', hidden: true }, skipText, h('div', { className: 'meter' }, skipBar), skipStop);
   const skips = h('div', { className: 'skip' }, h('span', { textContent: 'Let time pass' }), skipBtn('1 h', 1, 'One hour'), skipBtn('To dawn', toDawn, 'Until the sun next comes up'), skipBtn('1 day', 24, 'A day and a night'), skipBtn('1 week', 168, 'Seven days'), skipBtn('Season', 24 * 365 / 4, 'A quarter of a year'), skipBtn('Year', 24 * 365, 'A whole year. This takes a while.'));
-  // Your own clock: let time pass until the valley's hour (and, if asked, its day of the year) is yours, then go on at 1x.
+  // Your clock: let time pass until the valley's clock reads what yours does, then keep in step with it.
   const syncBtn = (label, date, title) => { const b = h('button', { type: 'button', textContent: label, title }); b.onclick = () => ctx.syncClock(date); return b; };
   const syncTime = syncBtn('Time', false, 'Let time pass until the valley\'s clock reads what yours does (less than a day), then run in real time'), syncDate = syncBtn('Time + date', true, 'Let time pass until the valley\'s clock and its day of the year are yours (up to a year: the 20th of March is the first day of spring), then run in real time');
   const syncNote = h('span', { className: 'note' }), syncs = h('div', { className: 'skip sync' }, h('span', { textContent: 'Your clock' }), syncTime, syncDate, syncNote);
-  const top = h('section', { className: 'top' }, h('div', { className: 'when' }, sigil, clock, pause, rateBtn), h('p', { className: 'facts' }, date, sky, sunTimes, pop), skipping, h('div', { className: 'time' }, speeds, skips, syncs));
-  // Tabs. On a phone, the tab that is already open shuts the sheet.
-  const tabs = h('div', { className: 'tabs', role: 'tablist' }, ...TABS.map(([k, label]) => { const b = h('button', { type: 'button', role: 'tab' }, ico(k), h('span', { textContent: label })); b.dataset.tab = k; b.onclick = () => (phone.matches && ui.sheet && ui.tab === k ? setSheet(0) : show(k)); return b; }));
-  // The sheet: a handle to drag it by, the name of what it holds, and the thing itself.
-  const sheetName = h('strong', {}), shut = h('button', { type: 'button', className: 'shut', title: 'Close' }, ico('close')); shut.setAttribute('aria-label', 'Close'); shut.onclick = () => setSheet(0);
-  const grip = h('div', { className: 'grip' }, h('i', {}), sheetName, shut), body = h('div', { className: 'body', role: 'tabpanel' }), sheet = h('div', { className: 'sheet' }, grip, body);
-  const dock = h('div', { className: 'dock' }, tabs, sheet);
-  el.append(top, dock);
-  function setSheet(n) { ui.sheet = n; update(true); ctx.layout(); }
-  let drag = null;
-  grip.addEventListener('pointerdown', (e) => { if (e.target.closest('.shut') || !phone.matches) return; drag = { y: e.clientY, h: sheet.getBoundingClientRect().height, moved: false }; grip.setPointerCapture(e.pointerId); });
-  grip.addEventListener('pointermove', (e) => { if (!drag) return; const dy = e.clientY - drag.y; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) { el.classList.add('dragging'); sheet.style.height = `${Math.max(36, drag.h - dy)}px`; } });
-  // Let go: a tap on the handle makes the sheet taller or shorter; a drag leaves it at the nearest of shut, half and full.
-  const drop = () => { if (!drag) return; const d = drag, at = sheet.getBoundingClientRect().height; drag = null; el.classList.remove('dragging'); sheet.style.height = ''; setSheet(!d.moved ? (ui.sheet === 2 ? 1 : 2) : at < innerHeight * 0.2 ? 0 : at < innerHeight * 0.6 ? 1 : 2); };
-  grip.addEventListener('pointerup', drop); grip.addEventListener('pointercancel', drop);
-  // The sheet has moved by the time the browser sends the click that follows a touch: without this it would land on whatever came up under the finger.
-  grip.addEventListener('touchend', (e) => { if (e.cancelable && !e.target.closest('.shut')) e.preventDefault(); }, { passive: false });
+  const time = h('div', { className: 'time' }, speeds, skips, syncs);
 
-  // The part of the window that nothing of ours covers, in page pixels. The picture is centred in it, and what floats over
-  // the picture (tools, map, the line of status) keeps clear of the rest. A piece of furniture that only fills a corner (the
-  // clock of a phone on its side) takes nothing away: the picture runs under and round it. But `under` says how far down such
-  // pieces reach, for what must not be hidden behind them: the title page and the big map.
-  let cover = '';
-  function free() {
-    let x0 = 0, y0 = 0, x1 = innerWidth, y1 = innerHeight;
-    const boxes = [el, top, dock].map((e) => e.getBoundingClientRect()).filter((r) => r.width >= 1 && r.height >= 1), corners = [];
-    // a board down one side: (nearly) all of the window's height, but not most of its width
-    const rest = boxes.filter((r) => { if (r.height < innerHeight * 0.85 || r.width >= innerWidth * 0.9) return true; if (r.left + r.right > innerWidth) x1 = Math.min(x1, r.left); else x0 = Math.max(x0, r.right); return false; });
-    // a band along the top or the bottom: it reaches across (nearly) all the width the boards leave
-    for (const r of rest) { if (r.left <= x0 + 1 && r.right >= x0 + (x1 - x0) * 0.9) { if (r.top + r.bottom < innerHeight) y0 = Math.max(y0, r.bottom); else y1 = Math.min(y1, r.top); } else corners.push(r); }
-    let under = y0; for (const r of corners) if (r.top < innerHeight * 0.25 && r.right > x0 + 1 && r.left < x1 - 1) under = Math.max(under, r.bottom);
-    const key = `${Math.round(y0)} ${Math.round(innerWidth - x1)} ${Math.round(innerHeight - y1)} ${Math.round(x0)} ${Math.round(under - y0)}`;
-    if (key !== cover) { cover = key; const [t, r, b, l, c] = key.split(' '); root.style.setProperty('--cover-t', `${t}px`); root.style.setProperty('--cover-r', `${r}px`); root.style.setProperty('--cover-b', `${b}px`); root.style.setProperty('--cover-l', `${l}px`); root.style.setProperty('--corner-t', `${c}px`); }
-    return { x: x0, y: y0, w: Math.max(64, x1 - x0), h: Math.max(64, y1 - y0), under };
-  }
-  new ResizeObserver(() => { ctx.layout(); if (ui.big) showMap(true); }).observe(top); new ResizeObserver(() => ctx.layout()).observe(dock);
+  const tabs = h('div', { className: 'tabs', role: 'tablist' }, ...TABS.map(([k, label]) => { const b = h('button', { type: 'button', role: 'tab' }, ico(k), h('span', { textContent: label })); b.dataset.tab = k; b.onclick = () => show(k); return b; }));
+  const body = h('div', { className: 'body', role: 'tabpanel' });
+  const free = () => ctx.free();
 
   // map and tools sit over the picture
   const map = h('canvas', { className: 'map', width: 176, height: 176, title: 'The whole land. Pick a place to go there.' });
   const tool = (name, label, fn) => { const b = h('button', { type: 'button', title: label }, ICON[name] ? ico(name) : name); b.setAttribute('aria-label', label); b.onclick = fn; return b; };
-  const hide = h('button', { type: 'button', className: 'hide', textContent: 'Hide panel' }); hide.onclick = () => setSheet(ui.sheet ? 0 : 1);
   const full = tool('full', 'Fullscreen', () => { (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen())?.catch?.(() => ctx.say('Fullscreen is not allowed here.')); });
   document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; full.title = on ? 'Leave fullscreen' : 'Fullscreen'; full.setAttribute('aria-label', full.title); full.setAttribute('aria-pressed', String(on)); });
   const bigBtn = h('button', { type: 'button', textContent: 'Map', title: 'Show the whole land' }); bigBtn.onclick = () => showMap(!ui.big);
@@ -140,7 +101,7 @@ export function createPanel(ctx) {
     map.style.left = big ? `${Math.round(f.x + (f.w - n) / 2) - 2}px` : ''; map.style.top = big ? `${Math.round(f.under + (room - n) / 2) - 2}px` : ''; if (big) map.style.bottom = 'auto'; else map.style.bottom = '';
     drawMap();
   }
-  canvas.parentElement.append(map, h('div', { className: 'tools' }, cancel, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), bigBtn, hide, ...(document.fullscreenEnabled ? [full] : [])));
+  canvas.parentElement.append(map); ctx.rail.append(cancel, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), bigBtn, ...(document.fullscreenEnabled ? [full] : []));
   map.addEventListener('click', (e) => { const r = map.getBoundingClientRect(), N = S().N; focusOn((e.clientX - r.left - map.clientLeft) / map.clientWidth * N, (e.clientY - r.top - map.clientTop) / map.clientHeight * N); if (phone.matches) showMap(false); });
   addEventListener('resize', () => { if (ui.big) showMap(true); });
 
@@ -180,60 +141,14 @@ export function createPanel(ctx) {
   // --- tabs -----------------------------------------------------------------------
   function eventLi(e, depth = 0, cls = '') { const v = vOf(e.v); return `<li class="ev w${Math.min(5, e.w)} ${cls}" data-e="${e.id}" style="--d:${depth}"><time>${when(e.t)}</time>${v ? `<i style="background:${VCOL[v.color]}"></i>` : ''}<span>${linkNames(e)}</span>${e.because.length && !depth ? '<b class="why">why?</b>' : ''}</li>`; }
   function chronicle() {
-    const st = S(), min = ui.major ? 3 : 2, list = []; for (let i = st.events.length - 1; i >= 0 && list.length < 70; i--) if (st.events[i].w >= min || st.events[i].id === ui.open) list.push(st.events[i]);
+    const st = S(), min = ui.major ? 3 : 2, list = []; for (let i = st.events.length - 1; i >= 0 && list.length < 70; i--) if (st.events[i].w >= min) list.push(st.events[i]);
     let out = `<div class="row"><label class="check"><input type="checkbox" data-act="major" ${ui.major ? 'checked' : ''}>Only the great events</label><span class="hint">Pick an event to see why it happened.</span></div><ol class="chron">`;
-    for (const e of list) { out += eventLi(e, 0, e.id === ui.open ? 'open' : ''); if (e.id === ui.open) { const b = SICK.has(e.type) && sim().C.sickBecause?.(e); if (b) { out += because(b); continue; } const chain = sim().why(e.id).slice(1); out += chain.length ? chain.map(([c, d]) => eventLi(c, d, 'cause')).join('') : '<li class="ev cause" style="--d:1"><span>No cause on record: it simply happened.</span></li>'; } }
+    for (const e of list) out += eventLi(e);
     return out + '</ol>';
   }
-  // A sickness's true chain, as the events recorded it when each case began (up to three links), then what the village says
-  // of it, and whether that is right. The village does not know the chain; the card says so.
-  const SICK = new Set(['sick', 'ill', 'outbreak']);
-  const named = (text, ids) => { let t = esc(text); for (const id of ids) { const p = id && sim().person(id); if (p && t.includes(esc(p.name))) t = t.replace(esc(p.name), `<button class="link${p.dead ? ' dead' : ''}" data-p="${id}">${esc(p.name)}</button>`); } return t; };
-  function because(b) {
-    const lines = b.lines.map((l) => `<span>${named(l.text, l.ids)}</span>`).join('');
-    const say = b.say ? `<li class="ev say" style="--d:1"><span>They say: ${named(b.say.text, b.say.ids)}</span>${b.say.k === 'none' ? '' : `<small>${b.say.right ? (b.say.seen ? 'right: they could see it' : 'right, by accident') : 'wrong'}</small>`}</li>` : '';
-    return `<li class="ev cause sick" style="--d:1">${lines}<small>(${esc(b.village)} does not know this.)</small></li>${say}`;
-  }
-  const bar = (label, v, bad = 0.25) => `<div class="need"><span>${label}</span><b><i class="${v < bad ? 'low' : ''}" style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></b></div>`;
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
-  function card(p) {
-    const st = S(), v = vOf(p.village), mother = sim().person(p.mother), father = sim().person(p.father), spouse = sim().person(p.spouse), cal = (t) => when(t);
-    const fam = [mother || father ? `Child of ${[mother, father].filter(Boolean).map((q) => pLink(q.id)).join(' and ')}` : '', spouse ? `${p.dead ? 'Was wed' : 'Wed'} to ${pLink(spouse.id)}` : '', p.kids.length ? `Children: ${p.kids.map((id) => pLink(id)).join(', ')}` : ''].filter(Boolean).map((x) => `<p class="fam">${x}.</p>`).join('');
-    const bio = st.events.filter((e) => e.who.includes(p.id)).slice(-14).reverse().map((e) => eventLi(e)).join('');
-    const about = st.tales.filter((t) => t.truth.hero === p.id), namedFor = p.named ? st.tales.find((t) => t.id === p.named) : null;
-    const told = (about.length ? `<p class="fam">${p.dead ? 'Remembered in' : 'There is a tale of them:'} ${about.map((t) => tLink(t) + (t.lost ? ' (lost)' : '')).join(', ')}.</p>` : '') + (namedFor ? `<p class="fam">Named after the ${esc(p.name)} of ${tLink(namedFor)}.</p>` : '');
-    if (p.dead) return `<div class="card"><header><div><strong>${esc(p.name)} ${esc(p.family)}${p.epithet ? ` <em>${esc(p.epithet)}</em>` : ''}</strong><span>${p.left ? 'Left' : 'Died'} ${cal(p.died)} · ${sim().years(p)} · ${esc(p.role || '')}</span></div></header><p>${p.left ? 'Walked away and was not seen again.' : `Died ${esc(p.cause)}.`}${p.grave ? ' Buried in ' + esc(v?.name ?? '') + '.' : ''}</p>${fam}${told}<h3>A life</h3><ol class="chron">${bio}</ol></div>`;
-    const mood = sim().moodOf(p), thoughts = p.th.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map((t) => `<li class="${t[1] < 0 ? 'neg' : 'pos'}"${t[3] ? ` data-e="${t[3]}"` : ''}><span>${THOUGHT[t[0]] ?? (t[0] === 'meal' ? (t[1] > 0 ? 'Ate well' : 'Plain food') : t[0])}</span><b>${t[1] > 0 ? '+' : ''}${Math.round(t[1] * 100)}</b></li>`).join('');
-    const skills = Object.entries(p.skill).sort((a, b) => b[1] - a[1]).slice(0, 4).filter((x) => x[1] >= 1).map(([k, x]) => `${k} ${x.toFixed(1)}`).join(' · ');
-    const bodyBits = [...p.wounds.map((w) => `wounded ${w.part}`), ...p.marks.map((m) => `scarred ${m}`), p.sick ? ILL[p.sick.k]?.ing ?? 'sick' : '', p.preg ? 'with child' : '', p.coat > 0 ? 'has a winter coat' : ''].filter(Boolean).join(', ');
-    const rel = Object.entries(p.rel).map(([id, r]) => [sim().person(+id), r.a]).filter((x) => x[0] && !x[0].dead).sort((a, b) => b[1] - a[1]);
-    const relLi = ([q, a]) => `<li>${pLink(q.id)}<span>${a > 0.6 ? 'dear to them' : a > 0.3 ? 'friend' : a > 0.08 ? 'gets along' : a > -0.2 ? 'neutral' : a > -0.5 ? 'dislikes' : 'enemy'}</span></li>`;
-    const rumour = st.rumours.find((r) => r.open && r.about === p.id);
-    // the tales in their head: whether they saw it or who they had it from, how often they have told it, and their own wording where it differs
-    const lore = Object.keys(p.lore || {}).map((k) => [st.tales.find((t) => t.id === +k), p.lore[k]]).filter((x) => x[0] && !x[0].lost).sort((a, b) => (a[1][4] ? 1 : 0) - (b[1][4] ? 1 : 0) || b[1][5] - a[1][5] || b[1][2] - a[1][2]);
-    const loreLi = ([t, L]) => { const from = L[3] ? sim().person(L[3]) : null; return `<li><span>${tLink(t)}<small>${L[4] === 0 ? 'was there' : from ? `had it from ${esc(from.name)}` : t.far ? 'brought it from over the hills' : 'heard it told'}${L[0] ? ` · tells it: ${quote(sim().taleText(t, L[0]))}` : ''}</small></span><b>${L[5] ? `told ${L[5]}×` : `heard ${L[2]}×`}</b></li>`; };
-    // what they are doing this minute: the plan they made, the step of it they are on, and how long it has left
-    const task = p.task, step = task && task.steps[task.i], left = task && task.t1 > st.ms ? (task.t1 - st.ms) / 1000 : 0, hands = p.carry ? `, carrying ${p.carry[0] === 'pot' ? 'food for the pot' : `${p.carry[1] > 1 ? Math.round(p.carry[1]) + ' ' : ''}${p.carry[0]}`}` : '';
-    const now = p.asleep ? 'Asleep' : task && task.k === 'listen' && step && step[0] === 'do' ? (task.lesson && task.held ? 'At a lesson' : 'Listening to a tale') : task && step && step[0] === 'do' && task.k === 'teach' && p.act === 'tell' ? 'Teaching the children' : task && step && step[0] === 'do' && task.k === 'tended' && task.held ? 'Being seen to' : p.leg ? (p.act === 'run' ? 'Running' : p.act === 'sneak' ? 'Creeping up' : 'Walking') : step && step[0] === 'do' ? (task.k === 'play' ? 'Playing' : cap(ACT_WORD[p.act] || p.act)) : step ? cap(DOING[step[0]] || 'busy') : 'Deciding what to do';
-    const doing = `<p class="doing"><b>${esc(now)}</b>${hands}${left > 20 ? ` · about ${span(left)} more` : ''}${task && task.steps.length > 1 ? ` · step ${Math.min(task.i + 1, task.steps.length)} of ${task.steps.length}` : ''}${p.in ? ' · indoors' : ''}</p>`;
-    // (when they chose: the reasons are kept as they stood then, in the past tense, and the card says when that was)
-    const chose = (t) => { if (t == null) return ''; const d = Math.floor(st.t / 24) - Math.floor(t / 24); return ` ${d <= 0 ? 'at' : d === 1 ? 'yesterday at' : `on ${when(t)}, at`} ${hhmm(t % 24)}`; };
-    const stream = p.mind.slice().reverse().map(([ms, text]) => `<li><time>${hhmm((ms / MS) % 24)}</time><span>${esc(text)}</span></li>`).join('');
-    return `<div class="card"><header><div><strong>${esc(p.name)} ${esc(p.family)}${p.epithet ? ` <em>${esc(p.epithet)}</em>` : ''}</strong><span>${esc(p.role || 'Villager')} of <button class="link" data-v="${v?.id}">${esc(v?.name ?? '?')}</button> · ${sim().years(p)}${v && v.head === p.id ? ' · head of the village' : ''}</span></div><i style="background:${mood > 0.6 ? '#7fd15a' : mood > 0.35 ? '#e2b93b' : '#e5484d'}"></i></header>
-      <blockquote>${esc(p.say || '…')}</blockquote>${doing}
-      ${rumour ? `<p class="warn">The village believes ${esc(p.name)} is a thief. ${rumour.truth === p.id ? 'They are right.' : `They are wrong: it was ${pLink(rumour.truth)}.`}</p>` : ''}
-      <div class="needs">${bar('Mood', mood, 0.3)}${bar('Fed', p.need.food)}${bar('Watered', p.need.thirst)}${bar('Rested', p.need.rest)}${bar('Warm', p.need.warm)}${bar('Company', p.need.social)}${bar('Joy', p.need.joy)}</div>
-      <h3>What they chose${chose(p.whyT)}, and what else they weighed</h3><ul class="weigh">${p.why.map(([l, s, why], i) => `<li class="${i ? '' : 'pick'}"><span>${esc(l)}${why ? `<small>${esc(why)}</small>` : ''}</span><b><i style="width:${Math.round(Math.max(0, Math.min(1, s / 1.6)) * 100)}%"></i></b></li>`).join('') || '<li><span>Nothing yet.</span></li>'}</ul>
-      <h3>Going through their mind</h3><ol class="stream">${stream || '<li><span>Nothing in particular.</span></li>'}</ol>
-      <h3>Weighing on them</h3><ul class="thoughts">${thoughts || '<li><span>Nothing in particular.</span></li>'}</ul>
-      ${lore.length ? `<h3>Tales they carry</h3><ul class="lore">${lore.map(loreLi).join('')}</ul>` : ''}
-      ${skills ? `<p class="fam">Skills: ${skills}.</p>` : ''}${bodyBits ? `<p class="fam">Body: ${bodyBits}.</p>` : ''}${fam}${told}
-      <div class="cols"><div><h3>Closest</h3><ul>${rel.slice(0, 3).map(relLi).join('')}</ul></div><div><h3>Coolest</h3><ul>${rel.slice(-2).reverse().map(relLi).join('')}</ul></div></div>
-      <h3>Their life so far</h3><ol class="chron">${bio}</ol></div>`;
-  }
   function people() {
-    const st = S(), sel = state.sel && sim().person(state.sel);
-    if (sel) return `<div class="row"><button data-act="back">${icon('back', 1)} Everyone</button><label class="check"><input type="checkbox" data-act="follow" ${state.follow ? 'checked' : ''}${sel.dead ? ' disabled' : ''}>Camera follows</label></div>${card(sel)}`;
+    const st = S();
     let out = '';
     for (const v of st.villages) {
       if (!v.pop) continue; const folk = st.people.filter((p) => p.village === v.id), fams = {}; for (const p of folk) (fams[p.family] || (fams[p.family] = [])).push(p);
@@ -362,45 +277,40 @@ export function createPanel(ctx) {
   }
 
   // --- wiring -----------------------------------------------------------------------
-  function show(tab) { if (tab !== ui.tab) ui.fresh = true; ui.tab = tab; if (!ui.sheet) { ui.sheet = 1; update(true); ctx.layout(); } else update(true); }
+  function show(tab) { if (tab !== ui.tab) ui.fresh = true; ui.tab = tab; ctx.showTab(tab); update(true); }
   function update(force = false) {
-    const st = S(), cal = sim().calendar(), secs = Math.floor(st.ms / 1000) % 86400, two = (n) => String(n).padStart(2, '0'), c = sim().sun();
-    const now = `${two(Math.floor(secs / 3600))}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}`; cells.forEach((cell, i) => { if (cell.textContent !== now[i]) cell.textContent = now[i]; }); clock.dateTime = now;
-    const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-    set(date, `Year ${cal.year} · ${SEASONS[cal.season]} ${cal.dos}`); set(sky, `${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.weather.kind]}, ${Math.round(st.weather.temp)}°${st.weather.dry >= 5 ? ', drought' : ''}`);
-    set(sunTimes, `sun ${hhmm(c.up)} to ${hhmm(c.down)}`); set(pop, `${st.people.length} alive`);
+    const st = S();
     const rate = state.rate, shown = rate || state.was || 1, at = SPEEDS.indexOf(shown);
-    if (document.activeElement !== slider || +slider.value !== at) slider.value = String(at < 0 ? 0 : at);
-    if (pause.dataset.shows !== (rate ? 'pause' : 'play')) { pause.dataset.shows = rate ? 'pause' : 'play'; pause.replaceChildren(ico(rate ? 'pause' : 'play')); pause.title = rate ? 'Pause (space)' : 'Play (space)'; pause.setAttribute('aria-label', rate ? 'Pause' : 'Play'); pause.setAttribute('aria-pressed', String(!rate)); }
-    set(rateBtn, rate ? `${rate}×` : 'paused');
+    if (document.activeElement !== slider && slider.value !== String(at < 0 ? 0 : at)) slider.value = String(at < 0 ? 0 : at);
     [...ticks.children].forEach((b, i) => b.classList.toggle('on', i === at));
-    rateText.textContent = !rate ? `Paused (was ${shown}×)` : rate === 1 ? '1× · real time: a day takes a day' : `${rate}× · a day takes ${span(86400 / rate)}, a year ${span(86400 * 365 / rate)}`;
-    const k = state.skip; skipping.hidden = !k; skips.hidden = !!k; syncs.hidden = !!k;
-    if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))); skipBar.style.width = `${(f * 100).toFixed(1)}%`; skipText.textContent = `${k.away ? 'While you were away: ' : 'Letting '}${span((k.until - k.from) / 1000)}${k.away ? '' : k.sync ? ` pass, to your ${k.sync === 'date' ? 'time and date' : 'time'}` : ' pass'}… ${Math.round(f * 100)}%`; }
+    set(rateText, !rate ? `Paused (was ${shown}×)` : rate === 1 ? '1× · real time: a day takes a day' : `${rate}× · a day takes ${span(86400 / rate)}, a year ${span(86400 * 365 / rate)}`);
+    const k = state.skip; attr(skipping, 'hidden', !k); attr(skips, 'hidden', !!k); attr(syncs, 'hidden', !!k);
+    if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))), w = `${(f * 100).toFixed(1)}%`; if (skipBar.style.width !== w) skipBar.style.width = w; set(skipText, `${k.away ? 'While you were away: ' : 'Letting '}${span((k.until - k.from) / 1000)}${k.away ? '' : k.sync ? ` pass, to your ${k.sync === 'date' ? 'time and date' : 'time'}` : ' pass'}… ${Math.round(f * 100)}%`); }
     else {
       const w = ctx.stepWith(), y = ctx.yours(), se = Math.min(3, Math.floor(y.doy / (365 / 4)));
       syncTime.classList.toggle('on', !!w); syncDate.classList.toggle('on', w === 'date');
       set(syncNote, w === 'date' ? 'in step with your time and date' : w === 'time' ? 'in step with your time' : `yours: ${hhmm(y.ms / 3600000)}, ${SEASONS[se]} ${y.doy - Math.floor(se * 365 / 4) + 1}`);
     }
-    for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab && (ui.sheet > 0 || !phone.matches)));
-    if (el.dataset.sheet !== String(ui.sheet)) { el.dataset.sheet = ui.sheet; hide.textContent = ui.sheet ? 'Hide panel' : 'Show panel'; }
-    set(sheetName, TABS.find((t) => t[0] === ui.tab)[1]); cancel.hidden = !state.tool; if (state.tool) set(cancel, `Cancel ${(TOOLS.find((t) => t[0] === state.tool) || [0, 'power'])[1].toLowerCase()}`);
-    const sel = state.sel && sim().person(state.sel), key = [ui.tab, st.events.length, st.loreRev, state.sel, ui.open, ui.tale, ui.major, state.tool, ui.vision?.running ? ui.vision.progress : ui.vision?.from, state.snaps.length, ui.note, ui.tab === 'people' ? Math.floor(performance.now() / (sel ? 500 : 3000)) : ui.tab === 'history' ? Math.floor(st.t / 6) : 0, state.follow, state.away, ctx.keeps].join('|');
+    const open = ctx.visible();
+    for (const b of tabs.children) attr(b, 'aria-selected', String(b.dataset.tab === ui.tab && open));
+    attr(cancel, 'hidden', !state.tool); if (state.tool) set(cancel, `Cancel ${(TOOLS.find((t) => t[0] === state.tool) || [0, 'power'])[1].toLowerCase()}`);
+    const key = [ui.tab, st.events.length, st.loreRev, ui.tale, ui.major, state.tool, ui.vision?.running ? ui.vision.progress : ui.vision?.from, state.snaps.length, ui.note, ui.tab === 'people' ? Math.floor(performance.now() / 3000) : ui.tab === 'history' ? Math.floor(st.t / 6) : 0, state.away, ctx.keeps].join('|');
     // Redraw only when what would be shown has changed, and never under a finger that is half way through a tap.
-    if (ui.sheet && (force || key !== ui.key) && !ui.held) { ui.key = key; const html = RENDER[ui.tab](); if (html !== ui.html) { ui.html = html; const scrolled = body.scrollTop, open = [...body.querySelectorAll('details')].map((d) => d.open); body.innerHTML = html; body.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; }); if (ui.tab === 'history') drawGraph(); body.scrollTop = ui.fresh ? 0 : scrolled; ui.fresh = false; if (ui.jump) body.querySelector('.tale.open')?.scrollIntoView({ block: 'nearest' }); } ui.jump = false; }
-    if ((ui.big || !phone.matches) && (force || (window.saga.frames = (window.saga.frames || 0) + 1) % 4 === 0)) drawMap();
+    if (open && (force || key !== ui.key) && !ui.held) { ui.key = key; const html = RENDER[ui.tab](); if (html !== ui.html) { ui.html = html; const scrolled = body.scrollTop, opened = [...body.querySelectorAll('details')].map((d) => d.open); body.innerHTML = html; body.querySelectorAll('details').forEach((d, i) => { d.open = !!opened[i]; }); if (ui.tab === 'history') drawGraph(); body.scrollTop = ui.fresh ? 0 : scrolled; ui.fresh = false; if (ui.jump) body.querySelector('.tale.open')?.scrollIntoView({ block: 'nearest' }); } ui.jump = false; }
+    if (!open) ui.key = '';
+    if (ui.big || !phone.matches) drawMap();
   }
   body.addEventListener('pointerdown', () => { ui.held = true; }); addEventListener('pointerup', () => { ui.held = false; }); addEventListener('pointercancel', () => { ui.held = false; });
   body.addEventListener('click', (e) => {
     const t = e.target.closest('[data-p],[data-e],[data-v],[data-go],[data-act],[data-tool],[data-snap],[data-tale]'); if (!t) return; const d = t.dataset;
-    if (d.p) return select(+d.p);
+    if (d.p) return ctx.openRef(`p${d.p}`);
     if (d.tale) { const there = ui.tab === 'legends'; ui.tale = there && ui.tale === +d.tale ? 0 : +d.tale; ui.tab = 'legends'; ui.jump = !there; return update(true); }
-    if (d.v) { const v = vOf(+d.v); if (v) focusOn(v.x, v.z); return; }
+    if (d.v) return ctx.openRef(`v${d.v}`);
     if (d.go) { const [x, z] = d.go.split(',').map(Number); return focusOn(x, z); }
-    if (d.tool) { const on = state.tool === d.tool ? null : d.tool; if (on && phone.matches) setSheet(0); return setTool(on); }
+    if (d.tool) { const on = state.tool === d.tool ? null : d.tool; if (on && phone.matches) ctx.closeAll(); return setTool(on); }
     if (d.snap) { const s = state.snaps[+d.snap]; state.snaps.length = +d.snap + 1; ctx.bind(ctx.createSim({ state: s.data }), s.snowLay); ui.vision = ui.lastVision = null; ui.note = `Returned to ${s.label}.`; return update(true); }
-    if (d.e) { const ev = S().events.find((x) => x.id === +d.e); if (ui.tab !== 'chronicle') { ui.tab = 'chronicle'; ui.open = +d.e; } else ui.open = ui.open === +d.e ? 0 : +d.e; if (ev && ev.x != null) focusOn(ev.x, ev.z); return update(true); }
-    if (d.act === 'major') ui.major = t.checked; else if (d.act === 'back') { state.sel = 0; state.follow = false; } else if (d.act === 'follow') state.follow = t.checked;
+    if (d.e) return ctx.openRef(`e${d.e}`);
+    if (d.act === 'major') ui.major = t.checked;
     else if (d.act === 'foresee') foresee(d.span);
     else if (d.act === 'away') ctx.setAway(t.checked);
     else if (d.act === 'save') { try { localStorage.setItem('emberwick-saga', sim().save()); ui.note = `Saved at ${when(S().t)}.`; } catch { ui.note = 'This browser would not store the save. Use Download instead.'; } }
@@ -410,7 +320,7 @@ export function createPanel(ctx) {
     update(true);
   });
   // A power was used: note it, and remember that any earlier vision is now out of date.
-  function acted(tool, ev) { const e = S().events.find((x) => x.id === ev); ui.note = e ? e.text : 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; if (!ui.sheet) ctx.say(ui.note); update(true); }
+  function acted(tool, ev) { const e = S().events.find((x) => x.id === ev); ui.note = e ? e.text : 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; if (!ctx.visible()) ctx.say(ui.note); update(true); }
   update(true);
-  return { update, show, acted, ui, foresee, free, setSheet, showMap, fold };
+  return { update, show, acted, ui, foresee, free, showMap, fold, parts: { sigil, time, skipping, tabs, body, map } };
 }

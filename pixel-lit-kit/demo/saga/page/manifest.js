@@ -16,7 +16,10 @@
 //   fx          the ring under whoever is chosen, the aim of a power
 //   weatherview the wind, the sky's light, rain and snow, lightning
 //   look, chip  build 20's picture step and its button (the plan's 'keys'; demo/saga.js makes them before the stage)
-//   acts, props, stages, panel   the actions, the models, the buildings' steps, the panel round the picture
+//   acts, props, stages, panel   the actions, the models, the buildings' steps, build 25's tabs (hosted by the furniture)
+//   cards       every kind's card in the shell's grammar, the gathering slot (12) and the village's green (85), the renderer
+//   furniture   the three layouts: the strip, the bar, the rail, the board or sheet, the camera rule, the text step
+//   (the shell itself, shell.js with refs, links, stack and settings, is made by hub.js: UI)
 // Modules the plan adds later join this list when they are written (none is made empty ahead of time: each file is a
 // request): bridgeview and overview (render); talkview, gathercard and acts_talk (CV3), faithcard (FA-0), acts_faith
 // (FA-0b), bubbles and acts_gesture (CV3b), acts_play (CV6), acts_ghost (CV9); sound/engine, sound/synth, sound/beds,
@@ -37,5 +40,7 @@ import * as acts from './acts.js?b=25';
 import * as props from './props.js?b=25';
 import * as stages from './stages.js?b=25';
 import * as panel from './panel.js?b=25';
+import * as cards from './cards.js?b=25';
+import * as furniture from './furniture.js?b=25';
 
-export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, panel];
+export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, panel, cards, furniture];

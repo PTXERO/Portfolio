@@ -41,6 +41,13 @@
 <link rel="modulepreload" href="./demo/saga/page/props.js?b=25">
 <link rel="modulepreload" href="./demo/saga/page/stages.js?b=25">
 <link rel="modulepreload" href="./demo/saga/page/panel.js?b=25">
+<link rel="modulepreload" href="./demo/saga/page/shell.js?b=25">
+<link rel="modulepreload" href="./demo/saga/page/refs.js?b=25">
+<link rel="modulepreload" href="./demo/saga/page/links.js?b=25">
+<link rel="modulepreload" href="./demo/saga/page/stack.js?b=25">
+<link rel="modulepreload" href="./demo/saga/page/settings.js?b=25">
+<link rel="modulepreload" href="./demo/saga/page/cards.js?b=25">
+<link rel="modulepreload" href="./demo/saga/page/furniture.js?b=25">
 </head>
 <body>
 <header class="mast"><div class="title-page">
@@ -51,8 +58,7 @@
 </div></header>
 <div class="saga">
   <div class="view"><canvas id="stage" data-fluid="1"></canvas><p class="hint" id="status">Loading…</p></div>
-  <div id="panel"></div>
-</div>
+  </div>
 <script type="module">
   try { await import('./demo/saga.js?b=25'); }
   catch (error) { window.kitFail(error); }

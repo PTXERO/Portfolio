@@ -9,6 +9,11 @@
 // registered here by the modules that hold them (camera, sheets, groundview, statics, houseview, folk, beasts, fx,
 // weatherview: see manifest.js), in build 24's order.
 // (No three.js here, and no objects of its: the page makes its objects in the order build 24 made them.)
+// The shell (UI-0's core, shell.js): one for the page, made here so that every module registers its pickers, cards and
+// sections into the same one. It reads the world it is bound to (setWorld binds it) and never writes it.
+import { createShell } from './shell.js?b=25';
+export const UI = createShell();
+UI.worldRefs();
 
 // --- the world being shown, and what it is shown on -----------------------------------------------------------------
 export let sim = null, S = null, L = null, N = 0, HALF = 0;
@@ -25,7 +30,7 @@ export const view = {
   frameT0: 0, postMs: 0, idleMs: 0, backAt: -Infinity, starting: true, startEnd: -Infinity, owed: 0, repayMs: 0,
   dark: 0, snowing: 0, who: null, hw: 0, hh: 0, inRect: null, shownFolk: null, stepped: false, bakeMs: 0, bakeEnd: 0,
 };
-export function setWorld(next) { sim = next; S = sim.S; L = S.land; N = S.N; HALF = N / 2; }
+export function setWorld(next) { sim = next; S = sim.S; L = S.land; N = S.N; HALF = N / 2; UI.bind(sim); }
 export function setStage(st) { stage = st; }
 export function setHandles(sky, flat) { cycle = sky; ground2 = flat; }          // the day's sky; the camera's back along the ground
 export function setLook(l) { look = l; }
@@ -57,11 +62,17 @@ export function runFrame(v) { for (let i = 0; i < FRAME.length; i++) FRAME[i].fn
 // A light: fn(view, add) adds [x, y, z, r, g, b, reach] (world units) for each it has lit this frame. Six shine at once,
 // the nearest the middle of the view (houseview.js). Build 24's: hearths, fires, buildings that burn something, lamps.
 export function light(name, fn) { LIGHT.push({ name, fn }); }
-// What a tap on the ground at (x, z) (tiles, on the flat ground under the finger) finds: fn(x, z) -> {id, d, ref} or
-// null, asked in `order`; the first found is the tap's. Build 24's: 10 person (folk), 30 grave (statics: its dead
-// person), 45 building (houseview). Then the tellers.
-export function picker(order, kind, fn) { return into(PICKER, { order, kind, fn }); }
-export function pick(x, z) { for (const p of PICKER) { const hit = p.fn(x, z); if (hit) return { kind: p.kind, ...hit }; } return null; }
+// What a tap on the ground at (x, z) (tiles, on the flat ground under the finger) finds: fn(x, z, s) -> a list of
+// candidates [{ref, d, r?}], d their distance in tiles and r, if given, how near the finger must come in screen px (s is
+// screen px per tile there; without r, the shell's touch box, 22 px). Kept in the shell (UI.picker), in `order`.
+// pick(x, z, s) -> {ref, order, kind, also, all} or null: the lowest order wins, ties go to the nearer, then the lower ref;
+// up to three others are Also (never the village, 85, or the ground, 90). The pick never reads how worth telling a thing is.
+// The orders (ui.md 2.4): 10 person (folk), 12 gathering (cards: until conversations are records, the fire's centre gives
+// the fire), 30 grave (statics), 35 animal (beasts), 36 lamp (statics), 38 fire (houseview), 45 building (houseview: a
+// home and a field too, until their own pickers), 80 tree (statics: trees, stumps and bushes), 85 village (cards: its
+// green). Then the tellers.
+export function picker(order, kind, fn) { UI.picker(order, kind, fn); PICKER.push({ order, kind }); PICKER.sort((a, b) => a.order - b.order); }
+export function pick(x, z, s = 1) { return UI.pickAt(x, z, s); }
 // What a tap on something else says: fn(x, z) -> a line or null, asked in `order`. Build 24's: 10 animal (beasts),
 // 20 lamp, 30 tree, 40 bush (statics), 50 path (groundview). Nothing found: the place's name (demo/saga.js).
 export function teller(order, fn) { return into(TELLER, { order, fn }); }

@@ -292,9 +292,17 @@ export function clearFolk() {
   for (const id of [...folk.keys()]) dropPerson(id); queue.length = 0; wanted.length = 0; emotes.clear();
 }
 // A tap near somebody out of doors chooses the nearest within 1.3 m.
-function pickPerson(x, z) {
-  let bestP = null, bd = 1.3; for (const p of S.people) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < bd) { bd = d; bestP = p; } }
-  return bestP ? { id: bestP.id, d: bd, ref: bestP } : null;
+// A tap: everybody out of doors within 1.3 tiles of the finger (a little behind their feet, where their body is), nearest
+// first by the shell's pick. Nobody stands in a fire: a tap in the middle of a hearth's tile finds nobody here.
+function pickPerson(x, z, s) {
+  for (const b of S.buildings) if (b.kind === 'hearth' && Math.abs(b.x + 0.5 - x) < 0.4 && Math.abs(b.z + 0.5 - z) < 0.4) return null;
+  let out = null; for (const p of S.people) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < 1.3) (out ||= []).push({ ref: `p${p.id}`, d, r: 1.3 * s }); }
+  return out;
+}
+// The colours of somebody's face and clothes, for the small face on their card (drawn from their looks, as the sprite is).
+export function colorsOf(p) {
+  const g = p.g, old = p.age > ELDER;
+  return { skin: SKIN[Math.min(6, Math.floor(g.skin * 7))], hair: old ? '#d9d6cc' : g.red > 0.88 ? '#c2502e' : HAIR[Math.min(6, Math.floor(g.hair * 7))], cloth: famCol(p.family), kid: p.age < ADULT };
 }
 export function installPage() {
   makeBubbles();
