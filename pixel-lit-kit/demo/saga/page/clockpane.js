@@ -4,7 +4,8 @@
 //   speed     how fast time runs (every speed a 44 px stop), letting time pass (an hour to a year), your clock
 //   back      turning back time: the markers kept (on arrival, before each thing you do, at midnight and each new year)
 //   ahead     the loom (a copy of the world run ahead in secret), and your powers
-//   worlds    save, load, download, a new world from a seed; time passing while you are away
+//   worlds    save, load, download, a new world from a seed; what is kept from before an update, with 'Go back' (build
+//             31: saga.js goBack, keep.js); time passing while you are away
 //   comfort   this valley's figures, the text step and the hand, the first visit again, the keys and the other pages, about
 // build 25 kept all of this on its Powers tab and over the side board; the weather's powers are a book of their own
 // ('powers', not on the bar: the rail's Powers button, W, and a row here reach it) until UI-2 gives them a belt. While
@@ -24,7 +25,7 @@ export const KIT = [['./index.html', 'Campfire'], ['./characters.html', 'Charact
 export const LEDE = 'A valley, a fire, and eleven people, in real time: a second is a second and a year is 365 days. Every choice is somebody\'s and every action is drawn. Slide the speed up, or let time pass. You are the weather.';
 
 // what the pane and the powers book share: the last power's outcome and the loom's visions (the page's own, not the world's)
-export const ui = { note: '', vision: null, lastVision: null };
+export const ui = { note: '', vision: null, lastVision: null, kept: '' };
 let ctxNow = null;
 
 // The powers: a book of their own until UI-2 puts them on a belt over the picture.
@@ -68,15 +69,32 @@ export function createClockPane(ctx) {
   const syncNote = h('span', { class: 'note' }), syncs = h('div', { class: 'skip sync' }, syncTime, syncDate, syncNote);
 
   // --- what is drawn from the page's own state each time it changes: markers, the loom, worlds, this valley -------------
-  const backBox = h('div', { class: 'snaps' }), loomBox = h('div', { class: 'loom' }), worldsBox = h('div', { class: 'worlds' }), awayBox = h('div', { class: 'away' }), valleyBox = h('p', { class: 'muted' });
+  const backBox = h('div', { class: 'snaps' }), loomBox = h('div', { class: 'loom' }), worldsBox = h('div', { class: 'worlds' }), keptBox = h('div', { class: 'keptc' }), awayBox = h('div', { class: 'away' }), valleyBox = h('p', { class: 'muted' });
   const boxes = [
     [backBox, () => `<p class="muted">It will go the same way unless you act.</p><div class="fam-row">${state.snaps.map((s, i) => `<button type="button" data-snap="${i}">${esc(s.label)} · ${s.pop}</button>`).join('') || '<span class="muted">No markers yet.</span>'}</div>`, () => state.snaps.map((s) => s.label).join('|')],
     [loomBox, loomHtml, () => { const v = ui.vision; return v ? `${v.running ? v.progress : v.from}|${v.changed ? 1 : 0}` : ''; }],
     [worldsBox, () => `<div class="row"><button type="button" data-act="save">Save</button><button type="button" data-act="load">Load</button><button type="button" data-act="export">Download</button></div><div class="row"><label>Seed <input type="number" class="seed" value="${S.seed}" min="1" max="99999"></label><button type="button" data-act="new">New world</button></div>`, () => String(S.seed)],
+    [keptBox, keptHtml, () => { const k = ctx.kept; return k ? `${k.copies.map((m) => m.key).join(',')}|${k.same}|${k.held ? k.held.b : ''}|${k.copied}|${ui.kept}` : ''; }],
     [awayBox, () => { const keeps = ctx.keeps !== 'none'; return `<div class="row"><label class="check"><input type="checkbox" data-act="away" ${state.away ? 'checked' : ''}${keeps ? '' : ' disabled'}>Time passes while you are away</label></div><p class="muted">${!keeps ? 'This browser will not let the page keep anything, so this world lasts only as long as the page stays open.' : state.away ? 'The world keeps itself in this browser: nobody has to save it. Hide the page or close it and the valley goes on at the speed you left it, for up to a year of its own time. Leave it paused and it waits for you.' : 'The world keeps itself in this browser: nobody has to save it. While you are away it waits for you.'}</p>`; }, () => `${state.away}|${ctx.keeps}`],
     [valleyBox, () => `World ${S.seed} · ${S.events.length} events remembered · ${S.gods} acts of god.${ui.note ? ` ${esc(ui.note)}` : ''}`, () => `${S.seed}|${S.events.length}|${S.gods}|${ui.note}`],
   ];
   const keys = boxes.map(() => null);
+  // What is kept from before an update (build 31): each copy said in a sentence, with the way back to it. The day a copy
+  // was made is the watcher's own day; the valley's own date is said where the record gives its hour.
+  function keptHtml() {
+    const k = ctx.kept, day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (!k) return '<p class="muted">Nothing is kept here, so there is no copy to go back to.</p>';
+    if (k.held) return `<p class="note">This browser holds a valley that a newer version of this page saved (build ${+k.held.b}). This page is build ${k.build}: it has not opened that valley and will not write over it, so nothing done here is kept. Load the page again to get the newer version.</p>`;
+    const at = (m) => (m.t != null ? `, at ${when(m.t)}` : '');
+    const one = (m) => (m.why === 'back'
+      ? `<li><p>The valley you had when you went back${at(m)}. Put aside on ${day(m.at)}.</p><div class="row"><button type="button" data-act="back:${esc(m.key)}">Undo going back</button></div></li>`
+      : `<li><p>Your valley as ${m.b != null ? `build ${+m.b}` : 'an earlier build'} left it${at(m)}. Kept on ${day(m.at)}, before the update first opened it.</p><div class="row"><button type="button" data-act="back:${esc(m.key)}">Go back</button></div></li>`);
+    const list = k.copies.slice().reverse();
+    return `<p class="muted">Before an update first opens your valley, a copy of it as it was is kept in this browser. The last two copies are kept.</p>${
+      k.copied === 'failed' ? '<p class="note">No copy could be kept before this update: this browser had no room for it.</p>' : ''}${
+      list.length ? `<ul class="keptl">${list.map(one).join('')}</ul><p class="muted">Going back opens the copy as it was left, and first puts the valley you have now aside as a copy in its turn, so going back can be undone.</p>` : '<p class="muted">None is kept yet.</p>'}${
+      ui.kept ? `<p class="note">${esc(ui.kept)}</p>` : ''}`;
+  }
   function loomHtml() {
     const v = ui.vision;
     let out = `<div class="row">${v?.running ? `<button type="button" disabled>Weaving… ${Math.round(v.progress * 100)}%</button>` : [['day', 'A day'], ['week', 'A week'], ['season', 'A season'], ['year', 'A year']].map(([k, label]) => `<button type="button" data-span="${k}">${label} ahead</button>`).join('')}</div>`;
@@ -104,6 +122,7 @@ export function createClockPane(ctx) {
     item(40, 'ahead', 'loom', 'Look ahead: the loom', () => [h('p', { class: 'muted' }, 'Run a copy of the world ahead in secret. Nothing here is chance: unless you interfere, this is exactly what will happen.'), loomBox]);
     item(45, 'ahead', 'powers', 'Your powers', () => [h('div', { class: 'row' }, btn('The weather\'s powers', () => UI.openBook('powers')))]);
     item(50, 'worlds', 'worlds', 'Worlds', () => [worldsBox]);
+    item(52, 'worlds', 'kept', 'Kept before an update', () => [keptBox]);
     item(55, 'worlds', 'away', 'While you are away', () => [awayBox]);
     item(60, 'comfort', 'valley', 'This valley', () => [valleyBox]);
     item(70, 'comfort', 'comfort', 'Comfort', () => [h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Text'), ...textBtns), h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Hand'), ...handBtns), h('div', { class: 'row' }, again)]);
@@ -125,6 +144,7 @@ export function createClockPane(ctx) {
     const t = e.target.closest('[data-snap],[data-span],[data-act]'); if (!t) return; const d = t.dataset;
     if (d.snap) { const s = state.snaps[+d.snap]; state.snaps.length = +d.snap + 1; ctx.bind(ctx.createSim({ state: s.data }), s.snowLay); ui.vision = ui.lastVision = null; ui.note = `Returned to ${s.label}.`; ctx.say(ui.note); return update(true); }
     if (d.span) { foresee(d.span); return; }
+    if (d.act.startsWith('back:')) { ui.kept = 'Going back…'; update(true); ctx.goBack(d.act.slice(5)).then((ok) => { ui.kept = ok ? '' : 'The copy could not be opened. Nothing was changed.'; update(true); }); return; }
     if (d.act === 'away') ctx.setAway(t.checked);
     else if (d.act === 'save') { try { localStorage.setItem('emberwick-saga', sim.save()); ui.note = `Saved at ${when(S.t)}.`; } catch { ui.note = 'This browser would not store the save. Use Download instead.'; } }
     else if (d.act === 'load') { let data = null; try { data = localStorage.getItem('emberwick-saga'); } catch { /* blocked */ } if (data) { ctx.bind(ctx.createSim({ state: data })); state.snaps.length = 0; ui.vision = ui.lastVision = null; ui.note = `Loaded: ${when(S.t)}.`; } else ui.note = 'No saved world found in this browser.'; }

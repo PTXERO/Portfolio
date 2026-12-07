@@ -227,7 +227,18 @@ function keep() {
   if (!keeper || !started) return Promise.resolve(false);
   const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
   unkept = false; keptAt = Date.now(); keptMs = S.ms;
-  return keeper.write({ v: 1, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
+  return keeper.write({ v: 1, b: look.build, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
+}
+// Go back (build 31, keep.js): today's valley is put away once more and then put aside as a kept copy, as the copy chosen
+// becomes the valley; the page then opens anew on it, as it was left (no time is owed it for the days since). Nothing is
+// put away between the two, so what lies in the copy is what was on the screen.
+let copied = '';                                                                   // 'kept' or 'failed': how the copy before this update went, if one was due
+async function goBack(key) {
+  if (!keeper || keeper.held || !started) return false;
+  await keep(); started = false;
+  if (!await keeper.back(key, look.build)) { started = true; return false; }
+  try { sessionStorage.setItem('emberwick-back', '1'); } catch { /* a private window: the time away is counted as on any return */ }
+  location.reload(); return true;
 }
 function setAway(on) { tally(); state.away = !!on; if (!on) owed = 0; unkept = true; try { localStorage.setItem('emberwick-away', on ? '1' : '0'); } catch { /* private window */ } panel?.update(true); }
 if (keeper) {
@@ -452,7 +463,13 @@ addEventListener('keydown', (e) => {
 // --- start ---------------------------------------------------------------------------
 const next = () => new Promise((r) => (manual ? r() : requestAnimationFrame(r)));
 // The world that was put away here last time, if there is one. (An address that names a seed asks for that world, new.)
-let kept = keeper && !query.has('seed') ? await keeper.read() : null;
+// (Build 31) What an older build put away here is first kept as it was, before anything new is written, whether or not it
+// is the world asked for; what a newer build put away is neither opened nor written over (this keeper then writes nothing).
+const found = keeper ? await keeper.read() : null;
+const wentBack = (() => { try { const b = sessionStorage.getItem('emberwick-back'); sessionStorage.removeItem('emberwick-back'); return !!b; } catch { return false; } })();
+if (found && found.b > look.build) keeper.hold({ b: found.b });
+else if (found && !(found.b >= look.build) && !keeper.same) copied = await keeper.copy('update') ? 'kept' : 'failed';
+let kept = found && !keeper.held && !query.has('seed') ? found : null;
 say(kept ? 'Finding the valley as you left it…' : 'Raising the land…'); await next();
 if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; await keeper.aside(); }
 if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
@@ -494,7 +511,7 @@ say('Waking the people…'); await next();
 // The first visit (coach.js) is for somebody new to this browser: never for a world coming back, never twice (?first=1 asks
 // for it all the same). Skipped, it leaves the one line of how to look about in the status line.
 const first = query.get('first') === '1' || (!kept && !UI.get('coached'));
-furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
+furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, get kept() { return keeper ? { copies: keeper.copies, same: keeper.same, held: keeper.held, copied, build: look.build } : null; }, goBack, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
 panel = furniture.compat;
 UI.load();                                                                          // an address (#card-p12, #book-lore, #clock) opens over the picture
 // The picture step: applied now and whenever it changes, and shown among the tools over the picture, where it can be
@@ -550,11 +567,11 @@ function applyLook(st = null) {
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
-Object.assign(window.saga, { UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
+Object.assign(window.saga, { UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 if (!furniture.coach.on) say(HINT);                                              // (the first visit says it its own way)
 // From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has
 // gone by since it was last put away is counted on the first frame.
-seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); started = true;
+seenAt = kept && kept.at > 0 && !wentBack ? Math.min(kept.at, Date.now()) : Date.now(); started = true;
 // On a lighter step the first picture is rehearsed before it is shown (stage.rehearse), with what is in view and quickest
 // to make (the rest comes on the first frames); the first marker is taken (a new world's; a kept one's is the first
 // frame's, after what it is owed); and the graphics card is let finish all it has been given, working meanwhile with the
@@ -588,4 +605,7 @@ if (lighter) {
 // (and after a lighter start the first frame lives through its own moment only; on Full it lives through what build 19's
 // does, the time since the page's frame clock was made, up to a second)
 if (lighter) last = performance.now();
+if (keeper && keeper.held) say('A newer build of this page saved the valley kept here. It is left as it is: nothing done now is kept.');
+else if (copied) say(copied === 'kept' ? 'A copy of your valley from before this update is kept. To go back to it, open the clock.' : 'No copy of your valley from before this update could be kept.');
+else if (wentBack && kept) say('You have gone back. The valley you left is kept too: to undo this, open the clock.');
 if (!manual) wake();

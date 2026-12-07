@@ -113,7 +113,7 @@ export function createLook({ coarse = false, stored = null, ask = null, save = (
   // The next step down (or up) from r that can help with what holds the frames back.
   const next = (r, dir, bound) => { let s = r + dir; while (s > 0 && s < TOP && RUNGS[s].helps !== 'both' && RUNGS[s].helps !== bound) s += dir; return s; };
   const look = {
-    rungs: RUNGS, state, knobsOf,
+    rungs: RUNGS, state, knobsOf, build,
     knobs: () => knobsOf(rung),
     on(event, fn) { if (event === 'change') listeners.add(fn); return () => listeners.delete(fn); },
     // Choose a step (the watcher's choice holds until they choose Auto again), or 'auto'.

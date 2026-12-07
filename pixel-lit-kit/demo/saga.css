@@ -607,3 +607,6 @@ body.lay-phone .saga .bookpane[data-book=village] .pg-tabs{flex-wrap:wrap;overfl
 .saga .mappins .rows>li{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:4px 0;border-top:1px solid var(--grain);cursor:pointer;color:var(--bone)}
 .saga .mappins .rows>li time{color:var(--straw)}
 .saga .mappins .mp-lines{padding-left:8px;border-left:2px solid var(--grain)}
+.saga .clockpane .keptl{margin:6px 0;padding:0;list-style:none}
+.saga .clockpane .keptl>li{margin:0 0 8px;padding:6px 8px;border-left:4px solid var(--grain);background:var(--pit)}
+.saga .clockpane .keptl p{margin:0 0 6px}
