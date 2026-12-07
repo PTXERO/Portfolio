@@ -53,6 +53,25 @@
   if (!maps) show('This browser does not support import maps, which the pages use to load three.js. Update the browser.');
   document.addEventListener('DOMContentLoaded', function () { if (!running()) line(VERSION + ' · ' + gpu + ' · loading scripts…'); });
 
+  // How long one file can keep a page waiting. Six seconds where files come quickly. On a slow connection the largest
+  // file alone takes longer than that, and nothing else arrives while it is the last one coming (three.js at 150
+  // kbit/s: the last 440 KB of it took 23 s with every other file in), so the wait is taken from the connection: the
+  // time the largest file would need at the speed the largest file given so far came at, and half as long again.
+  // Never under six seconds, and never over two minutes, so that a page that is stuck is still told. Files out of the
+  // cache say nothing of the connection and are left out; where the browser gives no sizes, or only scraps have come,
+  // three times the longest any file took.
+  var BIG = 700e3;      // bytes: the largest file a page waits for, vendor/three.module.min.js (test/page/R0.cjs holds this to the tree)
+  function patience() {
+    var top = 0, took = 0, longest = 0;
+    try {
+      performance.getEntriesByType('resource').forEach(function (r) {
+        var d = r.responseEnd - r.startTime; if (r.initiatorType === 'fetch' || !(d > 0)) return;      // (not this script's own asking)
+        if (d > longest) longest = d;
+        if (r.transferSize > 0 && r.decodedBodySize > top) { top = r.decodedBodySize; took = d; }
+      });
+    } catch (e) { /* no timings here: six seconds, as before */ }
+    return Math.max(6000, Math.min(120000, top >= 4000 ? 1.5 * took * BIG / top : 3 * longest));
+  }
   // Ask for every file directly and name the ones that do not arrive.
   var checked = false;
   function check() {
@@ -61,10 +80,14 @@
     // (the scripts the page itself has been given so far: if it is stuck, the last of them says how far it got)
     try { performance.getEntriesByType('resource').forEach(function (r) { if (r.initiatorType !== 'fetch' && /\.js(\?|$)/.test(r.name)) found.push(r.name.replace(base, '').replace(/\?.*$/, '')); }); } catch (e) { /* no timings here */ }
     received = 'The page has been given ' + found.length + ' script' + (found.length === 1 ? '' : 's') + (found.length ? ', the last ' + found.slice(-3).join(', ') : '') + '.';
-    // (a file that never answers is named too, after ten seconds, rather than leaving the box waiting for it)
-    var waiting = FILES.slice(), done = false;
-    function finish() { if (done) return; done = true; bad = missing.concat(waiting.map(function (f) { return f + ' (no answer after 10 s)'; })); checkedAt = Math.round((Date.now() - started) / 1000); render(); line(VERSION + ' · ' + gpu + ' · ' + (running() ? 'stopped' : 'not started')); }
-    setTimeout(finish, 10000);
+    // (A file that never answers is named too, rather than leaving the box waiting for it: once ten seconds have gone by
+    // since the last answer came, or as long as this connection takes over a file where that is longer. Counted from
+    // the last answer and not from the asking: on a slow connection sixty answers take longer than ten seconds to come
+    // in, and the ones still on their way were named as not answering.)
+    var waiting = FILES.slice(), done = false, timer = 0, silent = 10;
+    function finish() { if (done) return; done = true; bad = missing.concat(waiting.map(function (f) { return f + ' (no answer after ' + silent + ' s)'; })); checkedAt = Math.round((Date.now() - started) / 1000); render(); line(VERSION + ' · ' + gpu + ' · ' + (running() ? 'stopped' : 'not started')); }
+    function arm() { clearTimeout(timer); var ms = Math.max(10000, patience()); silent = Math.round(ms / 1000); timer = setTimeout(finish, ms); }
+    arm();
     // (Only the beginning of each file is read, and the rest of it let go: that is enough to tell a script from a web
     // page, and it does not make a slow connection carry every file a second time.)
     FILES.forEach(function (f) {
@@ -76,21 +99,22 @@
         return reader.read().then(function (c) { web(c.value ? new TextDecoder().decode(c.value) : ''); return reader.cancel().catch(function () { /* already ended */ }); });
       })
         .catch(function (e) { missing.push(f + ' (blocked or unreachable: ' + e.message + ')'); })
-        .then(function () { waiting.splice(waiting.indexOf(f), 1); if (!waiting.length) finish(); });
+        .then(function () { waiting.splice(waiting.indexOf(f), 1); if (!waiting.length) finish(); else if (!done) arm(); });
     });
   }
-  // Six seconds without a start: is the page stuck, or only slow? While files are still arriving (more of them than at
-  // the last look) it is slow: wait, and look again in six seconds. Only when six seconds pass with nothing new is every
-  // file asked for. (Until build 30 every file was asked for at six seconds whatever the reason. On a connection that
-  // needs longer than that for the page's files, anything under about 3 Mbit/s, that fetched all of them a second time,
-  // past the cache, while the first fetch was still under way: twice the bytes on exactly the connections that are slow,
-  // and at sixteen seconds a box saying files had not loaded that were still on their way.)
-  var arrived = 0;
+  // No start yet: is the page stuck, or only slow? It is looked at every six seconds. While files are still arriving
+  // (more of them than at the last look) it is slow: wait. When nothing new has come for as long as this connection
+  // can keep a page waiting for one file (patience, above), every file is asked for. (Until build 30 every file was
+  // asked for at six seconds whatever the reason. On a connection that needs longer than that for the page's files,
+  // anything under about 3 Mbit/s, that fetched all of them a second time, past the cache, while the first fetch was
+  // still under way: twice the bytes on exactly the connections that are slow, and at sixteen seconds a box saying
+  // files had not loaded that were still on their way.)
+  var arrived = 0, since = started;
   (function look() {
     setTimeout(function () {
       if (running() || said.length) return;
       var n = 0; try { n = performance.getEntriesByType('resource').length; } catch (e) { /* no timings here: ask, as before */ }
-      if (n > arrived) { arrived = n; look(); } else check();
+      if (n > arrived) { arrived = n; since = Date.now(); look(); } else if (Date.now() - since >= patience() - 100) check(); else look();
     }, 6000);
   })();
   var poll = setInterval(function () { if (running()) { clearInterval(poll); render(); var el = document.getElementById('status'); if (el && el.textContent.indexOf(VERSION) === 0) el.textContent = ''; } }, 500);
