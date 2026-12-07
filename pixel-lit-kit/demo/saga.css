@@ -566,3 +566,21 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 
 @keyframes said{0%,86%{opacity:1}90%{opacity:.66}94%{opacity:.33}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.saga .fire.live{animation:none}.saga #status.said{animation:none}}
+/* lives and places (build 31): where a life and a family open from; a family as rows, a step in for each generation; the
+   buttons that lead on from a long page stay at its foot */
+.saga .c-secs .row[data-key=go]{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}
+.saga .c-secs .row[data-key=go] a.ln{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ember);text-decoration:none;background:var(--plank);box-shadow:inset 2px 2px 0 var(--lip),inset -2px -2px 0 var(--pit),0 0 0 2px var(--soot);clip-path:var(--notch)}
+.saga .c-secs .row[data-key=go] a.ln:hover{background:var(--plank-hi);color:var(--flame)}
+.saga .rows.kin{margin:0 0 6px;padding:0;list-style:none}
+.saga .rows.kin>li{padding-left:calc(4px + var(--g,0) * 12px)}
+.saga .rows.kin>li.self{background:var(--board);box-shadow:inset 4px 0 0 var(--ember)}
+.saga .rows.kin .nm small{overflow-wrap:anywhere}
+.saga .rows.kin li.who.dead .nm b{color:var(--straw)}
+.saga .kin-none{margin:2px 0 6px;padding-left:calc(4px + var(--g,0) * 12px)}
+.saga .card2[data-kind=life] .c-links,.saga .card2[data-kind=kin] .c-links,.saga .card2[data-kind=grave] .c-links,.saga .card2[data-kind=famname] .c-links{position:sticky;bottom:0;z-index:1;margin:6px -14px 0;padding:6px 14px 8px;background:var(--pit);box-shadow:inset 0 2px 0 var(--board)}
+.saga .card2[data-kind=life] .cl-why .ev.say>span,.saga .card2[data-kind=grave] .ev.say>span{color:var(--straw)}
+.saga h3.yr-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;margin:10px 0 2px}
+.saga h3.yr-h small{font:var(--size)/calc(20px * var(--k)) var(--type);letter-spacing:0;text-transform:none}
+.saga .vnum .tally{margin:0 0 6px;padding:0;list-style:none}
+/* on a phone the Village book's tabs stand in rows: five villages do not fit one, and a strip that scrolls sideways hides some */
+body.lay-phone .saga .bookpane[data-book=village] .pg-tabs{flex-wrap:wrap;overflow-x:visible}

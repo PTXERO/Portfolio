@@ -6,8 +6,9 @@
 //   village          stores, needs, what is being built and why, who leads, the people (opened from its green)
 //   event, act       what happened and why: the chronicle's causes, a sickness's true chain (build 24's 'because')
 //   tale, custom     the tale as a living carrier tells it; a custom, saying or belief and where it came from
-//   thing            every other kind (the fire, a house, a field, a building, a grave, an animal, a lamp, a tree or a
+//   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
+// (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
 import { UI, sim, S, state, village } from './hub.js?b=29';
 import { picker } from './hub.js?b=29';
 import { ADULT, MS } from '../sim.js?b=29';
@@ -30,7 +31,7 @@ const when = (t) => sim.calendar(t).label;
 const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', corrected: 'Set right in front of everyone', slighted: 'Made little of in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Got well again', sick: 'Sick', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
 const DOING = { go: 'on the way', face: 'turning to it', do: 'at it', in: 'going in', out: 'coming out', sleep: 'asleep', fx: 'finishing' };
 const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
-const KIND_WORD = { person: 'Person', dead: 'The dead', village: 'Village', event: 'Event', act: 'Your act', tale: 'Tale', custom: 'Custom', fire: 'The fire', house: 'Home', field: 'Field', building: 'Building', grave: 'Grave', animal: 'Animal', lamp: 'Lamp', tree: 'Tree', stump: 'Stump', place: 'Place', outbreak: 'Sickness', weather: 'Weather', ground: 'Ground' };
+const KIND_WORD = { person: 'Person', dead: 'The dead', village: 'Village', event: 'Event', act: 'Your act', tale: 'Tale', custom: 'Custom', fire: 'The fire', house: 'Home', field: 'Field', building: 'Building', grave: 'Grave', life: 'A life', kin: 'Family', famname: 'Family name', animal: 'Animal', lamp: 'Lamp', tree: 'Tree', stump: 'Stump', place: 'Place', outbreak: 'Sickness', weather: 'Weather', ground: 'Ground' };
 export const kindWord = (kind) => KIND_WORD[kind] || cap(kind);
 
 // --- links in a card's own text ------------------------------------------------------------------------------------
@@ -59,6 +60,7 @@ const GLYPH = {
   field: ['#.#.#.#.#', '#.#.#.#.#', '.........', '#.#.#.#.#', '#.#.#.#.#', '.........', '#.#.#.#.#', '#.#.#.#.#', '.........'],
   dead: ['...###...', '..#####..', '.##...##.', '.#######.', '.##.#.##.', '.#######.', '.#######.', '.#######.', '#########'],
   custom: ['....#....', '...###...', '..#.#.#..', '....#....', '....#....', '..#####..', '.#.....#.', '.#.....#.', '..#####..'],
+  kin: ['...###...', '...###...', '....#....', '.#######.', '.#..#..#.', '###.#.###', '###.#.###', '...###...', '...###...'],
 };
 GLYPH.building = GLYPH.house; GLYPH.stump = GLYPH.tree; GLYPH.act = GLYPH.event; GLYPH.outbreak = GLYPH.event; GLYPH.place = GLYPH.village; GLYPH.weather = GLYPH.event; GLYPH.ground = GLYPH.field;
 const pathOf = (rows) => { let d = ''; rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') { let w = 1; while (row[x + w] === '#') w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w - 1; } }); return d; };
@@ -146,7 +148,12 @@ function registerPerson() {
     sum: (c) => { const r = relsOf(c.rec).slice(0, 3); return ['closest: ', ...r.flatMap(([q], i) => [i ? ', ' : '', UI.L(`p${q.id}`, q.name)])]; },
     body: (c) => { const rel = relsOf(c.rec); return `<div class="cols"><div><h3>Closest</h3><ul>${rel.slice(0, 3).map(relLi).join('')}</ul></div><div><h3>Coolest</h3><ul>${rel.slice(-2).reverse().map(relLi).join('')}</ul></div></div>`; },
   });
-  UI.section('person', 'life', 90, { label: 'Their life so far', live: true, sum: (c) => { const n = lifeOf(c.rec).length; return n ? `${many(n, 'thing')} on record` : 'Nothing on record yet.'; }, body: (c) => lifeHtml(c.rec) });
+  // their life and their family, each a page of its own (lives.js), one tap from here; below, the quick look keeps the
+  // latest lines that name them
+  const goRow = (c) => [UI.L(`life${c.rec.id}`, 'Their life'), ' ', UI.L(`kin${c.rec.id}`, 'Their family')];
+  const latest = (c, none) => { const n = lifeOf(c.rec).length; return n > 14 ? `the latest 14 of the ${n} lines that name them` : n ? `the ${many(n, 'line')} that name${n === 1 ? 's' : ''} them` : none; };
+  UI.section('person', 'go', 2, { label: 'Their life and family', row: true, sum: goRow });
+  UI.section('person', 'life', 90, { label: 'Lately', live: true, sum: (c) => latest(c, 'Nothing on record yet.'), body: (c) => lifeHtml(c.rec) });
 
   // the dead (and those who walked away)
   UI.card('dead', {
@@ -156,7 +163,8 @@ function registerPerson() {
     links: ({ rec: p }) => [p.grave ? `g${p.grave}` : null, `v${p.village}`, ...famRefs(p)].filter(Boolean),
   });
   UI.section('dead', 'family', 20, { label: 'Family', sum: (c) => famSum(c.rec), body: (c) => familyParts(c.rec).map((x) => `<p class="fam">${x}.</p>`).join('') + toldOf(c.rec) || '<p class="muted">No family on record.</p>' });
-  UI.section('dead', 'life', 90, { label: 'A life', sum: (c) => { const n = lifeOf(c.rec).length; return n ? `${many(n, 'thing')} on record` : 'Nothing on record.'; }, body: (c) => lifeHtml(c.rec) });
+  UI.section('dead', 'go', 2, { label: 'Their life and family', row: true, sum: goRow });
+  UI.section('dead', 'life', 90, { label: 'Last on record', sum: (c) => latest(c, 'Nothing on record.'), body: (c) => lifeHtml(c.rec) });
 }
 
 // --- the village ---------------------------------------------------------------------------------------------------
@@ -315,16 +323,11 @@ function fireNow(b) {
   const who = by.length ? [...by.slice(0, 5).flatMap((p, i) => [i ? (i === Math.min(5, by.length) - 1 ? ' and ' : ', ') : '', UI.L(`p${p.id}`, p.name)]), by.length > 5 ? ` and ${num(by.length - 5)} more` : '', by.length === 1 ? ' is ' : ' are ', lit ? 'by the fire.' : 'at the cold hearth.'] : [lit ? 'Nobody is by the fire.' : 'Nobody is at the cold hearth.'];
   return [lit ? '' : 'The fire is out. ', ...who];
 }
-function graveNow(g) {
-  const d = S.dead[g.who], v = village(g.v);
-  return d ? [UI.L(`p${d.id}`, `${d.name} ${d.family}`), `${d.role ? `, ${d.role}` : ''}, ${sim.years(d)}. Died ${d.cause}, ${when(d.died)}.`] : `A grave${v ? ` in ${v.name}` : ''}.`;
-}
 function thingNow(c) {
   const r = c.rec;
   switch (c.kind) {
     case 'fire': return fireNow(r);
     case 'house': case 'field': case 'building': return describe(r);
-    case 'grave': return graveNow(r);
     case 'animal': return r.type === 'carcass' ? 'A carcass, left where it fell.' : animalLine(r);
     case 'lamp': return lampLine(r);
     case 'tree': case 'stump': return r.type === 'bush' ? bushLine(r) : treeLine(r);
@@ -336,7 +339,6 @@ function thingNow(c) {
 }
 function thingSub(c) {
   const r = c.rec, v = r.v != null ? village(r.v) : null;
-  if (c.kind === 'grave') return v ? ['in ', UI.L(`v${v.id}`, v.name)] : '';
   if (r.kind != null && BUILD[r.kind]) return [cap((NAME[r.kind] || r.kind).replace(/^(a|an|the) /, '')), v ? [' in ', UI.L(`v${v.id}`, v.name)] : ''];
   if (c.kind === 'animal' && v) return ['one of ', UI.L(`v${v.id}`, v.name), "'s flock"];
   return kindWord(c.kind);
@@ -344,7 +346,6 @@ function thingSub(c) {
 function registerThing() {
   UI.card('thing', {
     head: (c) => ({ name: cap(UI.nameOf(c.ref) || kindWord(c.kind)), sub: thingSub(c), pic: glyphSvg(c.kind) }),
-    voice: (c) => { if (c.kind !== 'grave') return null; const d = S.dead[c.rec.who], t = d && S.tales.find((x) => x.truth.hero === d.id && !x.lost); return t ? UI.telling(t.id, c.via) : null; },
     now: thingNow,
     gauge: (c) => (c.rec.kind && BUILD[c.rec.kind] && c.rec.prog < 1 ? [{ label: 'Built', v: c.rec.prog, bad: 0 }] : null),
     links: (c) => {
@@ -352,7 +353,6 @@ function registerThing() {
       if (r.v != null) out.push(`v${r.v}`);
       if (r.owner) out.push(`p${r.owner}`);
       if (c.kind === 'house') for (const p of S.people) if (p.home === r.id && !p.gone) out.push(`p${p.id}`);
-      if (c.kind === 'grave') out.push(`p${r.who}`);
       if (c.kind === 'lamp' && r.by) out.push(`p${r.by}`);
       if (c.kind === 'place' && r.ev) out.push(`e${r.ev}`);
       if (c.kind === 'outbreak') { if (r.first) out.push(`p${r.first}`); if (r.ev) out.push(`e${r.ev}`); }
@@ -400,6 +400,7 @@ export function createCardView({ doc = document, host, debug = false }) {
   const fromHtml = (s) => { const t = doc.createElement('template'); t.innerHTML = s; return t.content; };
   let cur = null;
   const also = new Map();                                              // the Also chips a card was opened with, by ref
+  const scrolls = new Map();                                           // how far down each card below the top was read: Back returns there
   const keyOf = (x) => JSON.stringify(x, (k, v) => (v && v.nodeType ? undefined : v));
   function headNode(m) {
     const hd = m.head, el = h('header', { class: 'c-head', 'data-slot': 'head' });
@@ -444,13 +445,18 @@ export function createCardView({ doc = document, host, debug = false }) {
     const sum = h('span', { class: 'sum' }), body = h('div', { class: 'sbody' });
     UI.setText(sum, s.sum);
     const det = h('details', { class: 'sec', 'data-key': s.key }, h('summary', null, h('b', null, s.label), sum), body);
-    const o = { el: det, sum, body, html: null, live: !!spec.live, built: false };
+    const o = { el: det, sum, body, html: null, live: !!spec.live, built: false, spec, key: s.key, stamp: null };
     det.addEventListener('toggle', () => { if (det.open && !o.built) fill(o, m.ref, s.key); if (cur && cur.ref === m.ref) UI.fold(m.kind, s.key, det.open); });
     if (s.open) { det.open = true; fill(o, m.ref, s.key); }
     return o;
   }
+  // (what a section's own functions are handed: the shell's context for the card on top)
+  const ctxFor = (ref) => { const r = UI.resolve(ref); return r ? { ref, rec: r.rec, r, kind: r.kind, via: UI.via() } : null; };
+  // A section's body, built on its first opening. A live section is built again each second; one that gives a key of what
+  // it shows (stamp(ctx)) only when that key changes; one that takes taps (act(ctx, name, el)) after each tap it took.
   function fill(o, ref, key) {
     const b = UI.body(ref, key); o.built = true;
+    if (o.spec && o.spec.stamp) o.stamp = o.spec.stamp(ctxFor(ref));
     if (typeof b === 'string') { if (b !== o.html) { o.html = b; o.body.innerHTML = b; } }
     else if (b) o.body.replaceChildren(b);
   }
@@ -481,7 +487,11 @@ export function createCardView({ doc = document, host, debug = false }) {
       const m = UI.model(ref, { also: also.get(ref) || [] });
       if (!m) { view.clear(); return null; }
       if (cur && cur.ref === ref && cur.kind === m.kind) { view.patch(m); view.ms = performance.now() - t0; return cur.el; }
+      // (a new card starts at its top; one come back to, where it was left)
+      if (cur) scrolls.set(cur.ref, host.scrollTop);
       cur = build(ref, m); host.replaceChildren(cur.el); view.el = cur.el; view.ref = ref;
+      const stack = UI.state ? UI.state.stack : []; for (const k of [...scrolls.keys()]) if (!stack.includes(k)) scrolls.delete(k);
+      host.scrollTop = scrolls.get(ref) || 0; scrolls.delete(ref);
       view.ms = performance.now() - t0;
       return cur.el;
     },
@@ -507,13 +517,22 @@ export function createCardView({ doc = document, host, debug = false }) {
         const was = new Map(cur.so.map((o, i) => [cur.m.sections[i].key, o])); cur.so = m.sections.map((s) => { const o = was.get(s.key); return o || sectionNode(m, s); });
         if (m.sections.length) { cur.secs.replaceChildren(...cur.so.map((o) => o.el)); if (!cur.secs.parentNode) cur.el.insertBefore(cur.secs, after('sections')()); } else cur.secs.remove();
       }
-      m.sections.forEach((s, i) => { const o = cur.so[i]; UI.setText(o.sum, s.sum); if (!o.row && o.live && o.el.open && o.built) fill(o, cur.ref, s.key); });
+      m.sections.forEach((s, i) => { const o = cur.so[i]; UI.setText(o.sum, s.sum); if (!o.row && o.el.open && o.built && (o.live || (o.spec.stamp && o.spec.stamp(ctxFor(cur.ref)) !== o.stamp))) fill(o, cur.ref, s.key); });
       if (k.links !== cur.keys.links) { const n = linksNode(m); swap(cur.links, n, after('links')); cur.links = n; }
       if (k.acts !== cur.keys.acts) { const n = actionsNode(m); swap(cur.acts, n, after('actions')); cur.acts = n; }
       Object.assign(cur.keys, k); cur.m = m;
     },
-    clear() { cur = null; view.el = null; view.ref = null; host.replaceChildren(); },
+    clear() { cur = null; view.el = null; view.ref = null; scrolls.clear(); host.replaceChildren(); },
     action(i) { return cur ? cur.m.actions[+i] || null : null; },
+    // act(el): a tap on something a section drew ('Why?', 'Show all N lines'): the section that drew it takes it and is
+    // drawn again; false where no section of this card takes taps there
+    act(el) {
+      if (!cur) return false;
+      const sec = el.closest('[data-key]'), o = sec && cur.so.find((x) => x.el === sec);
+      if (!o || !o.spec || !o.spec.act) return false;
+      if (!o.spec.act(ctxFor(cur.ref), el.dataset.act || (el.dataset.why != null ? 'why' : ''), el)) return false;
+      fill(o, cur.ref, o.key); return true;
+    },
     get model() { return cur ? cur.m : null; },
   };
   return view;

@@ -20,6 +20,7 @@
 //   cards       every kind's card in the shell's grammar, the gathering slot (12) and the village's green (85), the renderer
 //   book_village, book_people, book_chronicle, book_lore   the four books (UI-1), each a question: how are we doing, who's
 //               who, what happened and why, what do they believe (build 25's five tabs, panel.js, carried into them)
+//   lives       a life, a family, a family's name and a grave: four cards opened from a person's card or a grave (build 31)
 //   clockpane   what lies behind the clock: speed, letting time pass, your clock, turning back, the loom, worlds, comfort;
 //               and the weather's powers, a book of their own until UI-2's belt
 //   map         the whole land, small on a wide window and big from the rail; its names open their cards
@@ -52,10 +53,11 @@ import * as bookVillage from './book_village.js?b=29';
 import * as bookPeople from './book_people.js?b=29';
 import * as bookChronicle from './book_chronicle.js?b=29';
 import * as bookLore from './book_lore.js?b=29';
+import * as lives from './lives.js?b=29';
 import * as clockpane from './clockpane.js?b=29';
 import * as map from './map.js?b=29';
 import * as coach from './coach.js?b=29';
 import * as inview from './inview.js?b=29';
 import * as furniture from './furniture.js?b=29';
 
-export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, clockpane, map, coach, inview, furniture];
+export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, lives, clockpane, map, coach, inview, furniture];

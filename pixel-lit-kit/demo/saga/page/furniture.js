@@ -329,6 +329,13 @@ export function createFurniture(ctx) {
   // clicks inside the board: in a book, its own controls (Why?, Go there, its toggles, a page, ‹ ›) and its rows; anywhere, a
   // link opens on the stack (an Also chip in place of the top), an action acts
   board.addEventListener('click', (e) => {
+    // what a card's section drew (a life's rows, a village's stories): 'Go there' flies the picture to the place; 'Why?' and
+    // its folds go to the section that drew them (cards.js act)
+    { const cv = bookPane.contains(e.target) ? (bk.card ? bookCards : null) : mode === 'card' ? cards : null, t = cv && cv.el ? e.target.closest('[data-why],[data-go],[data-act],[data-ref]') : null;
+      if (t && cv.el.contains(t) && !t.dataset.ref) {
+        if (t.dataset.go) { e.preventDefault(); const [x, z] = t.dataset.go.split(',').map(Number); fly(x, z); return; }
+        if (cv.act(t)) { e.preventDefault(); return; }
+      } }
     if (bookPane.contains(e.target)) {
       const t = e.target.closest('[data-why],[data-go],[data-act],[data-page],[data-step],[data-ref]'), s = UI.state, b = s.book && bookOf(s.book.id);
       if (t && b && bookPane.contains(t)) {
