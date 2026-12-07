@@ -30,7 +30,8 @@
 //           hut put to bed, one frame drawn that is not a sync frame.
 //   smoke   nothing smokes: no hut has a fire in the sim; the only flames drawn stand on a hearth with fuel or a fire.
 //   camp    (with 'all') the camp at noon (seed 7, no houses yet) draws as build 24 draws it, at 1280x800 and at 390x844
-//           (2 to the point), on Full: the same to the pixel (79edf51, unpacked into R0_REF as test/page/R0.cjs does).
+//           (2 to the point), on Full: the same to the pixel (79edf51, unpacked into R0_REF as test/page/R0.cjs does;
+//           since build 27 served with build 27's grass laid over it, as R0 serves it: test/page/R0-grass.cjs).
 //           test/page/R0.cjs sets the rest of the page against build 24, the roofed buildings left out.
 //   world   sim.hash() of each world in the page, after it has been drawn and dressed, is the hash node made it with.
 // Run: node test/page/HL.cjs       the default (O34: kept short): about 50 s on four cores, alone (47 to 50 s)
@@ -43,6 +44,7 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
 const { execSync } = require('child_process'), { pathToFileURL } = require('url');
+const { grassOver } = require('./R0-grass.cjs');
 
 const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.join(__dirname, 'out');
 const REF = path.resolve(process.env.R0_REF || path.join(os.tmpdir(), 'r0-build24'));
@@ -60,11 +62,11 @@ if (!fs.existsSync(path.join(REF, 'saga.html'))) {
   fs.mkdirSync(REF, { recursive: true }); execSync(`git archive --format=tar 79edf51:${sub} | tar -x -C "${REF}"`, { cwd: top, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 const worlds = {}, TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json' };
-const serve = (dir) => new Promise((ok) => {
+const serve = (dir, over = {}) => new Promise((ok) => {
   const s = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
     if (u.startsWith('/hl/')) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(worlds[u.slice(4)] || ''); }
-    fs.readFile(path.join(dir, u), (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream' }); res.end(d); });
+    (over[u.slice(1)] ? (cb) => cb(null, over[u.slice(1)]) : (cb) => fs.readFile(path.join(dir, u), cb))((e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPES[path.extname(u)] || 'application/octet-stream' }); res.end(d); });
   });
   s.listen(0, () => ok({ s, url: `http://localhost:${s.address().port}` }));
 });
@@ -120,7 +122,7 @@ const FREEZE = () => {
   // slower under SwiftShader), and each page's start waited for by the clock, not by its frames
   const GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
   const lanes = await Promise.all([chromium.launch(GL), chromium.launch(GL)]);
-  const A = await serve(root), B = await serve(REF), errors = [];
+  const A = await serve(root), B = await serve(REF, grassOver(root, REF)), errors = [];       // (build 24 with build 27's grass)
   const open = async (b, vp, lane = 0) => {
     const ctx = await lanes[lane].newContext(VP[vp]); await ctx.addInitScript(FREEZE); const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
