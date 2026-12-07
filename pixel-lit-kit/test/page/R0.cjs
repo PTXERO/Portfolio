@@ -440,9 +440,11 @@ function stamps() {
   // build 26's pictures but for a few pixels by test/page/GR.cjs, and build 24's side of the pixels draws it too,
   // test/page/R0-grass.cjs); and since build 29 the stories (demo/saga/story.js, a reader of the record beside stats.js
   // that sim.js loads, and tools/story-digest.mjs, which prints a week of them); and since build 31 tools/lives-truth.mjs,
-  // which prints what the raw record says of five people, three villages and a family for whoever checks their pages)
+  // which prints what the raw record says of five people, three villages and a family for whoever checks their pages,
+  // and the keeper (demo/saga/keep.js, which only the Saga's page loads: it keeps a copy of a valley before an update
+  // first opens it, and goes back to one))
   const ours = (f) => f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
-    || /^demo\/saga\/(sim|stats|work|sick|story)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
