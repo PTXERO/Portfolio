@@ -7,7 +7,7 @@
 // one while it shows) and when it is shown.
 // Since build 31 the big map shows where the stories of a span of years happened (sim.story.pins): a pin for a story at a
 // place, numbered by what mattered most, at most twenty and no two on top of each other (the pins are spaced by their own
-// width on the land at the map's size). Under the map: the span, with 'Earlier' and 'Later' to step a year at a time and
+// size, corner to corner, on the land at the map's size). Under the map: the span, with 'Earlier' and 'Later' to step a year at a time and
 // 'All years' (two buttons a thumb finds, rather than a slider whose ten stops would lie 30 px apart under it); then the
 // pin chosen (a tap on it, or ‹ › through them in order): its day, its village in words, the story's sentence, 'Go there',
 // its lines as they were written, and what else happened at that spot. Asked only while the big map shows.
@@ -28,8 +28,8 @@ export function createMap(ctx) {
   const S = () => hub.S, sim = () => hub.sim, vOf = (id) => S().villages.find((v) => v.id === id);
   const ui = { big: false };
   const phone = { get matches() { return !document.body.classList.contains('lay-board'); } };
-  const map = h('canvas', { className: 'map', width: 176, height: 176, title: 'The whole land. Pick a place to go there, or a name to read about it.' });
-  const bigBtn = h('button', { type: 'button', textContent: 'Map', title: 'Show the whole land' }); bigBtn.onclick = () => showMap(!ui.big);
+  const map = h('canvas', { className: 'map', width: 176, height: 176, title: 'The whole land. Pick a place to go there, or a name to read about it. Made big, it shows where the stories of a year happened.' });
+  const bigBtn = h('button', { type: 'button', textContent: 'Map', title: 'Show the whole land, with a numbered pin where each story of a year happened' }); bigBtn.onclick = () => showMap(!ui.big);
   // (the big map leaves room for the span of years and the pin chosen: beside itself where the window is wide enough for
   // both, else BELOW px under itself, the map then standing at the top of the room rather than in its middle)
   const BELOW = 290, BESIDE = 340;
@@ -53,7 +53,7 @@ export function createMap(ctx) {
   function ask() {
     const st = sim().story, Y = pin.years = st.years();
     if (pin.year == null || !Y.some((y) => y.year === pin.year)) pin.year = (Y.find((y) => y.now) || Y[Y.length - 1] || { year: 1 }).year;
-    pin.gap = Math.max(2, Math.ceil(PIN_W / (map.width / S().N)));
+    pin.gap = Math.max(2, Math.ceil(Math.hypot(PIN_W, PIN_H) / (map.width / S().N)));          // (a pin's own corner to corner: no two boxes then touch)
     pin.ans = st.pins(pin.all ? 'all' : { year: pin.year }, { gap: pin.gap }); pin.list = pin.ans.pins.slice(0, Math.min(SHOWN, pin.ans.clear));
   }
   // the pin chosen: itself, the numbered pin it is or stands behind, and that one's number
