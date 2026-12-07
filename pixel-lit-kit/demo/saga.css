@@ -519,6 +519,7 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 .saga .catchup{max-height:calc(100% - var(--cover-t) - var(--cover-b) - 24px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px;padding-bottom:0}
 /* a notice that stays until it is tapped (build 31: what was kept, what could not be read): it stands where the catch-up
    card does, and the catch-up card stands below it while both are up */
+.saga .coach.waits{display:none}
 .saga .keepnote{padding-bottom:10px}
 .saga .keepnote .kn-acts{margin:6px 0 0;padding-right:8px}
 .saga .keepnote .kn-acts button{min-height:44px;min-width:72px}

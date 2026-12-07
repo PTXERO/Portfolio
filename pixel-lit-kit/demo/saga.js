@@ -107,7 +107,7 @@ function bind(next, snowLay = false) {
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; setResync(true); setCold(S.weather.base < 4);
   if (state.sel && !sim.person(state.sel)) state.sel = 0;
   if (furniture && UI.state.stack.length && !UI.resolve(UI.top())) UI.closeCards();          // (a card of the world that was)
-  owed = 0; unkept = true;
+  owed = 0; unkept = true; lineage = null;
 }
 window.saga = { stage, state };
 
@@ -181,6 +181,7 @@ function inStep(kind) {
 // world is owed that much of its own, at the speed it was left running at: at most a year of it, and none at all if it
 // was paused or told to wait.
 const keeper = manual ? null : createKeeper(), MOST = YEAR * MS;
+let lineage = null;                                                               // the kept copy this valley is, carried on (see fresh); no copy's once another world is bound or a power used
 let owed = 0, seenAt = Date.now(), keptAt = 0, keptMs = -1, unkept = false, started = false, hidLived = 0;     // hidLived: what the world lived through while the page was hidden, not yet told
 // Count the time of yours that has gone by since it was last counted. A frame counts its own sixtieth of a second as it
 // draws, so while frames are being drawn only a gap longer than `least` is owed.
@@ -227,27 +228,35 @@ function keep() {
   if (!keeper || !started) return Promise.resolve(false);
   const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
   unkept = false; keptAt = Date.now(); keptMs = S.ms;
-  return keeper.write({ v: 1, b: look.build, t: hourNow(), at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
+  return keeper.write({ v: 1, b: look.build, t: hourNow(), of: lineage, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
 }
 // Go back (build 31, keep.js): today's valley is put away once more and then put aside as a kept copy, as the copy chosen
 // becomes the valley; the page then opens anew on it, as it was left (no time is owed it for the days since). Nothing is
-// put away between the two, so what lies in the copy is what was on the screen. A valley that is itself a kept copy
-// with less than a day lived since it was opened (fresh) is not put aside again: the copy it came from is still kept.
+// put away between the two, so what lies in the copy is what was on the screen. Only a valley that is itself a kept
+// copy, with nothing at all lived or done in it since it was gone back to (fresh), is not put aside again: it is that
+// copy, which is still kept. (`lineage`: the copy the valley on the screen is, carried on. It goes with the valley when
+// it is put away (the note's `of`), and is no copy's once another world is bound (a new one, a saved one, a marker
+// returned to) or a power is used. So a different world, or the same one an hour on, is always put aside.)
+// The page then loads again without a seed in its address, which would ask for a new valley over the one gone back to.
 // goBack(key, o) -> 'done' (the page loads again), 'unkept' (the valley of now could not be put away first: nothing was
-// changed), 'failed' (the copy would not open: nothing was changed). o.drop: the kept valley the watcher agreed to let go.
-let copied = '', asideNew = '';                                                    // 'kept' or 'failed': how the copy before this update (before the new valley an address asked for) went, if one was due
+// changed), 'failed' (the copy would not open, or a newer version of the page wrote it: nothing was changed).
+// o.drop: the kept valley the watcher agreed to let go.
+let copied = '', asideNew = '', unopened = false;                                                    // 'kept' or 'failed': how the copy before this update (before the new valley an address asked for) went, if one was due
 const YOUNG = 30;                                                                  // a world begins at hour 6: under hour 30 it is less than a day old, and is not kept as a copy
 // the world's hour, asked of the simulation's calendar and not read from its state (a day is 24 hours: clock.js)
 const hourNow = () => { const c = sim.calendar(); return c.day * 24 + c.hour; };
-const fresh = () => { const f = keeper && keeper.from; return !!f && f.t != null && keeper.copies.some((m) => m.key === f.key) && hourNow() - f.t < 24; };
+const fresh = () => { const f = keeper && keeper.from; return !!f && f.t != null && lineage === f.key && keeper.copies.some((m) => m.key === f.key) && hourNow() === f.t; };
 async function goBack(key, o = {}) {
   if (!keeper || keeper.held || !started) return 'failed';
-  const aside = !fresh();
+  const to = keeper.copies.find((m) => m.key === key); if (!to || to.b > look.build) return 'failed';
+  const aside = !fresh(), undo = key === keeper.undo;
   if (!await keep()) return 'unkept';
   started = false;
   if (!await keeper.back(key, look.build, { aside, drop: o.drop })) { started = true; return 'failed'; }
-  try { sessionStorage.setItem('emberwick-back', '1'); } catch { /* a private window: the time away is counted as on any return */ }
-  location.reload(); return 'done';
+  try { sessionStorage.setItem('emberwick-back', undo ? 'undo' : '1'); } catch { /* a private window: the time away is counted as on any return */ }
+  const u = new URL(location.href);
+  if (u.searchParams.has('seed')) { u.searchParams.delete('seed'); location.replace(u.href); } else location.reload();
+  return 'done';
 }
 // putAside(why, o): before another world takes this one's place (a new world, a saved one loaded), the valley on the
 // screen is put away and a copy of it kept. -> 'kept'; 'young' (less than a day old: there is nothing to keep); 'held'
@@ -259,7 +268,8 @@ async function putAside(why, o = {}) {
   if (hourNow() < YOUNG) return 'young';
   if (!o.drop && !keeper.room) return 'full';
   if (!await keep()) return 'failed';
-  return await keeper.copy(why, o) ? 'kept' : 'failed';
+  if (!await keeper.copy(why, o)) return 'failed';
+  copied = ''; asideNew = why; unopened = false; tellKept(); return 'kept';
 }
 // What the watcher is told about the kept valley, on a card that stays until it is tapped (furniture.notice): after an
 // update, after going back, when what is kept could not be read or is a newer version's, when nothing can be written.
@@ -270,7 +280,9 @@ function tellKept(news = '') {
   toldHeld = h;
   if (h && h.why === 'unread') return furniture.notice({ id: 'unread', text: 'The valley kept in this browser could not be read just now. It has not been touched. What you see is a new valley, and nothing done in it is kept.', acts: [again] });
   if (h && h.why === 'newer') return furniture.notice({ id: 'newer', text: 'Your valley is safe. A newer version of this page saved it, and this older page has left it as it is. What you see is a new valley, and nothing done in it is kept. Load the page again to get the newer version.', acts: [{ label: 'Load the page again', go: again.go }] });
-  if (h && h.why === 'nocopy' && h.what === 'new') return furniture.notice({ id: 'nocopy-new', text: 'You asked for a new valley, but the valley kept in this browser could not be put aside first. It has not been touched, and nothing done in this new one is kept.', acts: [again, { label: 'Open the valley that is kept', go: () => { const u = new URL(location.href); u.searchParams.delete('seed'); location.replace(u.href); return false; } }] });
+  const open = { label: 'Open the valley that is kept', go: () => { const u = new URL(location.href); u.searchParams.delete('seed'); location.replace(u.href); return false; } };
+  if (h && h.why === 'nocopy' && h.what === 'new' && h.full) return furniture.notice({ id: 'nocopy-new', text: 'You asked for a new valley, but three valleys that you put aside are kept already, and the valley kept in this browser cannot be put aside as well until one of them is let go. It has not been touched, and nothing done in this new one is kept. Open it and begin the new valley from the clock, which asks which one to let go.', acts: [open] });
+  if (h && h.why === 'nocopy' && h.what === 'new') return furniture.notice({ id: 'nocopy-new', text: 'You asked for a new valley, but the valley kept in this browser could not be put aside first. It has not been touched, and nothing done in this new one is kept.', acts: [again, open] });
   if (h && h.why === 'nocopy') {
     return furniture.notice({ id: 'nocopy', text: `This page has been updated, and no copy of your valley as it was could be kept first${news === 'again' ? ' (it did not work this time either)' : ''}. So that your valley is not written over, nothing done now is kept.`, acts: [
       { label: 'Try again', go: () => { keeper.copy('update').then((ok) => { if (ok) { copied = 'kept'; keeper.free(); tellKept(); } else tellKept('again'); panel?.update(true); }); return false; } },
@@ -279,8 +291,10 @@ function tellKept(news = '') {
   if (h && h.why === 'found') return furniture.notice({ id: 'found-full', text: 'A valley is kept in this browser that this page did not open, and there is no room left to keep a copy of it. It has not been touched, and nothing done here is kept.', acts: [see] });
   if (news === 'failing') return furniture.notice({ id: 'failing', text: 'This browser is not taking the valley just now. If the page is closed, what has happened since it was last put away is lost.', acts: [{ label: 'Try again', go: () => { keep().then((ok) => { if (ok) furniture.notice(null); }); return false; } }] });
   if (news === 'found') return furniture.notice({ id: 'found', text: 'A valley was kept in this browser that this page had not opened. It has been kept as a copy, so nothing is lost.', acts: [see] });
+  if (unopened) return furniture.notice({ id: 'unopened', text: `The valley kept in this browser could not be opened by this page. It has not been thrown away: it is put aside${copied === 'kept' ? ', and a copy of it is kept' : ''}. What you see is a new valley.`, acts: copied === 'kept' ? [see] : [] });
   if (copied === 'kept') return furniture.notice({ id: 'copied', text: 'This page has been updated. A copy of your valley as it was before is kept.', acts: [see] });
-  if (asideNew === 'kept') return furniture.notice({ id: 'aside', text: 'You asked for a new valley. The valley you had is kept.', acts: [see] });
+  if (asideNew) return furniture.notice({ id: 'aside', text: `${asideNew === 'load' ? 'You loaded a saved valley' : 'You asked for a new valley'}. The valley you had is kept.`, acts: [see] });
+  if (wentBack === 'undo' && kept) return furniture.notice({ id: 'back', text: 'You are back in the valley you left. The valley you had gone back to is kept too.', acts: [see] });
   if (wentBack && kept) return furniture.notice({ id: 'back', text: 'You have gone back. The valley you left is kept too, so this can be undone.', acts: [see] });
   return furniture.notice(null);
 }
@@ -474,7 +488,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (lift(e)) return;
   const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
-  if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; panel?.acted(state.tool, ev); setTool(null); return; }
+  if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; lineage = null; panel?.acted(state.tool, ev); setTool(null); return; }
   const p1 = stage.groundAt(e.clientX + 16, e.clientY), scale = 16 / Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z));
   if (furniture.tap(x, z, scale, e.isTrusted)) return;          // (a real finger or mouse: the first visit's first step waits for one)
   const told = hub.tell(x, z); if (told) return say(told);
@@ -515,21 +529,22 @@ const next = () => new Promise((r) => (manual ? r() : requestAnimationFrame(r)))
 // and a card that stays says so (tellKept). An address that names a seed asks for a new valley: the one kept here is put
 // aside as a copy first, unless it is less than a day old.
 const found = keeper ? await keeper.read() : null;
-const wentBack = (() => { try { const b = sessionStorage.getItem('emberwick-back'); sessionStorage.removeItem('emberwick-back'); return !!b; } catch { return false; } })();
+const wentBack = (() => { try { const b = sessionStorage.getItem('emberwick-back'); sessionStorage.removeItem('emberwick-back'); return b || ''; } catch { return ''; } })();
 if (keeper && keeper.unread) keeper.hold({ why: 'unread' });
 else if (found && found.b > look.build) keeper.hold({ why: 'newer', b: found.b });
 else if (found && !(found.b >= look.build) && !keeper.same) { copied = await keeper.copy('update') ? 'kept' : 'failed'; if (copied === 'failed') keeper.hold({ why: 'nocopy' }); }
 if (found && !keeper.held && query.has('seed')) {
   const t = Number.isFinite(found.t) ? found.t : found.state && Number.isFinite(found.state.t) ? found.state.t : null;
   if (copied === 'kept' || keeper.same || (t != null && t < YOUNG)) keeper.carry();
-  else if (await keeper.copy('new')) asideNew = 'kept';
-  else keeper.hold({ why: 'nocopy', what: 'new' });
+  else if (await keeper.copy('new')) asideNew = 'new';
+  else keeper.hold({ why: 'nocopy', what: 'new', full: !keeper.room });
 }
 let kept = found && (!keeper.held || (keeper.held.why === 'nocopy' && !keeper.held.what)) && !query.has('seed') ? found : null;
 say(kept ? 'Finding the valley as you left it…' : 'Raising the land…'); await next();
-if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; await keeper.aside(); }
+if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; unopened = true; await keeper.aside(); }
 if (kept) keeper.carry();                                                          // (any other world's first write looks for a valley lying in its place, and keeps it: keep.js write)
 if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
+if (kept && keeper) lineage = keeper.same || kept.of || null;                     // (the copy this valley is: gone back to and untouched, or carried on from it)
 const skipDays = +(query.get('skip') ?? 0);
 // (an hour a stride through live, so that every fall of snow and every thaw is seen, and the bind after keeps what was)
 if (skipDays > 0) { say('Letting the days pass…'); await next(); for (let d = 0; d < skipDays; d++) { for (let h = 0; h < 24; h++) live(MS); if (d % 6 === 5) await next(); } bind(sim, snowFell); }

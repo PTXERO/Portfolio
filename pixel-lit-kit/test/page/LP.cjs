@@ -505,6 +505,11 @@ const HELPERS = () => {
       const P = IDBObjectStore.prototype, put0 = P.put, get0 = P.get, open0 = IDBFactory.prototype.open;
       const mode = () => { try { return sessionStorage.getItem('__fail') || ''; } catch { return ''; } };
       window.__fails = { put: 0, get: 0 };
+      // ('openerr' the database answers its opening with an error; 'dead' the database's connection has died: every
+      // change throws; 'full' localStorage takes no world's text: no room)
+      IDBFactory.prototype.open = function (...a) { if (a[0] === 'emberwick' && mode().includes('openerr')) { const fake = {}; setTimeout(() => { if (fake.onerror) fake.onerror(); }, 20); return fake; } return open0.apply(this, a); };
+      const tx0 = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function () { if (this.name === 'emberwick' && mode().includes('dead') && !window.__mine) throw new DOMException('Connection to Indexed Database server lost.', 'InvalidStateError'); return tx0.apply(this, arguments); };
+      const set0 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === window.localStorage && mode().includes('full') && String(k).endsWith('-world')) throw new DOMException('Setting the value exceeded the quota.', 'QuotaExceededError'); return set0.apply(this, arguments); };
       P.put = function (v, k) {
         if (mode() === 'copy' && this.name === 'kept' && this.transaction.db.name === 'emberwick' && typeof k === 'string' && k.startsWith('saga-kept:')) { window.__fails.put++; const r = put0.apply(this, arguments); try { this.transaction.abort(); } catch { /* gone already */ } return r; }
         return put0.apply(this, arguments);
@@ -514,7 +519,7 @@ const HELPERS = () => {
         return get0.apply(this, arguments);
       };
       const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-      window.__db = () => new Promise((ok, no) => { const o = open0.call(indexedDB, 'emberwick', 1); o.onupgradeneeded = () => o.result.createObjectStore('kept'); o.onsuccess = () => ok(o.result); o.onerror = () => no(o.error); });
+      window.__db = () => new Promise((ok, no) => { const o = open0.call(indexedDB, 'emberwick', 1); o.onupgradeneeded = () => o.result.createObjectStore('kept'); o.onsuccess = () => { const db = o.result, t = db.transaction; db.transaction = function () { window.__mine = true; try { return t.apply(db, arguments); } finally { window.__mine = false; } }; ok(db); }; o.onerror = () => no(o.error); });
       window.__keys = async () => { const db = await window.__db(), k = await req(db.transaction('kept').objectStore('kept').getAllKeys()); db.close(); return k; };
       window.__get = async (key) => { const db = await window.__db(), v = await req(get0.call(db.transaction('kept').objectStore('kept'), key)); db.close(); return v; };
       window.__put = async (key, v) => { const db = await window.__db(); await new Promise((ok, no) => { const tx = db.transaction('kept', 'readwrite'); put0.call(tx.objectStore('kept'), v, key); tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); }); db.close(); };
@@ -580,7 +585,7 @@ const HELPERS = () => {
       check(`the page says that a copy was kept on a card that stays ("${n0 ? n0.text : ''}"): still there ${waited} s after the page opened, and its 'See what is kept' (${see ? `${see.w} x ${see.h}` : 'none'} px) opens the clock at '${pane.head}' (the heading ${pane.headTop - pane.paneTop} px under the pane's top)`,
         !!n0 && n0.id === 'copied' && n0.text === 'This page has been updated. A copy of your valley as it was before is kept.' && !!n1 && n1.id === 'copied' && n1.text === n0.text && +waited >= 9.5 && !!see && see.h >= 44 && n1.buttons.every((x) => x.h >= 44 && x.w >= 44) && !!pane.menu && pane.head === 'Kept valleys' && pane.headTop >= pane.paneTop - 1 && pane.headTop < pane.paneTop + 120, JSON.stringify({ first: n0, later: n1, menu: pane.menu, headTop: pane.headTop, pane: [pane.paneTop, pane.paneBottom] }));
       check(`the clock says in plain words which valley is kept ("${pane.item}"), with '${pane.button}' (${pane.size.join(' x ')} px), what is kept and for how long, and no word of the program`,
-        pane.item === `Your valley as an earlier version of this page left it, at ${planted.label}. Kept on ${pane.day}, before the update first opened it.` && pane.button === 'Go back' && pane.size[0] >= 120 && pane.size[1] >= 44 && /A valley is never written over without a copy of it being kept first in this browser/.test(pane.text) && /The last two copies from before updates are kept, and up to three valleys that you put aside yourself\./.test(pane.text) && /so going back can be undone\./.test(pane.text) && !/\bbuild\b/i.test(pane.text) && pane.wide <= 0 && pane.page <= 0 && pane.contrast >= 4.5, JSON.stringify(pane));
+        pane.item.startsWith(`Your valley as an earlier version of this page left it, at ${planted.label}. Kept on ${pane.day} at `) && /at \d\d:\d\d, before the update first opened it\.$/.test(pane.item) && pane.button === 'Go back' && pane.size[0] >= 120 && pane.size[1] >= 44 && /A valley is never written over without a copy of it being kept first in this browser/.test(pane.text) && /The last two copies from before updates are kept, and up to three valleys that you put aside yourself\./.test(pane.text) && /so going back can be undone\./.test(pane.text) && !/\bbuild\b/i.test(pane.text) && pane.wide <= 0 && pane.page <= 0 && pane.contrast >= 4.5, JSON.stringify(pane));
       await kp.waitForTimeout(150); await shot('kept', kp);
       // Go back
       await press(kp, 'Go back'); await ready(kp);
@@ -650,7 +655,88 @@ const HELPERS = () => {
       check('no page errors while a copy could not be kept, a read was not answered and a newer record was held', !e.length, e.join(' | ').slice(0, 300) || 'none');
       await b.close();
     };
-    await Promise.all([chainA(), chainB()]);
+    // -- the third browser, a small valley (seed 7, forty hours old, put away as an older build did): what 'Go back' may
+    // never lose (another world, an hour lived), a seed in the address, a copy a newer version wrote, the database
+    // answering with an error, the valley kept as text (a write refused; the text later than the database's valley) --
+    const chainC = async () => {
+      const { b, kp, kerr } = await open();
+      await kp.goto(`${origin}/lp/blank`);
+      const planted = await kp.evaluate(async () => {
+        const { createSim } = await window.__sim(), sim = createSim({ seed: 7 }); sim.stepMs(40 * 3600000);
+        await window.__put('saga', { v: 1, at: Date.now() - 3 * 86400000, rate: 0, was: 1, away: true, held: '', snowLay: false, view: { x: 0, z: 0, zoom: 3, sel: 0, follow: false }, state: sim.S });
+        return { hash: sim.hash(), label: sim.calendar().label };
+      });
+      const see = (kp) => kp.evaluate(() => { const sg = window.saga; return { world: sg.sim.hash(), seed: sg.sim.S.seed, label: sg.sim.calendar().label, url: location.search, ui: window.__ui(), held: sg.keeper.held, copies: sg.keeper.copies.map((m) => `${m.why}:${m.b}`) }; });
+      const hashes = (kp) => stored(kp).then((r) => r.map((x) => `${x.why}:${x.hash}`));
+      const pressRow = (kp, begins, label) => Promise.all([kp.waitForNavigation({ timeout: 180000 }), kp.evaluate(([begins, label]) => { const li = [...document.querySelectorAll('.clockpane .keptc .keptl li')].find((x) => x.querySelector('p').textContent.startsWith(begins)); [...li.querySelectorAll('button')].find((x) => x.textContent === label).click(); }, [begins, label])]);
+      const UPD = 'Your valley as an earlier version of this page left it';
+      // a seed in the address after an update, then 'Go back'
+      await kp.goto(`${origin}/saga.html?look=6&seed=12&rate=0`); await ready(kp);
+      const seeded = await see(kp);
+      await clock(kp); await pressRow(kp, UPD, 'Go back'); await ready(kp);
+      const home = await see(kp); await clock(kp); const homeRows = await rows(kp);
+      check(`an address that names a seed (${seeded.url}) after an update shows the new valley (seed ${seeded.seed}) with the old one kept; 'Go back' then opens the kept valley (${home.label}, seed ${home.seed}) at an address without the seed (${home.url}), and the clock says of that copy, with nothing lived since, that it is the one on the screen, with no button`,
+        seeded.seed === 12 && seeded.ui.notice && seeded.ui.notice.id === 'copied' && home.world === planted.hash && !/seed=/.test(home.url) && /look=6/.test(home.url) && home.ui.notice && home.ui.notice.id === 'back' && homeRows.some((r) => r.text.startsWith(UPD) && r.text.endsWith('This is the valley on the screen now.') && !r.button), JSON.stringify({ seeded, home, homeRows }));
+      // another world begun after going back, lived in, and 'Go back' pressed again: that world is kept
+      await kp.evaluate(() => { document.querySelector('.clockpane .worlds input.seed').value = '12'; document.querySelector('.clockpane .worlds button[data-act="new"]').click(); });
+      await kp.waitForFunction(() => window.saga.sim.S.seed === 12, null, { timeout: 60000 });
+      const other = await kp.evaluate(async () => { const sg = window.saga; sg.sim.stepMs(40 * 3600000); await sg.keep(); return { world: sg.sim.hash(), label: sg.sim.calendar().label, ui: window.__ui() }; });
+      await kp.evaluate(() => window.saga.panel.update(true)); const otherRows = await rows(kp);
+      await pressRow(kp, UPD, 'Go back'); await ready(kp);
+      const again = await see(kp), againH = await hashes(kp);
+      check(`another world begun after going back (seed 12, ${other.label}) is not taken for the copy gone back to: the clock gives that copy its button and calls no copy the valley on the screen, the card says the valley before it is kept ("${other.ui.notice ? other.ui.notice.text : ''}"), and after 'Go back' the other world lies whole among the kept valleys`,
+        other.ui.notice && other.ui.notice.id === 'aside' && other.ui.notice.text === 'You asked for a new valley. The valley you had is kept.' && otherRows.some((r) => r.text.startsWith(UPD) && r.button === 'Go back') && !otherRows.some((r) => /on the screen now/.test(r.text)) && again.world === planted.hash && againH.includes(`back:${other.world}`), JSON.stringify({ other, otherRows, again, againH }));
+      // an hour lived after going back, then 'Undo going back': that hour is kept, and the card says where the watcher is
+      const hour = await kp.evaluate(async () => { const sg = window.saga; sg.sim.stepMs(3600000); await sg.keep(); return { world: sg.sim.hash() }; });
+      await clock(kp); await kp.evaluate(() => window.saga.panel.update(true)); const hourRows = await rows(kp);
+      await press(kp, 'Undo going back'); await ready(kp);
+      const undone = await see(kp), undoneH = await hashes(kp);
+      check(`an hour lived after going back is not dropped by 'Undo going back': the copy gone back to has its button again once anything is lived in it, the valley of that hour lies among the kept valleys, and the card says where the watcher now is ("${undone.ui.notice ? undone.ui.notice.text : ''}")`,
+        hourRows.some((r) => r.text.startsWith(UPD) && r.button === 'Go back') && undone.world === other.world && undoneH.includes(`back:${hour.world}`) && undoneH.includes(`update:${planted.hash}`) && undone.ui.notice && undone.ui.notice.text === 'You are back in the valley you left. The valley you had gone back to is kept too.', JSON.stringify({ hourRows, undone, undoneH, hour }));
+      // a copy a newer version of the page wrote: no button
+      await kp.evaluate(async () => { const ix = await window.__get('saga-copies'), m = ix.list.find((x) => x.why === 'update'); m.b = 99; await window.__put('saga-copies', ix); });
+      await kp.reload(); await ready(kp); await clock(kp);
+      const newer = { rows: await rows(kp), res: await kp.evaluate(() => { const sg = window.saga; return sg.goBack(sg.keeper.copies.find((m) => m.why === 'update').key); }), world: await kp.evaluate(() => window.saga.sim.hash()) };
+      check('a kept valley that a newer version of the page saved has no button, the clock says why in plain words, and the page\'s own way back refuses it and changes nothing',
+        newer.rows.some((r) => r.text.startsWith(UPD) && !r.button && /A newer version of this page saved it, so this older page cannot open it\./.test(r.text)) && newer.res === 'failed' && newer.world === other.world, JSON.stringify(newer));
+      await kp.evaluate(async () => { const ix = await window.__get('saga-copies'), m = ix.list.find((x) => x.why === 'update'); m.b = null; await window.__put('saga-copies', ix); });
+      // the database answers its opening with an error, over a kept valley
+      const keys0 = await kp.evaluate(async () => (await window.__keys()).join()), live0 = await kp.evaluate(async () => window.__note(await window.__get('saga')));
+      await kp.evaluate(() => sessionStorage.setItem('__fail', 'openerr'));
+      await kp.reload(); await ready(kp, true); await kp.waitForTimeout(1300);
+      const err1 = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); return { held: sg.keeper.held, how: sg.keeper.how, last: sg.keeper.last, ui: window.__ui(), keys: (await window.__keys()).join(), live: window.__note(await window.__get('saga')), text: localStorage.getItem('emberwick-kept-saga') }; });
+      check(`the database answering its opening with an error, over a kept valley, is not taken for nothing being kept: the page holds, says so on a card that stays ("${err1.ui.notice ? err1.ui.notice.text : ''}"), shows no first-visit coach, writes nothing anywhere, and the valley and its copies lie as they were`,
+        !!err1.held && err1.held.why === 'unread' && err1.last === 0 && err1.ui.notice && err1.ui.notice.id === 'unread' && !err1.ui.coach && err1.keys === keys0 && err1.live === live0 && err1.text === null, JSON.stringify(err1));
+      // the valley kept as text: the database's connection dies after the start, a write goes to localStorage; a write
+      // that localStorage then refuses leaves that text whole; the next visit opens the later of the two valleys
+      await kp.evaluate(() => sessionStorage.setItem('__fail', ''));
+      await kp.reload(); await ready(kp);
+      const text = await kp.evaluate(async () => {
+        const sg = window.saga, got = () => [localStorage.getItem('emberwick-kept-saga'), localStorage.getItem('emberwick-kept-saga-world')];
+        sessionStorage.setItem('__fail', 'dead'); sg.sim.stepMs(5 * 3600000); const ok1 = await sg.keep(), t1 = got(), world = sg.sim.hash();
+        sessionStorage.setItem('__fail', 'dead,full'); sg.sim.stepMs(5 * 3600000); const ok2 = await sg.keep(), t2 = got();
+        return { ok1, ok2, world, kept: !!t1[1] && t1[0] !== null, whole: t1[0] === t2[0] && t1[1] === t2[1], chars: t1[1] ? t1[1].length : 0, at: t1[0] ? JSON.parse(t1[0]).at : 0, dbAt: (await window.__get('saga')).at };
+      });
+      await kp.evaluate(() => sessionStorage.setItem('__fail', ''));
+      await kp.reload(); await ready(kp, true);
+      // (three valleys of the watcher's own are kept by now: no room for a copy of the older valley in the database)
+      const full = await kp.evaluate(async () => { const sg = window.saga, world = sg.sim.hash(), own = sg.keeper.copies.filter((m) => m.why !== 'update').length; sg.sim.stepMs(3600000); const ok = await sg.keep(), live = await window.__get('saga'), t = await window.__text(live), note = JSON.parse(localStorage.getItem('emberwick-kept-saga')); return { world, own, ok, now: sg.sim.hash(), live: t.hash, held: sg.keeper.held, textT: note.t, hour: sg.sim.S.t }; });
+      await kp.evaluate(async () => { const ix = await window.__get('saga-copies'); ix.list = ix.list.filter((m) => m.why !== 'back'); await window.__put('saga-copies', ix); });
+      await kp.reload(); await ready(kp); await kp.waitForFunction(() => window.__ui().notice, null, { timeout: 20000 });
+      const later = await kp.evaluate(async () => { const sg = window.saga, live = await window.__get('saga'), t = await window.__text(live); return { world: sg.sim.hash(), live: t.hash, ui: window.__ui(), held: sg.keeper.held }; });
+      const laterH = await hashes(kp);
+      check(`where the valley is kept as text: a write the database would not take goes to localStorage (${text.chars.toLocaleString('en')} characters); a write localStorage then refuses (no room) leaves the note and the text last put away as they were; the next visit opens the later of the two valleys; with ${full.own} valleys put aside already and no room for another, the older valley in the database is left as it is and the valley goes on being kept as text; with room, the older one is kept as a copy before the database's is written over ("${later.ui.notice ? later.ui.notice.text : ''}")`,
+        text.ok1 === true && text.ok2 === false && text.kept && text.whole && text.at > text.dbAt && full.world === text.world && full.own === 3 && full.ok === true && !full.held && full.live === other.world && full.textT === full.hour
+        && later.world === full.now && later.live === full.now && !later.held && laterH.includes(`found:${other.world}`) && later.ui.notice && later.ui.notice.id === 'found', JSON.stringify({ text, full, later, laterH }));
+      // the first visit's card waits while a card about the kept valley is up
+      await kp.goto(`${origin}/saga.html?look=6&first=1&rate=0`); await ready(kp, true);
+      const waits = await kp.evaluate(() => { const sg = window.saga, c = document.querySelector('.coach'), up = () => !c.hidden && getComputedStyle(c).display !== 'none'; sg.furniture.notice(null); const a = up(); sg.furniture.notice({ id: 'failing', text: 'This browser is not taking the valley just now.', acts: [] }); const b = up(); sg.furniture.notice(null); return { before: a, during: b, after: up(), on: sg.furniture.coach.on }; });
+      check('the first visit\'s card waits while a card about the kept valley is up, and stands again once that card is put away', waits.before && !waits.during && waits.after && waits.on, JSON.stringify(waits));
+      const e = kerr.filter((x) => !/GL Driver/.test(x));
+      check('no page errors in the third browser', !e.length, e.join(' | ').slice(0, 300) || 'none');
+      await b.close();
+    };
+    await Promise.all([chainA(), chainB(), chainC()]);
     console.log(`(the kept copy in ${secs(T1)} s, beside the rest)`);
   }
 

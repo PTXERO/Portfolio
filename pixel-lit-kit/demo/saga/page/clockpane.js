@@ -87,7 +87,7 @@ export function createClockPane(ctx) {
   // a copy, begins a new world or loads a saved one (up to three: a fourth is kept only once the watcher has agreed to
   // let the oldest go, which is what ui.ask asks).
   const OWNED = { back: 'The valley you had when you went back', new: 'The valley you had before you began a new one', load: 'The valley you had before you loaded a saved one', found: 'A valley that was kept here and that this page had not opened' };
-  const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), at = (m) => (m.t != null ? `, at ${when(m.t)}` : '');
+  const day = (ms) => { const d = new Date(ms); return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} at ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }, at = (m) => (m.t != null ? `, at ${when(m.t)}` : '');
   const sayCopy = (m) => (m.why === 'update' ? `Your valley as an earlier version of this page left it${at(m)}. Kept on ${day(m.at)}, before the update first opened it.` : `${OWNED[m.why] || OWNED.found}${at(m)}. Put aside on ${day(m.at)}.`);
   const askKey = () => (ui.ask ? `${ui.ask.act}|${ui.ask.why}|${ui.ask.drop}` : '');
   function askHtml(where) {
@@ -104,16 +104,19 @@ export function createClockPane(ctx) {
     const h = k.held, load = '<div class="row"><button type="button" data-act="reload">Load the page again</button></div>';
     if (h && h.why === 'newer') return `<p class="note">This browser holds a valley that a newer version of this page saved. This older page has not opened that valley and will not write over it, so nothing done here is kept. Load the page again to get the newer version.</p>${load}`;
     if (h && h.why === 'unread') return `<p class="note">The valley kept in this browser could not be read this time. It has not been touched, and nothing done here is kept.</p>${load}`;
-    const held = !h ? '' : h.why === 'nocopy' && h.what === 'new' ? `<p class="note">You asked for a new valley, but the valley kept in this browser could not be put aside first. It has not been touched, and nothing done in this new one is kept.</p>${load}`
+    const held = !h ? '' : h.why === 'nocopy' && h.what === 'new' && h.full ? '<p class="note">You asked for a new valley, but three valleys that you put aside are kept already, and the valley kept in this browser cannot be put aside as well until one of them is let go. It has not been touched, and nothing done in this new one is kept. Open it from the card over the picture, and begin the new valley here: you are then asked which one to let go.</p>'
+      : h.why === 'nocopy' && h.what === 'new' ? `<p class="note">You asked for a new valley, but the valley kept in this browser could not be put aside first. It has not been touched, and nothing done in this new one is kept.</p>${load}`
       : h.why === 'nocopy' ? '<p class="note">No copy of your valley could be kept before this update. So that your valley is not written over, nothing done now is kept.</p><div class="row"><button type="button" data-act="choose">Choose what to do</button></div>'
         : `<p class="note">A valley is kept in this browser that this page did not open, and there is no room left to keep a copy of it. It has not been touched, and nothing done here is kept. Load the page again to open it.</p>${load}`;
     const list = k.copies.slice().reverse();
     const one = (m) => {
-      const here = k.fresh && k.from && k.from.key === m.key;
-      return `<li><p>${esc(sayCopy(m))}${here ? ' This is the valley on the screen now.' : ''}</p>${here || h ? '' : `<div class="row"><button type="button" data-act="back:${esc(m.key)}">${m.key === k.undo ? 'Undo going back' : 'Go back'}</button></div>`}${ui.ask && ui.ask.act === `back:${m.key}` ? askHtml('kept') : ''}</li>`;
+      // (the copy the valley on the screen is, with nothing lived since: no button, it is here. A copy that a newer
+      // version of the page wrote: no button, this page could not open it)
+      const here = k.fresh && k.from && k.from.key === m.key, newer = m.b > k.build;
+      return `<li><p>${esc(sayCopy(m))}${here ? ' This is the valley on the screen now.' : newer ? ' A newer version of this page saved it, so this older page cannot open it. Load the page again to get the newer version.' : ''}</p>${here || newer || h ? '' : `<div class="row"><button type="button" data-act="back:${esc(m.key)}">${m.key === k.undo ? 'Undo going back' : 'Go back'}</button></div>`}${ui.ask && ui.ask.act === `back:${m.key}` ? askHtml('kept') : ''}</li>`;
     };
     return `${held}<p class="muted">A valley is never written over without a copy of it being kept first in this browser: before an update first opens it, when you go back to a copy, and when you begin a new world or load a saved one (a valley less than a day old is not kept). The last two copies from before updates are kept, and up to three valleys that you put aside yourself.</p>${
-      list.length ? `<ul class="keptl">${list.map(one).join('')}</ul>${h ? '' : '<p class="muted">Going back opens the copy as it was left. The valley you have now is first put aside as a copy in its turn, so going back can be undone.</p>'}` : '<p class="muted">None is kept yet.</p>'}${
+      list.length ? `<ul class="keptl">${list.map(one).join('')}</ul>${h ? '' : '<p class="muted">Going back opens the copy as it was left. The valley you have now is first put aside as a copy in its turn, so going back can be undone. (Only where it is one of these copies with nothing lived in it since is no second copy made of it.)</p>'}` : '<p class="muted">None is kept yet.</p>'}${
       ui.kept ? `<p class="note">${esc(ui.kept)}</p>` : ''}`;
   }
   function loomHtml() {

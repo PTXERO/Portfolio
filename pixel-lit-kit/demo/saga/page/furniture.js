@@ -150,7 +150,7 @@ export function createFurniture(ctx) {
   function notice(spec) {
     noteActs = spec ? spec.acts || [] : [];
     if (spec) { UI.setText(knText, spec.text); knActs.replaceChildren(...noteActs.map((a, i) => h('button', { type: 'button', 'data-kn': String(i) }, a.label))); UI.setAttr(noteCard, 'data-id', spec.id || ''); }
-    UI.setAttr(noteCard, 'hidden', !spec); catchCard.classList.toggle('under', !!spec); noteRoom();
+    UI.setAttr(noteCard, 'hidden', !spec); catchCard.classList.toggle('under', !!spec); coach.el.classList.toggle('waits', !!spec); noteRoom();      // (the first visit's card waits while a notice is up)
     return !!spec;
   }
   knX.onclick = () => notice(null);

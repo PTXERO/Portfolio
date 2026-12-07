@@ -6,6 +6,9 @@
 // for it however old it grows. Where that is not allowed, the world's own save text goes into localStorage instead,
 // for as long as it fits. Where neither is allowed, nothing is kept, and the page says so.
 const DB = 'emberwick', STORE = 'kept', LOCAL = 'emberwick-kept';
+// (a small mark in localStorage, set whenever the database has opened: where it is set and the database then fails to
+// open, by an error or by not being there, a valley may well lie in it, and what is kept is "not known", not "nothing")
+const SEEN = `${LOCAL}-db`;                                                        // (not a valley's name: those are `${LOCAL}-${slot}`, and no slot is called 'db')
 
 const asked = (request) => new Promise((ok, no) => { request.onsuccess = () => ok(request.result); request.onerror = () => no(request.error); });
 const within = (ms, promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('no answer')), ms))]);
@@ -57,19 +60,24 @@ const KEEP = 2, OWN = 3;
 //                    it, or null: one before 31), saved (when it was last put away), t (the world's hour), why }
 //   room             whether one more of the watcher's own copies can be kept
 export function createKeeper(slot = 'saga') {
-  let db = null, how = 'none', last = 0, copies = [], same = null, from = null, undo = null, held = null, unread = '', carried = false, news = '';
+  let db = null, how = 'none', last = 0, copies = [], same = null, from = null, undo = null, held = null, unread = '', carried = false, news = '', lying = false;
   const ready = (async () => {
     try {
       const open = indexedDB.open(DB, 1);
       open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-      db = await within(2500, new Promise((ok, no) => { open.onsuccess = () => ok(open.result); open.onerror = () => no(open.error); open.onblocked = () => no(new Error('blocked')); }));
+      db = await within(2500, new Promise((ok, no) => { open.onsuccess = () => ok(open.result); open.onerror = () => no(new Error('open error')); open.onblocked = () => no(new Error('blocked')); }));
       db.onversionchange = () => { db.close(); db = null; };                        // another page wants a newer database: let it
       db.onclose = () => { db = null; };
       how = 'database';
+      try { localStorage.setItem(SEEN, '1'); } catch { /* not allowed: it is only a mark */ }
     } catch (error) {
       db = null;
-      // (no answer: the database may well be there with a valley in it; what it holds is not known this time)
-      if (error && /no answer|blocked/.test(String(error.message))) unread = 'silent';
+      // (no answer: the database may well be there with a valley in it; what it holds is not known this time. The same
+      // where it is there and answers with an error, unless this browser has only ever kept the valley as text; and
+      // where it fails in any way, even by not being there, in a browser where it has opened before)
+      const why = error ? String(error.message) : ''; let seen = false, text = false;
+      try { seen = localStorage.getItem(SEEN) === '1'; text = localStorage.getItem(`${LOCAL}-${slot}`) != null; } catch { /* not allowed */ }
+      if (seen || /no answer|blocked/.test(why) || (/open error/.test(why) && !text)) unread = 'silent';
       try { localStorage.setItem(`${LOCAL}-try`, '1'); localStorage.removeItem(`${LOCAL}-try`); how = 'local'; } catch { how = 'none'; }
     }
     return how;
@@ -162,18 +170,26 @@ export function createKeeper(slot = 'saga') {
   async function read() {
     await ready;
     if (unread) return null;
+    let inDbase = null;
     if (db) try {
       const store = db.transaction(STORE).objectStore(STORE), [kept, index] = await within(4000, Promise.all([asked(store.get(slot)), asked(store.get(INDEX))]));
       if (index) { copies = index.list || []; same = index.same && kept && kept.at === index.at ? index.same : null; from = index.from && still(copies, index.from.key) ? index.from : null; undo = still(copies, index.undo); }   // (same: unless another page has written since)
-      if (kept && kept.state) return kept;
+      if (kept && kept.state) inDbase = kept;
     } catch { unread = 'silent'; return null; }                                              // (the database is there and gave no answer: what it holds is not known)
+    // (the valley as text in localStorage: all there is where there is no database, or where the database holds none. With
+    // one in each place, the one put away later is the valley: a write the database would not take goes to localStorage
+    // (see write), and what was lived since is there. The older one, in the database, then lies in the way of the next
+    // write there: it is kept as a copy first, as any valley this page did not open is (`lying`: carry does not lift it).)
     try {
-      const index = JSON.parse(localStorage.getItem(LINDEX) || 'null'), note = JSON.parse(localStorage.getItem(names[0]) || 'null'), state = note && localStorage.getItem(names[1]);
+      const index = inDbase ? null : JSON.parse(localStorage.getItem(LINDEX) || 'null'), note = JSON.parse(localStorage.getItem(names[0]) || 'null'), state = note && localStorage.getItem(names[1]);
       if (index && !copies.length) { copies = index.list || []; same = index.same && note && note.at === index.at ? index.same : null; from = index.from && still(copies, index.from.key) ? index.from : null; undo = still(copies, index.undo); }
-      return note && state ? { ...note, state } : null;
-    } catch { return null; }
+      const text = note && state ? { ...note, state } : null;
+      if (inDbase && !(text && text.at > inDbase.at)) return inDbase;
+      if (inDbase) { lying = true; same = null; }
+      return text;
+    } catch { return inDbase; }
   }
-  const carry = () => { carried = true; };
+  const carry = () => { carried = !lying; };
   // (the first write of a world this page did not read here: a valley lying in its place is kept as a copy before it is
   // written over: a record another page wrote meanwhile, one that could not be put aside, one a read did not show)
   const stranger = (box, at) => {
@@ -181,6 +197,26 @@ export function createKeeper(slot = 'saga') {
     const list = listOf(box); if (own(list).length >= OWN) return 'full';
     const key = `${slot}-kept:${at}`, mark = markOf(key, at, rec, 'found'); box.putCopy(key, mark, rec); return [...list, mark];
   };
+  // (the valley as text, into localStorage: the small note first, then the world's text. A write the browser refuses, for
+  // want of room, leaves the text it had, and the note that goes with that text is put back, so that the valley last put
+  // away stays whole. `mine`: the text lying there is this page's own valley, not a stranger's)
+  function toLocal(note, text, mine = false) {
+    if (how === 'none') return false;
+    if (!carried && !mine) {
+      const got = inLocal(null, (box) => { const l = stranger(box, Date.now()); if (l && l !== 'full') box.setIndex({ list: l, same: null, from, undo }); return l || 'none'; });
+      if (got === 'full' || got === null) { held = { why: 'found' }; return false; }
+      if (got !== 'none') { copies = got; news = 'found'; }
+      carried = true;
+    }
+    let was = null, noted = false;
+    try {
+      was = localStorage.getItem(names[0]);
+      localStorage.setItem(names[0], JSON.stringify(note)); noted = true; localStorage.setItem(names[1], text()); last = Date.now();
+      if (same) { same = null; try { localStorage.setItem(LINDEX, JSON.stringify({ list: copies, same, from, undo })); } catch { /* it is only a note */ } }
+      return true;
+    } catch { if (noted) try { if (was == null) localStorage.removeItem(names[0]); else localStorage.setItem(names[0], was); } catch { /* the text it had still opens with the newer note */ } }
+    return false;
+  }
   function write(note, world, text) {
     if (held) return Promise.resolve(false);
     if (db) try {
@@ -196,24 +232,13 @@ export function createKeeper(slot = 'saga') {
         };
       }
       return new Promise((ok) => {
-        tx.oncomplete = () => { last = Date.now(); same = null; carried = true; if (list) { copies = list; news = 'found'; } ok(true); };
-        tx.onerror = tx.onabort = () => { if (full) held = { why: 'found' }; ok(false); };
+        tx.oncomplete = () => { last = Date.now(); same = null; carried = true; lying = false; if (list) { copies = list; news = 'found'; } ok(true); };
+        // (no room for a copy of the valley lying in the way: nothing is written over it. Where this page's valley was
+        // read as text, the later of the two, it goes on being kept as text, where it lies; otherwise the keeper holds)
+        tx.onerror = tx.onabort = () => { if (full && lying) return ok(toLocal(note, text, true)); if (full) held = { why: 'found' }; ok(false); };
       });
     } catch { /* the database has gone, or will not take it: try the other place */ }
-    if (how !== 'none') {
-      if (!carried) {
-        const got = inLocal(null, (box) => { const l = stranger(box, Date.now()); if (l && l !== 'full') box.setIndex({ list: l, same: null, from, undo }); return l || 'none'; });
-        if (got === 'full' || got === null) { held = { why: 'found' }; return Promise.resolve(false); }
-        if (got !== 'none') { copies = got; news = 'found'; }
-        carried = true;
-      }
-      try {
-        localStorage.setItem(names[1], text()); localStorage.setItem(names[0], JSON.stringify(note)); last = Date.now();
-        if (same) { same = null; try { localStorage.setItem(LINDEX, JSON.stringify({ list: copies, same, from, undo })); } catch { /* it is only a note */ } }
-        return Promise.resolve(true);
-      } catch { forget(); }
-    }
-    return Promise.resolve(false);
+    return Promise.resolve(toLocal(note, text, lying));
   }
   const copy = (why = 'update', o = {}) => change(null, planCopy(why, o, Date.now()), { local: true });
   const back = async (key, build = Infinity, o = {}) => (copies.some((m) => m.key === key) ? change(key, planBack(key, build, o, Date.now())) : false);
