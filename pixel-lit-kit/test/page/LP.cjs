@@ -21,7 +21,12 @@
 //   grave    a tap on a grave in the picture opens who lies there: name, age, when, of what, who laid them in the
 //            ground, their kin, their life one tap away; a tale that has changed in the telling says the name in it is
 //            no longer theirs.
-//   kept     in two browsers of its own, beside the rest: a valley put away as build 29 did (no build on the record) and
+//   card     the card of today agrees with the pages one tap away: it counts the children the family page shows, a child
+//            under a month is a newborn and an infant, and the map made big over an open card puts the card away.
+//   kept     in three browsers of its own, beside the rest (the third on a small valley: a seed in the address and 'Go
+//            back', another world begun after going back, an hour lived after going back, a copy a newer version
+//            saved, the database answering with an error, the valley kept as text and a write refused, the later of
+//            two valleys, the first visit's card waiting); in the first two: a valley put away as build 29 did (no build on the record) and
 //            opened now leaves a copy as it was, to the byte; a card that stays says so, and its button opens the clock
 //            at 'Kept valleys', with 'Go back'; going back puts today's valley aside and opens the copy, to the byte; a
 //            second press at once loses nothing; 'Undo going back' returns today's; a write that fails leaves the
