@@ -274,7 +274,13 @@ export function createFurniture(ctx) {
   // --- start ------------------------------------------------------------------------------------------------------------------
   addEventListener('resize', () => relayout());
   // the strip and the bar change height with their words (a warning, the text step, the font arriving): the layout follows
-  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (strip.offsetHeight + 'x' + bar.offsetHeight + 'x' + bar.offsetWidth !== sized) relayout(); }); ro.observe(strip); ro.observe(bar); }
+  // Laid out again a frame later, never inside the observer's own callback (that would be a ResizeObserver loop).
+  if (typeof ResizeObserver === 'function') {
+    let asked = 0;
+    const later = () => { asked = 0; if (strip.offsetHeight + 'x' + bar.offsetHeight + 'x' + bar.offsetWidth !== sized) relayout(); };
+    const ro = new ResizeObserver(() => { if (!asked) asked = requestAnimationFrame(later); });
+    ro.observe(strip); ro.observe(bar);
+  }
   applyText(UI.get('text')); applyHand(UI.get('hand'));
   relayout(); render(); second();
   // the tap on the picture (demo/saga.js): what it opens, or false when it opens nothing
