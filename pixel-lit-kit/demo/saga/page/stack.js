@@ -157,16 +157,28 @@ export function createStack({ history, ok = () => true, win = null, url = (hash)
       else if (o.op === 'back') history.back();
     }
   }
+  // A browser makes a step back later, as a task of its own: what is asked meanwhile (a tap straight after x) waits for
+  // that step's pop and is done after it, so it lands on the entry the step came back to. (A browser that never answers,
+  // as with a step past the start of history, is waited on for at most a second: the next action carries on from here.)
+  let waiting = 0; const queue = [];
+  const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   function dispatch(action) {
+    if (waiting && action.type !== 'pop') {
+      if (clock() - waiting < 1000) { queue.push(action); return { state, hist: [], queued: true }; }
+      waiting = 0; queue.length = 0;
+    }
     const before = state, r = reduce(state, action, ok);
     state = r.state;
     run(r.hist.filter((o) => o.op === 'push' || o.op === 'replace'));
     if (state !== before || r.again) for (const f of onChange) f(state, before, r);
-    run(r.hist.filter((o) => o.op === 'go' || o.op === 'back'));                    // (a step back comes back as a pop)
+    const travel = r.hist.filter((o) => o.op === 'go' || o.op === 'back');
+    if (travel.length && win) waiting = clock() || 1;
+    run(travel);                                                                    // (a step back comes back as a pop)
+    if (action.type === 'pop' && waiting) { waiting = 0; for (const a of queue.splice(0)) dispatch(a); }
     return r;
   }
   return {
-    get state() { return state; }, onChange, dispatch,
+    get state() { return state; }, onChange, dispatch, get waiting() { return !!waiting; },
     top: () => top(state),
   };
 }
