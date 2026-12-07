@@ -91,7 +91,7 @@ const ROLE_WORD = (r) => (r === 'Elder' ? 'an elder' : r === 'Infant' ? 'a baby'
 
 export function storyOf(S, o = {}) {
   const title = o.title || (() => 'a tale');
-  let IX = null; const memo = new Map();
+  let IX = null; const memo = new Map(), kept = new Map();   // (memo: listings by span; kept: lives, families, villages, pins)
   const vil = (id) => { for (const v of S.villages) if (v.id === id) return v; return null; };
   const V = (id) => vil(id)?.name ?? 'a village';
 
@@ -99,7 +99,7 @@ export function storyOf(S, o = {}) {
   function index() {
     const E = S.events, n = E.length, stamp = `${n}|${n ? E[0].id : 0}|${n ? E[n - 1].id : 0}|${S.rumours.length}|${(S.outbreaks || []).length}|${S.villages.length}`;
     if (IX && IX.stamp === stamp) return IX;
-    memo.clear();
+    memo.clear(); kept.clear();
     const at = (id) => { let lo = 0, hi = n - 1; while (lo <= hi) { const m = (lo + hi) >> 1, x = E[m].id; if (x === id) return m; if (x < id) lo = m + 1; else hi = m - 1; } return -1; };
     const rumourOn = new Map(), rumourSaid = new Map(); for (const r of S.rumours) { rumourOn.set(r.ev, r); rumourSaid.set(r.say, r); }
     const obs = new Map(); for (const ob of S.outbreaks || []) obs.set(ob.id, ob);
@@ -612,7 +612,11 @@ export function storyOf(S, o = {}) {
   const KIN = (r, f, m, x) => (r.sex === 'f' ? f : r.sex === 'm' ? m : x);
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const keep = (key, make) => { index(); const mk = `${key}|${Math.floor(S.t)}`; if (memo.has(mk)) return memo.get(mk); const out = make(); if (memo.size > 12) memo.clear(); memo.set(mk, out); return out; };
+  // An answer is kept until a line is written (index() then empties the store) or the hour turns (an age, a village's
+  // head count or who is ill can change with no line written); the 64 asked for most lately are kept, apart from the
+  // listings by span.
+  let keptHour = -1;
+  const keep = (key, make) => { index(); const hour = Math.floor(S.t); if (hour !== keptHour) { kept.clear(); keptHour = hour; } if (kept.has(key)) { const was = kept.get(key); kept.delete(key); kept.set(key, was); return was; } const out = make(); if (kept.size >= 64) kept.delete(kept.keys().next().value); kept.set(key, out); return out; };
   // One pass over the record and the people: the lines that name each person, each person's children (by the child's own
   // record of its mother and father), wards, the dead who were wed to someone when they died, and who bore each family name.
   let WX = null;

@@ -23,7 +23,7 @@
 // 6. Pins: every pin has a place inside the land and a story that holds its lines; the lines of a pin lie at it; pins
 //    said to be clear of each other are; a crowded pin names a pin it is near; each pinned line is in one pin.
 // 7. The same input gives the same output: a second copy of the world answers every question the same.
-// 8. The time each question takes on the year-10 world.
+// 8. The time each question takes on the year-10 world, and that an answer once given is kept.
 const H = require('./harness.cjs');
 const T = H.tests('ST1');
 const DAY = 24, YEAR = 365 * DAY;
@@ -285,6 +285,10 @@ const DAY = 24, YEAR = 365 * DAY;
       for (const s of list) if (s.w >= 2) { const placed = s.ids.filter((id) => byId.get(id).x != null); if ((placed.length || s.at) && !res.pins.some((p) => p.story.key === s.key)) say(`"${s.text}" has a place and no pin`); if (placed.some((id) => !lineIn.has(`${s.key}|${id}`))) say(`"${s.text}" has a placed line in no pin`); }
     }
     T.check(`${name}: every pin has a place inside the land and a story that holds its lines; clear pins are clear of each other`, !bad7.length && nPins > 50, bad7.join(' | ') || `${nPins} pins over five askings; clear of each other: ${Object.entries(clearOf).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    // answers are kept, and do not push out the Chronicle's listings: asked again, the same answer comes back unbuilt
+    const y0 = st.stories('year'), one = all[0].id, l0 = st.life(one), f0 = st.family(one), h0 = st.village(S.villages[0].id), p0 = st.pins('year');
+    for (const r of all.slice(1, 26)) { st.life(r.id); st.family(r.id); }
+    T.check(`${name}: an answer is kept until the record changes (asked again it is the same answer; twenty-five more lives and families push out neither it nor the year's listing)`, st.stories('year') === y0 && st.village(S.villages[0].id) === h0 && st.pins('year') === p0 && st.life(one) === l0 && st.family(one) === f0 && JSON.stringify(st.life(one)) === JSON.stringify(l0) && JSON.stringify(st.family(one)) === JSON.stringify(f0));
     const ys = st.years();
     T.check(`${name}: the years on record hold every line`, ys.length === now.year && ys.reduce((n, y) => n + y.lines, 0) === E.length && ys.every((y, i) => y.year === i + 1 && y.lines === E.filter((e) => cal(e.t).year === y.year).length) && ys[ys.length - 1].now, ys.map((y) => `${y.year}: ${y.lines}`).join(', '));
   }
