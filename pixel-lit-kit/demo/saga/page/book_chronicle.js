@@ -61,7 +61,7 @@ export function told(text, refs, t, e, seen) {
     const id = +p.ref.slice(1); if (seen.has(id)) continue;
     if (/^['’]s/.test(typeof parts[i + 1] === 'string' ? parts[i + 1] : '')) continue;      // "Brawen's ...": their next plain mention says it
     const g = glossOf(id, t, e); if (g === null) continue;
-    seen.add(id); if (g) out += ` <span class="gl">(${esc(g)})</span>`;
+    seen.add(id); if (g) out += `<span class="gl"> (${esc(g)})</span>`;
   }
   return out;
 }
