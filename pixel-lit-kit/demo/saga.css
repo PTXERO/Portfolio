@@ -584,3 +584,26 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 .saga .vnum .tally{margin:0 0 6px;padding:0;list-style:none}
 /* on a phone the Village book's tabs stand in rows: five villages do not fit one, and a strip that scrolls sideways hides some */
 body.lay-phone .saga .bookpane[data-book=village] .pg-tabs{flex-wrap:wrap;overflow-x:visible}
+/* the big map's pins (build 31): under the map, the span of years with its two steps, and the pin chosen */
+.saga .mappins{position:fixed;z-index:7;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:6px 8px 0;background:var(--board);border:2px solid var(--lip);box-shadow:0 0 0 2px var(--soot);scrollbar-width:thin;scrollbar-color:var(--grain) var(--pit)}
+.saga .mappins[hidden]{display:none}
+.saga .mappins p{margin:4px 0}
+.saga .mappins>:last-child{margin-bottom:8px}
+.saga .mappins button{min-width:44px;min-height:44px}
+.saga .mappins .mp-bar{display:flex;align-items:center;gap:6px}
+.saga .mappins .mp-bar .mp-span{flex:1;min-width:0;text-align:center;font-weight:400;color:var(--flame)}
+.saga .mappins .mp-bar .mp-span small{display:block;font-size:inherit;color:var(--straw)}
+.saga .mappins .mp-bar button[data-pin=all],.saga .mappins .mp-bar button[data-pin=next]:only-child{flex:1}
+.saga .mappins .mp-n,.saga .mappins .mp-s,.saga .mappins .mp-w{color:var(--straw)}
+.saga .mappins .mp-w{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+.saga .mappins .mp-w a.ln{display:inline-flex;align-items:center;min-height:44px}
+.saga .mappins .mp-t{color:var(--bone)}
+.saga .mappins .mp-pin,.saga .mappins .mp-rest{margin-top:6px;padding-top:6px;border-top:2px solid var(--grain)}
+.saga .mappins .mp-b{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.saga .mappins .mp-foot{position:sticky;bottom:0;z-index:1;margin:0 -8px;padding:6px 8px;background:var(--board);border-top:2px solid var(--grain)}
+.saga .mappins .fold,.saga .mappins .more{padding:0 10px;color:var(--ember)}
+.saga .mappins .fold[aria-expanded=true]{color:var(--soot)}
+.saga .mappins .rows{margin:0;padding:0;list-style:none}
+.saga .mappins .rows>li{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:4px 0;border-top:1px solid var(--grain);cursor:pointer;color:var(--bone)}
+.saga .mappins .rows>li time{color:var(--straw)}
+.saga .mappins .mp-lines{padding-left:8px;border-left:2px solid var(--grain)}
