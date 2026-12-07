@@ -77,7 +77,7 @@
 //      node test/page/R0.cjs pixels --looks=3     one part, or a few: 'pixels', 'world', 'taps', 'stamps', 'frame', 'speed'
 //   Times on four cores, alone (graphics by SwiftShader, where a frame at Full on a laptop's size costs about a third of
 //   a second, and on the lightest step 50 to 150 ms): the default about two minutes (stamps 0.3 s, pixels 22 s, world 20 s,
-//   taps 28 s, and since build 30 frame 44 s); 'all' about 13 minutes (pixels 6.5 minutes, speed 5 to 6). Build 25's default took 313 s and 'all' 15.5
+//   taps 28 s, and since build 30 frame 44 s); 'all' about a quarter of an hour (pixels 6.5 minutes, speed 6 to 7: the load at 200 kbit/s alone is a minute and a half). Build 25's default took 313 s and 'all' 15.5
 //   minutes, mostly because its two builds' pages shared one browser, where two pages at once each go about five times
 //   slower than one alone: each side now has a browser of its own (a lane; speed's frame ms excepted, timed in one browser
 //   as build 25 timed them), and a page's start is waited for by the clock, not by its frames (waitForFunction's rAF
