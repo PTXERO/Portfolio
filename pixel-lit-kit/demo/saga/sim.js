@@ -638,14 +638,21 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     o.sort((a, b) => (p.rel[b.id]?.a ?? 0) - (p.rel[a.id]?.a ?? 0) || a.id - b.id);
     return `${names3(o, p)} ${o.length > 1 ? 'are' : 'is'} at my door`;
   }
+  // The hour the fire goes out: its fuel burns down by one on each hour (C.hourly), so a fire with fuel f is out on the f-th
+  // hour from now (a part of one counting whole), whatever minute of the hour it is; a cold fire, now. A log put on within
+  // this hour adds six hours to it, a cold fire's first log six from this hour. (Read from the fire and the clock.)
+  const burnsTo = (v) => Math.floor(S.t + 1e-9) + (v.fuel > 0 ? Math.ceil(v.fuel - 1e-9) : 0);
+  C.burnsTo = burnsTo;
   // Whether a gathering's fire wants feeding now: from an hour before it begins until it ends, the village has a hearth
-  // and wood in the store, the fire will not burn to the gathering's end (its fuel is hours of burning), and fewer than one
-  // (two in a village of thirty or more) are already on their way to feed it, p aside. Read from the fire, the store and
-  // the plans: nothing drawn at random.
+  // and wood in the store, and the fire, with the logs already on their way to it, will be out by the time the gathering
+  // ends (burnsTo): fed so that it outlasts it, and the evening after it is not left to a dying fire. One goes (two in a
+  // village of thirty or more), and a second only while the log on its way will not see the gathering out; p aside. Read
+  // from the fire, the store, the clock and the plans: nothing drawn at random.
   function gatherFire(v, g, p) {
-    if (!v.has.hearth || !(v.stock.wood >= 1) || S.t < g.at - 1 || S.t >= g.until || v.fuel >= g.until - S.t) return false;
+    if (!v.has.hearth || !(v.stock.wood >= 1) || S.t < g.at - 1 || S.t >= g.until) return false;
+    const to = burnsTo(v); if (to > g.until) return false;
     let on = 0; for (const q of S.people) if (q !== p && q.village === v.id && !q.gone && q.task && q.task.k === 'stoke' && q.task.steps.some((st, i) => i >= q.task.i && st[0] === 'fx' && st[1] === 'stoke')) on++;
-    return on < (v.pop >= 30 ? 2 : 1);
+    return on < (v.pop >= 30 ? 2 : 1) && to + 6 * on <= g.until;
   }
   C.gatherFire = gatherFire;
   function decide(p) {
