@@ -7,18 +7,20 @@
 // time chip and the four books. The rail holds the tools over the picture: a power's Cancel, the Powers, zoom, the map,
 // fullscreen (and the picture step, chip.js). The board (or the sheet) holds the card on top of the stack, a book (its
 // pages in a pager, its '?' in the card bar) or the clock pane (clockpane.js).
-// Over the picture, now and then: the first visit (coach.js), the catch-up card for somebody coming back (until UI-3's
-// digest), and the list of what is in view (inview.js).
+// Over the picture, now and then: the first visit (coach.js), the catch-up card for somebody coming back (since build 29
+// the return digest: five headlines by what they are worth, each with its why and 'There', then how many smaller things
+// there are; the stories are the Chronicle's, book_chronicle.js away), and the list of what is in view (inview.js).
 // The camera rule: when the board or the sheet comes and goes the picture keeps its place, and the thing whose card is on
 // top is flown into the part of the picture left free if it would be hidden.
 // It schedules nothing of its own: its once-a-second writes run on the page's frame (tick), and write only what changed;
 // a book is drawn again only when the key of what it shows (its stamp) changes, and otherwise only its live marks patched.
 import { UI, sim, S, state, stage, ground2, wx } from './hub.js?b=28';
-import { createCardView, kindWord, esc } from './cards.js?b=28';
+import { createCardView, kindWord } from './cards.js?b=28';
 import { createClockPane } from './clockpane.js?b=28';
 import { createMap } from './map.js?b=28';
 import { createCoach } from './coach.js?b=28';
 import { createInView } from './inview.js?b=28';
+import { away } from './book_chronicle.js?b=28';
 import { SEASONS } from '../world.js?b=28';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
@@ -122,10 +124,19 @@ export function createFurniture(ctx) {
 
   // --- over the picture: the first visit, the catch-up card, what is in view --------------------------------------------
   const coach = createCoach({ clock: clockBtn, powers: powersBtn, open: (ref) => open(ref, { fresh: true }), done: (how) => { if (how === 'skip') ctx.hint?.(); } });
-  const cuText = h('p', { class: 'cu-t' }), cuX = h('button', { type: 'button', class: 'cu-x', 'aria-label': 'Put it away' }, ico('close', 2));
-  const catchCard = h('section', { class: 'catchup', role: 'status', hidden: true, 'aria-label': 'While you were away' }, cuText, cuX);
+  const cuText = h('p', { class: 'cu-t' }), cuX = h('button', { type: 'button', class: 'cu-x', 'aria-label': 'Put it away' }, ico('close', 2)), cuBody = h('div', { class: 'cu-b' });
+  const catchCard = h('section', { class: 'catchup', role: 'status', hidden: true, 'aria-label': 'While you were away' }, h('div', { class: 'cu-top' }, cuText, cuX), cuBody);
   cuX.onclick = () => UI.setAttr(catchCard, 'hidden', true);
-  catchCard.addEventListener('click', (e) => { const a = e.target.closest('a[data-ref]'); if (a) { e.preventDefault(); UI.setAttr(catchCard, 'hidden', true); open(a.dataset.ref, { fresh: true }); } });
+  // a tap in it puts it away: a link opens its card; 'There' opens the headline's line and flies to the place; the
+  // smaller things open the Chronicle on the time away (where the headlines stay to be found)
+  catchCard.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]'), rest = e.target.closest('[data-rest]'), a = e.target.closest('a[data-ref]');
+    if (!go && !rest && !a) return;
+    e.preventDefault(); UI.setAttr(catchCard, 'hidden', true);
+    if (go) { const [x, z] = go.dataset.go.split(',').map(Number); if (go.dataset.open) open(go.dataset.open, { fresh: true }); fly(x, z); }
+    else if (rest) UI.openBook('chronicle', 'away');
+    else open(a.dataset.ref, { fresh: true });
+  });
   const inview = createInView({ screenOf: (pos) => screenOf(pos, free0 || measure()), free: () => free0 || measure(), open: (ref) => open(ref, { fresh: true }), canvas: ctx.canvas });
   UI.visible = (ref) => inview.visible(ref);
   for (const b of books()) b.set?.({ inView: (ref) => inview.visible(ref) });
@@ -318,7 +329,7 @@ export function createFurniture(ctx) {
       const t = e.target.closest('[data-why],[data-go],[data-act],[data-page],[data-step],[data-ref]'), s = UI.state, b = s.book && bookOf(s.book.id);
       if (t && b && bookPane.contains(t)) {
         const d = t.dataset;
-        if (d.why) { e.preventDefault(); if (b.why?.(+d.why)) drawBook(true); return; }
+        if (d.why) { e.preventDefault(); if (b.why?.(d.why)) drawBook(true); return; }
         if (d.go) { e.preventDefault(); const [x, z] = d.go.split(',').map(Number); fly(x, z); return; }
         if (d.act) { if (b.act?.(d.act, t)) drawBook(true); paintRail(); return; }
         if (d.page) { UI.openBook(b.id, d.page); return; }
@@ -360,14 +371,13 @@ export function createFurniture(ctx) {
   }
   UI.every('second', second);
 
-  // --- coming back: the catch-up card (until UI-3's digest): how long went by, who was born and who died, the newest thing --
+  // --- coming back: the catch-up card: how long went by, who was born and who died, then the return digest (the five
+  // stories of most worth since line `from`, each with its why and 'There', and how many smaller things: the Chronicle's) --
   const lapse = (ms) => { const m = Math.round(ms / 60000), hr = Math.round(m / 60), d = Math.round(hr / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : hr < 48 ? `${hr} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
   function catchUp({ ms, from = 0 }) {
-    const news = S.events.filter((x) => x.id > from), count = (type) => news.filter((x) => x.type === type).length, born = count('birth'), died = count('death');
-    const last = [...news].reverse().find((x) => x.w >= 2) || news[news.length - 1];
+    const d = away(from), born = d.born, died = d.died;
     const line = `While you were away, ${lapse(ms)} went by${born || died ? `: ${[born && `${born} born`, died && `${died} died`].filter(Boolean).join(', ')}` : ''}.`;
-    // the newest thing is the one link (its card names whoever else it was about)
-    cuText.innerHTML = `${esc(line)}${last ? ` <span class="cu-n">Newest: <a class="ln" href="#card-e${last.id}" data-ref="e${last.id}">${esc(last.text)}</a></span>` : ''}`;
+    cuText.textContent = line; cuBody.innerHTML = d.html; catchCard.scrollTop = 0;
     UI.setAttr(catchCard, 'hidden', false);
     return line;
   }

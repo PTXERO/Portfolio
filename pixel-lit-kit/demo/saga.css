@@ -451,6 +451,17 @@ body.lay-board.hand-left .saga #status{left:calc(var(--cover-l) + 16px)}
 .saga .zoomrow{margin-bottom:4px}
 .saga .zoomrow .check{min-height:44px}
 .saga button.more{width:100%;min-height:44px;margin-top:8px;color:var(--ember)}
+/* the chronicle on stories (build 29): who somebody was at their first mention; 'Its N lines' under a story's sentence,
+   and those lines unfolded; a long-standing cause; a year of Eras shown whole */
+.saga .gl{color:var(--lip)}
+.saga .going{color:var(--ember)}
+.saga .chron li.cl .fold{grid-column:1;grid-row:3;justify-self:start;min-height:44px;margin-top:4px;padding:0 10px;color:var(--ember)}
+.saga .chron li.cl .fold[aria-expanded=true],.saga button.more.yr[aria-expanded=true]{color:var(--soot)}
+.saga .chron li.cl-lines{margin:0 0 10px;padding:2px 0 4px 10px;border-left:2px solid var(--grain)}
+.saga .chron li.cl-lines>p{margin:2px 0 4px}
+.saga .ev.cause.soft::before{content:"on record before it: "}
+.saga .ev.cause>small{display:block;margin-top:4px;color:var(--lip)}
+.saga button.more.yr{margin:2px 0 6px}
 .saga .flame{display:inline-block;width:6px;height:6px;margin-right:6px;vertical-align:1px;background:var(--flame)}
 /* told differently: the villages' tellings side by side, where they part marked */
 .saga .differ{margin:0 0 12px}
@@ -490,10 +501,22 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 .saga .coach button{min-height:44px;min-width:72px}
 .saga .coach .ck-next{background:var(--ember);color:var(--soot);box-shadow:inset 2px 2px 0 var(--flame),inset -2px -2px 0 var(--coal)}
 .saga .coach-mark{clip-path:none;outline:3px solid var(--flame);outline-offset:2px}
-.saga .catchup{display:flex;gap:8px;align-items:flex-start;padding-right:6px}
+/* the catch-up card (build 29: the return digest): how long went by; five headlines, each its date, its sentence, its why
+   and There; then the smaller things. It scrolls within itself if the window is short. */
+.saga .catchup{max-height:calc(100% - var(--cover-t) - var(--cover-b) - 24px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px}
+.saga .catchup .cu-top{display:flex;gap:8px;align-items:flex-start}
 .saga .catchup .cu-t{flex:1;margin:4px 0;color:var(--bone)}
-.saga .catchup .cu-n{display:block;margin-top:4px;color:var(--straw)}
 .saga .catchup .cu-x{flex:none;width:44px;min-height:44px;padding:0;color:var(--straw)}
+.saga .catchup .cu-b{padding-right:8px}
+.saga .catchup .cu-list{list-style:none;margin:0;padding:0}
+.saga .catchup .cu-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding:6px 0 8px;border-top:2px solid var(--plank)}
+.saga .catchup .cu-h>*{grid-column:1}
+.saga .catchup .cu-d{justify-self:start}
+.saga .catchup .cu-s{color:var(--bone)}
+.saga .catchup .cu-w,.saga .catchup .cu-say{margin-top:2px;color:var(--straw)}
+.saga .catchup .cu-h>.there{grid-column:2;grid-row:1/span 4;align-self:start}
+.saga .catchup .cu-more{margin-top:4px}
+.saga .catchup .cu-none{margin:4px 0;color:var(--straw)}
 .saga .inview{position:fixed;z-index:9;left:calc(var(--cover-l) + 12px);right:calc(var(--cover-r) + 12px);top:calc(var(--cover-t) + 12px);bottom:calc(var(--cover-b) + 12px);max-width:460px;margin:0 auto;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:8px 14px 14px;background:var(--pit);border:2px solid var(--soot);box-shadow:inset 0 0 0 2px var(--lip),0 0 0 2px var(--soot)}
 .saga .inview .iv-h{display:flex;align-items:center;justify-content:space-between}
 .saga .inview h2{margin:0;font:calc(28px * var(--k))/calc(30px * var(--k)) var(--display);font-weight:400;color:var(--flame)}

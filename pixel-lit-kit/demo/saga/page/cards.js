@@ -232,6 +232,8 @@ function causesHtml(e) {
   const chain = sim.why(e.id).slice(1);
   return `<ol class="chron">${chain.length ? chain.map(([c, d]) => evLi(c, d, 'cause')).join('') : '<li class="ev cause" style="--d:1"><span>No cause on record: it simply happened.</span></li>'}</ol>`;
 }
+// how many links a line's 'why' holds: a sickness's true chain (up to three) and what is said of it, else the causes on record
+const whyCount = (e) => { const b = SICK.has(e.type) && sim.C.sickBecause?.(e); return b ? b.lines.length + (b.say ? 1 : 0) : sim.why(e.id).length - 1; };
 function registerRecords() {
   const event = {
     head: ({ rec: e }) => { const v = village(e.v); return { name: when(e.t), sub: [cap(String(e.type || 'event').replace(/-/g, ' ')), v ? [' · ', UI.L(`v${v.id}`, v.name)] : '', e.by === 'you' ? ' · you sent it' : ''], pic: glyphSvg(e.by === 'you' ? 'act' : 'event') }; },
@@ -518,4 +520,4 @@ export function createCardView({ doc = document, host, debug = false }) {
 }
 
 // (what the books share with the cards: links from a record's own refs, the words, a sickness's 'because', the pictures)
-export { A, pA, esc, cap, many, when, evText, causesHtml, faceSvg, glyphSvg, thoughtWord, SICK };
+export { A, pA, esc, cap, many, when, evText, causesHtml, whyCount, faceSvg, glyphSvg, thoughtWord, SICK };
