@@ -65,14 +65,14 @@
 //           The limits are as they were, 5%. README, build 30.)
 // Run: node test/page/R0.cjs                      stamps; pixels of two bookmarks at a phone's size at looks 0 and 6;
 //                                                 world (240 frames held still); taps at both sizes; frame (O34: kept
-//                                                 short, under two minutes; see the times below)
+//                                                 short, about two minutes; see the times below)
 //      node test/page/R0.cjs all                  every part: five bookmarks at both sizes at all seven looks, build 24's
 //                                                 noise first, 600 frames held still, every tap, speed (for a release,
 //                                                 once, at a build's final gate)
 //      node test/page/R0.cjs pixels --looks=3     one part, or a few: 'pixels', 'world', 'taps', 'stamps', 'frame', 'speed'
 //   Times on four cores, alone (graphics by SwiftShader, where a frame at Full on a laptop's size costs about a third of
-//   a second, and on the lightest step 50 to 150 ms): the default about 70 s (stamps 0.1 s, pixels 22 s, world 20 s, taps
-//   28 s); 'all' about 13 minutes (pixels 6.5 minutes, speed 5 to 5.5). Build 25's default took 313 s and 'all' 15.5
+//   a second, and on the lightest step 50 to 150 ms): the default about two minutes (stamps 0.3 s, pixels 22 s, world 20 s,
+//   taps 28 s, and since build 30 frame 44 s); 'all' about 13 minutes (pixels 6.5 minutes, speed 5 to 6). Build 25's default took 313 s and 'all' 15.5
 //   minutes, mostly because its two builds' pages shared one browser, where two pages at once each go about five times
 //   slower than one alone: each side now has a browser of its own (a lane; speed's frame ms excepted, timed in one browser
 //   as build 25 timed them), and a page's start is waited for by the clock, not by its frames (waitForFunction's rAF
