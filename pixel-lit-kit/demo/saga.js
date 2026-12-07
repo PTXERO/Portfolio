@@ -227,7 +227,7 @@ function keep() {
   if (!keeper || !started) return Promise.resolve(false);
   const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
   unkept = false; keptAt = Date.now(); keptMs = S.ms;
-  return keeper.write({ v: 1, b: look.build, t: S.t, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
+  return keeper.write({ v: 1, b: look.build, t: hourNow(), at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
 }
 // Go back (build 31, keep.js): today's valley is put away once more and then put aside as a kept copy, as the copy chosen
 // becomes the valley; the page then opens anew on it, as it was left (no time is owed it for the days since). Nothing is
@@ -237,7 +237,9 @@ function keep() {
 // changed), 'failed' (the copy would not open: nothing was changed). o.drop: the kept valley the watcher agreed to let go.
 let copied = '', asideNew = '';                                                    // 'kept' or 'failed': how the copy before this update (before the new valley an address asked for) went, if one was due
 const YOUNG = 30;                                                                  // a world begins at hour 6: under hour 30 it is less than a day old, and is not kept as a copy
-const fresh = () => { const f = keeper && keeper.from; return !!f && f.t != null && keeper.copies.some((m) => m.key === f.key) && S.t - f.t < 24; };
+// the world's hour, asked of the simulation's calendar and not read from its state (a day is 24 hours: clock.js)
+const hourNow = () => { const c = sim.calendar(); return c.day * 24 + c.hour; };
+const fresh = () => { const f = keeper && keeper.from; return !!f && f.t != null && keeper.copies.some((m) => m.key === f.key) && hourNow() - f.t < 24; };
 async function goBack(key, o = {}) {
   if (!keeper || keeper.held || !started) return 'failed';
   const aside = !fresh();
@@ -254,7 +256,7 @@ async function goBack(key, o = {}) {
 async function putAside(why, o = {}) {
   if (!keeper || keeper.how === 'none') return 'none';
   if (keeper.held || !started) return 'held';
-  if (S.t < YOUNG) return 'young';
+  if (hourNow() < YOUNG) return 'young';
   if (!o.drop && !keeper.room) return 'full';
   if (!await keep()) return 'failed';
   return await keeper.copy(why, o) ? 'kept' : 'failed';
