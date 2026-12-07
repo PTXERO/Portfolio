@@ -178,6 +178,15 @@ const HELPERS = () => {
     } else check('a thing that mattered has a place to go to', false, 'none on this life');
     const back = await page.evaluate(async (want) => { const UI = window.saga.UI; UI.back(); for (let i = 0; i < 100 && UI.top() !== want; i++) await new Promise((r) => setTimeout(r, 5)); return UI.top(); }, `p${who.living}`);
     check('Back from the life returns to the person\'s card', back === `p${who.living}`, back);
+    // a card read some way down and left for another is found again where it was left; the other began at its top
+    const kept = await page.evaluate(async (id) => {
+      const sg = window.saga, UI = sg.UI, { settle } = window.__lp, host = document.querySelector('.cardpane'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      settle(); const room = host.scrollHeight - host.clientHeight; host.scrollTop = Math.min(160, room); await wait(80); const was = host.scrollTop;
+      sg.furniture.open(`kin${id}`); settle(); await wait(40); const other = { top: UI.top(), at: host.scrollTop };
+      UI.back(); for (let i = 0; i < 100 && UI.top() !== `p${id}`; i++) await wait(5); settle(); await wait(40);
+      return { room, was, other, top: UI.top(), at: host.scrollTop };
+    }, who.living);
+    check(`a card left ${kept.was} px down for another (which begins at its top) is found again ${kept.at} px down on Back`, kept.was > 0 && kept.other.top === `kin${who.living}` && kept.other.at === 0 && kept.top === `p${who.living}` && kept.at === kept.was, JSON.stringify(kept));
   }
   lap('life');
   // ---- life: a dead person's --------------------------------------------------------------------------------------------------

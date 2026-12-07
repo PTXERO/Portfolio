@@ -401,6 +401,9 @@ export function createCardView({ doc = document, host, debug = false }) {
   let cur = null;
   const also = new Map();                                              // the Also chips a card was opened with, by ref
   const scrolls = new Map();                                           // how far down each card below the top was read: Back returns there
+  // (where the pane stands is noted as it is scrolled, so that opening a card asks the browser for no layout: reading or
+  // setting scrollTop there would lay the card out inside the open)
+  let at = 0; host.addEventListener('scroll', () => { at = host.scrollTop; }, { passive: true });
   const keyOf = (x) => JSON.stringify(x, (k, v) => (v && v.nodeType ? undefined : v));
   function headNode(m) {
     const hd = m.head, el = h('header', { class: 'c-head', 'data-slot': 'head' });
@@ -488,10 +491,10 @@ export function createCardView({ doc = document, host, debug = false }) {
       if (!m) { view.clear(); return null; }
       if (cur && cur.ref === ref && cur.kind === m.kind) { view.patch(m); view.ms = performance.now() - t0; return cur.el; }
       // (a new card starts at its top; one come back to, where it was left)
-      if (cur) scrolls.set(cur.ref, host.scrollTop);
+      if (cur) scrolls.set(cur.ref, at);
       cur = build(ref, m); host.replaceChildren(cur.el); view.el = cur.el; view.ref = ref;
       const stack = UI.state ? UI.state.stack : []; for (const k of [...scrolls.keys()]) if (!stack.includes(k)) scrolls.delete(k);
-      host.scrollTop = scrolls.get(ref) || 0; scrolls.delete(ref);
+      const to = scrolls.get(ref) || 0; scrolls.delete(ref); if (at || to) { host.scrollTop = to; at = to; }
       view.ms = performance.now() - t0;
       return cur.el;
     },
