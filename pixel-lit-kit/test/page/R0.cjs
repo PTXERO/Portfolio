@@ -6,17 +6,26 @@
 //           with 'all' also the camp at noon (seed 7), winter with snow falling (seed 7 lived into its first winter) and
 //           work at midday (s1_w912 at 12:36). At 390x844 (a phone, 2 pixels to the point), and with 'all' also at
 //           1280x800; at ?look=0 (Full) and ?look=6 (the lightest step), and with 'all' at every step 0 to 6.
-//           The screenshots (picture and panel) are the same to the pixel, and so are the status line and the panel's
-//           text. With 'all' (or --noise=0), build 24 is first set against itself on Full at each size: what differs
+//           Since build 26 (UI-1) the furniture round the picture is new (a strip, a bar, a board where build 24 had its
+//           panel), so the pictures are compared at equal stage size: every piece of furniture of both builds is put out
+//           of the layout (BARE), each picture then fills the window, and the screenshots of the world picture are the
+//           same to the pixel, with the same person chosen (test/page/UI-1.cjs looks at the furniture). With 'all' (or --noise=0), build 24 is first set against itself on Full at each size: what differs
 //           between two of its own loads is its noise (always 0 so far), and the split may not exceed it; otherwise the
 //           split is held to 0. (Since the house looks, HL, the buildings with roofs, a hut, the store, the smithy, the
 //           loom, the well and the tower, are left out of both pictures, and their shadows with them: the rest is to the
 //           pixel as build 24 draws it. test/page/HL.cjs looks at the houses.)
 //   world   frames drawn of a world held still (240; 600 with 'all'), with somebody followed and their card open and then
 //           the view panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one)
-//           leave the world as build 24 leaves it (the save, and the chosen person's card, to the byte).
+//           leave the world as build 24 leaves it (the save to the byte; and the chosen person's card says what build
+//           24's says: since build 26 the card is laid out anew, folded into sections, so each line of build 24's card,
+//           its headings and its scores aside, is found in build 26's card with every section open).
 //   taps    a person, a grave, a building, an animal and a grid over the picture (over the village; with 'all' over the
-//           graves too), by mouse and by touch: what is chosen, the line said and the panel are build 24's.
+//           graves too), by mouse and by touch, the furniture of both builds out of the layout (BARE): since build 26 a
+//           tap opens a card, so where build 24 chose somebody build 26 opens their card (the same person chosen and
+//           followed; a grave's card where build 24 chose the dead), and where build 24 said a line build 26 says the
+//           same line or opens a card that says it (its now-line, or for the fire a row of its own); a tap on a village's green, which build 24 answered
+//           with the place's line, opens the village's card, and a tap where something comes first in the pickers'
+//           order (the fire before the field beside it) has build 24's thing among its Also chips (both counted apart).
 //   stamps  every relative import under saga.html is there and carries the build's stamp; in a copy, node tools/stamp.cjs 99 stamps
 //           all of them (the preloads too), and every other change it makes is a stamp; each module preloaded is one the
 //           page imports, as it imports it, and each page module is preloaded; the other pages, and all they load, are
@@ -150,8 +159,12 @@ const FREEZE = () => {
 // third for comparing pictures. Under SwiftShader two pages drawing at once in one browser each go about five times
 // slower than one alone (they share its graphics process); in two browsers they go side by side about as fast as one.
 let lanes = [];
-async function open(b, vp, query, { freeze = true, lane = 0 } = {}) {
+// Every piece of furniture round the picture, build 24's (its panel, the map, the tools, the status line, the title) and
+// build 26's (the strip, the bar, the board): out of the layout, so that each build's picture fills the window.
+const BARE = '#panel,.mast,#status,.saga .map,.saga .tools,.saga .strip,.saga .bar,.saga .board{display:none!important}';
+async function open(b, vp, query, { freeze = true, lane = 0, bare = false } = {}) {
   const ctx = await lanes[lane].newContext(VP[vp]); if (freeze) await ctx.addInitScript(FREEZE);
+  if (bare) await ctx.addInitScript((css) => { addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.append(st); }); }, BARE);
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`${b.url}/saga.html?${query}`);
@@ -180,7 +193,7 @@ async function show(page, { name, focus, who = 0, frames = 8, rate = 0, houses =
       T += 100; window.__r0at?.(T); sg.frame(T);
     }
     window.__r0T = T; sg.panel.update(true);
-    return { sel: sg.state.sel, status: document.getElementById('status')?.textContent || '', panel: (document.getElementById('panel')?.innerText || '').slice(0, 2000) };
+    return { sel: sg.state.sel, status: document.getElementById('status')?.textContent || '' };
   }, { name, focus, who, frames, rate, houses, ROOFED });
 }
 const frames = (page, n, step = null) => page.evaluate(({ n, step }) => {
@@ -217,7 +230,7 @@ async function pixels(A, B, look) {
   const t = Date.now(); fs.mkdirSync(OUT, { recursive: true });
   for (const f of fs.readdirSync(OUT)) if (/^R0-.*\.png$/.test(f)) fs.unlinkSync(path.join(OUT, f));          // (this test's own, from last time)
   const run = async (X, Y, vp, lk, keep) => {
-    const q = `seed=7&manual=1&rate=0&look=${lk}`, [x, y] = await Promise.all([open(X, vp, q), open(Y, vp, q, { lane: 1 })]), rows = [];
+    const q = `seed=7&manual=1&rate=0&look=${lk}`, [x, y] = await Promise.all([open(X, vp, q, { bare: true }), open(Y, vp, q, { lane: 1, bare: true })]), rows = [];
     for (const m of MARKS) {
       const spec = { name: m, focus: look[m].focus, who: m === 'card' ? look[m].who : 0, houses: false };
       const [ix, iy] = await Promise.all([show(x.page, spec), show(y.page, spec)]);
@@ -226,7 +239,7 @@ async function pixels(A, B, look) {
       const tag = `R0-${m}-${vp}-look${lk}`;
       if (keep && lk === 0) fs.writeFileSync(path.join(OUT, `${tag}.png`), sx);
       if (c.n) { fs.writeFileSync(path.join(OUT, `${tag}-${X.name}.png`), sx); fs.writeFileSync(path.join(OUT, `${tag}-${Y.name}.png`), sy); if (c.diff) fs.writeFileSync(path.join(OUT, `${tag}-diff.png`), Buffer.from(c.diff, 'base64')); }
-      rows.push({ m, n: c.n, max: c.max, box: c.box, size: `${c.w}x${c.h}`, text: ix.status === iy.status && ix.panel === iy.panel && ix.sel === iy.sel, sel: ix.sel });
+      rows.push({ m, n: c.n, max: c.max, box: c.box, size: `${c.w}x${c.h}`, text: ix.status === iy.status && ix.sel === iy.sel, sel: ix.sel });
     }
     const errors = [...x.errors, ...y.errors]; await Promise.all([x.ctx.close(), y.ctx.close()]);
     return { rows, errors };
@@ -241,9 +254,9 @@ async function pixels(A, B, look) {
   const none = Object.fromEntries(MARKS.map((m) => [m, 0]));
   for (const vp of VPS) for (const lk of LOOKS) {
     const r = await run(A, B, vp, lk, true), worst = r.rows.filter((x) => x.n !== 0 || !x.text), nz = noise[vp]?.[lk] || noise[vp]?.[NOISE[0]] || none;
-    check(`${vp}, ?look=${lk}: the ${MARKS.length} bookmarks draw as build 24 draws them (${r.rows.map((x) => `${x.m} ${x.n}`).join(', ')} pixels differ; ${noise[vp] ? `noise ${MARKS.map((m) => nz[m]).join('/')}` : 'held to 0'})`,
+    check(`${vp}, ?look=${lk}: the ${MARKS.length} bookmarks' world pictures, at equal stage size, draw as build 24 draws them (${r.rows.map((x) => `${x.m} ${x.n}`).join(', ')} pixels differ; ${noise[vp] ? `noise ${MARKS.map((m) => nz[m]).join('/')}` : 'held to 0'})`,
       r.rows.every((x) => x.n >= 0 && x.n <= nz[x.m] && x.text) && !r.errors.length,
-      worst.length ? worst.map((x) => `${x.m}: ${x.n} px, at most ${x.max} apart, in ${x.box}${x.text ? '' : ', text differs'}`).join('; ') : `${r.rows[0].size}, text and card the same${r.errors.length ? `; errors: ${r.errors.join(' | ').slice(0, 200)}` : ''}`);
+      worst.length ? worst.map((x) => `${x.m}: ${x.n} px, at most ${x.max} apart, in ${x.box}${x.text ? '' : ', who is chosen or the status line differs'}`).join('; ') : `${r.rows[0].size}, the same person chosen, the status line the same${r.errors.length ? `; errors: ${r.errors.join(' | ').slice(0, 200)}` : ''}`);
   }
   console.log(`(pixels in ${secs(t)} s)`);
 }
@@ -267,11 +280,23 @@ async function world(A, B, look) {
   const lived = async (s) => {
     await show(s.page, { name: 'work', focus: look.work.focus, who: look.work.who, rate: 240 });
     await frames(s.page, 150);
-    return s.page.evaluate(() => { const sg = window.saga; sg.panel.update(true); return { save: sg.sim.save(), label: sg.sim.calendar().label, h: sg.sim.S.t % 24, events: sg.sim.S.events.length, card: document.getElementById('panel')?.innerText || '' }; });
+    return s.page.evaluate(async () => {
+      const sg = window.saga; sg.panel.update(true);
+      // build 24: its card's lines; build 26: the card on top with every section open (each body built as it opens)
+      let card = document.querySelector('#panel .card')?.innerText || '';
+      const c2 = document.querySelector('.card2');
+      if (c2) { sg.furniture.second(); for (const d of c2.querySelectorAll('details')) d.open = true; await new Promise((r) => setTimeout(r, 0)); card = c2.innerText; }
+      return { save: sg.sim.save(), label: sg.sim.calendar().label, h: sg.sim.S.t % 24, events: sg.sim.S.events.length, card };
+    });
   };
   const [lx, ly] = await Promise.all([lived(x), lived(y)]);
   check(`150 frames lived at 240x (12:36 to ${lx.h.toFixed(2)} h, ${lx.label}, ${lx.events} events) leave the world as build 24 leaves it`, lx.save === ly.save, `${lx.save.length} bytes against ${ly.save.length}`);
-  check("and the chosen person's card reads as build 24's, to the byte", lx.card === ly.card && lx.card.length > 0, `${lx.card.length} characters: ${lx.card.slice(0, 80).replace(/\s+/g, ' ')}…`);
+  // (what build 24's card says, line by line, its headings and its scores aside, and what build 26's card says)
+  const HEADS = /^(What they chose.*|Going through their mind|Weighing on them|Tales they carry|Closest|Coolest|Their life so far|A life)$/;
+  // (build 24 put a 'why?' chip after an entry with causes; build 26's entry opens its event's card, where the causes are)
+  const norm = (t) => t.replace(/[“”]/g, '').replace(/why\?$/, '').replace(/\s+/g, ' ').trim(), said = norm(lx.card);
+  const lines = ly.card.split(/[\n\t]+/).map(norm).filter((l) => l && !HEADS.test(l) && !/^[+-]?\d+$/.test(l) && l !== '…'), missing = lines.filter((l) => !said.includes(l));
+  check(`and the chosen person's card says what build 24's says (${lines.length - missing.length} of its ${lines.length} lines, headings and scores aside)`, lines.length > 10 && !missing.length, missing.length ? `missing: ${missing.slice(0, 6).map((l) => `"${l.slice(0, 60)}"`).join(', ')}` : `${lx.card.length} characters: ${lx.card.slice(0, 80).replace(/\s+/g, ' ')}…`);
   const errors = [...x.errors, ...y.errors]; if (errors.length) check('no page errors (world)', false, errors.join(' | ').slice(0, 300));
   await Promise.all([x.ctx.close(), y.ctx.close()]);
   console.log(`(world in ${secs(t)} s)`);
@@ -285,9 +310,13 @@ async function world(A, B, look) {
 async function taps(A, B, look) {
   const t = Date.now(), q = 'seed=7&manual=1&rate=0&look=6';
   const each = async (b, vp, plan, lane) => {
-    const s = await open(b, vp, q, { lane }), out = [];
-    const reset = (focus) => s.page.evaluate(({ focus }) => {
-      const sg = window.saga, T = window.__r0T + 100; sg.state.sel = 0; sg.state.follow = false; sg.focusOn(focus[0], focus[1]); sg.panel.show('chronicle');
+    const s = await open(b, vp, q, { lane, bare: true }), out = [];
+    // (build 24: nobody chosen, the Chronicle showing; build 26: every card put away, back to the bare picture, which a
+    // step back in history does: waited for)
+    const reset = (focus) => s.page.evaluate(async ({ focus }) => {
+      const sg = window.saga, T = window.__r0T + 100;
+      if (sg.UI) { sg.UI.closeAll(); for (let i = 0; i < 100 && (sg.UI.state.stack.length || sg.UI.state.book || sg.UI.state.menu); i++) await new Promise((r) => setTimeout(r, 5)); }
+      sg.state.sel = 0; sg.state.follow = false; sg.focusOn(focus[0], focus[1]); if (!sg.UI) sg.panel.show('chronicle');
       window.__r0at?.(T); sg.frame(T); window.__r0T = T; const el = document.getElementById('status'); if (el) el.textContent = '';
     }, { focus });
     let bound = null;
@@ -313,7 +342,10 @@ async function taps(A, B, look) {
         if (vp === 'phone') await s.page.touchscreen.tap(sp.x, sp.y); else await s.page.mouse.click(sp.x, sp.y);
         out.push({ name, ...sp, ...(await s.page.evaluate(() => {
           const sg = window.saga, T = window.__r0T + 100; window.__r0at?.(T); sg.frame(T); window.__r0T = T; sg.panel.update(true);
-          return { sel: sg.state.sel, follow: sg.state.follow, said: document.getElementById('status')?.textContent || '', panel: (document.getElementById('panel')?.innerText || '').slice(0, 1500) };
+          const top = sg.UI ? sg.UI.top() : null, rec = top && sg.UI.resolve(top)?.rec;
+          // (what else was under the finger: the Also chips, each with the line its own card leads with)
+          const also = top ? [...document.querySelectorAll('.card2 [data-slot=also] a[data-ref]')].map((a) => { const m = sg.UI.model(a.dataset.ref); return m && m.now ? sg.UI.plain(m.now) : ''; }) : [];
+          return { sel: sg.state.sel, follow: sg.state.follow, said: document.getElementById('status')?.textContent || '', top, card: top ? sg.UI.kindOf(top) : null, who: rec && rec.who != null ? rec.who : null, now: document.querySelector('.card2 [data-slot=now]')?.textContent || '', text: (document.querySelector('.card2')?.textContent || '').replace(/\s+/g, ' '), also };
         })) });
       }
     }
@@ -328,14 +360,26 @@ async function taps(A, B, look) {
   ];
   for (const vp of TAPVPS) {
     const [a, b] = await Promise.all([each(A, vp, plan, 0), each(B, vp, plan, 1)]);
-    const kinds = [...new Set(a.out.map((o) => o.kind.split(' ')[0]))], bad = a.out.filter((o, i) => { const r = b.out[i]; return !r || r.x !== o.x || r.y !== o.y || r.sel !== o.sel || r.follow !== o.follow || r.said !== o.said || r.panel !== o.panel; });
+    // (build 26 answers as build 24 did, restated for cards: see the header)
+    const green = [], under = [], answers = (o, r) => {
+      if (!r || r.x !== o.x || r.y !== o.y) return false;
+      if (r.sel) return o.kind === 'grave' ? o.top?.[0] === 'g' && o.who === r.sel : o.top === `p${r.sel}` && o.sel === r.sel && o.follow === r.follow;
+      if (r.said) {
+        if (o.said === r.said || (o.top && (o.now === r.said || o.text.includes(r.said)))) return true;
+        if (o.top && o.top[0] === 'v') { green.push(o); return true; }
+        if (o.also.includes(r.said)) { under.push(o); return true; }           // (something before it in the record's order, the fire before a field beside it, opened first: what build 24 said is the Also chip's card)
+        return false;
+      }
+      return !o.top || o.top[0] === 'v';
+    };
+    const kinds = [...new Set(a.out.map((o) => o.kind.split(' ')[0]))], bad = a.out.filter((o, i) => !answers(o, b.out[i]));
     const heard = (k) => a.out.filter((o) => o.kind.startsWith(k));
-    check(`${vp}: ${a.out.length} taps (${kinds.map((k) => `${heard(k).length} ${k}`).join(', ')}) choose, say and show what build 24's do`, a.out.length === b.out.length && !bad.length && !a.errors.length && !b.errors.length,
-      bad.length ? bad.slice(0, 3).map((o) => `${o.kind} at ${o.x},${o.y}: chose ${o.sel}, said "${o.said.slice(0, 60)}"`).join('; ') : [
-        `person: chose ${heard('person')[0]?.sel || '-'}`, `grave: chose ${heard('grave')[0]?.sel || '-'}`,
-        `building: "${heard('building')[0]?.said.slice(0, 40) || '-'}…"`, `animal: "${heard('animal')[0]?.said.slice(0, 40) || '-'}…"`,
+    check(`${vp}: ${a.out.length} taps (${kinds.map((k) => `${heard(k).length} ${k}`).join(', ')}) answer as build 24's do, a card opened for what build 24 chose or said${green.length ? ` (${green.length} on a village's green opened its card)` : ''}${under.length ? ` (${under.length} found it under Also)` : ''}`, a.out.length === b.out.length && !bad.length && !a.errors.length && !b.errors.length,
+      bad.length ? bad.slice(0, 3).map((o) => { const r = b.out[a.out.indexOf(o)] || {}; return `${o.kind} at ${o.x},${o.y}: opened ${o.top} ("${o.now.slice(0, 40)}"), said "${o.said.slice(0, 40)}"; build 24 chose ${r.sel}, said "${(r.said || '').slice(0, 40)}"`; }).join('; ') : [
+        `person: opened ${heard('person')[0]?.top || '-'}`, `grave: opened ${heard('grave')[0]?.top || '-'}`,
+        `building: "${heard('building')[0]?.now.slice(0, 40) || '-'}…"`, `animal: "${heard('animal')[0]?.now.slice(0, 40) || '-'}…"`,
         `grid: ${new Set(heard('grid').map((o) => o.said.split(/[.,:]/)[0])).size} different lines`].join('; ') + (a.errors.length ? `; errors ${a.errors.join(' | ').slice(0, 200)}` : ''));
-    const need = ['person', 'grave', 'building', 'animal'].filter((k) => !heard(k).some((o) => (k === 'building' || k === 'animal' ? o.said.length > 0 : o.sel > 0)));
+    const need = ['person', 'grave', 'building', 'animal'].filter((k) => !heard(k).some((o) => (k === 'person' ? o.sel > 0 : !!o.top)));
     check(`${vp}: a person, a grave, a building and an animal were each tapped and answered`, !need.length, need.length ? `missing: ${need.map((k) => `${k} (${heard(k).map((o) => `at ${o.x},${o.y} chose ${o.sel}, said "${o.said.slice(0, 50)}"`).join('; ') || 'none on screen'})`).join(', ')}` : 'all four');
   }
   console.log(`(taps in ${secs(t)} s)`);
@@ -385,7 +429,7 @@ function stamps() {
   // tests (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's
   // tools/.cache, are no one's), and the baselines' (F0: sim.hash in sim.js, stats.js, the bench and its fixtures) and
   // the README
-  const ours = (f) => f === 'saga.html' || f === 'demo/saga.js' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
+  const ours = (f) => f === 'saga.html' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
     || /^demo\/saga\/(sim|stats)\.js$/.test(f) || /^tools\/(fixtures|saga-bench)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
@@ -407,9 +451,11 @@ async function speed(A, B, look) {
   const la = await load(A), lb = await load(B);
   // (what F0 and HL add on purpose, counted apart: the sim's digest and sim.hash, and props.js's roofs and windows)
   const size = (d, f) => (fs.existsSync(path.join(d, f)) ? fs.statSync(path.join(d, f)).size : 0), propsJs = fs.readFileSync(path.join(A.dir, 'demo/saga/page/props.js'), 'utf8');
-  const f0 = size(A.dir, 'demo/saga/stats.js') + size(A.dir, 'demo/saga/sim.js') - size(B.dir, 'demo/saga/sim.js'), hl = (propsJs.match(/\/\/ --- roofs and windows \(build 25\)[\s\S]*?(?=\/\/ --- homes and workshops)/) || [''])[0].length, own = la.jsBytes - f0 - hl;
+  const f0 = size(A.dir, 'demo/saga/stats.js') + size(A.dir, 'demo/saga/sim.js') - size(B.dir, 'demo/saga/sim.js'), hl = (propsJs.match(/\/\/ --- roofs and windows \(build 25\)[\s\S]*?(?=\/\/ --- homes and workshops)/) || [''])[0].length;
+  // (and since build 26 the shell, UI-0 and UI-1, new files the page loads on purpose: its core, the cards and the furniture)
+  const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
-    `${(own / 1024).toFixed(1)} KB but for F0's ${(f0 / 1024).toFixed(1)} KB (stats.js, sim.hash) and HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
+    `${(own / 1024).toFixed(1)} KB but for F0's ${(f0 / 1024).toFixed(1)} KB (stats.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's seven files), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms, alternating, on the busy world lived at 1x, the people walking: each frame timed to the end of its drawing
   // (both in one browser, as build 25 timed them: the rounds take turns, so neither draws while the other is timed)
   const x = await open(A, 'desktop', q, { freeze: false }), y = await open(B, 'desktop', q, { freeze: false });
