@@ -49,7 +49,8 @@
 //           24 as shipped on the busy world at 1x at a laptop's size, timed as `frame` times them with more frames:
 //           the whole frame, to the end of its drawing, each build with its own furniture, within 5%; the script
 //           alone, pictures of equal size (the furniture out), within 5%; the first frame of a live page on Slow 4G
-//           with the CPU 4x slower, from an empty cache, no slower (within 5%).
+//           with the CPU 4x slower, from an empty cache, no slower (within 5%), and no file fetched a second time on
+//           the way to it (build 30: demo/diagnose.js did, on any connection that needed more than six seconds).
 //           (What this was until build 30, and why it is restated. The frames were timed with each build's own
 //           furniture, 30 in a row a side, the whole frame and the script alone each within 5% by the middle of eight
 //           rounds' ratios, and since build 28 with this tree's grass laid over build 24. Three things were wrong with
@@ -567,13 +568,16 @@ async function speed(A, B, look, B0) {
     const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
     await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 });
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    await page.goto(`${b.url}/saga.html?seed=7&rate=1`);
+    b.tally.n = 0; await page.goto(`${b.url}/saga.html?seed=7&rate=1`);
     await page.waitForFunction(() => window.__first, null, { timeout: 240000, polling: 200 });
-    const ms = await page.evaluate(() => window.__first); await ctx.close(); return ms;
+    const ms = await page.evaluate(() => window.__first); b.asked = b.tally.n; await ctx.close(); return ms;
   };
   const fa = [], fb = [];
   for (let r = 0; r < 3; r++) { if (r % 2) { fb.push(await first(B)); fa.push(await first(A)); } else { fa.push(await first(A)); fb.push(await first(B)); } }
   const median = (l) => l.slice().sort((p, q2) => p - q2)[1];
+  // (until build 30 demo/diagnose.js asked for every file a second time, past the cache, when a page had not started
+  // six seconds in, slow or stuck alike: on this connection twice the bytes, 129 requests where 65 were needed)
+  check(`on Slow 4G the page asks for ${A.asked} files up to its first frame, no more than a load needs (${la.n}): none is fetched a second time`, A.asked <= la.n, `build 24 asks for ${B.asked}, where its load needs ${lb.n}`);
   check(`the first frame on Slow 4G with the CPU 4x slower comes at ${(median(fa) / 1000).toFixed(2)} s against build 24's ${(median(fb) / 1000).toFixed(2)} s (medians of 3, alternating): no slower`, median(fa) <= median(fb) * 1.05, `${fa.map((v) => (v / 1000).toFixed(2)).join(', ')} against ${fb.map((v) => (v / 1000).toFixed(2)).join(', ')} s`);
   console.log(`(speed in ${secs(t)} s)`);
 }
