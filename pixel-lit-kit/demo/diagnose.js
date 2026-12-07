@@ -42,7 +42,12 @@
 
   var gl = document.createElement('canvas').getContext('webgl2'), gpu = 'no WebGL 2';
   if (gl) { var info = gl.getExtension('WEBGL_debug_renderer_info'); gpu = 'WebGL 2 ok' + (info ? ' (' + String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)).slice(0, 60) + ')' : ''); }
-  if (!gl) show('This browser or device does not offer WebGL 2, which the kit needs. Check that graphics (hardware) acceleration is switched on in the browser settings.');
+  // (what to do about it, in the words of the browser being used)
+  var ua = navigator.userAgent, how = /Firefox\//.test(ua) ? 'In Firefox: Settings > General > Performance, untick "Use recommended performance settings", tick "Use hardware acceleration when available", and restart Firefox. If it still fails, about:support shows the reason under Graphics (WebGL 2), and about:config should have webgl.disabled set to false.'
+    : /Edg\//.test(ua) ? 'In Edge: Settings > System and performance, switch on "Use graphics acceleration when available", and restart Edge. edge://gpu shows the reason.'
+    : /Chrome\//.test(ua) ? 'In Chrome: Settings > System, switch on "Use graphics acceleration when available", and relaunch. chrome://gpu shows the reason.'
+    : 'Check that graphics (hardware) acceleration is switched on in the browser settings.';
+  if (!gl) show('This browser could not start WebGL 2, which the kit needs to draw anything. ' + how + ' Updating the graphics driver, or another browser on this computer, usually settles it.');
   else if (!gl.getExtension('EXT_color_buffer_half_float') && !gl.getExtension('EXT_color_buffer_float')) show('This GPU cannot render to half-float textures, which the kit needs.');
   var maps = typeof HTMLScriptElement !== 'undefined' && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap');
   if (!maps) show('This browser does not support import maps, which the pages use to load three.js. Update the browser.');
