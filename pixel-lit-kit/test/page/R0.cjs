@@ -428,9 +428,9 @@ function stamps() {
   // the other pages, as build 24 has them but for their stamps: what differs from build 24 is the Saga's page and its
   // tests (acts, props, stages and panel moved from demo/saga/ into page/; hidden folders, such as the bench's
   // tools/.cache, are no one's), and the baselines' (F0: sim.hash in sim.js, stats.js, the bench and its fixtures) and
-  // the README
+  // the README; and since build 27 the world (the fire's wood: work.js and sim.js)
   const ours = (f) => f === 'saga.html' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
-    || /^demo\/saga\/(sim|stats)\.js$/.test(f) || /^tools\/(fixtures|saga-bench)\.mjs$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work)\.js$/.test(f) || /^tools\/(fixtures|saga-bench)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
