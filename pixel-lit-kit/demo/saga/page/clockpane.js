@@ -11,10 +11,10 @@
 // time is let pass, how far it has got, and Stop, stand in the strip (skipping).
 // Every write is made only when what it shows has changed. Using it writes to the world only as build 25's controls did
 // (a speed, a skip, a marker returned to, a world loaded or made): reading it never does.
-import { UI, sim, S, state } from './hub.js?b=26';
-import { DAY, SEASON, YEAR, SPEEDS, MS } from '../sim.js?b=26';
-import { SEASONS } from '../world.js?b=26';
-import { esc, when } from './cards.js?b=26';
+import { UI, sim, S, state } from './hub.js?b=27';
+import { DAY, SEASON, YEAR, SPEEDS, MS } from '../sim.js?b=27';
+import { SEASONS } from '../world.js?b=27';
+import { esc, when } from './cards.js?b=27';
 
 // How long something takes, said the way a person would say it.
 const span = (secs) => (secs < 90 ? `${Math.max(1, Math.round(secs))} s` : secs < 5400 ? `${Math.round(secs / 60)} min` : secs < 129600 ? `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0)} h` : `${(secs / 86400).toFixed(secs < 864000 ? 1 : 0)} days`);

@@ -9,8 +9,8 @@
 //                      when they were last set right in front of everyone]
 //   person.fill, village.fed   how many tales a person, or a fire, has had lately. There are only so many
 //                      evenings, so tales compete for them, and the plain ones are let lie
-import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=26';
-import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=26';
+import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=27';
+import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=27';
 
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 // (in words up to a hundred, as people say them: "twenty-one others", never "21 others" beside "twenty others")

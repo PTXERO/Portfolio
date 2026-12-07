@@ -3,25 +3,25 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 // The picture's parts are page modules (demo/saga/page/, listed in page/manifest.js), each joining the frame through
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
-import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=26';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=26';
-import { createKeeper } from './saga/keep.js?b=26';
-import * as hub from './saga/page/hub.js?b=26';
-import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=26';
-import { PAGE_MODULES } from './saga/page/manifest.js?b=26';
-import { ACTS } from './saga/page/acts.js?b=26';
-import * as P from './saga/page/props.js?b=26';
-import { createFurniture } from './saga/page/furniture.js?b=26';
-import { createLook } from './saga/page/look.js?b=26';
-import { createChip } from './saga/page/chip.js?b=26';
-import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=26';
-import { makeGround, paintAll } from './saga/page/groundview.js?b=26';
-import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=26';
-import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=26';
-import { beasts, clearBeasts } from './saga/page/beasts.js?b=26';
-import { aim } from './saga/page/fx.js?b=26';
-import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=26';
-import { describe } from './saga/page/houseview.js?b=26';
+import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=27';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=27';
+import { createKeeper } from './saga/keep.js?b=27';
+import * as hub from './saga/page/hub.js?b=27';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=27';
+import { PAGE_MODULES } from './saga/page/manifest.js?b=27';
+import { ACTS } from './saga/page/acts.js?b=27';
+import * as P from './saga/page/props.js?b=27';
+import { createFurniture } from './saga/page/furniture.js?b=27';
+import { createLook } from './saga/page/look.js?b=27';
+import { createChip } from './saga/page/chip.js?b=27';
+import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=27';
+import { makeGround, paintAll } from './saga/page/groundview.js?b=27';
+import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=27';
+import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=27';
+import { beasts, clearBeasts } from './saga/page/beasts.js?b=27';
+import { aim } from './saga/page/fx.js?b=27';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=27';
+import { describe } from './saga/page/houseview.js?b=27';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -29,7 +29,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 26,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 27,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },

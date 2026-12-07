@@ -5,8 +5,8 @@
 // the cause chain (for a sickness, build 24's 'because' word for word), 'There' (44 px) where the event has a place, and
 // the tale it became. Seventy lines at a time, and 'Earlier' for seventy more, back to the first day.
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, village, VCOL } from './hub.js?b=26';
-import { A, esc, when, evText, causesHtml, SICK } from './cards.js?b=26';
+import { UI, sim, S, village, VCOL } from './hub.js?b=27';
+import { A, esc, when, evText, causesHtml, SICK } from './cards.js?b=27';
 
 const ZOOMS = [['today', 'Today'], ['season', 'This season'], ['year', 'This year'], ['eras', 'Eras']];
 const STEP = 70;
