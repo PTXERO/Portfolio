@@ -28,10 +28,12 @@ export let snow = 0;
 // Snow lying on the roofs (build 25) needs snow to have fallen: `snowFell` is whether any has since the weather was last
 // above freezing (the day's warmth, W.base, at nought or more: the ground's snow then sinks below the roofs' white too,
 // see sky). A dry frost whitens the ground with rime, as build 24 draws it, and leaves the roofs as they are (page/statics.js
-// lookOf). watchSky is called after every stride the world is lived (a minute at most: demo/saga.js live) and on every
-// frame, so neither a fall of snow (an hour at the least: the sky changes on the hour) nor a thaw (a day) goes by unseen,
-// however fast time is let pass. A world bound has snow on its roofs only while it is snowing there, or if the keeper's
-// note says snow lay on them when the world was put away: what fell before that, the page cannot know.
+// lookOf). watchSky is called after every stride the world is lived (an hour at most: demo/saga.js live, ?skip's an hour
+// a stride) and on every frame, so neither a fall of snow (an hour at the least: the sky changes on the hour) nor a thaw (a
+// day) goes by unseen, however fast time is let pass. A world bound has snow on its roofs only while it is snowing there,
+// or if the page saw snow lying on it before: the keeper's note when the world was put away, a marker's own when it was
+// left (build 26), or what ?skip's days brought (demo/saga.js binds again after them). What fell before that, the page
+// cannot know.
 export let snowFell = false;
 export function watchSky() { const W = S.weather; if (W.kind === 'snow') snowFell = true; else if (W.base >= 0) snowFell = false; }
 let rainAmt = 0, lastEvent = 0, flashLight = 0;
@@ -64,8 +66,8 @@ function rain() {
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
 }
 // A world bound (demo/saga.js bind): what has happened in it so far is not news, and the snow lies as its weather has it
-// (on the roofs, if snow is falling or `lay`, the keeper's note, says it lay there when the world was put away and no
-// thaw has come since).
+// (on the roofs, if snow is falling or `lay` says it lay there: the keeper's note, a marker's, or the page's own after
+// ?skip; and no thaw has come since).
 export function bindWeather(lay = false) { lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0; snow = S.weather.base < 0 ? 0.62 : 0; snowFell = !!lay; watchSky(); }
 export function installPage() {
   air = kitWind(stage);

@@ -238,10 +238,10 @@ if (keeper) {
   addEventListener('pagehide', keep);
 }
 // Markers to return to: where the watcher came in, the moment before each thing they did, each midnight, each new year.
-// The ten newest are kept, and six new years.
+// The ten newest are kept, and six new years. Each keeps whether snow lay on the roofs then (snowLay), to bind it with.
 function snapshot(label, yearly = false) {
   noisy = true;
-  state.snaps.push({ label, data: sim.save(), pop: S.people.length, yearly });
+  state.snaps.push({ label, data: sim.save(), pop: S.people.length, yearly, snowLay: snowFell });
   let days = 0, years = 0; for (let i = state.snaps.length - 1; i >= 0; i--) { const s = state.snaps[i]; if (s.yearly ? ++years > 6 : ++days > 10) state.snaps.splice(i, 1); }
 }
 
@@ -457,7 +457,8 @@ say(kept ? 'Finding the valley as you left it…' : 'Raising the land…'); awai
 if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; await keeper.aside(); }
 if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
 const skipDays = +(query.get('skip') ?? 0);
-if (skipDays > 0) { say('Letting the days pass…'); await next(); for (let d = 0; d < skipDays; d++) { sim.stepMs(24 * MS); if (d % 6 === 5) await next(); } bind(sim); }
+// (an hour a stride through live, so that every fall of snow and every thaw is seen, and the bind after keeps what was)
+if (skipDays > 0) { say('Letting the days pass…'); await next(); for (let d = 0; d < skipDays; d++) { for (let h = 0; h < 24; h++) live(MS); if (d % 6 === 5) await next(); } bind(sim, snowFell); }
 const v0 = S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2);
 if (kept) {
   // as it was left: the speed (or the pause), the place being looked at and how near, and whoever was being followed

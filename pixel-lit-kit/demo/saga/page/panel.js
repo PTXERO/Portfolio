@@ -398,7 +398,7 @@ export function createPanel(ctx) {
     if (d.v) { const v = vOf(+d.v); if (v) focusOn(v.x, v.z); return; }
     if (d.go) { const [x, z] = d.go.split(',').map(Number); return focusOn(x, z); }
     if (d.tool) { const on = state.tool === d.tool ? null : d.tool; if (on && phone.matches) setSheet(0); return setTool(on); }
-    if (d.snap) { const s = state.snaps[+d.snap]; state.snaps.length = +d.snap + 1; ctx.bind(ctx.createSim({ state: s.data })); ui.vision = ui.lastVision = null; ui.note = `Returned to ${s.label}.`; return update(true); }
+    if (d.snap) { const s = state.snaps[+d.snap]; state.snaps.length = +d.snap + 1; ctx.bind(ctx.createSim({ state: s.data }), s.snowLay); ui.vision = ui.lastVision = null; ui.note = `Returned to ${s.label}.`; return update(true); }
     if (d.e) { const ev = S().events.find((x) => x.id === +d.e); if (ui.tab !== 'chronicle') { ui.tab = 'chronicle'; ui.open = +d.e; } else ui.open = ui.open === +d.e ? 0 : +d.e; if (ev && ev.x != null) focusOn(ev.x, ev.z); return update(true); }
     if (d.act === 'major') ui.major = t.checked; else if (d.act === 'back') { state.sel = 0; state.follow = false; } else if (d.act === 'follow') state.follow = t.checked;
     else if (d.act === 'foresee') foresee(d.span);
