@@ -468,7 +468,7 @@ body.lay-board.hand-left .saga #status{left:calc(var(--cover-l) + 16px)}
 .saga .chron li.cl-lines>p{margin:2px 0 4px}
 /* a cause in a story's why: "because, 28 days before:" on one line, then the cause in the record's words */
 .saga .cl-why .ev.cause>time{display:inline}
-.saga .cl-why .ev.cause>time::after{content:":"}
+.saga .cl-why .ev.cause>time::after{content:": "}
 .saga .cl-why .ev.cause>time+span{display:block}
 .saga .ev.cause.soft::before{content:"before it: "}
 .saga .ev.cause.soft.far::before{content:"this goes back to: "}
@@ -574,9 +574,9 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 @media (prefers-reduced-motion:reduce){.saga .fire.live{animation:none}.saga #status.said{animation:none}}
 /* lives and places (build 31): where a life and a family open from; a family as rows, a step in for each generation; the
    buttons that lead on from a long page stay at its foot */
-.saga .c-secs .row[data-key=go]{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}
-.saga .c-secs .row[data-key=go] a.ln{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ember);text-decoration:none;background:var(--plank);box-shadow:inset 2px 2px 0 var(--lip),inset -2px -2px 0 var(--pit),0 0 0 2px var(--soot);clip-path:var(--notch)}
-.saga .c-secs .row[data-key=go] a.ln:hover{background:var(--plank-hi);color:var(--flame)}
+.saga .card2 .row[data-key=go]{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:2px 0 8px}
+.saga .card2 .row[data-key=go] a.ln{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ember);text-decoration:none;background:var(--plank);box-shadow:inset 2px 2px 0 var(--lip),inset -2px -2px 0 var(--pit),0 0 0 2px var(--soot);clip-path:var(--notch)}
+.saga .card2 .row[data-key=go] a.ln:hover{background:var(--plank-hi);color:var(--flame)}
 .saga .rows.kin{margin:0 0 6px;padding:0;list-style:none}
 .saga .rows.kin>li{padding-left:calc(4px + var(--g,0) * 12px)}
 .saga .rows.kin>li.self{background:var(--board);box-shadow:inset 4px 0 0 var(--ember)}
@@ -587,14 +587,25 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
 .saga .card2[data-kind=life] .cl-why .ev.say>span,.saga .card2[data-kind=grave] .ev.say>span{color:var(--straw)}
 .saga h3.yr-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;margin:10px 0 2px}
 .saga h3.yr-h small{font:var(--size)/calc(20px * var(--k)) var(--type);letter-spacing:0;text-transform:none}
+/* a year of a village's stories is a button that opens and shuts it (the newest stands open); a heading over a run of
+   a card's sections ('Its history', 'How it stands now') */
+.saga h3.yr-h{margin:4px 0 0}
+.saga h3.yr-h::after{display:none}
+.saga h3.yr-h .yr-t{display:flex;flex:1;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-height:44px;padding:8px 0 0;box-sizing:border-box;font:inherit;color:inherit;text-align:left;background:none;border:0;box-shadow:none;border-top:2px solid var(--board)}
+.saga h3.yr-h .yr-t::before{content:"+";flex:none;width:calc(14px * var(--k));color:var(--ember)}
+.saga h3.yr-h .yr-t[aria-expanded=true]::before{content:"-"}
+.saga h3.yr-h .yr-t small{color:var(--straw)}
+.saga .c-secs h3.sec-h{margin:14px 0 4px}
+.saga .c-secs h3.sec-h:first-child{margin-top:4px}
 .saga .vnum .tally{margin:0 0 6px;padding:0;list-style:none}
 /* on a phone the Village book's tabs stand in rows: five villages do not fit one, and a strip that scrolls sideways hides some */
 body.lay-phone .saga .bookpane[data-book=village] .pg-tabs{flex-wrap:wrap;overflow-x:visible}
 /* the big map's pins (build 31): under the map, the span of years with its two steps, and the pin chosen */
-.saga .mappins{position:fixed;z-index:7;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:6px 8px 0;background:var(--board);border:2px solid var(--lip);box-shadow:0 0 0 2px var(--soot);scrollbar-width:thin;scrollbar-color:var(--grain) var(--pit)}
+.saga .mappins{position:fixed;z-index:7;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;background:var(--board);border:2px solid var(--lip);box-shadow:0 0 0 2px var(--soot)}
+.saga .mappins .mp-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:6px 8px 0;scrollbar-width:thin;scrollbar-color:var(--grain) var(--pit)}
 .saga .mappins[hidden]{display:none}
 .saga .mappins p{margin:4px 0}
-.saga .mappins>:last-child{margin-bottom:8px}
+.saga .mappins .mp-scroll>:last-child{margin-bottom:8px}
 .saga .mappins button{min-width:44px;min-height:44px}
 .saga .mappins .mp-bar{display:flex;align-items:center;gap:6px}
 .saga .mappins .mp-bar .mp-span{flex:1;min-width:0;text-align:center;font-weight:400;color:var(--flame)}
@@ -606,11 +617,11 @@ body.lay-phone .saga .bookpane[data-book=village] .pg-tabs{flex-wrap:wrap;overfl
 .saga .mappins .mp-t{color:var(--bone)}
 .saga .mappins .mp-pin,.saga .mappins .mp-rest{margin-top:6px;padding-top:6px;border-top:2px solid var(--grain)}
 .saga .mappins .mp-b{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.saga .mappins .mp-foot{position:sticky;bottom:0;z-index:1;margin:0 -8px;padding:6px 8px;background:var(--board);border-top:2px solid var(--grain)}
+.saga .mappins .mp-foot{flex:none;margin:0;padding:6px 8px;border-top:2px solid var(--grain)}
 .saga .mappins .fold,.saga .mappins .more{padding:0 10px;color:var(--ember)}
 .saga .mappins .fold[aria-expanded=true]{color:var(--soot)}
 .saga .mappins .rows{margin:0;padding:0;list-style:none}
-.saga .mappins .rows>li{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:4px 0;border-top:1px solid var(--grain);cursor:pointer;color:var(--bone)}
+.saga .mappins .rows>li{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-height:44px;padding:4px 0;border-top:1px solid var(--grain);cursor:pointer;color:var(--bone);text-align:left}
 .saga .mappins .rows>li time{color:var(--straw)}
 .saga .mappins .mp-lines{padding-left:8px;border-left:2px solid var(--grain)}
 .saga .clockpane .keptl{margin:6px 0;padding:0;list-style:none}
