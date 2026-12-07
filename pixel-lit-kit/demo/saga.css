@@ -517,6 +517,12 @@ body.lay-phone .saga .coach{top:auto;bottom:calc(var(--cover-b) + 12px)}
    its sentence, and one row for Why? (its why unfolds beneath) and Go there; then the smaller things, a button that stays
    at the card's foot while the card scrolls within itself. */
 .saga .catchup{max-height:calc(100% - var(--cover-t) - var(--cover-b) - 24px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px;padding-bottom:0}
+/* a notice that stays until it is tapped (build 31: what was kept, what could not be read): it stands where the catch-up
+   card does, and the catch-up card stands below it while both are up */
+.saga .keepnote{padding-bottom:10px}
+.saga .keepnote .kn-acts{margin:6px 0 0;padding-right:8px}
+.saga .keepnote .kn-acts button{min-height:44px;min-width:72px}
+.saga .keepnote:not([hidden])~.catchup{top:calc(var(--cover-t) + 22px + var(--kn-h,0px));max-height:calc(100% - var(--cover-t) - var(--cover-b) - 34px - var(--kn-h,0px))}
 .saga .catchup .cu-top{display:flex;gap:8px;align-items:flex-start}
 .saga .catchup .cu-t{flex:1;margin:4px 0;color:var(--bone)}
 .saga .catchup .cu-x{flex:none;width:44px;min-height:44px;padding:0;color:var(--straw)}
@@ -610,3 +616,6 @@ body.lay-phone .saga .bookpane[data-book=village] .pg-tabs{flex-wrap:wrap;overfl
 .saga .clockpane .keptl{margin:6px 0;padding:0;list-style:none}
 .saga .clockpane .keptl>li{margin:0 0 8px;padding:6px 8px;border-left:4px solid var(--grain);background:var(--pit)}
 .saga .clockpane .keptl p{margin:0 0 6px}
+.saga .clockpane .keptl button{min-width:120px}
+.saga .clockpane .ask{margin:6px 0;padding:6px 8px;border-left:4px solid var(--ember);background:var(--pit)}
+.saga .clockpane .ask p{margin:0 0 6px}

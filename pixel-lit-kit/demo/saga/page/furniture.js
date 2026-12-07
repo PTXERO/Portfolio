@@ -140,10 +140,27 @@ export function createFurniture(ctx) {
     else if (rest) UI.openBook('chronicle', 'away');
     else open(a.dataset.ref, { fresh: true });
   });
+  // A notice that stays until it is tapped (saga.js tellKept: what was kept before an update, what could not be read,
+  // when nothing done is being kept): a sentence, a button or two, and a way to put it away. Nothing in it runs by
+  // itself. It stands where the catch-up card does; with both up, the catch-up card stands below it (--kn-h).
+  const knText = h('p', { class: 'cu-t' }), knX = h('button', { type: 'button', class: 'cu-x', 'aria-label': 'Put it away' }, ico('close', 2)), knActs = h('div', { class: 'row kn-acts' });
+  const noteCard = h('section', { class: 'catchup keepnote', role: 'status', hidden: true, 'aria-label': 'About the valley kept in this browser' }, h('div', { class: 'cu-top' }, knText, knX), knActs);
+  let noteActs = [];
+  const noteRoom = () => root.style.setProperty('--kn-h', noteCard.hidden ? '0px' : `${noteCard.offsetHeight}px`);
+  function notice(spec) {
+    noteActs = spec ? spec.acts || [] : [];
+    if (spec) { UI.setText(knText, spec.text); knActs.replaceChildren(...noteActs.map((a, i) => h('button', { type: 'button', 'data-kn': String(i) }, a.label))); UI.setAttr(noteCard, 'data-id', spec.id || ''); }
+    UI.setAttr(noteCard, 'hidden', !spec); noteRoom();
+    return !!spec;
+  }
+  knX.onclick = () => notice(null);
+  knActs.addEventListener('click', (e) => { const b = e.target.closest('[data-kn]'), a = b ? noteActs[+b.dataset.kn] : null; if (a && a.go() !== false) notice(null); });
+  // the clock opened at one of its headings (the kept valleys)
+  const toClock = (id) => { if (!UI.state.menu) UI.toggleMenu('worlds'); clock.show(id); };
   const inview = createInView({ screenOf: (pos) => screenOf(pos, free0 || measure()), free: () => free0 || measure(), open: (ref) => open(ref, { fresh: true }), canvas: ctx.canvas });
   UI.visible = (ref) => inview.visible(ref);
   for (const b of books()) b.set?.({ inView: (ref) => inview.visible(ref) });
-  saga.append(strip, bar, board, coach.el, catchCard, inview.el);
+  saga.append(strip, bar, board, coach.el, noteCard, catchCard, inview.el);
   body.prepend(inview.link);
   applyText = (v) => { root.style.setProperty('--k', v === 'larger' ? String(4 / 3) : '1'); body.classList.toggle('larger', v === 'larger'); if (lay) relayout(); };
   applyHand = (v) => { body.classList.toggle('hand-left', v === 'left'); if (lay) relayout(); };
@@ -170,6 +187,7 @@ export function createFurniture(ctx) {
     if (next !== lay) { body.classList.remove(`lay-${lay}`); lay = next; body.classList.add(`lay-${lay}`); }
     const sh = strip.offsetHeight, bh = bar.offsetHeight, bw = bar.offsetWidth; sized = sh + 'x' + bh + 'x' + bw;
     root.style.setProperty('--strip-h', `${sh}px`); root.style.setProperty('--bar-h', `${lay === 'phone' ? bh : 0}px`); root.style.setProperty('--bar-w', `${lay === 'phone' ? 0 : bw}px`);
+    if (noteCard && !noteCard.hidden) noteRoom();
     sizeSheet(); reframe();
   }
 
@@ -405,6 +423,7 @@ export function createFurniture(ctx) {
     if (state.skip) { ctx.pass(0); return true; }
     if (UI.state.stack.length || UI.state.book || UI.state.menu) { UI.back(); return true; }
     if (!catchCard.hidden) { UI.setAttr(catchCard, 'hidden', true); return true; }
+    if (!noteCard.hidden && noteCard.dataset.id !== 'nocopy') { notice(null); return true; }      // (a choice that has to be made is not put away by a key)
     return false;
   }
   addEventListener('keydown', (e) => {
@@ -459,12 +478,12 @@ export function createFurniture(ctx) {
   const hooks = {
     open: (ref, o = {}) => open(ref, { fresh: true, ...o }),
     screenOf: (ref) => { const pos = UI.posOf(ref); return pos ? screenOf(pos, free0 || measure()) : null; },
-    state: () => { const s = UI.state; return { mode, lay, book: s.book && { ...s.book }, menu: s.menu, stack: [...s.stack], sheet: s.sheet, d: s.d, coach: coach.step, inview: inview.open, catchup: !catchCard.hidden }; },
+    state: () => { const s = UI.state; return { mode, lay, book: s.book && { ...s.book }, menu: s.menu, stack: [...s.stack], sheet: s.sheet, d: s.d, coach: coach.step, inview: inview.open, catchup: !catchCard.hidden, notice: noteCard.hidden ? '' : noteCard.dataset.id || 'on' }; },
     visible: (ref) => inview.visible(ref),
     get look() { return UI.top(); },
   };
   return {
-    tap, escape, open, measure, aimAbove, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, hooks, drawBook,
+    tap, escape, open, measure, aimAbove, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, notice, toClock, hooks, drawBook,
     tick: (now) => UI.tick(now),
     get mode() { return mode; },
     get lay() { return lay; },

@@ -4,8 +4,9 @@
 //   speed     how fast time runs (every speed a 44 px stop), letting time pass (an hour to a year), your clock
 //   back      turning back time: the markers kept (on arrival, before each thing you do, at midnight and each new year)
 //   ahead     the loom (a copy of the world run ahead in secret), and your powers
-//   worlds    save, load, download, a new world from a seed; what is kept from before an update, with 'Go back' (build
-//             31: saga.js goBack, keep.js); time passing while you are away
+//   worlds    save, load, download, a new world from a seed; the kept valleys, each with its way back (build 31: a
+//             valley is never written over without a copy being kept first; saga.js goBack and putAside, keep.js);
+//             time passing while you are away
 //   comfort   this valley's figures, the text step and the hand, the first visit again, the keys and the other pages, about
 // build 25 kept all of this on its Powers tab and over the side board; the weather's powers are a book of their own
 // ('powers', not on the bar: the rail's Powers button, W, and a row here reach it) until UI-2 gives them a belt. While
@@ -25,7 +26,8 @@ export const KIT = [['./index.html', 'Campfire'], ['./characters.html', 'Charact
 export const LEDE = 'A valley, a fire, and eleven people, in real time: a second is a second and a year is 365 days. Every choice is somebody\'s and every action is drawn. Slide the speed up, or let time pass. You are the weather.';
 
 // what the pane and the powers book share: the last power's outcome and the loom's visions (the page's own, not the world's)
-export const ui = { note: '', vision: null, lastVision: null, kept: '' };
+// (kept: what the kept valleys' part last has to say; ask: a question the watcher has to answer before a valley is let go)
+export const ui = { note: '', vision: null, lastVision: null, kept: '', ask: null };
 let ctxNow = null;
 
 // The powers: a book of their own until UI-2 puts them on a belt over the picture.
@@ -73,26 +75,45 @@ export function createClockPane(ctx) {
   const boxes = [
     [backBox, () => `<p class="muted">It will go the same way unless you act.</p><div class="fam-row">${state.snaps.map((s, i) => `<button type="button" data-snap="${i}">${esc(s.label)} · ${s.pop}</button>`).join('') || '<span class="muted">No markers yet.</span>'}</div>`, () => state.snaps.map((s) => s.label).join('|')],
     [loomBox, loomHtml, () => { const v = ui.vision; return v ? `${v.running ? v.progress : v.from}|${v.changed ? 1 : 0}` : ''; }],
-    [worldsBox, () => `<div class="row"><button type="button" data-act="save">Save</button><button type="button" data-act="load">Load</button><button type="button" data-act="export">Download</button></div><div class="row"><label>Seed <input type="number" class="seed" value="${S.seed}" min="1" max="99999"></label><button type="button" data-act="new">New world</button></div>`, () => String(S.seed)],
-    [keptBox, keptHtml, () => { const k = ctx.kept; return k ? `${k.copies.map((m) => m.key).join(',')}|${k.same}|${k.held ? k.held.b : ''}|${k.copied}|${ui.kept}` : ''; }],
+    [worldsBox, () => `<div class="row"><button type="button" data-act="save">Save</button><button type="button" data-act="load">Load</button><button type="button" data-act="export">Download</button></div><div class="row"><label>Seed <input type="number" class="seed" value="${S.seed}" min="1" max="99999"></label><button type="button" data-act="new">New world</button></div>${askHtml('worlds')}`, () => `${S.seed}|${askKey()}`],
+    [keptBox, keptHtml, () => { const k = ctx.kept; return k ? `${k.copies.map((m) => m.key).join(',')}|${k.same}|${k.undo}|${k.fresh}|${k.held ? `${k.held.why}${k.held.what || ''}` : ''}|${k.copied}|${ui.kept}|${askKey()}` : ''; }],
     [awayBox, () => { const keeps = ctx.keeps !== 'none'; return `<div class="row"><label class="check"><input type="checkbox" data-act="away" ${state.away ? 'checked' : ''}${keeps ? '' : ' disabled'}>Time passes while you are away</label></div><p class="muted">${!keeps ? 'This browser will not let the page keep anything, so this world lasts only as long as the page stays open.' : state.away ? 'The world keeps itself in this browser: nobody has to save it. Hide the page or close it and the valley goes on at the speed you left it, for up to a year of its own time. Leave it paused and it waits for you.' : 'The world keeps itself in this browser: nobody has to save it. While you are away it waits for you.'}</p>`; }, () => `${state.away}|${ctx.keeps}`],
     [valleyBox, () => `World ${S.seed} · ${S.events.length} events remembered · ${S.gods} acts of god.${ui.note ? ` ${esc(ui.note)}` : ''}`, () => `${S.seed}|${S.events.length}|${S.gods}|${ui.note}`],
   ];
   const keys = boxes.map(() => null);
-  // What is kept from before an update (build 31): each copy said in a sentence, with the way back to it. The day a copy
-  // was made is the watcher's own day; the valley's own date is said where the record gives its hour.
+  // The kept valleys (build 31, keep.js): each copy said in a sentence, with the way back to it. The day a copy was made
+  // is the watcher's own day; the valley's own date is said where the record gives its hour. A copy is made before an
+  // update first opens a valley (the last two are kept), and of the valley on the screen when the watcher goes back to
+  // a copy, begins a new world or loads a saved one (up to three: a fourth is kept only once the watcher has agreed to
+  // let the oldest go, which is what ui.ask asks).
+  const OWNED = { back: 'The valley you had when you went back', new: 'The valley you had before you began a new one', load: 'The valley you had before you loaded a saved one', found: 'A valley that was kept here and that this page had not opened' };
+  const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), at = (m) => (m.t != null ? `, at ${when(m.t)}` : '');
+  const sayCopy = (m) => (m.why === 'update' ? `Your valley as an earlier version of this page left it${at(m)}. Kept on ${day(m.at)}, before the update first opened it.` : `${OWNED[m.why] || OWNED.found}${at(m)}. Put aside on ${day(m.at)}.`);
+  const askKey = () => (ui.ask ? `${ui.ask.act}|${ui.ask.why}|${ui.ask.drop}` : '');
+  function askHtml(where) {
+    const a = ui.ask; if (!a || a.where !== where) return '';
+    const k = ctx.kept, d = a.drop && k ? k.copies.find((m) => m.key === a.drop) : null, doing = a.act.startsWith('back:') ? 'go back' : a.act === 'load' ? 'load the saved world' : 'begin a new world';
+    const said = d ? sayCopy(d) : '';
+    return a.why === 'full' && d
+      ? `<div class="ask"><p class="note">Three valleys that you put aside are kept already. To keep the valley you have now as well, the oldest of them must be let go: ${esc(said.charAt(0).toLowerCase() + said.slice(1))}</p><div class="row"><button type="button" data-act="ask:yes">Let it go and ${doing}</button><button type="button" data-act="ask:no">Stay here</button></div></div>`
+      : `<div class="ask"><p class="note">The valley you have now could not be kept first: this browser would not take a copy of it. If you ${doing} all the same, it is gone.</p><div class="row"><button type="button" data-act="ask:yes">${doing.charAt(0).toUpperCase() + doing.slice(1)} without keeping it</button><button type="button" data-act="ask:no">Stay here</button></div></div>`;
+  }
   function keptHtml() {
-    const k = ctx.kept, day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    if (!k) return '<p class="muted">Nothing is kept here, so there is no copy to go back to.</p>';
-    if (k.held) return `<p class="note">This browser holds a valley that a newer version of this page saved (build ${+k.held.b}). This page is build ${k.build}: it has not opened that valley and will not write over it, so nothing done here is kept. Load the page again to get the newer version.</p>`;
-    const at = (m) => (m.t != null ? `, at ${when(m.t)}` : '');
-    const one = (m) => (m.why === 'back'
-      ? `<li><p>The valley you had when you went back${at(m)}. Put aside on ${day(m.at)}.</p><div class="row"><button type="button" data-act="back:${esc(m.key)}">Undo going back</button></div></li>`
-      : `<li><p>Your valley as ${m.b != null ? `build ${+m.b}` : 'an earlier build'} left it${at(m)}. Kept on ${day(m.at)}, before the update first opened it.</p><div class="row"><button type="button" data-act="back:${esc(m.key)}">Go back</button></div></li>`);
+    const k = ctx.kept;
+    if (!k) return '<p class="muted">This browser will not let the page keep anything, so there is no copy to go back to.</p>';
+    const h = k.held, load = '<div class="row"><button type="button" data-act="reload">Load the page again</button></div>';
+    if (h && h.why === 'newer') return `<p class="note">This browser holds a valley that a newer version of this page saved. This older page has not opened that valley and will not write over it, so nothing done here is kept. Load the page again to get the newer version.</p>${load}`;
+    if (h && h.why === 'unread') return `<p class="note">The valley kept in this browser could not be read this time. It has not been touched, and nothing done here is kept.</p>${load}`;
+    const held = !h ? '' : h.why === 'nocopy' && h.what === 'new' ? `<p class="note">You asked for a new valley, but the valley kept in this browser could not be put aside first. It has not been touched, and nothing done in this new one is kept.</p>${load}`
+      : h.why === 'nocopy' ? '<p class="note">No copy of your valley could be kept before this update. So that your valley is not written over, nothing done now is kept.</p><div class="row"><button type="button" data-act="choose">Choose what to do</button></div>'
+        : `<p class="note">A valley is kept in this browser that this page did not open, and there is no room left to keep a copy of it. It has not been touched, and nothing done here is kept. Load the page again to open it.</p>${load}`;
     const list = k.copies.slice().reverse();
-    return `<p class="muted">Before an update first opens your valley, a copy of it as it was is kept in this browser. The last two copies are kept.</p>${
-      k.copied === 'failed' ? '<p class="note">No copy could be kept before this update: this browser had no room for it.</p>' : ''}${
-      list.length ? `<ul class="keptl">${list.map(one).join('')}</ul><p class="muted">Going back opens the copy as it was left, and first puts the valley you have now aside as a copy in its turn, so going back can be undone.</p>` : '<p class="muted">None is kept yet.</p>'}${
+    const one = (m) => {
+      const here = k.fresh && k.from && k.from.key === m.key;
+      return `<li><p>${esc(sayCopy(m))}${here ? ' This is the valley on the screen now.' : ''}</p>${here || h ? '' : `<div class="row"><button type="button" data-act="back:${esc(m.key)}">${m.key === k.undo ? 'Undo going back' : 'Go back'}</button></div>`}${ui.ask && ui.ask.act === `back:${m.key}` ? askHtml('kept') : ''}</li>`;
+    };
+    return `${held}<p class="muted">A valley is never written over without a copy of it being kept first in this browser: before an update first opens it, when you go back to a copy, and when you begin a new world or load a saved one (a valley less than a day old is not kept). The last two copies from before updates are kept, and up to three valleys that you put aside yourself.</p>${
+      list.length ? `<ul class="keptl">${list.map(one).join('')}</ul>${h ? '' : '<p class="muted">Going back opens the copy as it was left. The valley you have now is first put aside as a copy in its turn, so going back can be undone.</p>'}` : '<p class="muted">None is kept yet.</p>'}${
       ui.kept ? `<p class="note">${esc(ui.kept)}</p>` : ''}`;
   }
   function loomHtml() {
@@ -122,7 +143,7 @@ export function createClockPane(ctx) {
     item(40, 'ahead', 'loom', 'Look ahead: the loom', () => [h('p', { class: 'muted' }, 'Run a copy of the world ahead in secret. Nothing here is chance: unless you interfere, this is exactly what will happen.'), loomBox]);
     item(45, 'ahead', 'powers', 'Your powers', () => [h('div', { class: 'row' }, btn('The weather\'s powers', () => UI.openBook('powers')))]);
     item(50, 'worlds', 'worlds', 'Worlds', () => [worldsBox]);
-    item(52, 'worlds', 'kept', 'Kept before an update', () => [keptBox]);
+    item(52, 'worlds', 'kept', 'Kept valleys', () => [keptBox]);
     item(55, 'worlds', 'away', 'While you are away', () => [awayBox]);
     item(60, 'comfort', 'valley', 'This valley', () => [valleyBox]);
     item(70, 'comfort', 'comfort', 'Comfort', () => [h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Text'), ...textBtns), h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Hand'), ...handBtns), h('div', { class: 'row' }, again)]);
@@ -144,15 +165,49 @@ export function createClockPane(ctx) {
     const t = e.target.closest('[data-snap],[data-span],[data-act]'); if (!t) return; const d = t.dataset;
     if (d.snap) { const s = state.snaps[+d.snap]; state.snaps.length = +d.snap + 1; ctx.bind(ctx.createSim({ state: s.data }), s.snowLay); ui.vision = ui.lastVision = null; ui.note = `Returned to ${s.label}.`; ctx.say(ui.note); return update(true); }
     if (d.span) { foresee(d.span); return; }
-    if (d.act.startsWith('back:')) { ui.kept = 'Going back…'; update(true); ctx.goBack(d.act.slice(5)).then((ok) => { ui.kept = ok ? '' : 'The copy could not be opened. Nothing was changed.'; update(true); }); return; }
+    if (d.act.startsWith('back:')) {
+      // (three of the watcher's own valleys kept already, and this one to be put aside as well: which is to go is asked first)
+      const key = d.act.slice(5), k = ctx.kept; ui.kept = '';
+      if (k && !k.fresh && !k.fits(key)) { ui.ask = { act: d.act, why: 'full', drop: k.copies.filter((m) => m.why !== 'update' && m.key !== key)[0].key, where: 'kept' }; return update(true); }
+      return goBackTo(key, {});
+    }
+    if (d.act === 'ask:no') { ui.ask = null; return update(true); }
+    if (d.act === 'ask:yes') { const a = ui.ask; ui.ask = null; if (!a) return update(true); return a.act.startsWith('back:') ? goBackTo(a.act.slice(5), { drop: a.drop }) : replace(a, a.why === 'full' ? { drop: a.drop } : { force: true }); }
+    if (d.act === 'reload') { location.reload(); return; }
+    if (d.act === 'choose') { ctx.tellKept?.(); return; }
+    if (d.act === 'new') return replace({ act: 'new', seed: Math.max(1, +el.querySelector('.seed').value || 1) }, {});
+    if (d.act === 'load') {
+      let data = null, made = null; try { data = localStorage.getItem('emberwick-saga'); } catch { /* blocked */ }
+      if (!data) ui.note = 'No saved world found in this browser.';
+      else try { made = ctx.createSim({ state: data }); } catch { ui.note = 'The saved world could not be opened.'; }
+      return made ? replace({ act: 'load', made }, {}) : update(true);
+    }
     if (d.act === 'away') ctx.setAway(t.checked);
     else if (d.act === 'save') { try { localStorage.setItem('emberwick-saga', sim.save()); ui.note = `Saved at ${when(S.t)}.`; } catch { ui.note = 'This browser would not store the save. Use Download instead.'; } }
-    else if (d.act === 'load') { let data = null; try { data = localStorage.getItem('emberwick-saga'); } catch { /* blocked */ } if (data) { ctx.bind(ctx.createSim({ state: data })); state.snaps.length = 0; ui.vision = ui.lastVision = null; ui.note = `Loaded: ${when(S.t)}.`; } else ui.note = 'No saved world found in this browser.'; }
     else if (d.act === 'export') { const a = h('a', { href: URL.createObjectURL(new Blob([sim.save()], { type: 'application/json' })), download: `emberwick-saga-${S.seed}-year${sim.calendar().year}.json` }); a.click(); URL.revokeObjectURL(a.href); }
-    else if (d.act === 'new') { const seed = Math.max(1, +el.querySelector('.seed').value || 1); ctx.bind(ctx.createSim({ seed })); state.snaps.length = 0; state.sel = 0; ui.vision = ui.lastVision = null; const v = S.villages[0]; ctx.focusOn(v.x, v.z); ui.note = `A new world: seed ${seed}.`; }
     else return;
     update(true);
   });
+  const goBackTo = (key, o) => {
+    ui.kept = 'Going back…'; update(true);
+    ctx.goBack(key, o).then((res) => { ui.kept = res === 'done' ? '' : res === 'unkept' ? 'The valley you have now could not be put away first, so nothing was changed.' : 'That copy would not open. Nothing was changed: both valleys are as they were.'; update(true); });
+  };
+  // Another world takes this one's place (a new one from a seed, a saved one loaded): the valley on the screen is kept as
+  // a copy first (saga.js putAside). Where it cannot be, the watcher is asked before anything is let go.
+  async function replace(a, o) {
+    let res = 'none';
+    if (!o.force) {
+      ui.ask = null; ui.note = 'Keeping the valley you have…'; update(true);
+      res = await ctx.putAside(a.act, o); ui.note = '';
+      if (res === 'full') { ui.ask = { ...a, why: 'full', drop: ctx.kept.copies.filter((m) => m.why !== 'update')[0].key, where: 'worlds' }; return update(true); }
+      if (res === 'failed') { ui.ask = { ...a, why: 'failed', drop: null, where: 'worlds' }; return update(true); }
+    }
+    const kept = res === 'kept' ? ' The valley you had is kept: it is under Kept valleys, below.' : '';
+    if (a.act === 'new') { ctx.bind(ctx.createSim({ seed: a.seed })); state.sel = 0; const v = S.villages[0]; ctx.focusOn(v.x, v.z); ui.note = `A new world: seed ${a.seed}.${kept}`; }
+    else { ctx.bind(a.made); ui.note = `Loaded: ${when(S.t)}.${kept}`; }
+    state.snaps.length = 0; ui.vision = ui.lastVision = null;
+    update(true);
+  }
 
   // --- the loom: run a copy of the world ahead ---------------------------------------------------------------------------
   const SPANS = { day: [DAY, 2, 'day'], week: [7 * DAY, 2, 'week'], season: [SEASON, 3, 'season'], year: [YEAR, 3, 'year'] };
@@ -196,7 +251,8 @@ export function createClockPane(ctx) {
     shown = open;
   }
   // a segment asked for (the menu's segment): brought into view
-  function show(seg) { const box = segs[seg]; if (box && seg !== 'speed') box.scrollIntoView({ block: 'start' }); else el.scrollTop = 0; }
+  // (or one heading asked for by name: 'kept', the kept valleys)
+  function show(seg) { const box = seg === 'kept' ? keptBox.previousElementSibling : segs[seg]; if (box && seg !== 'speed') box.scrollIntoView({ block: 'start' }); else el.scrollTop = 0; }
   // A power was used: note it, and remember that any earlier vision is now out of date.
   function acted(tool, ev) { const e = S.events.find((x) => x.id === ev); ui.note = e ? e.text : 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; ctx.say(ui.note); update(true); }
   update(true);
