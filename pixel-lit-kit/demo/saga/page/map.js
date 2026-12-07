@@ -5,10 +5,10 @@
 // (panel.js), moved here word for word; the names it letters are found again by the same measure when clicked.
 // It schedules nothing of its own: it is drawn when the furniture's second asks (the small one on a wide window, the big
 // one while it shows) and when it is shown.
-import * as hub from './hub.js?b=27';
-import { VCOL } from './hub.js?b=27';
-import { YEAR, SEASON, WALKS } from '../sim.js?b=27';
-import { WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=27';
+import * as hub from './hub.js?b=28';
+import { VCOL } from './hub.js?b=28';
+import { YEAR, SEASON, WALKS } from '../sim.js?b=28';
+import { WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=28';
 
 const FONT = '18.6667px "Jersey 10", ui-monospace, Menlo, Consolas, monospace';            // the size at which its dots are whole pixels
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };

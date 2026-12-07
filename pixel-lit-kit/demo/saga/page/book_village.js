@@ -5,8 +5,8 @@
 // neighbours (build 25's History tab, village by village). The sections this file adds are registered as book sections
 // with also: 'village', so the village's card (a tap on its green) shows them too: one registration, two places.
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, VCOL } from './hub.js?b=27';
-import { pA, esc, many, evText, thoughtWord } from './cards.js?b=27';
+import { UI, sim, S, VCOL } from './hub.js?b=28';
+import { pA, esc, many, evText, thoughtWord } from './cards.js?b=28';
 
 // --- what is on their minds: why each chose what they are doing, and the thoughts weighing on them, tallied with names ---
 function tally(v) {

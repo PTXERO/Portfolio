@@ -11,7 +11,7 @@
 // (No three.js here, and no objects of its: the page makes its objects in the order build 24 made them.)
 // The shell (UI-0's core, shell.js): one for the page, made here so that every module registers its pickers, cards and
 // sections into the same one. It reads the world it is bound to (setWorld binds it) and never writes it.
-import { createShell } from './shell.js?b=27';
+import { createShell } from './shell.js?b=28';
 export const UI = createShell();
 UI.worldRefs();
 
