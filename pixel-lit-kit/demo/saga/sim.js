@@ -14,6 +14,7 @@ import { installWild } from './wild.js?b=28';
 import { installSick, ILL } from './sick.js?b=28';
 import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=28';
 import { installStats, profiler, within, hashText } from './stats.js?b=28';
+import { installStory } from './story.js?b=28';
 
 export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=28';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
@@ -1799,6 +1800,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   within(C, 'wild', installWild);
   within(C, 'sickness', installSick);
   installStats(C);
+  installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
 
@@ -1855,7 +1857,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     save: () => pack(S),
     hash: () => hashText(pack(S)),
     fork: () => createSim({ state: structuredClone(S) }),
-    person: C.anyone, village, why: C.why, taleText: C.taleText, title: C.title, held: C.held, saga: C.saga, placeAt: C.placeAt,
+    person: C.anyone, village, why: C.why, story: C.story, taleText: C.taleText, title: C.title, held: C.held, saga: C.saga, placeAt: C.placeAt,
     god: (kind, x, z) => { const e = C.god(kind, x, z); if (unsettled()) settleLines(); return e; },
     foodDays: (v) => C.foodDays(v),
   };
