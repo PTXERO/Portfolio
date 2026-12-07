@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=30';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=30';
-import { num } from './legends.js?b=30';
-import { shapeAnimal } from './shape.js?b=30';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=31';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=31';
+import { num } from './legends.js?b=31';
+import { shapeAnimal } from './shape.js?b=31';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;

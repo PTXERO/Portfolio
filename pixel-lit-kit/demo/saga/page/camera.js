@@ -2,7 +2,7 @@
 // flying to what a card shows), kept within the valley, and what of the ground is in view (view.inRect), for every step
 // after it.
 import * as THREE from 'three';
-import { sim, S, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=30';
+import { sim, S, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=31';
 
 const target = new THREE.Vector3(), at = [0, 0, -1];
 function focus() {
