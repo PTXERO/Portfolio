@@ -152,8 +152,7 @@ export function createShell(env = {}) {
     const openFolds = new Set((UI.get('open') || {})[ctx.kind] || spec.open || []);
     const head = spec.head(ctx) || {};
     if (!head.name) throw new Error(`card '${ctx.kind}': head(ctx) gives no name`);
-    const m = { ref, kind: ctx.kind, head, also: [...new Set(opts.also || [])].filter((a) => a !== ref && R.resolve(a)).slice(0, 3) };
-    m.go = spec.go ? parts(spec.go(ctx)) : null;
+    const m = { ref, kind: ctx.kind, head, go: spec.go ? parts(spec.go(ctx)) : null, also: [...new Set(opts.also || [])].filter((a) => a !== ref && R.resolve(a)).slice(0, 3) };
     m.voice = spec.voice ? UI.voice(spec.voice(ctx)) : null;
     m.now = spec.now ? parts(spec.now(ctx)) : null; if (m.now && !plain(m.now).trim()) m.now = null;
     m.gauge = spec.gauge ? spec.gauge(ctx) ?? null : null;

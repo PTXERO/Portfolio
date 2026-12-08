@@ -212,7 +212,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
     const wed = living.find((p) => p.spouse && p.say && p.home), single = living.find((p) => !p.spouse);
     const m = UI.model(`p${wed.id}`, { also: [`p${pb.id}`, `p${pb.id}`, 'p99999999', `p${wed.id}`, `p${pc.id}`] });
     const keys = Object.keys(m).filter((k) => SLOTS.includes(k));
-    check('grammar: a card\'s model comes in the one order: head, also, voice, now, gauge, why, sections, links, actions', JSON.stringify(keys) === JSON.stringify(SLOTS), keys.join(' '));
+    check('grammar: a card\'s model comes in the one order: head, go, also, voice, now, gauge, why, sections, links, actions', JSON.stringify(keys) === JSON.stringify(SLOTS), keys.join(' '));
     check('grammar: sections by order (the kind\'s own and those for every kind), a section that does not apply hidden; bodies not built until opened', m.sections.map((s) => s.key).join(' ') === 'tales family body story' && UI.model(`p${single.id}`).sections.map((s) => s.key).join(' ') === 'tales body story' && UI.body(`p${wed.id}`, 'tales').tagName === 'OL', m.sections.map((s) => s.key).join(' '));
     const want = [pb, pc].filter((p) => p !== wed).map((p) => `p${p.id}`).join(' ');
     check('grammar: links and Also chips are only refs that resolve, once each (and never the card itself); a thing on the picture gets \'Show on the picture\' first', m.links.join(' ') === `b${wed.home} v${wed.village}` && m.also.join(' ') === want && m.actions[0].label === 'Show on the picture' && m.actions[1].label === 'Follow' && m.actions.length === 2, `${m.links.join(' ')} / ${m.also.join(' ')}`);
