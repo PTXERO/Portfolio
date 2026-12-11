@@ -4,8 +4,8 @@
 // a board beside the picture) and a wide window (lay-board: one strip with the books at its right end, a board down the
 // right-hand side). The strip holds the clock (a button: the clock pane), the season and the weather, a warning when a
 // village goes hungry and the now-line (the newest event, until UI-3 scores what is happening). The bar holds pause, the
-// time chip and the four books. The rail holds the tools over the picture: a power's Cancel, the Powers, zoom, the map,
-// fullscreen (and the picture step, chip.js). The board (or the sheet) holds the card on top of the stack, a book (its
+// time chip and the four books. The rail holds the tools over the picture: a power's Cancel, the Powers, Follow the story
+// (build 32: its line and its arrow over the picture), zoom, the map, fullscreen (and the picture step, chip.js). The board (or the sheet) holds the card on top of the stack, a book (its
 // pages in a pager, its '?' in the card bar) or the clock pane (clockpane.js).
 // Over the picture, now and then: the first visit (coach.js), the catch-up card for somebody coming back (since build 29
 // the return digest: five headlines by what they are worth, each with its why and 'Go there', then how many smaller things
@@ -22,6 +22,7 @@ import { createCoach } from './coach.js?b=31';
 import { createInView } from './inview.js?b=31';
 import { away, wordOf } from './book_chronicle.js?b=31';
 import { SEASONS } from '../world.js?b=31';
+import { story, followStory } from './camera.js?b=31';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
 // build 25's tab names, as the page and its tests still ask for them (saga.panel.show): the book that carries each
@@ -39,6 +40,8 @@ const ICON = {
   plus: ['.........', '...###...', '...###...', '.#######.', '.#######.', '.#######.', '...###...', '...###...', '.........'],
   minus: ['.........', '.........', '.........', '.#######.', '.#######.', '.#######.', '.........', '.........', '.........'],
   full: ['###...###', '#.......#', '#.......#', '.........', '.........', '.........', '#.......#', '#.......#', '###...###'],
+  story: ['.........', '..#####..', '.#.....#.', '#..###..#', '#..###..#', '.#.....#.', '..#####..', '.........', '.........'],
+  arrow: ['...#.....', '...##....', '...###...', '########.', '#########', '########.', '...###...', '...##....', '...#.....'],
 };
 const icoHtml = (name, px = 2) => { let d = ''; ICON[name].forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') { let w = 1; while (row[x + w] === '#') w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w - 1; } }); return `<svg class="ico" viewBox="0 0 9 9" width="${9 * px}" height="${9 * px}" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="${d}"/></svg>`; };
 
@@ -76,8 +79,30 @@ export function createFurniture(ctx) {
   const full = tool('full', 'Fullscreen', () => { (doc.fullscreenElement ? doc.exitFullscreen() : root.requestFullscreen())?.catch?.(() => ctx.say('Fullscreen is not allowed here.')); });
   doc.addEventListener('fullscreenchange', () => { const on = !!doc.fullscreenElement; full.title = on ? 'Leave fullscreen' : 'Fullscreen'; full.setAttribute('aria-label', full.title); full.setAttribute('aria-pressed', String(on)); });
   const mapLayer = createMap({ canvas: ctx.canvas, free: () => measure(), focusOn: (x, z) => ctx.focusOn(x, z), open: (ref) => open(ref, { fresh: true }), tuck: () => { if (UI.state.stack.length) UI.closeCards(); } });
-  rail.append(cancel, powersBtn, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), mapLayer.bigBtn, ...(doc.fullscreenEnabled ? [full] : []));
-  view.append(rail);
+  // Follow the story (build 32, camera.js): off until pressed; the line over the picture says what it follows and why, and
+  // an arrow at the picture's edge points, for a moment, to a place out of view it is about to drift to. A tap or a drag
+  // on the picture, or the line's own X, turns it off.
+  const storyBtn = tool('story', 'Follow the story', () => setStory(!story.on), 'follow');
+  storyBtn.setAttribute('aria-pressed', 'false');
+  const storyText = h('span', { class: 'sl-t' }), storyX = h('button', { type: 'button', class: 'sl-x', 'aria-label': 'Stop following the story', title: 'Stop following the story' }, ico('close', 2));
+  const storyLine = h('div', { class: 'storyline', role: 'status', hidden: true }, storyText, storyX);
+  const storyArrow = h('div', { class: 'storyarrow', hidden: true, 'aria-hidden': 'true' }, ico('arrow', 3));
+  storyX.onclick = () => setStory(false);
+  function setStory(on) { followStory(on); UI.setAttr(storyBtn, 'aria-pressed', String(!!on)); UI.setAttr(storyLine, 'hidden', !on); if (!on) UI.setAttr(storyArrow, 'hidden', true); else UI.setText(storyText, story.why); ctx.wake?.(); }
+  ctx.canvas.addEventListener('pointerdown', () => { if (story.on) setStory(false); }, { capture: true });
+  // each frame while it is on: the line, and the arrow while the place it points to is out of view (two seconds at most)
+  function paintStory(now) {
+    UI.setText(storyText, story.why);
+    const f = free0 || measure(), to = story.on && story.arrow && now - story.arrow < 2200 ? story.to : null, [px, py] = to ? screenOf(to, f) : [0, 0], m = 30;
+    if (!to || (px > f.x + m && px < f.x + f.w - m && py > f.y + m && py < f.y + f.h - m)) { if (!storyArrow.hidden) UI.setAttr(storyArrow, 'hidden', true); return; }
+    // (inside the picture's free part, short of the rail of buttons down its right side)
+    const r = Math.min(f.x + f.w, rail.getBoundingClientRect().left || f.x + f.w), w = r - f.x;
+    const cx = f.x + w / 2, cy = f.y + f.h / 2, dx = px - cx, dy = py - cy, k = Math.min((w / 2 - m) / Math.max(1e-6, Math.abs(dx)), (f.h / 2 - m) / Math.max(1e-6, Math.abs(dy)));
+    storyArrow.style.transform = `translate(${(cx + dx * k).toFixed(1)}px,${(cy + dy * k).toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
+    if (storyArrow.hidden) UI.setAttr(storyArrow, 'hidden', false);
+  }
+  rail.append(cancel, powersBtn, storyBtn, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), mapLayer.bigBtn, ...(doc.fullscreenEnabled ? [full] : []));
+  view.append(rail, storyLine, storyArrow);
   const paintRail = () => {
     UI.setAttr(cancel, 'hidden', !state.tool);
     if (state.tool) UI.setText(cancel, `Cancel ${({ star: 'falling star' })[state.tool] || state.tool}`);
@@ -485,7 +510,8 @@ export function createFurniture(ctx) {
   };
   return {
     tap, escape, open, measure, aimAbove, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, notice, toClock, hooks, drawBook,
-    tick: (now) => UI.tick(now),
+    tick: (now) => { UI.tick(now); if (story.on || !storyArrow.hidden) paintStory(now); },
+    story: { set: setStory, get on() { return story.on; }, get why() { return story.why; }, get cur() { return story.cur; }, get moves() { return story.moves; }, line: storyLine, arrow: storyArrow, button: storyBtn },
     get mode() { return mode; },
     get lay() { return lay; },
     // build 25's panel, as the page and the tests still call it (saga.panel): update, a tab by its old name (the book that
