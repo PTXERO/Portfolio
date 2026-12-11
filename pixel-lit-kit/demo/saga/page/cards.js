@@ -262,52 +262,84 @@ function registerRecords() {
   const came = (e) => S.events.filter((x) => x.because && x.because.includes(e.id));
   for (const k of ['event', 'act']) UI.section(k, 'came', 50, { label: 'What came of it', when: (c) => came(c.rec).length > 0, sum: (c) => `${many(came(c.rec).length, 'thing')} followed from it`, body: (c) => `<ol class="chron">${came(c.rec).slice(-12).map((x) => evLi(x)).join('')}</ol>` });
 
-  const carriers = (t) => S.people.filter((p) => !p.gone && !S.dead[p.id] && p.lore && p.lore[t.id]);
+  // a tale: its legend (build 32). What really happened, from the line it began with; how it changed as it was retold, as a
+  // tree of the ways it has been told, each with who first told it so, when, why and what they changed; the way most tell
+  // it today; and how it came to each village. All of it asked of sim.story.legend, only while the card is open.
+  const legendOf = (c) => sim.story.legend(c.rec.id);
   UI.card('tale', {
-    head: ({ rec: t }) => ({ name: sim.title(t), sub: [STAGE[t.stage] || t.stage, ' · ', t.lost ? `lost ${when(t.lost)}` : t.far ? 'older than anyone living' : when(t.t)], pic: glyphSvg('tale') }),
+    head: (c) => { const L = legendOf(c); return { name: L.title, sub: [L.stageWords, ' · ', L.lost ? `lost ${L.lostDate}` : L.far ? 'older than anyone living' : L.date], pic: glyphSvg('tale') }; },
     voice: ({ rec: t, via }) => UI.telling(t.id, via),
-    now: ({ rec: t }) => { const n = carriers(t).length, last = t.lost && t.last ? sim.person(t.last) : null; return t.lost ? ['Nobody alive knows this any more.', last ? [' ', UI.L(`p${last.id}`, last.name), ' was the last who did.'] : ''] : n ? `${cap(num(n))} carr${n === 1 ? 'ies' : 'y'} it.` : 'Nobody carries it.'; },
-    why: ({ rec: t }) => { const e = t.ev && S.events.find((x) => x.id === t.ev); return e ? { lead: ['It began with this: ', UI.L(`e${e.id}`, e.text)] } : null; },
-    links: ({ rec: t }) => [t.ev ? `e${t.ev}` : null, t.truth?.hero ? `p${t.truth.hero}` : null, ...carriers(t).slice(0, 4).map((p) => `p${p.id}`)].filter(Boolean),
+    now: (c) => { const L = legendOf(c), n = L.told.carriers, last = L.lost && L.last ? L.last : null; return L.lost ? ['Nobody alive knows this any more.', last ? [' ', UI.L(`p${last.id}`, last.name), ' was the last who did.'] : ''] : n ? `${cap(num(n))} carr${n === 1 ? 'ies' : 'y'} it${L.told.ways > 1 ? `, told ${num(L.told.ways)} ways` : ''}.` : 'Nobody carries it.'; },
+    why: (c) => { const e = legendOf(c).truth.line; return e ? { lead: ['It began with this: ', UI.L(`e${e.id}`, e.text)] } : null; },
+    links: (c) => { const L = legendOf(c); return [L.truth.line ? `e${L.truth.line.id}` : null, L.hero ? `p${L.hero.id}` : null, ...L.told.villages.map((x) => `v${x.v}`)].filter(Boolean); },
+    open: ['truth', 'ways'],
   });
+  const stamp = () => sim.story.stamp();
   UI.section('tale', 'truth', 10, {
-    label: 'What happened', sum: () => 'as it really was (only the page knows)',
-    body: (c) => { const t = c.rec; return `<p class="truth">${esc(sim.taleText(t, 0, true))}</p>${t.far ? '<p class="hint">It came over the hills already old. Nobody can say what really happened.</p>' : ''}`; },
-  });
-  UI.section('tale', 'ways', 20, {
-    label: 'As it is told', when: (c) => S.villages.some((v) => sim.held(c.rec, v).ver != null),
-    sum: (c) => { const ways = new Set(carriers(c.rec).map((p) => p.lore[c.rec.id][0])); return `${many(ways.size, 'way')} of telling it`; },
+    label: 'What really happened', stamp,
+    sum: (c) => { const L = legendOf(c), e = L.truth.line; return L.far ? (L.cameDate ? `it came over the hills already old, ${L.cameDate}` : 'it came over the hills already old') : e ? `${e.date}${e.village ? `, ${e.village}` : ''}` : 'only the page knows'; },
     body: (c) => {
-      const t = c.rec; let out = '';
-      for (const v of S.villages) {
-        const hd = sim.held(t, v); if (hd.ver == null) continue;
-        const plain = t.far ? 'the oldest way' : 'as it happened', way = (ver) => (ver ? `“${esc(sim.taleText(t, ver))}”` : plain);
-        out += `<div class="ver"><span>${A(`v${v.id}`)} · ${hd.n} of ${hd.of} know it · told ${t.told[v.id] || 0}× by the fire</span>${hd.stone != null ? `<p><b>Cut in stone:</b> ${way(hd.stone)}</p>` : ''}${hd.ways.slice(0, 4).map(([ver, n]) => `<p>${hd.ways.length > 1 ? `${n} ${n === 1 ? 'tells' : 'tell'} it ` : ''}${way(ver)}</p>`).join('')}</div>`;
+      const L = legendOf(c), T = L.truth, e = T.line;
+      let out = `<p class="truth">${esc(T.text)}</p>`;
+      if (L.far) out += `<p class="hint">It came over the hills already old${L.cameDate ? `, on ${esc(L.cameDate)}` : ''}. Nobody can say what really happened.</p>`;
+      if (e) {
+        const pl = T.place ? (T.place.named ? ` · at ${esc(T.place.name)}` : ` · where ${esc(T.place.name)} now is`) : '';
+        out += `<ol class="chron lg-began"><li class="ev w3" data-ref="e${e.id}"><time>${esc(e.date)}${e.village ? ` · ${esc(e.village)}` : ''}${pl}</time><span>${evText(sim.story.lines({ ids: [e.id] })[0] || e)}</span></li></ol>`;
+        if (T.at) out += `<div class="row lg-go"><button type="button" class="there" data-go="${T.at.x},${T.at.z}">Go there</button></div>`;
       }
+      if (!L.far) out += `<p class="fam">${T.seen ? `${many(T.seen, 'person', 'people')} saw it happen${T.alive.length ? `; ${T.alive.length === T.seen ? (T.seen === 1 ? 'they are alive' : 'all are alive') : `${num(T.alive.length)} of them ${T.alive.length === 1 ? 'is' : 'are'} alive`}` : '; none of them is alive'}.` : 'Nobody saw it happen.'}</p>`;
       return out;
     },
   });
+  UI.section('tale', 'ways', 20, {
+    label: 'Told today', when: (c) => legendOf(c).told.carriers > 0, stamp,
+    sum: (c) => { const T = legendOf(c).told; return T.ways === 1 ? `all ${num(T.carriers)} who carry it tell it one way` : `most tell it one way: ${T.top.n} of the ${T.carriers} who carry it`; },
+    body: (c) => {
+      const L = legendOf(c), T = L.told, top = T.top, plain = (i) => (i ? `“${esc(L.ways[i].text)}”` : L.far ? 'the oldest way' : 'as it happened');
+      let out = `<blockquote class="lg-top">“${esc(top.text)}”</blockquote><p class="fam">${T.ways === 1 ? (T.carriers === 1 ? 'The one who carries it tells it so.' : `All ${num(T.carriers)} who carry it tell it so.`) : `${cap(num(top.n))} of the ${T.carriers} who carry it tell it so.`}</p>`;
+      for (const x of T.villages) out += `<div class="ver"><span>${A(`v${x.v}`, x.name)} · ${x.n} of ${x.of} know it · told ${x.fire}× by the fire</span>${x.stone != null ? `<p><b>Cut in stone:</b> ${plain(x.stone)}</p>` : ''}<p>${x.top === top.i ? (x.n === 1 ? 'Told the way most tell it.' : x.topN === x.n ? 'All here tell it the way most do.' : `${x.topN} of them tell it the way most do.`) : `${x.topN} of them tell it ${x.top ? 'so' : 'as it happened'}${x.top ? `: ${plain(x.top)}` : '.'}`}</p></div>`;
+      return out;
+    },
+  });
+  // the tree of its ways: each way under the one it was changed from, a step further in; who first told it so and when, what
+  // they changed and why; how many tell it so today, the words where anyone does; who said it was not so
+  const wayRow = (L, w) => {
+    const g = Math.min(w.depth, 6), by = w.by && sim.person(w.by.id) ? pA(w.by.id, w.by.name) : w.by ? esc(w.by.name) : '';
+    const what = w.i === 0 ? (L.far ? 'The oldest way it is told' : 'As it happened') : `${by ? `${by} ` : 'Somebody '}${esc(w.note)}`;
+    const when = w.i === 0 ? (L.far ? 'before anyone can remember' : w.date) : w.date || 'before anyone can remember';
+    const held = w.held ? `${w.held === 1 ? 'One tells' : `${w.held} tell`} it so today` : 'nobody tells it so now';
+    return `<li class="way${w.held ? ' held' : ''}" style="--g:${g}"><time>${esc(when)}</time><span class="w-what">${what}${w.motive ? ` <small>· ${esc(w.motive)}</small>` : ''}</span>${w.held ? `<q>${esc(w.text)}</q>` : ''}<small class="w-n">${held}</small>${w.no ? `<small class="w-no">${w.no.by ? pA(w.no.by.id, w.no.by.name) : 'Somebody'}, who was there, said it was not so, ${esc(w.no.date)}.</small>` : ''}</li>`;
+  };
+  const treeOf = (L) => { const out = [], walk = (i) => { out.push(L.ways[i]); for (const k of L.ways[i].kids) walk(k); }; walk(0); return out; };
   UI.section('tale', 'changed', 30, {
-    label: 'How it changed in the telling', when: (c) => c.rec.vers.length > 1,
-    sum: (c) => `changed ${many(c.rec.vers.length - 1, 'time')}`,
-    body: (c) => `<ol class="line">${c.rec.vers.slice(1).map((ver) => { const by = ver.by ? sim.person(ver.by) : null, why = MOTIVE[ver.why] ?? ver.why; return `<li><time>${ver.why === 'old' ? 'before anyone can remember' : esc(when(ver.t))}</time><span>${by ? `${pA(by.id)} ${esc(ver.note)}` : esc(cap(ver.note))}${why ? ` <small>· ${esc(why)}</small>` : ''}</span></li>`; }).join('')}</ol>`,
+    label: 'How it changed', when: (c) => c.rec.vers.length > 1, stamp,
+    sum: (c) => { const L = legendOf(c), n = L.ways.length - 1, by = new Set(L.ways.filter((w) => w.i && w.by).map((w) => w.by.id)).size; return `changed ${many(n, 'time')}${by ? ` by ${many(by, 'teller')}` : ''}, each change under the way it was changed from`; },
+    body: (c) => { const L = legendOf(c); return `<ol class="ways">${treeOf(L).map((w) => wayRow(L, w)).join('')}</ol>`; },
+  });
+  UI.section('tale', 'reached', 35, {
+    label: 'How it reached each village', when: (c) => legendOf(c).reached.length > 0, stamp,
+    sum: (c) => { const R = legendOf(c).reached, k = R.filter((r) => r.how !== 'unknown').length; return `${many(R.length, 'village')}${k < R.length ? `; the Chronicle tells how for ${num(k)}` : ''}`; },
+    body: (c) => `<ul class="rows lg-reach">${legendOf(c).reached.map((r) => {
+      const how = r.how === 'here' ? 'It began here.' : r.how === 'line' ? (r.to && r.from ? `${pA(r.to.id, r.to.name)} had it from ${pA(r.from.id, r.from.name)}.` : r.from ? `${pA(r.from.id, r.from.name)} told it by the fire; nobody there had heard it before.` : '') : 'The Chronicle does not say how it came here.';
+      return `<li class="reach"><span class="r-v">${A(`v${r.v}`, r.name)}${r.date ? ` <time>${esc(r.date)}</time>` : ''}</span><span>${how} ${r.n ? `${r.n === 1 ? 'One carries' : `${r.n} carry`} it now.` : 'Nobody there carries it now.'}</span>${r.line && r.how === 'line' ? `<a class="ln" href="#card-e${r.line.id}" data-ref="e${r.line.id}">The line that says so</a>` : ''}</li>`;
+    }).join('')}</ul>`,
   });
   UI.section('tale', 'seen', 40, {
     label: 'Who saw it', when: (c) => !c.rec.far,
-    sum: (c) => { const alive = c.rec.seen.filter((id) => { const q = sim.person(id); return q && !S.dead[id]; }); return alive.length ? `${many(alive.length, 'living witness', 'living witnesses')}` : c.rec.seen.length ? 'nobody left alive who saw it' : 'nobody saw it happen'; },
-    body: (c) => { const alive = c.rec.seen.filter((id) => { const q = sim.person(id); return q && !S.dead[id]; }); return `<p class="fam">${alive.length ? `${alive.slice(0, 10).map((id) => pA(id)).join(', ')}${alive.length > 10 ? ` and ${alive.length - 10} more` : ''}. While they live, a teller can be set right.` : 'Nobody alive can set a teller right.'}</p>`; },
+    sum: (c) => { const T = legendOf(c).truth; return T.alive.length ? `${many(T.alive.length, 'living witness', 'living witnesses')}` : T.seen ? 'nobody left alive who saw it' : 'nobody saw it happen'; },
+    body: (c) => { const al = legendOf(c).truth.alive; return `<p class="fam">${al.length ? `${al.slice(0, 10).map((id) => pA(id)).join(', ')}${al.length > 10 ? ` and ${al.length - 10} more` : ''}. While they live, a teller can be set right.` : 'Nobody alive can set a teller right.'}</p>`; },
   });
 
   // what came of it (build 25's): where it is cut into the standing stone, who is named after it, and what followed from it
-  const cameOf = (t) => ({ stone: Object.keys(t.stone || {}).map((vid) => [village(+vid), t.stone[vid]]).filter(([v]) => v), named: S.people.filter((p) => p.named === t.id), after: S.events.filter((e) => e.d && e.d.tale === t.id) });
+  const cameOf = (c) => { const L = legendOf(c); return { stone: L.told.villages.filter((x) => x.stone != null), named: L.named, after: L.lines }; };
   UI.section('tale', 'came', 45, {
-    label: 'What came of it', when: (c) => { const k = cameOf(c.rec); return k.stone.length + k.named.length + k.after.length > 0; },
-    sum: (c) => { const k = cameOf(c.rec); return [k.stone.length ? `cut in stone at ${k.stone.map(([v]) => v.name).join(', ')}` : '', k.named.length ? `${many(k.named.length, 'person')} named after it` : '', k.after.length ? `${many(k.after.length, 'thing')} followed from it` : ''].filter(Boolean).join(' · '); },
+    label: 'What came of it', when: (c) => { const k = cameOf(c); return k.stone.length + k.named.length + k.after.length > 0; },
+    sum: (c) => { const k = cameOf(c); return [k.stone.length ? `cut in stone at ${k.stone.map((x) => x.name).join(', ')}` : '', k.named.length ? `${many(k.named.length, 'person')} named after it` : '', k.after.length ? `${many(k.after.length, 'thing')} followed from it` : ''].filter(Boolean).join(' · '); },
     body: (c) => {
-      const t = c.rec, k = cameOf(t);
-      return k.stone.map(([v, ver]) => `<p class="fam">Cut into the standing stone at ${A(`v${v.id}`, v.name)}: “${esc(sim.taleText(t, ver, true))}” There it can no longer change.</p>`).join('')
-        + (k.named.length ? `<p class="fam">Named after it: ${k.named.map((p) => pA(p.id)).join(', ')}.</p>` : '')
-        + (k.after.length ? `<ol class="chron">${k.after.slice(-8).map((e) => evLi(e)).join('')}</ol>` : '');
+      const L = legendOf(c), k = cameOf(c);
+      return k.stone.map((x) => `<p class="fam">Cut into the standing stone at ${A(`v${x.v}`, x.name)}: “${esc(L.ways[x.stone].text)}” There it can no longer change.</p>`).join('')
+        + (k.named.length ? `<p class="fam">Named after it: ${k.named.map((id) => pA(id)).join(', ')}.</p>` : '')
+        + (k.after.length ? `<ol class="chron">${sim.story.lines({ ids: k.after.slice(-8).map((x) => x.id) }).map((e) => evLi(e)).join('')}</ol>` : '');
     },
   });
 

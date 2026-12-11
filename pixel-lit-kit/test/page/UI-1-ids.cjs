@@ -116,7 +116,7 @@ module.exports = [
   ['LG4', 'book:lore:tales', "const r = qa('.bkbody li.trow'); return r.length === S.tales.length && r.every((li) => li.getBoundingClientRect().height >= 44)"],
   ['LG5', 'src', ['demo/saga/page/book_lore.js', 'Nobody alive can tell these\\. Only this page remembers them\\.']],
   ['LG6', 'book:lore:sagas', "return qa('.bkbody details.sagatext summary').some((s) => /^The saga of .*, as .* tells it · \\d+ tales?$/.test(s.textContent))"],
-  ['LG7', 'book:lore:customs', "return qa('.bkbody li.crow').length === S.villages.filter((v) => v.pop).reduce((n, v) => n + v.customs.length, 0) && qa('.bkbody li.crow .from').length > 0"],
+  ['LG7', 'book:lore:customs', "const C = sim.story.customs(); return C.length > 0 && qa('.bkbody li.crow').length === C.length && qa('.bkbody li.crow .g-keep a').length === C.reduce((n, c) => n + c.keep.length, 0) && qa('.bkbody li.crow .from').length > 0", 'build 32 keeps one row for each custom, saying or belief (a glossary), saying where and when it began and which villages keep it now'],
   ['LG8', 'book:lore:more', "return /Rumours/.test(bk()) && qa('.bkbody .memo').length > 0"],
   ['LG9', 'book:lore:more', "return qa('.bkbody li.prow[data-ref^=\"pl\"]').length === S.places.length && qa('.bkbody li.prow .there').length === S.places.length"],
   ['LG10', 'book:lore:tales', "q('.bkbody li.trow b').click(); return UI.kindOf(top()) === 'tale' && UI.state.book?.id === 'lore'"],

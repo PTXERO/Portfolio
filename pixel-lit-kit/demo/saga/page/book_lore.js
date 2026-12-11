@@ -2,11 +2,13 @@
 //   By the fire       who is telling which tale at each village's fire now, or told last, to how many, why, and what they
 //                     changed in the telling
 //   Tales             every tale, newest first, filtered by how far it has gone (fresh news, in living memory, legend,
-//                     myth, only in stone, lost); each row opens the tale's card; the lost under the page's memo
+//                     myth, only in stone, lost); each row opens the tale's legend; the lost under the page's memo; tales
+//                     that tell nearly the same thing gathered under one row with their count, which unfolds (build 32)
 //   Told differently  a tale the villages tell their own ways: each village's commonest telling side by side, the words
 //                     where they part marked, and the other ways told there folded under it (ways: the culture view's slot,
 //                     MN7b)
-//   Customs           each village's customs, sayings and beliefs, each from the tale it grew out of
+//   Customs           one row for each custom, saying, taboo or belief: what it is, where and when it began and why (the
+//                     line written as it began, and what that line was written for), the villages that keep it now (build 32)
 //   Sagas             everything a village remembers, in order, as its best teller would tell it
 //   More              rumours (the truth in the page's memo) and the places named after what happened there
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
@@ -33,22 +35,31 @@ function fireside(v) {
   return out + '</div>';
 }
 
-// --- the tales ---
-function carriers() { const c = new Map(); for (const p of S.people) if (!p.gone) for (const k in p.lore) { const l = c.get(+k); if (l) l.push(p); else c.set(+k, [p]); } return c; }
-function taleRow(t, carr) {
-  const who = carr.get(t.id) || [], ways = new Set(who.map((p) => p.lore[t.id][0]));
-  const sub = t.lost ? `lost ${when(t.lost)}` : `${t.far ? 'older than anyone living' : when(t.t)} · ${who.length ? `${many(who.length, 'person carries', 'people carry')} it` : 'nobody carries it'}${ways.size > 1 ? `, ${ways.size} ways` : ''}`;
-  return `<li class="trow" data-ref="t${t.id}"><span class="tt"><b>${esc(sim.title(t))}</b><span class="chip st-${t.stage}">${esc(STAGE[t.stage] || t.stage)}</span></span><small>${esc(sub)}</small></li>`;
+// --- the tales: every tale, the newest first; tales that tell nearly the same thing gathered under one row that says how
+// many ("The gifts to Sunby: 67 tales"), which unfolds into them (sim.story.tales) ---
+function taleRow(t) {
+  const sub = t.lost ? `lost ${t.lostDate}` : `${t.far ? 'older than anyone living' : t.date} · ${t.carriers ? `${many(t.carriers, 'person carries', 'people carry')} it` : 'nobody carries it'}${t.ways > 1 ? `, ${t.ways} ways` : ''}`;
+  return `<li class="trow" data-ref="t${t.id}"><span class="tt"><b>${esc(t.title)}</b><span class="chip st-${t.stage}">${esc(t.stageWords)}</span></span><small>${esc(sub)}</small></li>`;
+}
+// a group: one row with its count, the stages of its tales, and how many carry the most carried of them; unfolded, its tales
+function groupRow(g, rows) {
+  const st = {}; for (const t of rows) st[t.stageWords] = (st[t.stageWords] || 0) + 1;
+  const most = rows.reduce((m, t) => (t.carriers > m.carriers ? t : m), rows[0]);
+  const sub = `the newest ${rows[0].date || 'older than anyone living'} · ${Object.entries(st).map(([k, n]) => `${n} ${k}`).join(', ')}`;
+  return `<li class="tgroup"><details data-group="${esc(g.key)}"><summary><span class="tt"><b>${esc(g.title)}: ${many(g.n, 'tale')}</b></span><small>${esc(sub)}${most.carriers ? ` · the most carried, ${esc(most.title)}, by ${most.carriers}` : ''}</small></summary><ul class="rows">${rows.map(taleRow).join('')}</ul></details></li>`;
 }
 function tales() {
-  const carr = carriers(), count = {}; for (const t of S.tales) count[t.stage] = (count[t.stage] || 0) + 1;
+  const T = sim.story.tales(), all = T.tales, count = {}; for (const t of all) count[t.stage] = (count[t.stage] || 0) + 1;
   const keys = Object.keys(STAGE).filter((k) => count[k]);
   if (!keys.length) return '<p class="muted">Nothing has happened yet that anyone would tell.</p>';
-  let out = `<div class="stages" role="group" aria-label="How far each tale has gone"><button type="button" class="chip" data-act="stage:" aria-pressed="${!view.stage}">all ${S.tales.length}</button>${keys.map((k) => `<button type="button" class="chip st-${k}" data-act="stage:${k}" aria-pressed="${view.stage === k}">${count[k]} ${esc(STAGE[k])}</button>`).join('')}</div>`;
-  const pick = (t) => !view.stage || t.stage === view.stage;
-  const live = S.tales.filter((t) => !t.lost && pick(t)).sort((a, b) => b.t - a.t || b.id - a.id), lost = S.tales.filter((t) => t.lost && pick(t)).sort((a, b) => b.lost - a.lost);
-  if (live.length) out += `<ul class="rows">${live.map((t) => taleRow(t, carr)).join('')}</ul>`;
-  if (lost.length) out += `<h3>Lost · ${lost.length}</h3><p>${memo('Nobody alive can tell these. Only this page remembers them.')}</p><ul class="rows">${lost.map((t) => taleRow(t, carr)).join('')}</ul>`;
+  let out = `<div class="stages" role="group" aria-label="How far each tale has gone"><button type="button" class="chip" data-act="stage:" aria-pressed="${!view.stage}">all ${all.length}</button>${keys.map((k) => `<button type="button" class="chip st-${k}" data-act="stage:${k}" aria-pressed="${view.stage === k}">${count[k]} ${esc(STAGE[k])}</button>`).join('')}</div>`;
+  const pick = (t) => !view.stage || t.stage === view.stage, byKey = new Map(T.groups.map((g) => [g.key, g]));
+  // (a group stands where its newest tale would; a group of one, under a filter, is that tale's own row)
+  const list = (L) => { const done = new Set(), rows = []; for (const t of L) { if (!t.group) { rows.push(taleRow(t)); continue; } if (done.has(t.group)) continue; done.add(t.group); const mine = L.filter((x) => x.group === t.group); rows.push(mine.length > 1 ? groupRow(byKey.get(t.group), mine) : taleRow(t)); } return rows.join(''); };
+  const live = all.filter((t) => !t.lost && pick(t)), lost = all.filter((t) => t.lost && pick(t));
+  if (T.groups.length && !view.stage) out += `<p class="lead">${many(all.length, 'tale')}. Those that tell nearly the same thing are gathered in one row (${T.groups.map((g) => `${esc(g.title)}, ${g.n}`).slice(0, 2).join('; ')}${T.groups.length > 2 ? `; and ${T.groups.length - 2} more` : ''}); tap one to unfold it.</p>`;
+  if (live.length) out += `<ul class="rows">${list(live)}</ul>`;
+  if (lost.length) out += `<h3>Lost · ${lost.length}</h3><p>${memo('Nobody alive can tell these. Only this page remembers them.')}</p><ul class="rows">${list(lost.sort((a, b) => b.lostDate.localeCompare(a.lostDate)))}</ul>`;
   return out;
 }
 
@@ -77,11 +88,20 @@ function differ() {
   return `<p class="lead">${many(out.length, 'tale is', 'tales are')} told differently in the villages.</p>${out.join('')}`;
 }
 
-// --- customs, sagas, more ---
+// --- customs: one row for each custom, saying, taboo or belief, however many villages keep it: what it is, where and when it
+// began and the line that tells it, why, and the villages that keep it now (sim.story.customs) ---
+const HOW = { founders: 'had it from those who founded it', own: 'took it up on its own', unknown: '' };
 function customs() {
-  let out = '';
-  for (const v of living()) if (v.customs.length) out += `<h3>${dot(v)}${A(`v${v.id}`, v.name)}</h3><ul class="rows">${v.customs.map((c) => { const t = c.tale ? S.tales.find((x) => x.id === c.tale) : null; return `<li class="crow" data-ref="${UI.refOf('custom', c, v.id)}"><span>${esc(c.text)}</span>${t ? `<small class="from">from ${A(`t${t.id}`, sim.title(t))}</small>` : ''}</li>`; }).join('')}</ul>`;
-  return out || '<p class="muted">None yet. They grow out of the tales that are told most.</p>';
+  const C = sim.story.customs(); if (!C.length) return '<p class="muted">None yet. They grow out of the tales that are told most.</p>';
+  return `<p class="lead">${many(C.length, 'custom, saying or belief', 'customs, sayings and beliefs')}, the oldest first.</p><ul class="rows gloss">${C.map((c) => {
+    const vid = c.keep.length ? c.keep[0].v : c.began.v, b = c.began, line = b.line;
+    const kept = c.keep.length ? c.keep.map((k) => `${A(`v${k.v}`, k.name)}${k.how !== 'began' && HOW[k.how] ? ` <small>(${HOW[k.how]}${k.how === 'own' ? `, ${esc(k.date)}` : ''})</small>` : ''}`).join(', ') : '';
+    return `<li class="crow" data-ref="${UI.refOf('custom', { k: c.k, since: (c.keep[0] || b).t }, vid)}"><span class="g-what"><b>${esc(cap(c.what))}</b> ${esc(c.text)}</span>`
+      + `<span class="g-began">Began in ${A(`v${b.v}`, b.name)}, <time>${esc(b.date)}</time>${line ? `: ${A(`e${line.id}`, line.text)}` : '.'}</span>`
+      + (c.why ? `<span class="g-why">Why: ${A(`e${c.why.id}`, c.why.text)} <time>${esc(c.why.date)}</time></span>` : '')
+      + (c.tale ? `<small class="from">from ${A(`t${c.tale.id}`, c.tale.title)}</small>` : '')
+      + `<span class="g-keep">${kept ? `Kept now in ${kept}` : 'No village keeps it now.'}</span></li>`;
+  }).join('')}</ul>`;
 }
 function sagas() {
   const list = living().map((v) => [v, sim.saga(v)]).filter((x) => x[1] && x[1].parts.length);
