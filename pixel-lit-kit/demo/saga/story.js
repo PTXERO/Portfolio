@@ -36,7 +36,14 @@
 //                               stories year by year, its dead
 //   sim.story.pins(span, o)     the places where something happened in a span, gathered by story and ranked for a map
 //   sim.story.years()           the years on record and how many lines each holds
-//                               (these six are set out in full where they are written, below)
+//   sim.story.legend(id)        one tale (build 32): what really happened, every way it has been told and who first told
+//                               it so, the way most tell it today, and how it came to each village
+//   sim.story.tales()           every tale, with how many carry it, and near-identical tales gathered ("The gifts to
+//                               Sunby": 67 tales)
+//   sim.story.customs()         one row for each custom, saying, taboo or belief: what it is, where and when it began
+//                               and the line that tells it, why, and the villages that keep it now
+//   sim.story.watch(o)          what is most worth watching now: tellings going on, and the stories of the last hour
+//                               (these ten are set out in full where they are written, below)
 //
 // A story: { key, kind, ids (the lines it folds, oldest first), n, w (its weightiest line's weight), lead (the line to
 // open), who, villages, at ({x, z} to go to, or null), open (still going on), t0, t1, text (one true sentence), quoted
@@ -69,6 +76,7 @@ import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=31';
 import { SEASONS } from './world.js?b=31';
 import { NAME } from './town.js?b=31';
 import { ILL } from './sick.js?b=31';
+import { MOTIVE, STAGE } from './legends.js?b=31';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -1056,7 +1064,166 @@ export function storyOf(S, o = {}) {
     return out;
   }
 
-  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years };
+
+  // ==== legends, tales, customs, and what to watch (build 32) ===================================================================
+  // Four more questions, answered as the others are: by reading only, nothing until asked, each answer kept until a line
+  // is written or the hour turns. A tale's words are the sim's own (o.taleText: how one way of telling it reads).
+  const sayTale = (tale, ver, plain) => (o.taleText ? o.taleText(tale, ver, plain) : '');
+  // the living who carry tales: one pass over the people, { tale id -> [[person, entry]] }
+  const carried = () => { const m = new Map(); for (const p of S.people) { if (p.gone || S.dead[p.id] || !p.lore) continue; for (const k in p.lore) { const a = m.get(+k); if (a) a.push(p); else m.set(+k, [p]); } } return m; };
+  const who2 = (id) => { const r = rec(id); return r ? { id, name: r.name } : null; };
+  // the named place a spot lies in, and whether it had its name by hour t
+  const placeOf = (x, z, t) => { let pl = null, pd = Infinity; for (const p of S.places) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.r && d < pd) { pl = { id: p.id, name: p.name, named: p.t == null || t >= p.t }; pd = d; } } return pl; };
+  const lineOf = (id) => { const ix = index(), j = id ? ix.at(id) : -1; return j >= 0 ? ix.E[j] : null; };
+  const brief = (e) => (e ? { id: e.id, text: e.text, t: e.t, date: label(e.t), v: e.v, village: e.v != null && vil(e.v) ? V(e.v) : null } : null);
+
+  // legend(id): one tale (null: no tale of that id).
+  //   { id, title, kind, stage, stageWords, far, lost, lostDate, last (the last who knew a lost tale), hero ({ id, name } or
+  //     null), named (who were named after it), t, date (when it began; null
+  //     for a tale older than anyone living), came, cameDate (when an old tale came into the valley),
+  //     truth   { text (what happened, in plain words), line (the line it began from: { id, text, t, date, v, village },
+  //             or null), at ({ x, z } or null), place ({ id, name, named } or null), seen (how many saw it), alive (the
+  //             ids of those of them who live) }
+  //     ways    every way it has been told, in the order they were first told: { i, from (the way it was changed from;
+  //             -1 for the first), depth, by ({ id, name } or null: nobody can say who), t, date (null where it is older
+  //             than anyone can remember), why, motive (the reason in words), note (what was changed: "made it two, not
+  //             one"), text (that way, in plain words), held (how many living tell it so), kids (the ways changed from
+  //             it), no ({ by, t, date }: somebody who was there said it was not so) }
+  //     told    { carriers, ways (how many ways are told today), top ({ i, n, text }: the way most tell it today, as it is
+  //             told), villages ([{ v, name, n (who there carry it), of (who there are four or older), top, topN (the
+  //             way most there tell it, and how many), stone (the way cut in stone there, or null), fire (how often it
+  //             has been told at that fire) }]) }
+  //     reached how it came to each village, the oldest first: { v, name, how ('here': it began there, its line is of
+  //             that village; 'line': a line tells how it came; 'unknown': the Chronicle does not say), t, date, line
+  //             ({ id, text, ... } or null), to, from ({ id, name }: who had it from whom, where the line says), n (who
+  //             there carry it now) }
+  //     lines   every line of the Chronicle that names the tale, oldest first: [{ id, type, text, t, date, v }] }
+  function legend(id) {
+    const tale = index().tales.get(+id); if (!tale) return null;
+    return keep(`legend:${tale.id}`, () => {
+      const ix = IX, E = ix.E, carriers = carried().get(tale.id) || [], held = new Map();
+      for (const p of carriers) { const v = p.lore[tale.id][0]; held.set(v, (held.get(v) || 0) + 1); }
+      const line = tale.far ? null : lineOf(tale.ev), at = line && line.x != null ? { x: line.x, z: line.z } : null;
+      const alive = tale.seen.filter((x) => { const r = rec(x); return !!r && !r.dead; });
+      const truth = { text: sayTale(tale, 0, true), line: brief(line), at, place: at ? placeOf(at.x, at.z, line.t) : null, seen: tale.seen.length, alive };
+      const ways = tale.vers.map((w, i) => ({ i, from: i ? w.from : -1, depth: 0, by: w.by ? who2(w.by) : null, t: w.t, date: (i === 0 && tale.far) || w.why === 'old' ? null : label(w.t), why: w.why || '', motive: MOTIVE[w.why] || '', note: w.note || '', text: sayTale(tale, i, true), held: held.get(i) || 0, kids: [], no: w.no ? { by: who2(w.no[1]), t: w.no[0], date: label(w.no[0]) } : null }));
+      for (const w of ways) if (w.from >= 0 && ways[w.from]) { ways[w.from].kids.push(w.i); w.depth = ways[w.from].depth + 1; }
+      let top = null; for (const [i, n] of held) if (!top || n > top.n || (n === top.n && i < top.i)) top = { i, n };
+      if (top) top.text = sayTale(tale, top.i, false);
+      const byV = new Map(); for (const p of carriers) { if (!byV.has(p.village)) byV.set(p.village, new Map()); const m = byV.get(p.village), x = p.lore[tale.id][0]; m.set(x, (m.get(x) || 0) + 1); }
+      const of = new Map(); for (const p of S.people) if (!p.gone && !S.dead[p.id] && p.age >= 4) of.set(p.village, (of.get(p.village) || 0) + 1);
+      const villages = S.villages.filter((v) => byV.has(v.id)).map((v) => { const m = byV.get(v.id); let t0 = null; for (const [i, n] of m) if (!t0 || n > t0[1] || (n === t0[1] && i < t0[0])) t0 = [i, n]; const stone = tale.stone && tale.stone[v.id] != null ? tale.stone[v.id] : null; return { v: v.id, name: v.name, n: [...m.values()].reduce((a, b) => a + b, 0), of: of.get(v.id) || 0, top: t0[0], topN: t0[1], stone, fire: (tale.told && tale.told[v.id]) || 0 }; });
+      // the lines that name it; how it came to each village: where it happened, then the first line that tells it reached a
+      // village ("... has reached Sunby: Ama had it from Dalen.", "Rutha told ... in Emberwick. Nobody there had heard it before.")
+      const lines = []; for (let i = 0; i < ix.n; i++) { const e = E[i]; if (e.d && e.d.tale === tale.id) lines.push({ id: e.id, type: e.type, text: e.text, t: e.t, date: label(e.t), v: e.v }); }
+      const reached = [], has = new Set();
+      if (line && line.v != null && vil(line.v)) { reached.push({ v: line.v, name: V(line.v), how: 'here', t: line.t, date: label(line.t), line: brief(line), to: null, from: null }); has.add(line.v); }
+      for (const l of lines) {
+        if (l.type !== 'tale' || l.v == null || has.has(l.v) || !vil(l.v)) continue; has.add(l.v);
+        const e = lineOf(l.id), from = / had it from /.test(e.text) && e.who.length > 1 ? who2(e.who[1]) : who2(e.who[0]), to = / had it from /.test(e.text) ? who2(e.who[0]) : null;
+        reached.push({ v: l.v, name: V(l.v), how: 'line', t: l.t, date: l.date, line: brief(e), to, from });
+      }
+      for (const v of villages) if (!has.has(v.v)) reached.push({ v: v.v, name: v.name, how: 'unknown', t: null, date: null, line: null, to: null, from: null });
+      for (const r of reached) r.n = (villages.find((x) => x.v === r.v) || { n: 0 }).n;
+      const hero = tale.truth.hero ? who2(tale.truth.hero) : null, named = [];
+      for (const p of S.people) if (p.named === tale.id && !S.dead[p.id]) named.push(p.id); for (const k in S.dead) if (S.dead[k].named === tale.id) named.push(+k);
+      return { id: tale.id, title: title(tale), kind: tale.kind, stage: tale.stage, stageWords: STAGE[tale.stage] || tale.stage, far: !!tale.far, lost: !!tale.lost, lostDate: tale.lost ? label(tale.lost) : null, last: tale.last ? who2(tale.last) : null, hero, named,
+        t: tale.t, date: tale.far ? null : label(tale.t), came: tale.far ? tale.came ?? null : null, cameDate: tale.far && tale.came != null ? label(tale.came) : null,
+        truth, ways, told: { carriers: carriers.length, ways: held.size, top, villages }, reached, lines };
+    });
+  }
+
+  // tales(): every tale, the newest first, and the tales that tell nearly the same thing gathered.
+  //   { tales: [{ id, title, kind, stage, stageWords, t, date, far, lost, lostDate, carriers, ways, group (its key, or null) }],
+  //     groups: [{ key, title (the words for them all: "The gifts to Sunby"), n, ids (the newest first), t (the newest's) }] }
+  // Near-identical: the same kind of deed about the same thing (food carried to the same village, the same kind of death,
+  // thefts blamed on others that one person did), two or more of them. A tale from over the hills stands alone.
+  const GROUP = {
+    gift: (x) => `The gifts to ${x}`, death: (x) => `Those who ${x.replace(/^was /, 'were ')}`, wolfkill: () => 'Those who stood against the wolves', starfall: () => 'The fallen stars',
+    wronged: (x) => (x && x !== 'another' ? `Blamed for what ${x} took` : 'Blamed for what others took'), rescue: () => 'Those carried out of the flames', healing: () => 'The nights sat with the sick',
+    winter: (x) => `The hungry winters of ${x}`, fire: () => 'The great fires', pest: (x) => cap(x), carving: () => 'The carvings',
+  };
+  function tales() {
+    return keep('tales', () => {
+      const car = carried(), rows = [], by = new Map();
+      for (const t of S.tales) {
+        const c = car.get(t.id) || [], ways = new Set(c.map((p) => p.lore[t.id][0])).size;
+        const key = !t.far && GROUP[t.kind] ? `${t.kind}|${t.kind === 'wolfkill' || t.kind === 'starfall' || t.kind === 'rescue' || t.kind === 'healing' || t.kind === 'fire' || t.kind === 'carving' ? '' : t.truth.x}` : null;
+        const row = { id: t.id, title: title(t), kind: t.kind, stage: t.stage, stageWords: STAGE[t.stage] || t.stage, t: t.t, date: t.far ? null : label(t.t), far: !!t.far, lost: !!t.lost, lostDate: t.lost ? label(t.lost) : null, carriers: c.length, ways, group: key };
+        rows.push(row); if (key) { if (!by.has(key)) by.set(key, []); by.get(key).push(row); }
+      }
+      rows.sort((a, b) => b.t - a.t || b.id - a.id);
+      const groups = [];
+      for (const [key, a] of by) {
+        if (a.length < 2) { for (const r of a) r.group = null; continue; }
+        a.sort((p, q) => q.t - p.t || q.id - p.id); const [kind, x] = key.split('|');
+        groups.push({ key, kind, title: GROUP[kind](x), n: a.length, ids: a.map((r) => r.id), t: a[0].t });
+      }
+      groups.sort((a, b) => b.t - a.t || (a.key < b.key ? -1 : 1));
+      return { tales: rows, groups };
+    });
+  }
+
+  // customs(): one row for each custom, saying, taboo or belief, however many villages keep it, the oldest first.
+  //   { key, k, what ('a festival', 'a saying', ...), name, text (what it is, as the village keeps it), began ({ v, name,
+  //     t, date, line ({ id, text, ... }: the line written as it began there) }), why ({ id, text, t, date }: what that
+  //     line was written for, or null), tale ({ id, title }: the tale it grew out of, or null), keep ([{ v, name, t, date,
+  //     how ('began': it began there; 'founders': the village had it from those who founded it, who brought it from the
+  //     village they left; 'own': it began there on its own later; 'unknown': the Chronicle does not say), line }]: the
+  //     villages that keep it now, where it began first), gone (villages that kept it and are empty now) }
+  // The same custom: a festival of one name for one tale, a saying of one lesson, a belief of one kind, a taboo on one
+  // thing at one place, or one of the village's other ways (the night watch, a sapling for every child).
+  const WHAT = { festival: 'a festival', saying: 'a saying', belief: 'a belief', taboo: 'a taboo', watch: 'a custom', plant: 'a custom' };
+  function customs() {
+    return keep('customs', () => {
+      const ix = index(), E = ix.E, at = new Map();
+      for (let i = 0; i < ix.n; i++) { const e = E[i]; if ((e.type === 'custom' || e.type === 'belief') && e.v != null) { const k = `${e.v}@${e.t}`; if (!at.has(k)) at.set(k, e); } }
+      const ident = (c) => (c.k === 'festival' ? `festival:${c.name}:${c.tale}` : c.k === 'saying' ? `saying:${c.m}` : c.k === 'belief' ? `belief:${c.b}` : c.k === 'taboo' ? `taboo:${c.what}:${Math.round(c.x)}:${Math.round(c.z)}` : c.k);
+      const rows = new Map();
+      for (const v of S.villages) for (const c of v.customs) {
+        const key = ident(c); let r = rows.get(key); if (!r) rows.set(key, r = { key, k: c.k, what: WHAT[c.k] || 'a custom', name: c.name || '', text: c.text, tale: c.tale ? (ix.tales.get(c.tale) ? { id: c.tale, title: title(ix.tales.get(c.tale)) } : null) : null, all: [] });
+        r.all.push({ v: v.id, name: v.name, pop: v.pop, founded: v.founded, t: c.since, date: label(c.since), line: brief(at.get(`${v.id}@${c.since}`) || null) });
+      }
+      const out = [];
+      for (const r of rows.values()) {
+        r.all.sort((a, b) => a.t - b.t || a.v - b.v);
+        const first = r.all.find((x) => x.line) || r.all[0], src = first.line ? lineOf(first.line.id) : null, c0 = src && src.because.length ? lineOf(src.because[0]) : null;
+        for (const x of r.all) x.how = x === first ? 'began' : x.line ? 'own' : x.t < x.founded ? 'founders' : 'unknown';
+        out.push({ key: r.key, k: r.k, what: r.what, name: r.name, text: r.text, tale: r.tale, began: { v: first.v, name: first.name, t: first.t, date: first.date, line: first.line }, why: c0 ? { id: c0.id, text: SICK.has(c0.type) && c0.d && c0.d.why ? c0.d.why : c0.text, t: c0.t, date: label(c0.t) } : null,
+          keep: r.all.filter((x) => x.pop > 0).map(({ v, name, t, date, how, line }) => ({ v, name, t, date, how, line })), gone: r.all.filter((x) => !(x.pop > 0)).map(({ v, name }) => ({ v, name })) });
+      }
+      return out.sort((a, b) => a.began.t - b.began.t || (a.key < b.key ? -1 : 1));
+    });
+  }
+
+  // watch(o): what is most worth watching now, the most first. o.from: the hour from which the stories count, or o.hours:
+  // how many hours back (1, unless said); taken back to its whole hour. Two kinds of thing: a tale being told at a fire
+  // this minute, and each story of the lines written since then (a fight, a birth, a raid, a fire), ranked by its worth
+  // as the Chronicle ranks it, and the less the older it is: worth / (1 + hours since its last line). A telling counts as a story worth 40, and 2 more for each
+  // who sat down to it.
+  //   [{ key, kind ('telling' or the story's kind), text (one sentence: "Haris is telling The First-Born of Millwick",
+  //      or the story's own), who (the person it is about: the teller, or the first the story names), at ({ x, z }: where,
+  //      or null for a teller, who is where they sit), v (the village), worth, score, t, until (a telling: the hour it
+  //      ends), lead (a story: the line to open) }]
+  function watch(w = {}) {
+    const from = Math.floor(w.from ?? S.t - (w.hours ?? 1)), out = [], ix = index();      // (from the hour: a listing kept for an hour)
+    for (const v of S.villages) {
+      const tg = v.telling; if (!tg || !(tg.until > S.t)) continue;
+      const p = ix.folk.get(tg.by), tale = ix.tales.get(tg.tale); if (!p || p.gone || !tale) continue;
+      let n = 0; for (const q of S.people) if (!q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id) n++;
+      const worth = 40 + 2 * n;
+      out.push({ key: `telling:${v.id}:${tg.t}`, kind: 'telling', text: `${p.name} is telling ${title(tale)}`, who: p.id, tale: tale.id, at: null, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null });
+    }
+    if (from < S.t) for (const st of stories({ from, words: 'just now' }).stories) {
+      const living = st.who.find((x) => { const q = ix.folk.get(x); return !!q && !q.gone && !S.dead[x]; }) ?? null;
+      if (!st.at && living == null) continue;
+      const score = Math.round(st.worth / (1 + Math.max(0, S.t - st.t1)) * 10) / 10;
+      out.push({ key: st.key, kind: st.kind, text: st.text.replace(/\.$/, ''), who: living, at: st.at ? { x: st.at.x, z: st.at.z } : null, v: st.villages[0] ?? null, worth: st.worth, score, t: st.t1, until: null, lead: st.lead });
+    }
+    return out.sort((a, b) => b.score - a.score || b.t - a.t || (a.key < b.key ? -1 : 1));
+  }
+
+  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch };
 }
-// The sim's own: sim.story (C.title names a tale as the valley does).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title }); }
+// The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a) }); }
