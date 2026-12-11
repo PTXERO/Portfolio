@@ -72,11 +72,11 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=31';
-import { SEASONS } from './world.js?b=31';
-import { NAME } from './town.js?b=31';
-import { ILL } from './sick.js?b=31';
-import { MOTIVE, STAGE } from './legends.js?b=31';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=32';
+import { SEASONS } from './world.js?b=32';
+import { NAME } from './town.js?b=32';
+import { ILL } from './sick.js?b=32';
+import { MOTIVE, STAGE } from './legends.js?b=32';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };

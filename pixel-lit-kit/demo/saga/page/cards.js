@@ -9,17 +9,17 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, state, village } from './hub.js?b=31';
-import { picker } from './hub.js?b=31';
-import { ADULT, MS, WALKS } from '../sim.js?b=31';
-import { BUILD } from '../build.js?b=31';
-import { NAME } from '../town.js?b=31';
-import { MOTIVE, STAGE, num } from '../legends.js?b=31';
-import { ILL } from '../sick.js?b=31';
-import { describe } from './houseview.js?b=31';
-import { animalLine } from './beasts.js?b=31';
-import { lampLine, treeLine, bushLine } from './statics.js?b=31';
-import { colorsOf } from './folk.js?b=31';
+import { UI, sim, S, state, village } from './hub.js?b=32';
+import { picker } from './hub.js?b=32';
+import { ADULT, MS, WALKS } from '../sim.js?b=32';
+import { BUILD } from '../build.js?b=32';
+import { NAME } from '../town.js?b=32';
+import { MOTIVE, STAGE, num } from '../legends.js?b=32';
+import { ILL } from '../sick.js?b=32';
+import { describe } from './houseview.js?b=32';
+import { animalLine } from './beasts.js?b=32';
+import { lampLine, treeLine, bushLine } from './statics.js?b=32';
+import { colorsOf } from './folk.js?b=32';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
