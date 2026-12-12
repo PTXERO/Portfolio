@@ -4,7 +4,7 @@
 // answer, page/route.js ask). Nothing here writes to the world.
 // The teller's own shell (the one card grammar, page/shell.js, with no document): the cards, sections and books are
 // registered into it, it resolves the world's refs, and it is bound to the world being told of (bindWorld).
-import { toldShell } from './refs.js?b=37';
+import { toldShell } from './refs.js?b=39';
 
 export const UI = toldShell({ doc: null, win: null, storage: null });
 UI.worldRefs();

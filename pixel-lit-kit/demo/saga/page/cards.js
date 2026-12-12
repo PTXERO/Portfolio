@@ -4,8 +4,8 @@
 // tell/lives.js, tell/book_village.js's sections) and asked for by ref through the route (page/route.js): at once while
 // the world runs in the page, from the worker while it runs ahead (the card shows what the worker says as it says it).
 // Nothing here reads the world.
-import { UI, state } from './hub.js?b=37';
-import { ask, askNow, live, tapOf, isAway } from './route.js?b=37';
+import { UI, state } from './hub.js?b=39';
+import { ask, askNow, live, tapOf, isAway } from './route.js?b=39';
 
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const KIND_WORD = { person: 'Person', dead: 'The dead', village: 'Village', event: 'Event', act: 'Your act', tale: 'Tale', custom: 'Custom', fire: 'The fire', house: 'Home', field: 'Field', building: 'Building', grave: 'Grave', life: 'A life', kin: 'Family', famname: 'Family name', animal: 'Animal', lamp: 'Lamp', tree: 'Tree', stump: 'Stump', place: 'Place', outbreak: 'Sickness', weather: 'Weather', ground: 'Ground' };
