@@ -486,7 +486,7 @@ function stamps() {
   // page makes; and since build 37 the teller, demo/saga/tell.js and demo/saga/tell/, which answers what the Saga's page
   // asks, in the page and in that worker)
   const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || f === 'demo/saga/tell.js' || f.startsWith('demo/saga/tell/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
-    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
