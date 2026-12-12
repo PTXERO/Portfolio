@@ -10,6 +10,8 @@
 //   saga-chain-b24.json.gz the first fixture of the chain: y3 lived 10 days, a stranger carrying the cough sent to its first
 //                          peopled village (C.sickForce, a real outside source), then 18 days more: an outbreak still open,
 //                          every case with its cause on record
+//   saga-b33-war.json.gz   the war world (build 33, ST3): saga-b24-y10 with Emberwick and Millwick set at odds and Emberwick's
+//                          store emptied, lived on 120 days a day at a time by build WORLD's sim: a war begun by raids, ended
 //   saga-g3-start.json.gz  where golden point G3 starts: seed 12 lived to day 362 of its first year (30-day strides)
 //   golden.json            the golden points: digests (stats.js) at checkpoints, the same whether stepped a minute or an hour
 //                          at a time; G1 seed 3 days 0-60; G2 the y3 world across Martinmas and the harvest; G3 the year's
@@ -211,6 +213,12 @@ RECIPES['saga-chain-b24.json.gz'] = {
   make: async (A, M) => { const w = live(M.createSim({ state: readFixture('saga-b24-y3.json.gz') }), 10, 1), v = w.S.villages.find((u) => u.pop > 0); if (!w.C.sickForce(v, 'cough')) throw new Error('the stranger did not come'); return live(w, 18, 1).save(); },
 };
 RECIPES['saga-g3-start.json.gz'] = { about: 'seed 12 lived to day 362 (its first year, day 362) in 30-day strides', world: 24, make: async (A, M) => live(M.createSim({ seed: 12 }), 362).save() };
+RECIPES['saga-b33-war.json.gz'] = {
+  about: 'saga-b24-y10 with Emberwick and Millwick set at odds (-0.7 each way) and Emberwick\'s store emptied, lived on 120 days a day at a time by build WORLD: raids, a war begun by them, its watch, and its ending (ST3)', after: [],
+  make: async (A, M) => { const w = M.createSim({ state: readFixture('saga-b24-y10.json.gz') }), S = w.S, V = (n) => S.villages.find((v) => v.name === n), a = V('Emberwick'), b = V('Millwick');
+    a.rel[b.id] = -0.7; b.rel[a.id] = -0.7; for (const k of ['bread', 'grain', 'meat', 'fish', 'berries', 'stew']) a.stock[k] = 0;
+    return live(w, 120, 1).save(); },
+};
 RECIPES['golden.json'] = {
   about: 'the golden points G1-G3 (digests at checkpoints, stepped an hour and a minute at a time, which must agree)', after: ['saga-b24-y3.json.gz', 'saga-g3-start.json.gz'], json: true,
   make: async (A, M) => {
