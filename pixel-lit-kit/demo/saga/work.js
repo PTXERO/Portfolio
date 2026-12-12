@@ -575,7 +575,7 @@ export function installWork(C) {
     u.stock.bread += p.carry[1]; p.carry = null; p.renown += 1; C.peaceTaken(p, v, u, w);
   };
   FX.raid = (p, uid) => {
-    const v = village(p.village), u = village(uid); if (C.warned(v, u)) { note(p, `${u.name}'s people are watching their store now.`); return false; } let got = 0; for (const f of ['bread', 'grain', 'meat', 'fish']) { const k = Math.min(30 - got, Math.floor(u.stock[f])); u.stock[f] -= k; got += k; } if (!got) return false;
+    const v = village(p.village), u = village(uid); if (C.warned(v, u)) { note(p, `One of us was seen at ${u.name}'s store tonight.`); return false; } let got = 0; for (const f of ['bread', 'grain', 'meat', 'fish']) { const k = Math.min(30 - got, Math.floor(u.stock[f])); u.stock[f] -= k; got += k; } if (!got) return false;
     p.carry = ['bread', got]; p.thief = true;
     const seen = best(C.around(p, 10, (q) => q.village === u.id && !q.asleep), (q) => q.g.nerve);
     C.rel(v, u, seen ? -0.3 : -0.1); C.rel(u, v, seen ? -0.4 : -0.2);
