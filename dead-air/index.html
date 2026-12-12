@@ -491,7 +491,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   </div>
 </div>
 
-<script src="game.js?v=1796061516"></script>
+<script src="game.js?v=1797056820"></script>
 <script>
 (function(){
   const D = DeadAir, $ = id => document.getElementById(id);
@@ -1189,7 +1189,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
       }
       case 'layer': {
         for (let j = ev.a; j < ev.a + ev.w; j++) podFx[j] = 0;
-        if (ev.level === 3 || ev.level === 6 || ev.level === 9) { float(60 + (ev.a + ev.w / 2) * (420 / N), stackTop() - 30, 'PRIZES ×' + G.stackPay(), '#ffd24a', 20); sfx.chime(3); excite += 0.3; }
+        if (ev.level > 1 && D.SHOW_PAY.stack[Math.min(D.SHOW_PAY.stack.length, ev.level) - 1] !== D.SHOW_PAY.stack[Math.min(D.SHOW_PAY.stack.length, ev.level - 1) - 1]) { float(60 + (ev.a + ev.w / 2) * (420 / N), stackTop() - 30, 'PRIZES ×' + G.stackPay(), '#ffd24a', 20); sfx.chime(3); excite += 0.3; }
         break;
       }
       case 'topped': shout('TOPPED OUT!', '#c8f542', 56, 1.1); for (let k = 0; k < 3; k++) confetti(rnd(120, 420), 240, 40, 60, 320); sfx.fanfare(); excite += 0.6; break;
@@ -2581,10 +2581,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   // THE STACKER: one tower, and a block riding the light.
   function drawStacker() {
     const cw = 420 / N, lh = 30, x0 = 60, T = G.tower || [], shown = Math.min(T.length, 6), skip = T.length - shown, topY = stackTop();
-    const payAt = L => L >= 9 ? 5 : L >= 6 ? 3 : L >= 3 ? 2 : 1, tint = m => m >= 5 ? '#ff6bd6' : m >= 3 ? '#ffd24a' : m >= 2 ? '#ffb84a' : '#f5a542';
+    const PAY = D.SHOW_PAY.stack, payAt = L => PAY[Math.min(PAY.length, Math.max(1, L)) - 1], top = PAY[PAY.length - 1], tint = m => m >= top ? '#ff6bd6' : m >= top * 0.6 ? '#ffd24a' : m >= top * 0.4 ? '#ffb84a' : '#f5a542';
     ctx.fillStyle = '#07070a'; ctx.fillRect(36, 462, 468, 8);
     // the height scale: where the next multiplier starts
-    for (const L of [3, 6, 9]) {
+    for (let L = 2; L <= PAY.length; L++) {
+      if (payAt(L) === payAt(L - 1)) continue;        // only where the pay steps up
       const y = 462 - (L - 1 - skip) * lh; if (y < 196 || y > 462) continue;
       ctx.strokeStyle = '#b9b0e6'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(500, y); ctx.stroke(); ctx.setLineDash([]);
       font(16); ctx.textBaseline = 'alphabetic'; text('×' + payAt(L), 42, y - 4, '#ffd24a', 'left');
@@ -3736,7 +3737,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;}
   applyLooks();
   // Pick up a newer build without the player having to know about browser caches.
   // Only ever checked from the title screen, so a run in progress is never interrupted.
-  const BUILD = '1796061516';
+  const BUILD = '1797056820';
   let buildChecked = 0;
   function checkBuild() {
     if (live || !/^https?:$/.test(location.protocol) || Date.now() - buildChecked < 60000) return;

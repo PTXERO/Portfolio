@@ -15,8 +15,8 @@
   // What the slower special nights pay, so a night on one is worth about what a night on the classic stage is.
   // claw: cash by how deep in its pile it was · pair, pairHype: a matched pair on THE MATCH GAME · plinko: cash in a PLINKO NIGHT bin
   // plinkoNudges, plinkoPer, plinkoTVs: nudges per ball, seconds per row of pegs, and how many fewer TVs sit in the bins
-  // stackFrom, stackHype: hype for every layer of THE STACKER from this height up
-  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 2.5, pairHype: 0, plinko: 1.5, plinkoNudges: 3, plinkoPer: 0.26, plinkoTVs: 1, stackFrom: 3, stackHype: 0.25 };
+  // stack: what cash pays on each layer of THE STACKER, bottom to top · stackFrom, stackHype: hype for every layer from this height up
+  const SHOW_PAY = { claw: [1.5, 2, 2.5, 3.5], pair: 2.5, pairHype: 0, plinko: 1.5, plinkoNudges: 3, plinkoPer: 0.26, plinkoTVs: 1, stackFrom: 99, stackHype: 0, stackSpare: 8, stackW: 3, stack: [0.5, 0.5, 0.5, 0.75, 0.75, 0.75, 1, 1, 1, 1.5] };
   // Set from recorded play (128 episodes): one good round used to cover a whole target, so an episode was over in a round.
   // These ask for about two good rounds early on and keep pace with what builds are worth later.
   const TARGETS = [5000, 6000, 7000, 8000, 9000, 13000, 20000, 30000, 45000, 65000, 100000, 160000, 250000, 380000, 500000];
@@ -553,7 +553,7 @@
     this.rivalT = 3.4;
     this.specialsLeft = (this.ep >= 4 ? 1 : 0) + (this.ep >= 2 && this.rand() < 0.6 ? 1 : 0) + (this.ep >= 8 && this.rand() < 0.5 ? 1 : 0);
     this.piles = []; this.reelT = 1; this.line = [];
-    this.stackL = 0; this.stackW = Math.min(3, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2); this.tower = []; this.stackSpare = 8; this.stackCash0 = 0;
+    this.stackL = 0; this.stackW = Math.min(SHOW_PAY.stackW, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2); this.tower = []; this.stackSpare = SHOW_PAY.stackSpare; this.stackCash0 = 0; this.stackGold = 0; this.stackDeck = null;
     this.plinkoAt = null; this.plinkoMore = null; this.ball = null; this.openAt = -1; this.reelOn = 0; this.reelStop = [false, false, false]; this.reelM = 1;
     this.reelU = this.is('reels') ? [0, 1, 2].map(() => this.rand() * this.n / 3) : [0, 0, 0];
     if (this.is('stack')) { this.strip.forEach(q => { q.state = 'gone'; }); this.stackLayer(); }
@@ -649,35 +649,37 @@
   // THE STACKER: one tower. The light carries a block as wide as the tower's top; drop it and whatever overhangs is cut off.
   // Every layer is a row of prizes, and the higher the layer the more they pay. Miss the tower and that is dead air.
   P.stackSpan = function (c, w) { const a = Math.max(0, Math.min(this.n - w, c - Math.floor((w - 1) / 2))); return Array.from({ length: w }, (_, k) => a + k); };
-  P.stackPay = function () { const L = this.stackL + 1; return L >= 9 ? 5 : L >= 6 ? 3 : L >= 3 ? 2 : 1; };
+  P.stackPay = function () { return SHOW_PAY.stack[Math.min(SHOW_PAY.stack.length - 1, this.stackL)]; };
   P.onStage = function (j) { return !this.show('stack') || (j >= this.stackA && j < this.stackA + this.stackW); };
   P.stackLayer = function () {
-    const vals = [10, 20, 20, 30, 50], cells = [];
+    // The layers are dealt from a stage's worth of prizes, dressed the way any stage is: so hype, gold, diamonds, boxes and
+    // everything the kit adds to a stage turn up on the tower in the same proportion.
+    const cells = [];
     for (let j = 0; j < this.n; j++) {
-      const q = this.strip[j]; q.kind = 'cash'; q.age = 0;
-      if (j >= this.stackA && j < this.stackA + this.stackW) { q.val = vals[this.pick(vals.length)]; q.state = 'up'; cells.push(q); } else q.state = 'gone';
+      const q = this.strip[j]; q.age = 0;
+      if (j >= this.stackA && j < this.stackA + this.stackW) {
+        if (!this.stackDeck || !this.stackDeck.length) { const deck = Array.from({ length: 12 }, () => ({})); this.dress(deck); this.stackDeck = this.shuffle(deck); }
+        const c = this.stackDeck.pop(); q.kind = c.kind; q.val = c.val; q.state = 'up'; cells.push(q);
+      } else { q.kind = 'cash'; q.state = 'gone'; }
     }
-    const spare = this.shuffle(cells.slice()), golds = this.lv('gold') + (this.sets.money ? 1 : 0) + (this.ch('tooth') ? 1 : 0);
-    if (spare.length > 1 && this.rand() < 0.15) spare.pop().kind = 'hype';
-    if (spare.length > 1 && !this.tokenOut) { spare.pop().kind = 'spin'; this.tokenOut = true; }
-    if (spare.length > 1 && this.rand() < 0.2 * golds) spare.pop().kind = 'gold';
+    cells.forEach(q => { if (this.stackGold > 0 && q.kind === 'cash') { q.kind = 'gold'; this.stackGold--; } });      // MIDAS TOUCH gilds the next layer
     this.emit({ t: 'layer', a: this.stackA, w: this.stackW, level: this.stackL + 1 });
   };
   // The block has landed on these cells: the overhang goes at once.
   P.stackCut = function (over) {
     const cutCells = [];
     for (let j = this.stackA; j < this.stackA + this.stackW; j++) if (over.indexOf(j) < 0) { cutCells.push(j); this.strip[j].state = 'gone'; }
-    this.tower.push({ a: this.stackA, w: this.stackW, paid: 0 }); this.stackCash0 = this.pot.cash; this.stackSpare = 8;
+    this.tower.push({ a: this.stackA, w: this.stackW, paid: 0 }); this.stackCash0 = this.pot.cash; this.stackSpare = SHOW_PAY.stackSpare;
     this.stackA = over[0]; this.stackW = over.length;
     this.emit({ t: 'stack', a: this.stackA, w: this.stackW, level: this.stackL + 1, cut: cutCells });
   };
   // ...and once the prizes are paid, the next layer is laid on top. Ten layers tops the tower out: that is a stage clear.
   P.stackLand = function () {
     const done = this.tower[this.tower.length - 1]; if (done) done.paid = Math.max(0, Math.round(this.pot.cash - this.stackCash0));
-    this.stackL++;
+    this.stackL++; if (this.stackL % 3 === 0) this.tossLeft = this.lv('crowd') ? 3 : 0;      // a fresh armful for the crowd every third layer
     if (this.stackL >= SHOW_PAY.stackFrom && SHOW_PAY.stackHype) { this.pot.hype += SHOW_PAY.stackHype; this.emit({ t: 'stackhype', gain: SHOW_PAY.stackHype, level: this.stackL }); }      // a tall tower winds the crowd up
     if (this.stackL >= STACK_TOP) {
-      this.stackL = 0; this.tower = []; this.stackW = Math.min(3, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2);
+      this.stackL = 0; this.tower = []; this.stackW = Math.min(SHOW_PAY.stackW, this.n); this.stackA = Math.floor((this.n - this.stackW) / 2);
       this.clearBonus(); this.emit({ t: 'topped' }); this.emit({ t: 'refill', bonus: true });
     }
     this.stackLayer();
@@ -745,7 +747,10 @@
   // What a gimmick can aim at. On THREE REELS that is what shows in the three windows (the pay line and a row either side),
   // so nothing is won out of sight; if the windows are bare it falls back to the whole strip.
   P.inSight = function (j) { if (!this.show('reels')) return true; const m = this.n / 3, r = Math.floor(j / m), c = Math.floor(Math.min(m - 0.001, this.reelU[r])) + r * m; return j === c || j === this.nb(c, -1) || j === this.nb(c, 1); };
-  P.targets = function () { const up = this.upList(); if (!this.show('reels')) return up; const vis = up.filter(j => this.inSight(j)); return vis.length ? vis : up; };
+  P.targets = function () {
+    const up = this.upList();
+    if (this.show('stack') && this.inBuzz && !up.length && this.stackSpare > 0) { const on = []; for (let j = this.stackA; j < this.stackA + this.stackW; j++) on.push(j); return on; }      // the tower itself: see win()
+    if (!this.show('reels')) return up; const vis = up.filter(j => this.inSight(j)); return vis.length ? vis : up; };
   P.isUp = function (i) { const p = this.strip[i]; return !!p && p.state === 'up' && p.kind !== 'dead' && !this.down(i); };
   P.upList = function () { const o = []; for (let i = 0; i < this.n; i++) if (this.isUp(i)) o.push(i); return o; };
   P.speed = function () {                                   // podiums per second
@@ -770,6 +775,7 @@
       return [main, this.nb(c, -1) + f, this.nb(c, 1) + f, r2 * m + Math.min(m - 0.001, this.reelU[r2])].slice(0, n);
     }
     if (this.is('ring')) { for (let k = 0; k < n; k++) out.push((((this.u + k * this.n / n) % this.n) + this.n) % this.n); return out; }      // round and round
+    if (this.show('stack')) { out.push(this.fold(this.u)); for (let k = 1; k < n; k++) out.push(this.stackA + ((k - 1) % this.stackW) + 0.5); return out; }      // TWIN SPOTS play on the tower
     for (let k = 0; k < n; k++) out.push(this.fold(this.u + k * 2 * this.n / n));
     return out;
   };
@@ -931,6 +937,13 @@
   // Take a prize off a podium into the pot. Returns false if there was nothing to take.
   P.win = function (i, via, mult) {
     if (this.is('ring') && !this.bonus) i = ((i % this.n) + this.n) % this.n;      // the ring has no ends: neighbours wrap
+    if (this.show('stack') && this.inBuzz && via !== 'main' && via !== 'stack' && !this.isUp(i) && this.onStage(i) && this.stackSpare > 0) {
+      // THE STACKER: the block has already taken the layer, so a gimmick that reaches for the tower shakes a prize loose from it
+      // (up to eight a drop), paid at the layer's height like everything else
+      const q = this.strip[i], vals = [10, 20, 20, 30]; this.stackSpare--;
+      q.kind = 'cash'; q.val = vals[this.pick(vals.length)]; q.state = 'up'; q.age = 0;
+      this.emit({ t: 'layer', a: i, w: 1, level: 0 });
+    }
     if (!this.isUp(i)) return false;
     const p = this.strip[i], pot = this.pot;
     let val = 0, gain = 0, note = '';
@@ -946,7 +959,11 @@
     if (onScreen) { mult *= 3; this.feat = -1; this.featT = 0.8; }
     if (money && via !== 'main' && this.sets.fx) mult *= 1.5;
     if (money && via !== 'main' && this.tr('nerd')) mult *= 1.25;
-    if (this.show('reels')) {                      // STAGE WINGS are the outer reels, CENTRE STAGE the middle one (smaller, because they come up far more often)
+    if (this.show('stack')) {                      // on the tower: STAGE WINGS are the ends of the layer, CENTRE STAGE its middle
+      const a = this.stackA, b = a + this.stackW - 1;
+      if (money && (i === a || i === b)) mult *= 1 + 0.25 * this.lv('edges');
+      if (money && i === a + Math.floor((this.stackW - 1) / 2)) mult *= 1 + 0.5 * this.lv('center');
+    } else if (this.show('reels')) {               // STAGE WINGS are the outer reels, CENTRE STAGE the middle one (smaller, because they come up far more often)
       const reel = Math.floor(i / (this.n / 3));
       if (money) mult *= reel === 1 ? 1 + 0.5 * this.lv('center') : 1 + 0.25 * this.lv('edges');
     } else {
@@ -1003,8 +1020,8 @@
     const wonKind = p.kind;
     this.emit({ t: 'win', i, kind: wonKind, val, gain, via, mult, note, doubled, combo, stays, onScreen, bid: bidAt });
     if (this.is('claw') && !this.bonus) this.clawRise(i);
-    if (this.show('stack') && via !== 'main' && via !== 'stack' && this.onStage(i) && p.state !== 'up' && this.stackSpare > 0) {
-      // THE STACKER: what a chain or a drone takes off the layer is replaced (up to eight times a drop), so a big kit still has something to hit
+    if (this.show('stack') && !this.inBuzz && via !== 'main' && via !== 'stack' && this.onStage(i) && p.state !== 'up' && this.stackSpare > 0) {
+      // THE STACKER: what a drone takes off the layer between drops is put back, so the block still has something to land on
       const vals = [10, 20, 20, 30]; this.stackSpare--;
       p.kind = 'cash'; p.val = vals[this.pick(vals.length)]; p.state = 'up'; p.age = 0;
       this.emit({ t: 'layer', a: i, w: 1, level: 0 });
@@ -1157,6 +1174,7 @@
     if (pair) add(0.08, () => this.win(mate, 'pair', 2));
     if (over) over.forEach(j => { if (j !== i) add(0.07, () => this.win(j, 'stack', 1)); });
     if (perfect && this.lv('midas')) add(0.1, () => {
+      if (this.show('stack')) { this.stackGold = (this.stackGold || 0) + 2; this.emit({ t: 'midas', i }); return; }
       const cash = this.shuffle(this.targets().filter(j => this.strip[j].kind === 'cash')).slice(0, 2);
       cash.forEach(j => { this.strip[j].kind = 'gold'; this.emit({ t: 'midas', i: j }); });
     });
@@ -1167,7 +1185,8 @@
       add(0.12, () => { if (sharp && this.isUp(j)) this.emit({ t: 'sharp', i: j }); this.win(j, 'twin', sharp ? 2 : 1); });
     }
     for (let d = 1; d <= (perfect ? this.lv('pyro') : this.evo.pyro ? 2 : 0); d++) {
-      add(0.09, () => { const a = this.nb(i, -d), b = this.nb(i, d); this.emit({ t: 'pyro', a, b }); this.win(a, 'pyro', 1); this.win(b, 'pyro', 1); });
+      add(0.09, () => { let a = this.nb(i, -d), b = this.nb(i, d); if (this.show('stack')) { a = Math.max(this.stackA, a); b = Math.min(this.stackA + this.stackW - 1, b); }      // (on the tower the sparks stay on the tower)
+        this.emit({ t: 'pyro', a, b }); this.win(a, 'pyro', 1); this.win(b, 'pyro', 1); });
     }
     for (let k = 0; k < this.lv('mirror') + (perfect && this.sets.lights ? 1 : 0); k++) {
       add(0.1, () => { const up = this.targets(); if (!up.length) return; const j = up[this.pick(up.length)]; this.emit({ t: 'ray', i: j }); this.win(j, 'mirror', 1); });
@@ -1194,6 +1213,7 @@
     // supply is fixed, the stage always runs out and refills; the crowd can never stall a round.
     if (this.lv('crowd')) add(0.14, () => {
       if (this.wf()) { if (this.tossLeft > 0) { this.tossLeft--; this.wfDrop(1, this.lv('crowd')); } return; }
+      if (this.show('stack')) { if (this.tossLeft > 0) { this.tossLeft--; const j = this.stackA + this.pick(this.stackW); this.emit({ t: 'toss', i: j }); this.win(j, 'crowd', this.lv('crowd')); } return; }      // onto the tower, and straight into the pot
       if (this.tossLeft <= 0 || !this.upList().length) return;     // out of prizes to throw, or that buzz just cleared the stage
       const dark = []; this.strip.forEach((q, j) => { if (q.state !== 'up' && this.onStage(j)) dark.push(j); });
       if (!dark.length) return;
