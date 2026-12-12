@@ -1,9 +1,10 @@
 // Emberwick Saga, the page: the weather as the picture shows it (moved from demo/saga.js). The wind in the grass and the
-// trees, the sky's light through the day and the year, rain, snow lying and falling, and lightning's flash.
+// trees, the sky's light through the day and the year, rain, snow lying and falling, and lightning: a bolt from the
+// cloud to what it strikes, its flash and the afterglow on the ground (build 35).
 import * as THREE from 'three';
 import { kitWind } from '../../../src/glsl.js?b=34';
 import { YEAR, SEASON } from '../sim.js?b=34';
-import { S, stage, cycle, ground2, K, time, view, TAU, hash, frame } from './hub.js?b=34';
+import { S, stage, cycle, ground2, K, time, view, TAU, hash, frame, light, wx } from './hub.js?b=34';
 import { ground, BLADES } from './groundview.js?b=34';
 
 // --- the wind ------------------------------------------------------------------------
@@ -36,7 +37,7 @@ export let snow = 0;
 // cannot know.
 export let snowFell = false;
 export function watchSky() { const W = S.weather; if (W.kind === 'snow') snowFell = true; else if (W.base >= 0) snowFell = false; }
-let rainAmt = 0, lastEvent = 0, flashLight = 0;
+let rainAmt = 0, flashLight = 0;
 function wind() {
   const { W, dt } = view;
   blow(W, dt);
@@ -48,31 +49,68 @@ function sky() {
   watchSky(); const dark = 1 - c.daylight, wet = W.kind === 'rain' || W.kind === 'storm' ? 1 : 0, snowing = W.kind === 'snow' ? 1 : 0;
   rainAmt += (Math.max(wet, snowing) - rainAmt) * Math.min(1, dt * 1.5); snow += ((snowing ? 1 : W.base < 0 ? 0.62 : W.base < 2.5 ? 0.3 : 0) - snow) * Math.min(1, dt * (rate > 30 ? 2 : 0.25));
   stage.uniforms.uSunColor.value.multiplyScalar(1 - 0.55 * rainAmt); stage.post.uMist.value += 0.3 * rainAmt; ground.uniforms.uSnow.value = snow;
-  if (flashLight > 0) { stage.post.uExposure.value += flashLight * 2.2; flashLight = Math.max(0, flashLight - dt * 3); }
+  if (flashLight > 0) { stage.post.uExposure.value += flashLight * 0.55; flashLight = Math.max(0, flashLight - dt * 5); }       // (a brief brightening, not a white screen)
   const sp = (S.t % YEAR) / SEASON, s0 = Math.floor(sp) % 4, s1 = (s0 + 1) % 4, mixT = Math.max(0, (sp - Math.floor(sp)) * 3 - 2);
   ground.uniforms.uBlade.value.forEach((col, i) => col.set(BLADES[s0][i]).lerp(tmp.set(BLADES[s1][i]), mixT));
   ground.uniforms.uFlowerCount.value = cal.season >= 2 ? 1 : 6;
   view.dark = dark; view.snowing = snowing;
 }
-// lightning: the flash follows on the next frame
-function lightning() {
-  for (let i = S.events.length - 1; i >= 0 && S.events[i].id > lastEvent; i--) { const e = S.events[i]; if (e.type === 'storm' || (e.type === 'omen' && e.text.startsWith('Lightning'))) flashLight = 1; }
-  if (S.events.length) lastEvent = S.events[S.events.length - 1].id;
+// --- lightning (build 35) ---------------------------------------------------------------------------------------------
+// A stroke the simulation sends ('sky', what 'bolt': demo/saga/sim.js, wild.js; handed on by fx.js) is drawn as a bolt:
+// a jagged line of whole texels from the cloud, high over the spot, down to what it strikes (the tree, or the ground), a
+// white core between two of blue-white, with a fork off it. It shows for a tenth of a second, goes, and strikes again,
+// the picture brightening a little with each and the ground under it lit blue-white by the stroke's own light; then the
+// ground where it struck glows ember-red and dies away over four seconds (the fire the world lit there burns on as ever).
+const BOLTS = [], SEG = 16, H = 18;
+let boltLines = null;
+export function strike(x, z) {
+  const r = stage.right, pts = [], at = (p) => { for (const axis of [stage.right, stage.up]) { const a = p.dot(axis); p.addScaledVector(axis, Math.round(a / stage.texel) * stage.texel - a); } return p; };
+  const seed = Math.floor(time * 977 + x * 13 + z * 7), rnd = (i) => hash(seed * 31 + i) * 2 - 1, gx = wx(x), gz = wx(z);
+  let side = rnd(0) * 2.5; const top = new THREE.Vector3(gx + r.x * side, H, gz + r.z * side), path = [top];
+  for (let i = 1; i <= SEG; i++) { const k = i / SEG, kick = (i % 2 ? 1 : -1) * (0.35 + 0.45 * Math.abs(rnd(i))); side = side * (1 - k) * 0.8 + kick * (1 - k * k) * 1.1; path.push(new THREE.Vector3(gx + r.x * side, H * (1 - k), gz + r.z * side)); }      // (zig and zag, closing on the spot)
+  path[SEG].set(gx, 0.1, gz);
+  for (let i = 0; i < SEG; i++) pts.push(at(path[i].clone()), at(path[i + 1].clone()));
+  const from = 5 + Math.floor((rnd(40) + 1) * 2); let p = path[from].clone(), dir = rnd(41) > 0 ? 1 : -1;      // a fork off the bolt, three or four strides long
+  for (let i = 0; i < 4; i++) { const w = i % 2 ? 0.25 : 1.1 + 0.5 * hash(seed + i), q = p.clone().add(new THREE.Vector3(r.x * dir * w, -H / SEG * (0.7 + 0.5 * hash(seed + 9 + i)), r.z * dir * w)); pts.push(at(p.clone()), at(q.clone())); p = q; }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts), group = new THREE.Group();
+  for (const [off, col] of [[0, boltLines.core], [1, boltLines.side], [-1, boltLines.side]]) { const l = new THREE.LineSegments(geo, col); l.position.copy(stage.right).multiplyScalar(off * stage.texel); l.frustumCulled = false; l.renderOrder = 997; group.add(l); }
+  group.visible = false; stage.scene.add(group);
+  const embers = [0.35, 0.75].map((rad) => { const m = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, (_, i) => new THREE.Vector3(Math.cos(i / 12 * TAU) * rad, 0.04, Math.sin(i / 12 * TAU) * rad))), new THREE.LineBasicMaterial({ color: new THREE.Color(2.2, 0.7, 0.15), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.set(gx, 0, gz); m.visible = false; m.renderOrder = 997; m.frustumCulled = false; stage.scene.add(m); return m; });
+  BOLTS.push({ x: gx, z: gz, t0: time, group, geo, embers });
 }
+const SHOW = [[0, 0.11], [0.19, 0.33]], AFTER = 4;                                // when the bolt is seen (s after it strikes); how long the ground glows
+function lightning() {
+  for (let i = BOLTS.length - 1; i >= 0; i--) {
+    const b = BOLTS[i], t = time - b.t0, on = SHOW.some(([a, e]) => t >= a && t < e);
+    if (on && !b.group.visible && t < 0.5) flashLight = Math.max(flashLight, t < 0.15 ? 1 : 0.7);
+    b.group.visible = on;
+    const k = t > 0.33 ? (1 - (t - 0.33) / (AFTER - 0.33)) ** 1.5 : 0; b.embers.forEach((m, j) => { m.visible = k > 0.05 && (j === 0 || k > 0.4); m.material.color.setRGB(2.2 * k, 0.7 * k, 0.15 * k); });      // the ground where it struck, glowing ember-red
+    if (t > AFTER) { dropBolt(b); BOLTS.splice(i, 1); }
+  }
+}
+// its light: blue-white while the bolt is seen, then the ember-red glow where it struck
+function boltLight(v, add) {
+  for (const b of BOLTS) { const t = time - b.t0; if (b.group.visible) add([b.x, 2.5, b.z, 5, 5.4, 7, 16]); else if (t > 0.33) { const k = (1 - (t - 0.33) / (AFTER - 0.33)) ** 2; if (k > 0) add([b.x, 0.4, b.z, 1.8 * k, 0.55 * k, 0.12 * k, 3.2]); } }
+}
+// Another world bound: no bolt of the last one is still in the sky.
+function dropBolt(b) { stage.scene.remove(b.group); b.geo.dispose(); for (const m of b.embers) { stage.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } }
+function clearBolts() { for (const b of BOLTS) dropBolt(b); BOLTS.length = 0; flashLight = 0; }
 function rain() {
   const { snowing, hw, hh } = view;
   // rain and snow
   drops.visible = rainAmt > 0.03; drops.material.opacity = Math.min(1, rainAmt) * (snowing ? 0.9 : 0.55);
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
 }
-// A world bound (demo/saga.js bind): what has happened in it so far is not news, and the snow lies as its weather has it
+// A world bound (demo/saga.js bind): no bolt of the last one is drawn, and the snow lies as its weather has it
 // (on the roofs, if snow is falling or `lay` says it lay there: the keeper's note, a marker's, or the page's own after
 // ?skip; and no thaw has come since).
-export function bindWeather(lay = false) { lastEvent = S.events.length ? S.events[S.events.length - 1].id : 0; snow = S.weather.base < 0 ? 0.62 : 0; snowFell = !!lay; watchSky(); }
+export function bindWeather(lay = false) { clearBolts(); snow = S.weather.base < 0 ? 0.62 : 0; snowFell = !!lay; watchSky(); }
 export function installPage() {
   air = kitWind(stage);
   // Rain and snow: a cloud of points that follows the camera.
   drops = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3)), new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, color: new THREE.Color(0.75, 0.85, 1), transparent: true, depthTest: false }));
   drops.frustumCulled = false; drops.renderOrder = 996; stage.scene.add(drops);
+  boltLines = { core: new THREE.LineBasicMaterial({ color: new THREE.Color(4, 4, 4.6), depthTest: false, transparent: true }), side: new THREE.LineBasicMaterial({ color: new THREE.Color(0.55, 0.75, 2.4), depthTest: false, transparent: true }) };
   frame(10, 'wind', wind); frame(12, 'sky', sky); frame(32, 'lightning', lightning); frame(94, 'drops', rain);
+  light('bolt', boltLight);
 }

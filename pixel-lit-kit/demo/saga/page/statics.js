@@ -82,6 +82,8 @@ export const statics = new Map(), falling = [], hidden = new Map(), lampsShown =
 // Whether what stands in view is to be made again on the next frame (a building's step finished, the view moved on, a
 // budget run out: demo/saga.js and this module set it).
 export let resync = true;
+// Fallen stars not yet come down in the picture (fx.js draws the fall): their lumps wait until they land (build 35).
+export const unlanded = new Set();
 export function setResync(v) { resync = v; }
 // (Given a budget, as on a lighter picture step, what has come into view is made only while there is time for it: past
 // `budget` ms the rest waits for the next frame, and nothing already standing is let go meanwhile; keep() then gives null.
@@ -104,6 +106,7 @@ export function syncStatics(inView, budget = Infinity) {
   for (const n of S.nodes) {
     if (!inView(n.x, n.z, 3)) continue;
     if (n.type === 'reed') { keep(`n${n.id}`, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => { const f = n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2; swayReeds(s[0].frame(f), f); }); continue; }
+    if (n.star && unlanded.size && unlanded.has(`${n.x},${n.z}`)) continue;
     const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0;
     keep(`n${n.id}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
   }

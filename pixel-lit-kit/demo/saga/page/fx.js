@@ -1,9 +1,14 @@
 // Emberwick Saga, the page: marks laid over the picture (moved from demo/saga.js). The ring under whoever is chosen, and
-// the aim where a power of the weather would land.
+// the aim where a power of the weather would land. Since build 35 the strokes from the sky the simulation sends (news.js):
+// a bolt of lightning (drawn by weatherview.js), a falling star's streak and landing, and a bloom.
 import * as THREE from 'three';
 import { WALKS } from '../sim.js?b=34';
-import { sim, stage, ground2, view, wx, TAU, frame } from './hub.js?b=34';
+import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=34';
 import { folk } from './folk.js?b=34';
+import { people, sky } from './news.js?b=34';
+import { strike } from './weatherview.js?b=34';
+import { unlanded, setResync } from './statics.js?b=34';
+import { FLOWERS } from './groundview.js?b=34';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;
@@ -18,9 +23,105 @@ function placeRing() {
   const { who } = view;
   // The ring goes where the figure is drawn (through a doorway, on the door's path, not the room's middle) and is as wide
   // as they are; once the doorway has taken them it marks nothing, so it goes too.
-  const we = who && folk.get(who.id);
-  ring.visible = !!who && !who.in && who.age >= WALKS && !(we && we.sprite.object.visible && we.fade >= 1);
-  if (ring.visible) { if (we) ring.position.set(wx(we.x), 0, wx(we.z)); else { sim.pos(who, at); ring.position.set(wx(at[0]), 0, wx(at[1])); } ring.scale.setScalar(we ? Math.max(0.5, Math.min(1, we.tall / 0.95)) : 1); }
+  const we = who && folk.get(who.id), c = who && people.get(who.id);                // (c: the page's copy of them, news.js)
+  ring.visible = !!c && !c.in && c.age >= WALKS && !(we && we.sprite.object.visible && we.fade >= 1);
+  if (ring.visible) { if (we) ring.position.set(wx(we.x), 0, wx(we.z)); else { sim.pos(c, at); ring.position.set(wx(at[0]), 0, wx(at[1])); } ring.scale.setScalar(we ? Math.max(0.5, Math.min(1, we.tall / 0.95)) : 1); }
+}
+// --- strokes from the sky (build 35) ---------------------------------------------------------------------------------
+// Each 'sky' message is taken up in the frame it comes (before anything is drawn): a bolt goes to weatherview.js; a star
+// and a bloom are drawn here. What the world changed on the ground at the spot (a star's scorch, a bloom's richer soil:
+// sim.dirty) is held back from the ground's painting until the picture reaches it: the scorch until the star lands, the
+// green tile by tile as the bloom spreads out to it; and a star's lump waits for its landing too (statics.js unlanded).
+// Only the picture is held back, by a second or two: the world has them at once. All of it in whole texels: lines and
+// points drawn on the picture's own grid, lit by the kit's lights (a stroke's light is one of the six).
+const STARS = [], BLOOMS = [], held = new Map(), at2 = new THREE.Vector3();          // held: tile -> the time it is painted
+const FALL = 1.2, RING = 0.9, GLOW = 1.4, SPREAD = 1.7, FLOWERED = 11;
+const snap = (p) => { for (const axis of [stage.right, stage.up]) { const a = p.dot(axis); p.addScaledVector(axis, Math.round(a / stage.texel) * stage.texel - a); } return p; };
+const additive = (r, g, b) => new THREE.LineBasicMaterial({ color: new THREE.Color(r, g, b), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });     // (on the ground: what stands in front hides it)
+function hold(i, until) { if (sim.dirty.has(i)) { held.set(i, until); sim.dirty.delete(i); } }
+// A falling star: a white-hot head with a tail that cools to nothing, across the sky from one side and down onto the spot,
+// quicker as it comes; then a ring of light runs out over the ground, a second after it, and the spot glows white-gold.
+function fall(x, z) {
+  const gx = wx(x), gz = wx(z), r = stage.right, dir = (gx - stage.focus.x) * r.x + (gz - stage.focus.z) * r.z < 0 ? -1 : 1;      // (it comes from the side the middle of the picture is on)
+  const from = new THREE.Vector3(gx - r.x * dir * 10, 11, gz - r.z * dir * 10), to = new THREE.Vector3(gx, 0.15, gz);
+  const trail = new THREE.BufferGeometry(); trail.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); trail.setAttribute('color', new THREE.BufferAttribute(new Float32Array([3.2, 3, 2.4, 2.4, 1.6, 0.6, 2.4, 1.6, 0.6, 0, 0, 0]), 3));
+  const tail = new THREE.Group();                                                   // (three texels wide: a hot core, a cooler texel either side of it)
+  for (const [off, k] of [[0, 1], [1, 0.45], [-1, 0.45]]) { const l = new THREE.LineSegments(trail, new THREE.LineBasicMaterial({ vertexColors: true, color: new THREE.Color(k, k * 0.85, k * 0.6), depthTest: false, transparent: true, blending: THREE.AdditiveBlending })); l.position.copy(stage.up).multiplyScalar(off * stage.texel); l.frustumCulled = false; l.renderOrder = 997; tail.add(l); }
+  tail.geometry = trail; tail.material = { dispose: () => tail.children.forEach((l) => l.material.dispose()) };
+  const head = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, color: new THREE.Color(4, 3.8, 3.2), depthTest: false, transparent: true, blending: THREE.AdditiveBlending }));
+  const rings = [0, 1].map((k) => { const m = new THREE.LineLoop(circle(0, 20), additive(2.6, 2.1, 1.1)); m.position.set(gx, 0.03, gz); m.visible = false; return m; });
+  for (const o of [tail, head, ...rings]) { o.frustumCulled = false; o.renderOrder = 997; stage.scene.add(o); }
+  const key = `${x},${z}`; unlanded.add(key); hold(Math.floor(z) * N + Math.floor(x), Infinity);
+  STARS.push({ x: gx, z: gz, tile: Math.floor(z) * N + Math.floor(x), key, t0: time, from, to, tail, head, rings, landed: false });
+}
+function stars() {
+  for (let i = STARS.length - 1; i >= 0; i--) {
+    const s = STARS[i], t = time - s.t0, k = Math.min(1, t / FALL), e = k ** 1.4;
+    if (k < 1) {
+      const p = snap(at2.copy(s.from).lerp(s.to, e)), pos = s.tail.geometry.attributes.position, back = (len) => snap(s.from.clone().lerp(s.to, Math.max(0, e - len)));
+      const mid = back(0.08), end = back(0.3); pos.setXYZ(0, p.x, p.y, p.z); pos.setXYZ(1, mid.x, mid.y, mid.z); pos.setXYZ(2, mid.x, mid.y, mid.z); pos.setXYZ(3, end.x, end.y, end.z); pos.needsUpdate = true;
+      s.head.geometry.attributes.position.setXYZ(0, p.x, p.y, p.z); s.head.geometry.attributes.position.needsUpdate = true;
+    } else if (!s.landed) {
+      s.landed = true; s.tail.visible = s.head.visible = false; unlanded.delete(s.key); setResync(true); held.set(s.tile, 0);   // it lands: the lump, the scorch
+    }
+    if (s.landed) s.rings.forEach((m, j) => { const u = (t - FALL - j * 0.18) / RING; m.visible = u > 0 && u < 1; if (m.visible) { const f = 1 - u; m.scale.setScalar(0.4 + 4.2 * (1 - f * f)); m.material.color.setRGB(2.6 * f, 2.1 * f, 1.1 * f); } });
+    if (t > FALL + GLOW + 0.3) { for (const o of [s.tail, s.head, ...s.rings]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); } STARS.splice(i, 1); }
+  }
+}
+// A bloom: a ring of green-gold runs out from the spot to the edge of what was made richer, the ground greening tile by
+// tile as it passes, and flowers (the ground's own colours, a pixel or two each) come up behind it, stay a while and go
+// back into the grass, which keeps its richer green.
+function bloom(x, z) {
+  const gx = wx(x), gz = wx(z), cx = Math.floor(x), cz = Math.floor(z), tiles = [];
+  for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = cx + dx, tz = cz + dz, i = tz * N + tx; if (tx < 0 || tz < 0 || tx >= N || tz >= N || !sim.dirty.has(i)) continue; const at = time + 0.1 + Math.hypot(dx, dz) / 8 * SPREAD; hold(i, at); tiles.push([tx, tz, at]); }
+  const SPROUT = ['#3f8a34', '#58a843', '#7cc455'], fl = [], sp = [];
+  for (const [tx, tz, at] of tiles) for (let k = 0; k < 6; k++) {
+    const h = hash(tx * 7919 + tz * 104729 + k * 31), u = hash(h * 1e6 + 1), w = hash(h * 1e6 + 2);
+    if (k < 2) { if (h < 0.55) fl.push([tx + 0.15 + 0.7 * u, tz + 0.15 + 0.7 * w, at + 0.3 + 0.2 * k, FLOWERS[1 + Math.floor(hash(h * 1e6 + 3) * (FLOWERS.length - 1))]]); }
+    else if (h < 0.85) sp.push([tx + u, tz + w, at + 0.04 * k, SPROUT[k % 3]]);
+  }
+  const layer = (list, size, map, y) => {
+    list.sort((p, q) => p[2] - q[2]);
+    const pos = new Float32Array(list.length * 3), col = new Float32Array(list.length * 3), c = new THREE.Color();
+    list.forEach(([fx2, fz2, , hex], i) => { const p = snap(at2.set(wx(fx2), y, wx(fz2))); pos.set([p.x, p.y, p.z], i * 3); c.set(hex); col.set([c.r, c.g, c.b], i * 3); });
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setDrawRange(0, 0);
+    const o = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, map: map || null, alphaTest: map ? 0.5 : 0 }));
+    o.when = list.map((f) => f[2]); return o;
+  };
+  const layers = [layer(sp, 2, null, 0.22), layer(fl, 3, petals(), 0.45)];         // green shoots, and flowers on their stalks over the grass: a cross of five texels, the ground's own colours
+  const ring = new THREE.LineLoop(circle(0, 20), additive(0.9, 1.7, 0.5)); ring.position.set(gx, 0.03, gz);
+  for (const o of [...layers, ring]) { o.frustumCulled = false; o.renderOrder = 997; stage.scene.add(o); }
+  BLOOMS.push({ x: gx, z: gz, t0: time, layers, ring });
+}
+// a flower, three texels by three: a cross (tinted by each flower's colour), its corners empty
+let petalMap = null;
+function petals() {
+  if (petalMap) return petalMap;
+  const c = document.createElement('canvas'); c.width = c.height = 3; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(1, 0, 1, 3); g.fillRect(0, 1, 3, 1);
+  petalMap = new THREE.CanvasTexture(c); petalMap.magFilter = petalMap.minFilter = THREE.NearestFilter; petalMap.generateMipmaps = false; return petalMap;
+}
+function blooms() {
+  for (let i = BLOOMS.length - 1; i >= 0; i--) {
+    const b = BLOOMS[i], t = time - b.t0, u = t / SPREAD;
+    b.ring.visible = u < 1; if (u < 1) { b.ring.scale.setScalar(0.5 + 8 * u); const f = 1 - u * u; b.ring.material.color.setRGB(0.9 * f, 1.7 * f, 0.5 * f); }
+    for (const o of b.layers) { let n = 0; while (n < o.when.length && o.when[n] <= time) n++; o.geometry.setDrawRange(0, n); o.material.opacity = t < FLOWERED - 3 ? 1 : Math.max(0, (FLOWERED - t) / 3); o.material.color.setScalar(1 - 0.7 * view.dark); }
+    if (t > FLOWERED) { for (const o of [...b.layers, b.ring]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); } BLOOMS.splice(i, 1); }
+  }
+}
+function skyStep() {
+  if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); sky.length = 0; }
+  if (held.size) { const d = sim.dirty; for (const [i, when] of held) { if (time >= when) { held.delete(i); d.add(i); } else d.delete(i); } }
+}
+function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); }
+function strokeLight(v, add) {
+  for (const s of STARS) { const t = time - s.t0 - FALL; if (t >= 0 && t < GLOW) { const k = (1 - t / GLOW) ** 2; add([s.x, 1.2, s.z, 3.6 * k, 3 * k, 1.8 * k, 12]); } }
+  for (const b of BLOOMS) { const t = time - b.t0; if (t < SPREAD * 1.5) { const k = 1 - t / (SPREAD * 1.5); add([b.x, 1.5, b.z, 0.9 * k, 2.1 * k, 0.55 * k, 10]); } }
+}
+// Another world bound (demo/saga.js bind): no stroke of the last one is drawn or held back.
+export function clearStrokes() {
+  for (const s of STARS) for (const o of [s.tail, s.head, ...s.rings]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  for (const b of BLOOMS) for (const o of [...b.layers, b.ring]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  STARS.length = 0; BLOOMS.length = 0; held.clear(); unlanded.clear();
 }
 export function installPage() {
   ring = new THREE.Group(); ring.name = 'selection'; ring.rotation.y = Math.atan2(ground2.x, ground2.z);       // local +z towards the camera
@@ -33,4 +134,5 @@ export function installPage() {
   stage.scene.add(ring);
   aim = new THREE.LineLoop(circle(0, 20), new THREE.LineBasicMaterial({ color: new THREE.Color(0.6, 1.4, 1.8), depthTest: false, transparent: true })); aim.renderOrder = 998; aim.frustumCulled = false; aim.scale.setScalar(3); aim.visible = false; stage.scene.add(aim);
   frame(92, 'ring', placeRing);
+  frame(31, 'sky', skyStep); frame(93, 'strokes', strokes); light('stroke', strokeLight);
 }
