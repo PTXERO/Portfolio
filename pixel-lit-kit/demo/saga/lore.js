@@ -74,6 +74,17 @@ export function installLore(C) {
     }
     if (chance(S, 0.5)) emit('omen', `${v.name} argued all evening over what the ${kind === 'star' ? 'falling star' : kind} meant, and agreed on nothing.`, { v: v.id, because: [ev], w: 1 });
   }
+  // (build 39) The line above is the world's record of the omen, kept as it was first written, at the hour of the omen (a
+  // world must stay as it lived). It is told for the hour it is: "argued all evening" only of an evening that has been
+  // (18:00 to 22:00); an omen before that, once that evening is over, "that evening" ("the next evening" after 22:00); and
+  // until then only that it set them arguing. Every teller tells an event's line through this (sim.said).
+  const ARGUED = /^(.+) argued all evening over what the (.+) meant, and agreed on nothing\.$/;
+  function said(e, now = S.t) {
+    const m = e.type === 'omen' && ARGUED.exec(e.text); if (!m) return e.text;
+    const h = e.t % 24, end = e.t - h + (h >= 22 ? 24 : 0) + 22;
+    if (now < end) return `The ${m[2]} set ${m[1]} arguing over what it meant.`;
+    return h >= 18 && h < 22 ? e.text : `${h >= 22 ? 'The next evening' : 'That evening'} ${m[1]} argued over what the ${m[2]} meant, and agreed on nothing.`;
+  }
 
   // --- rumours: what people believe about each other, which may be wrong ---------------
   // Who a village holds to blame for food going missing from its store stands until something new bears on it (build 33;
@@ -150,5 +161,5 @@ export function installLore(C) {
     let r = rnd(S) * total; for (const [k, w] of options) { r -= w; if (r <= 0) { if (C.inc[k](v)) S.lastInc = S.t; return; } }
   }
 
-  return { emit, why, prune, calendar, nm, village, placeAt, namePlace, taboo, believes, festivalToday, omen, rumour, rumoursDaily, storyteller };
+  return { emit, why, prune, calendar, nm, village, placeAt, namePlace, taboo, believes, festivalToday, omen, said, rumour, rumoursDaily, storyteller };
 }

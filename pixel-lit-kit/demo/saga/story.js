@@ -98,6 +98,7 @@ const BASE = {
 const ROLE_WORD = (r) => (r === 'Elder' ? 'an elder' : r === 'Infant' ? 'a baby' : `a ${r.toLowerCase()}`);
 
 export function storyOf(S, o = {}) {
+  const told = o.said || ((e) => e.text);                                    // (build 39: an event's line as told at this hour, lore.js said)
   const title = o.title || (() => 'a tale');
   let IX = null; const memo = new Map(), kept = new Map();   // (memo: listings by span; kept: lives, families, villages, pins)
   const vil = (id) => { for (const v of S.villages) if (v.id === id) return v; return null; };
@@ -161,7 +162,7 @@ export function storyOf(S, o = {}) {
         case 'place': if (c0 && !(flag[b0] & 2)) join(); break;                  // a place named for one happening is part of it
         default:
       }
-      if (!s) { k = e.type; s = `same:${e.type}:${e.text}`; f = 3; }          // (the same sentence again is told once, with a count)
+      if (!s) { k = e.type; s = `same:${e.type}:${told(e)}`; f = 3; }          // (the same sentence again is told once, with a count)
       subj[i] = s; kind[i] = k; flag[i] = f;
       // how often this has happened before: the lines that begin or count as one, under the story's subject (a village's
       // hungers, a pair's fights) or, where each happening is its own story, under its kind and village
@@ -212,7 +213,7 @@ export function storyOf(S, o = {}) {
       days: (a, b) => { const n = Math.round((b.t - a.t) / DAY); marks.push({ n, what: 'days', from: a.id, to: b.id }); return n; },
     };
   }
-  const own = (e) => ({ text: e.text, quoted: true, lead: e.id });
+  const own = (e) => ({ text: told(e), quoted: true, lead: e.id });
   // a line written several times over is told once, with the count after it: "Mika killed another wolf, 3 times that
   // year" (a line of more than one sentence keeps its own full stops: "... That happened twice that year")
   const ONE = /^[^.!?]+\.$/;
@@ -1333,4 +1334,4 @@ export function storyOf(S, o = {}) {
   return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e) }); }

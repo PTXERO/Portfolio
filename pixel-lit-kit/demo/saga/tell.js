@@ -135,7 +135,7 @@ const books = () => UI.books().map((b) => ({ id: b.id, order: b.order, label: b.
 function strip() {
   const w = S.weather, e = S.events[S.events.length - 1];
   return { ms: S.ms, cal: sim.calendar(), sky: { kind: w.kind, temp: w.temp, dry: w.dry }, pop: S.people.length,
-    hungry: S.villages.filter((v) => v.pop && v.cond.famine).map((v) => ({ id: v.id, name: v.name })), last: e ? { id: e.id, text: e.text } : null };
+    hungry: S.villages.filter((v) => v.pop && v.cond.famine).map((v) => ({ id: v.id, name: v.name })), last: e ? { id: e.id, text: sim.said(e) } : null };
 }
 // the clock pane's figures (page/clockpane.js): the strip's, the sun, the world's seed, how many lines are remembered and
 // acts of god, and where the first village stands
@@ -166,7 +166,7 @@ function answer(req) {
     case 'strip': return strip();
     case 'views': return views.get();
     case 'clock': return clock();
-    case 'line': { const e = S.events.find((x) => x.id === req.id); return e ? e.text : null; }
+    case 'line': { const e = S.events.find((x) => x.id === req.id); return e ? sim.said(e) : null; }
     case 'save': return sim.save();
     case 'loom': return weave(req);
     case 'card': return card(req);

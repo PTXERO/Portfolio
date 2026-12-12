@@ -338,25 +338,88 @@ export function installWild(C) {
     star: (v) => { const s = T.near(v.x + between(S, -22, 22), v.z + between(S, -22, 22), 8, (x, z) => T.open(x, z) && dist(x, z, v.x, v.z) > 9); if (!s) return 0; const e = starfall(s[0], s[1], v); C.omen('star', s[0], s[1], e); return e; },
   });
   // A god acts: the player's hand. People will explain it however they can.
+  // --- the hand (build 39): what a god's presses come to -------------------------------------------------------------------
+  // A press is an aimed act. Its sign shows at once where it was pointed (the page draws it: nothing in the world), and the
+  // press joins the others behind a wait of the god's own between two acts of one power and the valley's allowance of that
+  // power, which fills again over a day. Each press also adds one to a measure of that power kept for the valley, which
+  // halves every hour; the world's own weather answers it (a storm gathers over enough pointing, a rain keeps on: hourly),
+  // and the rest of the measure only fades. So the hundredth press is not the first: a hundred do what a few did before.
+  // What one press came to is kept (how: 'now' it acted, 'wait' it waits its turn, 'spent' it only added to the measure),
+  // for the belt's reasons (sim.hand). A world nobody pressed in has no S.hand, and lives as it always did.
+  //   power: [allowance (acts a day), the wait between two of your acts (s), the measure the weather answers (0: none)]
+  const HAND = C.HAND = { rain: [3, 600, 2], lightning: [4, 20, 4], wolves: [1, 3600, 0], stranger: [2, 1800, 0], bounty: [2, 600, 0], star: [2, 60, 0] };
+  const handOf = (k) => { const H = S.hand || (S.hand = { at: 0 }); return H[k] || (H[k] = { a: HAND[k][0], ta: S.t, m: 0, tm: S.t, n: 0, from: S.t, last: -1e15, q: [], x: 0, z: 0, how: '', om: -1 }); };
+  // (the allowance and the measure as they stand now)
+  const fill = (h, k) => { const max = HAND[k][0]; h.a = Math.min(max, h.a + (S.t - h.ta) * max / 24); h.ta = S.t; h.m *= 0.5 ** (S.t - h.tm); h.tm = S.t; if (h.m < 0.05) h.m = 0; return h; };
+  C.handNow = (k) => { const h = S.hand && S.hand[k]; return h ? { ...h, ...fill({ a: h.a, ta: h.ta, m: h.m, tm: h.tm }, k) } : null; };     // (a look, which changes nothing)
+  // (the next act waiting its turn, if any: the heap is woken then, sim.js handAt)
+  function due() { let at = 0; for (const k in HAND) { const h = S.hand[k]; if (h && h.q.length) { const t = Math.max(S.ms, h.last + HAND[k][1] * 1000); if (!at || t < at) at = t; } } if (!at) S.hand.at = 0; else if (at !== S.hand.at) C.handAt(at); }
   C.god = (kind, x, z) => {
-    x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3); S.gods++;
+    if (!HAND[kind]) return 0;
+    x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3);
+    const h = fill(handOf(kind), kind);
+    if (h.m < 0.5) { h.n = 0; h.from = S.t; }                                  // (the last pointing has faded: this one begins a new gathering)
+    h.n++; h.m += 1; h.x = x; h.z = z;
+    if (!h.q.length && h.a >= 1 && S.ms >= h.last + HAND[kind][1] * 1000) { h.how = 'now'; return act(kind, x, z, h); }
+    if (h.a - h.q.length >= 1) { h.q.push([x, z]); h.how = 'wait'; due(); return 0; }
+    h.how = 'spent'; return 0;
+  };
+  // the acts waiting their turn whose wait is over (sim.js: the heap's hand entry)
+  C.handDue = () => {
+    for (const k in HAND) { const h = S.hand[k]; if (!h || !h.q.length) continue; fill(h, k); if (S.ms < h.last + HAND[k][1] * 1000) continue; const [x, z] = h.q.shift(); if (h.a >= 1) act(k, x, z, h); }
+    due();
+  };
+  // The world's own weather answers what was gathered (the hour's round, before the rest of it): enough pointing with
+  // lightning gathers a storm, with rain keeps the rain falling. (Nothing with no S.hand: a world nobody pressed in.)
+  C.handHourly = () => {
+    const W = S.weather, l = S.hand.lightning, r = S.hand.rain;
+    if (l && fill(l, 'lightning').m >= HAND.lightning[2] && W.kind !== 'storm' && W.base >= 0.5) {
+      const was = W.kind, v = best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, l.x, l.z) < 45), (u) => -dist(u.x, u.z, l.x, l.z));
+      W.kind = 'storm'; emit('storm', `A storm gathered over ${v ? v.name : 'the valley'}.`, { v: v?.id, w: 1 }); wet(); if (was === 'clear') C.rainCame();
+    }
+    if (r && fill(r, 'rain').m >= HAND.rain[2] && W.kind === 'clear') { W.kind = 'rain'; wet(); C.rainCame(); }
+  };
+  // Lightning takes the tallest thing near where it was called (within 3 m): a tree, a roof, a standing stone, or somebody
+  // standing in the open with nothing taller by them (within 1.5 m); with none of these, the bare ground.
+  const TALL = { hut: 3.2, store: 2.4, pen: 1.1, oven: 1.6, well: 1.4, shrine: 2.6, monument: 3.4, loom: 2.6, tower: 6, tent: 1.9 };
+  const treeTall = (t) => (t.age < 10 ? 0.9 : t.age < 30 ? 2.2 : 4.2) * (t.dead ? 0.85 : 1);
+  const toRect = (b, x, z) => Math.hypot(x - clamp(x, b.x, b.x + b.w), z - clamp(z, b.z, b.z + b.d));
+  C.tallest = (x, z) => {
+    let top = null;
+    const take = (h, d, o) => { if (!top || h > top.h + 1e-9 || (Math.abs(h - top.h) <= 1e-9 && d < top.d)) top = { h, d, ...o }; };
+    for (const t of S.trees) { if (t.stump || t.gone) continue; const d = dist(t.x, t.z, x, z); if (d < 3) take(treeTall(t), d, { tree: t, x: t.x, z: t.z }); }
+    for (const b of S.buildings) { const h = TALL[b.kind]; if (!h) continue; const d = toRect(b, x, z); if (d < 3) take(h * (0.4 + 0.6 * Math.min(1, b.prog)), d, { b, x: clamp(x, b.x, b.x + b.w - 0.5), z: clamp(z, b.z, b.z + b.d - 0.5) }); }
+    for (const p of S.people) { if (p.in || p.gone) continue; const at = C.pos(p), d = Math.hypot(at[0] - x, at[1] - z); if (d < 1.5) take(p.age < 12 ? 1.2 : 1.7, d, { p, x: at[0], z: at[1] }); }
+    return top;
+  };
+  const treeWord = (t) => { const k = t.kind ? 'oak' : 'pine'; return t.dead ? `a dead ${k}` : t.age >= 30 ? `a tall ${k}` : t.age < 10 ? `a young ${k}` : t.kind ? 'an oak' : 'a pine'; };
+  function act(kind, x, z, h) {
+    h.a -= 1; h.last = S.ms; S.gods++;
     const v = best(S.villages.filter((u) => u.pop > 0), (u) => -dist(u.x, u.z, x, z)), near = v && dist(v.x, v.z, x, z) < 45 ? ` near ${v.name}` : '';
     let e = 0;
     if (kind === 'rain') { e = emit('omen', `Rain came out of a clear sky${near}.`, { v: v?.id, x, z, w: 2 }); const was = S.weather.kind; S.weather.kind = 'rain'; if (was === 'clear') C.rainCame(); S.weather.wet = true; S.weather.dry = 0; for (const f of S.fires) C.dirty.add(f.z * N + f.x); S.fires = []; if (S.cond?.drought) { emit('rain', 'The drought is broken.', { because: [S.cond.drought, e], w: 2 }); S.cond.drought = 0; for (const u of S.villages) u.cond.drought = 0; } for (const b of S.buildings) if (b.kind === 'field' && b.stage === 'grow') b.health = Math.min(1.3, b.health + 0.04); }
-    else if (kind === 'lightning') { e = emit('omen', `Lightning struck out of nowhere${near}.`, { v: v?.id, x, z, w: 2 }); const t = best(S.trees.filter((o) => !o.stump && Math.abs(o.x - x) < 2.5 && Math.abs(o.z - z) < 2.5), (o) => -dist(o.x, o.z, x, z)); ignite(t ? t.x : x, t ? t.z : z, e); C.sky('bolt', t ? t.x : x, t ? t.z : z); const hit = S.people.find((p) => !p.in && !p.gone && dist(C.locate(p).x, p.z, x, z) < 1.2); if (hit) C.wound(hit, between(S, 0.6, 1.05), 'by lightning', e, 'chest'); L.burnt[Math.floor(z) * N + Math.floor(x)] = 255; C.dirty.add(Math.floor(z) * N + Math.floor(x)); }
+    else if (kind === 'lightning') {
+      const top = C.tallest(x, z), sx = top ? top.x : x, sz = top ? top.z : z, hit = top?.p;
+      const what = !top ? 'the open ground' : top.tree ? treeWord(top.tree) : top.b ? (top.b.kind === 'monument' ? 'a standing stone' : top.b.kind === 'tent' ? 'a tent' : `the roof of ${top.b.kind === 'oven' ? 'an oven' : `a ${top.b.kind}`}`) : hit.name;
+      e = emit('omen', `Out of nowhere, lightning struck ${what}${near}.`, { who: hit ? [hit.id] : [], v: v?.id, x: sx, z: sz, w: 2, d: { struck: top ? (top.tree ? `t${top.tree.id}` : top.b ? `b${top.b.id}` : `p${hit.id}`) : '', h: top ? top.h : 0 } });
+      if (top && (top.tree || (top.b && top.b.kind !== 'monument' && top.b.kind !== 'well' && top.b.kind !== 'oven'))) ignite(sx, sz, e);
+      C.sky('bolt', sx, sz); if (hit) C.wound(hit, between(S, 0.6, 1.05), 'by lightning', e, 'chest');
+      const i = Math.floor(sz) * N + Math.floor(sx); L.burnt[i] = 255; C.dirty.add(i);
+    }
     // (build 35: the pack comes in from the edge of the land nearest the spot, at a walk, to the spot, and keeps its range there)
     else if (kind === 'wolves' && v) { const [sx, sz] = rim(x, z); e = emit('omen', `A wolf pack set out from the edge of the valley${near ? ` toward ${v.name}` : ''}, as if called.`, { v: v.id, x, z, w: 2 }); const pk = spawnPack(sx, sz, 3); pk.x = x; pk.z = z; pk.hunger = 4; pk.sent = e; for (const a of S.animals) if (a.pack === pk.id && !a.gone) amble(a, x + between(S, -2, 2), z + between(S, -2, 2)); }
     // (build 35: whoever comes walks in from the edge, where the storyteller's travellers come from: edge(v))
     else if (kind === 'stranger' && v) { const [sx, sz] = edge(v); e = arrive(v, sx, sz, 1, emit('omen', `Someone walked out of the empty wild${near}.`, { v: v.id, x, z, w: 1 })); }
     else if (kind === 'bounty') { e = emit('omen', `The land${near} turned suddenly generous.`, { v: v?.id, x, z, w: 2 }); for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = Math.floor(x) + dx, tz = Math.floor(z) + dz; if (T.inside(tx, tz) && L.kind[tz * N + tx] === GRASS) { L.fert[tz * N + tx] = Math.min(255, L.fert[tz * N + tx] + 50); C.dirty.add(tz * N + tx); } } for (const n of S.nodes) if (n.type === 'bush' && dist(n.x, n.z, x, z) < 14) n.n = n.max; for (const b of S.buildings) if (b.kind === 'field' && dist(b.x, b.z, x, z) < 12 && b.stage === 'grow') { b.health = Math.min(1.4, b.health + 0.3); b.grow = Math.min(0.99, b.grow + 0.1); } C.treeRev++; C.sky('bloom', x, z); }
     else if (kind === 'star') e = starfall(x, z, near ? v : null, emit('omen', `The night sky tore open${near}.`, { v: v?.id, x, z, w: 1 }));
-    if (e) C.omen(kind, x, z, e);
+    // (what they make of it: once a gathering, not at every act of it, so that a hundred presses are not a hundred arguments)
+    if (e && h.om !== h.from) { h.om = h.from; C.omen(kind, x, z, e); }
     return e;
-  };
+  }
 
   // --- the clock ------------------------------------------------------------------
   C.hourly = () => {
-    weatherHourly(); const c = C.sun();
+    weatherHourly(); if (S.hand) C.handHourly(); const c = C.sun();
     for (const v of S.villages) {
       if (!v.pop) continue;
       if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - 1); if (v.fuel <= 0) { C.dirty.add(v.z * N + v.x); C.fireOut(v); } }      // (gone out: "by the fire" is no longer so, and those warming at it think again)

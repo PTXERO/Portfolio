@@ -37,7 +37,7 @@ const pA = (id, text) => { const p = id && sim.person(id); return p ? A(`p${id}`
 const html = (x) => UI.txt ? partsHtml(x) : esc(x);
 function partsHtml(x) { let s = ''; for (const p of [x].flat(Infinity)) { if (p == null || p === false) continue; s += typeof p === 'object' && p.ref ? A(p.ref, p.text) : esc(p); } return s; }
 const who = (ids) => (ids || []).filter(Boolean).map((id) => `p${id}`);
-const evText = (e) => partsHtml(UI.linkify(e.text, who(e.who)));
+const evText = (e) => partsHtml(UI.linkify(e.type === 'omen' && sim.said ? sim.said(e) : e.text, who(e.who)));
 // one chronicle line (a tap opens the event's card)
 const evLi = (e, depth = 0, cls = '') => `<li class="ev w${Math.min(5, e.w)} ${cls}" data-ref="e${e.id}" style="--d:${depth}"><time>${esc(when(e.t))}</time><span>${evText(e)}</span></li>`;
 

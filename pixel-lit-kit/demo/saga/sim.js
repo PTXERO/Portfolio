@@ -94,6 +94,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   const wake = (o, kind, t) => { o.wake = t; o.wseq = ++S.seq; hpush([t, o.wseq, kind, o.id]); if (news.on) news.acts.push(o, kind, S.ms, t, o.act, o.leg, o.x, o.z); };
   C.wake = (p, t) => wake(p, 0, t); C.wakeAnimal = (a, t) => wake(a, 1, t);
   C.fireAt = (t) => { S.fireAt = t; hpush([t, -1, 3, 0]); };
+  C.handAt = (t) => { S.hand.at = t; hpush([t, -3, 4, 0]); };                    // (build 39: a god's act waiting its turn, wild.js)
 
   // --- making people --------------------------------------------------------------
   const GENES = ['str', 'wit', 'warm', 'nerve', 'dil', 'zest', 'honest', 'skin', 'hair', 'red', 'style', 'tall', 'bulk', 'eye'];
@@ -1884,7 +1885,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
       if (kind === 0) { const p = byId.get(e[3]); if (!p || p.gone || p.wseq !== e[1]) continue; setNow(e[0]); p.wake = 0; wakePerson(p); }
       else if (kind === 1) { const a = aniById.get(e[3]); if (!a || a.gone || a.wseq !== e[1]) continue; setNow(e[0]); a.wake = 0; C.animalWakes(a); }
       else if (kind === 2) { if (e[0] !== S.hourAt) continue; setNow(e[0]); S.hourAt += MS; hpush([S.hourAt, -2, 2, 0]); hourly(); }
-      else { if (e[0] !== S.fireAt) continue; setNow(e[0]); S.fireAt = 0; C.burn(); }
+      else if (kind === 3) { if (e[0] !== S.fireAt) continue; setNow(e[0]); S.fireAt = 0; C.burn(); }
+      else { if (!S.hand || e[0] !== S.hand.at) continue; setNow(e[0]); S.hand.at = 0; C.handDue(); if (news.on) { for (const p of S.people) news.touch.push(p, 0); for (const a of S.animals) news.touch.push(a, 1); } }
       if (unsettled()) settleLines();                                      // whoever sat down or got up at a fire or a door: the lines there worked out again
       if (news.on) { if (kind === 2) for (const p of S.people) news.touch.push(p, 0); if (news.acts.length || news.touch.length) flush(); }      // (the hour's round: ages, looks, sickness, for everyone)
       if (C.sweep) { C.sweep = false; if (news.on) { for (const p of S.people) if (p.gone) news.out.push({ k: 'gone', of: 'p', who: p.id }); for (const a of S.animals) if (a.gone) news.out.push({ k: 'gone', of: 'a', who: a.id }); } S.people = S.people.filter((p) => !p.gone); const gone = S.animals.filter((a) => a.gone); if (gone.length) { for (const a of gone) aniById.delete(a.id); S.animals = S.animals.filter((a) => !a.gone); } }
@@ -1903,7 +1905,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   for (const p of S.people) if (p.task && p.task.k === 'play' && p.task.by) carers.add(p.task.by);
   for (const p of S.people) { const id = waitsFor(p); if (id && p.task.t1 > S.ms) waitOn(p, id); }
   for (const a of S.animals) if (a.wake) hpush([a.wake, a.wseq, 1, a.id]);
-  hpush([S.hourAt, -2, 2, 0]); if (S.fireAt) hpush([S.fireAt, -1, 3, 0]);
+  hpush([S.hourAt, -2, 2, 0]); if (S.fireAt) hpush([S.fireAt, -1, 3, 0]); if (S.hand?.at) hpush([S.hand.at, -3, 4, 0]);
 
   // Where a person or animal is at this instant, without disturbing anything: [x, z, how far through a doorway (0..1 or -1)].
   function pos(o, out = [0, 0, -1]) {
@@ -1951,5 +1953,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     god: (kind, x, z) => { const e = C.god(kind, x, z); if (unsettled()) settleLines(); if (news.on) { for (const p of S.people) news.touch.push(p, 0); for (const a of S.animals) news.touch.push(a, 1); flush(); } return e; },
     listen, news: takeNews, get listening() { return news.on; }, ms: () => S.ms,
     foodDays: (v) => C.foodDays(v),
+    // (build 39) the hand: each power's allowance and measure as they stand now, and what the last press came to (wild.js)
+    hand: () => Object.fromEntries(Object.entries(C.HAND).map(([k, [max, wait, storm]]) => { const h = C.handNow(k); return [k, { max, wait, storm, a: h ? h.a : max, m: h ? h.m : 0, n: h ? h.n : 0, from: h ? h.from : null, q: h ? h.q.length : 0, how: h ? h.how : '', next: h && h.q.length ? Math.max(S.ms, h.last + wait * 1000) : null, ready: h ? Math.max(S.ms, h.last + wait * 1000) : S.ms }]; })),
+    said: (e) => C.said(e),
   };
 }
