@@ -2,10 +2,10 @@
 // maps the kit's grass reads (one of grass, flowers and water, one of soil colours), brought up to date where the world
 // has changed; and what a tap on a path says.
 import * as THREE from 'three';
-import { createGround, softener } from '../../../src/index.js?b=36';
-import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from '../world.js?b=36';
-import { BUILD } from '../build.js?b=36';
-import { sim, S, L, N, stage, look, time, view, clamp, hash, sx, frame } from './hub.js?b=36';
+import { createGround, softener } from '../../../src/index.js?b=37';
+import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from '../world.js?b=37';
+import { BUILD } from '../build.js?b=37';
+import { sim, S, L, N, stage, look, time, view, clamp, hash, sx, frame } from './hub.js?b=37';
 
 // --- ground: grass density, flowers and water in one map; soil colours in another ------
 // The land is kept in tiles and the footprints in cells a quarter of a tile across; the ground reads two smooth maps

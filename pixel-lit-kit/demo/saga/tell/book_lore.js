@@ -12,9 +12,9 @@
 //   Sagas             everything a village remembers, in order, as its best teller would tell it
 //   More              rumours (the truth in the page's memo) and the places named after what happened there
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, VCOL, keepView } from './base.js?b=36';
-import { A, pA, esc, cap, many, when } from './cards.js?b=36';
-import { MOTIVE, STAGE } from '../legends.js?b=36';
+import { UI, sim, S, VCOL, keepView } from './base.js?b=37';
+import { A, pA, esc, cap, many, when } from './cards.js?b=37';
+import { MOTIVE, STAGE } from '../legends.js?b=37';
 
 const PAGES = [['fire', 'By the fire'], ['tales', 'Tales'], ['differ', 'Told differently'], ['customs', 'Customs'], ['sagas', 'Sagas'], ['more', 'More']];
 const view = { stage: '' };

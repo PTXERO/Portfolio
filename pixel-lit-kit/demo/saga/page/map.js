@@ -17,9 +17,9 @@
 // villages), listed without a pin. Asked only while the big map shows.
 // Since build 37 the map asks for what it draws (page/route.js askNow, of the world the picture shows): the land's colours,
 // what moves on it, the names, the pins of a span and the words for the pin chosen (demo/saga/tell/map.js); it draws them.
-import * as hub from './hub.js?b=36';
-import { VCOL } from './hub.js?b=36';
-import { askNow } from './route.js?b=36';
+import * as hub from './hub.js?b=37';
+import { VCOL } from './hub.js?b=37';
+import { askNow } from './route.js?b=37';
 
 const LINES = 60;                                                                // the lines of a pin's story unfolded at a time (the Chronicle's)
 const told = (o) => askNow({ q: 'map', ...o });

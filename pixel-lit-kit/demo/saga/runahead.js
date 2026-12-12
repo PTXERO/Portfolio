@@ -17,8 +17,8 @@
 // Since build 37 it answers what the page asks while it runs, of the world as it has got to (its teller, tell.js: a
 // card, a book's page, the catch-up card): in { k: 'ask', n, req }, out { k: 'answer', n, a }. Between two strides of
 // at most 40 ms, so an answer comes within one.
-import { createSim, MS } from './sim.js?b=36';
-import { createTeller } from './tell.js?b=36';
+import { createSim, MS } from './sim.js?b=37';
+import { createTeller } from './tell.js?b=37';
 
 const DAYMS = 24 * MS;
 let job = null, teller = null, told = null;

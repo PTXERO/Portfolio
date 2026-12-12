@@ -2,9 +2,9 @@
 // building has reached and its door standing open while somebody goes through, hearth and fire flames; the lights (a
 // hearth, a fire, a forge or a brazier, a lamp: hub.light) and the six that shine; and what a tap on a building says.
 import * as THREE from 'three';
-import { S, stage, time, view, wx, clamp, frame, light, LIGHT } from './hub.js?b=36';
-import { frac } from './groundview.js?b=36';
-import { statics, lampsShown } from './statics.js?b=36';
+import { S, stage, time, view, wx, clamp, frame, light, LIGHT } from './hub.js?b=37';
+import { frac } from './groundview.js?b=37';
+import { statics, lampsShown } from './statics.js?b=37';
 
 // Where a building's door is, in the building's own space: found from what the open-door frame takes away (the shut door).
 export function doorOf(m) {

@@ -2,8 +2,8 @@
 // for a model and kept by its key; a sprite places one on the ground. What the lights see of a model, its shadow caster
 // and the pose of that caster frame by frame, are made here too.
 import * as THREE from 'three';
-import { bakeSprite, createSprite } from '../../../src/index.js?b=36';
-import { stage, wx } from './hub.js?b=36';
+import { bakeSprite, createSprite } from '../../../src/index.js?b=37';
+import { stage, wx } from './hub.js?b=37';
 
 export const sprites = new Set(), sheets = new Map();
 export function place(sh, x, z, options = {}) { const s = createSprite(stage, sh, options); s.position.set(wx(x), 0, wx(z)); stage.scene.add(s.object); sprites.add(s); return s; }
