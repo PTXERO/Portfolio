@@ -98,6 +98,9 @@ function layVillage(s) {
     thirsty: s.thirsty,
     // (build 40) tools of sky-iron still keeping their edge, and the sky-iron's coming to its forge
     starTools: s.starTools, starEv: s.starEv,
+    // (build 43) a trip out to look at new ground under way (its id), and, in a village founded on such ground, the trip it
+    // came of and the line of the party's leaving
+    trip: s.trip, came: s.came, went: s.went,
   };
 }
 

@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=42';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=42';
-import { num } from './legends.js?b=42';
-import { shapeAnimal } from './shape.js?b=42';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=43';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=43';
+import { num } from './legends.js?b=43';
+import { shapeAnimal } from './shape.js?b=43';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -551,6 +551,7 @@ export function installWild(C) {
   // --- the clock ------------------------------------------------------------------
   C.hourly = () => {
     weatherHourly(); if (S.hand) C.handHourly(); C.skyWatch(); const c = C.sun();
+    if (S.trips) C.tripHour(c);                                                   // (build 43: a trip out to new ground, its telling and the party)
     for (const v of S.villages) {
       if (!v.pop) continue;
       if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - 1); if (v.fuel <= 0) { C.dirty.add(v.z * N + v.x); C.fireOut(v); } }      // (gone out: "by the fire" is no longer so, and those warming at it think again)

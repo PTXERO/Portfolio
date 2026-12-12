@@ -72,11 +72,11 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=42';
-import { SEASONS } from './world.js?b=42';
-import { NAME } from './town.js?b=42';
-import { ILL } from './sick.js?b=42';
-import { MOTIVE, STAGE } from './legends.js?b=42';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=43';
+import { SEASONS } from './world.js?b=43';
+import { NAME } from './town.js?b=43';
+import { ILL } from './sick.js?b=43';
+import { MOTIVE, STAGE } from './legends.js?b=43';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -90,7 +90,7 @@ const sameDay = (L) => L.every((e) => calendarOf(e.t).day === calendarOf(L[0].t)
 const GATHERED = new Set(['hunger', 'blame', 'quarrel', 'raids', 'tale', 'wolves', 'drought', 'storm', 'festival', 'trader', 'blight', 'scarcity', 'frost', 'bounty']);
 const BASE = {
   founding: 100, abandoned: 100, war: 80, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
-  hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
+  hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, scouting: 30, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
   custom: 26, lost: 26, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
   scarcity: 12, blight: 12, frost: 10, trade: 10, accident: 10, tale: 8, festival: 8, storm: 6, bounty: 6, trader: 6,
 };
@@ -115,6 +115,7 @@ export function storyOf(S, o = {}) {
     const folk = new Map(); for (const p of S.people) folk.set(p.id, p);
     const subj = new Array(n), kind = new Array(n), flag = new Uint8Array(n), oc = new Int32Array(n).fill(-1), oh = new Uint16Array(n), dth = new Uint16Array(n);
     const leads = new Map(), heads = new Map(), builtOf = new Map(), obDead = new Map();   // (obDead: the death lines that hang on an outbreak's lines)
+    const tripV = new Map(); for (const u of S.villages) if (u.came) tripV.set(u.came, u.id);      // (build 43: the trip out to new ground each village came of)
     for (let i = 0; i < n; i++) {
       const e = E[i], b0 = e.because.length ? at(e.because[0]) : -1, c0 = b0 >= 0 ? E[b0] : null, join = () => { k = kind[b0]; s = subj[b0]; };
       let k = e.type, s = '', f = 0;                                         // f: 1 a line that begins or counts as one of its story, 2 gathered over the span
@@ -145,7 +146,10 @@ export function storyOf(S, o = {}) {
           break;
         case 'burial': if (c0 && c0.type === 'death') join(); break;
         case 'founding': s = `founding:${e.v}`; f = 1; break;
-        case 'exodus': { const v = S.villages.find((u) => u.parent === e.v && u.founded >= e.t - 1 && u.founded - e.t < 3 * DAY); if (v) { k = 'founding'; s = `founding:${v.id}`; } break; }
+        // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
+        // a village was founded on that ground; else one story of their own)
+        case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
+        case 'exodus': if (e.d && e.d.trip && tripV.has(e.d.trip)) { k = 'founding'; s = `founding:${tripV.get(e.d.trip)}`; break; } { const v = S.villages.find((u) => u.parent === e.v && u.founded >= e.t - 1 && u.founded - e.t < 3 * DAY); if (v) { k = 'founding'; s = `founding:${v.id}`; } break; }
         case 'omen': if (!e.because.length && e.x != null) { k = 'power'; s = `power:${e.id}`; f = 1; } else if (c0 && (kind[b0] === 'power' || kind[b0] === 'death' || kind[b0] === 'starfall')) join(); break;
         case 'belief': case 'fire': case 'stranger': case 'refused': case 'plenty': if (c0 && kind[b0] === 'power') join(); break;
         case 'starfall': case 'skyiron': if (c0 && (kind[b0] === 'starfall' || kind[b0] === 'power')) join(); else { s = `starfall:${e.id}`; f = 1; } break;
@@ -409,6 +413,13 @@ export function storyOf(S, o = {}) {
         if (L.length === 1 && tonight) return own(L[0]);
         if (vs.length === L.length) return done(`${list(vs.map(V))} ${tonight ? (vs.length > 1 ? 'keep' : 'keeps') : 'kept'} ${what} ${tonight ? 'tonight' : W}`);
         return done(`${cap(what)} was kept ${t.times(L, 'festival')} ${W}, at ${list(vs.map(V))}`);
+      }
+      case 'founding': {
+        // (build 43: a founding on ground somebody walked out to see and told of at the fire: the founding line, then that)
+        const fl = of(L, 'founding')[0], sc = of(L, 'scout')[0], tl = of(L, 'scouted')[0], ft = fl ? told(fl) : '';
+        if (!fl || !sc || !ONE.test(ft)) return own(L.find((e) => IX.flag[IX.at(e.id)] & 1) || L[0]);
+        const who = P(sc.who[0]) || 'one of them', d = t.days(sc, fl), when = d < 1 ? 'the same day' : d === 1 ? 'the day after' : `${d} days after`;
+        return done(`${ft.slice(0, -1)}, ${when} ${who} walked out to look at that ground${sc.d && sc.d.brief ? ` because ${sc.d.brief}` : ''}${tl ? ' and came back to tell of it at the fire' : ''}`, false, fl.id);
       }
       default: {
         // one happening and what hangs on it (a death and its burial, a founding and the leaving before it, a power and

@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, TRAIL } from './world.js?b=42';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=42';
-import { BUILD } from './build.js?b=42';
-import { num } from './legends.js?b=42';
-import { shapeVillage, shapeBuilding } from './shape.js?b=42';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=43';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=43';
+import { BUILD } from './build.js?b=43';
+import { num } from './legends.js?b=43';
+import { shapeVillage, shapeBuilding } from './shape.js?b=43';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -597,11 +597,13 @@ export function installTown(C) {
     if (foe && p.g.nerve > 0.5) return brawl(p, foe);
     const other = best(S.villages.filter((u) => u.id !== v.id && u.pop > 2 && (v.rel[u.id] ?? 0) > -0.3), (u) => -dist(u.x, u.z, v.x, v.z));
     if (p.low >= 4 && !p.spouse && !p.kids.some(C.living) && p.id !== v.head) {
-      p.low = 0;
-      if (other) { emit('leaving', `${nm(p)} could bear ${v.name} no longer and left for ${other.name}.`, { who: [p.id], v: v.id, because, w: 2 }); p.home = 0; p.village = other.id; p.joined = S.t; v.pop = C.members(v).length; other.pop = C.members(other).length; return plan(p, 'settle', [['go', other.sx, other.sz], ['fx', 'join', other.id]], `Leaving ${v.name} behind.`); }
-      emit('leaving', `${nm(p)} walked out of ${v.name} one morning and did not come back.`, { who: [p.id], v: v.id, because, w: 2 });
-      S.dead[p.id] = { id: p.id, name: p.name, family: p.family, sex: p.sex, born: p.born, died: S.t, age: p.age, mother: p.mother, father: p.father, spouse: 0, kids: p.kids, village: p.village, epithet: p.epithet, cause: 'left', g: p.g, renown: p.renown, role: p.role, dead: true, left: true };
-      C.halt(p); p.gone = true; p.wake = 0; C.sweep = true; v.pop = C.members(v).length; return;
+      // (build 43: their reason goes with them, as every leaving's does: d.go)
+      const n = p.low, why = `I have been sick at heart in ${v.name} ${timesW(n)} over, and have no husband, wife or child to keep me`, go = [[p.id, why]]; p.low = 0;
+      if (other) { emit('leaving', `${nm(p)} could bear ${v.name} no longer and left for ${other.name}.`, { who: [p.id], v: v.id, because, w: 2, d: { go, low: n, to: other.id } }); p.home = 0; p.village = other.id; p.joined = S.t; v.pop = C.members(v).length; other.pop = C.members(other).length; pw = [['go and live elsewhere', 0, why]]; return planW(p, 'settle', [['go', other.sx, other.sz], ['fx', 'join', other.id]], `Leaving ${v.name} for ${other.name}: ${why}.`); }
+      // (walked out by the road to the edge of the land, alone, and gone: C.awayPlan, as a household the lightning drove off)
+      const road = C.roadEnd(v), out = road || [v.x + 0.5, v.z + 0.5];
+      p.away = emit('leaving', `${nm(p)} walked out of ${v.name} by the road one morning and did not come back.`, { who: [p.id], v: v.id, x: out[0], z: out[1], because, w: 2, d: { go, low: n } });
+      C.awayPlan(p, v); C.sky('road', out[0], out[1]); return;
     }
     emit('sulk', `${p.name} walked off alone, sick at heart.`, { who: [p.id], v: v.id, because, w: 1 });
     plan(p, 'sulk', [['go', v.x + between(S, -14, 14), v.z + between(S, -14, 14)], ['do', between(S, 3600, 9000), 'sit'], ['fx', 'sulk']], 'I need to be away from everyone.');
@@ -803,33 +805,259 @@ export function installTown(C) {
       const hard = C.believes(v, 'sky-thieves') ? 2 : 1; for (const q of C.adults(v)) if (q.id !== t.id) like(q, t, -0.22 * hard); think(t, 'shamed', -0.2 * hard, 20 * DAY, e);
     } else { const e = emit('theft', `Food went missing from the store in ${v.name}.`, { v: v.id, because: [v.cond.famine], w: 1 }); C.rumour(v, t, e, 'Food went missing from the store.'); }
   }
-  // When a village is full, the restless leave to start another.
+  // --- leaving has a reason (build 43) ------------------------------------------------------------------------------
+  // A village does not split by itself. When it holds more people than its roofs, or more mouths than its store, or has
+  // grown past thirty, and the harvest is in, somebody walks out to look at new ground: out to it, looking it over (the
+  // lie of it, a spadeful of its soil), and back. That evening they tell of it at the fire, and those there come to
+  // hear. A morning or two later a party leaves to found a village there, each who goes for reasons of their own, and
+  // the reasons of those who stay are kept too: the journey, on the leaving's line (d.go and d.stay: [[id, words]]).
+  // Every trip is kept (S.trips) with what was seen there and who was told of it: the ground the valley knows of.
+  //   trip: { id, v, by (who walked out), x, z (the ground), where (its words), why ([[kind, words]]: why they went to
+  //           look), brief (the why in a few words, no number), st ('due', 'out', 'back', 'telling', 'told', 'went',
+  //           'off'), t (when it was decided), t0 (set out), back, saw ({ soil, water, wood, stone }), said (the words for
+  //           what was seen), ev (the line of their setting out), told (the line of the telling), heard ([ids]), go (when
+  //           the party is to set out), u (the village founded there), end (when it ended) }
+  const TRIP = { 'due': 1, 'out': 1, 'back': 1, 'telling': 1, 'told': 1 };
+  const tripOf = (id) => (S.trips || []).find((t) => t.id === id) || null;
+  const timesW = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`);
+  // (the ground, in words: a named place there, or which side of the village it lies)
+  function groundWords(v, x, z) {
+    const pl = C.placeAt(x + 0.5, z + 0.5, 6); if (pl) return `at ${pl.name}`;
+    return `${C.compass(x + 0.5 - v.x - 0.5, z + 0.5 - v.z - 0.5)} of ${v.name}`;
+  }
+  // Why a village sends somebody out to look, as things stand now: [[kind, words, cause]], the first the most pressing.
+  // (null where nothing presses: it has fewer than 22, or fewer than 30 with roofs and food enough)
+  function pressing(v, over) {
+    const pop = C.members(v).length, fd = foodDays(v), out = [];
+    if (pop < 22 || (pop < 30 && (over || 0) < 2 && fd > 30 && !v.cond.famine)) return null;
+    if (v.cond.famine) out.push(['hunger', `${v.name} is going hungry`, v.cond.famine, `${v.name} was going hungry`]);
+    if (v.cond.crowd) out.push(['roofs', `${v.name} is short of roofs`, v.cond.crowd, `${v.name} was short of roofs`]);
+    if (!v.cond.famine && fd <= 30) out.push(['store', `the store at ${v.name} holds ${num(Math.floor(fd))} days' food`, 0, `the store at ${v.name} was low`]);
+    if (!out.length) out.push(['many', `${v.name} has grown to ${num(pop)} people`, 0, `${v.name} had grown crowded`]);
+    return out;
+  }
+  // When a village is full, the restless look for new ground: one of them walks out to see it (the scout is chosen as the
+  // leader of a party always was: nerve and zest, one with a proper roof less keen).
   function found(v, crowd) {
     if (v.pop < 22 || S.villages.filter((u) => u.pop > 0).length >= 5 || S.people.some((p) => p.settling) || S.t - (v.lastSplit || 0) < YEAR) return;
     if (v.pop < 30 && crowd < 2 && foodDays(v) > 30) return;
+    if ((S.trips || []).some((t) => TRIP[t.st])) return;                    // (one trip at a time in the valley, as one party at a time)
     // Nobody sets out with empty sacks: they wait until the harvest is in and there is seed corn to carry, unless hunger drives them.
     const doy = calendar().doy; if ((doy < 200 || doy > 320 || v.stock.seed < 200) && !v.cond.famine) return;
-    const site = S.sites.find((s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && dist(s.x, s.z, v.x, v.z) < 75 && L.occ[s.z * N + s.x] === 0 && T.path(v.sx, v.sz, s.x + 0.5, s.z + 0.5).length > 2); if (!site) return;
-    const lead = best(C.adults(v).filter((p) => p.age < 42 && p.id !== v.head && p.spouse !== v.head && !p.sick), (p) => p.g.nerve + p.g.zest + (C.home(p)?.kind === 'hut' ? 0 : 0.6) - (p.kids.length > 2 ? 0.5 : 0)); if (!lead) return;
+    const site = freeGround(v); if (!site) return;
+    const lead = leader(v, null); if (!lead) return;
+    const trips = S.trips || (S.trips = []);
+    const t = { id: S.next++, v: v.id, by: lead.id, x: site.x, z: site.z, where: groundWords(v, site.x, site.z), why: null, brief: '', st: 'due', t: S.t, t0: 0, back: 0, saw: null, said: '', ev: 0, told: 0, heard: [], go: 0, u: 0, end: 0, over: crowd };
+    trips.push(t); v.trip = t.id;
+  }
+  const freeGround = (v) => S.sites.find((s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && dist(s.x, s.z, v.x, v.z) < 75 && L.occ[s.z * N + s.x] === 0 && T.path(v.sx, v.sz, s.x + 0.5, s.z + 0.5).length > 2);
+  const leader = (v, among) => best((among && among.length ? among : C.adults(v)).filter((p) => p.village === v.id && p.age >= ADULT && p.age < 42 && p.id !== v.head && p.spouse !== v.head && !p.sick && !p.gone), (p) => p.g.nerve + p.g.zest + (C.home(p)?.kind === 'hut' ? 0 : 0.6) - (p.kids.length > 2 ? 0.5 : 0));
+  // (free to set out: awake, well, grown, at nothing that keeps them)
+  const KEEP = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'warned', 'eased']);
+  const free = (p) => !!p && !p.gone && !p.asleep && !p.sick && p.age >= ADULT && !(p.task && KEEP.has(p.task.k)) && !(p.carry && p.carry[0] === 'body') && !(p.need.food < 0.12 && (p.seen?.food ?? 1) > 0) && p.need.thirst >= 0.12 && p.need.warm >= 0.15;      // (fed and watered first, where there is food to be had: hunger would turn them back)
+  // What the scout said, seeing it: the soil, the water, the wood and the stone about the ground, as they are now.
+  function look(t) {
+    const x = t.x, z = t.z, soil = L.fert[z * N + x] / 255, water = C.distWater[z * N + x];
+    let wood = 0; for (const o of S.trees) if (!o.stump && !o.gone && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
+    let stone = 0; for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === ROCK) stone++;
+    return { soil: Math.round(soil * 100) / 100, water, wood, stone };
+  }
+  const sawWords = (s) => list([s.soil >= 0.6 ? 'good dark soil' : s.soil >= 0.35 ? 'fair soil' : 'thin soil', s.water <= 6 ? 'water close by' : s.water <= 14 ? 'water within a short walk' : 'water a long walk off', s.wood >= 30 ? 'plenty of wood' : s.wood >= 12 ? 'wood enough' : 'little wood', ...(s.stone >= 4 ? ['stone to hand'] : [])]);
+  const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+  // The scout's walk: out to the ground, looking over it from two places, a spadeful of the soil turned, and back home.
+  function scoutPlan(p, t) {
+    const v = village(t.v), x = t.x + 0.5, z = t.z + 0.5, here = !!t.saw;
+    const steps = here ? [] : [['go', x, z], ['fx', 'survey', t.id], ['face', x + 3, z - 2], ['do', 240, 'survey'], ['go', x + 2.5, z + 1.5], ['face', x - 2, z + 3], ['do', 180, 'survey'], ['go', x + 1, z + 3], ['face', x + 1, z + 4], ['do', 150, 'dig'], ['fx', 'scouted', t.id]];
+    steps.push(['go', v.sx, v.sz], ['fx', 'scoutback', t.id]);
+    pw = [['go and look at new ground', 0, t.why.map((r) => r[1]).join(', and ')]];
+    planW(p, 'scout', steps, here ? `Walking back to ${v.name} to tell of the ground ${t.where}.` : `Walking out to look at the ground ${t.where}: ${t.why[0][1]}.`);
+  }
+  // (a plan made here gives its reason in its own words, as sim.js's own plans do: C.planWhy)
+  // (the reason kept in the past tense, as every reason on a card is: C.past)
+  let pw = null; const planW = (p, k, steps, say) => { C.planWhy(pw && pw.map((r) => [r[0], r[1], C.past(r[2])])); pw = null; plan(p, k, steps, say); };
+  FX.survey = (p, id) => { const t = tripOf(id); if (t) p.say = `Out on the ground ${t.where}, looking it over.`; };      // (there: the line no longer says they are on their way)
+  FX.scouted = (p, id) => {
+    const t = tripOf(id); if (!t || t.saw) return;
+    t.saw = look(t); t.said = sawWords(t.saw); C.note(p, `${cap(t.said)} here.`); p.say = `Walking back to ${village(t.v).name} to tell of the ground ${t.where}.`;
+  };
+  FX.scoutback = (p, id) => {
+    const t = tripOf(id); if (!t || t.st !== 'out') return;
+    t.st = 'back'; t.back = S.t; const v = village(t.v);
+    C.note(p, `Back from the ground ${t.where}. I will tell of it at the fire this evening.`);
+  };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  // The telling: at the fire, of an evening, the scout on their feet as a teller is; those of the village about come to hear.
+  function reportPlan(p, t) {
+    const v = village(t.v), dur = Math.round(between(S, 300, 420));
+    pw = [['tell of the new ground', 0, `I walked out to the ground ${t.where} and saw ${t.said}`]];
+    planW(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['fx', 'report', t.id, dur], ['do', dur, 'tell'], ['fx', 'reported', t.id]], `Going to tell of the ground ${t.where} ${v.fuel > 0 ? 'by the fire' : 'at the hearth'}.`);
+    t.st = 'telling';
+  }
+  const HEAR = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'eat', 'drink', 'sleep', 'warned', 'eased', 'stoke']);
+  FX.report = (p, id, dur) => {
+    const t = tripOf(id), v = village(p.village); if (!t || !v || t.st !== 'telling') return false;
+    if (v.telling && v.telling.until > S.t && v.telling.by !== p.id) { C.note(p, `${C.living(v.telling.by)?.name ?? 'Somebody'} has begun a tale. Mine can wait.`); t.st = 'back'; return false; }
+    C.settle(p);
+    v.telling = { by: p.id, tale: 0, report: t.id, ver: 0, t: S.t, until: S.t + dur / 3600, why: `to tell of the ground ${t.where}`, note: '', how: '', out: [] };
+    p.say = `Telling of the ground ${t.where}: ${t.said}.`; C.flash.push({ p: p.id, icon: 'tale' });
+    const he = p.sex === 'f' ? 'she' : 'he';
+    let n = 0;
+    for (const q of S.people) {
+      if (q === p || q.gone || q.village !== v.id || q.age < 4 || q.asleep || q.sick || q.io || (q.task && HEAR.has(q.task.k)) || (q.carry && q.carry[0] === 'body')) continue;
+      C.locate(q); if (dist(q.x, q.z, v.x, v.z) > 40) continue;
+      const pn = C.callName(q, p);
+      pw = [['go and listen', 0, `${pn} walked out to look at new ground and is telling of it`]];
+      planW(q, 'listen', [['go', ...C.seat(q, v, 2.4 + (q.id % 4) * 0.45)], ['face', p.x, p.z], ['fx', 'company', 'tale', p.id], ['do', dur + 20 + (q.id % 5) * 6, 'sit']], `${pn} is back from the ground ${t.where}. Going to hear what ${he} saw.`);
+      if (q.task && q.task.k === 'listen') { C.hold(p, q); n++; }
+    }
+    C.note(p, n ? `Telling of the ground ${t.where} to ${num(n)} at the fire.` : `Telling of the ground ${t.where} at the fire.`);
+  };
+  FX.reported = (p, id) => {
+    const t = tripOf(id), v = village(p.village), tg = v && v.telling; if (!t || !tg || tg.report !== id || tg.by !== p.id) return;
+    const ears = S.people.filter((q) => !q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id && !q.asleep && dist(C.pos(q)[0], C.pos(q)[1], p.x, p.z) < 9);
+    C.release(p, (q) => (ears.includes(q) ? `${C.callName(q, p)} told of the ground ${t.where}: ${t.said}.` : ''), false);
+    C.settle(p); tg.until = Math.min(tg.until, S.t);
+    v.lastTold = { by: p.id, tale: 0, report: t.id, ver: 0, t: S.t, n: ears.length, sat: ears.length, why: tg.why, note: '', how: '', obj: 0 };
+    t.heard = ears.map((q) => q.id); t.st = 'told';
+    const cal = calendar(); t.go = (cal.day + 1 + (ears.length < 6 ? 1 : 0)) * DAY + 8;      // (packing takes a morning: the next, or the one after where few heard it)
+    t.told = emit('scouted', `${nm(p)} came back from the ground ${t.where} and told of it at the fire in ${v.name}: ${t.said}. ${cap(num(ears.length))} heard it.`, { who: [p.id], v: v.id, x: t.x + 0.5, z: t.z + 0.5, because: [t.ev], w: 2, d: { trip: t.id, n: ears.length, saw: t.saw } });
+    C.note(p, `I told of the ground ${t.where}. ${cap(num(ears.length))} heard it.`);
+  };
+  // Who goes, and why: each grown one's own reasons, as things are when the party is made up ([kind, words, weight]),
+  // the weightiest first. Kin who go, a roof of their own, a quarrel, hunger, the harvests, a friend leading them, having
+  // heard the telling, a founding tale they know.
+  function reasons(q, v, t, lead, party) {
+    const R = [], add = (k, w, s) => R.push([k, s, w]), sib = (a, b) => a.id !== b.id && ((a.mother && a.mother === b.mother) || (a.father && a.father === b.father));
+    if (q.id === t.by) add('saw', 5, 'I walked out and saw the ground myself');
+    const sp = C.living(q.spouse); if (sp && party.includes(sp)) add('kin', 3, `my ${sp.sex === 'f' ? 'wife' : 'husband'} ${sp.name} goes`);
+    for (const r of party) if (r.age >= ADULT && sib(q, r)) { add('kin', 0.8, `my ${r.sex === 'f' ? 'sister' : 'brother'} ${r.name} goes`); break; }
+    for (const r of party) if (r.age >= ADULT && (r.mother === q.id || r.father === q.id)) { add('kin', 0.7, `my ${r.sex === 'f' ? 'daughter' : 'son'} ${r.name} goes`); break; }
+    const h = C.home(q);
+    if (!h) add('roof', 0.9, `I have no roof of my own in ${v.name}`);
+    else if (h.kind === 'tent') add('roof', 0.7, `I have only a tent in ${v.name}`);
+    else { const n = dwellers(h), c = BUILD[h.kind].cap; if (n > c) add('roof', 0.6, `${num(n)} of us sleep in a ${h.kind === 'hut' ? 'hut' : 'house'} built for ${num(c)}`); }
+    const foe = best(C.adults(v).filter((r) => r.id !== q.id && !party.includes(r) && (q.rel[r.id]?.a ?? 0) < -0.3), (r) => -q.rel[r.id].a);
+    if (foe) add('foe', 0.6, `I cannot abide ${foe.name}, and ${foe.sex === 'f' ? 'she' : 'he'} stays`);
+    if (v.cond.famine) add('hunger', 0.5, `${v.name} is going hungry`);
+    else { const fd = foodDays(v); if (fd <= 30) add('store', 0.4, `the store at ${v.name} holds ${num(Math.floor(fd))} days' food`); }
+    const thin = S.events.filter((e) => e.type === 'harvest' && e.v === v.id && S.t - e.t < 2 * YEAR && / not enough/.test(e.text)).length;
+    if (thin) add('harvest', 0.3 + 0.2 * thin, `the harvest at ${v.name} fell short ${timesW(thin)} in two years`);
+    const a = lead && lead.id !== q.id && lead.id !== q.spouse ? q.rel[lead.id]?.a ?? 0 : 0; if (a > 0.3) add('friend', 0.3 + 0.5 * a, `${lead.name} leads it, and ${lead.sex === 'f' ? 'she' : 'he'} is my friend`);
+    if (t.heard.includes(q.id) && q.id !== t.by) add('heard', 0.3, `I heard ${C.anyone(t.by)?.name ?? 'them'} tell of ${t.said}`);
+    const ft = S.tales.find((x) => x.kind === 'founding' && !x.lost && q.lore[x.id]); if (ft) add('tale', 0.2, `I know the tale of ${C.title(ft)}`);
+    return R.sort((x, y) => y[2] - x[2]);
+  }
+  const words = (R) => R.slice(0, 2).map((r) => r[1]).join(', and ');
+  // Why one stays: the first that holds of these, as the party is made up
+  function stays(q, v, lead, R, full) {
+    const hd = C.living(v.head);
+    if (q.id === v.head) return `I lead ${v.name}, and my place is here`;
+    if (hd && q.spouse === hd.id) return `${hd.name} leads ${v.name}, and my place is beside ${hd.sex === 'f' ? 'her' : 'him'}`;
+    if (q.age >= 46) return 'I am too old to begin again at a new fire';
+    if (q.sick) return 'I am sick';
+    if (lead && ((lead.rel[q.id]?.a ?? 0) < -0.1)) return `${lead.name} and I are not on good terms`;
+    if (!R.length) return `nothing calls me away from ${v.name}`;
+    return full ? 'the party was full without me' : `nothing calls me away from ${v.name}`;
+  }
+  // The party, made up on the morning they leave: the leader (the scout, if they are well and still here), their household,
+  // then the grown ones with the most reason to go and their households, as many as a third of the village, eight at the most.
+  function depart(t) {
+    const v = village(t.v), end = (why) => { t.st = 'off'; t.end = S.t; v.trip = 0; if (why) emit('stayed', why, { who: [t.by], v: v.id, because: [t.told], w: 1, d: { trip: t.id } }); };
+    if (S.villages.filter((u) => u.pop > 0).length >= 5 || S.people.some((p) => p.settling)) return end('');
+    const site = S.sites.find((s) => s.x === t.x && s.z === t.z && S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && L.occ[s.z * N + s.x] === 0); if (!site) return end('');
+    const sc = C.living(t.by), heard = t.heard.map(C.living).filter((p) => p && p.village === v.id);
+    const lead = sc && sc.village === v.id && !sc.sick && sc.id !== v.head && sc.spouse !== v.head ? sc : leader(v, heard); if (!lead) return end('');
     const party = [lead], take = (p) => { if (p && !party.includes(p) && p.village === v.id && p.id !== v.head) party.push(p); };
-    take(C.living(lead.spouse)); lead.kids.forEach((id) => { const k = C.living(id); if (k && k.age < ADULT) take(k); });
-    for (const p of C.adults(v).filter((q) => q.age < 46).sort((a, b) => ((lead.rel[b.id]?.a ?? 0) - (lead.rel[a.id]?.a ?? 0)) || a.id - b.id)) { if (party.filter((q) => q.age >= ADULT).length >= Math.min(8, Math.floor(v.pop / 3.2))) break; if ((lead.rel[p.id]?.a ?? 0) < -0.1 || p.spouse === v.head) continue; take(p); take(C.living(p.spouse)); p.kids.forEach((id) => { const k = C.living(id); if (k && k.age < ADULT) take(k); }); }
-    if (party.filter((p) => p.age >= ADULT).length < 4) return;
-    const u = newVillage(site.x, site.z, v); u.why = v.cond.crowd || v.cond.famine || 0; v.lastSplit = S.t; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo')));
+    const kin = (p) => { take(C.living(p.spouse)); p.kids.forEach((id) => { const k = C.living(id); if (k && k.age < ADULT) take(k); }); };
+    kin(lead);
+    const cap = Math.min(8, Math.floor(v.pop / 3.2)), grown = () => party.filter((q) => q.age >= ADULT).length;
+    const out = C.adults(v).filter((q) => q.age < 46 && !q.sick && q.spouse !== v.head && q.id !== v.head && !((lead.rel[q.id]?.a ?? 0) < -0.1));
+    const weigh = new Map(); for (const q of out) { const R = reasons(q, v, t, lead, party); weigh.set(q, R.reduce((n, r) => n + r[2], 0) + 0.5 * Math.max(0, lead.rel[q.id]?.a ?? 0)); }
+    for (const q of out.filter((r) => weigh.get(r) > 0).sort((a, b) => weigh.get(b) - weigh.get(a) || a.id - b.id)) { if (grown() >= cap) break; if (party.includes(q)) continue; take(q); kin(q); }
+    if (grown() < 4) return end(`Too few would go with ${nm(lead)} to the ground ${t.where}, and ${v.name} stayed as it was.`);
+    const u = newVillage(site.x, site.z, v); u.why = v.cond.crowd || v.cond.famine || 0; u.came = t.id; v.lastSplit = S.t; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo')));
     const share = party.length / v.pop; for (const k in v.stock) { const n = Math.floor(v.stock[k] * share * 0.9); v.stock[k] -= n; u.stock[k] = n; }
     const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone); for (const a of flock.slice(0, Math.floor(flock.length * share))) { C.halt(a); a.v = u.id; a.x = site.x + 2; a.z = site.z + 2; }
-    for (const p of party) { p.settling = u.id; p.proj = 0; if (p.age >= WALKS) plan(p, 'settle', [['go', site.x + 0.5 + between(S, -2, 2), site.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]], `Leaving ${v.name} to start again at a new fire.`); }
-    emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} to found a new village.`, { who: [lead.id], v: v.id, because: [u.why], w: 3 });
+    // each one's reasons, as the party stands: the children go with their own
+    const go = [], stay = [], mine = new Map();
+    for (const q of party) {
+      if (q.age >= ADULT) { const R = reasons(q, v, t, lead, party); mine.set(q, R.length ? words(R) : `I go with ${lead.name}`); continue; }
+      const par = [C.living(q.mother), C.living(q.father), C.living(q.guardian)].find((r) => r && party.includes(r));
+      mine.set(q, par ? `my ${par.sex === 'f' ? 'mother' : 'father'} goes` : `I go with ${lead.name}`);
+    }
+    for (const q of party) go.push([q.id, mine.get(q)]);
+    for (const q of C.adults(v)) if (!party.includes(q)) { const R = out.includes(q) ? reasons(q, v, t, lead, party) : []; stay.push([q.id, stays(q, v, lead, R, out.includes(q) && weigh.get(q) > 0)]); }
+    t.st = 'went'; t.u = u.id; t.lead = lead.id; v.trip = 0;
+    const ex = emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} for the ground ${t.where}, to found a new village there.`, { who: party.map((q) => q.id), v: v.id, x: v.sx, z: v.sz, because: [t.told, u.why], w: 3, d: { trip: t.id, go, stay } });
+    for (const p of party) {
+      p.settling = u.id; p.proj = 0; if (p.age < WALKS) continue;
+      pw = [['go and settle', 0, mine.get(p)]];
+      planW(p, 'settle', [...(!p.carry && p.age >= HELPS ? [['do', 6, 'lift'], ['fx', 'pack']] : []), ['go', site.x + 0.5 + between(S, -2, 2), site.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]], p.age >= ADULT ? `Leaving ${v.name} for the ground ${t.where}: ${mine.get(p)}.` : `Leaving ${v.name} for new ground: ${mine.get(p)}.`);
+    }
+    for (const [id, why] of stay) { const q = C.living(id); if (q && t.heard.includes(id)) C.note(q, `Staying in ${v.name}: ${why}.`); }
+    C.sky('road', v.sx, v.sz); u.went = ex;
+  }
+  // Each hour: a trip set going, walked, told of, and the party sent off, each when its hour comes.
+  C.tripHour = (c) => {
+    for (const t of S.trips) {
+      if (t.st === 'went' && !t.end) { regather(t); continue; }
+      if (!TRIP[t.st]) continue;
+      const v = village(t.v), p = C.living(t.by), off = () => { t.st = 'off'; t.end = S.t; if (v) v.trip = 0; };
+      if (!v || !v.pop) { off(); continue; }
+      if (t.st !== 'told' && (!p || p.village !== v.id)) { off(); continue; }
+      if (t.st === 'due') {
+        if (S.t - t.t > 6 * DAY) { off(); continue; }
+        if (c.h < 7 || c.h > 14 || !free(p) || S.weather.kind === 'storm') continue;
+        const why = pressing(v, t.over); if (!why) { off(); continue; }
+        if (!freeGround(v) || freeGround(v).x !== t.x || freeGround(v).z !== t.z) { off(); continue; }
+        t.why = why.map((r) => [r[0], r[1]]); t.brief = why[0][3]; t.st = 'out'; t.t0 = S.t;
+        scoutPlan(p, t);
+        t.ev = emit('scout', `${nm(p)} walked out from ${v.name} to look at the ground ${t.where}: ${why.map((r) => r[1]).join(', and ')}.`, { who: [p.id], v: v.id, x: t.x + 0.5, z: t.z + 0.5, because: why.map((r) => r[2]).filter(Boolean), w: 2, d: { trip: t.id, brief: t.brief, why: t.why } });
+      } else if (t.st === 'out') {
+        if (p.task && p.task.k === 'scout') continue;
+        if (S.t - t.t0 > 3 * DAY) { off(); continue; }
+        if (free(p) && c.h >= 6 && c.h < 19) scoutPlan(p, t);                // (called away, or stopped by something: they go on with it)
+      } else if (t.st === 'back') {
+        if (S.t - t.back > 5 * DAY) { off(); continue; }
+        if (c.h >= c.down - 0.5 && c.h < 22 && free(p) && S.weather.kind !== 'storm' && !(v.telling && v.telling.until > S.t)) reportPlan(p, t);
+      } else if (t.st === 'telling') {
+        if (!(p.task && p.task.k === 'tell')) t.st = 'back';               // (broken off before the end: told again another evening)
+      } else if (t.st === 'told') {
+        if (S.t >= t.go && c.h >= 7 && c.h < 13) depart(t);
+        else if (S.t - t.go > 6 * DAY) off();
+      }
+    }
+  };
+  // (one of the party turned aside on the way, to eat or drink or out of a storm, sets off for the new ground again)
+  function regather(t) {
+    const u = village(t.u), ex = C.eventById(u && u.went); if (!u || !ex) return;
+    for (const q of S.people) {
+      if (q.gone || q.settling !== u.id || q.age < WALKS || q.asleep || (q.task && KEEP.has(q.task.k)) || (q.need.food < 0.12 && (q.seen?.food ?? 1) > 0) || q.need.thirst < 0.12 || q.need.warm < 0.15) continue;
+      const g = ex.d.go.find((x) => x[0] === q.id); if (!g) continue;
+      pw = [['go and settle', 0, g[1]]];
+      planW(q, 'settle', [['go', u.x + 0.5 + between(S, -2, 2), u.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]], q.age >= ADULT ? `Leaving ${village(ex.v).name} for the ground ${t.where}: ${g[1]}.` : `Leaving ${village(ex.v).name} for new ground: ${g[1]}.`);
+    }
   }
   // Arriving at the new ground: the leader rings a fire, and every household pitches its own tent where it likes.
   FX.settle = (p, vid) => {
-    const v = village(vid); if (!v || v.settled) { if (v) { p.village = v.id; p.home = 0; } return; }
+    const v = village(vid); if (!v || v.settled) { if (v) { p.village = v.id; p.home = 0; } if (p.carry && p.carry[0] === 'goods') p.carry = null; return; }
+    // (build 43: the one who led them out lights it: the first there waits for them a while, twelve hours from the leaving
+    // at the most; after that, whoever is there lights it)
+    const t = v.came ? tripOf(v.came) : null, ld = t && C.living(t.lead), ex = t && C.eventById(v.went), mine = ex && ex.d && ex.d.go && ex.d.go.find((x) => x[0] === p.id);
+    if (ld && ld.settling === vid && ld !== p && mine && S.t - ex.t < 12) { pw = [['go and settle', 0, mine[1]]]; return planW(p, 'settle', [['do', 600, 'idle'], ['fx', 'settle', vid]], `Waiting for ${ld.name} at the new ground.`); }
+    // (those waiting for the leader: the wait is over; and any of the party turned aside on the way, sitting or at work back
+    // at the old village, stop: they think again once they are of the new one)
+    const halt0 = S.people.filter((q) => q.settling === vid && q !== p && !q.gone && !q.asleep && q.task && (q.task.k === 'settle' ? q.task.steps[q.task.i]?.[0] === 'do' : !KEEP.has(q.task.k) && dist(q.x, q.z, v.x, v.z) > 12));
     v.settled = true; const folk = S.people.filter((q) => q.settling === vid && !q.gone); for (const q of folk) { C.touch(q); q.village = v.id; q.home = 0; q.joined = S.t; q.settling = undefined; if (q.age >= ADULT && (!q.spouse || q.sex === 'm' || !C.living(q.spouse))) { q.hh = q.id; q.gripe.tent = 2; } C.look(q, v, true); }
+    for (const q of halt0) C.drop(q);
     for (const q of folk) { const sp = C.living(q.spouse); if (sp && sp.hh) q.hh = sp.hh; else if (q.age < ADULT) { const par = C.living(q.father) || C.living(q.mother) || C.living(q.guardian); if (par) q.hh = par.hh || par.id; } }
-    const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); }
+    if (p.carry && p.carry[0] === 'goods') p.carry = null;
+    const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); if (halt0.length) C.stirFire(from); }      // (the old fire's company, without those who are of the new village now)
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: p.id, why: 'where the party stopped' }); p.proj = hearth.id;
     v.head = p.id; p.renown += 3;
-    v.firsts.fire = emit('founding', `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.`, { who: [p.id], v: v.id, x: v.x, z: v.z, because: [v.why], w: 5, tale: { kind: 'founding', tone: 'wonder', hero: p.id, n: folk.length, x: v.name, heard: from ? [from.id] : [] } });
+    const said = !t ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.` : p.id === t.lead ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} to new ground and lit the first fire of ${v.name} there.` : `${nm(p)} lit the first fire of ${v.name} on new ground, and ${folk.length} people of ${from ? from.name : 'the wild'} came out to it.`;
+    v.firsts.fire = emit('founding', said, { who: [p.id], v: v.id, x: v.x, z: v.z, because: t ? [v.went, v.why] : [v.why], w: 5, d: t ? { trip: t.id } : undefined, tale: { kind: 'founding', tone: 'wonder', hero: p.id, n: folk.length, x: v.name, heard: from ? [from.id] : [] } });
+    if (t) t.end = S.t;
     C.postJobs(v);
   };
   FX.join = (p, vid) => { const v = village(vid); p.village = vid; v.pop = C.members(v).length; if (!rehouse(v)) return; if (!C.home(p) && p.age >= ADULT) { p.hh = p.hh || p.id; gripe(p, 'tent', 2); } C.look(p, v, true); };

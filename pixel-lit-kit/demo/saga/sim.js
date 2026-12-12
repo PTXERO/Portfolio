@@ -4,19 +4,19 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=42';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=42';
-import { installLore } from './lore.js?b=42';
-import { installLegends, num } from './legends.js?b=42';
-import { installTown } from './town.js?b=42';
-import { installWork } from './work.js?b=42';
-import { installWild } from './wild.js?b=42';
-import { installSick, ILL } from './sick.js?b=42';
-import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=42';
-import { installStats, profiler, within, hashText } from './stats.js?b=42';
-import { installStory } from './story.js?b=42';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=43';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=43';
+import { installLore } from './lore.js?b=43';
+import { installLegends, num } from './legends.js?b=43';
+import { installTown } from './town.js?b=43';
+import { installWork } from './work.js?b=43';
+import { installWild } from './wild.js?b=43';
+import { installSick, ILL } from './sick.js?b=43';
+import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=43';
+import { installStats, profiler, within, hashText } from './stats.js?b=43';
+import { installStory } from './story.js?b=43';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=42';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=43';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -508,6 +508,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   }
   // (the fireside lines are worked out again only when this plan seats them at the fire or gets them up from it: see satAt)
   let planWhy = null;                                                        // (build 41: the reason a plan made outside decide is given, when it is not its line)
+  C.planWhy = (w) => { planWhy = w; };                                       // (build 43: the same, for a plan made in town.js)
   function plan(p, k, steps, say = '', stay = false) {
     const was = satAt(p), v0 = p.village;
     const up = p.asleep; leave(p); settle(p); halt(p); p.asleep = false;
@@ -1303,6 +1304,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     }
     else if (kind === 'visit') { s = visitLine(p); stirDoor(p); }
     else if (kind === 'lesson') { const t = C.living(ref); s = t && t.task && t.task.k === 'teach' ? `Listening to ${callName(p, t)} teach.` : `${t ? callName(p, t) : 'The teacher'} has stopped teaching.`; }
+    else if (kind === 'tale' && v && v.telling && v.telling.report) { const t = C.living(ref), tg = v.telling; s = t && tg.by === ref && tg.until > S.t ? `Listening to ${callName(p, t)} tell ${tg.why.slice(8)}.` : 'The telling was over when I got there.'; }      // (build 43: one back from new ground, telling of it)
     else if (kind === 'tale') { const t = C.living(ref), tg = v && v.telling, tale = tg && C.taleOf(tg.tale); s = t && tale && tg.by === ref && tg.until > S.t ? `Listening to ${callName(p, t)} tell ${C.title(tale)}.` : 'The tale was over when I got there.'; }
     else if (kind === 'guest') { const u = village(ref); s = u ? `Come to ${u.name} for the festival.` : null; }
     if (s == null) return;
@@ -1886,7 +1888,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     const dir = compass(x - u.x - 0.5, z - u.z - 0.5), f = S.buildings.find((b) => b.kind === 'field' && b.v === u.id && x >= b.x - 1 && x <= b.x + b.w + 1 && z >= b.z - 1 && z <= b.z + b.d + 1);
     return f ? `over the ${dir} field of ${u.name}` : `${dir} of ${u.name}`;
   }
-  C.skyWhere = skyWhere; C.hhmm = hhmm;
+  C.skyWhere = skyWhere; C.hhmm = hhmm; C.compass = compass;
   // (under a roof that is not alight, as a plan made now would find them: in a doorway, on the side they are going to)
   const inRoof = (p) => { const id = p.io ? (p.io[1] > 0 ? p.io[0] : 0) : p.in, b = id && building(id); return !!b && !alight(b); };
   const alight = (b) => S.fires.some((f) => f.x >= b.x && f.x < b.x + b.w && f.z >= b.z && f.z < b.z + b.d);
@@ -2107,7 +2109,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     const parts = []; if (nh) parts.push(`their home ${timesW(nh)}`); for (const [r, n] of byP) parts.push(`${C.anyone(+r.slice(1))?.name ?? 'one of them'} ${timesW(n)}`);
     const inD = days === 1 ? 'one day' : `${num(days)} days`, list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}: ${num(L.length)} times in ${inD}` : `${parts[0]} in ${inD}`;
     const road = C.roadEnd(v), out = road || [v.x + 0.5, v.z + 0.5];
-    const e = emit('moved', `The ${head.family} household packed up and left ${v.name} for good by the road: lightning had struck ${list}.`, { who: folk.map((q) => q.id), v: v.id, x: out[0], z: out[1], because: L.map((x) => x[1]), w: 3, d: { hh: h, n: L.length, days, home: nh, struck: L.map((x) => x[2]) } });
+    const e = emit('moved', `The ${head.family} household packed up and left ${v.name} for good by the road: lightning had struck ${list}.`, { who: folk.map((q) => q.id), v: v.id, x: out[0], z: out[1], because: L.map((x) => x[1]), w: 3, d: { hh: h, n: L.length, days, home: nh, struck: L.map((x) => x[2]), go: folk.map((q) => [q.id, q.age >= ADULT ? `lightning had struck our household ${num(L.length)} times in ${inD}` : 'my family goes']) } });
     for (const q of folk) q.away = e;
     for (const q of walkers) awayPlan(q, v);
     C.sky('road', out[0], out[1]);
@@ -2118,11 +2120,15 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     const steps = []; if (!p.carry && p.age >= HELPS) steps.push(['do', 6, 'lift'], ['fx', 'pack']);
     if (road) steps.push(['go', road[0], road[1]]);
     steps.push(['go', rim[0] + 0.5, rim[1] + 0.5], ['fx', 'away']);
+    // (build 43: one who could bear the village no longer, walking out alone: their own reason, as the line of it keeps it)
+    const mine = e && e.type !== 'moved' && d && d.go ? d.go.find((x) => x[0] === p.id) : null;
+    if (mine) { planWhy = [['leave the valley', 0, C.past(mine[1])]]; return plan(p, 'away', steps, `Leaving ${v.name} for good: ${mine[1]}.`); }
     const why = d ? `lightning had struck our household ${num(d.n)} times in ${d.days === 1 ? 'one day' : `${num(d.days)} days`}` : 'the lightning would not leave us be';
     planWhy = [['leave the valley', 0, why]];
     plan(p, 'away', steps, p.age >= ADULT ? `Lightning has struck us ${d ? `${num(d.n)} times in ${d.days === 1 ? 'one day' : `${num(d.days)} days`}` : 'again and again'}. We are leaving ${v.name}.` : `Leaving ${v.name} with my family.`);
   }
   FX.pack = (p) => { p.carry = ['goods', 1]; };
+  C.awayPlan = awayPlan;
   FX.away = (p) => {
     const v = village(p.village);
     const gone = (q) => { S.dead[q.id] = { id: q.id, name: q.name, family: q.family, sex: q.sex, born: q.born, died: S.t, age: q.age, mother: q.mother, father: q.father, spouse: q.spouse, kids: q.kids, village: q.village, epithet: q.epithet, cause: 'left', g: q.g, renown: q.renown, role: q.role, dead: true, left: true }; C.halt(q); q.gone = true; q.wake = 0; q.carry = null; };

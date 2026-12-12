@@ -8,11 +8,11 @@
 //              30, an animal 35, a lamp 36, the fire 38, a building 45, a tree or a bush 80, the village's green 85)
 //   list(kind) a pickable kind's instances, as refs ('Pick from what is in view')
 //   colorsOf(p) the colours of somebody's face and clothes, for the small face on their card
-import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=42';
-import { BUILD, needBy } from '../build.js?b=42';
-import { NAME } from '../town.js?b=42';
-import { GRASS } from '../world.js?b=42';
-import { sim, S, village, years } from './base.js?b=42';
+import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=43';
+import { BUILD, needBy } from '../build.js?b=43';
+import { NAME } from '../town.js?b=43';
+import { GRASS } from '../world.js?b=43';
+import { sim, S, village, years } from './base.js?b=43';
 
 const at = [0, 0, -1];
 // --- animals ----------------------------------------------------------------------------------------------------------

@@ -212,6 +212,17 @@ rule('warn-line', { kind: 'say', sev: 'false', tpl: 'A white heron circled over 
 rule('warn-why', { kind: 'why', sev: 'false', tpl: 'wonder at the heron / keep watch for the wolves / go and fight the fire / go in from the wolves (fire) / gather food against hunger / heed the heron / go in before the storm (out of the storm) · a white heron circled over {V} at {T}, and wolves were N m from {V} / ...', claim: 'as it is weighed: as for warn-line, with the numbers the Chronicle gives' });
 rule('heal-said', { kind: 'event', sev: 'false', tpl: '(chronicle) At {T}, by your hand, {P}\'s {illness}( and {Q}\'s {illness}) eased(. {C}( and N others) saw it).', claim: 'each named is sick with that illness and the case was eased by this blessing (kept with the case, how bad it was before and after: never worse); those who saw it are awake and under the same roof as one eased, or out of doors within 4 m; N as said' });
 rule('heal-line', { kind: 'say', sev: 'false', tpl: 'My {illness} eased at {T}.( Sitting up.) / Saw {P}\'s {illness} ease at {T}. (and the reason: sit up · my {illness} eased at {T})', claim: 'my case (or P\'s) of that illness was eased by a blessing at T; sitting up: I was lying abed and am sitting up now; who saw it was beside P as it eased' });
+// (build 43) leaving has a reason: a scout walks out to new ground, tells of it at the fire, and a party leaves, each for
+// reasons of their own; every leaving (a household the lightning drove off, one who could bear it no longer) the same way
+rule('scout-went', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} walked out from {V} to look at the ground {W}: {V} is going hungry(, and {V} is short of roofs)(, and the store at {V} holds N days\' food) / {V} has grown to N people.', claim: 'as it is written: {P} is setting out on that trip (a scout plan, to that ground); "going hungry", the village\'s hunger is on; "short of roofs", its crowding is on; the store holds N days\' food (whole days, counted down); "grown to N", N live there; {W} is that ground\'s side of {V} or a place named there' });
+rule('scout-saw', { kind: 'event', sev: 'false', tpl: '(what the scout saw) good dark (fair, thin) soil, water close by (within a short walk, a long walk off), plenty of (enough, little) wood( and stone to hand)', claim: 'read off the ground as they stand on it: its soil (0.6 and up good, 0.35 fair), the steps to open water (6 or fewer close, 14 or fewer a short walk), standing trees within 14 m (30 plenty, 12 enough), rock within 22 m (4 or more patches)' });
+rule('scout-told', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came back from the ground {W} and told of it at the fire in {V}: {what was seen}. N heard it.', claim: '{P} walked out to that ground and saw it, and says what was seen there; N is how many sat listening to {P} at the end (awake, held by the telling, within 9 m)' });
+rule('scout-said', { kind: 'say', sev: 'false', tpl: 'Walking out to look at the ground {W}: {why}. / Walking back to {V} to tell of the ground {W}. / Telling of the ground {W}: {what was seen}. / {P} is back from the ground {W}. Going to hear what she saw.', claim: 'I am on that trip to that ground (out, or seen it and walking back); its first reason as the Chronicle gave it; telling: the telling of that ground at my fire is mine and on, in the words of what was seen; going to hear: {P} walked out to that ground and is telling of it now, and I am going to listen' });
+rule('scout-why', { kind: 'why', sev: 'false', tpl: 'go and look at new ground · {reasons} / tell of the new ground · I walked out to the ground {W} and saw {what} / go and listen · {P} walked out to look at new ground and is telling of it', claim: 'as it is weighed: my trip, with the reasons the Chronicle gave; what I saw there, in those words; {P} is the scout and is telling of it now' });
+rule('journey-why', { kind: 'event', sev: 'false', tpl: '(the journey, each who went and each who stayed) my husband {P} goes / I have only a tent in {V} / I cannot abide {P}, and she stays / the store at {V} holds N days\' food / the harvest at {V} fell short twice in two years / {P} leads it, and he is my friend / I heard {P} tell of ... / I know the tale of {T} / lightning had struck our household N times in D days / I have been sick at heart in {V} N times over, ... // I lead {V}, and my place is here / I am too old to begin again at a new fire / {P} and I are not on good terms / the party was full without me / nothing calls me away from {V}', claim: 'each reason, as the line of the leaving is written, holds of the one it is given for: kin named go with them (husband, wife, sister, brother, son, daughter, mother, father, as they are); their roof is as said, and as full; the one they cannot abide stays; hunger, the store\'s days and the short harvests as the village has them; the leader is their friend; they heard the telling; they carry that tale; the lightning\'s count as the line of it has it; sick at heart that often, with nobody of their own; and of those who stay: the head, the head\'s husband or wife, 46 or older, sick, at odds with the leader, a full party, or no reason at all of these' });
+rule('leave-said', { kind: 'say', sev: 'false', tpl: 'Leaving {V} for the ground {W}: {reasons}. / Leaving {V} for new ground: my mother goes. / Leaving {V} for good: {why}. / Leaving {V} for {U}: {why}. (and the reason: go and settle / leave the valley / go and live elsewhere · {reasons})', claim: 'I am one of those leaving by that line (settling with the party, walking out of the valley, gone to live in {U}), and the reasons are mine as that line keeps them' });
+rule('stay-said', { kind: 'mind', sev: 'false', tpl: 'Staying in {V}: {why}.', claim: 'thought as the party leaves: I am of {V} and not of the party, and the reason is mine as the line of the leaving keeps it, and holds (as journey-why)' });
+rule('founded-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} led N people out of {V} to new ground and lit the first fire of {U} there.', claim: 'N people became of {U} as its fire was lit; {U} stands on the ground a trip walked out to, and a party left {V} for it' });
 rule('wed-courted', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} were wed. / (a promise to wed)', claim: 'a promise is made only to the one courted, after two walks out together or more and a week or more after the courtship began; the wedding line hangs on that courtship, which it ends (a promise made before the watch began, or staged by this checker, is not held to it)' });
 rule('court-why', { kind: 'why', sev: 'false', tpl: 'walk out with {Q} · {Q} and I were walking out together / {P} came to walk out with me', claim: 'as it is weighed, I am courting {Q} (an open courtship between us); "came to walk out with me": {P} is courting me and is beside me' });
 rule('begun-tale', { kind: 'mind', sev: 'false', tpl: '{P} has begun a tale. Mine can wait.', claim: 'when thought: {P} is telling a tale at this village\'s fire' });
@@ -736,13 +747,178 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return null;
   }
   function chkShelWhy(p, label, why, taken = true) {      // (taken: the row of what was done; in or out is read of that one only, the others weighed as they were)
-    if (label === 'leave the valley') { const m = why.match(/^lightning had struck our household (\S+) times in (one day|\S+ days)$/); return m ? chkMoved(p, [why, m[1], m[2], vil(p)?.name]) : ['unknown-form', why]; }
+    if (label === 'leave the valley') {
+      const e = p.away && S.events.find((x) => x.id === p.away);      // (build 43: one who walked out alone, by their own line's reason)
+      if (e && e.type !== 'moved') { const g = e.d && e.d.go && e.d.go.find((x) => x[0] === p.id); return !g ? ['not-leaving', `${p.name} is on no leaving's line`] : C.past(g[1]) !== why ? ['not-their-reason', C.past(g[1])] : reasons43(p, g[1], ctx43(e), GO43); }
+      const m = why.match(/^lightning had struck our household (\S+) times in (one day|\S+ days)$/); return m ? chkMoved(p, [why, m[1], m[2], vil(p)?.name]) : why === 'my family goes' && e ? reasons43(p, why, ctx43(e), GO43) : ['unknown-form', why];
+    }
     if (label === 'get out from under a burning roof') { const m = why.match(/^lightning struck the roof over me at (\d\d:\d\d) and set it alight$/); return m ? chkRoofLit(p, m[1]) : ['unknown-form', why]; }
     if (RE_WARN_WHY.test(why)) return chkWarnWhy(p, label, why);      // (build 42: the heron's warning of the storm, once it is on)
     const m = why.match(RE_SHEL_WHY); if (!m) return ['unknown-form', why];
     if (taken && /^stay /.test(label) !== !!p.in) return ['in-or-out', `${p.name} is ${p.in ? 'in' : 'out of doors'}`];
     if (/ the storm$/.test(label) && S.weather.kind !== 'storm') return ['no-storm', `the sky is ${S.weather.kind}`];
     return shelClaim(p, shelParse(m));
+  }
+  // ---- (build 43) leaving has a reason: the trip to new ground, its telling, the party, and every leaving's reasons ----
+  const trip43 = (id) => (S.trips || []).find((t) => t.id === id) || null;
+  const anyone43 = (id) => S.people.find((q) => q.id === id) || C.anyone(id);
+  const timesOf43 = (s) => (s === 'once' ? 1 : s === 'twice' ? 2 : wordNum(s.replace(/ times$/, '')));
+  const short43 = (v) => S.events.filter((e) => e.type === 'harvest' && e.v === v.id && S.t - e.t < 2 * YEAR_H && / not enough/.test(e.text)).length;
+  const sib43 = (a, b) => a.id !== b.id && ((a.mother && a.mother === b.mother) || (a.father && a.father === b.father));
+  const fd43 = (v) => Math.floor(C.foodDays(v));
+  const home43 = (q) => S.buildings.find((b) => b.id === q.home && b.prog >= 1) || null;
+  const dwell43 = (b) => S.people.filter((r) => r.home === b.id && !r.gone).length;
+  // the ground a trip went to, in words: a place named there, or the side of the village it lies
+  const COMPASS43 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  const ground43 = (t, v) => { const pl = C.placeAt && C.placeAt(t.x + 0.5, t.z + 0.5, 6); return pl ? `at ${pl.name}` : `${COMPASS43[(Math.round(Math.atan2(t.x - v.x, -(t.z - v.z)) / (Math.PI / 4)) + 8) % 8]} of ${v.name}`; };
+  // what one sees standing on new ground (as the sim words it, read here off the land itself)
+  function saw43(t) {
+    const L = S.land, N = S.N, x = t.x, z = t.z; let wood = 0, stone = 0;
+    for (const o of S.trees) if (!o.stump && !o.gone && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
+    for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === 4) stone++;
+    const soil = Math.round(L.fert[z * N + x] / 255 * 100) / 100, water = C.distWater[z * N + x];
+    const parts = [soil >= 0.6 ? 'good dark soil' : soil >= 0.35 ? 'fair soil' : 'thin soil', water <= 6 ? 'water close by' : water <= 14 ? 'water within a short walk' : 'water a long walk off', wood >= 30 ? 'plenty of wood' : wood >= 12 ? 'wood enough' : 'little wood', ...(stone >= 4 ? ['stone to hand'] : [])];
+    return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  }
+  // a list of reasons "A, and B", each read by the first form in the table that matches it whole: [[check, match], ...] or null
+  function clauses43(text, table) {
+    for (const [re, f] of table) { const m = text.match(re); if (!m) continue; const rest = text.slice(m[0].length); if (!rest) return [[f, m]]; if (rest.startsWith(', and ')) { const r = clauses43(rest.slice(6), table); if (r) return [[f, m], ...r]; } }
+    return null;
+  }
+  const reasons43 = (q, text, x, table) => { const cs = clauses43(text, table); if (!cs) return ['unknown-form', text]; for (const [f, m] of cs) { const r = f(q, m, x); if (r) return r; } return null; };
+  // why a village sends somebody out to look (the scout's line), as it is written: x { v }
+  const PRESS43 = [
+    [/^([^,]+?) is going hungry/, (q, m, x) => (m[1] !== x.v.name ? ['not-theirs', m[1]] : x.v.cond.famine ? null : ['not-hungry', `${x.v.name} has no hunger on`])],
+    [/^([^,]+?) is short of roofs/, (q, m, x) => (m[1] !== x.v.name ? ['not-theirs', m[1]] : x.v.cond.crowd ? null : ['not-crowded', `${x.v.name} is not short of roofs`])],
+    [/^the store at ([^,]+?) holds (\S+) days' food/, (q, m, x) => (m[1] !== x.v.name ? ['not-theirs', m[1]] : wordNum(m[2]) === fd43(x.v) ? null : ['wrong-days', `${fd43(x.v)} days' food`])],
+    [/^([^,]+?) has grown to (\S+) people/, (q, m, x) => { const n = S.people.filter((r) => !r.gone && r.village === x.v.id).length; return m[1] !== x.v.name ? ['not-theirs', m[1]] : wordNum(m[2]) === n ? null : ['wrong-count', `${n} live there`]; }],
+  ];
+  // each who went, by the line of their leaving: x { v (the village left), party (ids), lead (id), trip, e }
+  const GO43 = [
+    ...PRESS43.slice(0, 1), PRESS43[2],
+    [/^I walked out and saw the ground myself/, (q, m, x) => (x.trip && x.trip.by === q.id && x.trip.saw ? null : ['not-the-scout', `${q.name} did not walk out to it`])],
+    [/^my (wife|husband) (\S+) goes/, (q, m, x) => { const s = anyone43(q.spouse); return s && !s.dead && s.name === m[2] && x.party.includes(s.id) && (s.sex === 'f') === (m[1] === 'wife') ? null : ['not-going', `${q.name}'s ${m[1]} ${m[2]} is not of the party`]; }],
+    [/^my (sister|brother) (\S+) goes/, (q, m, x) => (x.party.map(anyone43).some((r) => r && r.name === m[2] && r.age >= ADULT && sib43(q, r) && (r.sex === 'f') === (m[1] === 'sister')) ? null : ['not-going', `no ${m[1]} ${m[2]} of ${q.name}'s goes`])],
+    [/^my (daughter|son) (\S+) goes/, (q, m, x) => (x.party.map(anyone43).some((r) => r && r.name === m[2] && (r.mother === q.id || r.father === q.id) && (r.sex === 'f') === (m[1] === 'daughter')) ? null : ['not-going', `no ${m[1]} ${m[2]} of ${q.name}'s goes`])],
+    [/^my (mother|father) goes/, (q, m, x) => ([q.mother, q.father, q.guardian].map(anyone43).some((r) => r && x.party.includes(r.id) && (r.sex === 'f') === (m[1] === 'mother')) ? null : ['not-going', `${q.name}'s ${m[1]} is not of the party`])],
+    [/^my family goes/, (q, m, x) => (q.age < ADULT && x.party.some((id) => id !== q.id && (anyone43(id)?.age ?? 0) >= ADULT) ? null : ['not-going', `${q.name} goes with no grown one of their family`])],
+    [/^I have no roof of my own in (.+?)(?=, and |$)/, (q, m, x) => (home43(q) ? ['has-a-roof', `${q.name} lives in #${q.home}`] : null)],
+    [/^I have only a tent in (.+?)(?=, and |$)/, (q, m, x) => { const h = home43(q); return h && h.kind === 'tent' ? null : ['not-a-tent', h ? `${q.name} lives in a ${h.kind}` : `${q.name} has no roof`]; }],
+    [/^(\S+) of us sleep in a (hut|house) built for (\S+)/, (q, m, x) => { const h = home43(q); return h && dwell43(h) === wordNum(m[1]) && dwell43(h) > wordNum(m[3]) ? null : ['wrong-count', h ? `${dwell43(h)} sleep in #${h.id}` : 'no roof']; }],
+    [/^I cannot abide (\S+), and (?:he|she) stays/, (q, m, x) => { const f = S.people.find((r) => !r.gone && r.name === m[1] && r.village === x.v.id && !x.party.includes(r.id) && (q.rel[r.id]?.a ?? 0) < -0.3); return f ? null : ['no-such-feud', `${q.name} has no quarrel with a ${m[1]} who stays`]; }],
+    [/^the harvest at ([^,]+?) fell short (once|twice|\S+ times) in two years/, (q, m, x) => (timesOf43(m[2]) === short43(x.v) ? null : ['wrong-count', `${short43(x.v)} short harvests`])],
+    [/^(\S+) leads it, and (?:he|she) is my friend/, (q, m, x) => { const l = anyone43(x.lead); return l && l.name === m[1] && (q.rel[l.id]?.a ?? 0) > 0.3 ? null : ['not-friend', l ? `${l.name} leads; ${q.name} feels ${(q.rel[l.id]?.a ?? 0).toFixed(2)}` : 'nobody leads']; }],
+    [/^I heard (\S+) tell of (.+?)(?=, and |$)/, (q, m, x) => (x.trip && x.trip.heard.includes(q.id) && anyone43(x.trip.by)?.name === m[1] && m[2] === x.trip.said ? null : ['not-heard', `${q.name} did not hear that telling`])],
+    [/^I know the tale of (.+?)(?=, and |$)/, (q, m, x) => (S.tales.some((t) => t.kind === 'founding' && !t.lost && q.lore[t.id] && C.title(t) === m[1]) ? null : ['not-known', `${q.name} does not carry ${m[1]}`])],
+    [/^I go with (\S+)/, (q, m, x) => (anyone43(x.lead)?.name === m[1] ? null : ['not-lead', `${m[1]} does not lead them`])],
+    [/^lightning had struck our household (\S+) times in (one day|\S+ days)/, (q, m, x) => { const n = wordNum(m[1]), d = m[2] === 'one day' ? 1 : wordNum(m[2].split(' ')[0]); return x.e.type === 'moved' && n === x.e.d.n && d === x.e.d.days ? null : ['wrong-count', `the line has ${x.e.d.n} times in ${x.e.d.days} days`]; }],
+    [/^I have been sick at heart in (.+?) (once|twice|\S+ times) over, and have no husband, wife or child to keep me/, (q, m, x) => { const kids = (q.kids || []).some((id) => C.living(id)), sp = !!C.living(q.spouse); return timesOf43(m[2]) !== x.e.d.low ? ['wrong-count', `sick at heart ${x.e.d.low} times`] : sp || kids ? ['has-kin', `${q.name} has a husband, wife or child living`] : m[1] !== x.v.name ? ['not-theirs', m[1]] : null; }],
+  ];
+  // nothing of all that calls them (the stay "nothing calls me away"): none of the reasons above holds of them
+  function noReason43(q, x) {
+    if (x.v.cond.famine || fd43(x.v) <= 30 || short43(x.v)) return false;
+    if (x.trip && x.trip.heard.includes(q.id)) return false;
+    const h = home43(q); if (!h || h.kind === 'tent' || dwell43(h) > (BUILD[h.kind]?.cap ?? 99)) return false;
+    if (x.party.some((id) => { const r = anyone43(id); return r && r.age >= ADULT && (r.id === q.spouse || sib43(q, r) || r.mother === q.id || r.father === q.id); })) return false;
+    if (S.people.some((r) => !r.gone && r.village === x.v.id && r.age >= ADULT && !x.party.includes(r.id) && (q.rel[r.id]?.a ?? 0) < -0.3)) return false;
+    const l = anyone43(x.lead); if (l && l.id !== q.spouse && (q.rel[l.id]?.a ?? 0) > 0.3) return false;
+    return !S.tales.some((t) => t.kind === 'founding' && !t.lost && q.lore[t.id]);
+  }
+  const STAY43 = [
+    [/^I lead (.+?), and my place is here/, (q, m, x) => (x.v.head === q.id && m[1] === x.v.name ? null : ['not-head', `${x.v.name} looks to ${anyone43(x.v.head)?.name}`])],
+    [/^(\S+) leads (.+?), and my place is beside (him|her)/, (q, m, x) => { const h = anyone43(x.v.head); return h && h.name === m[1] && h.id === q.spouse && (h.sex === 'f') === (m[3] === 'her') ? null : ['not-head', `${q.name}'s husband or wife does not lead`]; }],
+    [/^I am too old to begin again at a new fire/, (q) => (q.age >= 46 ? null : ['not-old', `${q.name} is ${Math.floor(q.age)}`])],
+    [/^I am sick/, (q) => (q.sick ? null : ['not-sick', `${q.name} is well`])],
+    [/^(\S+) and I are not on good terms/, (q, m, x) => { const l = anyone43(x.lead); return l && l.name === m[1] && (l.rel[q.id]?.a ?? 0) < -0.1 ? null : ['not-at-odds', l ? `${l.name} feels ${(l.rel[q.id]?.a ?? 0).toFixed(2)} toward ${q.name}` : 'nobody leads']; }],
+    [/^the party was full without me/, (q, m, x) => { const g = x.party.filter((id) => (anyone43(id)?.age ?? 0) >= ADULT).length, cap = Math.min(8, Math.floor(x.v.pop / 3.2)); return g >= cap ? null : ['not-full', `${g} grown went, room for ${cap}`]; }],
+    [/^nothing calls me away from (.+)/, (q, m, x) => (m[1] !== x.v.name ? ['not-theirs', m[1]] : noReason43(q, x) ? null : ['has-a-reason', `${q.name} has a reason to go`])],
+  ];
+  const ctx43 = (e) => ({ e, v: S.villages.find((u) => u.id === e.v), party: e.who, lead: e.who[0], trip: e.d && e.d.trip ? trip43(e.d.trip) : null });
+  // every reason on a leaving's line, against the world as it is written (each who went, each who stayed)
+  function journey43(e) {
+    const x = ctx43(e), out = [];
+    for (const [id, words] of e.d.go || []) { const q = anyone43(id); out.push([q, words, q ? reasons43(q, words, x, GO43) : ['no-such-person', `#${id}`]]); }
+    for (const [id, words] of e.d.stay || []) { const q = anyone43(id); out.push([q, words, !q ? ['no-such-person', `#${id}`] : e.who.includes(id) ? ['went', `${q.name} went`] : reasons43(q, words, x, STAY43)]); }
+    return out;
+  }
+  // the scout's line, as it is written
+  function scoutRes(e) {
+    const t = trip43(e.d && e.d.trip), v = S.villages.find((u) => u.id === e.v), p = anyone43(e.who[0]); if (!t || !v || !p) return ['no-trip', 'no trip on record'];
+    const m = e.text.match(/^(\S+) walked out from (.+?) to look at the ground (.+?): (.+)\.$/); if (!m) return ['unknown-form', e.text];
+    if (m[1] !== p.name || m[2] !== v.name || t.by !== p.id) return ['not-the-scout', `${t.by} walks out`];
+    if (!(p.task && p.task.k === 'scout')) return ['not-going', `${p.name} is ${doingOf(p)}`];
+    if (m[3] !== ground43(t, v)) return ['where', `the ground is ${ground43(t, v)}`];
+    return reasons43(p, m[4], { v }, PRESS43);
+  }
+  // the telling's line: who heard it (counted just before it ended) and what was seen
+  function toldRes(e, ears) {
+    const t = trip43(e.d && e.d.trip), v = S.villages.find((u) => u.id === e.v), p = anyone43(e.who[0]); if (!t || !v || !p) return ['no-trip', 'no trip on record'];
+    const m = e.text.match(/^(\S+) came back from the ground (.+?) and told of it at the fire in (.+?): (.+)\. (\S+) heard it\.$/); if (!m) return ['unknown-form', e.text];
+    if (t.by !== p.id || !t.saw) return ['not-seen', `${p.name} did not walk out to it`];
+    if (m[2] !== t.where || m[3] !== v.name) return ['where', `${t.where}, ${v.name}`];
+    if (m[4] !== t.said) return ['not-what-was-seen', t.said];
+    return wordNum(m[5]) === ears ? null : ['wrong-count', `${ears} sat listening`];
+  }
+  // a line of somebody leaving, against the line of their leaving (read while they are on the way: a settle or away plan)
+  const RE_LEAVE43 = /^Leaving (.+?) for (?:the ground (.+?)|(new ground)|(good)|(.+?)): (.+)\.$/;
+  function leaveRes(p, m) {
+    const V = m[1], ground = m[2], fresh = !!m[3], good = !!m[4], to = m[5], words = m[6], k = p.task && p.task.k;
+    if (k !== 'settle' && k !== 'away') return null;      // (a line left over from a leaving done)
+    if (p.settling) {
+      const e = S.events.slice().reverse().find((x) => x.type === 'exodus' && x.who.includes(p.id) && x.d && x.d.go), g = e && e.d.go.find((x) => x[0] === p.id);
+      if (!g) return ['not-leaving', `${p.name} is on no party's line`]; const t = trip43(e.d.trip), from = S.villages.find((u) => u.id === e.v);
+      if (!from || V !== from.name) return ['not-theirs', `the party left ${from ? from.name : '?'}`];
+      if (ground == null && !fresh) return ['not-their-reason', `${p.name} goes with the party to the ground ${t ? t.where : '?'}`];
+      if (ground != null && (!t || ground !== t.where)) return ['where', t ? t.where : 'no trip'];
+      return g[1] === words ? null : ['not-their-reason', g[1]];
+    }
+    if (p.away) {
+      const e = S.events.find((x) => x.id === p.away), g = e && e.d && e.d.go && e.d.go.find((x) => x[0] === p.id), v = e && S.villages.find((u) => u.id === e.v);
+      if (!g || e.type === 'moved') return ['not-leaving', `${p.name} is on no leaving's line`]; if (!v || V !== v.name) return ['not-theirs', V];
+      return good && g[1] === words ? null : ['not-their-reason', g[1]];
+    }
+    const e = S.events.slice().reverse().find((x) => x.type === 'leaving' && x.who[0] === p.id && x.d && x.d.to), g = e && e.d.go.find((x) => x[0] === p.id);
+    if (!g) return ['not-leaving', `${p.name} is leaving by no line`]; const u = S.villages.find((x) => x.id === e.d.to), from = S.villages.find((x) => x.id === e.v);
+    return u && to === u.name && p.village === u.id && from && V === from.name && g[1] === words ? null : ['not-their-reason', `${g[1]} (from ${from ? from.name : '?'} for ${u ? u.name : '?'})`];
+  }
+  // what the scout saw, as they stand on the ground; and the first fire lit, n0 having come with the party
+  function sawRes43(p, t) { const d = Math.hypot(at(p)[0] - t.x - 0.5, at(p)[1] - t.z - 0.5), want = saw43(t); return d > 8 ? ['not-there', `${p.name} is ${f1(d)} m from the ground`] : want !== t.said ? ['not-so', want] : null; }
+  function foundedRes43(e, n0) {
+    const t = trip43(e.d.trip), u = S.villages.find((x) => x.id === e.v), m0 = e.text.match(/^(.+?) led (\S+) people out of (.+?) to new ground and lit the first fire of (.+?) there\.$/), m1 = !m0 && e.text.match(/^(.+?) lit the first fire of (.+?) on new ground, and (\S+) people of (.+?) came out to it\.$/), m = m0 || (m1 && [m1[0], m1[1], m1[3], m1[4], m1[2]]);
+    const ex = t && S.events.find((x) => x.type === 'exodus' && x.d && x.d.trip === t.id), from = ex && S.villages.find((x) => x.id === ex.v);
+    return !m ? ['unknown-form', e.text] : m0 && e.who[0] !== t?.lead ? ['not-the-leader', `${anyone43(t?.lead)?.name ?? 'nobody'} led them`] : m1 && e.who[0] === t?.lead ? ['words', 'the leader lit it'] : !t || !u || u.x !== t.x || u.z !== t.z ? ['not-that-ground', 'the village does not stand where the trip went'] : !ex ? ['no-party', 'no party left for it'] : wordNum(m[2]) !== n0 ? ['wrong-count', `${n0} came with the party`] : !from || m[3] !== from.name || m[4] !== u.name ? ['misnamed', `${from ? from.name : '?'} to ${u.name}`] : null;
+  }
+  // the reason on the card as a party or one alone sets off: the very reason the line of their leaving keeps for them
+  function leaveWhy43(p, why) {
+    const e = p.settling ? S.events.slice().reverse().find((x) => x.type === 'exodus' && x.who.includes(p.id) && x.d && x.d.go) : S.events.slice().reverse().find((x) => x.type === 'leaving' && x.who[0] === p.id && x.d && x.d.to);
+    const g = e && e.d.go.find((x) => x[0] === p.id); if (!g) return ['not-leaving', `${p.name} is on no leaving's line`];
+    return C.past(g[1]) === why ? null : ['not-their-reason', C.past(g[1])];
+  }
+  const RE_SCOUT43 = /^(?:Walking out to look at the ground (.+?): (.+)|Walking back to (.+?) to tell of the ground (.+?)|Telling of the ground (.+?): (.+)|(\S+) is back from the ground (.+?)\. Going to hear what (?:he|she) saw|Out on the ground (.+?), looking it over)\.$/;
+  function chkScout43(p, m) {
+    if (!p.task || !['scout', 'tell', 'listen'].includes(p.task.k)) return null;      // (a line left over from a trip's step done)
+    const mine = (S.trips || []).filter((t) => t.by === p.id && (t.st === 'out' || t.st === 'back' || t.st === 'telling')).pop();
+    if (m[1] != null) return !mine || mine.st !== 'out' || !(p.task && p.task.k === 'scout') ? ['not-on-a-trip', `${p.name} is ${doingOf(p)}`] : m[1] !== mine.where ? ['where', mine.where] : mine.why && mine.why[0][1] === m[2] ? null : ['not-the-reason', mine.why ? mine.why[0][1] : 'none'];
+    if (m[9] != null) return mine && mine.st === 'out' && !mine.saw && p.task && p.task.k === 'scout' && m[9] === mine.where && dist(p, [mine.x + 0.5, mine.z + 0.5]) < 8 ? null : ['not-on-the-ground', mine ? `${mine.st}, ${f1(dist(p, [mine.x + 0.5, mine.z + 0.5]))} m from ${mine.where}` : `${p.name} is on no trip`];
+    if (m[3] != null) return mine && mine.saw && mine.st === 'out' && m[4] === mine.where && vil(p)?.name === m[3] ? null : ['not-walking-back', mine ? `${mine.st}, ${mine.where}` : `${p.name} is on no trip`];
+    if (m[5] != null) { const v = vil(p), tg = v && v.telling; return mine && tg && tg.report === mine.id && tg.by === p.id && tg.until > S.t && m[5] === mine.where && m[6] === mine.said ? null : ['not-telling', `${p.name} is ${doingOf(p)}`]; }
+    const sc = named(m[7], p), t = sc && (S.trips || []).find((x) => x.by === sc.id && x.st === 'telling'), v = sc && vil(sc), tg = v && v.telling;
+    return t && tg && tg.report === t.id && tg.until > S.t && m[8] === t.where && p.task && p.task.k === 'listen' && p.task.held === sc.id ? null : ['not-telling', sc ? `${sc.name} is ${doingOf(sc)}` : `nobody called ${m[7]}`];
+  }
+  function chkScoutWhy43(p, label, why) {
+    const t = (S.trips || []).filter((x) => x.by === p.id).pop();
+    if (label === 'go and look at new ground') return t && t.why && C.past(t.why.map((r) => r[1]).join(', and ')) === why ? null : ['not-the-reason', t && t.why ? t.why.map((r) => r[1]).join(', and ') : 'no trip'];
+    if (label === 'tell of the new ground') return t && t.saw && why === `I walked out to the ground ${t.where} and saw ${t.said}` ? null : ['not-seen', t ? `${t.where}: ${t.said}` : 'no trip'];
+    const m = why.match(/^(\S+) walked out to look at new ground and (?:is|was) telling of it$/); if (!m) return ['unknown-form', why];
+    const sc = named(m[1], p), tr = sc && (S.trips || []).find((x) => x.by === sc.id && x.st === 'telling'), v = sc && vil(sc), tg = v && v.telling;
+    return tr && tg && tg.report === tr.id && tg.by === sc.id ? null : ['not-telling', sc ? `${sc.name} is ${doingOf(sc)}` : `nobody called ${m[1]}`];
+  }
+  // a thought of one who stays, written as the party leaves: their village's latest leaving, and their reason on it
+  function chkStay43(p, m) {
+    const e = S.events.slice().reverse().find((x) => x.type === 'exodus' && x.d && x.d.stay && x.d.stay.some((s) => s[0] === p.id)), s = e && e.d.stay.find((x) => x[0] === p.id);
+    if (!s) return ['not-staying', `${p.name} is on no leaving's line as staying`]; if (s[1] !== m[2]) return ['not-their-reason', s[1]];
+    const x = ctx43(e); if (m[1] !== x.v.name) return ['not-theirs', m[1]];
+    return reasons43(p, m[2], x, STAY43);
   }
   // (build 42) the blessings
   const illWord42 = (k) => (ILL && ILL[k] ? ILL[k].name.replace(/^(?:a|the) /, '') : k);
@@ -865,7 +1041,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     [/ stopped teaching\.| (?:had|has) finished teaching\.| broke off the tale\./, 'written by release() at the instant the lesson or the tale ends, as the teacher\'s plan ends and before their next one is made, so nothing about where they go can be read yet; true by how it is written'],
     [/ taught us /, 'a lesson in the past: taught-us checks I was at it'],
     [/ came and saw to me\./, 'a tending in the past: heal-reach checks the healer was with me'],
-    [/'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/, 'a possessive place ("Asa\'s house") names an owner, not someone to be near'],
+    [/'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/, 'a possessive place ("Asa\'s house") names an owner, not someone to be near'],    [/ at the new ground\.$| is back from the ground |^Staying in | told of the ground |^Back from the ground |^I told of the ground /, '(build 43) a trip to new ground: the scout named as they tell of it, wherever the listener is on the way (scout-said checks they are telling of it now); a telling in the past; staying, with a reason (stay-said checks it)'],
   ];
   const REMOTE = new RegExp(REMOTE_WHY.map(([re]) => re.source).join('|'));
   const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water|Passing the time at the well|Looking over the corn|Seeing what is left in the store|Standing at the edge of the wood) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ (?:had to go|went off|went in)\.$|^Waiting for .+ to play\.$|^Going over by \S+(?: \S+)? to play on\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|was out in the (?:rain|snow)|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b|^Fetching water for \S+\.$|^Giving \S+ water\.$|^Brought \S+ water\.$|^\S+ brought me water\.$/;
@@ -989,6 +1165,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     { id: 'shelter-said', re: RE_SHEL, f: (p, m, text) => chkShel(p, m, text, false) }, { id: 'shelter-said', re: /^Out of doors, with nowhere to go in\.$/, f: (p) => chkRoofless(p, false) },
     { id: 'roof-said', re: RE_ROOF, f: (p, m) => chkRoofLit(p, m[1]) }, { id: 'moved-said', re: RE_MOVED, f: (p, m) => chkMoved(p, m) },
     { id: 'calm-out', re: RE_CALM, f: (p, m) => chkCalm(p, m[1]) }, { id: 'warn-line', re: RE_WARN, f: (p, m) => chkWarn(p, m, false) }, { id: 'heal-line', re: RE_EASED, f: (p, m) => chkEased(p, m, false) },      // (build 42)
+    { id: 'scout-said', re: RE_SCOUT43, f: chkScout43 }, { id: 'leave-said', re: RE_LEAVE43, f: leaveRes },      // (build 43)
+    { id: 'leave-said', re: /^Waiting for (\S+) at the new ground\.$/, f: (p, m) => { if (!(p.task && p.task.k === 'settle')) return null; const u = S.villages.find((x) => x.id === p.settling), t = u && u.came && trip43(u.came), l = t && anyone43(t.lead); return !u ? ['not-leaving', `${p.name} is settling nowhere`] : !l || l.name !== m[1] ? ['not-lead', `${l ? l.name : 'nobody'} leads them`] : l.settling !== u.id ? ['arrived', `${l.name} is no longer on the way`] : dist(p, [u.x + 0.5, u.z + 0.5]) > 8 ? ['not-there', `${p.name} is ${f1(dist(p, [u.x + 0.5, u.z + 0.5]))} m from the new ground`] : null; } },
   ];
 
   // ---- a thought, the instant it is written ----
@@ -1001,6 +1179,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (C.calmAt && (m = text.match(RE_CALM))) event('calm-out', p, text, !calmPre42.shel.has(p.id) ? ['not-sent', `${p.name} was not in out of it`] : (/^The storm broke up/.test(text) !== calmPre42.storm) ? ['storm-or-not', calmPre42.storm ? 'a storm was on' : 'no storm was on'] : hm41(S.t) !== m[1] ? ['wrong-time', `it is ${hm41(S.t)}`] : null, e);      // (build 42)
     if (C.warnAt && (m = text.match(RE_WARN))) event('warn-line', p, text, chkWarn(p, m, true), e);
     if (C.healAt && (m = text.match(RE_EASED))) event('heal-line', p, text, chkEased(p, m, true), e);
+    if (C.tripHour && (m = text.match(/^Staying in (.+?): (.+)\.$/))) event('stay-said', p, text, chkStay43(p, m), e);      // (build 43)
+    if (C.tripHour && text === p.say && p.task && p.task.i === 0 && !p.task.t1 && (m = text.match(RE_SCOUT43))) event('scout-said', p, text, chkScout43(p, m), e);
+    if (C.tripHour && text === p.say && p.task && p.task.i === 0 && !p.task.t1 && (m = text.match(RE_LEAVE43))) event('leave-said', p, text, leaveRes(p, m), e);
     if (C.shelter && /^(?:The storm has passed|The sky is quiet again)\.$/.test(text)) event('storm-passed', p, text, S.shel ? ['still-on', 'the shelter is still on'] : S.weather.kind === 'storm' ? ['storm', 'it is storming'] : null, e);
     const planTime = text === p.say && p.task && p.task.i === 0 && !p.task.t1;       // a plan just made: what it says, as it is said
     if ((m = text.match(RE_PLAY))) event('play-said', p, text, planTime ? playSaidAtPlan(p, m) : playSaidNow(p, m), e);
@@ -1186,6 +1367,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (typeof why === 'string' && C.shelter && SHEL_LABELS.has(label)) event('shelter-why', p, line, chkShelWhy(p, label, why, list[0] && list[0][0] === label), list);      // (build 41)
       if (typeof why === 'string' && C.warnAt && WARN_LABELS.has(label)) event('warn-why', p, line, chkWarnWhy(p, label, why), list);      // (build 42)
       if (typeof why === 'string' && C.calmAt && label === 'come out') { const m2 = why.match(/^(?:the storm broke up|the storm that was gathering faded) at (\d\d:\d\d)$/); event('calm-out', p, line, m2 ? (p.task && p.task.k === 'calmed' ? chkCalm(p, m2[1]) : null) : ['unknown-form', why], list); }
+      if (typeof why === 'string' && C.tripHour && (label === 'go and look at new ground' || label === 'tell of the new ground' || (label === 'go and listen' && / walked out to look at new ground and (?:is|was) telling of it$/.test(why)))) event('scout-why', p, line, chkScoutWhy43(p, label, why), list);      // (build 43)
+      if (typeof why === 'string' && C.tripHour && (label === 'go and settle' || label === 'go and live elsewhere') && p.task && p.task.k === 'settle') event('leave-said', p, line, leaveWhy43(p, why), list);
       if (typeof why === 'string' && C.healAt && label === 'sit up') { const m2 = why.match(/^my (.+) eased at (\d\d:\d\d)$/); event('heal-line', p, line, m2 ? chkEased(p, [why, m2[1], m2[2], null], false) : ['unknown-form', why], list); }
       // (a reason that says the weather says it as it is when weighed: rain in a storm too, snow only in snow)
       if (typeof why === 'string' && (m = why.match(/^(?:it (?:is|was) (raining|snowing)|there (?:is|was) a (storm))$/))) { const wk = S.weather.kind, ok = m[1] === 'raining' ? wk === 'rain' || wk === 'storm' : m[1] === 'snowing' ? wk === 'snow' : wk === 'storm'; event('wet-claim', p, line, ok ? null : ['weather', `the weather was ${wk}`], list); }
@@ -1653,6 +1836,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     'go off alone': ['sulk'], 'join in': ['feast'], 'go in out of the storm': ['shelter'], 'stay in out of the storm': ['shelter'], 'go in out of the lightning': ['shelter'], 'stay in out of the lightning': ['shelter'], 'leave the valley': ['away'], 'get out from under a burning roof': ['flee'], 'stand a moment and think again': ['idle'], 'be seen to': ['tended'], 'run from the wolves': ['flee'],
     // (build 42) blessings
     'come out': ['calmed'], 'wonder at the heron': ['wonder'], 'keep watch for the wolves': ['warned'], 'go and fight the fire': ['warned'], 'go in from the wolves': ['warned'], 'go in from the fire': ['warned'], 'gather food against hunger': ['warned'], 'heed the heron': ['warned'], 'go in before the storm': ['shelter'], 'stay in before the storm': ['shelter'], 'sit up': ['eased'],
+    // (build 43) leaving has a reason
+    'go and look at new ground': ['scout'], 'go and live elsewhere': ['settle'],
   };
   const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
@@ -1670,6 +1855,39 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if ((p.work.heal || 0) === worked && !e) return r;                                 // (it did not take effect: the healer went after the patient instead)
       if (q && !q.asleep && !p.asleep) seenAsleep.delete(`${p.id}_${q.id}`);              // (tended awake, beside them: seen awake since; see call-asleep)
       event('heal-reach', q || p, `${p.name} tends ${q ? q.name : C.anyone(id)?.name ?? '#' + id}${e ? `: "${e[1]}"` : ''}`, res, e);
+      return r;
+    };
+    // (build 43) leaving has a reason: the scout set going, what was seen, the telling, the party and those who stay, the fire lit
+    const tripHour = C.tripHour; if (tripHour) C.tripHour = (...a) => {
+      const first = S.next, r = tripHour(...a);
+      for (const e of S.events.filter((x) => x.id >= first)) {
+        if (e.type === 'scout') event('scout-went', anyone43(e.who[0]) || CHRON, e.text, scoutRes(e), null);
+        if (e.type === 'exodus' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null);
+      }
+      return r;
+    };
+    const scouted = F.scouted; if (scouted) F.scouted = (p, id, ...rest) => {
+      const t0 = trip43(id), had = t0 && t0.saw, r = scouted(p, id, ...rest), t = trip43(id); if (!t || had || !t.saw) return r;
+      event('scout-saw', p, t.said, sawRes43(p, t), null);
+      return r;
+    };
+    const reported = F.reported; if (reported) F.reported = (p, id, ...rest) => {
+      const ears = S.people.filter((q) => !q.gone && !q.asleep && q.task && q.task.k === 'listen' && q.task.held === p.id && dist(q, p) < 9).length, first = S.next, r = reported(p, id, ...rest);
+      for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'scouted') event('scout-told', p, e.text, toldRes(e, ears), null);
+      return r;
+    };
+    let settling43 = 0; const settle43 = F.settle; if (settle43) F.settle = (p, vid, ...rest) => {
+      if (settling43) return settle43(p, vid, ...rest);
+      const n0 = S.people.filter((q) => !q.gone && q.settling === vid).length, first = S.next; let r; settling43++; try { r = settle43(p, vid, ...rest); } finally { settling43--; }
+      for (const e of S.events.filter((x) => x.id >= first)) {
+        if (e.type !== 'founding' || !e.d || !e.d.trip) continue;
+        event('founded-said', anyone43(e.who[0]) || p, e.text, foundedRes43(e, n0), null);
+      }
+      return r;
+    };
+    const breakdown = C.breakdown; if (breakdown) C.breakdown = (...a) => {
+      const first = S.next, r = breakdown(...a);
+      for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'leaving' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null);
       return r;
     };
     // a talk's end: the moment each one's talk step ended (see word-seen)
@@ -1947,9 +2165,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       event('saying-kept', CHRON, told, kept ? null : ['dropped-saying', 'a saying nobody does'], null);
     }
   }
+  let moved43 = S.next - 1;
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
     if (C.shelter) look41();
+    // (build 43) a household the lightning drove off: each one's reason, as the line keeps it (read once, as it comes)
+    if (C.tripHour) { for (let i = S.events.length - 1; i >= 0 && S.events[i].id > moved43; i--) { const e = S.events[i]; if (e.type === 'moved' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null); } if (S.events.length) moved43 = Math.max(moved43, S.events[S.events.length - 1].id); }
     // (build 39) an omen's argument, as the tellers tell it now (sim.said): read for each such line of the last three days
     // (the events are read once each, as they come: such omens are kept while they are three days old or less)
     if (w.said) {
@@ -2717,6 +2938,66 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           courtBase.clear(); for (const [k, v] of keep.base) courtBase.set(k, v); courtSeen.clear(); for (const [k, v] of keep.seen) courtSeen.set(k, v);
         }
       } else ok('courtship rules: a grown man and woman, not kin, to try them on', false, `${grown.length} grown`);
+    }
+    // (build 43) leaving has a reason: a trip to new ground made up and put on record for the moment, with its telling,
+    // a party's line and a lone leaving's; each check passed on the truth and failed on a word changed; everything put back after
+    if (C.tripHour) {
+      const grown = S.people.filter((x) => !x.gone && x.age >= ADULT && x.village === v.id && x.id !== v.head && x.spouse !== v.head), A = grown[0], B = grown.find((x) => x !== A && x.id !== A.spouse), H = anyone43(v.head);
+      if (A && B) {
+        const keep = { trips: S.trips, n: S.events.length, next: S.next, nv: S.villages.length, A: [A.task, A.settling, A.away, A.say], B: [B.task, B.settling, B.away, B.say], famine: v.cond.famine };
+        try {
+          const V = v.name, t = { id: -43, v: v.id, by: A.id, lead: A.id, x: Math.min(S.N - 3, v.x + 24), z: v.z, where: '', why: null, st: 'out', saw: null, said: '', heard: [B.id], t: S.t }; t.where = ground43(t, v);
+          S.trips = [...(S.trips || []), t];
+          const pop = S.people.filter((r) => !r.gone && r.village === v.id).length; t.why = [['many', `${V} has grown to ${pop} people`]];
+          A.task = { k: 'scout', steps: [], i: 0 };
+          const sc = (text) => scoutRes({ type: 'scout', who: [A.id], v: v.id, text, d: { trip: -43 } });
+          ok('scout-went: the count as the village has it passes; another count, a hunger not on and another ground fail', sc(`${A.name} walked out from ${V} to look at the ground ${t.where}: ${V} has grown to ${pop} people.`) === null && sc(`${A.name} walked out from ${V} to look at the ground ${t.where}: ${V} has grown to ${pop + 3} people.`)?.[0] === 'wrong-count'
+            && (v.cond.famine = 0, sc(`${A.name} walked out from ${V} to look at the ground ${t.where}: ${V} is going hungry.`)?.[0] === 'not-hungry') && sc(`${A.name} walked out from ${V} to look at the ground at Nowhere: ${V} has grown to ${pop} people.`)?.[0] === 'where');
+          const sy = (text) => { const m = text.match(RE_SCOUT43); return m ? chkScout43(A, m) : ['no match']; };
+          ok('scout-said: walking out on the trip with its first reason passes; another reason fails', sy(`Walking out to look at the ground ${t.where}: ${t.why[0][1]}.`) === null && sy(`Walking out to look at the ground ${t.where}: ${V} is short of roofs.`)?.[0] === 'not-the-reason');
+          ok('scout-said: out on the ground, looking it over, fails from the village', (dist(A, [t.x + 0.5, t.z + 0.5]) < 8) || sy(`Out on the ground ${t.where}, looking it over.`)?.[0] === 'not-on-the-ground');
+          ok('scout-why: the trip\'s reasons pass; others fail', chkScoutWhy43(A, 'go and look at new ground', C.past(t.why[0][1])) === null && chkScoutWhy43(A, 'go and look at new ground', `${V} is going hungry`)?.[0] === 'not-the-reason');
+          t.said = saw43(t); t.saw = { soil: 0 };
+          const far = sawRes43(A, t), near = (() => { const k = [A.x, A.z]; A.x = t.x + 0.5; A.z = t.z + 0.5; const r = [sawRes43(A, t), (t.said = 'good dark soil and plenty of wood', sawRes43(A, t))]; A.x = k[0]; A.z = k[1]; t.said = saw43(t); return r; })();
+          ok('scout-saw: the ground read where they stand passes; other words fail; seen from afar fails', near[0] === null && near[1]?.[0] === 'not-so' && (dist(A, [t.x + 0.5, t.z + 0.5]) <= 8 || far?.[0] === 'not-there'), JSON.stringify([far, near]));
+          t.st = 'told';
+          const told = (n, said = t.said) => toldRes({ type: 'scouted', who: [A.id], v: v.id, text: `${A.name} came back from the ground ${t.where} and told of it at the fire in ${V}: ${said}. Seven heard it.`, d: { trip: -43 } }, n);
+          ok('scout-told: seven sitting listening, as said, passes; five fails; other words of what was seen fail', told(7) === null && told(5)?.[0] === 'wrong-count' && told(7, 'nothing at all')?.[0] === 'not-what-was-seen');
+          // the party: A (the scout) and B (who heard it) go; H, the head, stays
+          const ex = { id: S.next++, t: S.t, type: 'exodus', text: '', who: [A.id, B.id], v: v.id, because: [], w: 3, d: { trip: -43, go: [[A.id, 'I walked out and saw the ground myself'], [B.id, `I heard ${A.name} tell of ${t.said}`]], stay: H ? [[H.id, `I lead ${V}, and my place is here`]] : [] } };
+          S.events.push(ex);
+          const jr = journey43(ex);
+          ok('journey-why: the scout\'s own walk, the telling heard and the head staying pass', jr.every((r) => r[2] === null), JSON.stringify(jr.map((r) => [r[1], r[2]])));
+          ex.d.go[1][1] = `my ${B.sex === 'f' ? 'husband' : 'wife'} Nobody goes, and ${V} is going hungry`; ex.d.stay = [[B.id, 'I am too old to begin again at a new fire']];
+          const jb = journey43(ex);
+          ok('journey-why: kin who do not go, one who went said to stay, fail', jb[1][2]?.[0] === 'not-going' && jb[2][2]?.[0] === 'went', JSON.stringify(jb.map((r) => r[2])));
+          ex.d.stay = H ? [[H.id, `I lead ${V}, and my place is here`]] : []; ex.d.go[1][1] = `I heard ${A.name} tell of ${t.said}`;
+          const st = (q, text) => { const m = text.match(/^Staying in (.+?): (.+)\.$/); return chkStay43(q, m); };
+          if (H) ok('stay-said: the head\'s own reason passes; one not on the line fails; another\'s line fails', st(H, `Staying in ${V}: I lead ${V}, and my place is here.`) === null && st(H, `Staying in ${V}: I am sick.`)?.[0] === 'not-their-reason' && st(A, `Staying in ${V}: I am sick.`)?.[0] === 'not-staying');
+          ok('stay-said: "nothing calls me away" of one with a reason to go fails', reasons43(B, `nothing calls me away from ${V}`, ctx43(ex), STAY43)?.[0] === 'has-a-reason');
+          B.settling = -43; B.task = { k: 'settle', steps: [], i: 0 };
+          const lv = (text) => { const m = text.match(RE_LEAVE43); return m ? leaveRes(B, m) : ['no match']; };
+          ok('leave-said: the line\'s own reason passes; another reason, another ground fail', lv(`Leaving ${V} for the ground ${t.where}: I heard ${A.name} tell of ${t.said}.`) === null && lv(`Leaving ${V} for the ground ${t.where}: I have no roof of my own in ${V}.`)?.[0] === 'not-their-reason' && lv(`Leaving ${V} for the ground at Nowhere: I heard ${A.name} tell of ${t.said}.`)?.[0] === 'where');
+          ok('leave-said (the reason): the line\'s own passes; another fails', leaveWhy43(B, `I heard ${A.name} tell of ${t.said}`) === null && leaveWhy43(B, 'my family goes')?.[0] === 'not-their-reason');
+          // the fire lit: a village standing on the trip's ground
+          const u = { id: -43, name: 'Testholt', x: t.x, z: t.z }; S.villages.push(u);
+          const fe = (text) => foundedRes43({ type: 'founding', who: [A.id], v: -43, text, d: { trip: -43 } }, 2);
+          ok('founded-said: the party\'s count and names pass; another count, another village fail', fe(`${A.name} led 2 people out of ${V} to new ground and lit the first fire of Testholt there.`) === null && fe(`${A.name} led 5 people out of ${V} to new ground and lit the first fire of Testholt there.`)?.[0] === 'wrong-count' && fe(`${A.name} led 2 people out of Nowhere to new ground and lit the first fire of Testholt there.`)?.[0] === 'misnamed');
+          const fb = (text) => foundedRes43({ type: 'founding', who: [B.id], v: -43, text, d: { trip: -43 } }, 2);
+          ok('founded-said: one not the leader lighting it, in its own words, passes; said to have led them fails', fb(`${B.name} lit the first fire of Testholt on new ground, and 2 people of ${V} came out to it.`) === null && fb(`${B.name} led 2 people out of ${V} to new ground and lit the first fire of Testholt there.`)?.[0] === 'not-the-leader');
+          // a lone leaving: sick at heart that often, as the line keeps it; and a household the lightning drove off
+          const lo = { id: S.next++, t: S.t, type: 'leaving', text: '', who: [A.id], v: v.id, d: { go: [[A.id, `I have been sick at heart in ${V} twice over, and have no husband, wife or child to keep me`]], low: 2 } };
+          const kin = !!C.living(A.spouse) || (A.kids || []).some((id) => C.living(id)), l1 = journey43(lo)[0][2]; lo.d.low = 3; const l2 = journey43(lo)[0][2];
+          ok('journey-why: sick at heart twice over passes for one with nobody of their own (has-kin for one with); three times on the line fails', (kin ? l1?.[0] === 'has-kin' : l1 === null) && l2?.[0] === 'wrong-count', JSON.stringify([l1, l2]));
+          const mv = { id: S.next++, t: S.t, type: 'moved', text: '', who: [A.id], v: v.id, d: { n: 3, days: 2, go: [[A.id, 'lightning had struck our household three times in two days']] } };
+          const m1 = journey43(mv)[0][2]; mv.d.go[0][1] = 'lightning had struck our household four times in two days'; const m2 = journey43(mv)[0][2];
+          ok('journey-why: the lightning\'s count on the household\'s line passes; another fails', m1 === null && m2?.[0] === 'wrong-count', JSON.stringify([m1, m2]));
+          ok('journey-why: a reason in no known form fails', reasons43(A, 'the moon told me to', ctx43(mv), GO43)?.[0] === 'unknown-form');
+        } finally {
+          S.trips = keep.trips; S.events.length = keep.n; S.next = keep.next; S.villages.length = keep.nv; v.cond.famine = keep.famine;
+          [A.task, A.settling, A.away, A.say] = keep.A; [B.task, B.settling, B.away, B.say] = keep.B;
+        }
+      } else ok('leaving rules: two grown people in the village to try them on', false, `${grown.length} grown`);
     }
     return out;
   }

@@ -8,13 +8,13 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, asked, village } from './base.js?b=42';
-import { ADULT, MS, WALKS } from '../sim.js?b=42';
-import { BUILD } from '../build.js?b=42';
-import { NAME } from '../town.js?b=42';
-import { MOTIVE, STAGE, num } from '../legends.js?b=42';
-import { ILL } from '../sick.js?b=42';
-import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=42';
+import { UI, sim, S, asked, village } from './base.js?b=43';
+import { ADULT, MS, WALKS } from '../sim.js?b=43';
+import { BUILD } from '../build.js?b=43';
+import { NAME } from '../town.js?b=43';
+import { MOTIVE, STAGE, num } from '../legends.js?b=43';
+import { ILL } from '../sick.js?b=43';
+import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=43';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -25,7 +25,7 @@ const when = (t) => sim.calendar(t).label;
 // (the same words build 25's card used)
 const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', court: 'Walking out', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', corrected: 'Set right in front of everyone', slighted: 'Made little of in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Got well again', sick: 'Sick', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
 const DOING = { go: 'on the way', face: 'turning to it', do: 'at it', in: 'going in', out: 'coming out', sleep: 'asleep', fx: 'finishing' };
-const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lookup: 'looking up at the sky', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
+const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lookup: 'looking up at the sky', survey: 'looking over the ground', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
 const KIND_WORD = { person: 'Person', dead: 'The dead', village: 'Village', event: 'Event', act: 'Your act', tale: 'Tale', custom: 'Custom', fire: 'The fire', house: 'Home', field: 'Field', building: 'Building', grave: 'Grave', life: 'A life', kin: 'Family', famname: 'Family name', animal: 'Animal', lamp: 'Lamp', tree: 'Tree', stump: 'Stump', place: 'Place', outbreak: 'Sickness', weather: 'Weather', ground: 'Ground' };
 export const kindWord = (kind) => KIND_WORD[kind] || cap(kind);
 
@@ -260,7 +260,17 @@ function registerRecords() {
     why: ({ rec: e }) => ({ lead: [e.by === 'you' ? 'You sent it. What came before:' : 'Why it happened:'], html: causesHtml(e), memo: e.by === 'you' ? 'Nobody in the valley knows that. What they make of it is theirs.' : null }),
     links: ({ rec: e }) => [...who(e.who), e.v ? `v${e.v}` : null, e.d?.tale ? `t${e.d.tale}` : null, e.d?.ob ? `ob${e.d.ob}` : null].filter(Boolean),
   };
+  event.open = ['journey'];
   UI.card('event', event); UI.card('act', { ...event });
+  // (build 43) a leaving's journey: who went and each one's own reason, and who stayed and theirs, as the leaving's line
+  // keeps them (d.go, d.stay: [[id, words]]), in their own words
+  const jRow = (x) => { const p = sim.person(x[0]); return `<li class="ev jr" style="--d:1"><span>${pA(x[0])}${p && p.age < ADULT ? ` <small>(${p.age < WALKS ? 'a babe in arms' : 'a child'})</small>` : ''}</span> <small>“${esc(cap(x[1]))}.”</small></li>`; };
+  const goes = (e) => (e.d && Array.isArray(e.d.go) && e.d.go.length ? e.d.go : null);
+  UI.section('event', 'journey', 15, {
+    label: (c) => (c.rec.d.stay && c.rec.d.stay.length ? 'Who went, who stayed, and why' : 'Who went, and why'), when: (c) => !!goes(c.rec),
+    sum: (c) => { const g = goes(c.rec), st = c.rec.d.stay || []; return `${g.length === 1 ? 'one went' : `${num(g.length)} went`}, each for a reason of their own${st.length ? `; ${num(st.length)} stayed` : ''}`; },
+    body: (c) => { const g = goes(c.rec), st = c.rec.d.stay || []; return `<ol class="chron journey">${g.map(jRow).join('')}</ol>${st.length ? `<p class="fam">Who stayed, and why</p><ol class="chron journey">${st.map(jRow).join('')}</ol>` : ''}`; },
+  });
   const came = (e) => S.events.filter((x) => x.because && x.because.includes(e.id));
   for (const k of ['event', 'act']) UI.section(k, 'came', 50, { label: 'What came of it', when: (c) => came(c.rec).length > 0, sum: (c) => `${many(came(c.rec).length, 'thing')} followed from it`, body: (c) => `<ol class="chron">${came(c.rec).slice(-12).map((x) => evLi(x)).join('')}</ol>` });
 
@@ -411,7 +421,7 @@ function registerThing() {
   const told = (b) => { const v = village(b.v); return v && (v.telling && v.telling.until > S.t ? v.telling : v.lastTold) || null; };
   UI.section('fire', 'told', 20, {
     label: 'Told at this fire', when: (c) => !!told(c.rec),
-    sum: (c) => { const cur = told(c.rec), v = village(c.rec.v), by = sim.person(cur.by), t = S.tales.find((x) => x.id === cur.tale), live = v.telling && v.telling.until > S.t; return by && t ? [UI.L(`p${by.id}`, by.name), live ? ' is telling ' : ' told ', UI.L(`t${t.id}`, sim.title(t)), live ? ' now' : `, ${when(cur.t)}`] : 'A tale was told here.'; },
+    sum: (c) => { const cur = told(c.rec), v = village(c.rec.v), by = sim.person(cur.by), t = S.tales.find((x) => x.id === cur.tale), live = v.telling && v.telling.until > S.t; if (by && cur.report) return [UI.L(`p${by.id}`, by.name), live ? ' is telling ' : ' told ', cur.why.slice(8), live ? ' now' : `, ${when(cur.t)}`]; return by && t ? [UI.L(`p${by.id}`, by.name), live ? ' is telling ' : ' told ', UI.L(`t${t.id}`, sim.title(t)), live ? ' now' : `, ${when(cur.t)}`] : 'A tale was told here.'; },
     body: (c) => { const cur = told(c.rec), by = sim.person(cur.by), t = S.tales.find((x) => x.id === cur.tale); return by && t ? `<p>${pA(by.id)} told ${A(`t${t.id}`)}${cur.why ? ` <small>“${esc(cap(cur.why))}.”</small>` : ''}</p>${cur.note ? `<p class="drift">${esc(by.name)} ${esc(cur.note)} <small>· ${esc(MOTIVE[cur.how] || cur.how)}</small></p>` : ''}` : ''; },
   });
 }
