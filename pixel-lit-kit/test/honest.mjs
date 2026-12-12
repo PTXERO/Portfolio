@@ -173,6 +173,12 @@ rule('wet-said', { kind: 'mind', sev: 'false', tpl: 'Going in out of the rain. /
 rule('indoors-line', { kind: 'say', sev: 'false', tpl: 'Sitting indoors. / Warming up indoors. / Sheltering indoors from the wolves.', claim: 'I am indoors: not out of doors, nor on my way out through the door (a tent struck over me puts me out of doors)' });
 rule('play-apart', { kind: 'say', sev: 'odd', tpl: 'Playing with {P}, ...', claim: 'no child at another game (arrived, standing at it) is nearer to me than the farthest of those I name: who plays with whom can be told from the picture' });
 rule('gift-need', { kind: 'event', sev: 'false', tpl: '(chronicle) A, B and N others carried food from {V} to starving {U}.', claim: 'food is taken for a starving village only while it is in famine and short of ten days\' food at the next morning round (05:00, when the hunger is judged over or not) and what it eats until then, counting what others are already carrying (40 a trip), and the giving village has 40 days\' food left after it; the trip walks there and back; renown and the two villages\' regard rise only for food that met a need still open as it came; one chronicle entry a day for each giving and starving village, naming every carrier' });
+// war and blame (build 33): a run of raids is one war with a cause, a beginning and an end; blame changes only on something new
+rule('war-begun', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} are at war: {A}\'s people, going hungry, have taken food from {B}\'s store by night twice in one night. / ... took food from {B}\'s store by night, and {B}\'s people have now done the same to {A}.', claim: 'the line hangs on two raids between those two villages, the first by {A}, no more than thirty days apart, as many nights apart as it says; "going hungry" only of a village whose raids hang on its own hunger, not yet passed; the war is on record' });
+rule('war-ended', { kind: 'event', sev: 'false', tpl: '(chronicle) The war between {A} and {B} is over: nobody is left in {V}. / {V} has only two grown people left ... / N days have gone by without a raid or a blow between them ... / {P} of {V} carried food to {U}\'s store as an offer of peace, and {U} took it ... / {A} and {B} have made their peace, and the war between them is over.', claim: 'as it is written the war is kept as ended for that reason, and the reason is so: nobody lives in {V}; {V} has that many grown people, fewer than three; N whole days since the last raid or blow of the war, 120 or more; the one who carried the offer is of the other village, at the store (within 4 m) with food, and no raid or blow between them in thirty days; their regard for each other risen over nought' });
+rule('war-raid', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} of {A} was seen taking food from {B}\'s store by night. (in a war)', claim: 'a raid between two villages at war is written as part of the war; nobody raids a store where one of their village was seen raiding that night (12 h)' });
+rule('blame-held', { kind: 'event', sev: 'false', tpl: '(chronicle) Food went missing from the store. {V} still holds {P} to blame( — wrongly). / Word went round {V} that {P} was to blame( — wrongly). {Q} had been caught at the store before. / The truth had come out before that {Q} stole. / {Q} had been cleared. / {Q}, whom {V} blamed before, had died.', claim: 'the one named is the one the village named last, unless something has come out since that bears on it (somebody caught at the store, the truth come out, the one named dead or gone), and then the line says which, and names the one caught or shown; "wrongly" exactly when the one named did not take it' });
+rule('war-why', { kind: 'why', sev: 'false', tpl: 'keep watch over the store · we were at war with {V}, and their people had taken food from our store by night / carry food to {V} as an offer of peace · we were at war with {V}, there had been no raid or blow between us for a month, and we had food to spare', claim: 'as it is weighed: the village is at war with {V}; {V} has raided it in that war; for an offer, no raid or blow of the war for thirty days and forty days\' food left once a load has gone' });
 rule('begun-tale', { kind: 'mind', sev: 'false', tpl: '{P} has begun a tale. Mine can wait.', claim: 'when thought: {P} is telling a tale at this village\'s fire' });
 rule('woodpile-low', { kind: 'why', sev: 'odd', tpl: '<job> · the woodpile was down to N when I looked ...', claim: '"down to" only when N is short of what the fire wants laid by for the season (C.woodFor); a bigger pile is said "at N"' });
 rule('named-near', { kind: 'say', sev: 'false', tpl: '(any other line naming a living person, present tense)', claim: 'that person is within 10 m (or where I am going is); lines the rules above check are left to them; quotes are skipped; a past ask ("X asked me to play.", "Asked X to play.") is checked once, when written; a healer\'s job line ("Tend X: X is in a bad way.") names the patient wherever they are, and is read as what it says: my plan is to tend X, and X has a fever or a wound' });
@@ -206,7 +212,8 @@ const TOT = { runs: [], samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KIN
 const SEASON = ['spring', 'summer', 'autumn', 'winter'];
 // rules the selftest also tries on scenes it stages (a festival with guests; the fire, a call, a game, a row, an incident)
 const STAGED = new Set(['guest-hour', 'why-everyone-there', 'why-gather-fire', 'gather-fire-said', 'fire-keep-said', 'witness-awake', 'word-seen', 'place-agree', 'fire-all', 'sun-up', 'call-asleep', 'wet-sit', 'wet-claim', 'wet-said', 'indoors-line', 'door-near', 'gift-need', 'begun-tale', 'went-off', 'quiet-door', 'door-company', 'door-seen', 'play-waiting',
-  'not-home-in-sight', 'waiting-in-sight', 'call-in-sight', 'call-end', 'good-talk-real', 'blows-said', 'word-near', 'play-solo-false', 'play-solo-said', 'woodpile-low', 'cold-line', 'cold-fire-out', 'grave-grief', 'row-names', 'row-all', 'coming-home', 'coming-home-said', 'play-apart']);
+  'not-home-in-sight', 'waiting-in-sight', 'call-in-sight', 'call-end', 'good-talk-real', 'blows-said', 'word-near', 'play-solo-false', 'play-solo-said', 'woodpile-low', 'cold-line', 'cold-fire-out', 'grave-grief', 'row-names', 'row-all', 'coming-home', 'coming-home-said', 'play-apart',
+  'war-begun', 'war-ended', 'war-raid', 'war-why', 'blame-held']);
 const looksAt = (id) => ['say', 'card', 'scene'].includes(RULES[id].kind);       // counted per look, not per thing written or done
 
 const kept = (seed, warm) => path.join(CACHE, `s${seed}_w${warm}_${SIMHASH}.save`);
@@ -945,6 +952,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const line = `${label} · ${why}`;
       if (ILL && (label === 'lie abed' || (label === 'sleep' && p.sick))) event('abed-why', p, line, chkAbedWhy(p, label, why), list);
       if (ILL && (label === 'bring water' || label === 'get up to fetch water')) event('water-why', p, line, chkWaterWhy(p, label, why), list);
+      if (typeof why === 'string' && (label === 'keep watch over the store' || / as an offer of peace$/.test(label))) event('war-why', p, line, chkWarWhy(p, label, why), list);
       // (a reason that says the weather says it as it is when weighed: rain in a storm too, snow only in snow)
       if (typeof why === 'string' && (m = why.match(/^(?:it (?:is|was) (raining|snowing)|there (?:is|was) a (storm))$/))) { const wk = S.weather.kind, ok = m[1] === 'raining' ? wk === 'rain' || wk === 'storm' : m[1] === 'snowing' ? wk === 'snow' : wk === 'storm'; event('wet-claim', p, line, ok ? null : ['weather', `the weather was ${wk}`], list); }
       // (reasons are kept in the past tense, as they stood when weighed, which is now: both tenses are read)
@@ -1214,6 +1222,99 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   const ended = (evs) => { for (const e of evs) if (e.type === 'outbreak') { const ob = e.d && S.outbreaks.find((o) => o.id === e.d.ob), p = ob && C.anyone(ob.first); event('sick-cause', p || { name: '?', family: '', age: 30, id: 0 }, e.text, chkCause(e), null); } };
   if (hooks && ILL && C.sickRecs) C.sickRecs.push(sickRec);
 
+  // ---- war and blame (build 33): read against the record, as each line is written ----
+  // (a war's raids and blows: the raid and brawl lines that carry its mark; the hour of its last harm from them)
+  const warById = (id) => (S.wars || []).find((x) => x.id === id) || null;
+  const vName = (id) => S.villages.find((v) => v.id === id)?.name;
+  const lineOf = (id) => (id ? C.eventById(id) : null);
+  const raidFromOf = (e) => (e.d && e.d.from != null ? e.d.from : lineOf(e.because[0])?.v);
+  // a raid made going hungry: its line hangs on its own village's hunger, and no line said the hunger had passed before it
+  const hungryRaid = (e, vid) => { const f = lineOf(e.because[0]); return !!f && f.type === 'famine' && f.v === vid && !S.events.some((x) => x.type === 'relief' && x.because[0] === f.id && x.id < e.id); };
+  const harmOf = (w) => S.events.filter((x) => x.d && x.d.war === w.id && (x.type === 'raid' || x.type === 'brawl'));
+  // war-begun: the line that says two villages are at war
+  function chkWarBegun(e) {
+    const w = e.d && warById(e.d.war); if (!w) return ['no-war', 'no war on record for the line'];
+    const r1 = lineOf(e.because[0]), r2 = lineOf(e.because[1]);
+    if (!r1 || !r2 || r1.type !== 'raid' || r2.type !== 'raid') return ['no-raids', 'the line does not hang on two raids'];
+    const fa = raidFromOf(r1), fb = raidFromOf(r2), pair = (r) => [raidFromOf(r), r.v].sort().join('-');
+    if (pair(r1) !== pair(r2) || pair(r1) !== [w.a, w.b].sort().join('-')) return ['other-villages', 'the two raids are not between the villages at war'];
+    if (r2.t - r1.t > 30 * 24) return ['too-far-apart', `the raids were ${f1((r2.t - r1.t) / 24)} days apart`];
+    if (fa !== w.a) return ['who-began', `${vName(w.a)} is said to have raided first; the first raid was by ${vName(fa)}`];
+    const A = vName(w.a), B = vName(w.b), days = Math.floor(r2.t / 24) - Math.floor(r1.t / 24);
+    const when = r2.t - r1.t < 12 ? 'in one night' : days === 1 ? 'on two nights running' : `in ${days} days`;
+    const want = fb === fa
+      ? `${A} and ${B} are at war: ${A}'s people${hungryRaid(r1, w.a) && hungryRaid(r2, w.a) ? ', going hungry,' : ''} have taken food from ${B}'s store by night twice ${when}.`
+      : `${A} and ${B} are at war: ${A}'s people${hungryRaid(r1, w.a) ? ', going hungry,' : ''} took food from ${B}'s store by night, and ${B}'s people${hungryRaid(r2, w.b) ? ', going hungry themselves,' : ''} have now done the same to ${A}.`;
+    return e.text === want ? null : ['not-so', `the record says: "${want}"`];
+  }
+  // war-ended: the line that ends a war, read as it is written (o.carrier: who carried an offer of peace, where they stood)
+  function chkWarEnded(e, o = {}) {
+    const w = e.d && warById(e.d.war); if (!w) return ['no-war', 'no war on record for the line'];
+    if (w.t1 !== S.t || w.end !== e.d.end || w.endEv !== e.id) return ['record', `the war is kept as ${w.t1 ? `ended (${w.end})` : 'still going on'}`];
+    const A = vName(w.a), B = vName(w.b), both = `between ${A} and ${B}`, v = S.villages.find((x) => x.id === e.v), k = e.d.end;
+    const harm = harmOf(w), last = harm.length ? harm[harm.length - 1].t : w.t;
+    if (k === 'gone') { const n = v ? C.members(v).length : 0; return n ? ['not-gone', `${n} still live in ${v.name}`] : e.text === `The war ${both} is over: nobody is left in ${v ? v.name : 'one of them'}.` ? null : ['words', e.text]; }
+    if (k === 'weak') { const n = C.adults(v).length, said = ['no grown people', 'only one grown person', 'only two grown people'][n]; return n >= 3 ? ['not-weak', `${v.name} has ${n} grown people`] : e.text === `The war ${both} is over: ${v.name} has ${said} left, too few to raid or to keep watch.` ? null : ['words', e.text]; }
+    if (k === 'quiet') { const n = Math.floor((S.t - last) / 24); return n < 120 || n !== e.d.days ? ['not-quiet', `${f1((S.t - last) / 24)} days since the last raid or blow`] : e.text === `The war ${both} is over: ${n} days have gone by without a raid or a blow between them, and the grudge is let go.` ? null : ['words', e.text]; }
+    if (k !== 'peace') return ['unknown-end', String(k)];
+    if (!e.who.length) { const a = S.villages.find((x) => x.id === w.a), b = S.villages.find((x) => x.id === w.b), ra = a.rel[b.id] ?? 0, rb = b.rel[a.id] ?? 0; return ra > 0.05 && rb > 0.05 ? null : ['no-peace', `their regard: ${f1(ra)} and ${f1(rb)}`]; }
+    const p = C.anyone(e.who[0]), from = p && S.villages.find((x) => x.id === p.village);
+    if (!p || !from || (from.id !== w.a && from.id !== w.b) || from.id === e.v) return ['not-of-them', `${p ? p.name : '?'} is not of the other village`];
+    if (S.t - last < 30 * 24) return ['harm-since', `a raid or blow ${f1((S.t - last) / 24)} days before`];
+    if (o.carrier && (o.carrier.d > 4 || !o.carrier.food)) return [o.carrier.food ? 'not-there' : 'no-food', `${p.name} was ${f1(o.carrier.d)} m from the store${o.carrier.food ? '' : ', carrying no food'}`];
+    return null;
+  }
+  // war-raid: a raid between two villages at war is part of the war, and nobody raids a store where one of theirs was seen
+  // that night (o: the war and its watch as they stood before the raid)
+  function chkWarRaid(e, o) {
+    if (o.warned) return ['watched', `one of ${vName(raidFromOf(e))}'s people was seen at ${vName(e.v)}'s store ${f1(S.t - o.seenAt)} h before`];
+    const w = (S.wars || []).find((x) => (!x.t1 || x.t1 === S.t) && ((x.a === e.v && x.b === raidFromOf(e)) || (x.b === e.v && x.a === raidFromOf(e))));
+    if (w && !(e.d && e.d.war === w.id)) return ['not-in-war', 'a raid between villages at war is not written as part of it'];
+    return null;
+  }
+  // blame-held: who a village names for food missing from its store changes only on something new: worked out from the
+  // record before the line (the naming before it, anyone caught at the store since, the truth come out since)
+  function chkBlame(e) {
+    const r = S.rumours.find((x) => x.say === e.id); if (!r) return ['no-record', 'no rumour on record for the line'];
+    const v = S.villages.find((x) => x.id === e.v), mine = S.rumours.filter((x) => x.v === v.id && x.id < r.id), N = mine[mine.length - 1] || null;
+    const here = (id) => S.people.some((q) => !q.gone && q.id === id && q.village === v.id && q.age >= ADULT);
+    let want = 'first', x = 0;
+    if (N) {
+      let X = null; for (const ev of S.events) if (ev.type === 'theft' && ev.v === v.id && ev.who.length > 1 && ev.t >= N.t && ev.id < e.id) X = ev;
+      let K = null; for (const q of mine) if (q.out != null && (!K || q.out > K.out)) K = q;
+      const tK = K ? K.out : -Infinity, tX = X ? X.t : -Infinity;
+      if (X && tX >= tK) { x = X.who[0]; want = here(x) ? 'caught' : 'gone'; }
+      else if (K && tK >= N.t) { x = here(K.truth) ? K.truth : K.about; want = here(K.truth) ? 'shown' : 'cleared'; }
+      else { x = N.about; want = here(x) ? 'held' : 'gone'; }
+    }
+    if (r.why !== want) return ['flip', `blame ${r.why} where the record shows ${want}`];
+    if ((want === 'held' || want === 'caught' || want === 'shown') && r.about !== x) return ['flip', `named ${C.anyone(r.about)?.name}, where the record points at ${C.anyone(x)?.name}`];
+    const wrong = r.about !== r.truth; if (!!(e.d && e.d.false) !== wrong || /— wrongly\./.test(e.text) !== wrong) return ['right-or-wrong', `said ${wrong ? 'rightly' : 'wrongly'}`];
+    if (want === 'held' ? !e.text.includes(` still holds ${C.anyone(r.about).name} to blame`) : !e.text.includes(`Word went round ${v.name} that ${C.anyone(r.about).name} was to blame`)) return ['words', e.text];
+    return null;
+  }
+  // the new lines of a moment (a raid, an offer of peace, the morning round), each read by its rule
+  const warLines = (evs, o = {}) => {
+    for (const e of evs) {
+      const p0 = { name: e.text.slice(0, 30), family: '', age: 30, id: 0 }, by = e.who.length ? C.anyone(e.who[0]) || p0 : p0;
+      if (e.type === 'war') event('war-begun', by, e.text, chkWarBegun(e), null);
+      else if ((e.type === 'warend' || e.type === 'peace') && e.d && e.d.war) event('war-ended', by, e.text, chkWarEnded(e, o), null);
+      else if (e.type === 'rumour') event('blame-held', by, e.text, chkBlame(e), null);
+    }
+  };
+  // reasons: keeping watch over the store at war, and an offer of peace
+  const RE_WATCH_WHY = /^we (?:are|were) at war with (.+?), and their people (?:have|had) taken food from our store by night$/;
+  const RE_PEACE_WHY = /^we (?:are|were) at war with (.+?), there (?:has|had) been no raid or blow between us for a month, and we (?:have|had) food to spare$/;
+  function chkWarWhy(p, label, why) {
+    const m = why.match(label === 'keep watch over the store' ? RE_WATCH_WHY : RE_PEACE_WHY); if (!m) return ['words', why];
+    const v = vil(p), u = S.villages.find((x) => x.name === m[1]), w = u && v && (S.wars || []).find((x) => !x.t1 && ((x.a === v.id && x.b === u.id) || (x.b === v.id && x.a === u.id)));
+    if (!w) return ['no-war', `${v ? v.name : '?'} is at war with no ${m[1]}`];
+    if (label === 'keep watch over the store') return w.raids[w.a === u.id ? 0 : 1] > 0 ? null : ['not-raided', `${u.name} has not raided ${v.name} in the war`];
+    const harm = harmOf(w), last = harm.length ? harm[harm.length - 1].t : w.t;
+    if (S.t - last < 30 * 24) return ['harm-since', `a raid or blow ${f1((S.t - last) / 24)} days before`];
+    return C.foodOf(v) - 40 >= 40 * C.eaters(v) * 3.05 ? null : ['no-spare', `${f1(C.foodDays(v))} days' food`];
+  }
+
   // ---- what the card's pick says against what they are doing ----
   const jobK = new Map(), kindsSeen = new Set();
   const FIXED = {
@@ -1259,8 +1360,21 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const u = S.villages.find((x) => x.id === uid), v = vil(p), open = u && v && !giftShort(v, u, p, false), r0 = p.renown, day = Math.floor(S.t / 24), n0 = S.events.length;
       const r = gift(p, uid, ...rest);
       if (u && v) giftJudge(p, v, u, open, p.renown > r0, S.events.slice(n0).filter((e) => e.type === 'gift').length, day);
+      warLines(S.events.slice(n0));
       return r;
     };
+    // a raid (war-raid, war-begun), an offer of peace (war-ended) and a wedding (a peace it may bring: war-ended), read as they happen
+    const raid = F.raid; if (raid) F.raid = (p, uid, ...rest) => {
+      const v = vil(p), w0 = v && (S.wars || []).find((x) => !x.t1 && ((x.a === v.id && x.b === uid) || (x.b === v.id && x.a === uid))), k = w0 ? (w0.a === v.id ? 0 : 1) : 0;
+      const o = { warned: !!w0 && w0.seen[k] > 0 && S.t - w0.seen[k] < 12, seenAt: w0 ? w0.seen[k] : 0 }, first = S.next, r = raid(p, uid, ...rest), evs = S.events.filter((e) => e.id >= first);
+      for (const e of evs) if (e.type === 'raid') event('war-raid', p, e.text, chkWarRaid(e, o), null);
+      warLines(evs); return r;
+    };
+    const peace = F.peace; if (peace) F.peace = (p, uid, ...rest) => {
+      const u = S.villages.find((x) => x.id === uid), carrier = { d: u ? Math.hypot(at(p)[0] - u.sx, at(p)[1] - u.sz) : 1e9, food: !!p.carry && p.carry[1] > 0 }, first = S.next;
+      const r = peace(p, uid, ...rest); warLines(S.events.filter((e) => e.id >= first), { carrier }); return r;
+    };
+    const marry = C.marry; if (marry) C.marry = (...a) => { const first = S.next, r = marry(...a); warLines(S.events.filter((e) => e.id >= first)); return r; };
     // a drink, and who of the drinker's household saw it (see water-why)
     for (const k of ['drink', 'fill']) { const f = F[k]; if (f) F[k] = (p, ...rest) => { const t0 = p.drank, r = f(p, ...rest); if (p.drank !== t0) sawDrink(p); return r; }; }
     // (a cup drawn at the water and carried to a bed: what fouled the water where it was drawn, read there as it was drawn,
@@ -1279,7 +1393,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const before = whoWasAbout(), first = S.next;
       const r = daily(...a);
       const evs = S.events.filter((ev) => ev.id >= first);
-      incident(evs, before); if (ILL) ended(evs);
+      incident(evs, before); if (ILL) ended(evs); warLines(evs);
       return r;
     };
     // a falling star's finder, named in the chronicle when they get there (FX.star: a moment of its own, outside the day's
@@ -1908,6 +2022,50 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         const n = R['sick-cause'].events, nc = R['sick-chain'].events, ny = R['sick-say'].events, na = R['abed-why'].events + R['abed-why'].shown, nb = ['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].reduce((t, id) => t + R[id].bad + R[id].badEvents, 0);
         ok('sick rules: a cough brought by a stranger into a lived village and let go round eight days or more is read as it goes (each first fever, each take, the guess, the sick abed), and passes', n >= 3 && nc >= 4 && ny >= 1 && na >= 10 && nb === 0, `${days} days: ${n} entries, ${nc} chain reads, ${ny} guesses, ${na} abed reads, ${nb} bad: ${JSON.stringify(['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].map((id) => R[id].ex[0]).filter(Boolean))}`);
       }
+    }
+    // war-begun, war-ended, war-raid, war-why and blame-held (build 33): a made-up second village (Testwick, nobody living in
+    // it) and the sim's own war code run on made-up raids between it and this village, the clock set on for the moment; the
+    // record, the clock and everything touched put back after (nothing steps the world between)
+    { const v0 = S.villages[0], adults = S.people.filter((x) => !x.gone && x.village === v0.id && x.age >= ADULT), A = adults[0], B = adults[1];
+      const u = { id: 990001, name: 'Testwick', rel: { [v0.id]: -0.6 }, pop: 0, stock: { bread: 50, grain: 0, meat: 0, fish: 0 }, x: v0.x + 80, z: v0.z, sx: v0.sx + 80, sz: v0.sz, cond: {} };
+      const keep = { t: S.t, next: S.next, n: S.events.length, wars: S.wars, tension: S.tension, rumours: S.rumours, firsts: S.firsts && { ...S.firsts }, rel: { ...v0.rel }, mem: A && A.mem.slice(), mind: A && A.mind.slice(), say: A && A.say, carry: A && A.carry, renown: A && A.renown };
+      const mk = (type, o) => { const e = { id: S.next++, t: S.t, type, text: '', who: [], v: null, x: null, z: null, because: [], w: 3, ...o }; S.events.push(e); return e; };
+      const raidOf = (from, to) => mk('raid', { v: to.id, text: `Food vanished from ${to.name}'s store in the night. They suspect ${from.name}.`, d: { from: from.id } });
+      if (A && B) try {
+        S.villages.push(u); v0.rel[u.id] = -0.6; S.wars = []; const t0 = S.t + 60 * 24;
+        S.t = t0; const r1 = raidOf(v0, u); S.t = t0 + 2 * 24; const r2 = raidOf(v0, u), w = C.warRaid(v0, u, r2.id), we = w && C.eventById(w.ev);
+        ok('war-begun: two raids by one village on another within thirty days begin a war, and its line is true to them', w && we && chkWarBegun(we) === null && r1.d.war === w.id && r2.d.war === w.id && w.raids[0] === 2, we ? `${we.text} ${JSON.stringify(chkWarBegun(we))}` : 'no war');
+        if (we) { const t = we.text; we.text = t.replace('in 2 days', 'in 5 days'); const bad1 = chkWarBegun(we); we.text = t; [w.a, w.b] = [w.b, w.a]; const bad2 = chkWarBegun(we); [w.a, w.b] = [w.b, w.a]; const rt = r1.t; r1.t = r2.t - 40 * 24; const bad3 = chkWarBegun(we); r1.t = rt;
+          ok('war-begun: the wrong span, the wrong side said to begin it, and raids forty days apart fail', bad1?.[0] === 'not-so' && bad2?.[0] === 'who-began' && bad3?.[0] === 'too-far-apart', JSON.stringify([bad1, bad2, bad3])); }
+        if (w) {
+          const r3 = raidOf(u, v0), r3d = r3.d; r3.d = { from: u.id }; const nw = chkWarRaid(r3, { warned: false, seenAt: 0 }); r3.d = r3d;
+          C.warRaid(u, v0, r3.id); const inw = chkWarRaid(r3, { warned: false, seenAt: 0 }), wd = chkWarRaid(r3, { warned: true, seenAt: S.t - 2 });
+          w.seen[0] = S.t; const n0 = S.events.length, st = u.stock.bread, back = C.FX.raid(A, u.id), raided = S.events.length !== n0 || u.stock.bread !== st; w.seen[0] = 0; A.carry = keep.carry;
+          ok('war-raid: a raid in a war written as part of it passes; one written outside it, or made where one of theirs was seen that night, fails; and the sim does not raid a watched store', inw === null && nw?.[0] === 'not-in-war' && wd?.[0] === 'watched' && back === false && !raided, JSON.stringify([inw, nw, wd, back, raided]));
+          const why = (lbl, s) => chkWarWhy(A, lbl, s), WATCH = `we were at war with ${u.name}, and their people had taken food from our store by night`;
+          const k1 = why('keep watch over the store', WATCH), r1b = w.raids[1]; w.raids[1] = 0; const k2 = why('keep watch over the store', WATCH); w.raids[1] = r1b;
+          const k3 = why(`carry food to ${u.name} as an offer of peace`, `we were at war with ${u.name}, there had been no raid or blow between us for a month, and we had food to spare`);
+          ok('war-why: a watch kept against a village that raided us in the war passes; against one that has not, fails; an offer of peace with a raid days before fails', k1 === null && k2?.[0] === 'not-raided' && k3?.[0] === 'harm-since', JSON.stringify([k1, k2, k3]));
+          S.t += 40 * 24; const pe = C.eventById(C.peaceTaken(A, v0, u, w)), p1 = chkWarEnded(pe, { carrier: { d: 1.5, food: true } }), p2 = chkWarEnded(pe, { carrier: { d: 30, food: true } });
+          const lt = w.last, tt = S.t; S.t = r3.t + 5 * 24; w.t1 = S.t; const p3 = chkWarEnded(pe, { carrier: { d: 1.5, food: true } }); S.t = tt; w.t1 = tt; w.last = lt;
+          ok('war-ended: an offer of peace carried to the store forty days after the last raid ends the war and passes; carried from 30 m off, or five days after a raid, fails', p1 === null && w.end === 'peace' && p2?.[0] === 'not-there' && p3?.[0] === 'harm-since', JSON.stringify([p1, p2, p3, w.end]));
+          // the morning round: a second war with Testwick, nobody living there, ended as gone
+          const w2 = { ...w, id: S.next++, t1: 0, end: '', endEv: 0 }; S.wars.push(w2); const n1 = S.events.length; C.warsDaily(); const ge = S.events.slice(n1).find((e) => e.type === 'warend'), g1 = ge && chkWarEnded(ge);
+          let g2 = null; if (ge) { const tx = ge.text; ge.text = tx.replace('nobody is left', 'only two grown people are left'); g2 = chkWarEnded(ge); ge.text = tx; }
+          ok('war-ended: the morning round ends a war with a village nobody lives in, and says so; said otherwise, it fails', ge && g1 === null && w2.end === 'gone' && g2?.[0] === 'words', JSON.stringify([ge && ge.text, g1, g2]));
+        }
+        // blame-held: a naming before; the next one holds to it, unless somebody has since been caught at the store
+        const N = { id: S.next++, v: v0.id, about: A.id, truth: A.id, ev: 0, t: S.t - 10 * 24, open: true, why: 'first', was: 0, say: 0 };
+        const blame = (about, why, text) => { const e = mk('rumour', { v: v0.id, text, d: about === A.id ? undefined : { false: true, why } }), r = { id: S.next++, v: v0.id, about, truth: A.id, ev: 0, t: S.t, open: true, why, was: 0, say: e.id }; S.rumours = [N, r]; return chkBlame(e); };
+        const b1 = blame(A.id, 'held', `Food went missing from the store. ${v0.name} still holds ${A.name} to blame.`), b2 = blame(B.id, 'first', `Food went missing from the store. Word went round ${v0.name} that ${B.name} was to blame — wrongly.`);
+        mk('theft', { v: v0.id, who: [B.id, A.id], t: S.t - 24, w: 2 });
+        const b3 = blame(A.id, 'held', `Food went missing from the store. ${v0.name} still holds ${A.name} to blame.`), b4 = blame(B.id, 'caught', `Food went missing from the store. Word went round ${v0.name} that ${B.name} was to blame — wrongly. ${B.name} had been caught at the store before.`);
+        ok('blame-held: held to the one named before passes; a new name with nothing new seen fails; once another is caught at the store, holding to the old name fails and naming the one caught passes', b1 === null && b2?.[0] === 'flip' && b3?.[0] === 'flip' && b4 === null, JSON.stringify([b1, b2, b3, b4]));
+      } finally {
+        S.villages = S.villages.filter((x) => x !== u); S.t = keep.t; S.next = keep.next; S.events.length = keep.n; S.wars = keep.wars; if (!keep.wars) delete S.wars; S.tension = keep.tension; S.rumours = keep.rumours; if (keep.firsts) S.firsts = keep.firsts; else delete S.firsts;
+        for (const k of Object.keys(v0.rel)) if (!(k in keep.rel)) delete v0.rel[k]; Object.assign(v0.rel, keep.rel); A.mem = keep.mem; A.mind = keep.mind; A.say = keep.say; A.carry = keep.carry; A.renown = keep.renown;
+      }
+      else ok('war rules: two grown people in the village to try them on', false, `${adults.length} grown`);
     }
     return out;
   }
