@@ -10,7 +10,7 @@
 // of Millwick"), and a move to a place out of view is shown first by an arrow at the picture's edge (story.arrow, drawn by
 // furniture.js). A tap or a drag on the picture turns it off. Off, it costs one test of story.on a frame, and asks nothing.
 import * as THREE from 'three';
-import { sim, S, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=33';
+import { sim, S, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=34';
 
 const target = new THREE.Vector3(), at = [0, 0, -1];
 export const story = { on: false, cur: null, why: '', since: 0, asked: -1e9, seen: new Map(), arrow: 0, to: null, wait: null, moves: 0 };

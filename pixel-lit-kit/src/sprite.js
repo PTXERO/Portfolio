@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, LIGHT, WIND, kitWind, swayAt } from './glsl.js?b=33';
+import { UTIL, LIGHT, WIND, kitWind, swayAt } from './glsl.js?b=34';
 
 const HEAD = /* glsl */ `
 uniform vec3 uOrigin;uniform float uSpan,uAnchor,uRoll,uFade,uSway;uniform vec2 uGrid,uTile;uniform vec4 uSwayShape;

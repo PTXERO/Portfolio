@@ -1,9 +1,9 @@
 // Emberwick Saga, the page: marks laid over the picture (moved from demo/saga.js). The ring under whoever is chosen, and
 // the aim where a power of the weather would land.
 import * as THREE from 'three';
-import { WALKS } from '../sim.js?b=33';
-import { sim, stage, ground2, view, wx, TAU, frame } from './hub.js?b=33';
-import { folk } from './folk.js?b=33';
+import { WALKS } from '../sim.js?b=34';
+import { sim, stage, ground2, view, wx, TAU, frame } from './hub.js?b=34';
+import { folk } from './folk.js?b=34';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;

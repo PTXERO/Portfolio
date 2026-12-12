@@ -4,8 +4,8 @@
 // card's kind comes from the record, not from the prefix (a 'b' is a fire, a house, a field or a building).
 // Refs never appear in text a watcher reads: they live in href="#card-<ref>", data-ref and data-also.
 // Reading a ref reads the world and never writes it.
-import { BUILD } from '../build.js?b=33';
-import { NAME } from '../town.js?b=33';
+import { BUILD } from '../build.js?b=34';
+import { NAME } from '../town.js?b=34';
 
 // createRefs() -> the registry the shell holds:
 //   refKind(kind, prefix, spec)   registers a family of refs ('person', 'p', ...); spec is get(id) or {get, kind?, name?,
