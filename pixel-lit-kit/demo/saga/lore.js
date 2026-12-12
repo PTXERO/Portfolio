@@ -1,8 +1,8 @@
 // Emberwick Saga: the story layer. Every event records what caused it; the notable ones become tales
 // (legends.js); places get names; people explain the sky with whatever just happened; rumour blames
 // the wrong person; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=40';
-import { DAY, YEAR, calendarOf } from './clock.js?b=40';
+import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=41';
+import { DAY, YEAR, calendarOf } from './clock.js?b=41';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, sick: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 
 export function installLore(C) {
@@ -61,6 +61,14 @@ export function installLore(C) {
     ['bounty', ['wedding', 'birth'], 'love-soil', 'new love blesses the soil', 'Weddings are held before sowing.'],
     ['stranger', ['death', 'birth'], 'soul-return', 'those who leave come back wearing new faces', 'Strangers are fed before they are asked their names.'],
   ];
+  // (build 41) A saying is only told where the village does as it says. "Doors are barred when it thunders." is done: a
+  // village that holds it sends its people in whenever it storms (sim.js skyWatch). Three said what nobody did, and are
+  // dropped: the belief is told without them. The world's record keeps them as first written (a world must stay as it
+  // lived, and one nobody pressed in may hold the star-born belief); every teller tells the line, and the custom, through
+  // said() and customSaid(), as build 39 tells the argued evening.
+  const DROPPED = { 'wolves-greed': ' Hoarding is frowned on.', starborn: ' Star-born children are watched closely.', 'soul-return': ' Strangers are fed before they are asked their names.' };
+  const unsay = (t) => { for (const k in DROPPED) if (t.endsWith(DROPPED[k])) return t.slice(0, -DROPPED[k].length); return t; };
+  C.customSaid = (c) => (c && c.k === 'belief' && DROPPED[c.b] && typeof c.text === 'string' ? unsay(c.text) : c ? c.text : '');
   function omen(kind, x, z, ev) {
     const v = best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, x, z) < 45), (u) => -dist(u.x, u.z, x, z)); if (!v) return;
     const recent = S.events.filter((e) => e.v === v.id && e.id !== ev && S.t - e.t < 60 && e.w >= 2).reverse();
@@ -80,6 +88,7 @@ export function installLore(C) {
   // until then only that it set them arguing. Every teller tells an event's line through this (sim.said).
   const ARGUED = /^(.+) argued all evening over what the (.+) meant, and agreed on nothing\.$/;
   function said(e, now = S.t) {
+    if (e.type === 'belief') return unsay(e.text);
     const m = e.type === 'omen' && ARGUED.exec(e.text); if (!m) return e.text;
     const h = e.t % 24, end = e.t - h + (h >= 22 ? 24 : 0) + 22;
     if (now < end) return `The ${m[2]} set ${m[1]} arguing over what it meant.`;

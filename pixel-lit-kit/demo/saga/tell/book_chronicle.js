@@ -19,9 +19,9 @@
 // days; a story made of several stories unfolds into them. A story of one line opens that line's card, as every line
 // does. 'Only the great events' keeps what mattered most; seventy stories at a time, and 'Earlier' for seventy more.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, village, VCOL, keepView } from './base.js?b=40';
-import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=40';
-import { SEASONS } from '../world.js?b=40';
+import { UI, sim, village, VCOL, keepView } from './base.js?b=41';
+import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=41';
+import { SEASONS } from '../world.js?b=41';
 
 const ZOOMS = [['today', 'Today', 'Today'], ['season', 'This season', 'Season'], ['year', 'This year', 'Year'], ['eras', 'Eras', 'Eras']];   // id, its name, its name on a phone's tab
 const SPAN = { today: 'day', season: 'season', year: 'year', eras: 'all' };
@@ -81,6 +81,7 @@ function bothOf(g, h, card) {
 // each person not yet in `seen` who they were at hour t (e: the line, if it is one). The note follows a byname ("Dusa
 // the Wronged (...)"), and later mentions are bare. o.card: for the catch-up card.
 export function told(text, refs, t, e, seen, o = {}) {
+  if (e && e.text === text && sim.said) text = sim.said(e);                     // (build 41) the line as the teller tells it
   const parts = UI.linkify(text, refs).slice(), str = (i) => (typeof parts[i] === 'string' ? parts[i] : ''), person = (p) => !!p && typeof p === 'object' && /^p\d+$/.test(p.ref);
   const fresh = (i) => person(parts[i]) && !seen.has(+parts[i].ref.slice(1)) && !/^['’]s/.test(str(i + 1));      // ("Brawen's ...": their next plain mention says it)
   const ahead = new Map(); let out = '';

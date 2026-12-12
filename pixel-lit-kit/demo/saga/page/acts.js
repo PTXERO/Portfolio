@@ -73,6 +73,8 @@ export const ACTS = {
   // standing, walking (folk.js draws these four from the base sheet, frame for frame as before), and a hand laid on
   // something in front of them (a stone, a door, a shoulder), two held poses.
   talk: [2, 1.1, null, null], cheer: [2, 0.8, null, null], idle: [2, 1.8, null, null], walk: [4, 0, null, null], touch: [2, 1.6, null, null],
+  // (build 41) looking up at a storm gathering: the head back, a hand to the brow
+  lookup: [2, 2.2, null, null],
 };
 // Heavy work and close work: the cloak comes off for it, however cold the day, and goes back on afterwards.
 const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'fight', 'dance', 'cook', 'tend']);
@@ -329,6 +331,10 @@ export function equip(model) {
     pray() {      // on both knees, hands together, head bowed
       kneel(0.2 + 0.12 * (1 - u), true); head.rotation.x = 0.4 + 0.1 * (1 - u); if (R.eyes) R.eyes.scale.y = 0.15;
       for (const arm of [armL, armR]) handC(arm, arm.side * 0.03, d.torsoH * 0.6, d.tr * 0.8 + 0.1, 0.5);
+    },
+    lookup() {    // stood still, the head tipped back to the sky and a hand raised to shade the eyes, turning a little
+      body(0, -0.12, 0.08 * s); feet(0.07, -0.05, 0.1); head.rotation.set(-0.62 - 0.06 * w, 0.18 * s, 0);
+      hand(armR, [-0.07, 0.94, 0.16], 0.45); hand(armL, [0.21, 0.47, 0.03], 0.1);
     },
     touch() {     // a hand reached out and laid on what is before them, the head bowed to it; then drawn back a little
       body(0.03 + 0.03 * u, 0.08 + 0.1 * u); feet(0.12, -0.06, 0.1); head.rotation.set(0.18 + 0.12 * u, 0, 0);

@@ -2,13 +2,13 @@
 // the aim where a power of the weather would land. Since build 35 the strokes from the sky the simulation sends (news.js):
 // a bolt of lightning (drawn by weatherview.js), a falling star's streak and landing, and a bloom.
 import * as THREE from 'three';
-import { WALKS } from '../sim.js?b=40';
-import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=40';
-import { folk } from './folk.js?b=40';
-import { people, sky } from './news.js?b=40';
-import { strike } from './weatherview.js?b=40';
-import { unlanded, setResync } from './statics.js?b=40';
-import { FLOWERS } from './groundview.js?b=40';
+import { WALKS } from '../sim.js?b=41';
+import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=41';
+import { folk } from './folk.js?b=41';
+import { people, sky } from './news.js?b=41';
+import { strike } from './weatherview.js?b=41';
+import { unlanded, setResync } from './statics.js?b=41';
+import { FLOWERS } from './groundview.js?b=41';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;
@@ -158,7 +158,8 @@ export function installPage() {
 }
 // --- (build 40) the world's own answers to a god's gifts --------------------------------------------------------------
 // 'howl': a called pack sets off back to the hills (the wolves' two pale rings, where they gather); 'road': a household
-// comes in at the edge of the land (the stranger's warm rings); 'forge': sky-iron struck at the smithy or the fire, a
+// comes in at the edge of the land (the stranger's warm rings), or (build 41) one the lightning drove out sets off down the
+// road, where the road leaves the village; 'forge': sky-iron struck at the smithy or the fire, a
 // burst of sparks: hot points thrown up and falling back, white to orange to nothing, in a second and a half, each a
 // texel, lit by nothing (the fire beside them is the light). The world has gone on: these only show it.
 const SPARKS = [], SPARK = 1.5;

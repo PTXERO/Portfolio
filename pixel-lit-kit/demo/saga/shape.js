@@ -37,6 +37,8 @@ function lay(s) {
     drank: s.drank, drankBy: s.drankBy, brought: s.brought,
     // (build 40) a blade beaten out of sky-iron, by its name
     blade: s.blade,
+    // (build 41) in out of a storm (what was seen, when, where, the roof), and leaving with a household the lightning drove away
+    shel: s.shel, away: s.away,
   };
 }
 // What somebody is doing: the plan (its kind, steps, the step it is on, the path being walked, when the step under way

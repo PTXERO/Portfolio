@@ -8,13 +8,13 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, asked, village } from './base.js?b=40';
-import { ADULT, MS, WALKS } from '../sim.js?b=40';
-import { BUILD } from '../build.js?b=40';
-import { NAME } from '../town.js?b=40';
-import { MOTIVE, STAGE, num } from '../legends.js?b=40';
-import { ILL } from '../sick.js?b=40';
-import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=40';
+import { UI, sim, S, asked, village } from './base.js?b=41';
+import { ADULT, MS, WALKS } from '../sim.js?b=41';
+import { BUILD } from '../build.js?b=41';
+import { NAME } from '../town.js?b=41';
+import { MOTIVE, STAGE, num } from '../legends.js?b=41';
+import { ILL } from '../sick.js?b=41';
+import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=41';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -25,7 +25,7 @@ const when = (t) => sim.calendar(t).label;
 // (the same words build 25's card used)
 const THOUGHT = { grief: 'Grieving', hungry: 'Went hungry', hurt: 'In pain', child: 'A new child', wed: 'Newly wed', court: 'Walking out', feast: 'Feasted with everyone', tale: 'Heard a good tale', honoured: 'Honoured in a tale', corrected: 'Set right in front of everyone', slighted: 'Made little of in a tale', accused: 'Accused of theft', shamed: 'Shamed', 'burnt out': 'Lost their home to fire', unburied: 'A body left unburied', gift: 'Fed by neighbours', victor: 'Killed a wolf', recovered: 'Got well again', sick: 'Sick', tended: 'Was cared for', expecting: 'Expecting a child', alone: 'Had time alone', bright: 'A bright day', hunt: 'A good hunt' };
 const DOING = { go: 'on the way', face: 'turning to it', do: 'at it', in: 'going in', out: 'coming out', sleep: 'asleep', fx: 'finishing' };
-const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
+const ACT_WORD = { chop: 'swinging the axe', limb: 'trimming branches', buck: 'sawing logs', mine: 'breaking stone', hammer: 'hammering', dig: 'digging', weave: 'weaving', daub: 'daubing clay', raise: 'heaving it upright', thatch: 'laying thatch', carve: 'carving', sow: 'sowing', reap: 'reaping', bind: 'binding sheaves', thresh: 'threshing', pick: 'gathering', fish: 'fishing', tend: 'tending', drink: 'drinking', eat: 'eating', cook: 'stirring the pot', throw: 'throwing water', guard: 'keeping watch', hunt: 'stalking', fight: 'fighting', warm: 'warming their hands', dance: 'dancing', pray: 'praying', lookup: 'looking up at the sky', lift: 'lifting', rock: 'rocking the baby', sit: 'sitting', sleep: 'lying down', talk: 'talking', tell: 'telling a tale', cheer: 'cheering', idle: 'standing', work: 'working' };
 const KIND_WORD = { person: 'Person', dead: 'The dead', village: 'Village', event: 'Event', act: 'Your act', tale: 'Tale', custom: 'Custom', fire: 'The fire', house: 'Home', field: 'Field', building: 'Building', grave: 'Grave', life: 'A life', kin: 'Family', famname: 'Family name', animal: 'Animal', lamp: 'Lamp', tree: 'Tree', stump: 'Stump', place: 'Place', outbreak: 'Sickness', weather: 'Weather', ground: 'Ground' };
 export const kindWord = (kind) => KIND_WORD[kind] || cap(kind);
 
@@ -37,7 +37,7 @@ const pA = (id, text) => { const p = id && sim.person(id); return p ? A(`p${id}`
 const html = (x) => UI.txt ? partsHtml(x) : esc(x);
 function partsHtml(x) { let s = ''; for (const p of [x].flat(Infinity)) { if (p == null || p === false) continue; s += typeof p === 'object' && p.ref ? A(p.ref, p.text) : esc(p); } return s; }
 const who = (ids) => (ids || []).filter(Boolean).map((id) => `p${id}`);
-const evText = (e) => partsHtml(UI.linkify(e.type === 'omen' && sim.said ? sim.said(e) : e.text, who(e.who)));
+const evText = (e) => partsHtml(UI.linkify(sim.said ? sim.said(e) : e.text, who(e.who)));
 // one chronicle line (a tap opens the event's card)
 const evLi = (e, depth = 0, cls = '') => `<li class="ev w${Math.min(5, e.w)} ${cls}" data-ref="e${e.id}" style="--d:${depth}"><time>${esc(when(e.t))}</time><span>${evText(e)}</span></li>`;
 
@@ -226,7 +226,7 @@ function registerVillage() {
   UI.section('village', 'customs', 40, {
     label: 'Customs, sayings and beliefs', when: (c) => c.rec.customs.length > 0,
     sum: (c) => `keeps ${many(c.rec.customs.length, 'custom')}`,
-    body: (c) => c.rec.customs.map((cu) => `<p>${A(UI.refOf('custom', cu, c.rec.id), cu.text)}</p>`).join(''),
+    body: (c) => c.rec.customs.map((cu) => `<p>${A(UI.refOf('custom', cu, c.rec.id), sim.customSaid ? sim.customSaid(cu) : cu.text)}</p>`).join(''),
   });
   UI.section('village', 'neighbours', 50, {
     label: 'Neighbours', when: (c) => c.rec.pop > 0 && S.villages.some((u) => u.id !== c.rec.id && u.pop),
@@ -255,7 +255,7 @@ const whyCount = (e) => { const b = SICK.has(e.type) && sim.C.sickBecause?.(e); 
 function registerRecords() {
   const event = {
     head: ({ rec: e }) => { const v = village(e.v); return { name: when(e.t), sub: [cap(String(e.type || 'event').replace(/-/g, ' ')), v ? [' · ', UI.L(`v${v.id}`, v.name)] : '', e.by === 'you' ? ' · you sent it' : ''], pic: glyphSvg(e.by === 'you' ? 'act' : 'event') }; },
-    now: ({ rec: e }) => UI.linkify(e.text, who(e.who)),
+    now: ({ rec: e }) => UI.linkify(sim.said ? sim.said(e) : e.text, who(e.who)),
     why: ({ rec: e }) => ({ lead: [e.by === 'you' ? 'You sent it. What came before:' : 'Why it happened:'], html: causesHtml(e), memo: e.by === 'you' ? 'Nobody in the valley knows that. What they make of it is theirs.' : null }),
     links: ({ rec: e }) => [...who(e.who), e.v ? `v${e.v}` : null, e.d?.tale ? `t${e.d.tale}` : null, e.d?.ob ? `ob${e.d.ob}` : null].filter(Boolean),
   };
@@ -347,7 +347,7 @@ function registerRecords() {
   UI.card('custom', {
     head: ({ rec: cu }) => { const v = S.villages.find((u) => u.customs.includes(cu)); return { name: cu.name || cap(cu.k === 'saying' ? 'a saying' : cu.k === 'taboo' ? 'a taboo' : cu.k === 'watch' ? 'the night watch' : cu.k), sub: v ? ['kept in ', UI.L(`v${v.id}`, v.name), ` since ${when(cu.since)}`] : [`since ${when(cu.since)}`], pic: glyphSvg('custom') }; },
     voice: ({ rec: cu }) => { const v = S.villages.find((u) => u.customs.includes(cu)); const m = cu.k === 'saying' && /“(.+)”/.exec(cu.text); return m && v ? { who: ['as ', UI.L(`v${v.id}`, v.name), ' say it'], text: m[1] } : null; },
-    now: ({ rec: cu }) => cu.text,
+    now: ({ rec: cu }) => (sim.customSaid ? sim.customSaid(cu) : cu.text),
     why: ({ rec: cu }) => { const t = cu.tale && S.tales.find((x) => x.id === cu.tale); return t ? { lead: ['It grew out of ', UI.L(`t${t.id}`, sim.title(t)), '.'] } : null; },
     links: ({ rec: cu }) => [cu.tale ? `t${cu.tale}` : null, ...S.villages.filter((u) => u.customs.includes(cu)).map((u) => `v${u.id}`)].filter(Boolean),
   });

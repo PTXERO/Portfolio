@@ -58,7 +58,7 @@ const EVERY = +(arg.every ?? 3), RUNS = (arg.runs ?? (arg.full ? FULL : QUICK)).
 const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
 const SIMHASH = crypto.createHash('sha1').update(fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n')).digest('hex').slice(0, 10);
 const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.join(DIR, 'sim.js')).href);
-const { sunrise, sunset } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
+const { sunrise, sunset, YEAR: YEAR_H = 8760 } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
 const { BUILD } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
 // (sickness, build 22 on: the kinds in the villagers' words; an older sim has none, and the sickness rules then read nothing)
 const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileURL(path.join(DIR, 'sick.js')).href)).ILL : null;
@@ -193,6 +193,17 @@ rule('household-store', { kind: 'event', sev: 'false', tpl: '(chronicle) The {F}
 rule('bounty-fed', { kind: 'event', sev: 'false', tpl: '(chronicle) ... nuts and berries enough for {G} days were found heaped at its store. {V}\'s store holds {D1} days\' food now; it held {D0}.', claim: 'V was the hungriest village within 60 m of where it was pointed, its store under 20 days; D0 its days before, D1 now, G the difference' });
 rule('wolves-hills', { kind: 'event', sev: 'false', tpl: '(chronicle) The wolf pack (by {V}) set off back to the hills: there was nothing left here to hunt / a night\'s raiding had not fed them / they had hunted here five days. / The wolves pulled down a deer. / A wolf of the pack starved: {N} hours without a kill.', claim: 'nothing left: a day and more without a kill and no deer within 60 m of its range; one night raiding: it raided a night; five days: it came five days ago or more; a deer pulled down is gone, from within 18 m of the pack; N the hours since its last kill (or since it came)' });
 rule('skyiron-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} carried the sky-iron to the smithy / the fire at {V}. / {P} worked the sky-iron at ... into {N} tools for {V}. / {P} beat the sky-iron into a blade at ... and named it {B}.', claim: '"the smithy": V has a smithy built ("the fire": it has none); N tools: the store gained N tools; a blade named B: it is theirs (p.blade), and the lump was spent' });
+// (build 41) they answer the sky: in out of a storm with the reason seen, nobody under a roof struck, a household driven
+// away by the numbers, and the omen sayings kept only where they are done
+rule('shelter-said', { kind: 'say', sev: 'false', tpl: 'Saw the storm gather {W} at {T}. / Saw lightning come down {W} at {T}. / The storm came on at {T}. / Heard the thunder at {T}. / Thunder. In {V} the doors are barred when it thunders. + Going in. / Going in under the nearest roof. / Nowhere to get in. / Staying in. / Out of doors, with nowhere to go in.', claim: 'the storm or the bolt is the one I was sent in for (a storm gathered, or lightning called down, at {T}); {W} is where it was called: a named place it fell in, the village under it (within 8 m of its fire), its field there, or the side of that village; "Saw" only if I was awake and out of doors as it came (else "came on" / "heard"); the doors barred only by one of {V}, a village that holds that storms carry off the dead, in a storm; "Going in": to my home; "under the nearest roof": a hut, tent or store of my village; "nowhere": no roof of mine or theirs within 45 m stands unburning; "Staying in": I am in; said: the shelter is still on' });
+rule('shelter-why', { kind: 'why', sev: 'false', tpl: 'go in (stay in) out of the storm (the lightning, with no storm on) · I saw the storm gather {W} at {T} / ... · it thundered, and in {V} the doors are barred when it thunders / leave the valley · lightning had struck our household N times in D days / get out from under a burning roof · lightning struck the roof over me at {T} and set it alight', claim: 'as it is weighed: as for shelter-said, moved-said and roof-said' });
+rule('roof-said', { kind: 'say', sev: 'false', tpl: 'Lightning struck the roof over us at {T} and set it alight. Getting out.', claim: 'lightning called down at {T} struck a building I was in or going into, and set it alight' });
+rule('moved-said', { kind: 'say', sev: 'false', tpl: 'Lightning has struck us N times in D days. We are leaving {V}. / Leaving {V} with my family.', claim: 'my household is leaving (the Chronicle\'s line for it), struck N times in D days as it says, from {V}, my village' });
+rule('struck-indoors', { kind: 'event', sev: 'false', tpl: '(a bolt called down)', claim: 'nobody under a roof as the bolt falls (indoors, or through the door going in) is wounded by it; a roof it sets alight sends all under it out' });
+rule('moved-away', { kind: 'event', sev: 'false', tpl: '(chronicle) The {F} household packed up and left {V} for good by the road: lightning had struck their home N times (, {P} M times) (: K times) in D days.', claim: 'lightning called down struck that household (their home, or one of them) K times within a season (91 days), three or more, the first D days ago (whole days, counted up); each count as said' });
+rule('doors-barred', { kind: 'card', sev: 'false', tpl: '(the saying "Doors are barred when it thunders." of a village that holds it)', claim: 'an hour into any storm, everyone of that village awake and able to walk is in out of it: sent in, and under a roof or on the way, or out for a drink or a meal or to sleep; not those leaving, fighting, fleeing, burying or settling' });
+rule('saying-kept', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} told {V} what it meant: {creed}. They believe it.( {saying})', claim: 'a saying given with a belief is one the village keeps: never one of the three dropped in build 41 (hoarding frowned on, star-born children watched closely, strangers fed before they are asked their names)' });
+rule('storm-passed', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm passed. / The sky was quiet again. N had gone in out of it. (and the thought: The storm has passed. / The sky is quiet again.)', claim: 'said when the shelter ends: no storm now and an hour since the last bolt; "the storm" only if a storm was on while they were in; N is how many of the villages sent in were in under a roof while it lasted' });
 rule('wed-courted', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} were wed. / (a promise to wed)', claim: 'a promise is made only to the one courted, after two walks out together or more and a week or more after the courtship began; the wedding line hangs on that courtship, which it ends (a promise made before the watch began, or staged by this checker, is not held to it)' });
 rule('court-why', { kind: 'why', sev: 'false', tpl: 'walk out with {Q} · {Q} and I were walking out together / {P} came to walk out with me', claim: 'as it is weighed, I am courting {Q} (an open courtship between us); "came to walk out with me": {P} is courting me and is beside me' });
 rule('begun-tale', { kind: 'mind', sev: 'false', tpl: '{P} has begun a tale. Mine can wait.', claim: 'when thought: {P} is telling a tale at this village\'s fire' });
@@ -321,6 +332,13 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   const THIRSTY = 0.35, PARCHED = 0.12, BUSYW = new Set(['flee', 'fight', 'raid', 'douse', 'trade', 'found', 'settle', 'bringwater']);
   const RE_WATER_WHY = /^(\S+) (?:lies|lay) sick with (.+?)(?: and (?:has|had) had nothing to drink (since last night|since this morning|since this afternoon|since this evening|since yesterday|for days)| and (?:is|was) (thirsty)|, with nobody at home (?:free )?to bring (her|him) water|, with no roof of (her|his) own and nobody to bring (her|him) water|, and everyone at home (?:is|was) (asleep))$/;
   const RE_WATER_SAID = /^(?:Fetching water for (\S+)|Giving (\S+) water|Brought (\S+) water|(\S+) brought me water|(Parched)(?:, and the jar is empty)?\. Getting up to drink (?:from the jar|at the water))\.$/;
+  // (build 41) in out of the storm: what they said they saw, and where and when; a roof set alight; a household leaving
+  const RE_SHEL = /^(?:Saw the storm gather (.+) at (\d\d:\d\d)|Saw lightning come down (.+) at (\d\d:\d\d)|The storm came on at (\d\d:\d\d)|Heard the thunder at (\d\d:\d\d)|Thunder\. In (.+) the doors are barred when it thunders)\. (Going in|Going in under the nearest roof|Nowhere to get in|Staying in)\.$/;
+  const RE_SHEL_WHY = /^(?:I saw the storm gather (.+) at (\d\d:\d\d)|I saw lightning come down (.+) at (\d\d:\d\d)|the storm came on at (\d\d:\d\d)|I heard the thunder at (\d\d:\d\d)|it thundered, and in (.+) we bar the doors when it thunders)$/;
+  const RE_ROOF = /^Lightning struck the roof over us at (\d\d:\d\d) and set it alight\. Getting out\.$/;
+  const RE_MOVED = /^(?:Lightning has struck us (\S+) times in (one day|\S+ days)\. We are leaving (.+)|Leaving (.+) with my family)\.$/;
+  const SHEL_LABELS = new Set(['go in out of the storm', 'stay in out of the storm', 'go in out of the lightning', 'stay in out of the lightning', 'leave the valley', 'get out from under a burning roof']);
+  const shelSeen = new Map(), roofWho = new Map(), shelInSeen = new Set(), barredSince = new Map(); let beliefId = -Infinity;                                     // `${person}:${event}:${how}` -> as it was when they were sent in; person -> the time the roof over them was lit
   const TALKED = /^(?:A good talk with|Words with|Had a good talk with|Had a word with|Had words with|.+ stopped to talk|.+ had (?:a word|words) with me|.+ and I did not see eye to eye)/;
   const PLAY_NEAR = 5;                                                                 // a playmate named is this close (CV games that spread out: their circle's radius + 2 m)
   const RE_PLAY = /^Playing with (.+?)( by \S+| on the green)?\.$/, RE_PLAYBY = /^Playing( by \S+)\.$/;
@@ -635,6 +653,93 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (/sleeping under canvas/i.test(text) && !(h && h.kind === 'tent')) return [h ? `lives-in-a-${h.kind}` : 'no-home', h ? `${p.name} lives in a ${h.kind}` : `${p.name} has no home of their own`];
     return why && /^i /.test(text) ? ['lower-case-i', `the reason reads "${text}"`] : null;
   }
+  // (build 41) sent in out of the storm. f: what the line says, parsed ({ how: 'gather' | 'bolt' | 'barred', seen, W, T, V,
+  // tail }); checked against p.shel, the shelter on, the event it names and what was so as they were sent in (shelSeen)
+  const hm41 = (t) => { const m = Math.floor((((t % 24) + 24) % 24) * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  const COMPASS41 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  const compass41 = (dx, dz) => COMPASS41[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
+  const litB = (b) => S.fires.some((f) => f.x >= b.x && f.x < b.x + b.w && f.z >= b.z && f.z < b.z + b.d);
+  const shelParse = (m) => (m[1] != null ? { how: 'gather', seen: 1, W: m[1], T: m[2] } : m[3] != null ? { how: 'bolt', seen: 1, W: m[3], T: m[4] } : m[5] != null ? { how: 'gather', seen: 0, T: m[5] }
+    : m[6] != null ? { how: 'bolt', seen: 0, T: m[6] } : { how: 'barred', V: m[7] });
+  // (where in the sky, in words, for a spot: a named place there; the village within 8 m of it; its field; which side of it)
+  function whereRes(W, x, z) {
+    const pl = C.placeAt ? C.placeAt(x, z) : null, vs = S.villages.filter((u) => u.pop > 0 && Math.hypot(u.x - x, u.z - z) < 45), u = vs.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    if (pl) return W === `over ${pl.name}` ? null : ['where', `it was over ${pl.name}`];
+    if (!u) return W === 'over the valley' ? null : ['where', 'no village was within 45 m of it'];
+    const near = Math.hypot(u.x + 0.5 - x, u.z + 0.5 - z) < 8, dir = compass41(x - u.x - 0.5, z - u.z - 0.5);
+    const field = S.buildings.some((b) => b.kind === 'field' && b.v === u.id && x >= b.x - 1 && x <= b.x + b.w + 1 && z >= b.z - 1 && z <= b.z + b.d + 1);
+    const want = near ? `over ${u.name}` : field ? `over the ${dir} field of ${u.name}` : `${dir} of ${u.name}`;
+    return W === want ? null : ['where', `it was ${want} (${x.toFixed(1)}, ${z.toFixed(1)})`];
+  }
+  function shelClaim(p, f) {
+    const s = p.shel; if (!s) return ['not-sent', `${p.name} was not sent in`];
+    if (!S.shel || !S.shel.vs.includes(p.village)) return ['over', 'no shelter is on for their village'];
+    if (f.how !== s[2]) return ['wrong-how', `sent in by ${s[2]}`];
+    const rec = shelSeen.get(`${p.id}:${s[1]}:${s[2]}`);
+    if (f.how === 'barred') {
+      const v = vil(p); if (!v || f.V !== v.name) return ['not-theirs', `${p.name} is of ${v ? v.name : 'no village'}`];
+      if (!C.believes(v, 'storm-dead')) return ['not-held', `${v.name} does not hold that storms carry off the dead`];
+      return rec && !rec.storm ? ['no-storm', 'no storm was on as they were sent in'] : null;
+    }
+    const ev = s[1] && S.events.find((e) => e.id === s[1]);
+    if (ev && (f.how === 'gather' ? ev.type !== 'storm' : !(ev.type === 'omen' && ev.d && 'struck' in ev.d))) return ['wrong-event', `#${ev.id} is a ${ev.type}`];
+    if (f.T !== hm41(ev ? ev.t : s[0])) return ['wrong-time', `it was at ${hm41(ev ? ev.t : s[0])}`];
+    if (rec && !!rec.out !== !!f.seen) return [f.seen ? 'not-seen' : 'did-see', `${p.name} was ${rec.out ? 'awake and out of doors' : 'in, or asleep'} as it came`];
+    return f.seen && rec ? whereRes(f.W, rec.x, rec.z) : null;
+  }
+  function chkShel(p, m, text, said) {
+    const r = shelClaim(p, shelParse(m)); if (r) return r;
+    const t = p.task, tail = m[8]; if (!t || t.k !== 'shelter') return null;            // (the line is the plan's; read with it)
+    const into = (t.steps.find((x) => x[0] === 'in') || [])[1], hm = C.home(p);
+    if (tail === 'Staying in') return p.in || (p.io && p.io[1] > 0) ? null : ['not-in', `${p.name} is out of doors`];
+    if (tail === 'Going in') return hm && into === hm.id ? null : ['not-home', `going into #${into || 'nowhere'}, home ${hm ? `#${hm.id}` : 'none'}`];
+    if (tail === 'Going in under the nearest roof') { const b = into && S.buildings.find((x) => x.id === into); return b && b.v === p.village && !(hm && b.id === hm.id) ? null : ['not-a-roof-of-theirs', `going into #${into || 'nowhere'}`]; }
+    return into ? ['has-a-roof', `going into #${into}`] : said ? chkRoofless(p, said) : null;
+  }
+  // ("Nowhere to get in" / "Out of doors, with nowhere to go in": as they were sent, no roof of theirs within 45 m unburnt)
+  function chkRoofless(p, said) {
+    if (!p.shel || !S.shel) return ['not-sent', `${p.name} is not sent in`];
+    if (p.in) return ['in', `${p.name} is in #${p.in}`];
+    if (!said) return null;
+    const hm = C.home(p), here = at(p), ok = (b) => b.v === p.village && b.prog >= 1 && (b.kind === 'hut' || b.kind === 'tent' || b.kind === 'store') && !litB(b) && Math.hypot(b.x + b.w / 2 - here[0], b.z + b.d + 0.45 - here[1]) < 45;
+    const b = hm && !litB(hm) ? hm : S.buildings.find(ok);
+    return b ? ['had-a-roof', `#${b.id} (${b.kind}) stood unburnt`] : null;
+  }
+  function chkRoofLit(p, T) {
+    // (the reason is given as the bolt falls, before the checker has read it: then the roof they are under, struck by a
+    // bolt called down this moment and burning, is read here)
+    if (!roofWho.has(p.id)) { const id = p.in || (p.io && p.io[0]), b = id && S.buildings.find((x) => x.id === id), ev = b && S.events.slice(-12).reverse().find((e) => e.type === 'omen' && e.d && e.d.struck === `b${id}` && S.t - e.t < 0.01); if (ev && litB(b)) return hm41(ev.t) === T ? null : ['wrong-time', `it was at ${hm41(ev.t)}`]; }
+    const t = roofWho.get(p.id); return t == null ? ['no-bolt', `no bolt set a roof over ${p.name} alight`] : hm41(t) !== T ? ['wrong-time', `it was at ${hm41(t)}`] : null;
+  }
+  function chkMoved(p, m) {
+    const e = p.away && S.events.find((x) => x.id === p.away), v = vil(p);
+    if (!e || e.type !== 'moved') return ['not-leaving', `${p.name}'s household is not leaving`];
+    if (!(e.who || []).includes(p.id)) return ['not-of-them', `${p.name} is not named among them`];
+    const V = m[3] != null ? m[3] : m[4]; if (!v || V !== v.name) return ['not-theirs', `${p.name} is of ${v ? v.name : 'no village'}`];
+    if (m[1] != null) { const n = wordNum(m[1]), d = m[2] === 'one day' ? 1 : wordNum(m[2].split(' ')[0]); if (n !== e.d.n || d !== e.d.days) return ['wrong-count', `the Chronicle has ${e.d.n} times in ${e.d.days} days`]; }
+    return null;
+  }
+  function chkShelWhy(p, label, why, taken = true) {      // (taken: the row of what was done; in or out is read of that one only, the others weighed as they were)
+    if (label === 'leave the valley') { const m = why.match(/^lightning had struck our household (\S+) times in (one day|\S+ days)$/); return m ? chkMoved(p, [why, m[1], m[2], vil(p)?.name]) : ['unknown-form', why]; }
+    if (label === 'get out from under a burning roof') { const m = why.match(/^lightning struck the roof over me at (\d\d:\d\d) and set it alight$/); return m ? chkRoofLit(p, m[1]) : ['unknown-form', why]; }
+    const m = why.match(RE_SHEL_WHY); if (!m) return ['unknown-form', why];
+    if (taken && /^stay /.test(label) !== !!p.in) return ['in-or-out', `${p.name} is ${p.in ? 'in' : 'out of doors'}`];
+    if (/ the storm$/.test(label) && S.weather.kind !== 'storm') return ['no-storm', `the sky is ${S.weather.kind}`];
+    return shelClaim(p, shelParse(m));
+  }
+  // (a household's strikes, as the checker tallies them from the bolts it saw: household -> [[t, what]])
+  const strikes41 = new Map();
+  function movedRes(ev) {
+    const d = ev.d, L = (strikes41.get(d.hh) || []).filter((x) => ev.t - x[0] < YEAR_H / 4);
+    if (L.length < 3) return ['too-few', `the household was struck ${L.length} times this season`];
+    if (d.n !== L.length) return ['wrong-count', `struck ${L.length} times, not ${d.n}`];
+    const days = Math.max(1, Math.ceil((ev.t - L[0][0]) / 24 - 1e-9)); if (d.days !== days) return ['wrong-days', `the first was ${days} days before`];
+    const nh = L.filter((x) => x[1][0] === 'b').length, said = ev.text.match(/their home (once|twice|\S+ times)/), w2 = (x) => (x === 'once' ? 1 : x === 'twice' ? 2 : wordNum(x.split(' ')[0]));
+    if ((said ? w2(said[1]) : 0) !== nh) return ['wrong-home', `their home was struck ${nh} times`];
+    const tot = ev.text.match(/: (\S+) times in /); if (tot && wordNum(tot[1]) !== L.length) return ['wrong-count', `said ${tot[1]} in all, struck ${L.length}`];
+    const inD = ev.text.match(/ in (one day|\S+ days)\.$/), dd = inD ? (inD[1] === 'one day' ? 1 : wordNum(inD[1].split(' ')[0])) : -1; if (dd !== days) return ['wrong-days', `said ${inD ? inD[1] : 'nothing'}`];
+    return null;
+  }
   // the landing, as the sim finds it (C.landing would work out the shore first if it had not been; this only reads)
   const landingOf = (v) => { let top = null, td = 0; for (const s of v.shore || []) { const d = Math.hypot(s[0] - v.x, s[1] - v.z); if (!top || d < td || (d === td && (s[0] - top[0] || s[1] - top[1]) < 0)) { top = s; td = d; } } return top; };
   const RE_LISTEN = /^(?:(\S+) is telling .+\. (?:I have not heard it before|It is about me)\.|Listening to (?:(\S+)) tell .+\.|(\S+) is telling a tale! Running to hear it\.)$/;
@@ -760,7 +865,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     { id: 'row-names', re: RE_ROW, f: (p, m) => chkDoorNames(p, m, rowPre(m)) }, { id: 'row-all', re: RE_ROW, f: (p, m) => chkDoorAll(p, m, rowPre(m)) },
     { id: 'door-near', re: /^Sitting at .+ door.*, near the (fire|hearth)\.$/, f: (p, m) => { const v = vil(p); if (!v) return ['no-village', brief(p, p)]; const sp = p.task && p.task.spot, a = sp && sp.length > 3 && sp[0].startsWith('door:') ? [sp[2], sp[3]] : at(p), d = dist(a, hearth(v));
       return d >= 6.05 ? ['far', `${p.name}'s place is ${f1(d)} m from the hearth`] : (v.fuel > 0) !== (m[1] === 'fire') ? [v.fuel > 0 ? 'fire-burns' : 'fire-out', `the fire ${v.fuel > 0 ? 'burns' : 'is out'}`] : null; } },
-    { id: 'indoors-line', re: /^(?:Sitting indoors|Warming up indoors|Sheltering indoors from the wolves)\.$/, f: (p) => (p.in && !(p.io && p.io[1] < 0) ? null : ['out-of-doors', `${doingOf(p)}${p.io ? ', in a doorway' : ''}`]) },
+    { id: 'indoors-line', re: /^(?:Sitting indoors|Warming up indoors|Sheltering indoors from the (?:wolves|storm|lightning))\.$/, f: (p) => (p.in && !(p.io && p.io[1] < 0) ? null : ['out-of-doors', `${doingOf(p)}${p.io ? ', in a doorway' : ''}`]) },
     { id: 'cold-line', re: /^Cold to the bone\./, f: chkCold }, { id: 'cold-fire-out', re: /^Cold, and the fire is out\./, f: chkColdOut },
     { id: 'waiting-for', re: /^Waiting for (\S+) at (?:his|her) door\.$/, f: (p, m) => { const q = named(m[1], p), t = p.task, st = t && t.steps.find((x) => x[0] === 'fx' && x[1] === 'call'); if (!q || !st) return null; return q.in === st[3] && !q.io ? ['at-home', `${brief(q, p)}, in at home`] : !q.in && !q.leg && dist(p, q) < 3.4 ? ['at-the-door', brief(q, p)] : null; } },
     { id: 'coming-home', re: /^(\S+) is coming home\.$/, f: (p, m) => chkComing(p, m[1], false) },
@@ -781,6 +886,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     { id: 'abed-why', re: RE_ABED, f: (p, m) => chkAbedLine(p, m) },
     { id: 'water-said', re: RE_WATER_SAID, f: (p, m) => chkWaterSaid(p, m) },
     { id: 'store-claim', re: /the water jar is|the woodpile is down|the woodpile is at|the woodpile was at|the store will not last|the store is thinner|a winter to lay in|the pot is (empty|nearly)|the water jar was|the woodpile was down|a fortnight's food|the store was thinner|the store was well stocked|the pot was (empty|nearly)/, f: (p, m, text) => chkStore(p, text) },
+    { id: 'shelter-said', re: RE_SHEL, f: (p, m, text) => chkShel(p, m, text, false) }, { id: 'shelter-said', re: /^Out of doors, with nowhere to go in\.$/, f: (p) => chkRoofless(p, false) },
+    { id: 'roof-said', re: RE_ROOF, f: (p, m) => chkRoofLit(p, m[1]) }, { id: 'moved-said', re: RE_MOVED, f: (p, m) => chkMoved(p, m) },
   ];
 
   // ---- a thought, the instant it is written ----
@@ -789,6 +896,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const text = e[1]; let m;
     if (ILL && (m = text.match(RE_ABED))) event('abed-why', p, text, chkAbedLine(p, m), e);
     if (ILL && (m = text.match(RE_WATER_SAID))) event('water-said', p, text, chkWaterSaid(p, m, true), e);
+    if (C.shelter && (m = text.match(RE_SHEL))) event('shelter-said', p, text, chkShel(p, m, text, true), e);      // (build 41)
+    if (C.shelter && /^(?:The storm has passed|The sky is quiet again)\.$/.test(text)) event('storm-passed', p, text, S.shel ? ['still-on', 'the shelter is still on'] : S.weather.kind === 'storm' ? ['storm', 'it is storming'] : null, e);
     const planTime = text === p.say && p.task && p.task.i === 0 && !p.task.t1;       // a plan just made: what it says, as it is said
     if ((m = text.match(RE_PLAY))) event('play-said', p, text, planTime ? playSaidAtPlan(p, m) : playSaidNow(p, m), e);
     if (planTime) {
@@ -970,6 +1079,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (ILL && (label === 'bring water' || label === 'get up to fetch water')) event('water-why', p, line, chkWaterWhy(p, label, why), list);
       if (typeof why === 'string' && (label === 'keep watch over the store' || / as an offer of peace$/.test(label))) event('war-why', p, line, chkWarWhy(p, label, why), list);
       if (typeof why === 'string' && /^walk out with /.test(label)) event('court-why', p, line, chkCourtWhy(p, label, why), list);
+      if (typeof why === 'string' && C.shelter && SHEL_LABELS.has(label)) event('shelter-why', p, line, chkShelWhy(p, label, why, list[0] && list[0][0] === label), list);      // (build 41)
       // (a reason that says the weather says it as it is when weighed: rain in a storm too, snow only in snow)
       if (typeof why === 'string' && (m = why.match(/^(?:it (?:is|was) (raining|snowing)|there (?:is|was) a (storm))$/))) { const wk = S.weather.kind, ok = m[1] === 'raining' ? wk === 'rain' || wk === 'storm' : m[1] === 'snowing' ? wk === 'snow' : wk === 'storm'; event('wet-claim', p, line, ok ? null : ['weather', `the weather was ${wk}`], list); }
       // (reasons are kept in the past tense, as they stood when weighed, which is now: both tenses are read)
@@ -1433,7 +1543,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     'walk down to the water': ['idle'], 'see what is in the store': ['idle'], 'pass the time at the well': ['idle'], 'walk out to the edge of the wood': ['idle'], 'sit indoors a while': ['idle'],
     // a plan set going by someone or something else (the honest-lines plan, fix 4: SETBY), and the row when nothing could be done
     'go and listen': ['listen'], 'run for shelter': ['flee'], 'face the wolf': ['fight'], 'go and see what fell': ['star'], 'go visiting': ['trade'], 'go and settle': ['found', 'settle'],
-    'go off alone': ['sulk'], 'join in': ['feast'], 'stand a moment and think again': ['idle'], 'be seen to': ['tended'], 'run from the wolves': ['flee'],
+    'go off alone': ['sulk'], 'join in': ['feast'], 'go in out of the storm': ['shelter'], 'stay in out of the storm': ['shelter'], 'go in out of the lightning': ['shelter'], 'stay in out of the lightning': ['shelter'], 'leave the valley': ['away'], 'get out from under a burning roof': ['flee'], 'stand a moment and think again': ['idle'], 'be seen to': ['tended'], 'run from the wolves': ['flee'],
   };
   const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
@@ -1509,7 +1619,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // before the act (from the checker's own table); a storm gathered by pointing, against the measure as the hour began
     if (C.HAND) {
       const TALL = { hut: 3.2, store: 2.4, pen: 1.1, oven: 1.6, well: 1.4, shrine: 2.6, monument: 3.4, loom: 2.6, tower: 6, tent: 1.9 };
-      const tallAt = (x, z) => { const all = []; for (const t of S.trees) if (!t.stump && !t.gone && Math.hypot(t.x - x, t.z - z) < 3) all.push({ ref: `t${t.id}`, h: (t.age < 10 ? 0.9 : t.age < 30 ? 2.2 : 4.2) * (t.dead ? 0.85 : 1), word: t.kind ? 'oak' : 'pine' }); for (const b of S.buildings) { const h = TALL[b.kind]; if (!h) continue; const dx = x - Math.max(b.x, Math.min(b.x + b.w, x)), dz = z - Math.max(b.z, Math.min(b.z + b.d, z)); if (Math.hypot(dx, dz) < 3) all.push({ ref: `b${b.id}`, h: h * (0.4 + 0.6 * Math.min(1, b.prog)), word: b.kind === 'monument' ? 'a standing stone' : b.kind === 'tent' ? 'a tent' : 'the roof of' }); } for (const q of S.people) if (!q.in && !q.gone && dist(at(q), [x, z]) < 1.5) all.push({ ref: `p${q.id}`, h: q.age < 12 ? 1.2 : 1.7, word: q.name }); return all; };
+      const tallAt = (x, z) => { const all = []; for (const t of S.trees) if (!t.stump && !t.gone && Math.hypot(t.x - x, t.z - z) < 3) all.push({ ref: `t${t.id}`, h: (t.age < 10 ? 0.9 : t.age < 30 ? 2.2 : 4.2) * (t.dead ? 0.85 : 1), word: t.kind ? 'oak' : 'pine' }); for (const b of S.buildings) { const h = TALL[b.kind]; if (!h) continue; const dx = x - Math.max(b.x, Math.min(b.x + b.w, x)), dz = z - Math.max(b.z, Math.min(b.z + b.d, z)); if (Math.hypot(dx, dz) < 3) all.push({ ref: `b${b.id}`, h: h * (0.4 + 0.6 * Math.min(1, b.prog)), word: b.kind === 'monument' ? 'a standing stone' : b.kind === 'tent' ? 'a tent' : 'the roof of' }); } for (const q of S.people) if (!q.in && !q.gone && !(q.io && q.io[1] > 0) && dist(at(q), [x, z]) < 1.5) all.push({ ref: `p${q.id}`, h: q.age < 12 ? 1.2 : 1.7, word: q.name }); return all; };
       const struck = (first, all) => { for (const ev of S.events.filter((e) => e.id >= first && e.type === 'omen' && e.d && 'struck' in e.d)) event('god-tallest', CHRON, ev.text, struckRes(ev, all), null); };
       const god = C.god; C.god = (kind, x, z) => { const first = S.next, all = kind === 'lightning' ? tallAt(Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))) : null, r = god(kind, x, z); if (all) struck(first, all); return r; };
       const due = C.handDue; C.handDue = (...a) => { const q = S.hand?.lightning?.q?.[0], first = S.next, all = q ? tallAt(q[0], q[1]) : null, r = due(...a); if (all) struck(first, all); return r; };
@@ -1543,6 +1653,35 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           return r; }; };
         tw('starin'); tw('starwork');
       }
+    }
+    // (build 41) in out of the storm: who was out of doors and awake as each was sent in, and where it was seen; each bolt
+    // called down, against who was under a roof as it fell; the households it struck, tallied here; the shelter's end
+    if (C.shelter) {
+      const shelter = C.shelter; C.shelter = (how, x, z, ev, vs) => {
+        for (const p of S.people) if (!p.gone && vs.includes(p.village) && !(p.shel && p.shel[1] === ev && p.shel[2] === how)) shelSeen.set(`${p.id}:${ev}:${how}`, { out: !p.in && !(p.io && p.io[1] > 0) && !p.asleep, storm: S.weather.kind === 'storm', x, z });
+        return shelter(how, x, z, ev, vs); };
+      const bolt = (call) => {
+        const first = S.next, inside = new Map(); for (const p of S.people) if (!p.gone && (p.in || (p.io && p.io[1] > 0))) inside.set(p.id, { b: p.in || p.io[0], n: p.wounds ? p.wounds.length : 0 });
+        const r = call();
+        for (const ev of S.events.filter((e) => e.id >= first && e.type === 'omen' && e.d && 'struck' in e.d)) {
+          const ref = ev.d.struck || '', id = +ref.slice(1), hurt = [...inside.keys()].map((k) => C.anyone(k)).filter((p) => p && (p.wounds || []).some((x) => x.ev === ev.id) || (ref === `p${p?.id}`));
+          event('struck-indoors', CHRON, ev.text, hurt.length ? ['struck-under-a-roof', `${hurt.map((p) => p.name).join(', ')} under a roof as it fell`] : null, null);
+          if (ref[0] === 'b') { const b = S.buildings.find((x) => x.id === id), lit = b && litB(b); if (lit) for (const [k, o] of inside) if (o.b === id) { const p = C.living(k); if (!p) continue; roofWho.set(k, ev.t); if (!p.task || p.task.k !== 'flee') event('struck-indoors', p, ev.text, ['stayed-under', `${p.name} stayed under the burning roof (${p.task ? p.task.k : 'idle'})`], null); } }
+          const hs = new Set(); if (ref[0] === 'p') { const q = C.anyone(id); if (q) hs.add(q.hh || q.id); } else if (ref[0] === 'b') for (const q of S.people) if (!q.gone && q.home === id && q.age >= ADULT) hs.add(q.hh || q.id);
+          for (const h of hs) { const L = (strikes41.get(h) || []).filter((x) => ev.t - x[0] < YEAR_H / 4); L.push([ev.t, ref]); strikes41.set(h, L); }
+        }
+        for (const ev of S.events.filter((e) => e.id >= first && e.type === 'moved')) { event('moved-away', CHRON, ev.text, movedRes(ev), null); strikes41.delete(ev.d.hh); }
+        return r; };
+      const god3 = C.god; C.god = (...a) => bolt(() => god3(...a));
+      const due3 = C.handDue; if (due3) C.handDue = (...a) => bolt(() => due3(...a));
+      const sky = C.skyWatch; C.skyWatch = (...a) => {
+        const was = S.shel ? { storm: !!S.shel.storm || S.weather.kind === 'storm', n: shelInSeen.size } : null, first = S.next, r = sky(...a);
+        for (const ev of S.events.filter((e) => e.id >= first && e.type === 'sheltered')) {
+          const n = sayN(ev.text, /\. (\S+) had gone in/);
+          event('storm-passed', CHRON, ev.text, !was ? ['no-shelter', 'no shelter was on'] : S.shel ? ['still-on', 'the shelter is still on'] : S.weather.kind === 'storm' ? ['storm', 'it is storming'] : /^The storm passed/.test(ev.text) !== was.storm ? ['storm-or-not', was.storm ? 'a storm was on' : 'no storm was on while they were in'] : n < was.n ? ['fewer', `${was.n} were seen in under a roof`] : null, null);
+        }
+        if (!S.shel) shelInSeen.clear();
+        return r; };
     }
     const daily = C.daily; if (daily) C.daily = (...a) => {
       const before = whoWasAbout(), first = S.next;
@@ -1655,8 +1794,31 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
 
   // ---- a look at everyone ----
+  // (build 41) while a shelter is on: who is in under a roof (the count the storm's end gives); a village that bars its doors
+  // when it thunders, an hour into the storm; a belief's line as told, never with a dropped saying
+  const BARRED_OK = new Set(['shelter', 'eat', 'drink', 'sleep', 'away', 'fight', 'flee', 'douse', 'bury', 'settle']);
+  function look41() {
+    if (S.shel) for (const p of S.people) if (!p.gone && p.shel && p.in && S.shel.vs.includes(p.village)) shelInSeen.add(p.id);
+    for (const v of S.villages) {
+      if (S.weather.kind !== 'storm' || v.pop <= 0 || !C.believes(v, 'storm-dead')) { barredSince.delete(v.id); continue; }
+      if (!barredSince.has(v.id)) barredSince.set(v.id, [S.t, 0]); const bs = barredSince.get(v.id); if (bs[1] || S.t - bs[0] < 1) continue; bs[1] = 1;      // (read once, an hour in)
+      for (const p of S.people) {
+        if (p.gone || p.village !== v.id || p.age < WALKS || p.asleep || (p.carry && p.carry[0] === 'body') || p.away) continue;
+        const k = p.task && p.task.k, inn = p.in || (p.io && p.io[1] > 0);
+        shown('doors-barred');
+        if (!p.shel || !(inn || (k && BARRED_OK.has(k)))) bad('doors-barred', p, p.say || '(no line)', `${p.name} of ${v.name} is out in the storm ${f1(S.t - bs[0])} h in (${k || 'idle'}${p.shel ? '' : ', not sent in'})`, p.shel ? 'out' : 'not-sent');
+      }
+    }
+    let i0 = S.events.length; while (i0 > 0 && S.events[i0 - 1].id > beliefId) i0--;
+    for (let i = i0; i < S.events.length; i++) {
+      const e = S.events[i]; beliefId = e.id; if (e.type !== 'belief') continue;
+      const told = w.said ? w.said(e) : e.text, kept = !/ (?:Hoarding is frowned on|Star-born children are watched closely|Strangers are fed before they are asked their names)\.$/.test(told);
+      event('saying-kept', CHRON, told, kept ? null : ['dropped-saying', 'a saying nobody does'], null);
+    }
+  }
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
+    if (C.shelter) look41();
     // (build 39) an omen's argument, as the tellers tell it now (sim.said): read for each such line of the last three days
     // (the events are read once each, as they come: such omens are kept while they are three days old or less)
     if (w.said) {
@@ -1831,6 +1993,38 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       ok('argued-evening: "argued all evening" of an omen at 05:00 fails; of one at 19:00 told after 22:00 passes, before it fails', arguedRes(om(day + 5), om(day + 5).text, day + 23)?.[0] === 'not-evening' && arguedRes(om(day + 19), om(day + 19).text, day + 22.5) === null && arguedRes(om(day + 19), om(day + 19).text, day + 20)?.[0] === 'before-it-ended');
       ok('argued-evening: "That evening" of an omen at 05:00 passes after 22:00 and fails at noon; "The next evening" of one at 23:00 passes the next night; "set them arguing" passes at once', arguedRes(om(day + 5), 'That evening Ash argued over what the lightning meant, and agreed on nothing.', day + 22) === null && arguedRes(om(day + 5), 'That evening Ash argued over what the lightning meant, and agreed on nothing.', day + 12)?.[0] === 'before-it-came' && arguedRes(om(day + 23), 'The next evening Ash argued over what the lightning meant, and agreed on nothing.', day + 46.5) === null && arguedRes(om(day + 5), 'The lightning set Ash arguing over what it meant.', day + 5) === null);
       if (w.said) { const e = { type: 'omen', ...om(S.t) }, h = S.t % 24, told = w.said(e); ok('argued-evening: the sim tells an omen just written as setting them arguing, unless it is the evening\'s end already', /set .* arguing over what it meant\.$/.test(told) || h >= 22 - 1e-9, told); }
+    }
+    if (C.shelter) { // (build 41) in out of the storm, the roof alight, the household leaving: on made-up lines
+      const keep = { shel: S.shel, pshel: p.shel, away: p.away, task: p.task, nev: S.events.length }, t = S.t, T = hm41(t), V = v.name;
+      ok('shelter: a time in words (14.1667 h is 14:10)', hm41(14 + 10 / 60) === '14:10' && hm41(24 + 0.5) === '00:30');
+      const cx = v.x + 0.5, cz = v.z + 0.5;
+      if (!(C.placeAt && C.placeAt(cx, cz))) ok('shelter-said: "over" the village at its fire passes; "west of" it there fails', whereRes(`over ${V}`, cx, cz) === null && whereRes(`west of ${V}`, cx, cz)?.[0] === 'where');
+      ok('shelter-said: "east of" a village 20 m east of it passes; "north of" it fails', (S.buildings.some((b) => b.kind === 'field' && b.v === v.id && cx + 20 >= b.x - 1 && cx + 20 <= b.x + b.w + 1 && cz >= b.z - 1 && cz <= b.z + b.d + 1) || (C.placeAt && C.placeAt(cx + 20, cz))) || (whereRes(`east of ${V}`, cx + 20, cz) === null && whereRes(`north of ${V}`, cx + 20, cz)?.[0] === 'where'));
+      const sh = (line) => { const m = line.match(RE_SHEL); return m ? chkShel(p, m, line, false) : ['no match']; };
+      p.task = null; S.shel = { vs: [v.id], t, x: cx, z: cz, ev: 0, how: 'gather', until: t, n: 0, in: [] };
+      p.shel = [t, 0, 'gather', `over ${V}`, 0, 0, 1];
+      ok('shelter-said: the storm seen gathering, at its hour, passes; another hour fails; a bolt for a storm fails', sh(`Saw the storm gather over ${V} at ${T}. Going in.`) === null && sh(`Saw the storm gather over ${V} at ${hm41(t + 2)}. Going in.`)?.[0] === 'wrong-time' && sh(`Saw lightning come down over ${V} at ${T}. Going in.`)?.[0] === 'wrong-how');
+      shelSeen.set(`${p.id}:0:gather`, { out: false, storm: true, x: cx, z: cz });
+      ok('shelter-said: "Saw" from one in or asleep as it came fails; "The storm came on" passes', sh(`Saw the storm gather over ${V} at ${T}. Going in.`)?.[0] === 'not-seen' && sh(`The storm came on at ${T}. Going in.`) === null);
+      shelSeen.delete(`${p.id}:0:gather`);
+      p.shel = [t, 0, 'barred', V, 0, 0, 0];
+      const holds = C.believes(v, 'storm-dead'); if (!holds) v.customs.push({ k: 'belief', b: 'storm-dead', since: t, text: '(selftest)' });
+      ok('doors barred: said of one\'s own village that holds it passes; of another village fails', sh(`Thunder. In ${V} the doors are barred when it thunders. Going in.`) === null && sh('Thunder. In Nowhere the doors are barred when it thunders. Going in.')?.[0] === 'not-theirs');
+      if (!holds) v.customs.pop();
+      ok('doors barred: said where it is not held fails', holds || sh(`Thunder. In ${V} the doors are barred when it thunders. Going in.`)?.[0] === 'not-held');
+      ok('shelter-why: the reason given matches as for the line', chkShelWhy(p, p.in ? 'stay in out of the lightning' : 'go in out of the lightning', `it thundered, and in ${V} we bar the doors when it thunders`)?.[0] === (holds ? undefined : 'not-held') && chkShelWhy(p, p.in ? 'go in out of the lightning' : 'stay in out of the lightning', 'the storm came on at 01:00')?.[0] === 'in-or-out');
+      S.shel = null; ok('shelter-said: once the shelter is over, the line fails', sh(`Thunder. In ${V} the doors are barred when it thunders. Going in.`)?.[0] === 'over');
+      roofWho.set(p.id, t); ok('roof-said: the hour the roof over them was lit passes; another fails; none lit fails', chkRoofLit(p, T) === null && chkRoofLit(p, hm41(t + 1))?.[0] === 'wrong-time' && (roofWho.delete(p.id), chkRoofLit(p, T)?.[0] === 'no-bolt'));
+      const mv = { id: -41, t, type: 'moved', text: '', who: [p.id], v: v.id, d: { hh: -41, n: 3, days: 2, home: 3, struck: ['b1', 'b1', 'b1'] } }; S.events.push(mv); p.away = -41;
+      const said = (line) => { const m = line.match(RE_MOVED); return m ? chkMoved(p, m) : ['no match']; };
+      ok('moved-said: the Chronicle\'s numbers pass; other numbers, or another village, fail', said(`Lightning has struck us three times in two days. We are leaving ${V}.`) === null && said(`Lightning has struck us four times in two days. We are leaving ${V}.`)?.[0] === 'wrong-count' && said('Leaving Nowhere with my family.')?.[0] === 'not-theirs');
+      strikes41.set(-41, [[t - 30, 'b1'], [t - 20, 'b1'], [t - 10, 'b1']]);
+      const mr = (d, text) => movedRes({ t, d: { hh: -41, ...d }, text });
+      ok('moved-away: three strikes on their home in two days passes; a wrong count, a wrong span or too few fail', mr({ n: 3, days: 2 }, `The X household packed up and left ${V} for good by the road: lightning had struck their home three times in two days.`) === null
+        && mr({ n: 2, days: 2 }, 'x their home twice in two days.')?.[0] === 'wrong-count' && mr({ n: 3, days: 2 }, `x their home three times in one day.`)?.[0] === 'wrong-days' && (strikes41.set(-41, [[t - 10, 'b1']]), mr({ n: 1, days: 1 }, 'x their home once in one day.'))?.[0] === 'too-few');
+      strikes41.delete(-41); S.events.length = keep.nev; S.shel = keep.shel; p.shel = keep.pshel; p.away = keep.away; p.task = keep.task;
+      if (w.said) { const b = { type: 'belief', text: `Ash told ${V} what it meant: wolves come for the greedy. They believe it. Hoarding is frowned on.` }; ok('saying-kept: a dropped saying is not told with its belief', !/Hoarding/.test(w.said(b)) && /They believe it\.$/.test(w.said(b)), w.said(b)); }
+      if (w.customSaid) ok('saying-kept: nor with the custom; a kept one is', w.customSaid({ k: 'belief', b: 'starborn', text: 'They hold a child born under a falling star is marked. Star-born children are watched closely.' }) === 'They hold a child born under a falling star is marked.' && w.customSaid({ k: 'belief', b: 'storm-dead', text: 'X. Doors are barred when it thunders.' }) === 'X. Doors are barred when it thunders.');
     }
     if (C.harvestIn) { // (build 40) the gifts' rules on made-up lines
       const A = { id: 1, name: 'Ash', x: 50, z: 50, pop: 20, food: 20 * 3.05 * 200, eaters: 20, days: 200 }, B = { id: 2, name: 'Bry', x: 80, z: 50, pop: 10, food: 10 * 3.05 * 600, eaters: 10, days: 600 }, C2 = { id: 3, name: 'Cal', x: 200, z: 50, pop: 9, food: 0, eaters: 9, days: 0 };

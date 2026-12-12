@@ -72,11 +72,11 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=40';
-import { SEASONS } from './world.js?b=40';
-import { NAME } from './town.js?b=40';
-import { ILL } from './sick.js?b=40';
-import { MOTIVE, STAGE } from './legends.js?b=40';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=41';
+import { SEASONS } from './world.js?b=41';
+import { NAME } from './town.js?b=41';
+import { ILL } from './sick.js?b=41';
+import { MOTIVE, STAGE } from './legends.js?b=41';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -1171,7 +1171,7 @@ export function storyOf(S, o = {}) {
   // the named place a spot lies in, and whether it had its name by hour t
   const placeOf = (x, z, t) => { let pl = null, pd = Infinity; for (const p of S.places) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.r && d < pd) { pl = { id: p.id, name: p.name, named: p.t == null || t >= p.t }; pd = d; } } return pl; };
   const lineOf = (id) => { const ix = index(), j = id ? ix.at(id) : -1; return j >= 0 ? ix.E[j] : null; };
-  const brief = (e) => (e ? { id: e.id, text: e.text, t: e.t, date: label(e.t), v: e.v, village: e.v != null && vil(e.v) ? V(e.v) : null } : null);
+  const brief = (e) => (e ? { id: e.id, text: told(e), t: e.t, date: label(e.t), v: e.v, village: e.v != null && vil(e.v) ? V(e.v) : null } : null);
 
   // legend(id): one tale (null: no tale of that id).
   //   { id, title, kind, stage, stageWords, far, lost, lostDate, last (the last who knew a lost tale), hero ({ id, name } or
@@ -1277,7 +1277,7 @@ export function storyOf(S, o = {}) {
       const ident = (c) => (c.k === 'festival' ? `festival:${c.name}:${c.tale}` : c.k === 'saying' ? `saying:${c.m}` : c.k === 'belief' ? `belief:${c.b}` : c.k === 'taboo' ? `taboo:${c.what}:${Math.round(c.x)}:${Math.round(c.z)}` : c.k);
       const rows = new Map();
       for (const v of S.villages) for (const c of v.customs) {
-        const key = ident(c); let r = rows.get(key); if (!r) rows.set(key, r = { key, k: c.k, what: WHAT[c.k] || 'a custom', name: c.name || '', text: c.text, tale: c.tale ? (ix.tales.get(c.tale) ? { id: c.tale, title: title(ix.tales.get(c.tale)) } : null) : null, all: [] });
+        const key = ident(c); let r = rows.get(key); if (!r) rows.set(key, r = { key, k: c.k, what: WHAT[c.k] || 'a custom', name: c.name || '', text: o.customSaid ? o.customSaid(c) : c.text, tale: c.tale ? (ix.tales.get(c.tale) ? { id: c.tale, title: title(ix.tales.get(c.tale)) } : null) : null, all: [] });
         r.all.push({ v: v.id, name: v.name, pop: v.pop, founded: v.founded, t: c.since, date: label(c.since), line: brief(at.get(`${v.id}@${c.since}`) || null) });
       }
       const out = [];
@@ -1334,4 +1334,4 @@ export function storyOf(S, o = {}) {
   return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c) }); }
