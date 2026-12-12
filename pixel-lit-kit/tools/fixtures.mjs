@@ -33,7 +33,8 @@
 //                          set against ensemble.json: within the chaos, or which headline statistics moved; about five
 //                          minutes on four cores)
 // --dir is the sim that makes the measuring fixtures, golden.json, ensemble.json, ensemble-calib.json and rnd-stream.json
-// (default demo/saga): they record the world of build WORLD (27, the first build since F0 to change the world: the fire's
+// (default demo/saga): they record the world of build WORLD (33, the last build to change the world: wars, a village's
+// watch over its store and offers of peace, blame held until something new is seen; before it build 27: the fire's
 // wood kept, a gathering's fire fed). The saved worlds of build 24 (saga-b24-y3, saga-b24-y10, saga-chain-b24,
 // saga-g3-start) stay build 24's: they are made and checked by build 24's own sim (79edf51), as the saga-bNN-d40 are by
 // theirs, whatever --dir says (until build 26 demo/saga lived build 24's world exactly and made them). Old builds come
@@ -50,7 +51,7 @@ import { pathToFileURL, fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(HERE, '..');
-export const WORLD = 27;                                                  // (the build whose world the measuring fixtures record)
+export const WORLD = 33;                                                  // (the build whose world the measuring fixtures record)
 export const FIX = path.join(ROOT, 'test/fixtures');
 const args = (argv = process.argv.slice(2)) => Object.fromEntries(argv.map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
 const DAY = 24 * 3600000;

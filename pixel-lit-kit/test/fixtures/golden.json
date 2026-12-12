@@ -1,9 +1,9 @@
 {
- "about": "Golden points (F0, build 27's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
+ "about": "Golden points (F0, build 33's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
-  "build": 27
+  "build": 33
  },
  "points": {
   "G1": {
@@ -53,7 +53,7 @@
     "50": "2e8dd12e"
    },
    "end": {
-    "hash": "c7d77b7d",
+    "hash": "a556281a",
     "births": 0,
     "deaths": 0,
     "byCause": {},
