@@ -160,8 +160,12 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
       // dice's to say and changes with every build that changes the world (in build 27's world one brought on day 20 is
       // taken by nobody, one brought on day 30 by three): so the spotted fever is brought again every
       // twenty days until somebody has taken it, and both worlds live on past their days, to at most twice as long, until
-      // a first fever and a taking have both been seen. What is checked of each case, entry and choice is the same.)
-      ['seed 7 from its founding, the spotted fever brought on day 30 (and each twenty days until it is taken), 60 days or until a taking', () => createSim({ seed: 7 }), 60, (w, day, seen) => { if (day >= 30 && (day - 30) % 20 === 0 && !seen.take) w.C.sickForce(w.S.villages.find((u) => u.pop), 'pox', { now: 1 }); }],
+      // a first fever and a taking have both been seen. What is checked of each case, entry and choice is the same.
+      // The fever comes with a stranger, and a village takes a stranger in only with food to spare (wild.js arrive: 45 days
+      // with one more mouth): since build 34, in whose world the stranger of day 30 gave it to nobody and the store then
+      // ran down, every stranger after him was sent on and the fever was never brought again. So before each bringing the
+      // store is made up, where it is short, to what takes one more mouth in; build 33's world never needed it.)
+      ['seed 7 from its founding, the spotted fever brought on day 30 (and each twenty days until it is taken), 60 days or until a taking', () => createSim({ seed: 7 }), 60, (w, day, seen) => { if (day >= 30 && (day - 30) % 20 === 0 && !seen.take) { const C = w.C, v = w.S.villages.find((u) => u.pop), short = 46 * 3.05 * (C.eaters(v) + 1) - C.foodOf(v); if (short > 0) v.stock.grain += short; C.sickForce(v, 'pox', { now: 1 }); } }],
       ['s13, a build-19 world, 45 days or until a first fever and a taking', () => createSim({ state: gz(OLD) }), 45],
     ];
     for (const [name, make, days, each] of worlds) {
