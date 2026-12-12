@@ -35,6 +35,8 @@ function lay(s) {
     blows: s.blows, thief: s.thief, sat: s.sat, healTale: s.healTale, gone: s.gone,
     // lying sick: when they last drank and which of their household saw it (ids), and who last brought them water and when ([id, t])
     drank: s.drank, drankBy: s.drankBy, brought: s.brought,
+    // (build 40) a blade beaten out of sky-iron, by its name
+    blade: s.blade,
   };
 }
 // What somebody is doing: the plan (its kind, steps, the step it is on, the path being walked, when the step under way
@@ -63,6 +65,8 @@ function layAnimal(s) {
   return {
     id: s.id, type: s.type, x: s.x, z: s.z, heading: s.heading, act: s.act, leg: s.leg, wake: s.wake, wseq: s.wseq, hp: s.hp, born: s.born, sex: s.sex,
     v: s.v, hx: s.hx, hz: s.hz, pack: s.pack, raid: s.raid, mum: s.mum, due: s.due, res: s.res, shorn: s.shorn, held: s.held, gone: s.gone,
+    // (build 40) a called wolf gone back over the edge of the land
+    left: s.left,
   };
 }
 
@@ -90,6 +94,8 @@ function layVillage(s) {
     perBed: s.perBed, lambed: s.lambed, lastSplit: s.lastSplit, why: s.why, settled: s.settled, hungerYears: s.hungerYears,
     // those lying sick and thirsty at the last hour (ids), for whoever should bring them water
     thirsty: s.thirsty,
+    // (build 40) tools of sky-iron still keeping their edge, and the sky-iron's coming to its forge
+    starTools: s.starTools, starEv: s.starEv,
   };
 }
 

@@ -67,7 +67,7 @@ function trial(kind, press) {
     packsLeft: evs.filter((e) => e.type === 'wolves' && /set off back to the hills/.test(e.text)).length, wolvesStarved: evs.filter((e) => e.type === 'wolves' && /starved/.test(e.text)).length, deerTaken: evs.filter((e) => e.type === 'wolves' && /pulled down/.test(e.text)).length,
     households: evs.filter((e) => e.type === 'stranger' && e.d && e.d.to === e.d.asked).length, sentOn: evs.filter((e) => e.type === 'stranger' && e.d && e.d.to !== e.d.asked).length, turnedAway: evs.filter((e) => e.type === 'refused').length,
     newcomers: evs.filter((e) => e.type === 'stranger').reduce((n, e) => n + e.who.length, 0), fed: evs.filter((e) => e.type === 'plenty').length, skyiron: evs.filter((e) => e.type === 'skyiron').map((e) => e.text) };
-  if (chk) { const hard = honest.hardBreaks(chk.run); r.hard = hard.map((b) => `${b.rule} x${b.n}`); r.hardEx = hard.slice(0, 3).map((b) => b.ex?.[0] ? `${b.ex[0].when} ${b.ex[0].who}: "${b.ex[0].line}" -- ${b.ex[0].truth}` : b.rule); r.errors = chk.run.errors.slice(0, 2); const R = chk.run.rules; r.read = { tallest: R['god-tallest'].events, gathered: R['storm-gathered'].events, argued: R['argued-evening'].events }; }
+  if (chk) { const hard = honest.hardBreaks(chk.run); r.hard = hard.map((b) => `${b.rule} x${b.n}`); r.hardEx = hard.slice(0, 3).map((b) => b.ex?.[0] ? `${b.ex[0].when} ${b.ex[0].who}: "${b.ex[0].line}" -- ${b.ex[0].truth}` : b.rule); r.errors = chk.run.errors.slice(0, 2); const R = chk.run.rules; r.read = { tallest: R['god-tallest'].events, gathered: R['storm-gathered'].events, argued: R['argued-evening'].events, household: R['household-store']?.events, fed: R['bounty-fed']?.events, hills: R['wolves-hills']?.events, skyiron: R['skyiron-said']?.events }; }
   return r;
 }
 
@@ -112,6 +112,14 @@ if (OWN) {
   check('kept: the allowance, the measure and the acts waiting their turn are in the save', JSON.stringify(b.hand().lightning) === JSON.stringify(h) && h.q === 2 && h.n === 3, JSON.stringify(h));
   a.stepMs(120000); b.stepMs(120000);
   check('kept: a world saved and loaded mid-wait lives on as the one that was not (the waiting bolts fall in both)', a.hash() === b.hash() && a.hand().lightning.q === 0 && a.S.gods === g0 + 3, `${a.hash()} ${b.hash()} gods ${a.S.gods}`);
+  // (build 40) the gifts' own state kept: a household on the road, a called pack, sky-iron on its way to the forge, saved
+  // and loaded part way, lives on as the world that was not
+  if (!LONG) {
+    const e = createSim({ state: text }), S = e.S, u = S.villages.filter((x) => x.pop > 0).sort((p, q) => q.pop - p.pop)[0], out = S.people.find((p) => p.village === u.id && !p.gone && !p.in);
+    e.god('stranger', u.x + 2, u.z + 2); e.god('wolves', u.x + 10, u.z + 10); const at = out ? e.pos(out, [0, 0, -1]) : [u.x + 4, u.z + 4]; e.god('star', at[0] + 2, at[1] + 2); e.stepMs(40 * 60000);
+    const f = createSim({ state: e.save() }); e.stepMs(6 * 3600000); f.stepMs(6 * 3600000);
+    check('kept (build 40): a household on the road, a called pack and sky-iron saved and loaded part way live on as the world that was not', e.hash() === f.hash(), `${e.hash()} ${f.hash()}`);
+  }
   const c = createSim({ state: text }); c.stepMs(3600000); const d = createSim({ state: text }); d.stepMs(3600000);
   check('a world nobody pressed in has no hand, and is the same world', !c.S.hand && c.hash() === d.hash());
 }

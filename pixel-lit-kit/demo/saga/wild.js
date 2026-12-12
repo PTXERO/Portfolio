@@ -429,11 +429,15 @@ export function installWild(C) {
   // what they carry (a sack of corn each grown one). The village nearest where it was pointed is asked. Its head counts the
   // store against the mouths, its own and theirs, with what they carry, to the next harvest (the corn stands ripe about
   // the 150th day of the year; from then until the 240th it is harvest now): it must last that long and a fortnight over,
-  // and never less than 45 days. When it would not, they are sent on to the nearest village within 90 m whose store would,
-  // and walk on there; with none, they are turned away. Each line says the numbers it was decided on (e.d).
+  // and never less than 45 days. And a roof: from a month before the winter (the 244th day on) they are taken in only where
+  // a home stands with room for all of them (build 39's flood killed of the cold, not of hunger: 57 of 64 dead in 150
+  // days were strangers sleeping out in the winter); earlier in the year they may raise their own. When either fails,
+  // they are sent on to the nearest village within 90 m where neither does, and walk on there; with none, they are turned
+  // away. Each line says what it was decided on (e.d): the days, the harvest, the roof.
   const HARVEST = 150, harvestIn = () => { const d = calendar().doy; return d < HARVEST ? HARVEST - d : d < 240 ? 0 : 365 + HARVEST - d; };
   const lasts = (u, n, corn) => (C.foodOf(u) + corn) / ((C.eaters(u) + n) * 3.05);
-  const enough = (days, hv) => days >= Math.max(45, hv + 14);
+  const enough = (days, hv) => days >= Math.max(45, hv + 14), coming = () => calendar().doy >= 244;
+  const fits = (u, n, corn, hv) => enough(lasts(u, n, corn), hv) && (!coming() || !!C.roomFor(u, n));
   C.harvestIn = harvestIn;
   // (the road into a village: the made road's tile furthest from its fire within 30 m, if it has one)
   const roadEnd = (v) => { let b = null, bd = 0; for (let dz = -30; dz <= 30; dz++) for (let dx = -30; dx <= 30; dx++) { const x = Math.floor(v.x) + dx, z = Math.floor(v.z) + dz; if (!T.inside(x, z) || !L.road[z * N + x]) continue; const d = dx * dx + dz * dz; if (d <= 900 && d > bd) { bd = d; b = [x + 0.5, z + 0.5]; } } return b; };
@@ -441,12 +445,14 @@ export function installWild(C) {
     const n = 2 + Math.floor(rnd(S) * 4), corn = Math.round(between(S, 30, 70)), hv = harvestIn(), fam = houseName(S), head = C.living(v.head);
     const road = roadEnd(v), came = road ? 'came up the road' : 'came in from the edge of the land', d0 = lasts(v, n, corn), kin = n === 2 ? 'a man and a woman' : `a couple and ${n === 3 ? 'a child' : `${num(n - 2)} children`}`, hvw = hv ? `the harvest is ${num(hv)} days off` : 'it is harvest now';
     const asked = `The ${fam} household, ${kin}, ${came} to ${v.name} with ${num(corn)} measures of corn and asked for a place at the fire.`;
-    let to = v;
-    if (!enough(d0, hv)) to = best(S.villages.filter((u) => u !== v && u.pop > 0 && dist(u.x, u.z, v.x, v.z) < 90 && enough(lasts(u, n, corn), hv)), (u) => -dist(u.x, u.z, v.x, v.z));
-    const d = { days: Math.round(d0), harvest: hv, n, corn, asked: v.id, to: to ? to.id : 0, at: to ? Math.round(lasts(to, n, corn)) : 0 };
+    let to = v; const cold = coming(), roof0 = C.roomFor(v, n), fed0 = enough(d0, hv);
+    if (!fits(v, n, corn, hv)) to = best(S.villages.filter((u) => u !== v && u.pop > 0 && dist(u.x, u.z, v.x, v.z) < 90 && fits(u, n, corn, hv)), (u) => -dist(u.x, u.z, v.x, v.z));
+    const roof = to ? C.roomFor(to, n) : null;
+    const d = { days: Math.round(d0), harvest: hv, n, corn, asked: v.id, to: to ? to.id : 0, at: to ? Math.round(lasts(to, n, corn)) : 0, cold, roof0: roof0 ? roof0.id : 0, roof: roof ? roof.id : 0 };
+    const noRoof = fed0 && cold && !roof0 ? '; and no home there has room for them, with the winter coming' : '';
     if (!to) {
-      if (head) C.note(head, `Turned the ${fam} household away: with ${num(n)} more to feed the store would last ${num(d.days)} days, and ${hvw}.`);
-      return emit('refused', `${asked} ${head ? head.name : v.name} turned them away: with them the store would last ${num(d.days)} days, and ${hvw}. No village near could take them in.`, { who: head ? [head.id] : [], v: v.id, because: [god], w: 2, d });
+      if (head) C.note(head, `Turned the ${fam} household away: with ${num(n)} more to feed the store would last ${num(d.days)} days, and ${hvw}${noRoof}.`);
+      return emit('refused', `${asked} ${head ? head.name : v.name} turned them away: with them the store would last ${num(d.days)} days, and ${hvw}${noRoof}. No village near could take them in.`, { who: head ? [head.id] : [], v: v.id, because: [god], w: 2, d });
     }
     const [sx, sz] = edge(v), folk = [];
     const one = (o) => { const p = C.newPerson({ village: to.id, x: clamp(sx + between(S, -1, 1), 0.05, N - 0.05), z: clamp(sz + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.5, thirst: 0.45, rest: 0.5 }); folk.push(p); return p; };
@@ -454,13 +460,15 @@ export function installWild(C) {
     const mum = a.sex === 'f' ? a : b, dad = a.sex === 'f' ? b : a;
     for (let i = 2; i < n; i++) { const c = one({ age: between(S, 3, 14), mother: mum.id, father: dad.id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; }
     a.carry = ['grain', Math.ceil(corn / 2)]; b.carry = ['grain', corn - Math.ceil(corn / 2)];
-    const sent = to !== v, why = sent ? `${v.name} could not keep us: with us its store would last ${num(d.days)} days, and ${hvw}. Going on to ${to.name}, which can.` : `${road ? 'Come up the road' : 'Come in from the edge of the land'} with my family and what we carry. Looking for a place at ${v.name}'s fire.`;
+    if (roof) for (const p of folk) p.home = roof.id;                          // (the home with room is theirs: see town.js rehouse)
+    const sent = to !== v, why = sent ? `${v.name} could not keep us: ${noRoof ? 'no home there had room for us, with the winter coming' : `with us its store would last ${num(d.days)} days, and ${hvw}`}. Going on to ${to.name}, which can.` : `${road ? 'Come up the road' : 'Come in from the edge of the land'} with my family and what we carry. Looking for a place at ${v.name}'s fire.`;
     for (const p of folk) plan(p, 'settle', [...(road ? [['go', road[0] + between(S, -0.4, 0.4), road[1] + between(S, -0.4, 0.4)]] : []), ...(sent ? [['go', ...C.yardAt(v, between(S, -1, 1), 1.5)], ['do', 90, 'idle']] : []), ['go', ...C.yardAt(to, between(S, -1, 1), 1)], ['fx', 'join', to.id], ...(p.carry ? [['go', to.sx, to.sz], ['fx', 'give']] : [])], p.age >= 16 ? why : sent ? `Going on to ${to.name} with my family.` : `${road ? 'Come up the road' : 'Come in from the edge of the land'} with my family.`);
     if (chance(S, 0.5)) C.farTale(a);
     to.pop = C.members(to).length; C.sky('road', sx, sz);
+    const home = roof ? ` ${roof.kind === 'tent' ? 'A tent' : 'A hut'} at ${to.name} has room for them.` : ' They will have to raise a roof of their own before the winter.';
     if (head && !sent) C.note(head, `Took the ${fam} household in: with them the store will last ${num(d.days)} days, and ${hvw}.`);
-    return emit('stranger', sent ? `${asked} ${v.name} sent them on to ${to.name}: with them its store would last ${num(d.days)} days, and ${hvw}. ${to.name}'s would last ${num(d.at)}.`
-      : `${asked} ${head ? head.name : v.name} took them in: with them the store will last ${num(d.days)} days, and ${hvw}.`, { who: folk.map((p) => p.id), v: to.id, x: sx, z: sz, because: [god], w: 3, d });
+    return emit('stranger', sent ? `${asked} ${v.name} sent them on to ${to.name}: with them its store would last ${num(d.days)} days, and ${hvw}${noRoof}. ${to.name}'s would last ${num(d.at)}.${home}`
+      : `${asked} ${head ? head.name : v.name} took them in: with them the store will last ${num(d.days)} days, and ${hvw}.${home}`, { who: folk.map((p) => p.id), v: to.id, x: sx, z: sz, because: [god], w: 3, d });
   }
   // The good year feeds the hungry. The hungriest village within 60 m of where it was pointed whose store is under 20
   // days' food: the bushes about it bear out of season, its growing corn picks up, and food enough to bring its store to

@@ -279,6 +279,8 @@ export function installTown(C) {
   // --- homes ----------------------------------------------------------------------
   const dwellers = (b) => S.people.filter((p) => p.home === b.id && !p.gone).length;
   const household = (p) => S.people.filter((q) => !q.gone && q.village === p.village && (q === p || q.id === p.spouse || (q.hh && q.hh === p.hh) || (q.age < ADULT && (q.mother === p.id || q.father === p.id || q.guardian === p.id || q.mother === p.spouse || q.father === p.spouse))));
+  // (build 40) a home with room for n more, the emptiest (a household a god sends is taken in only under a roof, in the cold)
+  C.roomFor = (v, n) => best(homes(v).filter((h) => BUILD[h.kind].cap - dwellers(h) >= n), (h) => -dwellers(h) * 10 - h.id / 1e6);
   function rehouse(v) {                                                     // put the homeless under any roof with room; returns how many are still without
     const hs = homes(v); let out = 0;
     for (const p of C.members(v)) {

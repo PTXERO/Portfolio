@@ -59,6 +59,7 @@ const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
 const SIMHASH = crypto.createHash('sha1').update(fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n')).digest('hex').slice(0, 10);
 const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.join(DIR, 'sim.js')).href);
 const { sunrise, sunset } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
+const { BUILD } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
 // (sickness, build 22 on: the kinds in the villagers' words; an older sim has none, and the sickness rules then read nothing)
 const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileURL(path.join(DIR, 'sick.js')).href)).ILL : null;
 const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
@@ -1516,7 +1517,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         for (const ev of S.events.filter((e) => e.id >= first && e.type === 'storm' && /^A storm gathered over /.test(e.text))) event('storm-gathered', { name: '(chronicle)', family: '', age: 30, id: 0 }, ev.text, m < C.HAND.lightning[2] ? ['too-little', `the measure was ${m.toFixed(2)}`] : was === 'storm' ? ['storm-already', 'the sky was a storm already'] : null, null);
         return r; };
       // (build 40) the gifts: a household's welcome and a good year's food, read against each village's store just before
-      const vills = () => new Map(S.villages.map((v) => [v.id, { id: v.id, name: v.name, x: v.x, z: v.z, pop: v.pop, food: C.foodOf(v), eaters: C.eaters(v), days: C.foodDays(v) }]));
+      const roomsOf = (v) => S.buildings.filter((b) => b.v === v.id && b.prog >= 1 && BUILD[b.kind]?.home).map((b) => [b.id, BUILD[b.kind].cap - S.people.filter((p) => p.home === b.id && !p.gone).length]);
+      const vills = () => new Map(S.villages.map((v) => { const rooms = roomsOf(v); return [v.id, { id: v.id, name: v.name, x: v.x, z: v.z, pop: v.pop, food: C.foodOf(v), eaters: C.eaters(v), days: C.foodDays(v), rooms, room: rooms.reduce((m, r) => Math.max(m, r[1]), 0) }]; }));
       const gifts = (first, before, hv, spot) => { for (const ev of S.events.filter((e) => e.id >= first)) {
         if ((ev.type === 'stranger' || ev.type === 'refused') && ev.d && ev.d.asked != null) event('household-store', CHRON, ev.text, householdRes(ev, before, hv), null);
         else if (ev.type === 'plenty') event('bounty-fed', CHRON, ev.text, plentyRes(ev, before, spot, C.foodDays(S.villages.find((v) => v.id === ev.v))), null); } };
@@ -1612,11 +1614,13 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   const lastsOf = (x, d) => (x.food + d.corn) / ((x.eaters + d.n) * 3.05), sayN = (text, re) => { const m = text.match(re); return m ? wordNum(m[1]) : -1; };
   function householdRes(ev, before, hv) {
     const d = ev.d, b = before.get(d.asked); if (!b) return ['no-village', `village #${d.asked} was not there`];
-    const need = Math.max(45, hv + 14), D = lastsOf(b, d), ok = D >= need;
+    const need = Math.max(45, hv + 14), D = lastsOf(b, d), roofed = (x) => !d.cold || (x.room || 0) >= d.n, ok = D >= need && roofed(b);
+    if (d.roof && !(before.get(d.to)?.rooms || []).some((r) => r[0] === d.roof && r[1] >= d.n)) return ['no-room', `home #${d.roof} had no room for ${d.n}`];
+    if (/no home there has room for them/.test(ev.text) && (b.room || 0) >= d.n) return ['had-room', `${b.name} had a home with room for ${b.room}`];
     if (d.harvest !== hv) return ['wrong-harvest', `the harvest was ${hv} days off, not ${d.harvest}`];
     if (Math.round(D) !== d.days || sayN(ev.text, / (?:would|will) last (\S+) days/) !== d.days) return ['wrong-days', `the store with them would have lasted ${D.toFixed(1)} days; the line says ${d.days}`];
-    const able = [...before.values()].filter((x) => x.id !== d.asked && x.pop > 0 && Math.hypot(x.x - b.x, x.z - b.z) < 90 && lastsOf(x, d) >= need).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
-    if (ev.type === 'stranger' && d.to === d.asked) return ok ? null : ['taken-short', `${b.name} took them in on ${D.toFixed(1)} days, with ${need} wanted`];
+    const able = [...before.values()].filter((x) => x.id !== d.asked && x.pop > 0 && Math.hypot(x.x - b.x, x.z - b.z) < 90 && lastsOf(x, d) >= need && roofed(x)).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+    if (ev.type === 'stranger' && d.to === d.asked) return ok ? null : ['taken-short', `${b.name} took them in on ${D.toFixed(1)} days, with ${need} wanted${roofed(b) ? '' : ', and no roof, the winter coming'}`];
     if (ok) return ['sent-with-enough', `${b.name}'s store would have lasted ${D.toFixed(1)} days, ${need} wanted`];
     if (ev.type === 'refused') return able.length ? ['someone-could', `${able[0].name} could have taken them in`] : null;
     return able[0]?.id !== d.to ? ['not-nearest-able', `sent to #${d.to}; the nearest able was ${able[0]?.name ?? 'none'}`] : Math.round(lastsOf(able[0], d)) !== d.at ? ['wrong-days-there', `${able[0].name}'s would have lasted ${lastsOf(able[0], d).toFixed(1)}`] : null;
@@ -1829,7 +1833,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (w.said) { const e = { type: 'omen', ...om(S.t) }, h = S.t % 24, told = w.said(e); ok('argued-evening: the sim tells an omen just written as setting them arguing, unless it is the evening\'s end already', /set .* arguing over what it meant\.$/.test(told) || h >= 22 - 1e-9, told); }
     }
     if (C.harvestIn) { // (build 40) the gifts' rules on made-up lines
-      const A = { id: 1, name: 'Ash', x: 50, z: 50, pop: 20, food: 20 * 3.05 * 200, eaters: 20, days: 200 }, B = { id: 2, name: 'Bry', x: 80, z: 50, pop: 10, food: 10 * 3.05 * 400, eaters: 10, days: 400 }, C2 = { id: 3, name: 'Cal', x: 200, z: 50, pop: 9, food: 0, eaters: 9, days: 0 };
+      const A = { id: 1, name: 'Ash', x: 50, z: 50, pop: 20, food: 20 * 3.05 * 200, eaters: 20, days: 200 }, B = { id: 2, name: 'Bry', x: 80, z: 50, pop: 10, food: 10 * 3.05 * 600, eaters: 10, days: 600 }, C2 = { id: 3, name: 'Cal', x: 200, z: 50, pop: 9, food: 0, eaters: 9, days: 0 };
       const before = new Map([[1, A], [2, B], [3, C2]]), dd = { n: 4, corn: 0 }, DA = Math.round(lastsOf(A, dd)), DB = Math.round(lastsOf(B, dd));
       const hh = (type, to, days, at, text) => ({ type, d: { days, harvest: 300, n: 4, corn: 0, asked: 1, to, at }, text });
       ok('household-store: sent on to the nearest village that can, with its days, passes; taken in short of the harvest fails; turned away while one could take them fails', householdRes(hh('stranger', 2, DA, DB, `Ash sent them on to Bry: with them its store would last ${DA} days, and the harvest is three hundred days off.`), before, 300) === null && householdRes(hh('stranger', 1, DA, 0, `Ash took them in: with them the store will last ${DA} days.`), before, 300)?.[0] === 'taken-short' && householdRes(hh('refused', 0, DA, 0, `Ash turned them away: with them the store would last ${DA} days.`), before, 300)?.[0] === 'someone-could');
