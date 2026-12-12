@@ -529,7 +529,7 @@ export function installWild(C) {
     const d = dist(a.x, a.z, pk.x, pk.z);
     if (d > 2.5) { const r = Math.min(1, 10 / d); if (amble(a, a.x + (pk.x - a.x) * r + between(S, -0.5, 0.5), a.z + (pk.z - a.z) * r + between(S, -0.5, 0.5))) return; }
     a.gone = true; a.left = 1; a.leg = null; C.sweep = true;
-    if (!S.animals.some((o) => o.pack === pk.id && !o.gone)) emit('wolves', 'The last of the called wolves went over the edge of the valley, back to the hills.', { x: pk.x, z: pk.z, because: [pk.ev], w: 1, d: { pack: pk.id } });
+    if (!S.animals.some((o) => o.pack === pk.id && !o.gone)) pk.dead = true, S.packs = S.packs.filter((o) => o !== pk), emit('wolves', 'The last of the called wolves went over the edge of the valley, back to the hills.', { x: pk.x, z: pk.z, because: [pk.ev], w: 1, d: { pack: pk.id } });
   }
 
   // --- the clock ------------------------------------------------------------------

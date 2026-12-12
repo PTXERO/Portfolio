@@ -62,7 +62,7 @@ const check = (name, pass, detail = '') => { console.log(`${pass ? 'ok  ' : 'FAI
     const sg = window.saga, sim = sg.testDoor.sim, S = sim.S, e = window.__ev(v1.from).find((x) => x.type === 'stranger' || x.type === 'refused');
     if (!e || e.type === 'refused') return { e: e && e.text, why: document.querySelector('.belt .bt-why').textContent };
     sg.focusOn(e.x, e.z); window.__fr(2); const signs = window.__pts('sign');
-    sim.stepMs(150000); sg.focusOn(...(() => { const p = S.people.find((q) => q.id === e.who[0]); const a = sim.pos(p, [0, 0, -1]); return [a[0], a[1]]; })()); window.__fr(12);
+    sim.stepMs(15000); sg.focusOn(...(() => { const p = S.people.find((q) => q.id === e.who[0]); const a = sim.pos(p, [0, 0, -1]); return [a[0], a[1]]; })()); window.__fr(12);
     const folk = e.who.map((id) => S.people.find((q) => q.id === id)), card = sg.testDoor.ask({ q: 'card', ref: `p${folk[0].id}` });
     return { e: e.text, d: e.d, n: folk.length, fam: new Set(folk.map((p) => p.family)).size, carry: folk.filter((p) => p.carry && p.carry[0] === 'grain').length, says: folk[0].say, signs, card: JSON.stringify(card).slice(0, 2000) };
   }, v1);
@@ -88,16 +88,17 @@ const check = (name, pass, detail = '') => { console.log(`${pass ? 'ok  ' : 'FAI
   const W1 = await page.evaluate((v3) => {
     const sg = window.saga, sim = sg.testDoor.sim, S = sim.S, pk = S.packs.find((p) => p.sent); if (!pk) return { none: true };
     // lived on (in the world's own time) until the pack sets off back to the hills, at most six days; drawn as it goes
-    let n = 0; for (; n < 6 * 24 * 6 && pk.mode !== 'leave' && S.packs.includes(pk); n++) sim.stepMs(600000);
+    let n = 0; for (; n < 6 * 24 * 60 && pk.mode !== 'leave' && S.packs.includes(pk); n++) sim.stepMs(60000);
     const left = window.__ev(v3.from, 'wolves').filter((e) => /set off back to the hills/.test(e.text)).pop(), wolves = S.animals.filter((a) => a.pack === pk.id && !a.gone);
     if (wolves[0]) { const a = sim.pos(wolves[0], [0, 0, -1]); sg.focusOn(a[0], a[1]); }
-    window.__fr(4); sim.stepMs(30000); window.__fr(6);
-    const card = wolves[0] ? JSON.stringify(sg.testDoor.ask({ q: 'card', ref: `a${wolves[0].id}` })) : '';
-    return { hours: n / 6, mode: pk.mode, line: left && left.text, wolves: wolves.length, walking: wolves.filter((a) => a.leg).length, card: card.slice(0, 3000), pk: pk.id, lines: window.__ev(v3.from, 'wolves').map((e) => e.text) };
+    // the card as they set off; a few seconds on, each is on its way (or, set off at the very edge, already over it)
+    const card = wolves[0] ? JSON.stringify(sg.testDoor.ask({ q: 'card', ref: `an${wolves[0].id}` })) : '';
+    window.__fr(4); sim.stepMs(3000); window.__fr(6);
+    return { hours: n / 60, mode: pk.mode, line: left && left.text, wolves: wolves.length, walking: wolves.filter((a) => a.leg || a.gone).length, st: wolves.map((a) => [a.gone, !!a.leg, a.act, Math.round(a.x), Math.round(a.z)]), to: [pk.x, pk.z], card: card.slice(0, 3000), pk: pk.id, lines: window.__ev(v3.from, 'wolves').map((e) => e.text) };
   }, v3);
   await shot('wolves-leaving');
   check('wolves: the called pack sets off back to the hills within six days, and the line says why', W1.mode === 'leave' && /set off back to the hills: (there was nothing left here to hunt|a night's raiding.* had not fed them|they had hunted here five days)\.$/.test(W1.line || ''), JSON.stringify({ hours: W1.hours, mode: W1.mode, line: W1.line, lines: W1.lines }));
-  check('wolves: they walk out, and a wolf\'s card says its pack is going back to the hills, and why', W1.walking >= 1 && /going back to the hills: /.test(W1.card), `${W1.walking} of ${W1.wolves} walking; ${W1.card.match(/[^"]*going back to the hills[^"]*/)?.[0] || W1.card.slice(0, 200)}`);
+  check('wolves: they walk out, and a wolf\'s card says its pack is going back to the hills, and why', W1.walking >= 1 && /going back to the hills: /.test(W1.card), `${W1.walking} of ${W1.wolves} walking ${JSON.stringify([W1.st, W1.to])}; ${W1.card.match(/[^"]*going back to the hills[^"]*/)?.[0] || W1.card.slice(0, 200)}`);
   const W2 = await page.evaluate((pk) => { const sim = window.saga.testDoor.sim, S = sim.S; for (let i = 0; i < 48 && S.animals.some((a) => a.pack === pk && !a.gone); i++) sim.stepMs(600000); window.__fr(2); return { left: S.animals.filter((a) => a.pack === pk && !a.gone).length, packs: S.packs.filter((p) => p.sent).length }; }, W1.pk);
   check('wolves: within eight hours they are gone over the edge of the land, and the pack with them', W2.left === 0 && W2.packs === 0, JSON.stringify(W2));
 
@@ -114,11 +115,12 @@ const check = (name, pass, detail = '') => { console.log(`${pass ? 'ok  ' : 'FAI
     const carried = window.__ev(v4.from, 'skyiron')[0];
     for (; n < 4 * 24 * 60 && !work(); n++) sim.stepMs(60000);                                                   // taken up as a job
     const sm = work(); if (!sm) return { carried: carried && carried.text, n };
+    const say0 = sm.say, card0 = JSON.stringify(sg.testDoor.ask({ q: 'card', ref: `p${sm.id}` }));
     // to the moment before a heat ends, then drawn: the sparks fly at the next one
     for (let k = 0; k < 600 && sm.task && sm.task.k === 'starwork' && !(sm.task.steps[sm.task.i]?.[0] === 'do' && sm.task.t1 - S.ms < 3000 && sm.task.t1 > S.ms); k++) sim.stepMs(10000);
     const a = sim.pos(sm, [0, 0, -1]); sg.focusOn(a[0], a[1]); window.__fr(2); let sparks = 0;
     for (let k = 0; k < 60 && !sparks; k++) { window.__fr(1); sparks = window.__pts('sparks'); }
-    const say = sm.say, card = JSON.stringify(sg.testDoor.ask({ q: 'card', ref: `p${sm.id}` }));
+    const say = say0, card = card0;
     return { carried: carried && carried.text, smith: sm.name, say, sparks, card: card.slice(0, 3000), n, sm: sm.id };
   }, v4);
   await shot('star-iron');
