@@ -189,7 +189,7 @@ const HELPERS = () => {
   check('the failure box offers the previous version', !!offer && offer.text === 'Try the previous version' && /\/prev\/saga\.html$/.test(offer.href), JSON.stringify(offer));
   await p2.click('[role=alert] a');
   await p2.waitForFunction(() => window.saga && window.saga.furniture, null, { timeout: 180000, polling: 100 });
-  const prev = await p2.evaluate(() => ({ at: location.pathname, b: ([...document.scripts].map((s) => s.src).join(' ').match(/diagnose\.js\?b=(\d+)/) || [])[1], box: !!document.querySelector('[role=alert]'), people: window.saga.testDoor.sim.S.people.length }));
+  const prev = await p2.evaluate(() => ({ at: location.pathname, b: ([...document.scripts].map((s) => s.src).join(' ').match(/diagnose\.js\?b=(\d+)/) || [])[1], box: !!document.querySelector('[role=alert]'), people: (window.saga.testDoor || window.saga).sim.S.people.length }));
   check('the previous version opens from there: build 34 at prev/saga.html, a valley drawn, no problem', prev.at.endsWith('/prev/saga.html') && prev.b === '34' && !prev.box && prev.people > 0 && !errs2.length, JSON.stringify(prev) + (errs2.length ? ' ' + errs2.slice(0, 2).join(' | ') : ''));
   await ctx2.close();
   console.log(`screenshots: ${shots.map((f) => path.relative(root, f)).join(', ')}`);

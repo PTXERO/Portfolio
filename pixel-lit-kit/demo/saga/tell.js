@@ -11,6 +11,7 @@
 //   ref {ref, want}           what a ref is: {ref, prefix, id, kind, family} and, wanted, name, short, at (where it is,
 //                             [x, z] in tiles), mark; null if it does not resolve
 //   prefixes                  the ref prefixes the teller knows
+//   views                     the viewer's own as this teller holds them (tell/base.js keepView)
 //   strip                     the strip's figures: {ms, cal, sky {kind, temp, dry}, pop, hungry [{id, name}], last {id, text}}
 //   clock                     the clock pane's: the strip's, t, sun {h, up, down}, seed, events, gods, first {x, z}
 //   line {id}                 a line's words
@@ -163,6 +164,7 @@ function answer(req) {
     case 'ref': return fact(req.ref, req.want);
     case 'prefixes': return UI.refPrefixes();
     case 'strip': return strip();
+    case 'views': return views.get();
     case 'clock': return clock();
     case 'line': { const e = S.events.find((x) => x.id === req.id); return e ? e.text : null; }
     case 'save': return sim.save();

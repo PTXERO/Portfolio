@@ -1,25 +1,13 @@
 {
   "note": "Places where the Saga page reads the world's state directly (test/reads.cjs). The total may only fall.",
-  "total": 205,
+  "total": 85,
   "files": {
     "demo/saga.js": 42,
     "demo/saga/page/ahead.js": 1,
-    "demo/saga/page/beasts.js": 6,
-    "demo/saga/page/book_lore.js": 14,
-    "demo/saga/page/book_people.js": 14,
-    "demo/saga/page/book_village.js": 8,
-    "demo/saga/page/cards.js": 38,
-    "demo/saga/page/clockpane.js": 14,
-    "demo/saga/page/coach.js": 1,
-    "demo/saga/page/folk.js": 1,
-    "demo/saga/page/furniture.js": 1,
-    "demo/saga/page/groundview.js": 12,
-    "demo/saga/page/houseview.js": 7,
-    "demo/saga/page/hub.js": 8,
-    "demo/saga/page/inview.js": 7,
-    "demo/saga/page/map.js": 1,
-    "demo/saga/page/shell.js": 1,
-    "demo/saga/page/statics.js": 25,
+    "demo/saga/page/groundview.js": 8,
+    "demo/saga/page/houseview.js": 4,
+    "demo/saga/page/hub.js": 9,
+    "demo/saga/page/statics.js": 17,
     "demo/saga/page/weatherview.js": 4
   }
 }

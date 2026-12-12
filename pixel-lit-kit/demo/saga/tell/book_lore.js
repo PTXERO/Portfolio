@@ -1,4 +1,4 @@
-// Emberwick Saga, the page: Lore (UI-1), what they believe. Build 25's Legends tab, by question:
+// Emberwick Saga, the teller (beside the simulation since build 37; page/books.js and page/cards.js show it): Lore (UI-1), what they believe. Build 25's Legends tab, by question:
 //   By the fire       who is telling which tale at each village's fire now, or told last, to how many, why, and what they
 //                     changed in the telling
 //   Tales             every tale, newest first, filtered by how far it has gone (fresh news, in living memory, legend,

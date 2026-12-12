@@ -1,4 +1,4 @@
-// Emberwick Saga, the page: People (UI-1), who's who. Build 25's People tab, by household: everyone, a page for each
+// Emberwick Saga, the teller (beside the simulation since build 37; page/books.js and page/cards.js show it): People (UI-1), who's who. Build 25's People tab, by household: everyone, a page for each
 // village, the dead, and Find by name. A household is a heading (its home, which opens the home's card), its people under
 // it oldest first, each a row with their face (made from their own colours, as their card's is), their name, what they do
 // and their age; a tap opens their card on the stack. The marks, said once in a key line: children in flame, sleepers

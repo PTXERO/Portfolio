@@ -1,4 +1,4 @@
-// Emberwick Saga, the page: the Chronicle (UI-1; on stories since build 29), what happened, and why. The record keeps one
+// Emberwick Saga, the teller (beside the simulation since build 37; page/books.js and page/cards.js show it): the Chronicle (UI-1; on stories since build 29), what happened, and why. The record keeps one
 // line for every thing that happened; the Chronicle shows it as stories (demo/saga/story.js, sim.story): a village's
 // hunger with the food carried to it, one pair's quarrel, an outbreak from its first case to its last, one line each.
 // Four zooms: Today, This season, This year and Eras (and, once somebody has come back, While away: everything since
@@ -339,7 +339,7 @@ export function away(from) {
 }
 
 export function install() {
-  keepView('chronicle', () => ({ great: view.great, open: new Set(view.open), unfold: new Map(view.unfold), years: new Set(view.years), more: view.more, page: view.page, away: view.away && { ...view.away } }),
+  keepView('chronicle', () => ({ great: view.great, open: [...view.open], unfold: [...view.unfold], years: [...view.years], more: view.more, page: view.page, away: view.away && { ...view.away } }),      // (as lists: words a server could send)
     (o) => { Object.assign(view, { great: o.great, open: new Set(o.open), unfold: new Map(o.unfold), years: new Set(o.years), more: o.more, page: o.page, away: o.away }); view.rows = []; });
   UI.book(30, 'chronicle', {
     label: 'Chronicle', key: 'c', question: 'What happened, and why?',

@@ -39,7 +39,11 @@ const med = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
   // the questions: every card reached from the people and the villages by its links and Also, each with all its sections
   // open; every book's every page; the strip, the clock, the map, the catch-up card
   T.bind(A);
-  const seen = new Set(), queue = [...A.S.villages.map((v) => `v${v.id}`), ...A.S.people.map((p) => `p${p.id}`)], reqs = [];
+  // (first a few of every kind the page can pick, the last lines on record, tales, places and the sky; then the villages and
+  // the people)
+  const few = (kind) => (T.answer({ q: 'list', kind }) || []).slice(0, 8);
+  const seeds = [...['gathering', 'grave', 'animal', 'lamp', 'fire', 'building', 'tree'].flatMap(few), ...A.S.events.slice(-12).map((e) => `e${e.id}`), ...A.S.tales.slice(0, 8).map((t) => `t${t.id}`), ...A.S.places.slice(0, 4).map((pl) => `pl${pl.id}`), 'wx0'];
+  const seen = new Set(), queue = [...seeds, ...A.S.villages.map((v) => `v${v.id}`), ...A.S.people.map((p) => `p${p.id}`)], reqs = [];
   while (queue.length && seen.size < 600) {
     const ref = queue.shift(); if (seen.has(ref)) continue; seen.add(ref);
     const a = T.answer({ q: 'card', ref, open: [] }); if (!a) continue;
@@ -49,6 +53,8 @@ const med = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
   }
   for (const bk of T.answer({ q: 'books' })) for (const pg of T.answer({ q: 'book', id: bk.id, op: 'pages' })) reqs.push(bk.card ? { q: 'book', id: bk.id, op: 'card', page: pg.id } : { q: 'book', id: bk.id, op: 'draw', page: pg.id });
   reqs.push({ q: 'strip' }, { q: 'clock' }, { q: 'away', from: A.S.events[Math.max(0, A.S.events.length - 400)].id }, { q: 'map', op: 'names' }, { q: 'map', op: 'dots' }, { q: 'map', op: 'pins', all: true, gap: 4 }, { q: 'founding' });
+  // (each asked with the viewer's own as they were at first, so that both tellers are asked the same: tell/base.js keepView)
+  const V0 = T.answer({ q: 'views' }); for (const r of reqs) r.views = V0;
   const kinds = new Map(); for (const r of reqs) if (r.q === 'card') { const k = T.answer({ q: 'ref', ref: r.ref })?.kind; if (k) kinds.set(k, (kinds.get(k) || 0) + 1); }
   // (a) plain data, and none of the world's own objects
   const world = new Set(); (function walk(x, d) { if (!x || typeof x !== 'object' || world.has(x) || d > 12) return; world.add(x); if (ArrayBuffer.isView(x)) return; for (const k in x) walk(x[k], d + 1); }(A.S, 0));

@@ -1,4 +1,4 @@
-// Emberwick Saga, the page: lives and places (build 31). Four cards that answer who somebody was, from what the record
+// Emberwick Saga, the teller (beside the simulation since build 37; page/books.js and page/cards.js show it): lives and places (build 31). Four cards that answer who somebody was, from what the record
 // holds (demo/saga/story.js: sim.story.life, family, familyName), each opened from a card and so on the stack: Back
 // returns to where it was opened from, and it has an address like any card.
 //   a life          (#card-life<id>) opened from a person's card, the living and the dead alike, by 'Her life' or 'His
@@ -232,7 +232,7 @@ function registerGrave() {
 }
 
 export function install() {
-  keepView('lives', () => new Map([...views].map(([id, v]) => [id, { open: new Set(v.open), unfold: new Map(v.unfold) }])), (o) => { views.clear(); for (const [id, v] of o) views.set(id, { open: new Set(v.open), unfold: new Map(v.unfold) }); });
+  keepView('lives', () => [...views].map(([id, v]) => [id, { open: [...v.open], unfold: [...v.unfold] }]), (o) => { views.clear(); for (const [id, v] of o) views.set(id, { open: new Set(v.open), unfold: new Map(v.unfold) }); });      // (as lists: words a server could send)
   // a life, a family and a family's name are pages about a person: each resolves as that person does, and asks the
   // record nothing until its card is open
   UI.refKind('life', 'life', { get: recOf, name: (p) => `${owns(p.name)} life`, short: () => [] });

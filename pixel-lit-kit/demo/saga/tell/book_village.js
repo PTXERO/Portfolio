@@ -1,4 +1,4 @@
-// Emberwick Saga, the page: the Village book (UI-1), how are we doing? One page for each village (‹ › and a swipe step
+// Emberwick Saga, the teller (beside the simulation since build 37; page/books.js and page/cards.js show it): the Village book (UI-1), how are we doing? One page for each village (‹ › and a swipe step
 // between them), and each page is that village's own card: its head ('17 souls · founded ... · looks to ...'), the now
 // (food in days, the fire), the gauge, and its sections, the stores, what is on their minds, what they need, who leads,
 // what is being built and why, what stands, the people over the years, why everything stands where it does, customs and
@@ -131,8 +131,10 @@ const most = (v) => { const col = 2 + S.villages.indexOf(v); return Math.max(v.p
 
 const order = () => [...S.villages.filter((v) => v.pop), ...S.villages.filter((v) => !v.pop)];
 export function install() {
-  keepView('village', () => new Map([...opened].map(([id, vw]) => [id, { open: new Set(vw.open), unfold: new Map(vw.unfold), whole: new Set(vw.whole), years: new Map(vw.years), here: vw.here, began: vw.began && { open: new Set(vw.began.open), unfold: new Map(vw.began.unfold), here: vw.began.here }, wars: vw.wars && { open: new Set(vw.wars.open), unfold: new Map(vw.wars.unfold), here: vw.wars.here } }])),
-    (o) => { opened.clear(); for (const [id, vw] of o) opened.set(id, { ...vw, rows: [], began: vw.began && { ...vw.began, rows: [] }, wars: vw.wars && { ...vw.wars, rows: [] } }); });
+  // (handed over as lists, words a server could send; taken back as the sets and maps they were)
+  const part = (p) => p && { open: [...p.open], unfold: [...p.unfold], here: p.here }, back = (p) => p && { open: new Set(p.open), unfold: new Map(p.unfold), here: p.here, rows: [] };
+  keepView('village', () => [...opened].map(([id, vw]) => [id, { open: [...vw.open], unfold: [...vw.unfold], whole: [...vw.whole], years: [...vw.years], here: vw.here, began: part(vw.began), wars: part(vw.wars) }]),
+    (o) => { opened.clear(); for (const [id, vw] of o) opened.set(id, { open: new Set(vw.open), unfold: new Map(vw.unfold), whole: new Set(vw.whole), years: new Map(vw.years), here: vw.here, rows: [], began: back(vw.began), wars: back(vw.wars) }); });
   UI.book(10, 'village', {
     label: 'Village', key: 'v', question: 'How are we doing?', swipe: true,
     help: 'One page for each village: what they have in store, what is on their minds, what they need, how the village began and whom it has looked to, what is being built and why, how its numbers went, and its stories year by year. ‹ and › (or a swipe) go from one village to the next.',
