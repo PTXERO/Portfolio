@@ -15,12 +15,12 @@
 // in words, the story's sentence, its lines as they were written, and what else happened at that spot, with 'Go there'
 // in a foot that stays in view; then the stories of the span that are of no one place (a tale that came new to three
 // villages), listed without a pin. Asked only while the big map shows.
-import * as hub from './hub.js?b=32';
-import { VCOL } from './hub.js?b=32';
-import { esc } from './cards.js?b=32';
-import { dateOf, timeHtml, placeHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=32';
-import { YEAR, SEASON, WALKS } from '../sim.js?b=32';
-import { WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=32';
+import * as hub from './hub.js?b=33';
+import { VCOL } from './hub.js?b=33';
+import { esc } from './cards.js?b=33';
+import { dateOf, timeHtml, placeHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=33';
+import { YEAR, SEASON, WALKS } from '../sim.js?b=33';
+import { WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=33';
 
 const FONT = '18.6667px "Jersey 10", ui-monospace, Menlo, Consolas, monospace';            // the size at which its dots are whole pixels
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };

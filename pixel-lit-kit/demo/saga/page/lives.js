@@ -18,9 +18,9 @@
 //                   them in the ground, the cause on record, their kin, and their life one tap away.
 // One form of date for one list: on a life the day itself, whole ("Year 4, Autumn 26"), since a life runs over years.
 // A reader: it asks sim.story only while one of these cards is open, keeps none of the world's state and writes nothing.
-import { UI, sim, village } from './hub.js?b=32';
-import { esc, cap, many, faceSvg, glyphSvg, SICK } from './cards.js?b=32';
-import { timeHtml, headHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=32';
+import { UI, sim, village } from './hub.js?b=33';
+import { esc, cap, many, faceSvg, glyphSvg, SICK } from './cards.js?b=33';
+import { timeHtml, headHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=33';
 
 const recOf = (id) => UI.resolve(`p${id}`)?.rec || null;
 const fullName = (p) => `${p.name}${p.family ? ` ${p.family}` : ''}`;
