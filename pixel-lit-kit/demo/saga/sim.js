@@ -44,6 +44,8 @@ function grownUp(S) {
   const N = S.N; if (!S.land.road) S.land.road = new Uint8Array(N * N); if (!S.land.paved) S.land.paved = new Uint8Array(TRAIL * TRAIL * N * N); if (!S.lamps) S.lamps = [];
   for (const a of S.animals) if (a.born == null) { const h = Math.imul(a.id, 0x9e3779b1) >>> 0; a.born = S.t - (1.2 + (h >>> 8) % 1000 / 1000 * (a.type === 'sheep' ? 5 : a.type === 'deer' ? 7 : 4)) * YEAR; a.sex = a.type === 'wolf' ? ((h >>> 3) & 1 ? 'f' : 'm') : (h >>> 3) % 3 ? 'f' : 'm'; }
   for (const t of S.trees) if (t.span == null) lifeOf(t);
+  // (build 33: the hour the truth came out about a naming, read from its line, so that blame held since is known to rest on it)
+  for (const r of S.rumours || []) if (!r.open && r.out == null && r.about !== r.truth) { const e = S.events.find((x) => x.type === 'truth' && x.because[0] === r.say); r.out = e ? e.t : r.t; }
   for (const n of S.nodes) if (n.type === 'bush' && n.born == null) n.born = S.t - (3 + (Math.imul(n.id, 0x9e3779b1) >>> 12) % 1000 / 1000 * 10) * YEAR;
 }
 // opts.prof: time each domain inside stepMs (C.prof, see stats.js); off by default, and the world is the same either way.
@@ -747,6 +749,11 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
           if ((job.k === 'water' && v.stock.water >= Math.max(8, v.pop)) || (job.k === 'cook' && v.stock.stew >= v.pop * 0.8)) continue;
           // (and food for a starving neighbour: none once what is there and on its way will see them through; see giftOpen)
           if (job.k === 'gift' && !C.giftOpen(v, village(job.id))) continue;
+          // (and no raid on a store where one of theirs was seen tonight, in a war: see C.warned)
+          if (job.k === 'raid' && C.warned(v, village(job.id))) continue;
+          // (and no watch kept for a war that has ended since the jobs were posted, nor an offer of peace carried with a raid or
+          // blow between them since: see C.peaceOpen)
+          if ((job.k === 'peace' && !C.peaceOpen(v, job.id)) || (job.foe && !C.warOf(v.id, job.foe))) continue;
           const jwhy = job.k === 'stoke' ? C.fireWhy(v) : job.why;
           const sk = job.skill ? p.skill[job.skill] : 3, old = p.age > ELDER && !job.light ? 0.6 : 1, mine = job.owner ? C.cares(p, job) : 1;
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;

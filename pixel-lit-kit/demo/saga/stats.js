@@ -50,7 +50,7 @@ export const DIGEST_KEYS = ['t', 'rng', 'people', 'animals', 'buildings', 'land.
 export const DIGEST_SKIP = ['version', 'ver', 'seq', 'next', 'hourAt', 'fireAt', 'ms', 'loreRev', 'yards', 'groves', 'bushRoom', '.wseq', '.why', '.whyT', '.swhy', '.dwhy', '.*Why'];
 // The rest of the world, outside the projection (covered whole by sim.hash()).
 export const DIGEST_OUT = ['seed', 'N', 'land.fert', 'land.occ', 'land.burnt', 'land.trail', 'land.road', 'land.paved', 'sites', 'trees', 'nodes', 'items', 'packs', 'lamps', 'dead', 'bodies', 'villages', 'graves', 'fires',
-  'events', 'tales', 'places', 'rumours', 'hist', 'weather', 'tension', 'lastInc', 'gods', 'ills', 'outbreaks', 'cond', 'blaze', 'cart', 'winterEv', 'firsts'];
+  'events', 'tales', 'places', 'rumours', 'wars', 'hist', 'weather', 'tension', 'lastInc', 'gods', 'ills', 'outbreaks', 'cond', 'blaze', 'cart', 'winterEv', 'firsts'];
 const DEEP = new Set(DIGEST_SKIP.filter((k) => k[0] === '.' && k[1] !== '*').map((k) => k.slice(1)));
 const SUFFIX = DIGEST_SKIP.filter((k) => k.startsWith('.*')).map((k) => k.slice(2));
 const skipKey = (k) => DEEP.has(k) || SUFFIX.some((x) => k.length > x.length && k.endsWith(x));

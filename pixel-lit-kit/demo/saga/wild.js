@@ -373,7 +373,7 @@ export function installWild(C) {
   C.daily = () => {
     weatherDaily(); ecology(); animalsDaily(); packsDaily();
     for (const v of S.villages) { C.townDaily(v); C.sickVillage(v); }
-    C.storyteller(); C.rumoursDaily(); C.legendsDaily(); C.prune();
+    C.storyteller(); C.rumoursDaily(); C.warsDaily(); C.legendsDaily(); C.prune();
     S.hist.push([calendar().day, S.people.length, ...S.villages.map((v) => v.pop)]); if (S.hist.length > 1500) S.hist = S.hist.filter((h, i) => i % 2 === 1 || i > 750);
     if (S.people.some((p) => p.gone)) C.sweep = true;
   };

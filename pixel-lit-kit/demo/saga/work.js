@@ -94,7 +94,10 @@ export function installWork(C) {
     if (v.has.hearth && v.fuel < fireLow() && st.wood >= 1 && ((h > from && h < 22.5) || (W.temp < 8 && h > c.up - 0.5 && h < 22.5 && spareOf('wood') >= 1))) add('stoke', 0.95, v.x, v.z, 'feed the fire', { light: true, night: true, why: fireWhy(v) });
     for (const b of S.bodies) if (b.v === v.id && !b.held) add('bury', 0.97, b.x, b.z, `bury ${C.anyone(b.id)?.name ?? 'the dead'}`, { id: b.id, adult: true, why: 'the dead cannot be left lying' });
     for (const p of S.people) if (p.village === v.id && !p.gone && (p.sick?.sev > 0.3 || p.wounds.some((w) => w.sev > 0.35)) && !p.sick?.tended && p.tended !== day) add('heal', 0.7, p.x, p.z, `tend ${p.name}`, { id: p.id, skill: 'heal', night: true, adult: true, why: `${p.name} is in a bad way` });
-    if ((v.alert > S.t || v.customs.some((cu) => cu.k === 'watch')) && dark) { const t = C.built(v, 'tower')[0]; add('guard', v.alert > S.t ? 0.8 : 0.45, t ? t.x + 0.5 : v.px, t ? t.z + 1.6 : v.pz + 2.5, 'keep watch', { n: v.alert > S.t ? 2 : 1, night: true, adult: true, why: v.alert > S.t ? 'the wolves may come back tonight' : 'a watch is always kept' }); }
+    // (at war, and raided in it, a village keeps watch over its store by night: see war, town.js)
+    const foe = dark && !(v.alert > S.t) ? C.foeOf(v) : null;
+    if (foe) add('guard', 0.7, v.sx + 1.2, v.sz + 1.6, 'keep watch over the store', { n: 1, night: true, adult: true, foe: foe.id, why: `we are at war with ${foe.name}, and their people have taken food from our store by night` });
+    else if ((v.alert > S.t || v.customs.some((cu) => cu.k === 'watch')) && dark) { const t = C.built(v, 'tower')[0]; add('guard', v.alert > S.t ? 0.8 : 0.45, t ? t.x + 0.5 : v.px, t ? t.z + 1.6 : v.pz + 2.5, 'keep watch', { n: v.alert > S.t ? 2 : 1, night: true, adult: true, why: v.alert > S.t ? 'the wolves may come back tonight' : 'a watch is always kept' }); }
     for (const f of S.fires) if (dist(f.x, f.z, v.x, v.z) < 26) { add('douse', 1.25, f.x, f.z, 'fight the fire', { n: 5, night: true, light: true, why: 'it is close to the village' }); break; }
     // (a lesson is given out of doors by the fire: not in rain, snow or a storm, when nobody sits out in it; see leisure)
     if (h > 9 && h < 15 && v.taught !== day && W.kind === 'clear' && S.people.some((p) => p.village === v.id && p.age >= 4 && p.age < ADULT)) add('teach', 0.36, v.x, v.z, 'teach the children', { skill: 'lore', adult: true, why: 'the children should learn something today' });
@@ -107,7 +110,15 @@ export function installWork(C) {
       if (u.id === v.id || u.pop < 1) continue; const r = v.rel[u.id] ?? 0;
       if (u.cond.famine && days > 40 && r > -0.2 && !v.cond.famine) { if (C.giftOpen(v, u)) add('gift', 0.7, v.x, v.z, `carry food to hungry ${u.name}`, { id: u.id, adult: true, why: `${u.name} is starving and we are not` }); }      // (only while some is still wanted: see giftOpen)
       else if (r > -0.25 && day % 20 === v.id % 20 && tradeGoods(v, u)) add('trade', 0.42, v.x, v.z, `carry goods to ${u.name}`, { id: u.id, adult: true, why: 'we have more than we need of one thing and too little of another' });
-      else if (r < -0.45 && v.cond.famine && C.foodOf(u) > 200 && dark) add('raid', 0.75, v.x, v.z, `take food from ${u.name}`, { id: u.id, night: true, adult: true, why: 'we are starving and they are not' });
+      else if (r < -0.45 && v.cond.famine && C.foodOf(u) > 200 && dark && !C.warned(v, u)) add('raid', 0.75, v.x, v.z, `take food from ${u.name}`, { id: u.id, night: true, adult: true, why: 'we are starving and they are not' });
+    }
+    // An offer of peace (build 33): at war, with no raid or blow between the two for thirty days, by daylight, not going
+    // hungry and with food to spare (forty days' food once a load has gone), and nobody already on the way with one.
+    for (const w of S.wars || []) {
+      if (w.t1 || (w.a !== v.id && w.b !== v.id) || dark || v.cond.famine || S.t - w.last < 30 * DAY) continue;
+      const u = village(w.a === v.id ? w.b : w.a); if (!u || u.pop < 1 || !spare(v)) continue;
+      if (S.people.some((q) => !q.gone && q.task && q.task.k === 'peace' && q.task.j === u.id)) continue;
+      add('peace', 0.66, v.x, v.z, `carry food to ${u.name} as an offer of peace`, { id: u.id, adult: true, why: `we are at war with ${u.name}, there has been no raid or blow between us for a month, and we have food to spare` });
     }
     v.jobs = J; v.jobsAt = S.ms;
   }
@@ -311,8 +322,9 @@ export function installWork(C) {
         return steps;
       }
       case 'trade': { const u = village(job.id), goods = tradeGoods(v, u); if (!goods) return null; return [at(goods[0]), lift, ['fx', 'take', goods[0], Math.max(1, Math.min(40, Math.floor(surplus(v, goods[0]))))], go(u.sx, u.sz), ['do', 40, 'lift'], ['fx', 'trade', u.id, goods[1]], ['fx', 'visit'], ['fx', 'bring']]; }
+      case 'peace': { const u = village(job.id); if (!u || !C.warOf(v.id, u.id)) return null; return [at('food'), lift, ['fx', 'takeFood', LOAD], go(u.sx, u.sz), ['do', 40, 'lift'], ['fx', 'peace', u.id], ['fx', 'visit'], go(v.sx, v.sz), ['fx', 'bring']]; }      // (there and back; an offer not taken comes home)
       case 'gift': { const u = village(job.id); if (!C.giftOpen(v, u)) return null; return [at('food'), lift, ['fx', 'takeFood', LOAD], go(u.sx, u.sz), ['do', 40, 'lift'], ['fx', 'gift', u.id], ['fx', 'visit'], go(v.sx, v.sz)]; }      // (there and back, walked)
-      case 'raid': { const u = village(job.id); return [go(u.sx, u.sz), ['do', 30, 'lift'], ['fx', 'raid', u.id], ['fx', 'bring']]; }
+      case 'raid': { const u = village(job.id); if (C.warned(v, u)) return null; return [go(u.sx, u.sz), ['do', 30, 'lift'], ['fx', 'raid', u.id], ['fx', 'bring']]; }
     }
     return null;
   }
@@ -556,12 +568,20 @@ export function installWork(C) {
     }
     C.feudCheck(v, u);
   };
+  // An offer of peace carried to the other's store: taken while they are still at war and no raid or blow has come
+  // between them for thirty days (C.peaceTaken, town.js); the food is theirs. Otherwise it is carried home again.
+  FX.peace = (p, uid) => {
+    const v = village(p.village), u = village(uid), w = v && u ? C.warOf(v.id, u.id) : null; if (!w || !p.carry || S.t - w.last < 30 * DAY) { note(p, w ? `${u.name} would not take it.` : 'There is no war to end now.'); return; }
+    u.stock.bread += p.carry[1]; p.carry = null; p.renown += 1; C.peaceTaken(p, v, u, w);
+  };
   FX.raid = (p, uid) => {
-    const v = village(p.village), u = village(uid); let got = 0; for (const f of ['bread', 'grain', 'meat', 'fish']) { const k = Math.min(30 - got, Math.floor(u.stock[f])); u.stock[f] -= k; got += k; } if (!got) return false;
+    const v = village(p.village), u = village(uid); if (C.warned(v, u)) { note(p, `${u.name}'s people are watching their store now.`); return false; } let got = 0; for (const f of ['bread', 'grain', 'meat', 'fish']) { const k = Math.min(30 - got, Math.floor(u.stock[f])); u.stock[f] -= k; got += k; } if (!got) return false;
     p.carry = ['bread', got]; p.thief = true;
     const seen = best(C.around(p, 10, (q) => q.village === u.id && !q.asleep), (q) => q.g.nerve);
     C.rel(v, u, seen ? -0.3 : -0.1); C.rel(u, v, seen ? -0.4 : -0.2);
-    const e = emit('raid', seen ? `${p.name} of ${v.name} was seen taking food from ${u.name}'s store by night.` : `Food vanished from ${u.name}'s store in the night. They suspect ${v.name}.`, { who: [p.id, ...(seen ? [seen.id] : [])], v: u.id, because: [v.cond.famine], w: 3 });
+    const e = emit('raid', seen ? `${p.name} of ${v.name} was seen taking food from ${u.name}'s store by night.` : `Food vanished from ${u.name}'s store in the night. They suspect ${v.name}.`, { who: [p.id, ...(seen ? [seen.id] : [])], v: u.id, because: [v.cond.famine], w: 3, d: { from: v.id } });
+    const w = C.warRaid(v, u, e);                                            // (part of a war between them, or the raid that begins one)
+    if (w && seen) w.seen[w.a === v.id ? 0 : 1] = S.t;                                             // (seen at their store in a war: none of them goes back there tonight)
     if (seen && seen.g.nerve > 0.5) C.brawl(seen, p, e);
     C.feudCheck(v, u, e);
   };

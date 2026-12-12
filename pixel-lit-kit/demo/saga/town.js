@@ -367,20 +367,110 @@ export function installTown(C) {
 
   // --- people being people ----------------------------------------------------------
   const rel = (v, u, d) => { v.rel[u.id] = clamp((v.rel[u.id] ?? 0) + d, -1, 1); };
+  // (a war between them ends when their regard for each other rises over nought, as the feud does: a peace for a reason
+  // on record, the line that raised it; see war, below)
   function feudCheck(v, u, ev = 0) {
     const key = `feud${Math.min(v.id, u.id)}_${Math.max(v.id, u.id)}`, r = Math.min(v.rel[u.id] ?? 0, u.rel[v.id] ?? 0); if (!S.firsts) S.firsts = {};
+    const w = r > 0.05 ? warOf(v.id, u.id) : null;
     if (r < -0.5 && !S.firsts[key]) S.firsts[key] = emit('feud', `${v.name} and ${u.name} are no longer on speaking terms.`, { v: v.id, x: (v.x + u.x) / 2, z: (v.z + u.z) / 2, because: [ev], w: 4, tale: { kind: 'feud', tone: 'sorrow', name: v.name, x: u.name, also: [u.id] } });
-    else if (r > 0.05 && S.firsts[key]) { emit('peace', `${v.name} and ${u.name} have made their peace.`, { v: v.id, because: [S.firsts[key], ev], w: 3 }); S.firsts[key] = 0; }
+    else if (r > 0.05 && (S.firsts[key] || w)) {
+      const e = emit('peace', `${v.name} and ${u.name} have made their peace${w ? ', and the war between them is over' : ''}.`, { v: v.id, because: [ev, S.firsts[key], w ? w.ev : 0], w: 3, ...(w ? { d: { war: w.id, end: 'peace' } } : {}) }); S.firsts[key] = 0;
+      if (w) endWar(w, 'peace', e);
+    }
   }
   function brawl(p, q, ev = 0) {
-    const shared = S.events.filter((e) => e.who.includes(p.id) && e.who.includes(q.id)).pop();
-    const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null });
+    const shared = S.events.filter((e) => e.who.includes(p.id) && e.who.includes(q.id)).pop(), war = p.village !== q.village ? warOf(p.village, q.village) : null;
+    if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
+    const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(war ? { d: { war: war.id } } : {}) });
     C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3); like(q, p, -0.35);
     p.blows = [q.id, S.t]; q.blows = [p.id, S.t];                         // (who they last came to blows with, and when: see sore in sim.js)
     if (p.village !== q.village) { const v = village(p.village), u = village(q.village); rel(v, u, -0.25); rel(u, v, -0.25); feudCheck(v, u, e); }
     return e;
   }
   Object.assign(C, { brawl: (p, q, ev) => brawl(p, q, ev), feudCheck, rel });
+
+  // --- war (build 33): a run of raids between two villages, in the world's own terms ------------------------------------
+  // A second raid between the same two villages, by either on the other, within thirty days of the first is a war. S.wars
+  // keeps each: { id, a (the village that raided first), b, t (the hour it began), ev (the line that says so), cause (the
+  // first raid's line: it hangs on the hunger that drove it), raids ([by a, by b], each raid counted once), last (the hour
+  // of the last harm done: a raid, or a blow between their people), seen ([a, b]: the hour one of each side was last seen raiding the
+  // other's store: nobody of theirs goes back to it that night, see C.warned), t1 (the hour it ended; 0 while it lasts),
+  // end, endEv }.
+  // Every raid while it lasts, and every blow between their people, is written as part of it (d.war on its line). It ends
+  // for a stated reason, with a line that says it (end):
+  //   peace  they made their peace: food carried to the other's store as an offer of peace and taken (FX.peace, work.js),
+  //          or their regard for each other risen over nought for a reason on record (a wedding between them: feudCheck)
+  //   gone   nobody is left in one of them
+  //   weak   one of them has fewer than three grown people left
+  //   quiet  120 days have gone by without a raid or a blow between them, and the grudge is let go (their regard for each
+  //          other is raised to no worse than -0.2, below which nobody raids, and the feud between them is over)
+  // (gone, weak and quiet are read at the morning round: warsDaily.) While it lasts a village raided in it keeps watch over
+  // its store by night (postJobs, work.js), and a raid there is seen. Nothing here draws on the dice.
+  const WAR_RUN = 30 * DAY, WAR_PEACE = 30 * DAY, WAR_QUIET = 120, WAR_WEAK = 3, WAR_LET = -0.2;
+  const wars = () => S.wars || (S.wars = []);
+  function warOf(a, b) { const W = S.wars; if (!W) return null; for (let i = W.length - 1; i >= 0; i--) { const w = W[i]; if (!w.t1 && ((w.a === a && w.b === b) || (w.a === b && w.b === a))) return w; } return null; }
+  // the village a raid was made from: its line says (d.from, build 33), or the hunger it hangs on does
+  const raidFrom = (e) => (e.d && e.d.from != null ? e.d.from : (C.eventById(e.because[0])?.v ?? 0));
+  // (a raid made by a village going hungry: its line hangs on that village's hunger, and the hunger was still on)
+  const hungry = (e, vid) => { const f = e.because.length ? C.eventById(e.because[0]) : null; return !!f && f.type === 'famine' && f.v === vid; };
+  const pairOf = (w) => `${village(w.a)?.name ?? 'a village'} and ${village(w.b)?.name ?? 'a village'}`;
+  function endWar(w, end, id) { w.t1 = S.t; w.end = end; w.endEv = id; }
+  // A raid made (FX.raid, work.js), its line written: part of the war between the two, or the second within thirty days,
+  // which begins one.
+  C.warRaid = (v, u, id) => {
+    const e = C.eventById(id); if (!e) return null;
+    let w = warOf(v.id, u.id);
+    if (!w) {
+      let prev = null;
+      for (let i = S.events.length - 1; i >= 0; i--) { const x = S.events[i]; if (S.t - x.t > WAR_RUN) break; if (x.type === 'raid' && x.id !== id && !(x.d && x.d.war) && ((x.v === u.id && raidFrom(x) === v.id) || (x.v === v.id && raidFrom(x) === u.id))) { prev = x; break; } }
+      if (!prev) return null;
+      const a = raidFrom(prev) === v.id ? v : u, b = a === v ? u : v, A = a.name, B = b.name;
+      w = { id: S.next++, a: a.id, b: b.id, t: S.t, ev: 0, cause: prev.id, raids: [0, 0], last: S.t, seen: [0, 0], t1: 0, end: '', endEv: 0 };
+      wars().push(w); prev.d = { ...(prev.d || {}), war: w.id }; w.raids[0]++;
+      const same = a === v, h = S.t - prev.t, days = calendar().day - calendar(prev.t).day;
+      const when = h < 12 ? 'in one night' : days === 1 ? 'on two nights running' : `in ${days} days`;
+      const text = same
+        ? `${A} and ${B} are at war: ${A}'s people${hungry(prev, a.id) && hungry(e, a.id) ? ', going hungry,' : ''} have taken food from ${B}'s store by night twice ${when}.`
+        : `${A} and ${B} are at war: ${A}'s people${hungry(prev, a.id) ? ', going hungry,' : ''} took food from ${B}'s store by night, and ${B}'s people${hungry(e, b.id) ? ', going hungry themselves,' : ''} have now done the same to ${A}.`;
+      const key = `feud${Math.min(a.id, b.id)}_${Math.max(a.id, b.id)}`;
+      w.ev = emit('war', text, { v: a.id, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, because: [prev.id, id, S.firsts ? S.firsts[key] : 0], w: 4, d: { war: w.id, b: b.id } });
+    }
+    e.d = { ...(e.d || {}), war: w.id }; w.raids[w.a === v.id ? 0 : 1]++; w.last = S.t;
+    return w;
+  };
+  // The open war a village is in where the other side has raided it (the latest begun), or null: it keeps watch.
+  C.foeOf = (v) => { const W = S.wars; if (!W) return null; for (let i = W.length - 1; i >= 0; i--) { const w = W[i]; if (w.t1) continue; if (w.a === v.id && w.raids[1] > 0) return village(w.b); if (w.b === v.id && w.raids[0] > 0) return village(w.a); } return null; };
+  // An offer of peace taken (FX.peace): food carried by p of v to u's store while they were at war.
+  C.peaceTaken = (p, v, u, w) => {
+    rel(v, u, Math.max(0, 0.1 - (v.rel[u.id] ?? 0))); rel(u, v, Math.max(0, 0.1 - (u.rel[v.id] ?? 0)));
+    const key = `feud${Math.min(v.id, u.id)}_${Math.max(v.id, u.id)}`; if (!S.firsts) S.firsts = {};
+    const e = emit('peace', `${nm(p)} of ${v.name} carried food to ${u.name}'s store as an offer of peace, and ${u.name} took it: the war between them is over.`, { who: [p.id], v: u.id, x: u.sx, z: u.sz, because: [w.ev, S.firsts[key]], w: 4, d: { war: w.id, end: 'peace' } });
+    S.firsts[key] = 0; endWar(w, 'peace', e); return e;
+  };
+  C.warOf = (a, b) => warOf(a, b);
+  // (an offer of peace from v to u can be carried now: they are at war, and no raid or blow between them for thirty days)
+  C.peaceOpen = (v, uid) => { const w = warOf(v.id, uid); return !!w && S.t - w.last >= WAR_PEACE; };
+  // (one of v's people was seen at u's store tonight, in a war between them: the store is watched, and nobody of v goes back
+  // to it before the next night)
+  C.warned = (v, u) => { const w = warOf(v.id, u.id), k = w ? (w.a === v.id ? 0 : 1) : 0; return !!w && w.seen[k] > 0 && S.t - w.seen[k] < 12; };
+  // The morning round: a war ends where one side is gone or too weak, or where the harm has stopped long enough.
+  C.warsDaily = () => {
+    const W = S.wars; if (!W) return;
+    for (const w of W) {
+      if (w.t1) continue;
+      const a = village(w.a), b = village(w.b), both = `between ${pairOf(w)}`;
+      const gone = !a || a.pop < 1 ? a : !b || b.pop < 1 ? b : null;
+      if (gone || !a || !b) { endWar(w, 'gone', emit('warend', `The war ${both} is over: nobody is left in ${gone ? gone.name : 'one of them'}.`, { v: gone ? gone.id : w.a, because: [w.ev], w: 3, d: { war: w.id, end: 'gone' } })); continue; }
+      const na = C.adults(a).length, nb = C.adults(b).length, weak = na < WAR_WEAK ? a : nb < WAR_WEAK ? b : null;
+      if (weak) { const n = weak === a ? na : nb; endWar(w, 'weak', emit('warend', `The war ${both} is over: ${weak.name} has ${n === 0 ? 'no grown people' : n === 1 ? 'only one grown person' : 'only two grown people'} left, too few to raid or to keep watch.`, { v: weak.id, because: [w.ev], w: 3, d: { war: w.id, end: 'weak' } })); continue; }
+      const quiet = Math.floor((S.t - w.last) / DAY);
+      if (quiet >= WAR_QUIET) {
+        if ((a.rel[b.id] ?? 0) < WAR_LET) a.rel[b.id] = WAR_LET; if ((b.rel[a.id] ?? 0) < WAR_LET) b.rel[a.id] = WAR_LET;
+        const key = `feud${Math.min(a.id, b.id)}_${Math.max(a.id, b.id)}`; if (S.firsts && S.firsts[key]) S.firsts[key] = 0;
+        endWar(w, 'quiet', emit('warend', `The war ${both} is over: ${quiet} days have gone by without a raid or a blow between them, and the grudge is let go.`, { v: w.a, because: [w.ev], w: 3, d: { war: w.id, end: 'quiet', days: quiet } }));
+      }
+    }
+  };
   C.betroth = (p, q) => {
     const v = village(p.village); if (v.gather) return;
     p.betrothed = q.id; q.betrothed = p.id; const h = S.t % DAY, at = Math.floor(S.t / DAY) * DAY + (h < 12 ? 17 : 41);
