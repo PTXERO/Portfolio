@@ -82,6 +82,8 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
   const M = await H.sim(), { createSim } = M;
   const [shell, refsM, stackM, linksM, settingsM] = await Promise.all(FILES.map(mod));
   const { createShell, SLOTS, stripAct, whyOf } = shell, { refOf, customKey } = refsM;
+  // (a shell bound to a world, with its refs and a tale's telling, is the teller's since build 37: demo/saga/tell/refs.js)
+  const { toldShell } = await import(pathToFileURL(path.join(H.ROOT, 'demo/saga/tell/refs.js')).href + '?b=36');
   const numbers = {};
 
   // ---- refs ----------------------------------------------------------------------------------------------------------
@@ -95,7 +97,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
   const customs = (S) => S.villages.flatMap((v) => v.customs.map((c) => [refOf('custom', c, v.id), c]));
   let refsTotal = 0;
   for (const fx of ['saga-b24-y3.json.gz', 'saga-b24-y10.json.gz']) {
-    const w = createSim({ state: H.fixture(fx) }), UI = createShell({ doc: null, win: null }); UI.worldRefs(); UI.bind(w);
+    const w = createSim({ state: H.fixture(fx) }), UI = toldShell({ doc: null, win: null }); UI.worldRefs(); UI.bind(w);
     const h0 = w.hash(), all = [];
     for (const [fam, list] of families(w.S)) for (const rec of list) all.push([refOf(fam, rec), rec, fam]);
     for (const [ref, rec] of customs(w.S)) all.push([ref, rec, 'custom']);
@@ -105,7 +107,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
     const kinds = new Set(all.map(([ref]) => UI.kindOf(ref)));
     check(`refs (${fx}): the card kind comes from the record (a 'b' is a fire, a house, a field or a building; a 'p' living or dead)`, ['fire', 'house', 'field', 'building', 'person', 'dead', 'grave', 'tale', 'event', 'village', 'custom', 'animal', 'lamp', 'tree', 'place', 'weather', 'ground'].every((k) => kinds.has(k)), [...kinds].join(' '));
     // pack and unpack: the save text, read back, holds every record under the same ref
-    const back = createSim({ state: w.save() }), UB = createShell({ doc: null, win: null }); UB.worldRefs(); UB.bind(back);
+    const back = createSim({ state: w.save() }), UB = toldShell({ doc: null, win: null }); UB.worldRefs(); UB.bind(back);
     const lost = all.filter(([ref, rec, fam]) => { const r = UB.resolve(ref); return !r || (fam === 'ground' ? r.rec.x !== rec.x || r.rec.z !== rec.z : JSON.stringify(r.rec) !== JSON.stringify(rec)) || r.kind !== UI.kindOf(ref); });
     check(`refs (${fx}): after pack and unpack every one of the ${all.length} refs resolves to the same record, field for field, and the same kind`, !lost.length, lost.slice(0, 3).map((b) => b[0]).join(' '));
     // reading leaves no trace: every ref read every way, every tale's telling, and a card model for each
@@ -129,7 +131,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
   }
   {
     // a world lived on: what is there resolves to itself, what has gone to nothing (the index follows the lists)
-    const live = createSim({ state: H.fixture('saga-b24-y3.json.gz') }), U = createShell({ doc: null, win: null }); U.worldRefs(); U.bind(live);
+    const live = createSim({ state: H.fixture('saga-b24-y3.json.gz') }), U = toldShell({ doc: null, win: null }); U.worldRefs(); U.bind(live);
     const before = families(live.S).flatMap(([fam, list]) => list.map((rec) => refOf(fam, rec)));
     for (const ref of before) U.resolve(ref);
     const tl = Date.now(); live.stepMs(6 * 3600 * 1000);
@@ -161,7 +163,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
   // ---- links ---------------------------------------------------------------------------------------------------------
   lap = Date.now();
   const w = createSim({ state: H.fixture('saga-b24-y3.json.gz') }), S = w.S, h0 = w.hash();
-  const doc = fakeDoc(), UI = createShell({ doc, win: null }); UI.worldRefs(); UI.bind(w);
+  const doc = fakeDoc(), UI = toldShell({ doc, win: null }); UI.worldRefs(); UI.bind(w);
   const living = S.people.filter((p) => !p.gone), [pa, pb, pc] = living, dead = Object.values(S.dead)[0], vil = S.villages[0];
   {
     const text = `${pa.name} walked with ${pb.name} to ${vil.name}, and ${pa.name} came back.`;
@@ -173,7 +175,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
     const frag = UI.txt(['Ask ', UI.L(`p${pa.id}`), ' or ', UI.L('p99999999', 'Nobody'), '.']), a = find(frag, 'A');
     let anchors = 0; walk(frag, (n) => { if (n.tagName === 'A') anchors++; });
     check('links: a live link is <a class="ln" href="#card-<ref>" data-ref>, its words the record\'s name; one that does not resolve is plain words', anchors === 1 && a.getAttribute('href') === `#card-p${pa.id}` && a.getAttribute('data-ref') === `p${pa.id}` && a.textContent === `${pa.name} ${pa.family}` && frag.textContent === `Ask ${pa.name} ${pa.family} or Nobody.`);
-    const LR = createShell({ doc, win: null }); LR.worldRefs(); LR.bind(w);
+    const LR = toldShell({ doc, win: null }); LR.worldRefs(); LR.bind(w);
     LR.refKind('work', 'w', { get: (id) => (id === '1' || id === '2' ? { id: +id, name: id === '1' ? 'the Wolf Stone' : 'the Ember Pot', known: id === '1' } : null), name: (r) => r.name, short: (r) => [r.name], linkable: (r) => r.known });
     const lw = LR.linkify('By the Wolf Stone and the Ember Pot.', ['w1', 'w2']), lf = LR.txt([LR.L('w2'), ' and ', LR.L('w1')]);
     let lwa = 0; walk(lf, (n) => { if (n.tagName === 'A') lwa++; });
@@ -292,7 +294,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
   // ---- stack ---------------------------------------------------------------------------------------------------------
   lap = Date.now();
   {
-    const hist = stackM.createMemoryHistory('/saga.html'), U = createShell({ doc: null, win: null, history: hist }); U.worldRefs(); U.bind(w);
+    const hist = stackM.createMemoryHistory('/saga.html'), U = toldShell({ doc: null, win: null, history: hist }); U.worldRefs(); U.bind(w);
     const P1 = `p${pa.id}`, B1 = `b${pa.home}`, G1 = `g${S.graves[0].id}`, P2 = `p${pb.id}`, P3 = `p${pc.id}`;
     U.load('');
     const len0 = hist.length;
@@ -329,17 +331,17 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
     const d = U.state.d; U.closeAll();
     check(`stack: x is go(-d) (d was ${d}): one step to the bare picture`, d >= 2 && U.state.stack.length === 0 && !U.state.book && !U.state.menu && U.state.d === 0 && hist.index === len0 - 1 && hist.url === '', `${hist.index} ${hist.url}`);
     // addresses: a loaded one opens over the picture, one step up; a typed one opens over what is there
-    const h2 = stackM.createMemoryHistory(`#card-${B1}`), U2 = createShell({ doc: null, win: null, history: h2 }); U2.worldRefs(); U2.bind(w);
+    const h2 = stackM.createMemoryHistory(`#card-${B1}`), U2 = toldShell({ doc: null, win: null, history: h2 }); U2.worldRefs(); U2.bind(w);
     U2.load(`#card-${B1}`);
     const loaded = U2.state.stack.join(' ') === B1 && U2.state.d === 1 && h2.length === 2 && h2.entries[0].state.ui.stack.length === 0;
     h2.type(`#card-${G1}`);
     const typed = U2.state.stack.join(' ') === `${B1} ${G1}` && U2.state.d === 2 && h2.state.ui.stack.length === 2;
     U2.back(); const backTyped = U2.state.stack.join(' ') === B1; U2.back();
     check('stack: hash routes restore the stack: a loaded #card-<ref> opens over the bare picture (Back closes it); a typed one opens over the card there, and Back steps out of it', loaded && typed && backTyped && U2.state.stack.length === 0 && U2.state.d === 0, `${loaded} ${typed} ${backTyped}`);
-    const U3 = createShell({ doc: null, win: null, history: stackM.createMemoryHistory() }); U3.worldRefs(); U3.bind(w);
+    const U3 = toldShell({ doc: null, win: null, history: stackM.createMemoryHistory() }); U3.worldRefs(); U3.bind(w);
     U3.load('#book-lore-compare'); const lb = U3.state.book && U3.state.book.id === 'lore' && U3.state.book.page === 'compare';
-    const U4 = createShell({ doc: null, win: null, history: stackM.createMemoryHistory() }); U4.worldRefs(); U4.bind(w); U4.load('#card-p99999999');
-    const U5 = createShell({ doc: null, win: null, history: stackM.createMemoryHistory() }); U5.worldRefs(); U5.bind(w); U5.load('#clock');
+    const U4 = toldShell({ doc: null, win: null, history: stackM.createMemoryHistory() }); U4.worldRefs(); U4.bind(w); U4.load('#card-p99999999');
+    const U5 = toldShell({ doc: null, win: null, history: stackM.createMemoryHistory() }); U5.worldRefs(); U5.bind(w); U5.load('#clock');
     check('stack: #book-<id>-<page> and #clock load; an address that names nothing on record is the bare picture', lb && U4.state.stack.length === 0 && U4.state.d === 0 && U5.state.menu && U5.state.d === 1);
     const { reduce, BARE, parseHash, hashOf, MAX } = stackM;
     check('stack: hash routes are plain names, and each reads back as the state it was made from', parseHash('#card-c1831.saying10723543').card === 'c1831.saying10723543' && parseHash('#card-p12-full').full && parseHash('#book-lore-compare').book.page === 'compare' && parseHash('#clock').menu && parseHash('#card-') === null && hashOf(BARE) === '' && hashOf(reduce(BARE, { type: 'open', ref: 'p1' }).state) === '#card-p1');
@@ -359,7 +361,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
   // ---- clocks --------------------------------------------------------------------------------------------------------
   lap = Date.now();
   {
-    const cd = fakeDoc(), C = createShell({ doc: cd, win: null }); C.worldRefs(); C.bind(w);
+    const cd = fakeDoc(), C = toldShell({ doc: cd, win: null }); C.worldRefs(); C.bind(w);
     const el = cd.createElement('p'), m0 = cd.mutations;
     const a = C.setText(el, 'Fishing by the river'), b = C.setText(el, 'Fishing by the river'), c = C.setText(el, ['Fishing ', 'by the river']);
     check('clocks: setText writes once, then not again for the same words (however they are split)', a && !b && !c && cd.mutations - m0 === 1 && C.writes === 1, `${cd.mutations - m0}`);
@@ -418,7 +420,7 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
     check('store: where even looking at localStorage throws, the defaults, and no throw', !eThrew && E.get('markers') === 'none' && E.stored === 'visit');
     // never in the world
     const save0 = w.save(), hw = w.hash();
-    const F = createShell({ doc: null, win: null, storage: st }); F.worldRefs(); F.bind(w); F.setting('motion', { default: 'full', values: ['full', 'reduced'] }); F.setting('mark', { default: 0, world: true });
+    const F = toldShell({ doc: null, win: null, storage: st }); F.worldRefs(); F.bind(w); F.setting('motion', { default: 'full', values: ['full', 'reduced'] }); F.setting('mark', { default: 0, world: true });
     F.set('motion', 'reduced'); F.set('mark', 'zz-ui-mark-7731'); F.fold('person', 'tales', true); F.applySettings();
     const save1 = w.save();
     check('store: emberwick-ui never appears in pack(S) or an export: the save text (what Download writes) is byte for byte as it was, and sim.hash() too', save1 === save0 && w.hash() === hw && !save1.includes('emberwick-ui') && !save1.includes('zz-ui-mark-7731') && st.m.get('emberwick-ui').includes('zz-ui-mark-7731'));
@@ -436,13 +438,13 @@ const unwrap = () => { for (const name of ['setTimeout', 'setInterval', 'setImme
     const PAGE_HTML = `<!doctype html><meta charset="utf-8"><title>UI-0</title><body><p id="t"></p>
 <script>window.calls = []; for (const n of ['setTimeout', 'setInterval', 'requestAnimationFrame', 'requestIdleCallback', 'queueMicrotask']) { const was = window[n]; window[n] = function (...a) { if (window.counting) calls.push(n); return was.apply(this, a); }; }</script>
 <script type="module">
-import { createShell } from './demo/saga/page/shell.js?b=36';
+import { toldShell } from './demo/saga/tell/refs.js?b=36';
 import { createSim } from './demo/saga/sim.js?b=36';
 window.go = async () => {
   const text = await (await fetch('./fixture/y3.json')).text();
   const sim = createSim({ state: text }), h0 = sim.hash(), out = {};
   window.counting = true;
-  const UI = createShell(); UI.worldRefs(); UI.bind(sim);
+  const UI = toldShell({}); UI.worldRefs(); UI.bind(sim);
   const popped = () => new Promise((ok) => addEventListener('popstate', () => ok(), { once: true }));
   const S = sim.S, p = S.people.find((q) => !q.gone && q.home), P = 'p' + p.id, B = 'b' + p.home, G = 'g' + S.graves[0].id;
   UI.load(); const len0 = history.length;

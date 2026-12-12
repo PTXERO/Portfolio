@@ -24,7 +24,7 @@ import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=36
 import * as news from './saga/page/news.js?b=36';
 import * as runs from './saga/page/ahead.js?b=36';
 import { createTeller } from './saga/tell.js?b=36';
-import { serve } from './saga/page/route.js?b=36';
+import * as route from './saga/page/route.js?b=36';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -101,7 +101,7 @@ Object.assign(state, { rate: query.has('rate') ? +query.get('rate') : SPEEDS.inc
 // and the aim, the rain).
 // (first the teller of the world shown, demo/saga/tell.js: the cards, the books and what a tap finds are asked of it
 // through the route, page/route.js, when the world runs here; bound to each world the page shows, hub.js setWorld)
-const teller = createTeller(); serve(teller); hub.onWorld((w) => teller.bind(w));
+const teller = createTeller(); route.serve(teller); hub.onWorld((w) => teller.bind(w));
 for (const m of PAGE_MODULES) m.installPage?.();
 // (the world run ahead in a worker, page/ahead.js: each moment it hands back is shown; a skip's midnight markers come
 // with it; the last ends the skip, as leap ends it; what an owed run did not live, if the worker failed, is owed again)
@@ -127,7 +127,7 @@ function bind(next, snowLay = false) {
 }
 // (tests reach the world through one door, named for them: testDoor.sim the world shown, testDoor.told the teller's shell
 // that reads it; the page itself asks through page/route.js)
-window.saga = { stage, state, testDoor: { get sim() { return sim; }, get told() { return teller.UI; }, ask: (req) => teller.answer(req) } };
+window.saga = { stage, state, route, testDoor: { get sim() { return sim; }, get told() { return teller.UI; }, ask: (req) => teller.answer(req) } };
 
 // --- time ---------------------------------------------------------------------------
 // One second of the world is one second of yours, times the speed chosen. To cross a night or a season without

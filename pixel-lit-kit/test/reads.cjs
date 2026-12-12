@@ -46,4 +46,45 @@ if (total < was.total) console.log(`     (${was.total - total} fewer than on rec
 check(files.every((f) => fs.existsSync(path.join(root, f))) && files.length >= 25, `every page file is counted (${files.length}: demo/saga.js and demo/saga/page/*.js)`);
 const top = Object.entries(now).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([f, c]) => `${path.basename(f)} ${c}`).join(', ');
 console.log(`     most: ${top}`);
+
+// Build 37: no page file looks inside the simulation, but those named here. The cards, the books, the pages of a life,
+// what a tap finds and says, the map, the clock pane's figures and the strip are asked for by ref through one route
+// (demo/saga/page/route.js) and answered by the simulation's teller (demo/saga/tell.js) wherever it runs. A page file
+// off this list imports nothing of the world: not sim, S, L or village from hub.js (nor hub.sim, hub.S, hub.L), not
+// createSim or any other function from the simulation's own files (their constants, an hour or a year in UPPER CASE, are
+// words, not state), and nothing of the teller's (demo/saga/tell*); and it reads the world's state in no place (the
+// count above). The files on the list draw the picture, or hold and run the world that it shows, each for the reason
+// given; the plan moves the picture to messages in a build of its own (news.js began it for the people and animals).
+const HOLD = {
+  'demo/saga.js': 'the host: makes, binds, runs, keeps and saves the world; the powers; serves the teller to the route',
+  'demo/saga/page/hub.js': 'holds the world the picture shows, for the modules that draw it',
+  'demo/saga/page/ahead.js': 'hands the world to the worker and swaps in each moment it hands back (build 36)',
+  'demo/saga/page/news.js': 'the page\'s copy of the people and animals, kept from the simulation\'s messages (build 35)',
+  'demo/saga/page/camera.js': 'the picture: where the camera stands and whom it follows',
+  'demo/saga/page/folk.js': 'the picture: the people drawn',
+  'demo/saga/page/beasts.js': 'the picture: the animals drawn',
+  'demo/saga/page/fx.js': 'the picture: the ring, the aim, a falling star',
+  'demo/saga/page/statics.js': 'the picture: what stands still',
+  'demo/saga/page/groundview.js': 'the picture: the ground',
+  'demo/saga/page/houseview.js': 'the picture: doors, flames and lights',
+  'demo/saga/page/weatherview.js': 'the picture: the sky, rain and snow',
+};
+const WORLD_FROM_HUB = new Set(['sim', 'S', 'L', 'village']);
+const SIM_FILES = /'\.\.\/(?:sim|clock|world|wild|work|build|town|lore|legends|sick|story|stats|keep|shape)\.js/;
+const asked = files.filter((f) => !HOLD[f]), looks = [];
+for (const f of asked) {
+  const src = bare(fs.readFileSync(path.join(root, f), 'utf8'));
+  for (const m of src.matchAll(/import\s*(?:\{([^}]*)\}|\*\s+as\s+(\w+))\s*from\s*'([^']*)'/g)) {
+    const names = (m[1] || '').split(',').map((x) => x.trim().split(/\s+as\s+/)[0]).filter(Boolean), from = m[3];
+    if (/hub\.js/.test(from)) { const bad = names.filter((n) => WORLD_FROM_HUB.has(n)); if (bad.length) looks.push(`${path.basename(f)} imports ${bad.join(', ')} from hub.js`); }
+    if (SIM_FILES.test(`'${from}`)) { const bad = m[2] ? [`* as ${m[2]}`] : names.filter((n) => !/^[A-Z][A-Z0-9_]*$/.test(n) && n !== 'calendarOf'); if (bad.length) looks.push(`${path.basename(f)} imports ${bad.join(', ')} from ${from.replace(/\?.*/, '')}`); }
+    if (/\/tell(?:\.js|\/)/.test(from)) looks.push(`${path.basename(f)} imports the teller's ${from.replace(/\?.*/, '')}`);
+  }
+  if (/\bhub\.(?:sim|S|L|village)\b/.test(src)) looks.push(`${path.basename(f)} reads hub.sim, hub.S or hub.L`);
+  if (/\btestDoor\b/.test(src)) looks.push(`${path.basename(f)} uses the tests' door`);
+  if (now[f]) looks.push(`${path.basename(f)} reads the world's state in ${now[f]} places`);
+}
+check(!looks.length, `no page file looks inside the simulation but the ${Object.keys(HOLD).length} named (the picture, and the host that holds the world): ${asked.length} files ask through the route`, looks.join('; '));
+check(Object.keys(HOLD).every((f) => files.includes(f)), 'every file on the list is a page file (none is named that is gone)', Object.keys(HOLD).filter((f) => !files.includes(f)).join(', '));
+console.log(`     the named: ${Object.keys(HOLD).map((f) => path.basename(f)).join(', ')}`);
 console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);

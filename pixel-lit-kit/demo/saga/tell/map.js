@@ -87,9 +87,12 @@ export function pins(req) {
     }
     out += `</div><div class="mp-rest">${holds}${loose}</div>`;
   } else out += holds + (n ? '<p class="mp-s">Pick a number on the map, or step through them:</p><div class="mp-bar"><button type="button" data-pin="next">The first ›</button></div>' : '') + loose;
-  const slim = (p) => ({ key: p.key, x: p.x, z: p.z, near: p.near ?? null });
+  // (each pin as words and figures: where it stands, its story's key and sentence, its days, its worth, its village and
+  // place, how many of its lines were written at its spot)
+  const slim = (p) => ({ key: p.key, x: p.x, z: p.z, near: p.near ?? null, text: p.text, t0: p.t0, t1: p.t1, worth: p.worth, v: p.v ?? null, exact: !!p.exact, n: p.n, of: p.of, place: p.place ? { name: p.place.name, named: !!p.place.named } : null, story: { key: p.story.key } });
   return {
-    stamp: st.stamp(), years: Y.map((y) => ({ year: y.year, now: !!y.now })), year, pins: P.pins.map(slim), shown: n, html: out, foot,
+    stamp: st.stamp(), years: Y.map((y) => ({ year: y.year, now: !!y.now })), year, pins: P.pins.map(slim), clear: P.clear, shown: n, html: out, foot,
+    unplaced: U.map((u) => ({ key: u.key, text: u.text, t0: u.t0, t1: u.t1 })),
     late: { villages: S.villages.filter((v) => late(v.founded)).map((v) => v.id), places: S.places.filter((pl) => late(pl.t)).map((pl) => pl.id) },
   };
 }

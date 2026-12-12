@@ -25,7 +25,8 @@ export function runAway(port) {
 }
 export const isAway = () => !!away;
 function hand(req, who) { if (views.data && told.get(who) !== views.v) { req.views = views.data; told.set(who, views.v); } return req; }
-function took(a, who) { if (a && a.views) { views.v++; views.data = a.views; told.set(who, views.v); } if (a && a.facts && who === away) for (const r in a.facts) facts.set(r, a.facts[r]); return a; }
+export const answered = { here: 0, away: 0 };                                     // (how many answers each way: the tests count them)
+function took(a, who) { answered[who === here ? 'here' : 'away']++; if (a && a.views) { views.v++; views.data = a.views; told.set(who, views.v); } if (a && a.facts && who === away) for (const r in a.facts) facts.set(r, a.facts[r]); return a; }
 export function ask(req, done = null, where = 'live') {
   if (where === 'live' && away) { const who = away; who.send(hand({ ...req, ...(req.q === 'card' ? { facts: true } : {}) }, who), (a) => { took(a, who); done?.(a); }); return undefined; }
   if (!here) { done?.(null); return null; }

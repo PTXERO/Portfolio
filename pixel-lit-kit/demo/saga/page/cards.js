@@ -105,7 +105,7 @@ export function createCardView({ doc = document, host, debug = false }) {
     if (typeof b === 'string') { if (b !== o.html) { o.html = b; o.body.innerHTML = b; } }
     else { o.html = null; const n = bodyNode(doc, b); if (n) o.body.replaceChildren(n); }
   }
-  function fill(o, ref, key) { o.built = true; ask({ q: 'body', ref, key, via: UI.via() }, (a) => { if (cur && cur.ref === ref && cur.so.includes(o)) setBody(o, a); }); }
+  function fill(o, ref, key) { o.built = true; ask({ q: 'body', ref, key, via: UI.via() }, (a) => setBody(o, a)); }      // (into the section that asked, built or being built; one put away is let go)
   function linksNode(m) { if (!m.links.length) return null; return h('nav', { class: 'c-links', 'data-slot': 'links' }, m.links.map((r) => h('a', { class: 'chip', href: `#card-${r}`, 'data-ref': r }, cap(names[r] ?? '')))); }
   function actionsNode(m) { if (!m.actions.length) return null; return h('div', { class: 'c-actions', 'data-slot': 'actions' }, m.actions.map((a, i) => h('button', { type: 'button', 'data-action': String(i) }, a.label))); }
   function build(ref, m) {

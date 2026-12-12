@@ -55,7 +55,7 @@ const wentBy = (lapse, born, died) => `While you were away, ${lapse} went by.${!
 // In the page: helpers the steps share. __ch.sentence(el): a row's sentence without the glosses and marks the page adds.
 const HELPERS = () => {
   const sg = window.saga, UI = sg.UI, q = (s, el = document) => el.querySelector(s), qa = (s, el = document) => [...el.querySelectorAll(s)];
-  const book = () => UI.books().find((b) => b.id === 'chronicle');
+  const book = () => sg.testDoor.told.books().find((b) => b.id === 'chronicle');      // (the teller's book, which drew the page: its rows, through the tests' door)
   const sentence = (el) => { const c = el.cloneNode(true); for (const x of c.querySelectorAll('.gl, .going')) x.remove(); return c.textContent.trim(); };
   const closeAll = async () => { UI.closeAll(); for (let i = 0; i < 200 && (UI.state.stack.length || UI.state.book || UI.state.menu); i++) await new Promise((r) => setTimeout(r, 5)); };
   const open = async (page) => { await closeAll(); UI.openBook('chronicle', page); sg.layout(true); window.__fr(2); sg.furniture.second(); UI.sheet('full'); sg.layout(true); sg.furniture.second(); };

@@ -143,7 +143,7 @@ module.exports = [
   ['PW1', 'book:powers', "return /^You are not their ruler\\. You are weather\\./.test(q('#bkhelp').textContent)"],
   ['PW2', 'book:powers', "const b = qa('.bkbody .tools-grid button[data-act^=\"tool:\"]'); return b.length === 6 && b.every((x) => x.querySelector('small').textContent.length > 8 && x.title)"],
   ['PW3', 'book:powers', "q('.bkbody [data-act=\"tool:rain\"]').click(); const ok = sg.state.tool === 'rain' && (sg.furniture.lay === 'board' || await until(() => !UI.state.book)); sg.furniture.escape(); return ok && !sg.state.tool"],
-  ['PW4', 'src', ['demo/saga/page/clockpane.js', "ui\\.note = e \\? e\\.text : 'Nothing happened there\\.'"]],
+  ['PW4', 'src', ['demo/saga/page/clockpane.js', "ui\\.note = e \\?\\? 'Nothing happened there\\.'"]],
   ['PW5', 'menu:ahead', "return qa('.clockpane [data-span]').map((b) => b.textContent).join('|') === 'A day ahead|A week ahead|A season ahead|A year ahead'"],
   ['PW6', 'menu:ahead', "const h0 = sim.hash(); q('.clockpane [data-span=day]').click(); const done = await until(() => sg.panel.ui.vision && !sg.panel.ui.vision.running, 60000); return done && /^From .*: \\d+ people become \\d+\\. \\d+ born, \\d+ dead\\./.test(q('.clockpane .vision p').textContent) && sim.hash() === h0"],
   ['PW7', 'src', ['demo/saga/page/clockpane.js', 'Since your last vision you changed the future']],
@@ -213,7 +213,7 @@ module.exports = [
   ['HB12', 'src', ['demo/saga.js', 'Math\\.min\\(2\\.5, 1 \\+ Math\\.log2\\(rate\\) \\* 0\\.3\\)']],
   ['HB13', 'src', ['demo/saga.js', "query\\.get\\('seed'\\)"]],
   ['HB14', 'src', ['demo/saga.js', 'It has been put aside, not thrown away[\\s\\S]*keeper\\.aside\\(\\)']],
-  ['HB15', 'src', ['demo/saga/page/map.js', 'baseAt !== Math\\.floor\\(st\\.t / 12\\)']],
+  ['HB15', 'src', ['demo/saga/tell/map.js', 'Math\\.floor\\(S\\.t / 12\\)']],
   ['HB16', 'bare', "const u = sg.ui; return !!sg.stage && !!sg.state && !!sg.testDoor.sim && !!sg.panel && ['open', 'screenOf', 'state', 'visible'].every((k) => typeof u[k] === 'function') && u.look === UI.top()"],
   // --- what builds 19 to 25 added to the panel -------------------------------------------------------------------------------------------------------
   ['X1', 'card:sickevent', "return !!q('.card2 ol.chron li.ev.cause.sick') && / does not know this\\.\\)$/.test(q('.card2 ol.chron li.ev.cause.sick > small').textContent)", "build 22/24 (SK0): a sickness's true chain, the 'because' block, word for word"],
