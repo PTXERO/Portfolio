@@ -92,6 +92,22 @@ function storiesAct(c, name, el) {
   if (name === 'open') { const y = +el.dataset.year; vw.years.set(y, el.getAttribute('aria-expanded') !== 'true'); return true; }
   return rowAct(vw, name, el);
 }
+// --- its wars (build 33): every war it has been in, one row each, the Chronicle's own (how it began, its raids each way
+// and the blows, how it ended; 'Show all N lines' unfolds every line of it); the summary says whom it is at war with now,
+// or how many wars it has been in and when the last one ended ---
+const warView = (vw) => vw.wars || (vw.wars = { open: new Set(), unfold: new Map(), rows: [], here: vw.here });
+function warsOf(H) { const by = new Map(); if (H) for (const y of H.years) for (const st of y.stories) by.set(st.key, st); return H ? H.wars.map((w) => [w, by.get(w.key) || null]) : []; }
+function warsSum(c) {
+  const H = sim.story.village(c.rec.id), W = H ? H.wars : [], now = W.filter((w) => !w.ended);
+  if (now.length) return ['at war now with ', ...now.flatMap((w, k) => [k ? (k === now.length - 1 ? ' and ' : ', ') : '', UI.L(`v${w.with}`, w.withName)]).filter((x) => x !== '')];
+  const last = W[W.length - 1]; return last ? `${many(W.length, 'war')}; the last, with ${last.withName}, ended ${last.endedDate}` : '';
+}
+function warsBody(v) {
+  const vw = warView(histOf(v.id)), L = warsOf(sim.story.village(v.id)); vw.rows = [];
+  if (!L.length) return '<p class="muted">No wars on record.</p>';
+  return `<ol class="chron">${L.map(([w, st]) => (st ? storyRow(st, vw.rows.push(st) - 1, new Set(), true, vw) : `<li class="ev w3"><span>${esc(w.text || `A war with ${w.withName}, from ${w.beganDate}.`)}</span></li>`)).join('')}</ol>`;
+}
+function warsAct(c, name, el) { const vw = warView(histOf(c.rec.id)); return name === 'why' ? rowWhy(vw, el.dataset.why) : rowAct(vw, name, el); }
 // --- what stands (build 25's 'Built: ...') ---
 const built = (v) => Object.entries(v.has).filter((x) => x[1] > 0 && x[0] !== 'hearth').map(([k, n]) => (n > 1 ? `${n} ${k}s` : k)).join(', ');
 // --- the people over the years: build 25's graph, one line for each village and a pale one for everyone (this village's
@@ -144,5 +160,6 @@ export function installPage() {
   });
   UI.bookSection('village', 'built', 22, { label: 'What stands', also: 'village', row: true, when: (c) => c.rec.pop > 0 && !!built(c.rec), sum: (c) => `Built: ${built(c.rec)}.` });
   UI.bookSection('village', 'stories', 4, { label: 'Its stories', also: 'village', stamp, act: storiesAct, sum: () => 'year by year, the newest first; in a year, what mattered most first', body: (c) => storiesBody(c.rec) });
+  UI.bookSection('village', 'wars', 4.5, { label: 'Its wars', also: 'village', stamp, act: warsAct, when: (c) => !!sim.story.village(c.rec.id)?.wars.length, sum: (c) => warsSum(c), body: (c) => warsBody(c.rec) });
   UI.bookSection('village', 'years', 6, { label: 'Over the years', also: 'village', when: () => S.hist.length > 1, sum: (c) => `${many(c.rec.pop, 'soul')} here now · at most ${most(c.rec)}`, body: (c) => graph(c.rec) });
 }
