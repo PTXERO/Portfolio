@@ -294,6 +294,7 @@ export function installSick(C) {
     q.need.thirst = Math.min(1, q.need.thirst + 0.6); C.drankNow(q); q.brought = [p.id, S.t];
     if (c && c[2] > 0 && c[3]) expose(q, fluxStrain(), ILL.flux.water * c[2], c[3], c[4] === 'jar' ? 'jar' : 'water');      // (the drink takes what fouled it, as any drink does)
     C.sickTend(p, q);                                                         // (and the two are close a while: whatever either carries)
+    if (C.courtable(q, p)) C.courtNote(q, p, 'k');                          // (a kindness, for a courtship's reasons: build 34)
     const said = `${p.name} brought me water.`; note(q, said); note(p, `Brought ${q.name} water.`); p.say = `Giving ${q.name} water.`;
     // (woken to drink it, sitting up a moment, and lying down again)
     const t = q.task, st = t && t.steps[t.i];

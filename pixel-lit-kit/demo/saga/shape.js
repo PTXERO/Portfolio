@@ -29,8 +29,8 @@ function lay(s) {
     // the body: soaked, a chill building, chills had, chilled lately, doses taken, catches had, a sickness not yet showing,
     // immunities, the last case and its event, the day last tended
     soak: s.soak, soakHow: s.soakHow, chl: s.chl, chn: s.chn, chilled: s.chilled, ex: s.ex, exn: s.exn, inc: s.inc, imm: s.imm, lastCase: s.lastCase, lastIll: s.lastIll, tended: s.tended,
-    // family and village: promised, widowed, named for a tale, taken in, settling a new village
-    betrothed: s.betrothed, widowed: s.widowed, named: s.named, guardian: s.guardian, settling: s.settling,
+    // family and village: promised, widowed, named for a tale, taken in, settling a new village, walking out (build 34)
+    betrothed: s.betrothed, widowed: s.widowed, named: s.named, guardian: s.guardian, settling: s.settling, court: s.court,
     // and the rest: blows struck, a thief found out, nights sat up with the sick, a healer's tale told, dead or gone
     blows: s.blows, thief: s.thief, sat: s.sat, healTale: s.healTale, gone: s.gone,
     // lying sick: when they last drank and which of their household saw it (ids), and who last brought them water and when ([id, t])

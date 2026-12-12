@@ -384,6 +384,7 @@ export function installTown(C) {
     const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(war ? { d: { war: war.id } } : {}) });
     C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3); like(q, p, -0.35);
     p.blows = [q.id, S.t]; q.blows = [p.id, S.t];                         // (who they last came to blows with, and when: see sore in sim.js)
+    if (p.court && p.court === q.court) C.courtBlows(p, q, e);              // (two walking out together who come to blows: build 34)
     if (p.village !== q.village) { const v = village(p.village), u = village(q.village); rel(v, u, -0.25); rel(u, v, -0.25); feudCheck(v, u, e); }
     return e;
   }
@@ -484,13 +485,108 @@ export function installTown(C) {
     if (cross) { const u = village(q.village), mover = rehouse(v) <= rehouse(u) ? q : p, to = village(mover === q ? p.village : q.village), from = village(mover.village); mover.village = to.id; mover.home = 0; mover.joined = S.t; from.pop = C.members(from).length; to.pop = C.members(to).length; rel(v, u, 0.25); rel(u, v, 0.25); feudCheck(v, u); }
     const hp = C.home(p), hq = C.home(q); if (hp && dwellers(hp) < BUILD[hp.kind].cap) q.home = hp.id; else if (hq && dwellers(hq) < BUILD[hq.kind].cap) p.home = hq.id;
     q.hh = p.hh = p.hh || p.id; gripe(p, 'roof', 0.6); gripe(q, 'roof', 0.6);                 // a new household wants its own roof
-    const first = !v.firsts.wedding;
-    const e = emit('wedding', `${nm(p)} and ${nm(q)} were wed${cross ? `, joining ${village(p.village).name} and ${q.family}'s people` : ''}${first ? `: the first wedding at the fire of ${v.name}` : ''}.`, { who: [p.id, q.id], v: v.id, x: v.x, z: v.z, w: cross || first ? 3 : 2, tale: first ? { kind: 'wedding', tone: 'glory', hero: p.id, x: q.name, y: v.name } : null });
+    const first = !v.firsts.wedding, ct = courtFor(p, q);
+    const e = emit('wedding', `${nm(p)} and ${nm(q)} were wed${cross ? `, joining ${village(p.village).name} and ${q.family}'s people` : ''}${first ? `: the first wedding at the fire of ${v.name}` : ''}.`, { who: [p.id, q.id], v: v.id, x: v.x, z: v.z, w: cross || first ? 3 : 2, tale: first ? { kind: 'wedding', tone: 'glory', hero: p.id, x: q.name, y: v.name } : null, ...(ct ? { because: [ct.ev], d: { court: ct.id } } : {}) });
+    if (ct) courtOver(ct, 'wed', e);
     v.firsts.wedding = v.firsts.wedding || e;
     if (v.customs.some((c) => c.b === 'love-soil')) for (const b of built(v, 'field')) b.health = Math.min(1.3, b.health + 0.05);
     return e;
   }
   C.marry = marry;
+
+  // --- courtship (build 34): two come to like each other for reasons on record, walk out together, and wed after it ------
+  // Until build 33 two unattached grown people who were fond of each other were promised the moment their fourteenth fond
+  // talk came, and wed that evening. Now a courtship comes first, kept on record (S.courts):
+  //   { id, a, b, t (begun), ev (its line), why ({ w, f, t, ka, kb, n }: what they came to like each other over, counted
+  //     talk by talk as each was had: fond talks working side by side, sitting at the fire, over a tale; ka, kb how often
+  //     b saw to a, a to b, ill or hurt; n the fond talks in all), walks, last (the hour of the last walk, or the
+  //     beginning), t1, end, endEv }
+  // Fond talks between two who could wed (courtable) are counted on each one's regard for the other (rel.c, and rel.cw:
+  // [work, fire, tale, kind: how often the other saw to me]); at the seventh, both fond enough, the courtship begins, its
+  // line saying what they came to like each other over. They walk out together (sim.js, leisure: one goes over to the
+  // other, and the two walk down to the water side by side, or to the fire after dark, and sit together a while); after
+  // the second walk, a week or more on and fonder still, they are promised (C.betroth), and wed at the evening's gathering
+  // (marry: the wedding line hangs on the courtship's). A courtship ends for a stated reason, with a line that says it:
+  //   wed      the wedding
+  //   blows    they came to blows (brawl)
+  //   cooled   one has cooled toward the other (regard under 0.15), read at the morning round
+  //   cold     forty days without a walk, read at the morning round
+  //   dead / left / moved   one of them died, left the valley, or went to live in another village
+  // Nothing here draws on the dice.
+  const COURT_TALKS = 7, COURT_WALKS = 2, COURT_DAYS = 7, COURT_COLD = 40, COURT_COOL = 0.15;
+  const courts = () => S.courts || (S.courts = []);
+  // the open courtship of p (null: none)
+  const courtOf = (p) => { const K = S.courts; if (!p || !p.court || !K) return null; for (let i = K.length - 1; i >= 0; i--) { const c = K[i]; if (c.id === p.court) return c.t1 ? null : c; } return null; };
+  function courtFor(p, q) { const c = courtOf(p); return c && ((c.a === p.id && c.b === q.id) || (c.b === p.id && c.a === q.id)) ? c : null; }
+  // two who could court: grown, unwed and unpromised, not courting anyone, man and woman, under sixteen years apart, not
+  // kin, and neither widowed within nine months
+  const courtable = (p, q) => p.age >= ADULT && q.age >= ADULT && !p.spouse && !q.spouse && !p.betrothed && !q.betrothed && !courtOf(p) && !courtOf(q) && p.sex !== q.sex && Math.abs(p.age - q.age) < 16 && !C.kin(p, q)
+    && S.t - (p.widowed || -1e9) > YEAR * 0.75 && S.t - (q.widowed || -1e9) > YEAR * 0.75;
+  const CW = { w: 0, f: 1, t: 2, k: 3 };
+  // a fond talk between two who could court, where it was had (k: 'w' working side by side, 'f' sitting at the fire, 't'
+  // over a tale, '' anywhere else); or (k 'k') q seeing to p, ill or hurt. Counted on both regards, as it happens.
+  C.courtNote = (p, q, k) => {
+    const a = p.rel[q.id], b = q.rel[p.id];
+    if (k === 'k') { if (a) (a.cw || (a.cw = [0, 0, 0, 0]))[3]++; return; }
+    if (!a || !b) return;
+    if (k && CW[k] != null) { (a.cw || (a.cw = [0, 0, 0, 0]))[CW[k]]++; (b.cw || (b.cw = [0, 0, 0, 0]))[CW[k]]++; }
+  };
+  C.courtable = courtable;
+  // What they came to like each other over, in words, from the counts: the commonest place their fond talks were had (and
+  // the next, if it was had twice or more), and whoever saw to the other, ill or hurt. (w: the counts, as kept on the record.)
+  const PLACE = ['working side by side', 'sitting at the fire', 'over a tale told at the fire'];
+  function courtWhy(w, A, B, we = false) {
+    const c = [w.w, w.f, w.t], order = [0, 1, 2].filter((i) => c[i] > 0).sort((x, y) => c[y] - c[x] || x - y), how = order.slice(0, order.length > 1 && c[order[1]] >= 2 ? 2 : 1).map((i) => PLACE[i]);
+    const kind = [w.kb > 0 ? [A, B] : null, w.ka > 0 ? [B, A] : null].filter(Boolean).map(([x, y]) => `${x.name} saw to ${y.name} when ${y.sex === 'f' ? 'she' : 'he'} was ill or hurt`);
+    const like = how.length ? `came to like each other ${how.join(' and ')}` : 'came to like each other talking together';
+    return `${we ? `we ${like}` : `they ${like}`}${kind.length ? `, and ${kind.join(', and ')}` : ''}`;
+  }
+  C.courtWhy = courtWhy;
+  // the seventh fond talk: the courtship begins, if both are fond enough (a: p's regard for q, b: q's for p)
+  C.courtBegin = (p, q) => {
+    const a = p.rel[q.id], b = q.rel[p.id], cw = a.cw || [0, 0, 0, 0], ck = b.cw || [0, 0, 0, 0];
+    const why = { w: cw[0], f: cw[1], t: cw[2], ka: cw[3], kb: ck[3], n: a.c || 0 };
+    const c = { id: S.next++, a: p.id, b: q.id, t: S.t, ev: 0, why, walks: 0, last: S.t, t1: 0, end: '', endEv: 0 };
+    courts().push(c); p.court = q.court = c.id;
+    c.ev = emit('court', `${nm(p)} and ${nm(q)} have begun walking out together: ${courtWhy(why, p, q)}.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, w: 2, d: { court: c.id } });
+    note(p, `${q.name} and I are walking out together.`); note(q, `${p.name} and I are walking out together.`);
+    C.flash.push({ p: p.id, icon: 'heart' }, { p: q.id, icon: 'heart' });
+    return c;
+  };
+  function courtOver(c, end, id) {
+    c.t1 = S.t; c.end = end; c.endEv = id;
+    for (const x of [C.living(c.a), C.living(c.b)]) if (x && x.court === c.id) x.court = 0;
+    if (end !== 'wed') { const p = C.anyone(c.a), q = C.anyone(c.b); if (p && p.rel && p.rel[c.b]) p.rel[c.b].c = 0; if (q && q.rel && q.rel[c.a]) q.rel[c.a].c = 0; }      // (fond talks are counted afresh)
+  }
+  const pairName = (c) => `${nm(C.anyone(c.a))} and ${nm(C.anyone(c.b))}`;
+  const endLine = (c, end, why, o = {}) => { const id = emit('courtend', `${pairName(c)} are no longer walking out together: ${why}.`, { who: [c.a, c.b], v: o.v ?? C.anyone(c.a)?.village ?? null, because: [c.ev, ...(o.because || [])], w: 2, d: { court: c.id, end } }); courtOver(c, end, id); return id; };
+  // a walk out together, sat out to its end (FX.walked, sim.js): counted, and both fonder; after enough of them, promised
+  C.courtWalk = (p, q) => {
+    const c = courtFor(p, q); if (!c) return null;
+    c.walks++; c.last = S.t; like(p, q, 0.04); like(q, p, 0.04);
+    think(p, 'court', 0.08, 4 * DAY, c.ev); think(q, 'court', 0.08, 4 * DAY, c.ev);
+    const a = p.rel[q.id].a, b = q.rel[p.id].a;
+    if (c.walks >= COURT_WALKS && S.t - c.t >= COURT_DAYS * DAY && a > 0.42 && b > 0.38 && !village(p.village)?.gather) C.betroth(p, q);
+    return c;
+  };
+  C.courtOf = courtOf;
+  // two who were walking out came to blows (brawl): that is the end of it
+  C.courtBlows = (p, q, ev) => { const c = courtFor(p, q); if (c) endLine(c, 'blows', 'they came to blows', { v: p.village, because: [ev] }); };
+  // The morning round: a courtship ends where one of them has died, left the valley or gone to live in another village,
+  // where one has cooled toward the other, or where forty days have gone by without a walk.
+  C.courtsDaily = () => {
+    const K = S.courts; if (!K) return;
+    for (const c of K) {
+      if (c.t1) continue;
+      const p = C.living(c.a), q = C.living(c.b);
+      if (!p || !q) { const x = p ? C.anyone(c.b) : C.anyone(c.a), left = !!x && x.cause === 'left'; endLine(c, left ? 'left' : 'dead', `${x ? x.name : 'one of them'} ${left ? 'has left the valley' : 'has died'}`, { v: (p || q)?.village }); continue; }
+      if (p.village !== q.village && !p.betrothed) { const [m, u] = p.joined > q.joined ? [p, village(p.village)] : [q, village(q.village)]; endLine(c, 'moved', `${m.name} has gone to live in ${u ? u.name : 'another village'}`, { v: m.village }); continue; }
+      const a = p.rel[q.id]?.a ?? 0, b = q.rel[p.id]?.a ?? 0;
+      if ((a < COURT_COOL || b < COURT_COOL) && !p.betrothed) { const x = a < b ? p : q, y = x === p ? q : p; endLine(c, 'cooled', `${x.name} has cooled toward ${y.name}`, { v: x.village }); continue; }
+      const days = Math.floor((S.t - c.last) / DAY);
+      if (days >= COURT_COLD && !p.betrothed) endLine(c, 'cold', `${days} days have gone by without their walking out`, { v: p.village });
+    }
+  };
   C.breakdown = (p, v) => {
     p.low = (p.low || 0) + 1; const because = p.th.filter((t) => t[1] < -0.08 && t[3]).map((t) => t[3]);
     const foe = best(S.people.filter((q) => q.id !== p.id && (p.rel[q.id]?.a ?? 0) < -0.3 && dist(q.x, q.z, p.x, p.z) < 12 && q.age >= ADULT), (q) => -(p.rel[q.id].a));

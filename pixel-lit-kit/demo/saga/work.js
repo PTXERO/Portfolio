@@ -514,7 +514,7 @@ export function installWork(C) {
   FX.heal = (p, id) => {
     const q = C.living(id); if (!q) { note(p, `${C.anyone(id)?.name ?? 'They'} is dead.`); return false; }
     if (!beside(p, q)) { p.task.holds = 0; p.task.steps.splice(p.task.i + 1, 0, ['fx', 'tendee', id]); return; }      // (got up and went before it was done: after them)
-    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY);      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
+    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY); if (C.courtable(q, p)) C.courtNote(q, p, 'k');      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
     const said = q.asleep || q.age < WALKS ? '' : `${p.name} came and saw to me.`; if (said) note(q, said); C.release(p, (x) => (x === q ? said : ''));      // (a babe in arms says nothing of it)
     // (a tale of sitting up "night after night" counts the nights spent with this one patient, between sunset and sunrise)
     if (q.sick && q.sick.sev > 0.5 && C.sun().dark) {

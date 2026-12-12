@@ -825,6 +825,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     if (p.age < HELPS) return;
     const gr = C.green(v);
     if (warm && n.rest < 0.8 && gr) opt(0.4 + 0.6 * (1 - n.rest), 'lie in the sun on the green', () => { const s = C.sunAt(v, p); if (!s) return false; plan(p, 'idle', [['go', s[0], s[1]], ['face', s[2], s[3]], ['fx', 'company', 'sun'], ['do', Math.min(between(S, 1200, 2700), Math.max(900, Math.round((sn.down - sn.h) * 3600) - 600)), 'sleep']], press || hurt(p) ? 'Warm sun. Lying down in the grass at the edge of the green.' : 'Warm sun and nothing pressing. Lying down in the grass at the edge of the green.'); }, 'the sun is warm');
+    // walking out (build 34): the one I am courting, in plain sight and at their ease, is gone over to, and the two walk out
+    // together, down to the water by day or to sit at the fire after dark (FX.court); not in the wet, and not again within
+    // twenty hours of the last walk (once a day at most)
+    const ct = C.courtOf(p), cq = ct && C.living(ct.a === p.id ? ct.b : ct.a);
+    if (cq && dry && S.t - ct.last >= 20 && !p.in && !p.io && inSight(cq, spot(p)) && courtFree(cq) && (dark ? v.fuel > 0 : !!C.landing(v))) {
+      opt(0.6 + 0.5 * clamp(p.rel[cq.id]?.a ?? 0), `walk out with ${cq.name}`, () => { const b = besideAt(p, cq); if (!b) return false; const a = spot(cq); plan(p, 'idle', [['go', b[1], b[2]], ['face', a[0], a[1]], ['fx', 'court', cq.id]], `${np}Going over to ${cq.name}.`); }, `${cq.name} and I are walking out together`);
+    }
     if (dark) return;
     // a friend's door: the one I like best who has a home of their own here
     // (a call is a visit, not a habit: none within three hours of the last, and not the same friend twice in half a day)
@@ -1464,6 +1471,35 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     const stay = BESIDE.has(k) ? [['fx', 'company', k], ['fx', 'meet', q.id, k, ...after], ['do', secs || between(S, 300, 900), q.act === 'sit' ? 'sit' : 'idle']] : [['fx', 'meet', q.id, '', ...after]];
     return plan(p, 'idle', [['go', b[1], b[2]], ['face', a[0], a[1]], ...stay], `${np}Going over to ${q.name}.`);
   }
+  // --- walking out together (build 34) ------------------------------------------------------------------------------------
+  // (one being courted can be gone to for a walk: out of doors, settled at their ease (sitting or standing about at
+  // something of their own, not on a call nor kept by another's plan), awake and well)
+  const courtFree = (q) => !q.gone && !q.asleep && !q.in && !q.io && !q.leg && !q.sick && !!q.task && TALKS.has(q.task.k) && STILL.has(q.act) && !q.task.with && !q.task.held && !q.task.holds && q.need.food > 0.2 && q.need.thirst > 0.2;
+  // Beside the one I am courting: if they are still there and free, the two of us walk out together, side by side from
+  // where we stand, down to the water by day (the landing, two places on the bank side by side) or to the fire after
+  // dark (two seats side by side), and sit there together a while (FX.walked ends it, for me: the walk is counted)
+  FX.court = (p, id) => {
+    const q = C.living(id), v = village(p.village), ct = C.courtOf(p); settle(p);
+    if (!q || !ct || C.courtOf(q) !== ct || !v) return;
+    if (q.in || q.io || q.asleep || gapTo(q, spot(p)) >= 3.4) { note(p, q.in ? `${q.name} had gone in.` : `${q.name} had gone off.`); return; }
+    if (!courtFree(q) || S.weather.kind !== 'clear') { note(p, `${q.name} was busy.`); return; }
+    const fire = sun().dark || !C.landing(v); if (fire && !(v.fuel > 0)) { talk(p, q, beside(q, p) && canTalk(q)); return; }
+    const secs = between(S, 900, 1800), k = fire ? 'fire' : 'water', how = fire ? 'to sit by the fire' : 'down to the water';
+    const sp = fire ? seat(p, v, 2.3) : (() => { const w = C.toWater(p, v); return w ? [w.x, w.z, w.fx, w.fz] : null; })(); if (!sp) { talk(p, q, beside(q, p) && canTalk(q)); return; }
+    const fx = fire ? [v.x + 0.5, v.z + 0.5] : [sp[2], sp[3]];
+    plan(p, 'idle', [['go', sp[0], sp[1]], ['face', ...fx], ['fx', 'company', k], ['do', secs, 'sit'], ['fx', 'walked', q.id]], `Walking out with ${q.name}, ${how}.`);
+    const sq = fire ? seat(q, v, 2.3, sp[0], sp[1]) : (() => { const w = C.toWater(q, v); return w ? [w.x, w.z, w.fx, w.fz] : null; })();
+    if (!sq) return;
+    plan(q, 'idle', [['go', sq[0], sq[1]], ['face', ...(fire ? fx : [sq[2], sq[3]])], ['fx', 'company', k], ['do', secs + 90, 'sit']], `Walking out with ${p.name}, ${how}.`);
+    setWhy(q, [[`walk out with ${p.name}`, 0, `${p.name} came to walk out with me`]]);
+    C.flash.push({ p: p.id, icon: 'heart' }, { p: q.id, icon: 'heart' });
+  };
+  // the walk sat out: if they are still beside me it counts, and we have a word before we part
+  FX.walked = (p, id) => {
+    const q = C.living(id); settle(p); if (!q) return;
+    if (q.in || q.io || q.asleep || gapTo(q, spot(p)) >= 3.4) { note(p, q.in ? `${q.name} had gone in.` : `${q.name} had gone off.`); return; }
+    C.courtWalk(p, q); talk(p, q, beside(q, p) && canTalk(q));
+  };
   // there: a word with them if they are still beside me (both seen to talk if they are free to), nothing to say if they sit
   // on at the fire further round; and if they have gone, so it is found ("Rurin had gone off.")
   FX.meet = (p, id, kind = '', hid = 0, tries = 0, secs = 0) => {
@@ -1646,12 +1682,26 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     if (blows && delta > 0) { const was = ps; [ps, qs] = words(true); if (p.say === was) p.say = ps; }
     if (later) { later.push([p, ps]); if (!q.asleep) later.push([q, qs]); } else { note(p, ps); if (!q.asleep) note(q, qs); }
     if (blows) return C.brawl(p, q);
-    // Courtship: unattached, grown, not kin, and fond of each other. It takes many evenings.
-    if (p.age >= ADULT && q.age >= ADULT && !p.spouse && !q.spouse && !p.betrothed && !q.betrothed && p.sex !== q.sex && Math.abs(p.age - q.age) < 16 && !kin(p, q) && S.t - (p.widowed || -1e9) > YEAR * 0.75 && S.t - (q.widowed || -1e9) > YEAR * 0.75) {
-      if (a.a > 0.25 && b.a > 0.25) { a.c = (a.c || 0) + 1; b.c = a.c; C.flash.push({ p: p.id, icon: 'heart' }); if (a.c >= 14 && a.a > 0.42 && b.a > 0.38) C.betroth(p, q); }
+    // Courtship: unattached, grown, not kin, and fond of each other. It takes many evenings. (build 34: each fond talk is
+    // counted with where it was had, and the seventh, both fond enough, begins a courtship, which comes before any
+    // promise: see town.js)
+    if (C.courtable(p, q)) {
+      if (a.a > 0.25 && b.a > 0.25) { a.c = (a.c || 0) + 1; b.c = a.c; C.flash.push({ p: p.id, icon: 'heart' }); C.courtNote(p, q, talkPlace(p, q)); if (a.c >= 7 && a.a > 0.36 && b.a > 0.32) C.courtBegin(p, q); }
     }
   }
   C.chat = chat;
+  // (where a fond talk was had, for a courtship's reasons: 't' both at a telling, one telling and the other listening, or
+  // both listening; 'w' both at work, neither at their ease nor at a telling; 'f' both sitting at their own village's fire;
+  // '' anywhere else)
+  const TELLS = new Set(['tell', 'listen']);
+  function talkPlace(p, q) {
+    const kp = p.task ? p.task.k : '', kq = q.task ? q.task.k : '';
+    if (TELLS.has(kp) && TELLS.has(kq)) return 't';
+    if (kp && kq && !LEISURE.has(kp) && !LEISURE.has(kq) && !TELLS.has(kp) && !TELLS.has(kq)) return 'w';
+    if (p.village === q.village && (ATFIRE.has(companyOf(p)) || atRing(p)) && (ATFIRE.has(companyOf(q)) || atRing(q))) return 'f';
+    return '';
+  }
+  C.talkPlace = talkPlace;
 
   // --- a day in a life: growing, healing, bearing, dying -----------------------------
   function role(p) { if (p.age < WALKS) return 'Infant'; if (p.age < ADULT) return 'Child'; const top = best(Object.keys(p.work), (k) => p.work[k]); return top && p.work[top] > 6 ? ROLE[top] || 'Villager' : p.age > ELDER ? 'Elder' : 'Villager'; }
