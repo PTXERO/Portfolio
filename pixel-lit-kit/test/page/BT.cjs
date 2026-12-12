@@ -1,7 +1,7 @@
 // BT: the tool belt (build 39). The weather's powers on a belt over the picture, each with its allowance on a meter, and
 // a hundred presses that do what a few did before. At a phone's size (390x844, 2 pixels to the point, touch), on the world
 // of the work at midday (test/scenes/fixtures/s1_w912@12.6), frames drawn by hand a tenth of a second apart (?manual=1):
-//   the belt     hidden until the rail's Powers button shows it; six powers, each 44 px tall or more, each with what it
+//   the belt     hidden until the rail's Powers button shows it; nine powers (build 42), each 44 px tall or more, each with what it
 //                does and a meter of its allowance, full; inside the window, clear of the rail; the powers book is gone
 //   a press      Bolt picked, a real tap on the land a metre from a tall tree: its sign at once where it was pointed (a
 //                knot of cloud over the spot, a ring on the ground), and the bolt on the tree (the tallest thing there: the
@@ -12,7 +12,7 @@
 //                hundred; the waiting bolts fall 20 s apart; every village that had people has them; the Chronicle's lines
 //                about it merged (no wall of the same line)
 //   desktop      1400x860: W shows the belt, laid out in the picture's free part, clear of the board and the rail; a press
-//                of each of the six powers draws its own sign; the clock pane's Your powers shows the belt
+//                of each of the nine powers draws its own sign; the clock pane's Your powers shows the belt
 // Run: node test/page/BT.cjs   (about a minute; screenshots test/page/out/BT-*-phone.png, SHOTS=<dir> copies them)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -71,7 +71,7 @@ const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
       belt: window.__rect('.belt'), rail: window.__rect('.rail .powers'), railAll: [...document.querySelectorAll('.rail button:not([hidden])')].map((b) => { const r = b.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }),
       book: !!document.querySelector('[data-book=powers]'), cx: f.x + f.w / 2, cy: f.y + f.h / 2, W: innerWidth, sw: document.documentElement.scrollWidth };
   });
-  check('the belt: hidden at first, shown by the rail\'s Powers button, six powers each 44 px tall or more, each with what it does, every meter full', B.hidden0 && B.shown && B.n === 6 && B.tall && B.tips && B.full, JSON.stringify({ n: B.n, tall: B.tall, full: B.full }));
+  check('the belt: hidden at first, shown by the rail\'s Powers button, nine powers (build 42: the three blessings with the six) each 44 px tall or more, each with what it does, every meter full', B.hidden0 && B.shown && B.n === 9 && B.tall && B.tips && B.full, JSON.stringify({ n: B.n, tall: B.tall, full: B.full }));
   check('the belt: inside the window and clear of the rail; nothing scrolls sideways; no powers book', B.belt.l >= 0 && B.belt.r <= B.W && B.railAll.every((r) => apart(B.belt, r)) && B.sw <= B.W && !B.book, JSON.stringify(B.belt));
 
   // --- one press: its sign, the bolt on the tall tree --------------------------------------------------------------------
@@ -132,15 +132,15 @@ const apart = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
   });
   // (each power pressed once, by a real click on the land: each its own sign)
   const each = [];
-  for (const [k, dx] of [['rain', -60], ['lightning', -30], ['wolves', 0], ['stranger', 30], ['bounty', 60], ['star', 90]]) {
+  for (const [k, dx, dy = 0] of [['rain', -60], ['lightning', -30], ['wolves', 0], ['stranger', 30], ['bounty', 60], ['star', 90], ['calm', -60, 50], ['warn', 0, 50], ['heal', 60, 50]]) {
     await D.page.evaluate((k) => { document.querySelector(`.belt [data-power=${k}]`).click(); window.__fr(1); }, k);
     const n0 = await D.page.evaluate(() => window.__signs());
-    await D.page.mouse.click(DS.free.x + DS.free.w / 2 + dx, DS.free.y + DS.free.h / 2 - 40);
+    await D.page.mouse.click(DS.free.x + DS.free.w / 2 + dx, DS.free.y + DS.free.h / 2 - 40 + dy);
     each.push([k, await D.page.evaluate(() => window.__signs()) - n0, await D.page.evaluate(() => window.saga.state.tool)]);
   }
   const inFree = DS.belt.l >= DS.free.x - 1 && DS.belt.r <= DS.free.x + DS.free.w + 1 && DS.belt.b <= DS.free.y + DS.free.h + 1;
   check('desktop: W shows the belt, laid out in the picture\'s free part, clear of the board and the rail', DS.lay === 'board' && DS.shown && inFree && DS.rail.every((r) => apart(DS.belt, r)), JSON.stringify({ lay: DS.lay, belt: DS.belt, free: DS.free }));
-  check('desktop: a press of each of the six powers draws its own sign at once', each.every(([, n, t], i) => n === 1 && t === each[i][0]), JSON.stringify(each));
+  check('desktop: a press of each of the nine powers draws its own sign at once', each.every(([, n, t], i) => n === 1 && t === each[i][0]), JSON.stringify(each));
   check('desktop: no page errors', !D.errors.length, D.errors.slice(0, 3).join(' | '));
 
   console.log(`screenshots: ${shots.map((f) => path.relative(root, f)).join(', ')}`);

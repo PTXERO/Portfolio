@@ -37,17 +37,17 @@
 //   belt                      the weather's powers (build 39): each with its allowance left and what the last press came to
 // A question may carry views (the viewer's own: what is unfolded, tell/base.js keepView), taken first; an answer that
 // changed them hands them back (views).
-import { UI, bindWorld, asked, views, elOf, sim, S } from './tell/base.js?b=41';
-import * as cards from './tell/cards.js?b=41';
-import * as lives from './tell/lives.js?b=41';
-import * as village from './tell/book_village.js?b=41';
-import * as people from './tell/book_people.js?b=41';
-import * as chronicle from './tell/book_chronicle.js?b=41';
-import * as lore from './tell/book_lore.js?b=41';
-import * as lines from './tell/lines.js?b=41';
-import * as map from './tell/map.js?b=41';
-import { isLink } from './page/links.js?b=41';
-import { MS } from './sim.js?b=41';
+import { UI, bindWorld, asked, views, elOf, sim, S } from './tell/base.js?b=42';
+import * as cards from './tell/cards.js?b=42';
+import * as lives from './tell/lives.js?b=42';
+import * as village from './tell/book_village.js?b=42';
+import * as people from './tell/book_people.js?b=42';
+import * as chronicle from './tell/book_chronicle.js?b=42';
+import * as lore from './tell/book_lore.js?b=42';
+import * as lines from './tell/lines.js?b=42';
+import * as map from './tell/map.js?b=42';
+import { isLink } from './page/links.js?b=42';
+import { MS } from './sim.js?b=42';
 
 let made = false;
 export function createTeller() {
@@ -162,7 +162,9 @@ function weave(req) {
 // the belt (page/belt.js): each power, how much of its allowance is left, and what the last press came to, from the
 // world's own record of it (sim.hand: wild.js). Said only of what is so: 'now' it was answered then; 'wait' it waits its
 // turn behind the god's own wait; 'spent' none was left, and it went only to what is gathering, which fades by the hour.
-const POWERS = [['rain', 'Rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Bolt', 'Strikes the tallest thing near where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'Pack', 'A hungry pack comes in from the wild toward where you point. It hunts what is there, and goes back to the hills when nothing is left.'], ['stranger', 'Stranger', 'Guest', 'A household comes up the road, a week at the most. A village that cannot feed them to the harvest sends them on.'], ['bounty', 'Bounty', 'Bloom', 'Feeds the hungry, in any season: the land about a village short of food bears. Elsewhere, rich soil and heavy bushes.'], ['star', 'Falling star', 'Star', 'Sky-iron lands where you point. Whoever finds it carries it to a smith.']];
+const POWERS = [['rain', 'Rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Bolt', 'Strikes the tallest thing near where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'Pack', 'A hungry pack comes in from the wild toward where you point. It hunts what is there, and goes back to the hills when nothing is left.'], ['stranger', 'Stranger', 'Guest', 'A household comes up the road, a week at the most. A village that cannot feed them to the harvest sends them on.'], ['bounty', 'Bounty', 'Bloom', 'Feeds the hungry, in any season: the land about a village short of food bears. Elsewhere, rich soil and heavy bushes.'], ['star', 'Falling star', 'Star', 'Sky-iron lands where you point. Whoever finds it carries it to a smith.'],
+  // (build 42) the blessings: each answers a harm, and with none where it is pressed it does nothing, and is not spent
+  ['calm', 'Calm the storm', 'Calm', 'Breaks up the storm, or one gathering from your lightning. Those sheltering come out. Two a day.'], ['warn', 'Warn a village', 'Omen', 'A white heron circles over the village nearest you. They act on the harm truly coming (fire, wolves, a storm, hunger), or wonder at it if none is. Three a day.'], ['heal', 'Help the sick', 'Heal', 'Eases the sick one nearest where you press, or all the sick under a roof you press on. Three a day.']];
 const hm = (t) => { const m = Math.floor(((t % 24) + 24) % 24 * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const secs = (ms) => { const s = Math.max(1, Math.ceil(ms / 1000)); return s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`; };
 function belt() {
@@ -172,7 +174,9 @@ function belt() {
     const by = more == null ? '' : more - S.t >= 24 ? `in ${Math.ceil((more - S.t) / 24 - 1e-9)} days` : `by ${hm(more)}`;      // (build 40: a household a week fills over days)
     const of = `${left} of ${H.max} left${left < H.max && more != null ? `; one more ${by}` : ''}.`, fresh = H.tp != null && H.m >= 0.5;
     const why = H.how === 'wait' && H.q ? `${H.q} of your presses ${H.q > 1 ? 'wait' : 'waits'} ${H.q > 1 ? 'their' : 'its'} turn: the next in ${secs(H.next - S.ms)}. ${of}`
+      : k === 'lightning' && H.calm > S.t && H.m >= 0.5 ? `The sky is calmed until ${hm(H.calm)}: no storm gathers before then. ${of}`
       : H.how === 'spent' && fresh ? `${k === 'lightning' ? 'The storm is gathering' : k === 'rain' ? 'The rain is gathering' : 'Nothing more comes of it now'}: ${H.n} of your presses since ${hm(H.from)}. ${of}`
+        : H.how === 'none' && H.tn != null && S.t - H.tn < 1 ? `Nothing came of your press at ${hm(H.tn)}: ${H.no}. It was not spent. ${of}`
         : H.how === 'now' && H.last != null && S.ms - H.last < 3600000 ? `Your press was answered at ${hm(H.last / 3600000)}. ${of}` : `${tip} ${of}`;
     return { k, label, short, tip, left, max: H.max, frac: H.max ? Math.max(0, H.a - H.q) / H.max : 0, n: H.n || 0, how: H.how, why };
   });

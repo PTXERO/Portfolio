@@ -4,19 +4,19 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=41';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=41';
-import { installLore } from './lore.js?b=41';
-import { installLegends, num } from './legends.js?b=41';
-import { installTown } from './town.js?b=41';
-import { installWork } from './work.js?b=41';
-import { installWild } from './wild.js?b=41';
-import { installSick, ILL } from './sick.js?b=41';
-import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=41';
-import { installStats, profiler, within, hashText } from './stats.js?b=41';
-import { installStory } from './story.js?b=41';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=42';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=42';
+import { installLore } from './lore.js?b=42';
+import { installLegends, num } from './legends.js?b=42';
+import { installTown } from './town.js?b=42';
+import { installWork } from './work.js?b=42';
+import { installWild } from './wild.js?b=42';
+import { installSick, ILL } from './sick.js?b=42';
+import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=42';
+import { installStats, profiler, within, hashText } from './stats.js?b=42';
+import { installStory } from './story.js?b=42';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=41';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=42';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -1900,11 +1900,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   // (what they say and give as their reason: what they saw, or the custom; as said, and as weighed after)
   // (seen out of doors: the storm gathering, where; or the bolt coming down, where. Indoors or asleep as it came: the storm
   // came on, or the thunder was heard, and when; where is not said, not having been seen)
-  const shelSaw = (s) => (s[2] === 'barred' ? `it thundered, and in ${s[3]} we bar the doors when it thunders` : !s[6] ? (s[2] === 'gather' ? `the storm came on at ${hhmm(s[0])}` : `I heard the thunder at ${hhmm(s[0])}`)
+  // (build 42: 'warn', a white heron sent over the village, seen by those out of doors: [3] the village, [7] the harm it
+  // was taken for, as it stood: "a storm was gathering", "the storm was on us")
+  const shelSaw = (s) => (s[2] === 'warn' ? `a white heron circled over ${s[3]} at ${hhmm(s[0])}, and ${s[7]}` : s[2] === 'barred' ? `it thundered, and in ${s[3]} we bar the doors when it thunders` : !s[6] ? (s[2] === 'gather' ? `the storm came on at ${hhmm(s[0])}` : `I heard the thunder at ${hhmm(s[0])}`)
     : s[2] === 'gather' ? `I saw the storm gather ${s[3]} at ${hhmm(s[0])}` : `I saw lightning come down ${s[3]} at ${hhmm(s[0])}`);
   const shelWhy = (p) => shelSaw(p.shel);
-  const shelLabel = (stay) => `${stay ? 'stay' : 'go'} in out of the ${S.weather.kind === 'storm' ? 'storm' : 'lightning'}`;      // (a bolt from a clear sky is no storm)
-  const shelLine = (s) => (s[2] === 'barred' ? `Thunder. In ${s[3]} the doors are barred when it thunders.` : !s[6] ? (s[2] === 'gather' ? `The storm came on at ${hhmm(s[0])}.` : `Heard the thunder at ${hhmm(s[0])}.`)
+  const shelLabel = (stay, how) => `${stay ? 'stay' : 'go'} in ${S.weather.kind === 'storm' ? 'out of the storm' : how === 'warn' ? 'before the storm' : 'out of the lightning'}`;      // (a bolt from a clear sky is no storm)
+  const shelLine = (s) => (s[2] === 'warn' ? `A white heron circled over ${s[3]} at ${hhmm(s[0])}: ${s[7]}.` : s[2] === 'barred' ? `Thunder. In ${s[3]} the doors are barred when it thunders.` : !s[6] ? (s[2] === 'gather' ? `The storm came on at ${hhmm(s[0])}.` : `Heard the thunder at ${hhmm(s[0])}.`)
     : s[2] === 'gather' ? `Saw the storm gather ${s[3]} at ${hhmm(s[0])}.` : `Saw lightning come down ${s[3]} at ${hhmm(s[0])}.`);
   const shelSay = (p, roof) => `${shelLine(p.shel)} ${!roof ? 'Nowhere to get in.' : roof === home(p) ? 'Going in.' : 'Going in under the nearest roof.'}`;
   const shelOn = (p) => { if (!p.shel) return false; if (S.shel && S.shel.vs.includes(p.village)) return true; p.shel = undefined; return false; };
@@ -1914,8 +1916,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     if (p.io) { p.in = p.io[1] > 0 ? p.io[0] : 0; p.io = null; }                 // (in the doorway: on the side they were going to)
     const look = first && S.shel ? [['face', S.shel.x, S.shel.z], ['do', 2.4, 'lookup']] : [];
     // (sent in outside decide: its reason, as decide would weigh it)
-    if (p.in) { const b = building(p.in); if (b && !alight(b)) { planWhy = [[shelLabel(true), 0, shelWhy(p)]]; return plan(p, 'shelter', [['fx', 'company', 'storm'], ['do', 1200, 'sit']], `${shelLine(p.shel)} Staying in.`, true); } }
-    planWhy = [[shelLabel(false), 0, shelWhy(p)]];
+    if (p.in) { const b = building(p.in); if (b && !alight(b)) { planWhy = [[shelLabel(true, p.shel[2]), 0, shelWhy(p)]]; return plan(p, 'shelter', [['fx', 'company', 'storm'], ['do', 1200, 'sit']], `${shelLine(p.shel)} Staying in.`, true); } }
+    planWhy = [[shelLabel(false, p.shel[2]), 0, shelWhy(p)]];
     const roof = roofFor(p, v, p.in || 0);
     if (!roof) return plan(p, 'shelter', [...look, ['fx', 'company', 'storm'], ['do', 900, 'idle']], shelSay(p, null));
     plan(p, 'shelter', [...look, ['go', ...door(roof), 'run'], ['in', roof.id], ['fx', 'company', 'storm'], ['do', 1200, 'sit']], shelSay(p, roof));
@@ -1925,13 +1927,15 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   C.shelter = (how, x, z, ev, vs) => {
     if (!vs.length) return;
     const sh = S.shel || (S.shel = { vs: [], t: S.t, x, z, ev, how, until: S.t, n: 0, in: [] });
-    sh.x = x; sh.z = z; sh.ev = ev; sh.how = how; sh.t = S.t; sh.until = Math.max(sh.until, how === 'bolt' ? S.t + 1 : S.t); for (const id of vs) if (!sh.vs.includes(id)) sh.vs.push(id); if (S.weather.kind === 'storm') sh.storm = 1;
-    const where = how === 'barred' ? '' : skyWhere(x, z);
+    sh.x = x; sh.z = z; sh.ev = ev; sh.how = how; sh.t = S.t; sh.until = Math.max(sh.until, how === 'bolt' ? S.t + 1 : how === 'warn' ? S.t + 2 : S.t); for (const id of vs) if (!sh.vs.includes(id)) sh.vs.push(id); if (S.weather.kind === 'storm') sh.storm = 1;
+    const where = how === 'barred' || how === 'warn' ? '' : skyWhere(x, z);
     for (const p of S.people.slice()) {
       if (p.gone || p.age < WALKS || !vs.includes(p.village) || (p.shel && p.shel[1] === ev && p.shel[2] === how)) continue;
       const k = p.task?.k, v = village(p.village); if (!v || (k && KEEPS.has(k) && k !== 'shelter') || (p.carry && p.carry[0] === 'body') || p.away) continue;
       const inside = !!p.in || !!(p.io && p.io[1] > 0);
-      p.shel = [S.t, ev, how, how === 'barred' ? v.name : where, p.in || 0, 0, inside || p.asleep ? 0 : 1];
+      if (how === 'warn' && (inside || p.asleep || p.shel || !warnSaw.has(p.id))) continue;      // (build 42: only those who saw the heron)
+      p.shel = [S.t, ev, how, how === 'barred' || how === 'warn' ? v.name : where, p.in || 0, 0, inside || p.asleep ? 0 : 1];
+      if (how === 'warn') p.shel.push(warnHarm);
       if (inside && !sh.in.includes(p.id)) { sh.in.push(p.id); sh.n = sh.in.length; }
       if (p.asleep) continue;                                              // (asleep: they wake to it, and stay in: see decide)
       if (k === 'shelter' && (p.in || p.task.steps.some((s) => s[0] === 'in'))) continue;      // (in already, or on the way in)
@@ -1955,6 +1959,116 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   };
   // (in under the roof: counted once a shelter, and the roof kept)
   C.shelIn = (p) => { const sh = S.shel; if (!p.shel || !sh || !p.in) return; p.shel[4] = p.in; p.shel[5] = 1; if (!sh.in.includes(p.id)) { sh.in.push(p.id); sh.n = sh.in.length; } };
+  // --- (build 42) blessings: a storm calmed, a village warned, the sick eased ---------------------------------------------
+  // Each answers a harm, and only a harm that is there: wild.js's bless() asks here what a press would come to ({no: why}
+  // when there is nothing to answer, and the press is not spent; else {go}, which acts). All of it after a press only: a
+  // world nobody pressed in never comes here.
+  const nearV = (x, z) => best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, x, z) < 45), (u) => -dist(u.x, u.z, x, z));
+  const Cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  // Calm a storm. A storm on breaks up (the weather is the valley's: the storm becomes a light rain), or one gathering from
+  // pointing lightning fades (the measure that gathers it is spent); either way the lightning's measure is eased to
+  // nothing and the sky holds calm six hours (no storm gathers from pointing lightning: bolts called still fall), and those
+  // sent in come out, saying why. With neither, nothing to calm.
+  C.calmAt = (x, z) => {
+    const W = S.weather, l = C.handNow('lightning'), storm = W.kind === 'storm', gathering = !!l && l.m >= 1 && !(l.calm > S.t);
+    if (!storm && !gathering) return { no: `there was no storm${S.weather.kind === 'rain' ? ' (only rain)' : ''}, nor one gathering, to calm` };
+    return { go: () => {
+      const v = nearV(x, z), T = hhmm(S.t), name = v ? v.name : 'the valley', h = S.hand.lightning;
+      if (h) { h.m = 0; h.tm = S.t; h.calm = S.t + 6; }      // (the measure eased to nothing, and for six hours no storm gathers from it)
+      if (storm) { W.kind = 'rain'; W.wet = true; }
+      const out = calmOut(T, storm);
+      const e = emit('calm', `${storm ? `The storm over ${name} broke up at ${T}, calmed by your hand, and only a light rain was left.` : `The storm gathering over ${name} faded at ${T}, calmed by your hand.`}${out ? ` ${Cap(num(out))} came out from under their roofs.` : ''}`, { v: v?.id, x, z, w: 2, d: { storm: storm ? 1 : 0, out } });
+      C.sky('calm', x, z);
+      return e;
+    } };
+  };
+  // (those in out of it come out: each sent in and awake, in or on the way, leaves the shelter, out of doors, and looks up)
+  function calmOut(T, storm) {
+    const sh = S.shel; if (!sh) return 0; delete S.shel; let n = 0;
+    const say = storm ? `The storm broke up at ${T}. Coming out.` : `The storm that was gathering faded at ${T}. Coming out.`;
+    for (const p of S.people) {
+      if (!p.shel) continue; p.shel = undefined; if (p.gone || p.asleep || !p.task || p.task.k !== 'shelter') continue;
+      planWhy = [['come out', 0, storm ? `the storm broke up at ${T}` : `the storm that was gathering faded at ${T}`]];
+      plan(p, 'calmed', [['do', 3, 'lookup'], ['do', 12, 'idle']], say); n++;
+    }
+    return n;
+  }
+  // Warn a village. A white heron circles three times over the village nearest the press, and whoever of it sees it (awake,
+  // out of doors, within 60 m) takes it as a warning of the harm the world knows is coming to it, the first of: a fire
+  // burning within 40 m; wolves within 40 m; the storm on them, or one gathering (pointing lightning: its measure at one
+  // or more); the store under a fortnight's food. And they act on it: in out of the storm; the grown keep watch toward the
+  // wolves, or run to fight the fire, while the children go in; those who can gather go to the bushes. With no harm coming,
+  // they look up at it and say that nobody can say what it meant, and the Chronicle says they found none.
+  let warnHarm = '', warnSaw = new Set();
+  C.harmAt = (v) => {
+    const cx = v.x + 0.5, cz = v.z + 0.5;
+    let f = null, fd = 40; for (const o of S.fires) { const d = dist(o.x + 0.5, o.z + 0.5, cx, cz); if (d < fd) { fd = d; f = o; } }
+    if (f) return { k: 'fire', x: f.x + 0.5, z: f.z + 0.5, fx: f.x, fz: f.z, n: Math.round(fd), was: 'a fire was burning near', full: `a fire was burning ${Math.round(fd)} m from the village` };
+    let w = null, wd = 40, wa = null; for (const a of S.animals) { if (a.type !== 'wolf' || a.gone) continue; const at = C.pos(a), d = dist(at[0], at[1], cx, cz); if (d < wd) { wd = d; w = a; wa = at; } }
+    if (w) return { k: 'wolves', x: wa[0], z: wa[1], n: Math.round(wd), was: 'wolves were near', full: `wolves were ${Math.round(wd)} m from the village` };
+    if (S.weather.kind === 'storm') return { k: 'storm', on: 1, n: 0, was: 'the storm was on us', full: 'the storm was on them' };
+    const l = C.handNow('lightning'); if (l && l.m >= 1 && !(l.calm > S.t)) return { k: 'storm', on: 0, n: 0, was: 'a storm was gathering', full: 'a storm was gathering' };
+    const days = C.foodDays(v); if (days < 14) return { k: 'hunger', n: Math.floor(days), was: 'the store was low', full: `the store held ${Math.floor(days) === 1 ? 'one day\'s' : `${num(Math.floor(days))} days'`} food` };
+    return null;
+  };
+  C.warnAt = (x, z) => {
+    const v = nearV(x, z); if (!v) return { no: 'no village was near enough to see it' };
+    return { go: () => {
+      const T = hhmm(S.t), hz = C.harmAt(v), seen = [];
+      for (const p of S.people) {
+        if (p.gone || p.village !== v.id || p.age < WALKS || p.asleep || p.in || (p.io && p.io[1] > 0) || p.away) continue;
+        const k = p.task?.k; if ((k && KEEPS.has(k)) || (p.carry && p.carry[0] === 'body')) continue;
+        const a = C.pos(p); if (dist(a[0], a[1], x, z) > 60) continue; seen.push(p);
+      }
+      const e = emit('warned', `A white heron circled three times over ${v.name} at ${T}, sent by your hand. ${hz ? `${v.name} took it as a warning: ${hz.full}.` : `${v.name} could find no harm coming, and wondered what it meant.`}`, { v: v.id, x, z, w: 2, d: { harm: hz ? hz.k : '', on: hz ? hz.on || 0 : 0, n: hz ? hz.n : 0, seen: seen.length } });
+      C.sky('heron', x, z);
+      const look = [['face', x, z], ['do', 2.4, 'lookup']], said = `A white heron circled over ${v.name} at ${T}`, saw = `a white heron circled over ${v.name} at ${T}`;
+      if (!hz) { for (const p of seen) { locate(p); planWhy = [['wonder at the heron', 0, `${saw}, and nobody could say what harm it meant`]]; plan(p, 'wonder', [...look, ['do', 20, 'idle']], `${said}. Nobody can say what it meant.`); } return e; }
+      if (hz.k === 'storm') { warnHarm = hz.was; warnSaw = new Set(seen.map((p) => p.id)); C.shelter('warn', x, z, e.id ?? e, [v.id]); warnSaw = new Set(); return e; }
+      const why = `${saw}, and ${hz.k === 'hunger' ? `the store held ${hz.n} days' food` : hz.k === 'fire' ? `a fire was burning ${hz.n} m from ${v.name}` : `wolves were ${hz.n} m from ${v.name}`}`;
+      for (const p of seen) {
+        locate(p); const grown = p.age >= ADULT;
+        if (hz.k === 'hunger') {
+          const n = p.age >= HELPS ? best(S.nodes.filter((o) => o.type === 'bush' && o.n >= 3 && !(o.res > S.t) && dist(o.x, o.z, p.x, p.z) < 44), (o) => -dist(o.x, o.z, p.x, p.z)) : null;
+          if (n) { n.res = S.t + 0.5; const k = Math.min(Math.floor(n.n), grown ? 8 : 5); planWhy = [['gather food against hunger', 0, why]]; plan(p, 'warned', [...look, ['go', n.x + 0.1, n.z + 0.5], ['face', n.x, n.z], ['do', 150 * k, 'pick'], ['fx', 'gather', n.id, k], ['fx', 'bring']], `${said}: ${hz.was}. Gathering what there is.`); }
+          else { planWhy = [['heed the heron', 0, why]]; plan(p, 'warned', [...look, ['do', 20, 'idle']], `${said}: ${hz.was}.${p.age >= HELPS ? ' Nothing left to gather near.' : ''}`); }
+          continue;
+        }
+        if (grown && hz.k === 'wolves') { const d = Math.max(1, dist(hz.x, hz.z, v.x + 0.5, v.z + 0.5)), r = Math.min(6, d * 0.5), gx = clamp(v.x + 0.5 + (hz.x - v.x - 0.5) / d * r + ((p.id % 3) - 1), 2, S.N - 3), gz = clamp(v.z + 0.5 + (hz.z - v.z - 0.5) / d * r, 2, S.N - 3);
+          planWhy = [['keep watch for the wolves', 0, why]]; plan(p, 'warned', [...look, ['go', gx, gz, 'run'], ['face', hz.x, hz.z], ['do', 1800, 'guard'], ['fx', 'guard']], `${said}: ${hz.was}. Keeping watch.`); continue; }
+        if (grown && hz.k === 'fire') { planWhy = [['go and fight the fire', 0, why]]; plan(p, 'warned', [...look, ['go', hz.fx + 0.5, hz.fz + 1.2, 'run'], ['face', hz.fx + 0.5, hz.fz + 0.5], ['do', 60, 'throw'], ['fx', 'douse', hz.fx, hz.fz]], `${said}: ${hz.was}. Going to fight it.`); continue; }
+        const roof = roofFor(p, v, 0); planWhy = [[`go in from the ${hz.k === 'fire' ? 'fire' : 'wolves'}`, 0, why]];
+        if (roof) plan(p, 'warned', [...look, ['go', ...door(roof), 'run'], ['in', roof.id], ['do', 1200, 'sit']], `${said}: ${hz.was}. ${roof === home(p) ? 'Going in.' : 'Going in under the nearest roof.'}`);
+        else plan(p, 'warned', [...look, ['do', 20, 'idle']], `${said}: ${hz.was}. Nowhere to get in.`);
+      }
+      return e;
+    } };
+  };
+  // Help the sick. Every one lying sick under the roof pressed on (five at the most), or else the one sick nearest the press
+  // within 4 m: the sickness eases (sick.js sickEase: its peak and how bad it is now both halved, or near it, and kept with
+  // the case), a warm glow over them; one lying abed sits up, and whoever is awake beside them sees it. With nobody sick
+  // there, nothing to ease.
+  C.healAt = (x, z) => {
+    const ill = (p) => !p.gone && !!p.sick && !p.away;
+    const b = S.buildings.find((o) => SHELTERS.has(o.kind) && o.prog >= 1 && x >= o.x - 0.3 && x <= o.x + o.w + 0.3 && z >= o.z - 0.3 && z <= o.z + o.d + 0.3);
+    let ps = b ? S.people.filter((p) => ill(p) && (p.in === b.id || (p.io && p.io[0] === b.id && p.io[1] > 0))).slice(0, 5) : [];
+    if (!ps.length) { const q = best(S.people.filter((p) => ill(p) && !p.in && dist(...C.pos(p), x, z) < 4), (p) => -dist(...C.pos(p), x, z)); if (q) ps = [q]; }
+    if (!ps.length) return { no: b ? 'nobody under that roof lay sick' : 'nobody sick was within reach of where you pressed' };
+    return { go: () => {
+      const T = hhmm(S.t), who = ps.map((p) => `${p.name}'s ${C.illWord(p.sick.k)}`);
+      const by = S.people.filter((c) => !c.gone && !c.asleep && !ps.includes(c) && ps.some((p) => (p.in ? c.in === p.in && !c.io : !c.in && !c.io && dist(...C.pos(c), ...C.pos(p)) < 4)));
+      const list = who.length === 1 ? who[0] : `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}`;
+      const e = emit('eased', `At ${T}, by your hand, ${list} eased${by.length ? `. ${by[0].name}${by.length > 1 ? ` and ${num(by.length - 1)} ${by.length > 2 ? 'others' : 'other'}` : ''} saw it` : ''}.`, { who: [...ps.map((p) => p.id), ...by.map((c) => c.id)], v: ps[0].village, x, z, w: 2, d: { ill: ps.map((p) => p.id), by: by.map((c) => c.id) } });
+      for (const p of ps) {
+        const k = p.sick.k; C.sickEase(p, e.id ?? e); const a = C.pos(p); C.sky('heal', a[0], a[1]);
+        const w = C.illWord(k);
+        if (p.asleep) { planWhy = [['sit up', 0, `my ${w} eased at ${T}`]]; plan(p, 'eased', [['do', 600, 'sit']], `My ${w} eased at ${T}. Sitting up.`, true); }
+        else note(p, `My ${w} eased at ${T}.`);
+        for (const c of by) if (p.in ? c.in === p.in : dist(...C.pos(c), ...C.pos(p)) < 4) note(c, `Saw ${p.name}'s ${w} ease at ${T}.`);
+      }
+      return e;
+    } };
+  };
   // A roof struck and set alight: those under it get out, unhurt by the bolt, and under another roof if there is one.
   C.roofAlight = (b, at) => {
     for (const p of S.people) {
@@ -2114,7 +2228,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     listen, news: takeNews, get listening() { return news.on; }, ms: () => S.ms,
     foodDays: (v) => C.foodDays(v),
     // (build 39) the hand: each power's allowance and measure as they stand now, and what the last press came to (wild.js)
-    hand: () => Object.fromEntries(Object.entries(C.HAND).map(([k, [max, wait, storm, per = 24]]) => { const h = C.handNow(k); return [k, { max, wait, storm, per, a: h ? h.a : max, m: h ? h.m : 0, n: h ? h.n : 0, from: h ? h.from : null, q: h ? h.q.length : 0, how: h ? h.how : '', tp: h ? h.tp : null, last: h ? h.last : null, next: h && h.q.length ? Math.max(S.ms, h.last + wait * 1000) : null, ready: h ? Math.max(S.ms, h.last + wait * 1000) : S.ms }]; })),
+    hand: () => Object.fromEntries(Object.entries(C.HAND).map(([k, [max, wait, storm, per = 24]]) => { const h = C.handNow(k); return [k, { max, wait, storm, per, a: h ? h.a : max, m: h ? h.m : 0, n: h ? h.n : 0, from: h ? h.from : null, q: h ? h.q.length : 0, how: h ? h.how : '', tp: h ? h.tp : null, last: h ? h.last : null, no: h ? h.no || '' : '', tn: h ? h.tn ?? null : null, calm: h ? h.calm ?? null : null, next: h && h.q.length ? Math.max(S.ms, h.last + wait * 1000) : null, ready: h ? Math.max(S.ms, h.last + wait * 1000) : S.ms }]; })),
     said: (e) => C.said(e),
     customSaid: (c) => C.customSaid(c),                                      // (build 41: a custom as it is told: a dropped saying left out)
   };

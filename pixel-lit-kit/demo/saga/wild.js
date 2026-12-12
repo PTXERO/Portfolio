@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=41';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=41';
-import { num } from './legends.js?b=41';
-import { shapeAnimal } from './shape.js?b=41';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=42';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=42';
+import { num } from './legends.js?b=42';
+import { shapeAnimal } from './shape.js?b=42';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -351,7 +351,10 @@ export function installWild(C) {
   //   power: [allowance (acts a day), the wait between two of your acts (s), the measure the weather answers (0: none),
   //           the hours the allowance takes to fill again (24 when not given)]
   // (build 40: a stranger comes as a household, and a household a week at the most: the allowance fills over 168 hours)
-  const HAND = C.HAND = { rain: [3, 600, 2], lightning: [4, 20, 4], wolves: [1, 3600, 0], stranger: [1, 1800, 0, 168], bounty: [2, 600, 0], star: [2, 60, 0] };
+  // (build 42: the blessings, each answering a harm (sim.js, blessings): calm a storm, two a day, ten minutes apart; warn a
+  // village, three a day, five minutes apart; help the sick, three a day, ten minutes apart. A blessing with nothing to
+  // answer where it was pressed (no storm to calm, nobody sick there) does not act, and costs nothing: how 'none')
+  const HAND = C.HAND = { rain: [3, 600, 2], lightning: [4, 20, 4], wolves: [1, 3600, 0], stranger: [1, 1800, 0, 168], bounty: [2, 600, 0], star: [2, 60, 0], calm: [2, 600, 0], warn: [3, 300, 0], heal: [3, 600, 0] };
   const handOf = (k) => { const H = S.hand || (S.hand = { at: 0 }); return H[k] || (H[k] = { a: HAND[k][0], ta: S.t, m: 0, tm: S.t, n: 0, from: S.t, last: -1e15, q: [], x: 0, z: 0, how: '', om: -1, tp: S.t }); };
   // (the allowance and the measure as they stand now)
   const fill = (h, k) => { const max = HAND[k][0]; h.a = Math.min(max, h.a + (S.t - h.ta) * max / (HAND[k][3] || 24)); h.ta = S.t; h.m *= 0.5 ** (S.t - h.tm); h.tm = S.t; if (h.m < 0.05) h.m = 0; return h; };
@@ -362,7 +365,7 @@ export function installWild(C) {
     if (!HAND[kind]) return 0;
     x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3);
     const h = fill(handOf(kind), kind);
-    if (h.m < 0.5) { h.n = 0; h.from = S.t; }                                  // (the last pointing has faded: this one begins a new gathering)
+    if (h.m < 0.5 && !(h.calm > S.t)) { h.n = 0; h.from = S.t; }      // (build 42: within a calm, pointing again goes on with the gathering it calmed)                                  // (the last pointing has faded: this one begins a new gathering)
     h.n++; h.m += 1; h.x = x; h.z = z; h.tp = S.t;
     if (!h.q.length && h.a >= 1 && S.ms >= h.last + HAND[kind][1] * 1000) { h.how = 'now'; return act(kind, x, z, h); }
     if (h.a - h.q.length >= 1) { h.q.push([x, z]); h.how = 'wait'; due(); return 0; }
@@ -377,7 +380,7 @@ export function installWild(C) {
   // lightning gathers a storm, with rain keeps the rain falling. (Nothing with no S.hand: a world nobody pressed in.)
   C.handHourly = () => {
     const W = S.weather, l = S.hand.lightning, r = S.hand.rain;
-    if (l && fill(l, 'lightning').m >= HAND.lightning[2] && W.kind !== 'storm' && W.base >= 0.5) {
+    if (l && fill(l, 'lightning').m >= HAND.lightning[2] && W.kind !== 'storm' && W.base >= 0.5 && !(l.calm > S.t)) {      // (build 42: no storm gathers in the six hours a calm holds)
       const was = W.kind, v = best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, l.x, l.z) < 45), (u) => -dist(u.x, u.z, l.x, l.z));
       W.kind = 'storm'; const e = emit('storm', `A storm gathered over ${v ? v.name : 'the valley'}.`, { v: v?.id, x: l.x, z: l.z, w: 1 }); wet(); if (was === 'clear') C.rainCame();
       C.shelter('gather', l.x, l.z, e, S.villages.filter((u) => u.pop > 0).map((u) => u.id));      // (build 41: they see it gather, and go in)
@@ -398,7 +401,14 @@ export function installWild(C) {
     return top;
   };
   const treeWord = (t) => { const k = t.kind ? 'oak' : 'pine'; return t.dead ? `a dead ${k}` : t.age >= 30 ? `a tall ${k}` : t.age < 10 ? `a young ${k}` : t.kind ? 'an oak' : 'a pine'; };
+  // (build 42) a blessing acts only on what it answers there; with nothing, the press is kept unspent, and the belt says why
+  function bless(kind, x, z, h) {
+    const r = kind === 'calm' ? C.calmAt(x, z) : kind === 'warn' ? C.warnAt(x, z) : C.healAt(x, z);
+    if (r.no) { h.how = 'none'; h.no = r.no; h.tn = S.t; return 0; }
+    h.a -= 1; h.last = S.ms; S.gods++; h.no = ''; return r.go();
+  }
   function act(kind, x, z, h) {
+    if (kind === 'calm' || kind === 'warn' || kind === 'heal') return bless(kind, x, z, h);
     h.a -= 1; h.last = S.ms; S.gods++;
     const v = best(S.villages.filter((u) => u.pop > 0), (u) => -dist(u.x, u.z, x, z)), near = v && dist(v.x, v.z, x, z) < 45 ? ` near ${v.name}` : '';
     let e = 0;

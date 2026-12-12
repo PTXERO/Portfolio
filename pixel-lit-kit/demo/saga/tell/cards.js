@@ -8,13 +8,13 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, asked, village } from './base.js?b=41';
-import { ADULT, MS, WALKS } from '../sim.js?b=41';
-import { BUILD } from '../build.js?b=41';
-import { NAME } from '../town.js?b=41';
-import { MOTIVE, STAGE, num } from '../legends.js?b=41';
-import { ILL } from '../sick.js?b=41';
-import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=41';
+import { UI, sim, S, asked, village } from './base.js?b=42';
+import { ADULT, MS, WALKS } from '../sim.js?b=42';
+import { BUILD } from '../build.js?b=42';
+import { NAME } from '../town.js?b=42';
+import { MOTIVE, STAGE, num } from '../legends.js?b=42';
+import { ILL } from '../sick.js?b=42';
+import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=42';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -75,7 +75,8 @@ function doingLine(p) {
 }
 // (when they chose: the reasons are kept as they stood then, in the past tense, and the card says when that was)
 const chose = (t) => { if (t == null) return ''; const d = Math.floor(S.t / 24) - Math.floor(t / 24); return ` ${d <= 0 ? 'at' : d === 1 ? 'yesterday at' : `on ${when(t)}, at`} ${hhmm(t % 24)}`; };
-const bodyBits = (p) => [...p.wounds.map((w) => `wounded ${w.part}`), ...p.marks.map((m) => `scarred ${m}`), p.sick ? ILL[p.sick.k]?.ing ?? 'sick' : '', p.preg ? 'with child' : '', p.coat > 0 ? 'has a winter coat' : ''].filter(Boolean).join(', ');
+const hm42 = (t) => { const m = Math.floor((((t % 24) + 24) % 24) * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };      // (build 42: when a blessing eased the case)
+const bodyBits = (p) => [...p.wounds.map((w) => `wounded ${w.part}`), ...p.marks.map((m) => `scarred ${m}`), p.sick ? `${ILL[p.sick.k]?.ing ?? 'sick'}${p.sick.eased ? `, eased at ${hm42(p.sick.eased[0])} by a blessing` : ''}` : '', p.preg ? 'with child' : '', p.coat > 0 ? 'has a winter coat' : ''].filter(Boolean).join(', ');
 const skillsOf = (p) => Object.entries(p.skill).sort((a, b) => b[1] - a[1]).slice(0, 4).filter((x) => x[1] >= 1).map(([k, x]) => `${k} ${x.toFixed(1)}`).join(' · ');
 const thoughtWord = (t) => THOUGHT[t[0]] ?? (t[0] === 'meal' ? (t[1] > 0 ? 'Ate well' : 'Plain food') : t[0]);
 const relWord = (a) => (a > 0.6 ? 'dear to them' : a > 0.3 ? 'friend' : a > 0.08 ? 'gets along' : a > -0.2 ? 'neutral' : a > -0.5 ? 'dislikes' : 'enemy');

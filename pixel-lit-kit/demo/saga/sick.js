@@ -5,8 +5,8 @@
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
-import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=41';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=41';
+import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=42';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=42';
 
 // The kinds, in the villagers' own words. air/touch: dose per weighted hour together; body: weighted hours a body
 // gives whoever carries and buries it; water: dose per drink per unit of fouling. inc/pre/post/dur in days.
@@ -200,6 +200,11 @@ export function installSick(C) {
   };
   // Tending eases a fever and saves lives (death x0.7), but once a day: it lowers the peak and the present severity a little.
   C.sickHeal = (q, s) => { const c = q.sick; if (!c) return; const day = calendar().day; if (c.tn !== day) { const e = (ILL[c.k]?.ease ?? 1) * s / 3; c.pk = r3(Math.max(Math.min(c.pk, 0.12), c.pk - e)); c.sev = r3(Math.max(Math.min(c.sev, 0.05), c.sev - e)); } c.tended = true; c.tn = day; };      // (tending eases down to a floor, never up to it: one nearly well, tended each day, was held at 0.05 and never got up)
+  // (build 42) Help the sick: a blessing eases a case at once: its peak is halved, and how bad it is now is halved, or
+  // brought down by 0.15 if that is less (never under 0.05, never up). Kept with the case: [when, the blessing's event, how
+  // bad before, after]; the card says when it eased. It does not end the case: it runs its course from there, lighter.
+  C.sickEase = (p, ev) => { const c = p.sick; if (!c) return null; const sev0 = c.sev; c.pk = r3(Math.max(0.05, Math.min(c.pk, c.pk * 0.5))); c.sev = r3(Math.min(sev0, Math.max(0.05, Math.min(sev0 * 0.5, sev0 - 0.15)))); c.eased = [S.t, ev, sev0, c.sev]; return c; };
+  C.illWord = (k) => ILL[k].name.replace(/^(?:a|the) /, '');
   C.sickBody = (p, b) => { if (!b || !b.ill || S.t > b.ill.until) return; const s = strain(b.ill.s); if (!s) return; const K = ILL[s.k]; expose(p, s, K.touch * K.body, ['b', b.id, 'body'], 'body'); };
 
   // --- the sick are given water --------------------------------------------------------------------------------

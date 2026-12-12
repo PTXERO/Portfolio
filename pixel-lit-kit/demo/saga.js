@@ -3,28 +3,28 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 // The picture's parts are page modules (demo/saga/page/, listed in page/manifest.js), each joining the frame through
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
-import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=41';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=41';
-import { createKeeper } from './saga/keep.js?b=41';
-import * as hub from './saga/page/hub.js?b=41';
-import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=41';
-import { PAGE_MODULES } from './saga/page/manifest.js?b=41';
-import { ACTS } from './saga/page/acts.js?b=41';
-import * as P from './saga/page/props.js?b=41';
-import { createFurniture } from './saga/page/furniture.js?b=41';
-import { createLook } from './saga/page/look.js?b=41';
-import { createChip } from './saga/page/chip.js?b=41';
-import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=41';
-import { makeGround, paintAll } from './saga/page/groundview.js?b=41';
-import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=41';
-import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=41';
-import { beasts, clearBeasts } from './saga/page/beasts.js?b=41';
-import { aim, clearStrokes, sign } from './saga/page/fx.js?b=41';
-import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=41';
-import * as news from './saga/page/news.js?b=41';
-import * as runs from './saga/page/ahead.js?b=41';
-import { createTeller } from './saga/tell.js?b=41';
-import * as route from './saga/page/route.js?b=41';
+import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=42';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=42';
+import { createKeeper } from './saga/keep.js?b=42';
+import * as hub from './saga/page/hub.js?b=42';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=42';
+import { PAGE_MODULES } from './saga/page/manifest.js?b=42';
+import { ACTS } from './saga/page/acts.js?b=42';
+import * as P from './saga/page/props.js?b=42';
+import { createFurniture } from './saga/page/furniture.js?b=42';
+import { createLook } from './saga/page/look.js?b=42';
+import { createChip } from './saga/page/chip.js?b=42';
+import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=42';
+import { makeGround, paintAll } from './saga/page/groundview.js?b=42';
+import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=42';
+import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=42';
+import { beasts, clearBeasts } from './saga/page/beasts.js?b=42';
+import { aim, clearStrokes, sign } from './saga/page/fx.js?b=42';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=42';
+import * as news from './saga/page/news.js?b=42';
+import * as runs from './saga/page/ahead.js?b=42';
+import { createTeller } from './saga/tell.js?b=42';
+import * as route from './saga/page/route.js?b=42';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -32,7 +32,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 41,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 42,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
@@ -510,7 +510,7 @@ canvas.addEventListener('pointerup', (e) => {
   // (build 39) a press: its sign at once where it was pointed; then the world's hand takes it (sim.god: it acts now, waits its
   // turn, or only adds to what is gathering, wild.js). The power stays picked, so the next tap is another press. A marker
   // to go back to is kept before the first press of a run of them (not before each of a hundred).
-  if (state.tool) { const t = state.tool; runs.stop(); sign(t, x, z); const now = sim.ms(); if (!pressedAt || pressedAt.t !== t || now - pressedAt.at > 900000) snapshot(`Before the ${t === 'star' ? 'falling star' : t}, ${hhmm(S.t % 24)}`); pressedAt = { t, at: now }; const ev = sim.god(t, x, z); unkept = true; lineage = null; panel?.acted(t, ev); return; }
+  if (state.tool) { const t = state.tool; runs.stop(); sign(t, x, z); const now = sim.ms(); if (!pressedAt || pressedAt.t !== t || now - pressedAt.at > 900000) snapshot(`Before the ${{ star: 'falling star', calm: 'calming', warn: 'warning', heal: 'healing' }[t] || t}, ${hhmm(S.t % 24)}`); pressedAt = { t, at: now }; const ev = sim.god(t, x, z); unkept = true; lineage = null; panel?.acted(t, ev); return; }
   const p1 = stage.groundAt(e.clientX + 16, e.clientY), scale = 16 / Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z));
   if (furniture.tap(x, z, scale, e.isTrusted)) return;          // (a real finger or mouse: the first visit's first step waits for one)
   const told = hub.tell(x, z); if (told) return say(told);

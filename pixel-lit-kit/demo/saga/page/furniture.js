@@ -14,17 +14,17 @@
 // top is flown into the part of the picture left free if it would be hidden.
 // It schedules nothing of its own: its once-a-second writes run on the page's frame (tick), and write only what changed;
 // a book is drawn again only when the key of what it shows (its stamp) changes, and otherwise only its live marks patched.
-import { UI, state, stage, ground2, wx } from './hub.js?b=41';
-import { createCardView, kindWord } from './cards.js?b=41';
-import { createClockPane } from './clockpane.js?b=41';
-import { createBelt } from './belt.js?b=41';
-import { createMap } from './map.js?b=41';
-import { createCoach } from './coach.js?b=41';
-import { createInView } from './inview.js?b=41';
-import { away, later } from './books.js?b=41';
-import { askNow } from './route.js?b=41';
-import { SEASONS } from '../world.js?b=41';
-import { story, followStory } from './camera.js?b=41';
+import { UI, state, stage, ground2, wx } from './hub.js?b=42';
+import { createCardView, kindWord } from './cards.js?b=42';
+import { createClockPane } from './clockpane.js?b=42';
+import { createBelt } from './belt.js?b=42';
+import { createMap } from './map.js?b=42';
+import { createCoach } from './coach.js?b=42';
+import { createInView } from './inview.js?b=42';
+import { away, later } from './books.js?b=42';
+import { askNow } from './route.js?b=42';
+import { SEASONS } from '../world.js?b=42';
+import { story, followStory } from './camera.js?b=42';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
 // build 25's tab names, as the page and its tests still ask for them (saga.panel.show): the book that carries each
@@ -110,7 +110,7 @@ export function createFurniture(ctx) {
   view.append(rail, storyLine, storyArrow, belt.el);
   const paintRail = () => {
     UI.setAttr(cancel, 'hidden', !state.tool);
-    if (state.tool) UI.setText(cancel, `Cancel ${({ star: 'falling star' })[state.tool] || state.tool}`);
+    if (state.tool) UI.setText(cancel, `Cancel ${({ star: 'falling star', calm: 'calming', warn: 'omen', heal: 'healing' })[state.tool] || state.tool}`);
     UI.setAttr(powersBtn, 'aria-pressed', String(!!state.tool || belt.on));
     belt.update();
   };

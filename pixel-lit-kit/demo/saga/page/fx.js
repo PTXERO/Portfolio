@@ -2,13 +2,13 @@
 // the aim where a power of the weather would land. Since build 35 the strokes from the sky the simulation sends (news.js):
 // a bolt of lightning (drawn by weatherview.js), a falling star's streak and landing, and a bloom.
 import * as THREE from 'three';
-import { WALKS } from '../sim.js?b=41';
-import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=41';
-import { folk } from './folk.js?b=41';
-import { people, sky } from './news.js?b=41';
-import { strike } from './weatherview.js?b=41';
-import { unlanded, setResync } from './statics.js?b=41';
-import { FLOWERS } from './groundview.js?b=41';
+import { WALKS } from '../sim.js?b=42';
+import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=42';
+import { folk } from './folk.js?b=42';
+import { people, sky } from './news.js?b=42';
+import { strike } from './weatherview.js?b=42';
+import { unlanded, setResync } from './statics.js?b=42';
+import { FLOWERS } from './groundview.js?b=42';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;
@@ -115,9 +115,9 @@ function blooms() {
 // high up (a falling star), motes rising off the ground (bounty), a second ring, like a call (wolves, a stranger). It
 // changes nothing and lights nothing; it is gone in a second and a half.
 const SIGNS = [], SIGN = 1.5;
-const TINT = { rain: [0.5, 0.9, 1.6], lightning: [1.3, 1.3, 1.9], wolves: [1, 1, 1.1], stranger: [1.5, 1.2, 0.7], bounty: [0.9, 1.7, 0.5], star: [2, 1.8, 1.2] };
+const TINT = { rain: [0.5, 0.9, 1.6], lightning: [1.3, 1.3, 1.9], wolves: [1, 1, 1.1], stranger: [1.5, 1.2, 0.7], bounty: [0.9, 1.7, 0.5], star: [2, 1.8, 1.2], calm: [1.5, 1.7, 2], warn: [2, 2, 1.8], heal: [2, 1.6, 0.8] };
 export function sign(kind, x, z) {
-  const gx = wx(x), gz = wx(z), c = TINT[kind] || [1, 1, 1], sky = kind === 'lightning' || kind === 'rain' || kind === 'star', n = kind === 'star' ? 1 : 16;
+  const gx = wx(x), gz = wx(z), c = TINT[kind] || [1, 1, 1], sky = kind === 'lightning' || kind === 'rain' || kind === 'star' || kind === 'calm' || kind === 'warn', n = kind === 'star' ? 1 : 16;
   const rings = [0, 1].map(() => { const m = new THREE.LineLoop(circle(0, 20), additive(...c)); m.position.set(gx, 0.03, gz); m.visible = false; return m; });
   const pos = new Float32Array(n * 3), base = [];
   for (let i = 0; i < n; i++) { const k = Math.floor(x) * 7919 + Math.floor(z) * 104729 + i * 31, u = hash(k), w = hash(k + 17); base.push(kind === 'star' ? [0, 9, 0] : sky ? [(u - 0.5) * 2.2, 5.2 + w * 0.6, (w - 0.5) * 1.2] : [(u - 0.5) * 2.4, 0.1 + w * 0.3, (w - u) * 1.6]); }
@@ -130,7 +130,7 @@ function signs() {
   for (let i = SIGNS.length - 1; i >= 0; i--) {
     const s = SIGNS[i], t = time - s.t0, f = Math.max(0, 1 - t / SIGN), pos = s.pts.geometry.attributes.position;
     s.rings.forEach((m, j) => { const u = (t - j * (s.kind === 'wolves' || s.kind === 'stranger' ? 0.45 : 0.2)) / 0.9; m.visible = u > 0 && u < 1; if (m.visible) { m.scale.setScalar(0.3 + 2.4 * u); m.material.color.setRGB(s.c[0] * (1 - u), s.c[1] * (1 - u), s.c[2] * (1 - u)); } });
-    s.base.forEach((b, j) => { const fall = s.kind === 'rain' && j % 3 === 0 ? Math.min(5, t * 6) : 0, rise = s.kind === 'bounty' ? t * (0.8 + (j % 4) * 0.3) : 0; at2.set(s.gx + b[0], b[1] - fall + rise, s.gz + b[2]); snap(at2); pos.setXYZ(j, at2.x, at2.y, at2.z); });
+    s.base.forEach((b, j) => { const fall = s.kind === 'rain' && j % 3 === 0 ? Math.min(5, t * 6) : 0, rise = s.kind === 'bounty' || s.kind === 'heal' ? t * (0.8 + (j % 4) * 0.3) : 0, apart = s.kind === 'calm' ? 1 + t * 1.6 : 1; at2.set(s.gx + b[0] * apart, b[1] - fall + rise, s.gz + b[2] * apart); snap(at2); pos.setXYZ(j, at2.x, at2.y, at2.z); });
     pos.needsUpdate = true;
     // (a cloud is dark, and flickers twice: the lightning's rumble before anything falls; a star's glint twinkles)
     const k = s.kind === 'lightning' ? (Math.abs(t - 0.25) < 0.06 || Math.abs(t - 0.6) < 0.05 ? 1 : 0.3) : s.kind === 'rain' ? 0.45 : s.kind === 'star' ? 0.6 + 0.4 * Math.sin(t * 24) : 1;
@@ -139,10 +139,10 @@ function signs() {
   }
 }
 function skyStep() {
-  if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); else if (m.what === 'howl') sign('wolves', m.x, m.z); else if (m.what === 'road') sign('stranger', m.x, m.z); else if (m.what === 'forge') sparks(m.x, m.z); sky.length = 0; }
+  if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); else if (m.what === 'howl') sign('wolves', m.x, m.z); else if (m.what === 'road') sign('stranger', m.x, m.z); else if (m.what === 'forge') sparks(m.x, m.z); else if (m.what === 'calm' || m.what === 'heron' || m.what === 'heal') blessing(m.what, m.x, m.z); sky.length = 0; }
   if (held.size) { const d = sim.dirty; for (const [i, when] of held) { if (time >= when) { held.delete(i); d.add(i); } else d.delete(i); } }
 }
-function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); if (SIGNS.length) signs(); if (SPARKS.length) sparked(); }
+function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); if (SIGNS.length) signs(); if (SPARKS.length) sparked(); if (BLESS.length) blessed(); }
 export function installPage() {
   ring = new THREE.Group(); ring.name = 'selection'; ring.rotation.y = Math.atan2(ground2.x, ground2.z);       // local +z towards the camera
   const nearer = new THREE.Vector3(0, stage.back.y, Math.hypot(stage.back.x, stage.back.z)).multiplyScalar(0.6);      // (towards the eye, in the ring's own frame)
@@ -179,9 +179,39 @@ function sparked() {
     if (t > SPARK) { stage.scene.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); SPARKS.splice(i, 1); }
   }
 }
+// --- (build 42) the blessings, as the world answers them --------------------------------------------------------------
+// 'calm': the storm cloud over the spot breaks up: a mass of dark grey texels high up that drift apart and pale to nothing
+// over four seconds, the sky lightening through them. 'heron': a white heron circling three times over the village, a
+// little cross of white texels (body and wings beating) wheeling at 5 m, six seconds. 'heal': a warm glow over the one
+// eased, gold motes rising round them, three seconds. Each in whole texels, lit by nothing but its own colour.
+const BLESS = [], BLESSED = { calm: 4, heron: 6, heal: 3 };
+function blessing(what, x, z) {
+  const gx = wx(x), gz = wx(z), n = what === 'calm' ? 48 : what === 'heron' ? 5 : 32, pos = new Float32Array(n * 3), base = [];
+  for (let i = 0; i < n; i++) { const k = Math.floor(x * 7) * 7919 + Math.floor(z * 7) * 104729 + i * 31, u = hash(k), w = hash(k + 17), a = u * TAU; base.push(what === 'calm' ? [Math.cos(a) * w * 3, 5.6 + hash(k + 5) * 1.2, Math.sin(a) * w * 2] : what === 'heal' ? [Math.cos(a) * 0.5 * w, 0.2 + w * 0.6, Math.sin(a) * 0.4 * w] : [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.12], [0, -0.12]][i].concat(0)); }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), c = what === 'calm' ? [0.35, 0.38, 0.45] : what === 'heron' ? [2.2, 2.2, 2.1] : [1.9, 1.25, 0.3];
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: what === 'calm' ? 5 : 3, sizeAttenuation: false, color: new THREE.Color(...c), transparent: true, depthTest: false, depthWrite: false }));
+  pts.name = what === 'heron' ? 'heron' : what; pts.frustumCulled = false; pts.renderOrder = 997; stage.scene.add(pts);
+  BLESS.push({ what, gx, gz, base, pts, c, t0: time });
+}
+function blessed() {
+  for (let i = BLESS.length - 1; i >= 0; i--) {
+    const s = BLESS[i], t = time - s.t0, T = BLESSED[s.what], f = Math.max(0, 1 - t / T), pos = s.pts.geometry.attributes.position;
+    s.base.forEach((b, j) => {
+      if (s.what === 'calm') at2.set(s.gx + b[0] * (1 + t * 0.9), b[1] + t * 0.3, s.gz + b[2] * (1 + t * 0.9));
+      else if (s.what === 'heal') at2.set(s.gx + b[0], b[1] + t * (0.5 + (j % 5) * 0.2), s.gz + b[2]);
+      else { const a = t / T * 3 * TAU, r = 3, flap = j > 2 ? 0 : Math.sin(t * 14) * 0.08; at2.set(s.gx + Math.cos(a) * r + b[0] * Math.sin(a), 5 + flap * (j ? 1 : 0) + b[1], s.gz + Math.sin(a) * r * 0.7 - b[0] * Math.cos(a)); }
+      snap(at2); pos.setXYZ(j, at2.x, at2.y, at2.z);
+    });
+    pos.needsUpdate = true;
+    const k = s.what === 'calm' ? 1 + (1 - f) * 2.5 : s.what === 'heal' ? 0.6 + 0.4 * Math.sin(t * 9) : 1;      // (the cloud pales as it breaks: the sky behind it shows)
+    s.pts.material.color.setRGB(Math.min(2.4, s.c[0] * k), Math.min(2.4, s.c[1] * k), Math.min(2.4, s.c[2] * k)); s.pts.material.opacity = Math.min(1, f * 3);
+    if (t > T) { stage.scene.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); BLESS.splice(i, 1); }
+  }
+}
 function strokeLight(v, add) {
   for (const s of STARS) { const t = time - s.t0 - FALL; if (t >= 0 && t < GLOW) { const k = (1 - t / GLOW) ** 2; add([s.x, 1.2, s.z, 3.6 * k, 3 * k, 1.8 * k, 12]); } }
   for (const b of BLOOMS) { const t = time - b.t0; if (t < SPREAD * 1.5) { const k = 1 - t / (SPREAD * 1.5); add([b.x, 1.5, b.z, 0.9 * k, 2.1 * k, 0.55 * k, 10]); } }
+  for (const s of BLESS) if (s.what === 'heal') { const k = Math.max(0, 1 - (time - s.t0) / BLESSED.heal); add([s.gx, 1.2, s.gz, 2.2 * k, 1.7 * k, 0.7 * k, 5]); }
 }
 // Another world bound (demo/saga.js bind): no stroke of the last one is drawn or held back.
 export function clearStrokes() {
@@ -189,5 +219,6 @@ export function clearStrokes() {
   for (const b of BLOOMS) for (const o of [...b.layers, b.ring]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
   for (const s of SIGNS) for (const o of [...s.rings, s.pts]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
   for (const s of SPARKS) { stage.scene.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); }
-  SIGNS.length = 0; STARS.length = 0; BLOOMS.length = 0; SPARKS.length = 0; held.clear(); unlanded.clear();
+  for (const s of BLESS) { stage.scene.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); }
+  SIGNS.length = 0; STARS.length = 0; BLOOMS.length = 0; SPARKS.length = 0; BLESS.length = 0; held.clear(); unlanded.clear();
 }
