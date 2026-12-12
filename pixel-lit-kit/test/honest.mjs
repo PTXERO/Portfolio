@@ -1560,7 +1560,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     event('witness-awake', q && !q.gone ? q : { name: nm, family: '', age: 30, id: wid }, ev.text.length > 140 ? ev.text.slice(0, 137) + '...' : ev.text, res, null);
     return res;
   }
-  const hookedP = new WeakSet(), arguedSeen = new Set();
+  const hookedP = new WeakSet(), arguedSeen = new Set(), argueds = []; let arguedAt = 0, arguedOf = null, arguedId = -Infinity;
   // (build 39) the hand's rules, judged: a lightning line against what stood where it was called (all: [{ref, h, word}],
   // measured before the bolt); an omen's argument as told at `now`
   const CHRON = { name: '(chronicle)', family: '', age: 30, id: 0 };
@@ -1590,10 +1590,15 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
     // (build 39) an omen's argument, as the tellers tell it now (sim.said): read for each such line of the last three days
-    if (w.said) for (let i = S.events.length - 1; i >= 0 && S.t - S.events[i].t < 72; i--) {
-      const e = S.events[i]; if (e.type !== 'omen' || !/ argued all evening over /.test(e.text)) continue;
-      const told = w.said(e), key = `${e.id}:${told}`; if (arguedSeen.has(key)) continue; arguedSeen.add(key);
-      event('argued-evening', CHRON, told, arguedRes(e, told, S.t), null);
+    // (the events are read once each, as they come: such omens are kept while they are three days old or less)
+    if (w.said) {
+      if (arguedOf !== S.events) { arguedOf = S.events; arguedAt = S.events.findIndex((e) => e.id > arguedId); if (arguedAt < 0) arguedAt = S.events.length; }      // (the record pruned: a new list)
+      for (; arguedAt < S.events.length; arguedAt++) { const e = S.events[arguedAt]; arguedId = e.id; if (e.type === 'omen' && / argued all evening over /.test(e.text)) argueds.push(e); }
+      for (let i = argueds.length - 1; i >= 0; i--) {
+        const e = argueds[i]; if (S.t - e.t >= 72) { argueds.splice(i, 1); continue; }
+        const told = w.said(e), key = `${e.id}:${told}`; if (arguedSeen.has(key)) continue; arguedSeen.add(key);
+        event('argued-evening', CHRON, told, arguedRes(e, told, S.t), null);
+      }
     }
     for (let i = pending.length - 1; i >= 0; i--) {                                    // "telling to N": how many did then listen
       const x = pending[i]; if (S.ms - x.t < 60000) continue; pending.splice(i, 1);

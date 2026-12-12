@@ -74,7 +74,8 @@ const DAY = 24, YEAR = 365 * DAY;
       if (!own.has(s.lead)) say('opens a line that is not its own');
       if (typeof s.text !== 'string' || !/^\S.*[.”"!?]$/.test(s.text)) say('is not a whole sentence');
       if (/->|→|=>|\bundefined\b|\bnull\b|NaN|\bsomeone\b|\[object/.test(s.text) && !s.quoted) say('holds a code word, an arrow or a nameless one');
-      if (s.quoted) { quoted++; if (byId.get(s.lead)?.text !== s.text) say('is said to be a line of the record and is not'); return; }
+      // (since build 39 a line is quoted as the record tells it at this hour: sim.said, the omen's argument told for its hour)
+      if (s.quoted) { quoted++; const L = byId.get(s.lead); if (!L || (sim.said ? sim.said(L) : L.text) !== s.text) say('is said to be a line of the record and is not'); return; }
       made++;
       const allowed = [];
       for (const c of s.counts) {
