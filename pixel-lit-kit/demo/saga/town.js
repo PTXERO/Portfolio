@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, TRAIL } from './world.js?b=34';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=34';
-import { BUILD } from './build.js?b=34';
-import { num } from './legends.js?b=34';
-import { shapeVillage, shapeBuilding } from './shape.js?b=34';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, TRAIL } from './world.js?b=35';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=35';
+import { BUILD } from './build.js?b=35';
+import { num } from './legends.js?b=35';
+import { shapeVillage, shapeBuilding } from './shape.js?b=35';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];

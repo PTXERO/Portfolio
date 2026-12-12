@@ -14,15 +14,15 @@
 // top is flown into the part of the picture left free if it would be hidden.
 // It schedules nothing of its own: its once-a-second writes run on the page's frame (tick), and write only what changed;
 // a book is drawn again only when the key of what it shows (its stamp) changes, and otherwise only its live marks patched.
-import { UI, sim, S, state, stage, ground2, wx } from './hub.js?b=34';
-import { createCardView, kindWord } from './cards.js?b=34';
-import { createClockPane } from './clockpane.js?b=34';
-import { createMap } from './map.js?b=34';
-import { createCoach } from './coach.js?b=34';
-import { createInView } from './inview.js?b=34';
-import { away, wordOf } from './book_chronicle.js?b=34';
-import { SEASONS } from '../world.js?b=34';
-import { story, followStory } from './camera.js?b=34';
+import { UI, sim, S, state, stage, ground2, wx } from './hub.js?b=35';
+import { createCardView, kindWord } from './cards.js?b=35';
+import { createClockPane } from './clockpane.js?b=35';
+import { createMap } from './map.js?b=35';
+import { createCoach } from './coach.js?b=35';
+import { createInView } from './inview.js?b=35';
+import { away, wordOf } from './book_chronicle.js?b=35';
+import { SEASONS } from '../world.js?b=35';
+import { story, followStory } from './camera.js?b=35';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
 // build 25's tab names, as the page and its tests still ask for them (saga.panel.show): the book that carries each
