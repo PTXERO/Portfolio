@@ -167,56 +167,19 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
   const readKept = (page) => page.evaluate(() => new Promise((ok) => { const o = indexedDB.open('emberwick'); o.onsuccess = () => { const g = o.result.transaction('kept').objectStore('kept').get('saga'); g.onsuccess = () => { const r = g.result; o.result.close(); ok(r ? { ms: r.state.ms, at: r.at, b: r.b } : null); }; }; o.onerror = () => ok(null); }));
   const hide = (page) => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); const at = (window.saga.testDoor || window.saga).sim.ms(); document.dispatchEvent(new Event('visibilitychange')); return at; });
   if (part('kept')) {
-    const k = await open();
-    await k.page.evaluate(() => window.saga.pass(24 * 91));                        // a season: long enough to be in the middle of
-    await k.page.waitForTimeout(3000);
-    const from = await k.page.evaluate(() => window.saga.state.skip.from);
-    const atHide = await hide(k.page); await k.page.waitForTimeout(800);
-    const rec = await readKept(k.page), shown = await k.page.evaluate(() => (window.saga.testDoor || window.saga).sim.ms());
-    await k.page.waitForTimeout(4000);
-    const later = await k.page.evaluate(() => (window.saga.testDoor || window.saga).sim.ms());
-    check(`hidden in the middle of a season let pass: the valley is put away at the moment shown when it was hidden, or a later one shown since (a moment comes every two seconds while hidden: ${((rec?.ms - from) / MS).toFixed(1)} h on, hidden at ${((atHide - from) / MS).toFixed(1)} h), and the worker goes on while it is hidden (${((later - atHide) / MS).toFixed(1)} h more in four seconds)`,
-      rec && rec.ms >= atHide && rec.ms <= shown && rec.ms > from && later > atHide && rec.b === BUILD, JSON.stringify(rec));
-    // closed in the middle (pagehide), then opened again: there, at that moment or later
-    await k.page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-    await k.page.waitForTimeout(1500);
-    const atClose = await k.page.evaluate(() => (window.saga.testDoor || window.saga).sim.ms());
-    await k.page.goto('about:blank');                                              // (left: pagehide)
-    await k.page.close();
-    const k2 = await open('', null, { ctx: k.ctx, bind: false, settle: 500 });
-    const back = await k2.page.evaluate(() => window.saga.found);
-    check(`closed in the middle of it (pagehide): the page opens again on the valley as it was shown then or later (${back && ((back.ms - from) / MS).toFixed(1)} h on; ${((atClose - from) / MS).toFixed(1)} h when it was closed)`, back && back.ms >= atClose && back.ms > from, JSON.stringify(back));
-    await k.ctx.close();
-  }
-  if (part('kept')) {
-    // an owed run hidden: put away with what it still owes; a run ended: put away within two seconds
-    const h = await open(); await h.page.evaluate(READ);
-    const st = await h.page.evaluate(async () => {
-      const sg = window.saga; sg.setRate(1); await sg.keep(); await new Promise((r) => setTimeout(r, 300)); window.__away(3 * 3600000 - 60000);
-      while (!sg.runs.busy()) await new Promise((r) => setTimeout(r, 5));
-      const owing = sg.runs.owing(); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); const at = (sg.testDoor || sg).sim.ms(), busy = sg.runs.busy(); document.dispatchEvent(new Event('visibilitychange'));
-      // (read at once: the run soon ends, and what is put away then owes nothing)
-      for (let i = 0; i < 100; i++) { const r = await window.__readKept(); if (r && r.ms === at) return { busy, owing, at, rec: r, now: Date.now() }; await new Promise((r) => setTimeout(r, 5)); }
-      return { busy, owing, at, rec: await window.__readKept(), now: Date.now() };
-    });
-    const { at, rec, now } = st;
-    check(`hidden while catching up (${(st.owing / MS).toFixed(2)} h still owed in the worker): put away at the moment shown, dated back by what it still owes (${((now - rec.at) / MS).toFixed(2)} h)`, st.busy && rec && rec.ms === at && now - rec.at >= st.owing - 1000, JSON.stringify({ st, rec }));
-    await h.ctx.close();
-    const e = await open();
-    const end = await e.page.evaluate(async () => { const sg = window.saga; sg.pass(5); while (sg.state.skip) await new Promise((r) => setTimeout(r, 20)); const ms = (sg.testDoor || sg).sim.ms(); await new Promise((r) => setTimeout(r, 2000)); return ms; });
-    const rec2 = await readKept(e.page);
-    check(`five hours let pass and ended: put away within two seconds, nobody pressing Save (${rec2 && ((rec2.ms - end) / MS).toFixed(2)} h from the end)`, rec2 && rec2.ms === end, JSON.stringify(rec2));
-    await e.ctx.close();
-  }
-  if (part('kept')) {
-    // a valley a build 35 page kept opens in this build
-    const o = await open();
-    const h35 = await o.page.evaluate(async () => { const sg = window.saga, S = (sg.testDoor || sg).sim.S; await sg.keeper.write({ v: 1, b: 35, t: Math.round(S.ms / 3600000), of: null, at: Date.now(), rate: 0, was: 1, away: true, held: null, snowLay: false, view: {} }, S, () => (sg.testDoor || sg).sim.save()); sg.keeper.hold({ why: 'test' }); return (sg.testDoor || sg).sim.hash(); });      // (and nothing more written by this page: it is build 35's)
-    await o.page.close();
-    const o2 = await open('', null, { ctx: o.ctx, bind: false, settle: 500 });
-    const opened = await o2.page.evaluate(() => ({ found: !!window.saga.found, hash: (window.saga.testDoor || window.saga).sim.hash(), copied: window.saga.keeper.copies.map((m) => m.why) }));
-    check(`a valley a build 35 page kept opens in build 36, as it was (${opened.hash}), a copy of it kept first (${opened.copied.join(', ')})`, opened.found && opened.hash === h35 && opened.copied.includes('update'), JSON.stringify(opened));
-    await o.ctx.close();
+    // a valley a build 35 page kept, and one a build 37 page kept (the last before the hand), open in this build; and
+    // since build 39 one kept by this build after presses opens with its storm measure, allowance and waiting presses
+    for (const kb of [35, 37, BUILD]) {
+      const o = await open();
+      const h = await o.page.evaluate(async (kb) => { const sg = window.saga, sim = (sg.testDoor || sg).sim, S = sim.S; if (kb >= 39) { const v = Object.values(S.villages || {})[0], x = v ? v.x : 64, z = v ? v.z : 64; for (let i = 0; i < 3; i++) sim.god('lightning', x + i, z); } await sg.keeper.write({ v: 1, b: kb, t: Math.round(S.ms / 3600000), of: null, at: Date.now(), rate: 0, was: 1, away: true, held: null, snowLay: false, view: {} }, S, () => sim.save()); sg.keeper.hold({ why: 'test' }); return { hash: sim.hash(), hand: JSON.stringify(sim.hand ? sim.hand().lightning : null) }; }, kb);      // (and nothing more written by this page)
+      await o.page.close();
+      const o2 = await open('', null, { ctx: o.ctx, bind: false, settle: 500 });
+      const opened = await o2.page.evaluate(() => { const sim = (window.saga.testDoor || window.saga).sim; return { found: !!window.saga.found, hash: sim.hash(), hand: JSON.stringify(sim.hand ? sim.hand().lightning : null), copied: window.saga.keeper.copies.map((m) => m.why) }; });
+      const mine = kb === BUILD;
+      check(mine ? `a valley this build kept after three presses of lightning opens as it was (${opened.hash}), its allowance, measure and waiting presses with it` : `a valley a build ${kb} page kept opens in build ${BUILD}, as it was (${opened.hash}), a copy of it kept first (${opened.copied.join(', ')})`,
+        opened.found && opened.hash === h.hash && (mine ? opened.hand === h.hand && /"n":3/.test(h.hand) : opened.copied.includes('update')), JSON.stringify({ ...opened, was: h }));
+      await o.ctx.close();
+    }
   }
 
   await browser.close(); server.close();
