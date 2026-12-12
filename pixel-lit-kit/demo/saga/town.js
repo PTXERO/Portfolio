@@ -580,7 +580,9 @@ export function installTown(C) {
       if (c.t1) continue;
       const p = C.living(c.a), q = C.living(c.b);
       if (!p || !q) { const x = p ? C.anyone(c.b) : C.anyone(c.a), left = !!x && x.cause === 'left'; endLine(c, left ? 'left' : 'dead', `${x ? x.name : 'one of them'} ${left ? 'has left the valley' : 'has died'}`, { v: (p || q)?.village }); continue; }
-      if (p.village !== q.village && !p.betrothed) { const [m, u] = p.joined > q.joined ? [p, village(p.village)] : [q, village(q.village)]; endLine(c, 'moved', `${m.name} has gone to live in ${u ? u.name : 'another village'}`, { v: m.village }); continue; }
+      // (gone to live elsewhere since it began: one who lived apart from the first is no reason to end it; forty days
+      // without a walk ends that one, if anything does)
+      if (p.village !== q.village && !p.betrothed && Math.max(p.joined || 0, q.joined || 0) > c.t) { const [m, u] = (p.joined || 0) > (q.joined || 0) ? [p, village(p.village)] : [q, village(q.village)]; endLine(c, 'moved', `${m.name} has gone to live in ${u ? u.name : 'another village'}`, { v: m.village }); continue; }
       const a = p.rel[q.id]?.a ?? 0, b = q.rel[p.id]?.a ?? 0;
       if ((a < COURT_COOL || b < COURT_COOL) && !p.betrothed) { const x = a < b ? p : q, y = x === p ? q : p; endLine(c, 'cooled', `${x.name} has cooled toward ${y.name}`, { v: x.village }); continue; }
       const days = Math.floor((S.t - c.last) / DAY);

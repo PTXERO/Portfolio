@@ -1373,7 +1373,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const say = (why) => (e.text === `${head}${why}.` ? null : ['words', `the record says: "${head}${why}."`]);
     if (k === 'blows') { const b = e.because.map((id) => C.eventById(id)).find((x) => x && x.type === 'brawl' && x.t === S.t && x.who.includes(A.id) && x.who.includes(B.id)); return b ? say('they came to blows') : ['no-blows', 'no fight between them this hour on the line']; }
     if (k === 'dead' || k === 'left') { const x = [A, B].find((y) => !S.people.some((q) => q.id === y.id && !q.gone)); if (!x || !S.dead[x.id]) return ['alive', 'both are living']; const left = S.dead[x.id].cause === 'left'; if (left !== (k === 'left')) return ['how', `${x.name} ${left ? 'left' : 'died'}`]; return say(`${x.name} ${left ? 'has left the valley' : 'has died'}`); }
-    if (k === 'moved') { if (A.village === B.village) return ['same-village', 'both live in one village']; const m = e.text.match(/: (\S+) has gone to live in (.+)\.$/), x = m && [A, B].find((y) => y.name === m[1]); return x && S.villages.find((v) => v.id === x.village)?.name === m[2] ? null : ['words', e.text]; }
+    if (k === 'moved') { if (A.village === B.village) return ['same-village', 'both live in one village']; const m = e.text.match(/: (\S+) has gone to live in (.+)\.$/), x = m && [A, B].find((y) => y.name === m[1]); if (!x || !((x.joined || 0) > c.t)) return ['lived-apart', `${x ? x.name : 'neither'} has gone to live anywhere since it began`]; return S.villages.find((v) => v.id === x.village)?.name === m[2] ? null : ['words', e.text]; }
     if (k === 'cooled') { const m = e.text.match(/: (\S+) has cooled toward (\S+)\.$/), x = m && [A, B].find((y) => y.name === m[1]), y = x && (x === A ? B : A); if (!x || y.name !== m[2]) return ['words', e.text]; const a = x.rel[y.id]?.a ?? 0; return a < 0.15 ? null : ['still-fond', `${x.name}'s regard for ${y.name} is ${f1(a)}`]; }
     if (k === 'cold') { const n = Math.floor((S.t - c.last) / 24); return n >= 40 ? say(`${n} days have gone by without their walking out`) : ['not-cold', `${f1((S.t - c.last) / 24)} days since their last walk`]; }
     return ['unknown-end', String(k)];
@@ -2174,7 +2174,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // to court for the moment, and the sim's own courtship code run on them, the clock set on; everything put back after
     { const grown = S.people.filter((x) => !x.gone && x.age >= ADULT), A = grown.find((x) => x.sex === 'f'), B = A && grown.find((x) => x.sex === 'm' && !kinOf(A, x) && Math.abs(A.age - x.age) < 16);
       if (A && B) {
-        const F = ['spouse', 'betrothed', 'court', 'widowed', 'brought', 'mem', 'mind', 'th', 'task'], keep = { t: S.t, next: S.next, n: S.events.length, courts: S.courts, tension: S.tension, flash: C.flash.length, A: F.map((k) => A[k]), B: F.map((k) => B[k]), ra: A.rel[B.id], rb: B.rel[A.id], base: new Map(courtBase), seen: new Map(courtSeen) };
+        const F = ['spouse', 'betrothed', 'court', 'widowed', 'brought', 'mem', 'mind', 'th', 'task', 'village', 'joined'], keep = { t: S.t, next: S.next, n: S.events.length, courts: S.courts, tension: S.tension, flash: C.flash.length, A: F.map((k) => A[k]), B: F.map((k) => B[k]), ra: A.rel[B.id], rb: B.rel[A.id], base: new Map(courtBase), seen: new Map(courtSeen) };
         try {
           for (const x of [A, B]) { x.spouse = 0; x.betrothed = 0; x.court = 0; x.widowed = undefined; x.mem = x.mem.slice(); x.mind = x.mind.slice(); x.th = x.th.slice(); }
           S.courts = []; courtBase.clear(); courtSeen.clear();
@@ -2193,6 +2193,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           let e2 = null; if (ce) { const tx = ce.text; ce.text = tx.replace('41 days', '45 days'); e2 = chkCourtEnded(ce); ce.text = tx; }
           const fake = { id: S.next++, t: S.t, type: 'wedding', text: `${A.name} and ${B.name} were wed.`, who: [A.id, B.id], v: A.village, because: [], w: 2, d: { court: c ? c.id : 0 } }, wd = chkWedding(fake);
           ok('court-ended: forty-one days without a walk ends the courtship and its line says so; another count fails; a wedding on a courtship that faded fails', ce && e1 === null && c.end === 'cold' && e2?.[0] === 'words' && wd?.[0] === 'record', JSON.stringify([ce && ce.text, e1, e2, wd]));
+          // (and "has gone to live in" said of one who lived in another village from before it began fails; of one who
+          // went there since, it does not fail for that)
+          let m1 = null, m2 = null; const u = S.villages.find((x) => x.id !== A.village);
+          if (ce && c && u) { const tx = ce.text, d = ce.d; c.end = 'moved'; ce.d = { court: c.id, end: 'moved' }; ce.text = `${A.name} and ${B.name} are no longer walking out together: ${B.name} has gone to live in ${u.name}.`; B.village = u.id;
+            B.joined = c.t - 24; m1 = chkCourtEnded(ce); B.joined = c.t + 24; m2 = chkCourtEnded(ce); c.end = 'cold'; ce.d = d; ce.text = tx; }
+          ok('court-ended: "has gone to live in" another village fails of one who lived there before the courtship began, and not of one who went since', !u || (m1?.[0] === 'lived-apart' && m2?.[0] !== 'lived-apart'), JSON.stringify([m1, m2]));
         } finally {
           S.t = keep.t; S.next = keep.next; S.events.length = keep.n; S.courts = keep.courts; if (!keep.courts) delete S.courts; S.tension = keep.tension; C.flash.length = keep.flash;
           F.forEach((k, i) => { A[k] = keep.A[i]; B[k] = keep.B[i]; }); if (keep.ra) A.rel[B.id] = keep.ra; else delete A.rel[B.id]; if (keep.rb) B.rel[A.id] = keep.rb; else delete B.rel[A.id];
