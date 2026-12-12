@@ -76,16 +76,45 @@ export function installLore(C) {
   }
 
   // --- rumours: what people believe about each other, which may be wrong ---------------
+  // Who a village holds to blame for food going missing from its store stands until something new bears on it (build 33;
+  // before, every theft was laid on whoever was least liked that morning, and the blame went back and forth). What bears
+  // on it, the latest first: somebody caught at the store (a 'theft' line with a witness), the truth coming out (it clears
+  // the one named and shows who stole), or the one named dead or gone from the village. With none of these since the last
+  // naming, the same person is held to blame again, and nothing is drawn. Otherwise somebody is named anew, and the line
+  // says why: the one caught or shown is named; with nobody to name that way, the least liked or newest, and never one
+  // cleared in the last year. -> { why, p (the one to name, or null: draw), was (the naming before, or null), x (the one
+  // the evidence is about) }
+  function blameNow(v, folk) {
+    let N = null, K = null, X = null;
+    for (let i = S.rumours.length - 1; i >= 0; i--) { const r = S.rumours[i]; if (r.v !== v.id) continue; if (!N) N = r; if (r.out != null && (!K || r.out > K.out)) K = r; }
+    if (N) for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (e.t < N.t) break; if (e.type === 'theft' && e.v === v.id && e.who.length > 1) { X = e; break; } }
+    const here = (id) => folk.find((p) => p.id === id) || null;
+    if (!N) return { why: 'first', p: null, was: null };
+    const tK = K ? K.out : -Infinity, tX = X ? X.t : -Infinity;
+    if (X && tX >= tK) { const p = here(X.who[0]); return { why: p ? 'caught' : 'gone', p, was: N, x: X.who[0] }; }
+    if (K && tK >= N.t) { const p = here(K.truth); return { why: p ? 'shown' : 'cleared', p, was: N, x: p ? K.truth : K.about }; }
+    const p = here(N.about); return { why: p ? 'held' : 'gone', p, was: N, x: N.about };
+  }
+  const clearedOf = (v) => { const out = new Set(); for (const r of S.rumours) if (r.v === v.id && r.out && S.t - r.out < YEAR) out.add(r.about); return out; };
   function rumour(v, truth, ev, what) {
     const folk = C.adults(v), others = folk.filter((p) => p.id !== truth.id); if (others.length < 3) return null;
-    // Blame lands on whoever is least liked or newest, not on whoever did it.
-    const suspect = best(others, (p) => -folk.reduce((a, q) => a + (q.rel[p.id]?.a ?? 0), 0) / folk.length + (S.t - p.joined < YEAR ? 0.6 : 0) + (p.thief ? 0.5 : 0) + rnd(S) * 0.3);
-    const right = chance(S, 0.3), about = right ? truth : suspect;
-    const r = { id: S.next++, v: v.id, about: about.id, truth: truth.id, ev, t: S.t, open: true }; S.rumours.push(r);
-    const slow = C.says(v, 'blame') ? 0.5 : 1;                                // a village that says "be slow to blame" is
+    const now = blameNow(v, folk), cleared = clearedOf(v);
+    let about = now.p;
+    if (!about) {
+      // Blame lands on whoever is least liked or newest, not on whoever did it.
+      const pool = others.filter((p) => !cleared.has(p.id)), suspect = best(pool.length ? pool : others, (p) => -folk.reduce((a, q) => a + (q.rel[p.id]?.a ?? 0), 0) / folk.length + (S.t - p.joined < YEAR ? 0.6 : 0) + (p.thief ? 0.5 : 0) + rnd(S) * 0.3);
+      about = chance(S, 0.3) ? truth : suspect;
+    }
+    const r = { id: S.next++, v: v.id, about: about.id, truth: truth.id, ev, t: S.t, open: true, why: now.why, was: now.was ? now.was.id : 0 }; S.rumours.push(r);
+    const slow = (C.says(v, 'blame') ? 0.5 : 1) * (now.why === 'held' ? 0.5 : 1);          // a village that says "be slow to blame" is; and blame held already only stays
     for (const q of folk) if (q.id !== about.id) C.like(q, about, -0.18 * slow);
     C.think(about, 'accused', -0.22 * slow, 8 * DAY, ev);
-    r.say = emit('rumour', `${what} Word went round ${v.name} that ${about.name} was to blame${about.id === truth.id ? '.' : ' — wrongly.'}`, { who: [about.id], v: v.id, because: [ev], w: 2, d: { false: about.id !== truth.id } });
+    const tag = about.id === truth.id ? '.' : ' — wrongly.', x = now.x ? C.anyone(now.x) : null, xn = x ? x.name : 'another';
+    const said = now.why === 'held' ? `${what} ${v.name} still holds ${about.name} to blame${tag}`
+      : `${what} Word went round ${v.name} that ${about.name} was to blame${tag}${now.why === 'caught' ? ` ${xn} had been caught at the store before.`
+        : now.why === 'shown' ? ` The truth had come out before that ${xn} stole.` : now.why === 'cleared' ? ` ${xn} had been cleared.`
+          : now.why === 'gone' ? ` ${xn}, whom ${v.name} blamed before, ${x && x.dead && !x.left ? 'had died' : `was no longer in ${v.name}`}.` : ''}`;
+    r.say = emit('rumour', said, { who: [about.id], v: v.id, because: [ev, now.was ? now.was.say : 0], w: 2, d: { false: about.id !== truth.id, why: now.why } });
     return r;
   }
   function rumoursDaily() {
@@ -93,7 +122,7 @@ export function installLore(C) {
       if (!r.open || r.about === r.truth) continue;
       const thief = C.living(r.truth), blamed = C.anyone(r.about), v = village(r.v);
       if (S.t - r.t > 20 * DAY && (!thief || chance(S, 0.04 + 0.1 * (thief?.g.honest ?? 0)))) {
-        r.open = false;
+        r.open = false; r.out = S.t;
         const gone = !C.living(r.about) || blamed.village !== r.v;
         // Wronged a second time, it is still the one tale about them, and it grows by one.
         const had = S.tales.some((t) => t.kind === 'wronged' && t.truth.hero === r.about && !t.lost);
