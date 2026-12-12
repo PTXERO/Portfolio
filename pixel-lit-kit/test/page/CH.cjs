@@ -65,9 +65,9 @@ const HELPERS = () => {
   // the row of the story with that key, wherever it now stands (rows unfolded inside another take numbers too)
   const rowOf = (key) => { const i = book().rows().findIndex((s) => s.key === key); return i < 0 ? null : q(`.bkbody li.cl.st[data-s="${i}"]`); };
   // the lines a story stands for: its own and those of the stories told under it, oldest first
-  const linesOf = (s) => { const L = sg.testDoor.sim.story.lines(s); if (!s.under || s.bundle) return L; const has = new Set(L.map((e) => e.id)); for (const c of s.under) for (const e of linesOf(c)) if (!has.has(e.id)) { has.add(e.id); L.push(e); } return L.sort((a, b) => a.id - b.id); };
+  const linesOf = (s) => { const L = (sg.testDoor || sg).sim.story.lines(s); if (!s.under || s.bundle) return L; const has = new Set(L.map((e) => e.id)); for (const c of s.under) for (const e of linesOf(c)) if (!has.has(e.id)) { has.add(e.id); L.push(e); } return L.sort((a, b) => a.id - b.id); };
   // one stretch as the page orders it: the most worth first, then its closing rows (sim.story.lesser)
-  const tidy = (list) => { const st = sg.testDoor.sim.story, a = st.lesser(list); return [...a.filter((x) => !x.last).sort(st.byWorth), ...a.filter((x) => x.last)]; };
+  const tidy = (list) => { const st = (sg.testDoor || sg).sim.story, a = st.lesser(list); return [...a.filter((x) => !x.last).sort(st.byWorth), ...a.filter((x) => x.last)]; };
   // nothing wider than its box: the page, the book's body, the book's tabs, the catch-up card
   const wide = () => ({ page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth, book: q('.bkbody') ? q('.bkbody').scrollWidth - q('.bkbody').clientWidth : 0, tabs: q('.pg-tabs') && q('.pg-tabs').clientWidth ? q('.pg-tabs').scrollWidth - q('.pg-tabs').clientWidth : 0, card: q('.catchup').scrollWidth - q('.catchup').clientWidth });
   // every button, toggle and row that takes a tap, where it is shown: its height (and a button's width)
@@ -78,7 +78,7 @@ const HELPERS = () => {
     let bg = 'rgb(0, 0, 0)'; for (let x = el; x; x = x.parentElement) { const c = cs(x).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) { bg = c; break; } }
     const a = lum(cs(el).color), b = lum(bg); return +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(1); };
   // each cause row of a story's why: its date against its effect, from the record's own hours (s: the story)
-  const dated = (box, s) => { const S = sg.testDoor.sim.S, st = sg.testDoor.sim.story, day = (t) => sg.testDoor.sim.calendar(t).day, at = [], bad = []; let n = 0;
+  const dated = (box, s) => { const S = (sg.testDoor || sg).sim.S, st = (sg.testDoor || sg).sim.story, day = (t) => (sg.testDoor || sg).sim.calendar(t).day, at = [], bad = []; let n = 0;
     for (const [k, li] of qa(':scope > ol.chron > li.ev.cause[data-ref]', box).entries()) { const c = S.events.find((e) => `e${e.id}` === li.dataset.ref), d = +li.style.getPropertyValue('--d'), text = q('time', li).textContent; at[d] = c; n++;
       let eff = null, began = false;
       if (k === 0) { if (!(s.prior || (s.under || []).some((x) => x.prior))) { eff = s.t0; began = day(s.t0) !== day(s.t1); } } else eff = at[d - 1].t;
@@ -103,7 +103,7 @@ const HELPERS = () => {
     const b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
     const { createSim } = await import(`./demo/saga/sim.js${b}`), text = await (await fetch('/ch/world')).text(); sg.setRate(0); sg.bind(createSim({ state: text }));
     sg.layout(true); window.__T = 5000; window.__fr = (n) => { for (let i = 0; i < n; i++) { window.__T += 100; sg.frame(window.__T); } }; window.__fr(3); sg.furniture.second();
-    const st = sg.testDoor.sim.story; window.__asked = {};
+    const st = (sg.testDoor || sg).sim.story; window.__asked = {};
     for (const k of ['stories', 'digest', 'fold', 'lesser', 'where', 'lines', 'gloss', 'ago', 'rank', 'became', 'stamp']) { const f = st[k]; window.__asked[k] = 0; st[k] = (...a) => { window.__asked[k]++; return f(...a); }; }
   });
   await page.evaluate(HELPERS);
@@ -111,24 +111,24 @@ const HELPERS = () => {
   // (a row by its story's key: its number on the page moves when a story above it unfolds into rows)
   const sel = async (key) => `.bkbody li.cl.st[data-s="${await page.evaluate((key) => window.__ch.book().rows().findIndex((s) => s.key === key), key)}"]`;
   const toTop = (key) => page.evaluate((key) => { const li = window.__ch.rowOf(key), body = document.querySelector('.bkbody'); body.scrollTop += li.getBoundingClientRect().top - body.getBoundingClientRect().top - 4; }, key);
-  const h0 = await page.evaluate(() => window.saga.testDoor.sim.hash());
+  const h0 = await page.evaluate(() => (window.saga.testDoor || window.saga).sim.hash());
   console.log(`(the page ready, the world bound, in ${secs(T0)} s)`);
 
   // ---- rest: the books closed, the world living at 1x -----------------------------------------------------------------------
   {
     const r = await page.evaluate(async () => {
-      const sg = window.saga, sum = () => Object.values(window.__asked).reduce((a, b) => a + b, 0), a = sum(), t = sg.testDoor.sim.S.t;
+      const sg = window.saga, sum = () => Object.values(window.__asked).reduce((a, b) => a + b, 0), a = sum(), t = (sg.testDoor || sg).sim.S.t;
       sg.setRate(1); for (let i = 0; i < 12; i++) { window.__fr(10); sg.furniture.second(); } await new Promise((r) => setTimeout(r, 1200)); sg.furniture.second(); sg.setRate(0);
-      return { asked: sum() - a, lived: (sg.testDoor.sim.S.t - t) * 3600, book: sg.UI.state.book, catchup: sg.ui.state().catchup };
+      return { asked: sum() - a, lived: ((sg.testDoor || sg).sim.S.t - t) * 3600, book: sg.UI.state.book, catchup: sg.ui.state().catchup };
     });
     check(`with the books closed the page asks sim.story nothing (${r.asked} questions over twelve of the page's seconds and 1.2 s of real time, the world living at 1x: ${r.lived.toFixed(0)} s of it)`, r.asked === 0 && !r.book && !r.catchup && r.lived > 0, JSON.stringify(r));
   }
-  const h1 = await page.evaluate(() => window.saga.testDoor.sim.hash());      // (the world a little older: every check below is against this)
+  const h1 = await page.evaluate(() => (window.saga.testDoor || window.saga).sim.hash());      // (the world a little older: every check below is against this)
 
   // ---- stories: This year -------------------------------------------------------------------------------------------------
   {
     const r = await page.evaluate(async ([REL, BARE, FULL]) => {
-      const { q, qa, open, rowsOf, book, tidy } = window.__ch, sg = window.saga, st = sg.testDoor.sim.story, cal = (t) => sg.testDoor.sim.calendar(t), now = cal();
+      const { q, qa, open, rowsOf, book, tidy } = window.__ch, sg = window.saga, st = (sg.testDoor || sg).sim.story, cal = (t) => (sg.testDoor || sg).sim.calendar(t), now = cal();
       const t0 = performance.now(); await open('year'); const first = performance.now() - t0;
       // what the page should show, from the model: the default view folded, cut into seasons, each tidied
       const view = st.stories('year'), def = view.stories.filter((s) => s.w >= 2), by = new Map();
@@ -167,7 +167,7 @@ const HELPERS = () => {
   // ---- words: dates and first mentions (This year, every row) -----------------------------------------------------------------
   {
     const r = await page.evaluate(() => {
-      const { q, qa, book } = window.__ch, sg = window.saga, S = sg.testDoor.sim.S, st = sg.testDoor.sim.story;
+      const { q, qa, book } = window.__ch, sg = window.saga, S = (sg.testDoor || sg).sim.S, st = (sg.testDoor || sg).sim.story;
       const times = qa('.bkbody li.cl time').map((t) => [t.textContent, t.title]);
       // the people each row names, in order, each with the note after them (after a byname) and the plain words that follow
       const drawn = book().rows(), seen = new Set(), bad = [], five = Math.floor((S.t - 5) / 24) * 24 + 5; let glossed = 0, first = 0, later = 0, trades = 0, todays = 0, boths = 0; const sample = [];
@@ -288,7 +288,7 @@ const HELPERS = () => {
     const lay = await page.evaluate(() => ({ wide: window.__ch.wide(), small: window.__ch.small('.bkbody'), targets: window.__ch.targets('.bkbody') }));
     numbers.whyLayout = lay;
     // Go there: the picture flies to the story's place, the sheet let down so that it can be seen
-    const at = await page.evaluate((key) => { const s = window.__ch.book().rows().find((x) => x.key === key); return { at: s.at, half: window.saga.testDoor.sim.S.N / 2, label: window.__ch.rowOf(key).querySelector('.there').textContent }; }, picks.there);
+    const at = await page.evaluate((key) => { const s = window.__ch.book().rows().find((x) => x.key === key); return { at: s.at, half: (window.saga.testDoor || window.saga).sim.S.N / 2, label: window.__ch.rowOf(key).querySelector('.there').textContent }; }, picks.there);
     await toTop(picks.there);
     await page.tap(`${await sel(picks.there)} .there`);
     const t = await page.evaluate(({ at, half }) => { const sg = window.saga, fly = sg.state.fly && { ...sg.state.fly }; window.__fr(40); const f = sg.stage.focus; return { fly, want: { x: at.x - half, z: at.z - half }, focus: { x: f.x, z: f.z }, sheet: sg.UI.state.sheet, book: sg.UI.state.book?.id }; }, at);
@@ -298,7 +298,7 @@ const HELPERS = () => {
   // ---- Eras, Today, This season: the same rows ----------------------------------------------------------------------------------
   {
     const r = await page.evaluate(async () => {
-      const { q, qa, open, rowsOf, book, wide, small, targets } = window.__ch, sg = window.saga, S = sg.testDoor.sim.S, out = {};
+      const { q, qa, open, rowsOf, book, wide, small, targets } = window.__ch, sg = window.saga, S = (sg.testDoor || sg).sim.S, out = {};
       for (const pg of ['today', 'season', 'eras']) {
         await open(pg); const rows = rowsOf(), texts = rows.map((x) => x.text);
         out[pg] = { rows: rows.length, heads: qa('.bkbody h3').map((h) => h.textContent), twice: texts.filter((t, i) => texts.indexOf(t) !== i).length, wide: wide(), small: small('.bkbody'), targets: targets('.bkbody'), times: rows.map((x) => x.time), narrow: rows.filter((x) => x.sentW < x.rowW - 1).length };
@@ -316,7 +316,7 @@ const HELPERS = () => {
     await shot('eras');
     // Eras: a year shown whole from the button at its foot (seventy rows at a time, so 'Earlier' until they are all there), and back
     r.eras.whole = await page.evaluate(() => {
-      const { q, rowsOf, book, tidy } = window.__ch, st = window.saga.testDoor.sim.story, yr = q('.bkbody button.yr'), y = +yr.dataset.year, first = yr.textContent, kept = rowsOf().filter((x) => book().rows()[x.i].year === y).length; yr.click();
+      const { q, rowsOf, book, tidy } = window.__ch, st = (window.saga.testDoor || window.saga).sim.story, yr = q('.bkbody button.yr'), y = +yr.dataset.year, first = yr.textContent, kept = rowsOf().filter((x) => book().rows()[x.i].year === y).length; yr.click();
       for (let k = 0, m; k < 20 && (m = q('.bkbody button.more[data-act=more]')); k++) m.click();
       const rows = rowsOf().filter((x) => book().rows()[x.i].year === y), label = q(`.bkbody button.yr[data-year="${y}"]`).textContent, rec = st.stories('all').stories.filter((s) => s.year === y && s.w >= 2);
       q(`.bkbody button.yr[data-year="${y}"]`).click();
@@ -336,7 +336,7 @@ const HELPERS = () => {
   {
     // (the mark: the last line before the last forty days, so that there is more to tell than five things)
     const r = await page.evaluate(async () => {
-      const { q, qa, closeAll, sentence, linesOf, wide, small, targets, contrast } = window.__ch, sg = window.saga, S = sg.testDoor.sim.S, st = sg.testDoor.sim.story;
+      const { q, qa, closeAll, sentence, linesOf, wide, small, targets, contrast } = window.__ch, sg = window.saga, S = (sg.testDoor || sg).sim.S, st = (sg.testDoor || sg).sim.story;
       await closeAll();
       const from = S.events.filter((e) => e.t < S.t - 40 * 24).pop().id, news = S.events.filter((e) => e.id > from);
       const line = sg.furniture.catchUp({ ms: 40 * 86400000, from }), card = q('.catchup'), dg = st.digest(from, { words: 'while you were away' });
@@ -371,7 +371,7 @@ const HELPERS = () => {
     const hi = hs.findIndex((h) => h.there);
     await page.evaluate((i) => document.querySelectorAll('.catchup .cu-h')[i].querySelector('.there').scrollIntoView({ block: 'center' }), hi);
     await page.tap(`.catchup .cu-h:nth-child(${hi + 1}) .there`);
-    const t = await page.evaluate(async () => { const sg = window.saga; for (let i = 0; i < 100 && !sg.UI.state.stack.length; i++) await new Promise((r) => setTimeout(r, 5)); return { hidden: document.querySelector('.catchup').hidden, top: sg.ui.look, fly: sg.state.fly && { ...sg.state.fly }, half: sg.testDoor.sim.S.N / 2 }; });
+    const t = await page.evaluate(async () => { const sg = window.saga; for (let i = 0; i < 100 && !sg.UI.state.stack.length; i++) await new Promise((r) => setTimeout(r, 5)); return { hidden: document.querySelector('.catchup').hidden, top: sg.ui.look, fly: sg.state.fly && { ...sg.state.fly }, half: (sg.testDoor || sg).sim.S.N / 2 }; });
     const [gx, gz] = hs[hi].there.split(',').map(Number);
     check(`'Go there' on a headline opens its line's card and flies to the place, the card put away`, t.hidden && t.top === hs[hi].lead && !!t.fly && Math.abs(t.fly.x - (gx - t.half)) < 1e-6 && Math.abs(t.fly.z - (gz - t.half)) < 1e-6, JSON.stringify(t));
     // the smaller things: the Chronicle on While away, the five first
@@ -388,7 +388,7 @@ const HELPERS = () => {
     await shot('away');
     numbers.awayLayout = { wide: a.wide, small: a.small, targets: a.targets };
     // nothing worth telling: said plainly
-    const none = await page.evaluate(async () => { const sg = window.saga, S = sg.testDoor.sim.S; await window.__ch.closeAll(); const line = sg.furniture.catchUp({ ms: 20 * 60000, from: S.events[S.events.length - 1].id }), card = document.querySelector('.catchup'); const out = { line, heads: card.querySelectorAll('.cu-h').length, more: !!card.querySelector('.cu-more'), text: card.querySelector('.cu-none')?.textContent, small: window.__ch.small('.catchup') }; card.querySelector('.cu-x').click(); out.hidden = card.hidden; return out; });
+    const none = await page.evaluate(async () => { const sg = window.saga, S = (sg.testDoor || sg).sim.S; await window.__ch.closeAll(); const line = sg.furniture.catchUp({ ms: 20 * 60000, from: S.events[S.events.length - 1].id }), card = document.querySelector('.catchup'); const out = { line, heads: card.querySelectorAll('.cu-h').length, more: !!card.querySelector('.cu-more'), text: card.querySelector('.cu-none')?.textContent, small: window.__ch.small('.catchup') }; card.querySelector('.cu-x').click(); out.hidden = card.hidden; return out; });
     check(`with nothing worth telling the card says so ("${none.line} ${none.text}")`, none.line === 'While you were away, 20 minutes went by.' && none.text === 'Nothing worth telling happened.' && none.heads === 0 && !none.more && !none.small.length && none.hidden, JSON.stringify(none));
   }
 
@@ -432,7 +432,7 @@ const HELPERS = () => {
 
   // ---- the world as it was ------------------------------------------------------------------------------------------------------
   {
-    const h2 = await page.evaluate(async () => { await window.__ch.closeAll(); return window.saga.testDoor.sim.hash(); });
+    const h2 = await page.evaluate(async () => { await window.__ch.closeAll(); return (window.saga.testDoor || window.saga).sim.hash(); });
     check('reading, unfolding and coming back leave sim.hash() as it was', h2 === h1 && h1 !== h0, `${h1} / ${h2} (${h0} before the twelve seconds lived at the start)`);
     const box = await page.evaluate(() => { const el = document.querySelector('pre[role=alert]'); return el ? el.textContent.split('\n').slice(0, 2).join(' ') : ''; });
     const e = [...errors.filter((x) => !/GL Driver/.test(x)), ...(box ? [box] : [])];
@@ -448,7 +448,7 @@ const HELPERS = () => {
       const b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
       const { createSim } = await import(`./demo/saga/sim.js${b}`), w = JSON.parse(await (await fetch('/ch/world')).text());
       w.events = w.events.filter((e) => e.t < to); w.t = to - 1; sg.bind(createSim({ state: JSON.stringify(w) })); sg.layout(true); window.__fr(3); sg.furniture.second();
-      const S = sg.testDoor.sim.S, st = sg.testDoor.sim.story, mark = S.events.filter((e) => e.t < from).pop().id, news = S.events.filter((e) => e.id > mark);
+      const S = (sg.testDoor || sg).sim.S, st = (sg.testDoor || sg).sim.story, mark = S.events.filter((e) => e.t < from).pop().id, news = S.events.filter((e) => e.id > mark);
       const line = sg.furniture.catchUp({ ms: 7 * 86400000, from: mark }), card = q('.catchup'), dg = st.digest(mark, { words: 'while you were away' });
       const heads = qa('.cu-h', card).map((li, i) => { const h = dg.heads[i], see = q('.cu-see', li); return { whyAt: h.whyAt || 0, want: h.whyAt ? `Why: see number ${h.whyAt}, ${h.whyAt < i + 1 ? 'above' : 'below'}.` : null, see: see ? see.textContent : null, button: !!q('[data-cuwhy]', li), box: !!q('.cu-y', li), holds: h.whyAt ? linesOf(dg.heads[h.whyAt - 1]).some((e) => e.id === h.why.id) : null, why: !!h.why, text: h.text.slice(0, 44) }; });
       return { line, born: news.filter((e) => e.type === 'birth').length, died: news.filter((e) => e.type === 'death').length, heads, more: q('.cu-more', card) ? q('.cu-more', card).textContent : '', rest: dg.rest, small: small('.catchup'), wide: wide().card, content: card.scrollHeight, room: card.clientHeight };

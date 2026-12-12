@@ -31,6 +31,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isM
 const GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
 const T0 = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1), results = [];
 const check = (name, pass, detail = '') => { results.push(!!pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  (${detail}) [${secs(T0)} s]`); };
+const BUILD = +(fs.readFileSync(path.join(root, 'demo/saga.js'), 'utf8').match(/build: (\d+)/) || [0, 0])[1];      // (the build the page writes on what it keeps)
 const GAP = 100, ONLY = (process.env.ONLY || 'dawn,away,fallback,kept').split(','), part = (p) => ONLY.includes(p);
 // (the clock as a phone's: pushed on by window.__away(ms), as if the page had slept that long)
 const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = () => real() + off; window.__away = (ms) => { off += ms; }; };
@@ -79,11 +80,11 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
     while (performance.now() - t0 < 180000) { if ((0, eval)(done)) { t1 = performance.now(); break; } await new Promise((r) => setTimeout(r, 10)); }
     await new Promise((r) => setTimeout(r, 400));
     const g = window.__gaps(t0); window.__running = () => false;
-    return { took: Math.round(t1 - t0), ...g, ms: sg.testDoor.sim.ms(), hash: sg.testDoor.sim.hash(), status: document.getElementById('status').textContent, ex: ex ? await ex : null, worker: performance.getEntriesByType('resource').some((r) => /runahead\.js/.test(r.name)), usable: sg.runs.usable() };
+    return { took: Math.round(t1 - t0), ...g, ms: (sg.testDoor || sg).sim.ms(), hash: (sg.testDoor || sg).sim.hash(), status: document.getElementById('status').textContent, ex: ex ? await ex : null, worker: performance.getEntriesByType('resource').some((r) => /runahead\.js/.test(r.name)), usable: sg.runs.usable() };
   }, { go, done, extra });
 
   // ---- dawn: To dawn, in the worker -------------------------------------------------------------------------------------
-  const TODAWN = "const c = sg.testDoor.sim.sun(); window.__until = sg.testDoor.sim.ms() + Math.round(((((c.up - c.h + 24) % 24) || 24)) * 3600000); sg.pass(((c.up - c.h + 24) % 24) || 24)";
+  const TODAWN = "const c = (sg.testDoor || sg).sim.sun(); window.__until = (sg.testDoor || sg).sim.ms() + Math.round(((((c.up - c.h + 24) % 24) || 24)) * 3600000); sg.pass(((c.up - c.h + 24) % 24) || 24)";
   const SKIPDONE = '!window.saga.state.skip';
   const a = await open();
   // the camera dragged and the clock tapped while it runs: when the tap came, and when the next frame was drawn
@@ -132,12 +133,12 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
     const r = await c.page.evaluate(async (ms) => {
       const sg = window.saga; sg.setRate(1); await new Promise((r) => setTimeout(r, 300));
       let card = null; const cu = sg.furniture.catchUp; sg.furniture.catchUp = (o) => { card = cu(o); window.__card = card; return card; };
-      const from = { save: sg.testDoor.sim.save(), ms: sg.testDoor.sim.ms() }; window.__away(ms); window.__card = null;
+      const from = { save: (sg.testDoor || sg).sim.save(), ms: (sg.testDoor || sg).sim.ms() }; window.__away(ms); window.__card = null;
       return from;
     }, ms);
         const t = await timed(c.page, '0', '!!window.__card && !window.saga.state.skip && !window.saga.runs.busy()');
     if (process.env.TRACE) console.log(await c.page.evaluate(() => (window.__t || []).map((x) => x.join(':')).join(' ')), JSON.stringify(t.top), await c.page.evaluate(() => JSON.stringify(window.__frames.slice(-200).map(([t, r]) => Math.round(t) + (r ? '' : '.')))));
-    const end = await c.page.evaluate(() => { const sg = window.saga; return { ms: sg.testDoor.sim.ms(), hash: sg.testDoor.sim.hash(), card: window.__card }; });
+    const end = await c.page.evaluate(() => { const sg = window.saga; return { ms: (sg.testDoor || sg).sim.ms(), hash: (sg.testDoor || sg).sim.hash(), card: window.__card }; });
     // (lived again here, in this browser's own engine: node's last digit of an angle can differ from a browser's)
     const again = await c.page.evaluate(({ save, ms }) => { const s = window.__createSim({ state: save }); while (ms > 0) { const n = Math.min(ms, 60000); s.stepMs(n); ms -= n; } return s.hash(); }, { save: r.save, ms: end.ms - r.ms });
     await c.ctx.close();
@@ -164,22 +165,22 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
   // ---- kept: nobody presses Save ---------------------------------------------------------------------------------------
   const READ = () => { window.__readKept = () => new Promise((ok) => { const o = indexedDB.open('emberwick'); o.onsuccess = () => { const g = o.result.transaction('kept').objectStore('kept').get('saga'); g.onsuccess = () => { const r = g.result; o.result.close(); ok(r ? { ms: r.state.ms, at: r.at, b: r.b } : null); }; }; o.onerror = () => ok(null); }); };
   const readKept = (page) => page.evaluate(() => new Promise((ok) => { const o = indexedDB.open('emberwick'); o.onsuccess = () => { const g = o.result.transaction('kept').objectStore('kept').get('saga'); g.onsuccess = () => { const r = g.result; o.result.close(); ok(r ? { ms: r.state.ms, at: r.at, b: r.b } : null); }; }; o.onerror = () => ok(null); }));
-  const hide = (page) => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); const at = window.saga.testDoor.sim.ms(); document.dispatchEvent(new Event('visibilitychange')); return at; });
+  const hide = (page) => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); const at = (window.saga.testDoor || window.saga).sim.ms(); document.dispatchEvent(new Event('visibilitychange')); return at; });
   if (part('kept')) {
     const k = await open();
     await k.page.evaluate(() => window.saga.pass(24 * 91));                        // a season: long enough to be in the middle of
     await k.page.waitForTimeout(3000);
     const from = await k.page.evaluate(() => window.saga.state.skip.from);
     const atHide = await hide(k.page); await k.page.waitForTimeout(800);
-    const rec = await readKept(k.page), shown = await k.page.evaluate(() => window.saga.testDoor.sim.ms());
+    const rec = await readKept(k.page), shown = await k.page.evaluate(() => (window.saga.testDoor || window.saga).sim.ms());
     await k.page.waitForTimeout(4000);
-    const later = await k.page.evaluate(() => window.saga.testDoor.sim.ms());
+    const later = await k.page.evaluate(() => (window.saga.testDoor || window.saga).sim.ms());
     check(`hidden in the middle of a season let pass: the valley is put away at the moment shown when it was hidden, or a later one shown since (a moment comes every two seconds while hidden: ${((rec?.ms - from) / MS).toFixed(1)} h on, hidden at ${((atHide - from) / MS).toFixed(1)} h), and the worker goes on while it is hidden (${((later - atHide) / MS).toFixed(1)} h more in four seconds)`,
-      rec && rec.ms >= atHide && rec.ms <= shown && rec.ms > from && later > atHide && rec.b === 36, JSON.stringify(rec));
+      rec && rec.ms >= atHide && rec.ms <= shown && rec.ms > from && later > atHide && rec.b === BUILD, JSON.stringify(rec));
     // closed in the middle (pagehide), then opened again: there, at that moment or later
     await k.page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
     await k.page.waitForTimeout(1500);
-    const atClose = await k.page.evaluate(() => window.saga.testDoor.sim.ms());
+    const atClose = await k.page.evaluate(() => (window.saga.testDoor || window.saga).sim.ms());
     await k.page.goto('about:blank');                                              // (left: pagehide)
     await k.page.close();
     const k2 = await open('', null, { ctx: k.ctx, bind: false, settle: 500 });
@@ -193,7 +194,7 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
     const st = await h.page.evaluate(async () => {
       const sg = window.saga; sg.setRate(1); await sg.keep(); await new Promise((r) => setTimeout(r, 300)); window.__away(3 * 3600000 - 60000);
       while (!sg.runs.busy()) await new Promise((r) => setTimeout(r, 5));
-      const owing = sg.runs.owing(); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); const at = sg.testDoor.sim.ms(), busy = sg.runs.busy(); document.dispatchEvent(new Event('visibilitychange'));
+      const owing = sg.runs.owing(); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); const at = (sg.testDoor || sg).sim.ms(), busy = sg.runs.busy(); document.dispatchEvent(new Event('visibilitychange'));
       // (read at once: the run soon ends, and what is put away then owes nothing)
       for (let i = 0; i < 100; i++) { const r = await window.__readKept(); if (r && r.ms === at) return { busy, owing, at, rec: r, now: Date.now() }; await new Promise((r) => setTimeout(r, 5)); }
       return { busy, owing, at, rec: await window.__readKept(), now: Date.now() };
@@ -202,7 +203,7 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
     check(`hidden while catching up (${(st.owing / MS).toFixed(2)} h still owed in the worker): put away at the moment shown, dated back by what it still owes (${((now - rec.at) / MS).toFixed(2)} h)`, st.busy && rec && rec.ms === at && now - rec.at >= st.owing - 1000, JSON.stringify({ st, rec }));
     await h.ctx.close();
     const e = await open();
-    const end = await e.page.evaluate(async () => { const sg = window.saga; sg.pass(5); while (sg.state.skip) await new Promise((r) => setTimeout(r, 20)); const ms = sg.testDoor.sim.ms(); await new Promise((r) => setTimeout(r, 2000)); return ms; });
+    const end = await e.page.evaluate(async () => { const sg = window.saga; sg.pass(5); while (sg.state.skip) await new Promise((r) => setTimeout(r, 20)); const ms = (sg.testDoor || sg).sim.ms(); await new Promise((r) => setTimeout(r, 2000)); return ms; });
     const rec2 = await readKept(e.page);
     check(`five hours let pass and ended: put away within two seconds, nobody pressing Save (${rec2 && ((rec2.ms - end) / MS).toFixed(2)} h from the end)`, rec2 && rec2.ms === end, JSON.stringify(rec2));
     await e.ctx.close();
@@ -210,10 +211,10 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
   if (part('kept')) {
     // a valley a build 35 page kept opens in this build
     const o = await open();
-    const h35 = await o.page.evaluate(async () => { const sg = window.saga, S = sg.testDoor.sim.S; await sg.keeper.write({ v: 1, b: 35, t: Math.round(S.ms / 3600000), of: null, at: Date.now(), rate: 0, was: 1, away: true, held: null, snowLay: false, view: {} }, S, () => sg.testDoor.sim.save()); sg.keeper.hold({ why: 'test' }); return sg.testDoor.sim.hash(); });      // (and nothing more written by this page: it is build 35's)
+    const h35 = await o.page.evaluate(async () => { const sg = window.saga, S = (sg.testDoor || sg).sim.S; await sg.keeper.write({ v: 1, b: 35, t: Math.round(S.ms / 3600000), of: null, at: Date.now(), rate: 0, was: 1, away: true, held: null, snowLay: false, view: {} }, S, () => (sg.testDoor || sg).sim.save()); sg.keeper.hold({ why: 'test' }); return (sg.testDoor || sg).sim.hash(); });      // (and nothing more written by this page: it is build 35's)
     await o.page.close();
     const o2 = await open('', null, { ctx: o.ctx, bind: false, settle: 500 });
-    const opened = await o2.page.evaluate(() => ({ found: !!window.saga.found, hash: window.saga.testDoor.sim.hash(), copied: window.saga.keeper.copies.map((m) => m.why) }));
+    const opened = await o2.page.evaluate(() => ({ found: !!window.saga.found, hash: (window.saga.testDoor || window.saga).sim.hash(), copied: window.saga.keeper.copies.map((m) => m.why) }));
     check(`a valley a build 35 page kept opens in build 36, as it was (${opened.hash}), a copy of it kept first (${opened.copied.join(', ')})`, opened.found && opened.hash === h35 && opened.copied.includes('update'), JSON.stringify(opened));
     await o.ctx.close();
   }

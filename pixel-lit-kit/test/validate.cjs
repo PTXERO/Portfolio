@@ -292,7 +292,7 @@ server.listen(0, async () => {
     saga.on('pageerror', (e) => errors.push(`saga: ${e.message}`)); saga.on('console', (m) => { if (m.type() === 'error') errors.push(`saga: ${m.text()}`); });
     await saga.goto(base + 'saga.html?manual=1&seed=7&rate=1'); await saga.waitForFunction(() => window.saga && window.saga.panel, null, { timeout: 120000 }); await saga.evaluate(HELPERS);
     results.push(await saga.evaluate(async () => {
-      const sg = window.saga, st = sg.stage, S = sg.sim.S, V = st.up.constructor; let T = performance.now();
+      const sg = window.saga, st = sg.stage, S = (sg.testDoor || sg).sim.S, V = st.up.constructor; let T = performance.now();
       const step = (n) => { for (let i = 0; i < n; i++) { T += 100; sg.frame(T); } };
       sg.panel.fold(); sg.setRate(0);
       const v = S.villages.find((u) => u.pop) || S.villages[0];

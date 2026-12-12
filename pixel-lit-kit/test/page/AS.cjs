@@ -111,7 +111,7 @@ const med = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
       sg.UI.closeAll(); await wait(50);
       sg.pass(24 * 91);
       for (let i = 0; i < 400 && !R.isAway(); i++) await wait(10);
-      const out = { away: R.isAway(), cards: [], shown0: sg.testDoor.sim.ms() };
+      const out = { away: R.isAway(), cards: [], shown0: (sg.testDoor || sg).sim.ms() };
       for (const ref of refs) {
         if (!R.isAway()) break;
         const a0 = R.answered.away, t0 = performance.now(); f.open(ref, { fresh: true }); const at = performance.now() - t0;
@@ -122,7 +122,7 @@ const med = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s
       }
       // what the worker says is of the world as it has got to: the strip's clock, asked of it, is not behind the picture's
       out.strip = await new Promise((r) => { if (!R.isAway()) return r(null); R.ask({ q: 'strip' }, (a) => r(a && a.ms)); });
-      out.shown = sg.testDoor.sim.ms();
+      out.shown = (sg.testDoor || sg).sim.ms();
       // a book's page while it runs: drawn at once, and drawn again when the worker answers
       if (R.isAway()) { const a0 = R.answered.away, t0 = performance.now(); sg.UI.openBook('chronicle'); sg.panel.update(true); sg.furniture.second(); const at = performance.now() - t0; let t1 = 0; for (let i = 0; i < 300; i++) { if (R.answered.away > a0) { t1 = performance.now() - t0; break; } await wait(2); } out.book = { at, answer: t1, text: (document.querySelector('.bkbody')?.textContent || '').length }; }
       sg.pass(0); for (let i = 0; i < 500 && (sg.state.skip || sg.runs.busy()); i++) await wait(10);

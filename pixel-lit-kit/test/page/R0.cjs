@@ -233,7 +233,7 @@ async function show(page, { name, focus, who = 0, frames = 8, rate = 0, houses =
 }
 const frames = (page, n, step = null) => page.evaluate(({ n, step }) => {
   const sg = window.saga; let T = Math.max(window.__r0T || 0, performance.now()) + 1000;
-  for (let i = 0; i < n; i++) { if (step) { const f = sg.stage.focus, HALF = sg.testDoor.sim.S.N / 2; sg.focusOn(f.x + HALF + step[0], f.z + HALF + step[1]); } T += 100; window.__r0at?.(T); sg.frame(T); if (i % 50 === 49) sg.panel.update(true); }
+  for (let i = 0; i < n; i++) { if (step) { const f = sg.stage.focus, HALF = (sg.testDoor || sg).sim.S.N / 2; sg.focusOn(f.x + HALF + step[0], f.z + HALF + step[1]); } T += 100; window.__r0at?.(T); sg.frame(T); if (i % 50 === 49) sg.panel.update(true); }
   window.__r0T = T;
 }, { n, step });
 const shot = (page) => page.screenshot({ animations: 'disabled', caret: 'hide' });
@@ -305,11 +305,11 @@ async function world(A, B, look) {
   // held still, on this tree: followed with the card open (half the frames), then the view panned over the Chronicle and
   // the People (a quarter each)
   await show(x.page, { name: 'card', focus: look.card.focus, who: look.card.who });
-  const before = await x.page.evaluate(() => window.saga.testDoor.sim.save()), half = Math.round(STILL / 2), quarter = Math.round(STILL / 4);
+  const before = await x.page.evaluate(() => (window.saga.testDoor || window.saga).sim.save()), half = Math.round(STILL / 2), quarter = Math.round(STILL / 4);
   await frames(x.page, half);
   await x.page.evaluate(() => window.saga.panel.show('chronicle')); await frames(x.page, quarter, [0.06 * 150 / quarter, 0.02 * 150 / quarter]);
   await x.page.evaluate(() => window.saga.panel.show('people')); await frames(x.page, quarter, [-0.05 * 150 / quarter, 0.03 * 150 / quarter]);
-  const after = await x.page.evaluate(() => window.saga.testDoor.sim.save());
+  const after = await x.page.evaluate(() => (window.saga.testDoor || window.saga).sim.save());
   check(`${half + 2 * quarter} frames drawn of a world held still (followed, card open, then panned) leave its packed save as it was`, after === before, `${before.length} bytes`);
   // lived, on both: 150 frames at 240x (an hour, across the turn of one)
   const lived = async (s) => {
@@ -321,7 +321,7 @@ async function world(A, B, look) {
       let card = document.querySelector('#panel .card')?.innerText || '';
       const c2 = document.querySelector('.card2');
       if (c2) { sg.furniture.second(); for (const d of c2.querySelectorAll('details')) d.open = true; await new Promise((r) => setTimeout(r, 0)); card = c2.innerText; }
-      return { save: sg.testDoor.sim.save(), label: sg.testDoor.sim.calendar().label, h: sg.testDoor.sim.S.t % 24, events: sg.testDoor.sim.S.events.length, card };
+      return { save: (sg.testDoor || sg).sim.save(), label: (sg.testDoor || sg).sim.calendar().label, h: (sg.testDoor || sg).sim.S.t % 24, events: (sg.testDoor || sg).sim.S.events.length, card };
     });
   };
   const [lx, ly] = await Promise.all([lived(x), lived(y)]);
@@ -359,13 +359,13 @@ async function taps(A, B, look) {
       if (bound !== name) { await show(s.page, { name, focus }); bound = name; }
       await reset(focus);                                                         // (the spots found as each tap will find the page)
       const spots = await s.page.evaluate(({ focus, target }) => {
-        const sg = window.saga, S = sg.testDoor.sim.S, HALF = S.N / 2, cv = document.getElementById('stage'), r = cv.getBoundingClientRect();
+        const sg = window.saga, S = (sg.testDoor || sg).sim.S, HALF = S.N / 2, cv = document.getElementById('stage'), r = cv.getBoundingClientRect();
         const scr = (x, z) => { const v = sg.stage.focus.clone().set(x - HALF, 0, z - HALF).project(sg.stage.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
         const free = ([x, y]) => x > 2 && y > 2 && x < innerWidth - 2 && y < innerHeight - 2 && document.elementFromPoint(x, y) === cv;
         const near = (list, at) => list.map((o) => [o, Math.hypot(at(o)[0] - focus[0], at(o)[1] - focus[1])]).sort((a, b) => a[1] - b[1]).map(([o]) => o);
         const pos = [0, 0], spots = [];
         const add = (kind, xz) => { const p = scr(xz[0], xz[1]); if (free(p)) { spots.push({ kind, x: Math.round(p[0]), y: Math.round(p[1]) }); return true; } return false; };
-        if (target === 'person') near(S.people.filter((p) => !p.gone && !p.in && p.age >= 1.2), (p) => sg.testDoor.sim.pos(p, pos).slice()).find((p) => { sg.testDoor.sim.pos(p, pos); return add('person', [pos[0], pos[1] - 0.3]); });
+        if (target === 'person') near(S.people.filter((p) => !p.gone && !p.in && p.age >= 1.2), (p) => (sg.testDoor || sg).sim.pos(p, pos).slice()).find((p) => { (sg.testDoor || sg).sim.pos(p, pos); return add('person', [pos[0], pos[1] - 0.3]); });
         if (target === 'building') near(S.buildings.filter((b) => b.kind !== 'hearth'), (b) => [b.x + b.w / 2, b.z + b.d / 2]).slice(0, 6).forEach((b) => add(`building ${b.kind}`, [b.x + b.w / 2, b.z + b.d / 2 - 0.25]));
         if (target === 'grave') S.graves.forEach((g) => add('grave', [g.x + 0.5, g.z + 0.5]));
         if (target === 'animal') { let n = 0; for (const a of near(S.animals, (o) => [o.x, o.z])) if (n < 3 && add(`animal ${a.type}`, [a.x, a.z])) n++; }
@@ -377,7 +377,7 @@ async function taps(A, B, look) {
         if (vp === 'phone') await s.page.touchscreen.tap(sp.x, sp.y); else await s.page.mouse.click(sp.x, sp.y);
         out.push({ name, ...sp, ...(await s.page.evaluate(() => {
           const sg = window.saga, T = window.__r0T + 100; window.__r0at?.(T); sg.frame(T); window.__r0T = T; sg.panel.update(true);
-          const top = sg.UI ? sg.UI.top() : null, rec = top && sg.testDoor.told.resolve(top)?.rec;
+          const top = sg.UI ? sg.UI.top() : null, rec = top && (sg.testDoor ? sg.testDoor.told : sg.UI).resolve(top)?.rec;
           // (what else was under the finger: the Also chips, each with the line its own card leads with)
           const also = top ? [...document.querySelectorAll('.card2 [data-slot=also] a[data-ref]')].map((a) => { const m = sg.UI.model(a.dataset.ref); return m && m.now ? sg.UI.plain(m.now) : ''; }) : [];
           return { sel: sg.state.sel, follow: sg.state.follow, said: document.getElementById('status')?.textContent || '', top, card: top ? sg.UI.kindOf(top) : null, who: rec && rec.who != null ? rec.who : null, now: document.querySelector('.card2 [data-slot=now]')?.textContent || '', text: (document.querySelector('.card2')?.textContent || '').replace(/\s+/g, ' '), also };
@@ -577,8 +577,10 @@ async function speed(A, B, look, B0) {
   // runahead.js, is not asked for by a load: only once time is let pass or caught up)
   const gtop = execSync('git rev-parse --show-toplevel', { cwd: root }).toString().trim(), gsub = path.relative(gtop, root).split(path.sep).join('/');
   const was35 = (f) => { try { return execSync(`git show 9e325d4:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
-  const b36 = size(A.dir, 'demo/saga/page/ahead.js') + ['demo/saga.js', 'demo/saga/page/groundview.js', 'demo/saga/page/weatherview.js', 'demo/saga/page/clockpane.js', 'demo/saga/page/manifest.js', 'demo/saga/keep.js', 'demo/diagnose.js']
-    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - was35(f)), 0);
+  // (as build 36 left them, 5781845: what build 37 then changed in the same files is counted with build 37's, below)
+  const at36 = (f) => { try { return execSync(`git show 5781845:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
+  const b36 = at36('demo/saga/page/ahead.js') + ['demo/saga.js', 'demo/saga/page/groundview.js', 'demo/saga/page/weatherview.js', 'demo/saga/page/clockpane.js', 'demo/saga/page/manifest.js', 'demo/saga/keep.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, at36(f) - was35(f)), 0);
   // (and since build 37 the cards, the books and the pages of a life are the teller's, beside the simulation, and asked
   // for through one route: the shell's files are counted where they now live (tell/cards.js, tell/book_*.js and
   // tell/lives.js, moved from the page, with the page's card renderer), and build 37's own apart: its new files (the

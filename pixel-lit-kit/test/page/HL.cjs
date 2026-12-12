@@ -153,7 +153,7 @@ const FREEZE = () => {
       const r = await kp.evaluate(async ({ ROOFED, n }) => {
         const sg = window.saga, stamp = ([...document.scripts].map((x) => x.src || x.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
         const wv = await import(`./demo/saga/page/weatherview.js${stamp}`), st = await import(`./demo/saga/page/statics.js${stamp}`);
-        const out = { found: !!sg.found, hash: sg.testDoor.sim.hash(), fell: wv.snowFell, white: st.roofsWhite() };
+        const out = { found: !!sg.found, hash: (sg.testDoor || sg).sim.hash(), fell: wv.snowFell, white: st.roofsWhite() };
         await new Promise((ok) => { let k = 0; const f = () => (++k >= 4 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); });     // four of the page's own frames
         const roofs = [...sg.statics.values()].filter((e) => e.b && ROOFED.includes(e.b.kind) && e.b.prog >= 1 && e.sprites[0].object.visible);
         Object.assign(out, { n: roofs.length, snowy: roofs.filter((e) => (e.look || '').endsWith('snow')).length, ground: +wv.snow.toFixed(2) });
@@ -183,14 +183,14 @@ const FREEZE = () => {
     sg.zoomTo(sg.view().min + zoom); sg.focusOn(focus[0], focus[1]); sg.layout(true);
     let T = Math.max(window.__T || 0, performance.now()) + 1000; const draw = (n) => { for (let i = 0; i < n; i++) { T += 100; window.__at?.(T); sg.frame(T); } window.__T = T; };
     draw(10); sg.panel.update(true);
-    const out = { hash: sg.testDoor.sim.hash?.(), flames: [], points: 0 };
+    const out = { hash: (sg.testDoor || sg).sim.hash?.(), flames: [], points: 0 };
     sg.stage.scene.traverse((o) => { if (o.isPoints) out.points++; });
     for (const [k, e] of sg.statics) {
       if (e.hearth) { const s = e.sprites[0]; if (s.object.visible) out.flames.push(['hearth', e.hearth.id, e.hearth.fuel]); }
       else if (k[0] === 'f' && e.sprites[0].object.visible) out.flames.push(['fire', k]);
     }
     if (!dress) return out;
-    const st = await import(`./demo/saga/page/statics.js${stamp}`), hub = await import(`./demo/saga/page/hub.js${stamp}`), cv = document.getElementById('stage'), r = cv.getBoundingClientRect(), HALF = sg.testDoor.sim.S.N / 2;
+    const st = await import(`./demo/saga/page/statics.js${stamp}`), hub = await import(`./demo/saga/page/hub.js${stamp}`), cv = document.getElementById('stage'), r = cv.getBoundingClientRect(), HALF = (sg.testDoor || sg).sim.S.N / 2;
     const own = [];
     for (const [, e] of sg.statics) if (e.b && ROOFED.includes(e.b.kind) && e.b.prog >= 1 && e.sprites[0].object.visible) {
       const b = e.b, v = sg.stage.focus.clone().set(b.x + b.w / 2 - HALF, 0.6, b.z + b.d / 2 - HALF).project(sg.stage.camera);
@@ -270,7 +270,7 @@ const FREEZE = () => {
       const hub = await import(`./demo/saga/page/hub.js${stamp}`), st = await import(`./demo/saga/page/statics.js${stamp}`);
       const draw = () => { const T = (window.__T || 0) + 100; window.__T = T; window.__at?.(T); sg.frame(T); };
       const lit = own.filter(({ e }) => (e.look || '').startsWith('lit')); if (!lit.length) return { lit: 0 };
-      const { e, b } = lit[0], S = sg.testDoor.sim.S, abed = S.people.filter((p) => !p.gone && p.in === b.id && p.home === b.id && !p.asleep);
+      const { e, b } = lit[0], S = (sg.testDoor || sg).sim.S, abed = S.people.filter((p) => !p.gone && p.in === b.id && p.home === b.id && !p.asleep);
       for (let i = 0; i < 40 && hub.frames % 14 !== 2; i++) draw();                    // the next frame is not one the statics are synced on
       const before = e.look, wasResync = st.resync, frame = hub.frames + 1; for (const p of abed) p.asleep = true;
       draw(); return { lit: lit.length, id: b.id, people: abed.length, before, after: e.look || '', wasResync, frame, sync: frame % 14 === 1 };
@@ -296,7 +296,7 @@ const FREEZE = () => {
       // the snow stops and the frost holds (a marker left there); a thaw; frost again with no snow (another marker); then
       // each marker returned to, as the watcher does it: the Powers tab's 'Turn back time', its button clicked
       const seq = await page.evaluate(async ({ THAW, FROST, ROOFED }) => {
-        const sg = window.saga, { own } = window.__hl, W = sg.testDoor.sim.S.weather, stamp = ([...document.scripts].map((x) => x.src || x.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
+        const sg = window.saga, { own } = window.__hl, W = (sg.testDoor || sg).sim.S.weather, stamp = ([...document.scripts].map((x) => x.src || x.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
         const wv = await import(`./demo/saga/page/weatherview.js${stamp}`), st = await import(`./demo/saga/page/statics.js${stamp}`);
         const draw = (n) => { for (let i = 0; i < n; i++) { const T = (window.__T || 0) + 100; window.__T = T; window.__at?.(T); sg.frame(T); } };
         const snowy = () => own.filter(({ e }) => (e.look || '').endsWith('snow')).length, out = { n: own.length };
@@ -312,7 +312,7 @@ const FREEZE = () => {
           snaps.splice(0, snaps.length, m1, m2); if (sg.UI.state.menu !== 'back') sg.UI.toggleMenu('back'); sg.panel.update(true);
           const b = document.querySelector(`[data-snap="${i}"]`); if (!b) return null; b.click(); draw(2);
           const roofs = [...sg.statics.values()].filter((e) => e.b && ROOFED.includes(e.b.kind) && e.b.prog >= 1 && e.sprites[0].object.visible);
-          return { n: roofs.length, snowy: roofs.filter((e) => (e.look || '').endsWith('snow')).length, fell: wv.snowFell, white: st.roofsWhite(), ground: +wv.snow.toFixed(2), kind: sg.testDoor.sim.S.weather.kind, said: sg.panel.ui.note || '' };
+          return { n: roofs.length, snowy: roofs.filter((e) => (e.look || '').endsWith('snow')).length, fell: wv.snowFell, white: st.roofsWhite(), ground: +wv.snow.toFixed(2), kind: (sg.testDoor || sg).sim.S.weather.kind, said: sg.panel.ui.note || '' };
         };
         out.back1 = back(0); out.back2 = back(1); sg.UI.closeAll();
         return out;

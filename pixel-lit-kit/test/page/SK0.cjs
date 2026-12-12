@@ -103,7 +103,7 @@ const server = http.createServer((req, res) => {
   check('"(<village> does not know this.)"', opened.every((o) => / does not know this\.\)$/.test(o.note)), opened.map((o) => o.note).join(' // '));
   check("no sickness entry opens on 'No cause on record', nor without its sickness 'because' block", opened.every((o) => o.block && !o.noCause), opened.filter((o) => !o.block || o.noCause).map((o) => o.entry.slice(0, 60)).join(' // '));
   check('the because block fits the 375 px card (nothing runs off its right side)', opened.every((o) => o.width > 0 && o.width <= 375 && o.right <= o.vw && !o.over), opened.map((o) => `${o.width} px wide, right edge ${o.right}${o.over ? ', overflows' : ''}`).join('; '));
-  const after = await page.evaluate(() => window.saga.testDoor.sim.save());
+  const after = await page.evaluate(() => (window.saga.testDoor || window.saga).sim.save());
   check('looking changes nothing: the packed save is the same after the taps', after === info.before, `${info.before.length} bytes`);
   if (errors.length) check('no page errors', false, errors.join(' | ').slice(0, 300));
   let failed = 0;

@@ -214,7 +214,7 @@ module.exports = [
   ['HB13', 'src', ['demo/saga.js', "query\\.get\\('seed'\\)"]],
   ['HB14', 'src', ['demo/saga.js', 'It has been put aside, not thrown away[\\s\\S]*keeper\\.aside\\(\\)']],
   ['HB15', 'src', ['demo/saga/tell/map.js', 'Math\\.floor\\(S\\.t / 12\\)']],
-  ['HB16', 'bare', "const u = sg.ui; return !!sg.stage && !!sg.state && !!sg.testDoor.sim && !!sg.panel && ['open', 'screenOf', 'state', 'visible'].every((k) => typeof u[k] === 'function') && u.look === UI.top()"],
+  ['HB16', 'bare', "const u = sg.ui; return !!sg.stage && !!sg.state && !!(sg.testDoor || sg).sim && !!sg.panel && ['open', 'screenOf', 'state', 'visible'].every((k) => typeof u[k] === 'function') && u.look === UI.top()"],
   // --- what builds 19 to 25 added to the panel -------------------------------------------------------------------------------------------------------
   ['X1', 'card:sickevent', "return !!q('.card2 ol.chron li.ev.cause.sick') && / does not know this\\.\\)$/.test(q('.card2 ol.chron li.ev.cause.sick > small').textContent)", "build 22/24 (SK0): a sickness's true chain, the 'because' block, word for word"],
   ['X2', 'src', ['demo/saga/tell/cards.js', "p\\.sick \\? ILL\\[p\\.sick\\.k\\]\\?\\.ing \\?\\? 'sick'"], "build 22 (SK0): the body line names what the illness does to them"],
