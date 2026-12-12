@@ -17,17 +17,30 @@
 // said, nothing is lost. ?ahead=0 asks for that way; frames drawn by hand (manual=1) always take it.
 // What is in hand while a run goes on is the moment shown: the keeper puts that away with what is still owed, and a
 // power used, another world bound or Stop let the run go (stop) and go on from there.
+// Since build 37 the worker also answers what the page asks while it runs (a card, a book's page, the catch-up card: of
+// the world as it has got to, by its teller, demo/saga/tell.js): the page's route sends the questions here (runAway),
+// each with a number, and is told each answer by it. When the run ends, a question not yet answered is asked of the page's
+// own teller instead (page/route.js runAway).
 import { createSim } from '../sim.js?b=36';
 import { sim, state, setWorld, frame } from './hub.js?b=36';
+import { runAway } from './route.js?b=36';
 import * as news from './news.js?b=36';
 import { setResync } from './statics.js?b=36';
 import { softly } from './groundview.js?b=36';
 import { setSnow, snowFell } from './weatherview.js?b=36';
 
 let worker = null, ok = null, job = null, ids = 0, hooks = {}, wait = 0;
+// the questions the worker is asked while a run goes on (page/route.js ask), each by its number, till it answers
+const asking = new Map(); let asks = 0;
+const port = {
+  send(req, done) { const n = ++asks; asking.set(n, [req, done]); worker.postMessage({ k: 'ask', n, req }); },
+  drain() { const left = [...asking.values()]; asking.clear(); return left; },
+};
+// (the route asks the worker while a run it has been sent goes on, and the page's own teller otherwise)
+const away = (on) => runAway(on ? port : null);
 // setup({ off, moment(m, job), lost(rest) }): moment is told each moment shown; lost, what an owed run had not lived
 export function setup(o) { hooks = o; if (o.off) ok = false; }
-function fail() { ok = false; clearTimeout(wait); try { worker?.terminate(); } catch { /* gone */ } worker = null; const j = job; job = null; if (j) { give(j); j.done?.(false); } }
+function fail() { ok = false; clearTimeout(wait); away(false); try { worker?.terminate(); } catch { /* gone */ } worker = null; const j = job; job = null; if (j) { give(j); j.done?.(false); } }
 // (the run let go: an owed run's rest goes back to what the page owes; a skip goes on from state.skip as it stands)
 function give(j) { if (j.kind === 'owed') hooks.lost?.(Math.max(0, j.until - sim.ms())); }
 function make() {
@@ -39,9 +52,10 @@ function make() {
     const m = e.data;
     if (m.k === 'ready') { clearTimeout(wait); ok = true; if (job && !job.sent) send(job); return; }
     if (m.k === 'moment' && job && m.id === job.id) show(m);
+    else if (m.k === 'answer') { const q = asking.get(m.n); if (q) { asking.delete(m.n); q[1](m.a); } }
   };
 }
-function send(j) { j.sent = true; worker.postMessage({ k: 'run', id: j.id, S: sim.S, until: j.until, secs: j.secs, stride: j.stride, marks: j.marks, lastDay: state.lastDay, lastYear: state.lastYear, snow: snowFell, every: j.secs ? 100 : 10000 }); }
+function send(j) { j.sent = true; away(true); worker.postMessage({ k: 'run', id: j.id, S: sim.S, until: j.until, secs: j.secs, stride: j.stride, marks: j.marks, lastDay: state.lastDay, lastYear: state.lastYear, snow: snowFell, every: j.secs ? 100 : 10000 }); }
 // Start a run (kind 'skip', 'owed' or 'start'), to `until` on the world's clock. False: the page lives it itself.
 function start(kind, until, o = {}) {
   if (ok === false) return false;
@@ -56,8 +70,8 @@ function show(m) {
   const j = job, next = createSim({ state: m.S });
   for (const i of sim.dirty) next.dirty.add(i);
   for (const i of m.dirty) next.dirty.add(i);
-  setWorld(next); window.saga.sim = next; news.catchUp(); setSnow(m.snow); setResync(true); softly();
-  if (m.done) job = null;
+  setWorld(next); news.catchUp(); setSnow(m.snow); setResync(true); softly();
+  if (m.done) { job = null; away(false); }
   hooks.moment?.(m, j);
   if (m.done) j.done?.(true);
 }
@@ -78,7 +92,7 @@ export function run(until) {
 // Let the run go: the world stays the moment shown. (drop: an owed run's rest is not given back.)
 export function stop(drop = false, kind = null) {
   const j = job; if (!j || (kind && j.kind !== kind)) return;
-  job = null; if (j.sent && worker) worker.postMessage({ k: 'stop', id: j.id }); if (!drop) give(j); j.done?.(false);
+  job = null; away(false); if (j.sent && worker) worker.postMessage({ k: 'stop', id: j.id }); if (!drop) give(j); j.done?.(false);
 }
 // What an owed run has yet to live (the keeper puts it away as owed); whether a run is under way.
 export const owing = () => (job && job.kind === 'owed' ? Math.max(0, job.until - sim.ms()) : 0);

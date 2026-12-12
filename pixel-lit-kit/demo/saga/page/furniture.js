@@ -14,7 +14,7 @@
 // top is flown into the part of the picture left free if it would be hidden.
 // It schedules nothing of its own: its once-a-second writes run on the page's frame (tick), and write only what changed;
 // a book is drawn again only when the key of what it shows (its stamp) changes, and otherwise only its live marks patched.
-import { UI, sim, S, state, stage, ground2, wx } from './hub.js?b=36';
+import { UI, state, stage, ground2, wx } from './hub.js?b=36';
 import { createCardView, kindWord } from './cards.js?b=36';
 import { createClockPane } from './clockpane.js?b=36';
 import { createMap } from './map.js?b=36';
@@ -352,7 +352,7 @@ export function createFurniture(ctx) {
     menuWas = s.menu;
     paintRail();
     sizeSheet(); reframe();
-    if (p && state.follow) { const at = sim.pos(sim.person(p), [0, 0, -1]); stage.focus.x = wx(at[0]); stage.focus.z = wx(at[1]); state.fly = null; }
+    if (p && state.follow) { const at = askNow({ q: 'ref', ref: `p${p}`, want: 'at' })?.at; if (at) { stage.focus.x = wx(at[0]); stage.focus.z = wx(at[1]); state.fly = null; } }
     ctx.wake?.();
   }
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -428,14 +428,15 @@ export function createFurniture(ctx) {
     if (coach.on) coach.refresh();
   }
   UI.every('second', second);
+  later(() => { if (mode === 'book') drawBook(); });                                    // (the worker said more of the open book: books.js)
 
   // --- coming back: the catch-up card: how long went by, how many were born and how many died, then the return digest (the
   // five stories of most worth since line `from`, each with its why and 'Go there', and how many smaller things: the
   // Chronicle's) ----------------------------------------------------------------------------------------------------------
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], wordOf = (n) => NUM[n] || String(n);
   const lapse = (ms) => { const m = Math.round(ms / 60000), hr = Math.round(m / 60), d = Math.round(hr / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : hr < 48 ? `${hr} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
-  function catchUp({ ms, from = 0 }) {
-    const d = away(from, () => catchUp({ ms, from })), born = d.born, died = d.died;      // (while the worker runs the world, filled again when it answers)
+  function catchUp({ ms, from = 0 }, told = null) {
+    const d = told || away(from, (a) => catchUp({ ms, from }, a)), born = d.born, died = d.died;      // (while the worker runs the world, filled again when it answers)
     const said = !born && !died ? '' : ` ${born === 0 ? 'Nobody was born' : born === 1 ? 'One child was born' : `${cap(wordOf(born))} children were born`}; ${died === 0 ? 'nobody died' : died === 1 ? 'one person died' : `${wordOf(died)} people died`}.`;
     const line = `While you were away, ${lapse(ms)} went by.${said}`;
     cuText.textContent = line; cuBody.innerHTML = d.html; catchCard.scrollTop = 0;

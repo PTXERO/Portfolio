@@ -114,7 +114,7 @@ module.exports = [
   ['LG2', 'book:lore:fire', "return qa('.bkbody .fire').length === S.villages.filter((v) => v.pop).length"],
   ['LG3', 'book:lore:tales', "return qa('.bkbody .stages [data-act^=\"stage:\"]').length > 1"],
   ['LG4', 'book:lore:tales', "const r = qa('.bkbody li.trow'); return r.length === S.tales.length && r.every((li) => li.getBoundingClientRect().height >= 44)"],
-  ['LG5', 'src', ['demo/saga/page/book_lore.js', 'Nobody alive can tell these\\. Only this page remembers them\\.']],
+  ['LG5', 'src', ['demo/saga/tell/book_lore.js', 'Nobody alive can tell these\\. Only this page remembers them\\.']],
   ['LG6', 'book:lore:sagas', "return qa('.bkbody details.sagatext summary').some((s) => /^The saga of .*, as .* tells it · \\d+ tales?$/.test(s.textContent))"],
   ['LG7', 'book:lore:customs', "const C = sim.story.customs(); return C.length > 0 && qa('.bkbody li.crow').length === C.length && qa('.bkbody li.crow .g-keep a').length === C.reduce((n, c) => n + c.keep.length, 0) && qa('.bkbody li.crow .from').length > 0", 'build 32 keeps one row for each custom, saying or belief (a glossary), saying where and when it began and which villages keep it now'],
   ['LG8', 'book:lore:more', "return /Rumours/.test(bk()) && qa('.bkbody .memo').length > 0"],
@@ -122,7 +122,7 @@ module.exports = [
   ['LG10', 'book:lore:tales', "q('.bkbody li.trow b').click(); return UI.kindOf(top()) === 'tale' && UI.state.book?.id === 'lore'"],
   // --- a tale ----------------------------------------------------------------------------------------------------------------------------
   ['TC1', 'card:tale', "return !!sec('truth') && body('truth').length > 10"],
-  ['TC2', 'src', ['demo/saga/page/cards.js', "Nobody alive knows this any more\\.', last \\? \\[' ', UI\\.L\\(`p\\$\\{last\\.id\\}`, last\\.name\\), ' was the last who did\\.'\\]"]],
+  ['TC2', 'src', ['demo/saga/tell/cards.js', "Nobody alive knows this any more\\.', last \\? \\[' ', UI\\.L\\(`p\\$\\{last\\.id\\}`, last\\.name\\), ' was the last who did\\.'\\]"]],
   ['TC3', 'card:tale', "return !!sec('ways') && /\\d+ of \\d+ know it · told \\d+× by the fire/.test(body('ways'))"],
   ['TC4', 'card:changed', "return !!sec('changed')"],
   ['TC5', 'card:tale', "return !!sec('seen')"],
@@ -214,10 +214,10 @@ module.exports = [
   ['HB13', 'src', ['demo/saga.js', "query\\.get\\('seed'\\)"]],
   ['HB14', 'src', ['demo/saga.js', 'It has been put aside, not thrown away[\\s\\S]*keeper\\.aside\\(\\)']],
   ['HB15', 'src', ['demo/saga/page/map.js', 'baseAt !== Math\\.floor\\(st\\.t / 12\\)']],
-  ['HB16', 'bare', "const u = sg.ui; return !!sg.stage && !!sg.state && !!sg.sim && !!sg.panel && ['open', 'screenOf', 'state', 'visible'].every((k) => typeof u[k] === 'function') && u.look === UI.top()"],
+  ['HB16', 'bare', "const u = sg.ui; return !!sg.stage && !!sg.state && !!sg.testDoor.sim && !!sg.panel && ['open', 'screenOf', 'state', 'visible'].every((k) => typeof u[k] === 'function') && u.look === UI.top()"],
   // --- what builds 19 to 25 added to the panel -------------------------------------------------------------------------------------------------------
   ['X1', 'card:sickevent', "return !!q('.card2 ol.chron li.ev.cause.sick') && / does not know this\\.\\)$/.test(q('.card2 ol.chron li.ev.cause.sick > small').textContent)", "build 22/24 (SK0): a sickness's true chain, the 'because' block, word for word"],
-  ['X2', 'src', ['demo/saga/page/cards.js', "p\\.sick \\? ILL\\[p\\.sick\\.k\\]\\?\\.ing \\?\\? 'sick'"], "build 22 (SK0): the body line names what the illness does to them"],
-  ['X3', 'src', ['demo/saga/page/cards.js', "'At a lesson' : 'Listening to a tale'[\\s\\S]*'Teaching the children'[\\s\\S]*'Being seen to'"], "builds 19 to 24: the now-line's lesson, listening, teaching and being seen to"],
+  ['X2', 'src', ['demo/saga/tell/cards.js', "p\\.sick \\? ILL\\[p\\.sick\\.k\\]\\?\\.ing \\?\\? 'sick'"], "build 22 (SK0): the body line names what the illness does to them"],
+  ['X3', 'src', ['demo/saga/tell/cards.js', "'At a lesson' : 'Listening to a tale'[\\s\\S]*'Teaching the children'[\\s\\S]*'Being seen to'"], "builds 19 to 24: the now-line's lesson, listening, teaching and being seen to"],
   ['X4', 'card:person', "return /( at | yesterday at | on Year \\d+.*, at )\\d\\d:\\d\\d/.test(slot('why').textContent)", "build 19: when they chose, kept with the reasons as they stood then"],
 ];

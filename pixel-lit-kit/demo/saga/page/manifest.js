@@ -10,22 +10,24 @@
 //               goes on drawing; each moment handed back is shown
 //   camera      the camera's place each frame, and what is in view
 //   sheets      sprites and the sheets they are drawn from
-//   groundview  the ground's maps, kept up to date; what a tap on a path says
+//   groundview  the ground's maps, kept up to date
 //   statics     what stands still: trees, buildings, heaps and stores, graves, fires, lamps; a tree felled; a tree thinned
 //               (work's sprites, the beds of a field, stooks, heaps at a site and a village's stores, are made here too: the
 //               plan's 'workview' would hold them once work draws more than syncStatics does)
 //   houseview   doors and the steps of a building, flames, the lights and the six that shine, a building's line
 //   folk        the people: looks, sheets, actions, animations, doorways, bubbles, a tap on somebody
-//   beasts      the animals, and what a tap on one says
+//   beasts      the animals
 //   fx          the ring under whoever is chosen, the aim of a power; a falling star's streak, its ring of light and scorch,
 //               and a bloom (build 35)
 //   weatherview the wind, the sky's light, rain and snow, lightning: a bolt from the cloud, its flash and afterglow (build 35)
 //   look, chip  build 20's picture step and its button (the plan's 'keys'; demo/saga.js makes them before the stage)
 //   acts, props, stages   the actions, the models, the buildings' steps
-//   cards       every kind's card in the shell's grammar, the gathering slot (12) and the village's green (85), the renderer
-//   book_village, book_people, book_chronicle, book_lore   the four books (UI-1), each a question: how are we doing, who's
-//               who, what happened and why, what do they believe (build 25's five tabs, panel.js, carried into them)
-//   lives       a life, a family, a family's name and a grave: four cards opened from a person's card or a grave (build 31)
+//   route       the one route by which the page asks the world (build 37): a card, a book's page, what a tap finds, a
+//               ref, asked of the teller beside the simulation (demo/saga/tell.js), in the page or in the worker
+//   cards       the card renderer: a card asked for by ref and drawn from the answer (the cards themselves, the books and
+//               the pages of a life are the teller's since build 37: demo/saga/tell/cards.js, book_*.js, lives.js)
+//   books       the four books (UI-1) as the page holds them, each a question: how are we doing, who's who, what happened
+//               and why, what do they believe; their pages asked for
 //   clockpane   what lies behind the clock: speed, letting time pass, your clock, turning back, the loom, worlds, comfort;
 //               and the weather's powers, a book of their own until UI-2's belt
 //   map         the whole land, small on a wide window and big from the rail; its names open their cards
@@ -55,16 +57,13 @@ import * as chip from './chip.js?b=36';
 import * as acts from './acts.js?b=36';
 import * as props from './props.js?b=36';
 import * as stages from './stages.js?b=36';
+import * as route from './route.js?b=36';
 import * as cards from './cards.js?b=36';
-import * as bookVillage from './book_village.js?b=36';
-import * as bookPeople from './book_people.js?b=36';
-import * as bookChronicle from './book_chronicle.js?b=36';
-import * as bookLore from './book_lore.js?b=36';
-import * as lives from './lives.js?b=36';
+import * as books from './books.js?b=36';
 import * as clockpane from './clockpane.js?b=36';
 import * as map from './map.js?b=36';
 import * as coach from './coach.js?b=36';
 import * as inview from './inview.js?b=36';
 import * as furniture from './furniture.js?b=36';
 
-export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, lives, clockpane, map, coach, inview, furniture];
+export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, route, cards, books, clockpane, map, coach, inview, furniture];

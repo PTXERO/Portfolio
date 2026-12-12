@@ -23,7 +23,8 @@ import { aim, clearStrokes } from './saga/page/fx.js?b=36';
 import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=36';
 import * as news from './saga/page/news.js?b=36';
 import * as runs from './saga/page/ahead.js?b=36';
-import { describe } from './saga/page/houseview.js?b=36';
+import { createTeller } from './saga/tell.js?b=36';
+import { serve } from './saga/page/route.js?b=36';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -98,6 +99,9 @@ Object.assign(state, { rate: query.has('rate') ? +query.get('rate') : SPEEDS.inc
 // The page's modules (page/manifest.js), each made ready in turn: the frame's steps, lights, taps and tellers they
 // register with the hub, and the objects they lay in the scene (in the order build 24 made them: the bubbles, the ring
 // and the aim, the rain).
+// (first the teller of the world shown, demo/saga/tell.js: the cards, the books and what a tap finds are asked of it
+// through the route, page/route.js, when the world runs here; bound to each world the page shows, hub.js setWorld)
+const teller = createTeller(); serve(teller); hub.onWorld((w) => teller.bind(w));
 for (const m of PAGE_MODULES) m.installPage?.();
 // (the world run ahead in a worker, page/ahead.js: each moment it hands back is shown; a skip's midnight markers come
 // with it; the last ends the skip, as leap ends it; what an owed run did not live, if the worker failed, is owed again)
@@ -113,7 +117,7 @@ runs.setup({ off: manual || query.get('ahead') === '0', lost: (rest) => { owed +
 // --- binding a world: on start, on load, on rewind ------------------------------------
 function bind(next, snowLay = false) {
   runs.stop(true); clearStatics(); clearFolk(); clearBeasts(); clearStrokes(); news.clearNews();
-  setWorld(next); window.saga.sim = sim; news.catchUp();                         // (the page's copy of its people and animals: the first picture)
+  setWorld(next); news.catchUp();                         // (the page's copy of its people and animals: the first picture)
   makeGround();                                                                     // first: the far half of the ring is laid on it before anything stands there
   sim.dirty.clear(); sim.flash.length = 0; paintAll(); bindWeather(snowLay);
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; setResync(true); setCold(S.weather.base < 4);
@@ -121,7 +125,9 @@ function bind(next, snowLay = false) {
   if (furniture && UI.state.stack.length && !UI.resolve(UI.top())) UI.closeCards();          // (a card of the world that was)
   owed = 0; unkept = true; lineage = null;
 }
-window.saga = { stage, state };
+// (tests reach the world through one door, named for them: testDoor.sim the world shown, testDoor.told the teller's shell
+// that reads it; the page itself asks through page/route.js)
+window.saga = { stage, state, testDoor: { get sim() { return sim; }, get told() { return teller.UI; }, ask: (req) => teller.answer(req) } };
 
 // --- time ---------------------------------------------------------------------------
 // One second of the world is one second of yours, times the speed chosen. To cross a night or a season without
@@ -597,7 +603,7 @@ say('Waking the people…'); await next();
 // for it all the same). Skipped, it leaves the one line of how to look about in the status line.
 // Nor for somebody whose valley is here and could not be opened this time: they are told that, on a card that stays.
 const first = query.get('first') === '1' || (!kept && !UI.get('coached') && !(keeper && keeper.held));
-furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, describe, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, get kept() { return keeper ? { copies: keeper.copies, same: keeper.same, from: keeper.from, undo: keeper.undo, fresh: fresh(), held: keeper.held, copied, build: look.build, room: keeper.room, fits: (key) => keeper.fits(key, look.build) } : null; }, goBack, putAside, tellKept, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
+furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, get kept() { return keeper ? { copies: keeper.copies, same: keeper.same, from: keeper.from, undo: keeper.undo, fresh: fresh(), held: keeper.held, copied, build: look.build, room: keeper.room, fits: (key) => keeper.fits(key, look.build) } : null; }, goBack, putAside, tellKept, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
 panel = furniture.compat;
 UI.load();                                                                          // an address (#card-p12, #book-lore, #clock) opens over the picture
 // The picture step: applied now and whenever it changes, and shown among the tools over the picture, where it can be

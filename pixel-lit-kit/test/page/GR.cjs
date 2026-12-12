@@ -134,7 +134,7 @@ async function meadowLook(lane, b, tag, lk) {
   await page.evaluate(() => window.__frames(8));
   const out = await page.evaluate(GRAB, [SPECK, true]);
   await page.screenshot({ path: path.join(OUT, `GR-meadow-look${lk}${tag}.png`), animations: 'disabled', caret: 'hide' });
-  const where = await page.evaluate(() => { const S = window.saga.sim.S; return `${window.saga.sim.calendar().label}, ${(S.t % 24).toFixed(2)} h, ${S.weather.kind}`; });
+  const where = await page.evaluate(() => { const S = window.saga.testDoor.sim.S; return `${window.saga.testDoor.sim.calendar().label}, ${(S.t % 24).toFixed(2)} h, ${S.weather.kind}`; });
   await ctx.close();
   return { out, errors, where };
 }

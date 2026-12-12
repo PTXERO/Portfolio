@@ -107,7 +107,7 @@ async function open(browser, size, query = 'manual=1&rate=0&look=6', { count = f
     window.__closeAll = async () => { sg.UI.closeAll(); for (let i = 0; i < 200 && (sg.UI.state.stack.length || sg.UI.state.book || sg.UI.state.menu); i++) await new Promise((r) => setTimeout(r, 5)); };
     window.__back = async () => { const d = sg.UI.state.d; sg.UI.back(); for (let i = 0; i < 200 && sg.UI.state.d === d; i++) await new Promise((r) => setTimeout(r, 5)); };
     // the free rect, and where a ground point is on the page (the camera as it is)
-    window.__scr = (x, z) => { const S = sg.sim.S, cv = document.getElementById('stage'), r = cv.getBoundingClientRect(), v = sg.stage.focus.clone().set(x - S.N / 2, 0, z - S.N / 2).project(sg.stage.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+    window.__scr = (x, z) => { const S = sg.testDoor.sim.S, cv = document.getElementById('stage'), r = cv.getBoundingClientRect(), v = sg.stage.focus.clone().set(x - S.N / 2, 0, z - S.N / 2).project(sg.stage.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
   }, [w, fold]);
   return { ctx, page, errors };
 }
@@ -121,14 +121,14 @@ async function problems(s) {
 async function sizes(browser, size) {
   const s = await open(browser, size), want = SIZES[size];
   const r = await s.page.evaluate(async () => {
-    const sg = window.saga, S = sg.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0];
-    const pos = [0, 0], p = S.people.filter((q) => !q.gone && !q.in && q.age > 16 && q.village === v.id).sort((a, b) => { sg.sim.pos(a, pos); const da = Math.hypot(pos[0] - v.x, pos[1] - v.z); sg.sim.pos(b, pos); return da - Math.hypot(pos[0] - v.x, pos[1] - v.z) || a.id - b.id; })[0];
+    const sg = window.saga, S = sg.testDoor.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0];
+    const pos = [0, 0], p = S.people.filter((q) => !q.gone && !q.in && q.age > 16 && q.village === v.id).sort((a, b) => { sg.testDoor.sim.pos(a, pos); const da = Math.hypot(pos[0] - v.x, pos[1] - v.z); sg.testDoor.sim.pos(b, pos); return da - Math.hypot(pos[0] - v.x, pos[1] - v.z) || a.id - b.id; })[0];
     const out = { lay: sg.furniture.lay, k: +getComputedStyle(document.documentElement).getPropertyValue('--k'), wide: {}, small: [], W: innerWidth, H: innerHeight };
     const wide = (state) => { out.wide[state] = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth; };
     const targets = (state) => { for (const b of document.querySelectorAll('.saga .bar button, .saga .cbar button' + (matchMedia('(pointer:coarse)').matches ? ', .card2 a.chip, .card2 [data-slot=actions] button' : ''))) { const rr = b.getBoundingClientRect(); if (rr.width && rr.height < 44 - 0.5) out.small.push(`${state}: ${b.className || b.textContent.trim().slice(0, 12)} ${rr.height.toFixed(0)} px`); } };
     wide('bare'); targets('bare');
     sg.furniture.open(`p${p.id}`, { fresh: true }); sg.layout(true); window.__fr(30); sg.furniture.second();
-    const f = sg.furniture.measure(); sg.sim.pos(p, pos); const at = window.__scr(pos[0], pos[1]);
+    const f = sg.furniture.measure(); sg.testDoor.sim.pos(p, pos); const at = window.__scr(pos[0], pos[1]);
     out.person = { id: p.id, free: f, at, inside: at[0] >= f.x && at[0] <= f.x + f.w && at[1] >= f.y && at[1] <= f.y + f.h, follow: sg.state.follow, sel: sg.state.sel };
     wide('person'); targets('person');
     await window.__closeAll();
@@ -161,7 +161,7 @@ async function sizes(browser, size) {
 async function desk(browser) {
   const s = await open(browser, 'dk', undefined, { w: 'graves' }), t = Date.now();
   const r = await s.page.evaluate(async () => {
-    const sg = window.saga, UI = sg.UI, S = sg.sim.S, sim = sg.sim, out = {};
+    const sg = window.saga, UI = sg.UI, S = sg.testDoor.sim.S, sim = sg.testDoor.sim, out = {};
     const v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0], pos = [0, 0];
     const living = S.people.filter((q) => !q.gone && q.age > 16 && q.village === v.id);
     const B = (k) => S.buildings.find((b) => b.kind === k && b.v === v.id) || S.buildings.find((b) => b.kind === k);
@@ -263,7 +263,7 @@ async function desk(browser) {
   check(`the acts table has talk, cheer, idle, walk and touch, each with real frames (${r.acts.map((a) => `${a.name} ${a.frames}`).join(', ')}); touch bakes`, r.acts.every((a) => a.row && a.frames >= 2 && a.differ) && r.baked === true, r.acts.filter((a) => !a.row || !a.differ).map((a) => a.name).join(', ') || `baked: ${r.baked}`);
   // the stack, as it stands on a desktop: a person, their house, a grave
   await s.page.evaluate(async () => {
-    const sg = window.saga, S = sg.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0];
+    const sg = window.saga, S = sg.testDoor.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0];
     const who = S.people.find((q) => !q.gone && q.village === v.id && q.age > 16 && q.home && S.buildings.some((b) => b.id === q.home));
     await window.__closeAll(); sg.furniture.open(`p${who.id}`, { fresh: true }); sg.UI.open(`b${who.home}`); sg.UI.open(`g${S.graves[0].id}`); sg.layout(true); window.__fr(20); sg.furniture.second();
   });
@@ -273,7 +273,7 @@ async function desk(browser) {
     const sg = window.saga, UI = sg.UI, b = ([...document.scripts].map((x) => x.src || x.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
     const { createSim } = await import(`./demo/saga/sim.js${b}`), text = await (await fetch(`/ui1/${window.__w}`)).text();
     await window.__closeAll(); sg.setRate(0); sg.bind(createSim({ state: text })); window.__fr(2);
-    const S = sg.sim.S, h0 = sg.sim.hash(), save0 = sg.sim.save(); let n = 0;
+    const S = sg.testDoor.sim.S, h0 = sg.testDoor.sim.hash(), save0 = sg.testDoor.sim.save(); let n = 0;
     const refs = [...S.people.slice(0, 12).map((p) => `p${p.id}`), ...Object.keys(S.dead).slice(0, 4).map((id) => `p${id}`), ...S.villages.map((v) => `v${v.id}`), ...S.events.slice(-12).map((e) => `e${e.id}`), ...S.tales.slice(0, 6).map((t) => `t${t.id}`), ...S.buildings.slice(0, 30).map((x) => `b${x.id}`), ...S.graves.slice(0, 4).map((g) => `g${g.id}`), ...S.animals.slice(0, 6).map((a) => `an${a.id}`), ...S.trees.slice(0, 6).map((x) => `tr${x.id}`), 'wx0'];
     for (const v of S.villages) for (const c of v.customs || []) refs.push(UI.refOf('custom', c, v.id));
     for (const ref of refs) { if (!UI.resolve(ref)) continue; const m = UI.model(ref); if (!m) continue; n++; for (const sct of m.sections) UI.body(ref, sct.key); sg.furniture.open(ref, { fresh: true }); sg.furniture.second(); }
@@ -282,7 +282,7 @@ async function desk(browser) {
     let pages = 0;
     for (const bk of UI.books()) for (const pg of bk.pages ? bk.pages() : [{ id: null }]) { UI.openBook(bk.id, pg.id ?? undefined); sg.panel.update(true); sg.furniture.second(); pages++; }
     await window.__closeAll(); sg.furniture.inview.show(); sg.furniture.inview.hide();
-    return { same: sg.sim.hash() === h0 && sg.sim.save() === save0, h0, h1: sg.sim.hash(), n, pages };
+    return { same: sg.testDoor.sim.hash() === h0 && sg.testDoor.sim.save() === save0, h0, h1: sg.testDoor.sim.hash(), n, pages };
   });
   check(`reading leaves no trace: sim.hash() and the save the same after ${trace.n} cards with every section read, a pick every 7 tiles, all ${trace.pages} pages of the books and the list of what is in view`, trace.same, `${trace.h0} / ${trace.h1}`);
   { const e = await problems(s); check('desktop: no page errors', !e.length, e.join(' | ').slice(0, 300) || 'none'); }
@@ -294,7 +294,7 @@ async function desk(browser) {
 async function timing(s) {
   const t = Date.now();
   const r = await s.page.evaluate(async () => {
-    const sg = window.saga, UI = sg.UI, S = sg.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0], living = S.people.filter((q) => !q.gone && q.age > 16 && q.village === v.id);
+    const sg = window.saga, UI = sg.UI, S = sg.testDoor.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0], living = S.people.filter((q) => !q.gone && q.age > 16 && q.village === v.id);
     await window.__closeAll();
     // opening a person's card, warm: the card alone (model and DOM) and the whole open (the stack, the board, its layout)
     const a1 = living[1] || living[0], a2 = living[2] || living[0], ms = [], all = [];
@@ -318,7 +318,7 @@ async function timing(s) {
   // the same open and patch with the CPU 6x slower
   const cdp = await s.ctx.newCDPSession(s.page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
   const slow = await s.page.evaluate(async () => {
-    const sg = window.saga, S = sg.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0], living = S.people.filter((q) => !q.gone && q.age > 16 && q.village === v.id), ms = [], all = [], patch = [];
+    const sg = window.saga, S = sg.testDoor.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0], living = S.people.filter((q) => !q.gone && q.age > 16 && q.village === v.id), ms = [], all = [], patch = [];
     for (let i = 0; i < 10; i++) { const ref = `p${living[i % 2 + 1].id}`, t0 = performance.now(); sg.furniture.open(ref, { fresh: true }); void document.querySelector('.board').offsetHeight; all.push(performance.now() - t0); ms.push(sg.furniture.cards.ms); }
     sg.setRate(1); for (let i = 0; i < 8; i++) { window.__fr(10); const t0 = performance.now(); sg.furniture.cards.patch(); patch.push(performance.now() - t0); } sg.setRate(0);
     return { card: ms.slice(2), all: all.slice(2), patch: patch.slice(2) };
@@ -336,7 +336,7 @@ async function idle(browser) {
   const t = Date.now(), s = await open(browser, 'dk', 'rate=0&look=0', { count: true });
   // a person's card open, then the counters and a MutationObserver over 5 s with the world's clock held
   await s.page.evaluate(() => {
-    const sg = window.saga, S = sg.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0], p = S.people.find((q) => !q.gone && !q.in && q.age > 16 && q.village === v.id);
+    const sg = window.saga, S = sg.testDoor.sim.S, v = S.villages.slice().sort((a, b) => b.pop - a.pop)[0], p = S.people.find((q) => !q.gone && !q.in && q.age > 16 && q.village === v.id);
     sg.setRate(0); sg.furniture.open(`p${p.id}`, { fresh: true });
     window.__muts = 0; new MutationObserver((l) => { window.__muts += l.length; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   });
@@ -365,7 +365,7 @@ async function idle(browser) {
 async function ids(browser) {
   const t = Date.now(), IDS = require('./UI-1-ids.cjs'), s = await open(browser, 'dk', undefined, { w: 'y10' });
   await s.page.evaluate(() => {
-    const sg = window.saga, UI = sg.UI, S = sg.sim.S, sim = sg.sim, alive = (p) => p && !p.gone && !S.dead[p.id];
+    const sg = window.saga, UI = sg.UI, S = sg.testDoor.sim.S, sim = sg.testDoor.sim, alive = (p) => p && !p.gone && !S.dead[p.id];
     const living = S.people.filter((p) => alive(p) && p.age > 16), first = (l, ...tests) => { for (const f of tests) { const x = l.find(f); if (x) return x; } return l[0]; };
     const fam = (p) => p.mother || p.father || p.spouse || p.kids.length, skilled = (p) => Object.values(p.skill).some((x) => x >= 1);
     const person = first(living, (p) => p.say && p.mind.length && Object.keys(p.lore || {}).length && p.why.length && p.whyT != null && Object.keys(p.rel).length && fam(p) && skilled(p), (p) => p.say && p.why.length);
@@ -413,7 +413,7 @@ async function ids(browser) {
     const r = await s.page.evaluate(async ([where, probe]) => { try { await window.__go(where); return { ok: !!(await window.__probe(probe)) }; } catch (e) { return { ok: false, why: e.message }; } }, [where, probe]);
     out.push({ id, where, note, ...r });
   }
-  const trace = await s.page.evaluate(async () => { await window.__go('bare'); return { same: window.saga.sim.hash() === window.__h0, h1: window.saga.sim.hash(), h0: window.__h0 }; });
+  const trace = await s.page.evaluate(async () => { await window.__go('bare'); return { same: window.saga.testDoor.sim.hash() === window.__h0, h1: window.saga.testDoor.sim.hash(), h0: window.__h0 }; });
   const failed = out.filter((x) => !x.ok), b18 = out.filter((x) => !x.id.startsWith('X')), kinds = {};
   for (const x of out) { const k = x.where.split(':')[0]; kinds[k] = (kinds[k] || 0) + 1; }
   numbers.ids = { all: out.length, reached: out.length - failed.length, b18: b18.length, b18reached: b18.filter((x) => x.ok).length, added: out.length - b18.length, live: out.filter((x) => x.where !== 'src').length, src: kinds.src || 0, replaced: out.filter((x) => x.note && !x.id.startsWith('X')).length };
@@ -429,7 +429,7 @@ async function ids(browser) {
 async function first(browser) {
   const t = Date.now(), ctx = await browser.newContext(SIZES.ph.vp), s = await open(browser, 'ph', 'seed=3&rate=0&look=6', { fold: false, ctx, w: null });         // (not ?manual: as the page is opened, its camera on the village)
   const a = await s.page.evaluate(() => {
-    const sg = window.saga, UI = sg.UI, S = sg.sim.S, c = sg.furniture.coach, f = S.events.find((e) => e.type === 'founding');
+    const sg = window.saga, UI = sg.UI, S = sg.testDoor.sim.S, c = sg.furniture.coach, f = S.events.find((e) => e.type === 'founding');
     sg.furniture.second();
     const el = document.querySelector('.coach'), fr = sg.furniture.measure(), top = el.getBoundingClientRect().top, cv = document.getElementById('stage');
     // on a phone the box stands low, and the camera has the village above it: folk to tap, clear of the box
@@ -439,7 +439,7 @@ async function first(browser) {
   await s.page.screenshot({ path: path.join(OUT, 'UI-1-first-phone.png') });
   // a script's tap on a person: their card opens, the step stays
   a.scripted = await s.page.evaluate(() => {
-    const sg = window.saga, UI = sg.UI, S = sg.sim.S, c = sg.furniture.coach, p = S.people.find((q) => !q.gone && !q.in && q.age > 16), at = sg.sim.pos(p, [0, 0, -1]);
+    const sg = window.saga, UI = sg.UI, S = sg.testDoor.sim.S, c = sg.furniture.coach, p = S.people.find((q) => !q.gone && !q.in && q.age > 16), at = sg.testDoor.sim.pos(p, [0, 0, -1]);
     sg.furniture.tap(at[0], at[1], 16, false); return { top: UI.top(), kind: UI.kindOf(UI.top()), step: c.step };
   });
   check(`first visit: three steps over the picture, step 1 shown on a fresh phone ("${a.n}: ${a.title}", from the founding as the chronicle has it; 'waiting for your tap' where Next will be)`, a.on && a.step === 1 && a.shown && a.n === '1 of 3' && a.title === 'Tap anyone' && a.next && a.wait && a.founding && a.coached === false, JSON.stringify({ on: a.on, step: a.step, founding: a.founding }));
@@ -447,13 +447,13 @@ async function first(browser) {
   check("a script's tap on a person opens their card and leaves the first visit at step 1", a.scripted.kind === 'person' && a.scripted.step === 1, JSON.stringify(a.scripted));
   // a real tap on a person in the free part of the picture, clear of the first visit's card
   const at = await s.page.evaluate(async () => {
-    const sg = window.saga, S = sg.sim.S; await window.__closeAll(); window.__fr(4); sg.furniture.second();
+    const sg = window.saga, S = sg.testDoor.sim.S; await window.__closeAll(); window.__fr(4); sg.furniture.second();
     const f = sg.furniture.measure(), cv = document.getElementById('stage'), pos = [0, 0, -1];
     const clear = (p) => { const xy = sg.ui.screenOf(`p${p.id}`); return xy && xy[0] > f.x + 20 && xy[0] < f.x + f.w - 20 && xy[1] > f.y + 20 && xy[1] < f.y + f.h - 20 && document.elementFromPoint(xy[0], xy[1]) === cv ? xy : null; };
     const folk = S.people.filter((q) => !q.gone && !q.in && q.age > 6);
     for (const p of folk) { const xy = clear(p); if (xy) return { id: p.id, xy }; }
     // nobody clear: the camera put near somebody, so that they stand in the part of the picture the box leaves free
-    for (const p of folk.slice(0, 8)) for (const [dx, dz] of [[5, 5], [3, 3], [8, 8], [0, 6], [6, 0], [-5, -5]]) { sg.sim.pos(p, pos); sg.focusOn(pos[0] + dx, pos[1] + dz); window.__fr(2); const xy = clear(p); if (xy) return { id: p.id, xy }; }
+    for (const p of folk.slice(0, 8)) for (const [dx, dz] of [[5, 5], [3, 3], [8, 8], [0, 6], [6, 0], [-5, -5]]) { sg.testDoor.sim.pos(p, pos); sg.focusOn(pos[0] + dx, pos[1] + dz); window.__fr(2); const xy = clear(p); if (xy) return { id: p.id, xy }; }
     return null;
   });
   if (at) await s.page.touchscreen.tap(at.xy[0], at.xy[1]);
@@ -480,7 +480,7 @@ async function first(browser) {
 // ---- books, clock, in view, hooks: on the phone, in the world of ten years ------------------------------------------------------
 async function phone(browser) {
   const t = Date.now(), s = await open(browser, 'ph', undefined, { w: 'y10' });
-  const h0 = await s.page.evaluate(() => window.saga.sim.hash());
+  const h0 = await s.page.evaluate(() => window.saga.testDoor.sim.hash());
   // each book opens on its content, its '?' folded away
   const opened = [];
   for (const [id, pg] of [['village'], ['people', 'all'], ['chronicle', 'year'], ['lore', 'fire']]) {
@@ -559,7 +559,7 @@ async function phone(browser) {
   check('a row opens its card on the stack and the list closes; I opens it again, Esc closes it', ivOpen.top === iv.first && ivOpen.closed && ivI && ivEsc, JSON.stringify({ ivOpen, ivI, ivEsc }));
   // saga.ui: the hooks the tests reach
   const hk = await s.page.evaluate(async () => {
-    const sg = window.saga, ui = sg.ui, S = sg.sim.S; await window.__closeAll();
+    const sg = window.saga, ui = sg.ui, S = sg.testDoor.sim.S; await window.__closeAll();
     const p = S.people.find((q) => !q.gone && !q.in && q.age >= 2), ref = `p${p.id}`;      // (the y10 world is at night: most are indoors)
     ui.open(ref); sg.layout(true); window.__fr(30); sg.furniture.second();
     const look = ui.look, st = ui.state(), xy = ui.screenOf(ref), f = sg.furniture.measure(), inside = xy[0] >= f.x && xy[0] <= f.x + f.w && xy[1] >= f.y && xy[1] <= f.y + f.h;
@@ -567,7 +567,7 @@ async function phone(browser) {
     return { look, ref, mode: st.mode, stack: st.stack, lay: st.lay, xy: xy.map(Math.round), visible: ui.visible(ref), inside, look2: ui.look, gref, far: ui.visible(`p${S.people.find((q) => !q.gone && !q.in && Math.hypot((q.x ?? 0) - (p.x ?? 0), (q.z ?? 0) - (p.z ?? 0)) > 60)?.id}`) };
   });
   check(`saga.ui: open, screenOf, state, visible, and look the card on top of the stack (${hk.ref} at ${hk.xy.join(',')}, then ${hk.gref} over it)`, hk.look === hk.ref && hk.mode === 'card' && hk.stack[0] === hk.ref && hk.visible === hk.inside && hk.visible && hk.look2 === (hk.gref || hk.ref), JSON.stringify(hk));
-  const h1 = await s.page.evaluate(async () => { await window.__closeAll(); return window.saga.sim.hash(); });
+  const h1 = await s.page.evaluate(async () => { await window.__closeAll(); return window.saga.testDoor.sim.hash(); });
   check('the books, the clock pane, the list of what is in view and the hooks, all read on the phone, leave sim.hash() as it was', h0 === h1, `${h0} / ${h1}`);
   { const e = await problems(s); check('phone: no page errors', !e.length, e.join(' | ').slice(0, 300) || 'none'); }
   await s.ctx.close();
@@ -590,7 +590,7 @@ async function back(browser) {
   const lastKept = JSON.parse(WORLDS.y10).events.reduce((m, e) => Math.max(m, e.id), 0);
   const r = await page.evaluate((lastKept) => {
     // (since build 29 the card is the return digest: up to five headlines, each led by its date, a link to its line; then the smaller things)
-    const sg = window.saga, el = document.querySelector('.catchup'), a = el.querySelector('a[data-ref]'), news = sg.sim.S.events.filter((e) => e.id > lastKept), more = el.querySelector('.cu-more');
+    const sg = window.saga, el = document.querySelector('.catchup'), a = el.querySelector('a[data-ref]'), news = sg.testDoor.sim.S.events.filter((e) => e.id > lastKept), more = el.querySelector('.cu-more');
     return { found: !!sg.found, text: el.querySelector('.cu-t').textContent, link: a ? a.dataset.ref : null, linkText: a ? a.textContent : '', coach: sg.furniture.coach.on, coached: sg.UI.get('coached'), news: news.length, born: news.filter((e) => e.type === 'birth').length, died: news.filter((e) => e.type === 'death').length, newest: news.length ? `e${news[news.length - 1].id}` : null,
       heads: [...el.querySelectorAll('.cu-h')].map((li) => li.querySelector('.cu-s').textContent.slice(0, 60)), dates: [...el.querySelectorAll('.cu-h a.cu-d')].length === el.querySelectorAll('.cu-h').length && [...el.querySelectorAll('.cu-h a.cu-d')].every((d) => /^e\d+$/.test(d.dataset.ref) && news.some((e) => `e${e.id}` === d.dataset.ref)), more: more ? more.textContent : '', none: !!el.querySelector('.cu-none'), worthy: news.some((e) => e.w >= 2) };
   }, lastKept);

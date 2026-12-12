@@ -32,7 +32,9 @@ export const view = {
   frameT0: 0, postMs: 0, idleMs: 0, backAt: -Infinity, starting: true, startEnd: -Infinity, owed: 0, repayMs: 0,
   dark: 0, snowing: 0, who: null, hw: 0, hh: 0, inRect: null, shownFolk: null, stepped: false, bakeMs: 0, bakeEnd: 0,
 };
-export function setWorld(next) { sim = next; S = sim.S; L = S.land; N = S.N; HALF = N / 2; UI.bind({ seed: S.seed }); }
+const WORLDS = [];
+export function onWorld(fn) { WORLDS.push(fn); }                                   // (told each world shown: demo/saga.js binds its teller)
+export function setWorld(next) { sim = next; S = sim.S; L = S.land; N = S.N; HALF = N / 2; for (const f of WORLDS) f(next); UI.bind({ seed: S.seed }); }
 export function setStage(st) { stage = st; }
 export function setHandles(sky, flat) { cycle = sky; ground2 = flat; }          // the day's sky; the camera's back along the ground
 export function setLook(l) { look = l; }

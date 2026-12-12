@@ -65,7 +65,7 @@ const HELPERS = () => {
     const b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
     const { createSim } = await import(`./demo/saga/sim.js${b}`), text = await (await fetch('/ch/world')).text(); sg.setRate(0); sg.bind(createSim({ state: text }));
     sg.layout(true); window.__T = 5000; window.__fr = (n) => { for (let i = 0; i < n; i++) { window.__T += 100; sg.frame(window.__T); } }; window.__fr(3); sg.furniture.second();
-    const st = sg.sim.story; window.__asked = {};
+    const st = sg.testDoor.sim.story; window.__asked = {};
     for (const k of Object.keys(st)) { const f = st[k]; if (typeof f !== 'function') continue; window.__asked[k] = 0; st[k] = (...a) => { window.__asked[k]++; return f(...a); }; }
   });
   await page.evaluate(HELPERS);
@@ -75,18 +75,18 @@ const HELPERS = () => {
 
   // ---- at rest, Follow the story off: nothing asked ---------------------------------------------------------------------------
   const rest = await page.evaluate(async () => {
-    const sg = window.saga, sum = () => Object.values(window.__asked).reduce((a, b) => a + b, 0), a = sum(), w = window.__asked.watch, t = sg.sim.S.t;
+    const sg = window.saga, sum = () => Object.values(window.__asked).reduce((a, b) => a + b, 0), a = sum(), w = window.__asked.watch, t = sg.testDoor.sim.S.t;
     sg.setRate(1); for (let i = 0; i < 12; i++) { window.__fr(4); sg.furniture.second(); } sg.setRate(0);
     const f = sg.furniture.story, btn = f.button, r = btn.getBoundingClientRect();
-    return { asked: sum() - a, watch: window.__asked.watch - w, on: f.on, pressed: btn.getAttribute('aria-pressed'), label: btn.getAttribute('aria-label'), line: f.line.hidden, arrow: f.arrow.hidden, w: r.width, h: r.height, lived: (sg.sim.S.t - t) * 3600, fly: sg.state.fly };
+    return { asked: sum() - a, watch: window.__asked.watch - w, on: f.on, pressed: btn.getAttribute('aria-pressed'), label: btn.getAttribute('aria-label'), line: f.line.hidden, arrow: f.arrow.hidden, w: r.width, h: r.height, lived: (sg.testDoor.sim.S.t - t) * 3600, fly: sg.state.fly };
   });
   check(`Follow the story is off at first (its button "${rest.label}", ${rest.w}x${rest.h} px, not pressed; no line, no arrow) and, off, the page asks sim.story nothing over twelve of its seconds at 1x (${rest.asked} questions, ${rest.lived.toFixed(0)} s lived)`,
     !rest.on && rest.pressed === 'false' && rest.line && rest.arrow && rest.asked === 0 && rest.watch === 0 && rest.w >= 44 && rest.h >= 44 && rest.label === 'Follow the story' && rest.lived > 0, JSON.stringify(rest));
-  const h0 = await page.evaluate(() => window.saga.sim.hash());
+  const h0 = await page.evaluate(() => window.saga.testDoor.sim.hash());
 
   // ---- the Lore book's tales: grouped ----------------------------------------------------------------------------------------
   const tales = await page.evaluate(async () => {
-    const { q, qa, closeAll, settle, phone } = window.__lg, sg = window.saga, S = sg.sim.S; await closeAll();
+    const { q, qa, closeAll, settle, phone } = window.__lg, sg = window.saga, S = sg.testDoor.sim.S; await closeAll();
     sg.UI.openBook('lore', 'tales'); settle(false);
     // the raw record: tales of one kind about the same thing (the gifts carried to one village), as the page should gather them
     const raw = new Map(); for (const t of S.tales) { if (t.far) continue; const k = `${t.kind}|${['wolfkill', 'starfall', 'rescue', 'healing', 'fire', 'carving'].includes(t.kind) ? '' : t.truth.x}`; raw.set(k, (raw.get(k) || 0) + 1); }
@@ -113,20 +113,20 @@ const HELPERS = () => {
 
   // ---- a legend: the tale that has changed most in the telling, against the raw record -----------------------------------------
   const legendOf = (id) => page.evaluate(async (id) => {
-    const { q, qa, closeAll, settle, sec, open, phone } = window.__lg, sg = window.saga, S = sg.sim.S, tale = S.tales.find((t) => t.id === id);
+    const { q, qa, closeAll, settle, sec, open, phone } = window.__lg, sg = window.saga, S = sg.testDoor.sim.S, tale = S.tales.find((t) => t.id === id);
     await closeAll(); sg.furniture.open(`t${id}`, { fresh: true }); settle();
     for (const k of ['truth', 'ways', 'changed', 'reached', 'seen', 'came']) open(k);
     settle();
     const card = q('.cardpane .card2'), text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
     // the raw record: the line it began with; every way; who carries which way now
-    const line = tale.ev ? S.events.find((e) => e.id === tale.ev) : null, cal = (t) => sg.sim.calendar(t).label;
+    const line = tale.ev ? S.events.find((e) => e.id === tale.ev) : null, cal = (t) => sg.testDoor.sim.calendar(t).label;
     const carriers = S.people.filter((p) => !p.gone && !S.dead[p.id] && p.lore && p.lore[id]), held = new Map(); for (const p of carriers) held.set(p.lore[id][0], (held.get(p.lore[id][0]) || 0) + 1);
     let top = null; for (const [i, n] of held) if (!top || n > top[1] || (n === top[1] && i < top[0])) top = [i, n];
     const truth = sec('truth'), began = truth && q('ol.lg-began li', truth);
     const rows = qa('ol.ways > li.way', card).map((li) => ({ g: +li.style.getPropertyValue('--g'), what: text(q('.w-what', li)), when: text(q('time', li)), n: text(q('.w-n', li)), q: q('q', li) ? q('q', li).textContent : null, no: text(q('.w-no', li)) }));
     // the tree as the record has it: depth first, each way under the way it was changed from
     const order = [], depth = new Map([[0, 0]]), walk = (i) => { order.push(i); for (const w of tale.vers) if (w.i && w.from === i) { depth.set(w.i, depth.get(i) + 1); walk(w.i); } }; walk(0);
-    const want = order.map((i) => { const w = tale.vers[i], by = w.by ? (sg.sim.person(w.by) || {}).name : null; return { i, g: Math.min(6, depth.get(i)), by, note: w.note, held: held.get(i) || 0, text: sg.sim.taleText(tale, i, true), when: i === 0 ? (tale.far ? 'before anyone can remember' : cal(w.t)) : w.why === 'old' ? 'before anyone can remember' : cal(w.t), no: w.no ? (sg.sim.person(w.no[1]) || {}).name : null }; });
+    const want = order.map((i) => { const w = tale.vers[i], by = w.by ? (sg.testDoor.sim.person(w.by) || {}).name : null; return { i, g: Math.min(6, depth.get(i)), by, note: w.note, held: held.get(i) || 0, text: sg.testDoor.sim.taleText(tale, i, true), when: i === 0 ? (tale.far ? 'before anyone can remember' : cal(w.t)) : w.why === 'old' ? 'before anyone can remember' : cal(w.t), no: w.no ? (sg.testDoor.sim.person(w.no[1]) || {}).name : null }; });
     const bad = []; rows.forEach((r, k) => { const w = want[k]; if (!w) { bad.push(`row ${k} too many`); return; } const heldWords = w.held ? `${w.held === 1 ? 'One tells' : `${w.held} tell`} it so today` : 'nobody tells it so now';
       if (r.g !== w.g || r.when !== w.when || r.n !== heldWords || (w.i && !r.what.startsWith(`${w.by || 'Somebody'} ${w.note}`)) || (w.held ? r.q !== w.text : r.q !== null) || (!!w.no !== !!r.no) || (w.no && !r.no.startsWith(w.no))) bad.push(`way ${w.i}: ${JSON.stringify(r).slice(0, 160)} want ${JSON.stringify(w).slice(0, 160)}`); });
     const ways = sec('ways'), reached = sec('reached');
@@ -135,18 +135,18 @@ const HELPERS = () => {
     // how it came to each village, from the raw lines: the first 'tale' line of each village that names the tale
     const came = new Map(); for (const e of S.events) if (e.type === 'tale' && e.d && e.d.tale === id && e.v != null && !came.has(e.v) && !(line && line.v === e.v)) came.set(e.v, e);
     const badR = [];
-    for (const [v, e] of came) { const vn = S.villages.find((x) => x.id === v).name, r = reach.find((x) => x.v === vn); const from = / had it from /.test(e.text) ? [sg.sim.person(e.who[0]).name, sg.sim.person(e.who[1]).name] : [sg.sim.person(e.who[0]).name];
+    for (const [v, e] of came) { const vn = S.villages.find((x) => x.id === v).name, r = reach.find((x) => x.v === vn); const from = / had it from /.test(e.text) ? [sg.testDoor.sim.person(e.who[0]).name, sg.testDoor.sim.person(e.who[1]).name] : [sg.testDoor.sim.person(e.who[0]).name];
       if (!r || r.time !== cal(e.t) || r.link !== `e${e.id}` || !(from.length === 2 ? r.says.includes(`${from[0]} had it from ${from[1]}.`) : r.says.includes(`${from[0]} told it by the fire`))) badR.push(`${vn}: ${JSON.stringify(r)} want ${e.text}`); }
     const vHeld = new Set(carriers.map((p) => p.village)); for (const v of vHeld) { const vn = S.villages.find((x) => x.id === v).name; if (!reach.some((r) => r.v === vn)) badR.push(`${vn} carries it and is not listed`); }
     const sentences = [text(q('p.now', card)), text(q('[data-slot=why] .lead', card)), ...qa('summary .sum', card).map(text), ...qa('.fam, .hint', card).map(text), ...rows.map((r) => `${r.n} ${r.no}`), ...reach.map((r) => r.says.replace(/“[^”]*”/g, ''))];
     return {
-      id, title: sg.sim.title(tale), name: text(q('.c-head h2', card)), sub: text(q('.c-head .sub', card)), now: text(q('p.now', card)), vers: tale.vers.length, rows: rows.length, bad: bad.slice(0, 4), depth: Math.max(...rows.map((r) => r.g)),
-      truth: { text: text(q('p.truth', truth)), want: sg.sim.taleText(tale, 0, true), began: began ? text(q('span', began)) : null, time: began ? text(q('time', began)) : null, line: line ? line.text : null, date: line ? cal(line.t) : null, village: line && line.v != null ? S.villages.find((v) => v.id === line.v).name : null, go: q('.lg-go .there', truth) ? q('.lg-go .there', truth).dataset.go : null, at: line && line.x != null ? `${line.x},${line.z}` : null },
-      top: { quote: text(q('blockquote.lg-top', ways)), want: top ? `“${sg.sim.taleText(tale, top[0])}”` : null, n: top ? top[1] : 0, carriers: carriers.length, says: text(q('blockquote.lg-top + p', ways)) }, villages, reach, badR: badR.slice(0, 4), came: came.size,
+      id, title: sg.testDoor.sim.title(tale), name: text(q('.c-head h2', card)), sub: text(q('.c-head .sub', card)), now: text(q('p.now', card)), vers: tale.vers.length, rows: rows.length, bad: bad.slice(0, 4), depth: Math.max(...rows.map((r) => r.g)),
+      truth: { text: text(q('p.truth', truth)), want: sg.testDoor.sim.taleText(tale, 0, true), began: began ? text(q('span', began)) : null, time: began ? text(q('time', began)) : null, line: line ? line.text : null, date: line ? cal(line.t) : null, village: line && line.v != null ? S.villages.find((v) => v.id === line.v).name : null, go: q('.lg-go .there', truth) ? q('.lg-go .there', truth).dataset.go : null, at: line && line.x != null ? `${line.x},${line.z}` : null },
+      top: { quote: text(q('blockquote.lg-top', ways)), want: top ? `“${sg.testDoor.sim.taleText(tale, top[0])}”` : null, n: top ? top[1] : 0, carriers: carriers.length, says: text(q('blockquote.lg-top + p', ways)) }, villages, reach, badR: badR.slice(0, 4), came: came.size,
       why: q('[data-slot=why] a[data-ref]', card) ? q('[data-slot=why] a[data-ref]', card).dataset.ref : null, jargon: sentences.filter((s) => /\b(?:record|build|id|ids|null|undefined|NaN)\b/i.test(s)).slice(0, 3), phone: phone('.cardpane'),
     };
   }, id);
-  const pick = await page.evaluate(() => { const S = window.saga.sim.S, cand = S.tales.filter((t) => !t.far && t.ev && S.events.some((e) => e.type === 'tale' && e.d && e.d.tale === t.id)); return { most: S.tales.slice().sort((a, b) => b.vers.length - a.vers.length)[0].id, spread: cand.sort((a, b) => b.vers.length - a.vers.length)[0].id, first: S.tales.find((t) => t.kind === 'firstborn').id }; });
+  const pick = await page.evaluate(() => { const S = window.saga.testDoor.sim.S, cand = S.tales.filter((t) => !t.far && t.ev && S.events.some((e) => e.type === 'tale' && e.d && e.d.tale === t.id)); return { most: S.tales.slice().sort((a, b) => b.vers.length - a.vers.length)[0].id, spread: cand.sort((a, b) => b.vers.length - a.vers.length)[0].id, first: S.tales.find((t) => t.kind === 'firstborn').id }; });
   const L1 = await legendOf(pick.spread);
   phones.legend = L1.phone;
   check(`a legend says what really happened, in plain words ("${L1.truth.text.slice(0, 60)}…"), and the line it began with, word for word, with its day and village ("${L1.truth.time}": "${(L1.truth.began || '').slice(0, 50)}…"), with "Go there" to its spot; "It began with this" links that line`,
@@ -167,14 +167,14 @@ const HELPERS = () => {
 
   // ---- opened from a person's "There is a tale of ..." and from a life's "became ..." ---------------------------------------------
   const from = await page.evaluate(async () => {
-    const { q, qa, closeAll, settle, open } = window.__lg, sg = window.saga, S = sg.sim.S, UI = sg.UI;
+    const { q, qa, closeAll, settle, open } = window.__lg, sg = window.saga, S = sg.testDoor.sim.S, UI = sg.UI;
     const hero = S.people.find((p) => !p.gone && S.tales.some((t) => t.truth.hero === p.id && !t.lost));
     await closeAll(); sg.furniture.open(`p${hero.id}`, { fresh: true }); settle(); open('family'); settle();
     const fam = q('.cardpane .card2 details.sec[data-key=family]'), p = qa('p.fam', fam).find((x) => /There is a tale of (her|him|them):/.test(x.textContent)), a = p && q('a[data-ref^="t"]', p);
     if (a) a.click(); await new Promise((r) => setTimeout(r, 20)); settle();
     const one = { says: p ? p.textContent.trim() : null, top: UI.top(), kind: UI.kindOf(UI.top()), hero: `t${S.tales.find((t) => t.truth.hero === hero.id && !t.lost).id}` };
     // a life whose milestone became a tale
-    const L = S.people.map((x) => sg.sim.story.life(x.id)).find((l) => l && l.milestones.some((m) => m.tale));
+    const L = S.people.map((x) => sg.testDoor.sim.story.life(x.id)).find((l) => l && l.milestones.some((m) => m.tale));
     await closeAll(); sg.furniture.open(`life${L.id}`, { fresh: true }); settle();
     const m = L.milestones.find((x) => x.tale), link = q(`.cardpane .became a[data-ref="t${m.tale.id}"]`);
     const words = link ? link.parentElement.textContent.trim() : null; if (link) link.click(); await new Promise((r) => setTimeout(r, 20)); settle();
@@ -184,7 +184,7 @@ const HELPERS = () => {
 
   // ---- the customs: one glossary row each ------------------------------------------------------------------------------------------
   const cu = await page.evaluate(async () => {
-    const { q, qa, closeAll, settle, phone } = window.__lg, sg = window.saga, S = sg.sim.S, cal = (t) => sg.sim.calendar(t).label; await closeAll();
+    const { q, qa, closeAll, settle, phone } = window.__lg, sg = window.saga, S = sg.testDoor.sim.S, cal = (t) => sg.testDoor.sim.calendar(t).label; await closeAll();
     sg.UI.openBook('lore', 'customs'); settle(false);
     // the raw record: each custom by what it is, every village that has it, the earliest with the line written as it began
     const ident = (c) => (c.k === 'festival' ? `festival:${c.name}:${c.tale}` : c.k === 'saying' ? `saying:${c.m}` : c.k === 'belief' ? `belief:${c.b}` : c.k === 'taboo' ? `taboo:${c.what}:${Math.round(c.x)}:${Math.round(c.z)}` : c.k);
@@ -207,15 +207,15 @@ const HELPERS = () => {
   check(`one glossary row for each custom, saying, taboo or belief: ${cu.rows} rows for the ${cu.total} customs the villages keep ("${cu.sample.slice(0, 110)}…"), each saying what it is, where and when it began with the line written then, why, and which villages keep it now`,
     cu.rows === cu.want && cu.rows < cu.total && !cu.bad.length && !cu.jargon.length, cu.bad.join(' | ') + JSON.stringify(cu.jargon));
   await shot('customs');
-  const h1 = await page.evaluate(() => window.saga.sim.hash());
+  const h1 = await page.evaluate(() => window.saga.testDoor.sim.hash());
   check('reading legends, tales and customs leaves the world as it was (sim.hash)', h1 === h0, `${h0} ${h1}`);
 
   // ---- Follow the story ------------------------------------------------------------------------------------------------------------
   // the world lived on to an evening with a tale being told at a fire (the sim runs; the page only watches)
   const fo = await page.evaluate(async () => {
-    const { q, closeAll, settle } = window.__lg, sg = window.saga, S = sg.sim.S, UI = sg.UI; await closeAll(); settle(false);
-    let n = 0; while (!S.villages.some((v) => v.telling && v.telling.until > S.t + 0.02) && n++ < 400) sg.sim.step(300);
-    sg.bind(sg.sim); sg.layout(true); window.__fr(3); sg.furniture.second();
+    const { q, closeAll, settle } = window.__lg, sg = window.saga, S = sg.testDoor.sim.S, UI = sg.UI; await closeAll(); settle(false);
+    let n = 0; while (!S.villages.some((v) => v.telling && v.telling.until > S.t + 0.02) && n++ < 400) sg.testDoor.sim.step(300);
+    sg.bind(sg.testDoor.sim); sg.layout(true); window.__fr(3); sg.furniture.second();
     const tellings = S.villages.filter((v) => v.telling && v.telling.until > S.t).map((v) => ({ v: v.id, by: v.telling.by, tale: v.telling.tale }));
     // the camera put far from them, zoomed in, so that what it goes to is out of view
     const far = tellings.length ? S.villages.find((v) => v.id === tellings[0].v) : null, half = S.N / 2;
@@ -223,9 +223,9 @@ const HELPERS = () => {
     const w0 = window.__asked.watch; sg.furniture.story.set(true);
     const btn = sg.furniture.story.button, line = sg.furniture.story.line;
     window.__fr(1); sg.furniture.second();
-    const list = sg.sim.story.watch({ hours: 1 }), cur = sg.furniture.story.cur, arrow = sg.furniture.story.arrow, ar = arrow.getBoundingClientRect(), tr = /rotate\(([-\d.]+)rad\)/.exec(arrow.style.transform);
+    const list = sg.testDoor.sim.story.watch({ hours: 1 }), cur = sg.furniture.story.cur, arrow = sg.furniture.story.arrow, ar = arrow.getBoundingClientRect(), tr = /rotate\(([-\d.]+)rad\)/.exec(arrow.style.transform);
     // where the place it goes to stands on the screen: the arrow points that way
-    const spot = cur ? (cur.at ? [cur.at.x, cur.at.z] : (() => { const p = sg.sim.person(cur.who), a = sg.sim.pos(p, [0, 0, -1]); return [a[0], a[1]]; })()) : null;
+    const spot = cur ? (cur.at ? [cur.at.x, cur.at.z] : (() => { const p = sg.testDoor.sim.person(cur.who), a = sg.testDoor.sim.pos(p, [0, 0, -1]); return [a[0], a[1]]; })()) : null;
     const cv = document.getElementById('stage'), cr = cv.getBoundingClientRect(), v = sg.stage.focus.clone().set(spot[0] - half, 0, spot[1] - half).project(sg.stage.camera), sx = cr.left + (v.x + 1) / 2 * cr.width, sy = cr.top + (1 - v.y) / 2 * cr.height;
     const ax = ar.left + ar.width / 2, ay = ar.top + ar.height / 2, want = Math.atan2(sy - ay, sx - ax), got = tr ? +tr[1] : NaN, off = Math.abs(((got - want + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
     const out = { tellings: tellings.length, pressed: btn.getAttribute('aria-pressed'), line: !line.hidden, why: q('.sl-t', line).textContent, top: list[0] && { kind: list[0].kind, text: list[0].text }, cur: cur && { kind: cur.kind, text: cur.text, key: cur.key }, arrow: !arrow.hidden, angle: [got, want, off], edge: [Math.round(ax), Math.round(ay)], screen: [Math.round(sx), Math.round(sy)], fly0: sg.state.fly, asked: window.__asked.watch - w0, lineH: line.getBoundingClientRect().height, x: q('.sl-x', line).getBoundingClientRect() };
@@ -251,7 +251,7 @@ const HELPERS = () => {
   await shot('follow');
   // every move has its reason; it stays a while before the next; a tap on the picture stops it
   const mv = await page.evaluate(async () => {
-    const sg = window.saga, S = sg.sim.S, f = sg.furniture.story, moves = [];
+    const sg = window.saga, S = sg.testDoor.sim.S, f = sg.furniture.story, moves = [];
     let last = f.cur && f.cur.key, at = window.__T, gaps = [];
     sg.setRate(20);
     for (let i = 0; i < 60; i++) { window.__T += 900; window.__fr(1); sg.furniture.second(); const c = f.cur; if (c && c.key !== last) { moves.push({ key: c.key, kind: c.kind, why: f.why, text: c.text }); gaps.push(window.__T - at); at = window.__T; last = c.key; } }

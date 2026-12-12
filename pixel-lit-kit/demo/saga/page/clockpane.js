@@ -13,10 +13,18 @@
 // time is let pass, how far it has got, and Stop, stand in the strip (skipping).
 // Every write is made only when what it shows has changed. Using it writes to the world only as build 25's controls did
 // (a speed, a skip, a marker returned to, a world loaded or made): reading it never does.
-import { UI, sim, S, state } from './hub.js?b=36';
-import { DAY, SEASON, YEAR, SPEEDS, MS } from '../sim.js?b=36';
+// Since build 37 it asks for the figures it shows (page/route.js askNow, of the world the picture shows: tell.js clock),
+// for a save, and for the loom's vision run on a copy beside the simulation (tell.js loom); a world made or loaded is the
+// host's (ctx.bind, ctx.createSim: demo/saga.js).
+import { UI, state } from './hub.js?b=36';
+import { DAY, SEASON, YEAR, SPEEDS } from '../sim.js?b=36';
+import { calendarOf } from '../clock.js?b=36';
 import { SEASONS } from '../world.js?b=36';
-import { esc, when } from './cards.js?b=36';
+import { askNow } from './route.js?b=36';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const when = (t) => { const c = calendarOf(t); return `Year ${c.year}, ${SEASONS[c.season]} ${c.dos}`; };
+const clock = () => askNow({ q: 'clock' });
 
 // How long something takes, said the way a person would say it.
 const span = (secs) => (secs < 90 ? `${Math.max(1, Math.round(secs))} s` : secs < 5400 ? `${Math.round(secs / 60)} min` : secs < 129600 ? `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0)} h` : `${(secs / 86400).toFixed(secs < 864000 ? 1 : 0)} days`);
@@ -60,7 +68,7 @@ export function createClockPane(ctx) {
   const stops = h('div', { class: 'stops', role: 'group', 'aria-label': 'How fast time runs' }, ...SPEEDS.map((r) => btn(`${r}×`, () => ctx.setRate(r), { 'data-rate': String(r), 'aria-pressed': 'false' })));
   const rateText = h('p', { class: 'rate' });
   // letting time pass: an hour, to dawn, a day, a week, a season, a year; while it runs, how far it has got (in the strip), and Stop
-  const toDawn = () => { const c = sim.sun(); return ((c.up - c.h + 24) % 24) || 24; };
+  const toDawn = () => { const c = clock().sun; return ((c.up - c.h + 24) % 24) || 24; };
   const skips = h('div', { class: 'skip' }, ...[['1 h', 1, 'One hour'], ['To dawn', toDawn, 'Until the sun next comes up'], ['1 day', 24, 'A day and a night'], ['1 week', 168, 'Seven days'], ['Season', 24 * 365 / 4, 'A quarter of a year'], ['Year', 24 * 365, 'A whole year. This takes a while.']]
     .map(([label, hours, title]) => btn(label, () => ctx.pass(typeof hours === 'function' ? hours() : hours), { title })));
   const skipBar = h('b', null), skipText = h('span', null), skipStop = btn('Stop', () => ctx.pass(0));
@@ -75,10 +83,10 @@ export function createClockPane(ctx) {
   const boxes = [
     [backBox, () => `<p class="muted">It will go the same way unless you act.</p><div class="fam-row">${state.snaps.map((s, i) => `<button type="button" data-snap="${i}">${esc(s.label)} · ${s.pop}</button>`).join('') || '<span class="muted">No markers yet.</span>'}</div>`, () => state.snaps.map((s) => s.label).join('|')],
     [loomBox, loomHtml, () => { const v = ui.vision; return v ? `${v.running ? v.progress : v.from}|${v.changed ? 1 : 0}` : ''; }],
-    [worldsBox, () => `<div class="row"><button type="button" data-act="save">Save</button><button type="button" data-act="load">Load</button><button type="button" data-act="export">Download</button></div><div class="row"><label>Seed <input type="number" class="seed" value="${S.seed}" min="1" max="99999"></label><button type="button" data-act="new">New world</button></div>${askHtml('worlds')}`, () => `${S.seed}|${askKey()}`],
+    [worldsBox, () => `<div class="row"><button type="button" data-act="save">Save</button><button type="button" data-act="load">Load</button><button type="button" data-act="export">Download</button></div><div class="row"><label>Seed <input type="number" class="seed" value="${clock().seed}" min="1" max="99999"></label><button type="button" data-act="new">New world</button></div>${askHtml('worlds')}`, () => `${clock().seed}|${askKey()}`],
     [keptBox, keptHtml, () => { const k = ctx.kept; return k ? `${k.copies.map((m) => m.key).join(',')}|${k.same}|${k.undo}|${k.fresh}|${k.held ? `${k.held.why}${k.held.what || ''}` : ''}|${k.copied}|${ui.kept}|${askKey()}` : ''; }],
     [awayBox, () => { const keeps = ctx.keeps !== 'none'; return `<div class="row"><label class="check"><input type="checkbox" data-act="away" ${state.away ? 'checked' : ''}${keeps ? '' : ' disabled'}>Time passes while you are away</label></div><p class="muted">${!keeps ? 'This browser will not let the page keep anything, so this world lasts only as long as the page stays open.' : state.away ? 'The world keeps itself in this browser: nobody has to save it. Hide the page or close it and the valley goes on at the speed you left it, for up to a year of its own time. Leave it paused and it waits for you.' : 'The world keeps itself in this browser: nobody has to save it. While you are away it waits for you.'}</p>`; }, () => `${state.away}|${ctx.keeps}`],
-    [valleyBox, () => `World ${S.seed} · ${S.events.length} events remembered · ${S.gods} acts of god.${ui.note ? ` ${esc(ui.note)}` : ''}`, () => `${S.seed}|${S.events.length}|${S.gods}|${ui.note}`],
+    [valleyBox, () => { const c = clock(); return `World ${c.seed} · ${c.events} events remembered · ${c.gods} acts of god.${ui.note ? ` ${esc(ui.note)}` : ''}`; }, () => { const c = clock(); return `${c.seed}|${c.events}|${c.gods}|${ui.note}`; }],
   ];
   const keys = boxes.map(() => null);
   // The kept valleys (build 31, keep.js): each copy said in a sentence, with the way back to it. The day a copy was made
@@ -186,8 +194,8 @@ export function createClockPane(ctx) {
       return made ? replace({ act: 'load', made }, {}) : update(true);
     }
     if (d.act === 'away') ctx.setAway(t.checked);
-    else if (d.act === 'save') { try { localStorage.setItem('emberwick-saga', sim.save()); ui.note = `Saved at ${when(S.t)}.`; } catch { ui.note = 'This browser would not store the save. Use Download instead.'; } }
-    else if (d.act === 'export') { const a = h('a', { href: URL.createObjectURL(new Blob([sim.save()], { type: 'application/json' })), download: `emberwick-saga-${S.seed}-year${sim.calendar().year}.json` }); a.click(); URL.revokeObjectURL(a.href); }
+    else if (d.act === 'save') { try { localStorage.setItem('emberwick-saga', askNow({ q: 'save' })); ui.note = `Saved at ${when(clock().t)}.`; } catch { ui.note = 'This browser would not store the save. Use Download instead.'; } }
+    else if (d.act === 'export') { const c = clock(), a = h('a', { href: URL.createObjectURL(new Blob([askNow({ q: 'save' })], { type: 'application/json' })), download: `emberwick-saga-${c.seed}-year${c.cal.year}.json` }); a.click(); URL.revokeObjectURL(a.href); }
     else return;
     update(true);
   });
@@ -206,8 +214,8 @@ export function createClockPane(ctx) {
       if (res === 'failed') { ui.ask = { ...a, why: 'failed', drop: null, where: 'worlds' }; return update(true); }
     }
     const kept = res === 'kept' ? ' The valley you had is kept: it is under Kept valleys, below.' : '';
-    if (a.act === 'new') { ctx.bind(ctx.createSim({ seed: a.seed })); state.sel = 0; const v = S.villages[0]; ctx.focusOn(v.x, v.z); ui.note = `A new world: seed ${a.seed}.${kept}`; }
-    else { ctx.bind(a.made); ui.note = `Loaded: ${when(S.t)}.${kept}`; }
+    if (a.act === 'new') { ctx.bind(ctx.createSim({ seed: a.seed })); state.sel = 0; const v = clock().first; ctx.focusOn(v.x, v.z); ui.note = `A new world: seed ${a.seed}.${kept}`; }
+    else { ctx.bind(a.made); ui.note = `Loaded: ${when(clock().t)}.${kept}`; }
     state.snaps.length = 0; ui.vision = ui.lastVision = null;
     update(true);
   }
@@ -215,14 +223,14 @@ export function createClockPane(ctx) {
   // --- the loom: run a copy of the world ahead ---------------------------------------------------------------------------
   const SPANS = { day: [DAY, 2, 'day'], week: [7 * DAY, 2, 'week'], season: [SEASON, 3, 'season'], year: [YEAR, 3, 'year'] };
   function foresee(which = 'year') {
-    const [hours, weight, word] = SPANS[which] || SPANS.year, f = sim.fork(), from = f.S.t, until = f.S.ms + Math.round(hours * MS), lastId = f.S.next, pop0 = f.S.people.length, dead0 = Object.keys(f.S.dead).length, v = ui.vision = { running: true, progress: 0, from, word, hours };
+    const [hours, weight, word] = SPANS[which] || SPANS.year, from = askNow({ q: 'loom', op: 'start', hours, weight }), v = ui.vision = { running: true, progress: 0, from, word, hours };
     const slice = () => {
       if (ui.vision !== v) return;                                            // another world was loaded meanwhile
-      const t0 = performance.now(); while (f.S.ms < until && performance.now() - t0 < 12) f.stepMs(Math.min(until - f.S.ms, 600000));
-      v.progress = 1 - (until - f.S.ms) / (hours * MS);
-      if (f.S.ms < until) { update(true); return requestAnimationFrame(slice); }
-      const evs = f.S.events.filter((e) => e.id >= lastId && e.w >= weight).map((e) => ({ t: e.t, text: e.text, w: e.w }));
-      Object.assign(v, { running: false, events: evs, pop0, pop1: f.S.people.length, births: f.S.events.filter((e) => e.id >= lastId && e.type === 'birth').length, deaths: Object.keys(f.S.dead).length - dead0 });
+      const r = askNow({ q: 'loom', op: 'step', from, budget: 12 }); if (!r) return;        // (the copy is run beside the simulation for 12 ms: tell.js loom)
+      v.progress = r.progress;
+      if (!r.done) { update(true); return requestAnimationFrame(slice); }
+      const evs = r.events;
+      Object.assign(v, { running: false, events: evs, pop0: r.pop0, pop1: r.pop1, births: r.births, deaths: r.deaths });
       const prev = ui.lastVision; if (prev && prev.acted && from < prev.from + prev.hours) { const upTo = Math.min(prev.from + prev.hours, from + hours), mine = new Set(evs.filter((e) => e.t < upTo).map((e) => e.text)), theirs = new Set(prev.events.filter((e) => e.t >= from && e.t < upTo).map((e) => e.text)); v.changed = { fresh: new Set([...mine].filter((t) => !theirs.has(t))), gone: [...theirs].filter((t) => !mine.has(t)) }; }
       ui.lastVision = v; update(true);
     };
@@ -232,7 +240,7 @@ export function createClockPane(ctx) {
   // --- each second (and after anything is done): only what changed is written --------------------------------------------
   let shown = false;
   function update(force = false) {
-    const st = S, rate = state.rate, was = rate || state.was || 1;
+    const st = clock(), rate = state.rate, was = rate || state.was || 1;
     for (const b of stops.children) attr(b, 'aria-pressed', String(+b.dataset.rate === rate));
     set(rateText, !rate ? `Paused (was ${was}×)` : rate === 1 ? '1× · real time: a day takes a day' : `${rate}× · a day takes ${span(86400 / rate)}, a year ${span(86400 * 365 / rate)}`);
     const k = state.skip; attr(skipping, 'hidden', !k); attr(skips, 'hidden', !!k); attr(syncs, 'hidden', !!k);
@@ -245,9 +253,9 @@ export function createClockPane(ctx) {
     const open = !el.hidden;
     if (open) {
       // the head: the time to the second, the day, the weather and the sun
-      const secs = Math.floor(st.ms / 1000) % 86400, cal = sim.calendar(), c = sim.sun();
+      const secs = Math.floor(st.ms / 1000) % 86400, cal = st.cal, c = st.sun;
       set(cBig, `${String(Math.floor(secs / 3600)).padStart(2, '0')}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`);
-      set(cLine, `${SEASONS[cal.season]} ${cal.dos}, Year ${cal.year} · ${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.weather.kind]}, ${Math.round(st.weather.temp)}° · sun up ${hhmm(c.up)}, down ${hhmm(c.down)}`);
+      set(cLine, `${SEASONS[cal.season]} ${cal.dos}, Year ${cal.year} · ${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.sky.kind]}, ${Math.round(st.sky.temp)}° · sun up ${hhmm(c.up)}, down ${hhmm(c.down)}`);
       paintComfort();
       boxes.forEach(([box, html, key], i) => { const kk = key(); if (force || kk !== keys[i] || !shown) { keys[i] = kk; const s = html(); if (box.innerHTML !== s) box.innerHTML = s; } });
     }
@@ -257,7 +265,7 @@ export function createClockPane(ctx) {
   // (or one heading asked for by name: 'kept', the kept valleys)
   function show(seg) { const box = seg === 'kept' ? keptBox.previousElementSibling : segs[seg]; if (box && seg !== 'speed') box.scrollIntoView({ block: 'start' }); else el.scrollTop = 0; }
   // A power was used: note it, and remember that any earlier vision is now out of date.
-  function acted(tool, ev) { const e = S.events.find((x) => x.id === ev); ui.note = e ? e.text : 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; ctx.say(ui.note); update(true); }
+  function acted(tool, ev) { const e = askNow({ q: 'line', id: ev }); ui.note = e ?? 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; ctx.say(ui.note); update(true); }
   update(true);
   return { el, skipping, update, acted, foresee, show, ui };
 }

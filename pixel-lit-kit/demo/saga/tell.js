@@ -11,6 +11,11 @@
 //   ref {ref, want}           what a ref is: {ref, prefix, id, kind, family} and, wanted, name, short, at (where it is,
 //                             [x, z] in tiles), mark; null if it does not resolve
 //   prefixes                  the ref prefixes the teller knows
+//   strip                     the strip's figures: {ms, cal, sky {kind, temp, dry}, pop, hungry [{id, name}], last {id, text}}
+//   clock                     the clock pane's: the strip's, t, sun {h, up, down}, seed, events, gods, first {x, z}
+//   line {id}                 a line's words
+//   save                      the world as a save (a string)
+//   loom {op, ...}            start {hours, weight} -> from; step {from, budget}: a copy of the world run ahead in secret
 //   card {ref, via, also, folds, follow, open}   a card's model in the grammar's order (shell.js model), each link part
 //                             already decided (one that may not be followed is words), every section with how it is drawn
 //                             (row, heading, live, stamp, act); the names of its Also and link chips; the bodies of the
@@ -24,10 +29,13 @@
 //   tell {x, z}               what a tap that opens nothing says, or null
 //   pick {kind, x, z, s}      a still picker's candidates (tell/lines.js pick)
 //   list {kind}               a pickable kind's refs
+//   map {op}                  the map's: key (when to ask for the land again), land ({N, rgba}), dots (fires, wolves,
+//                             people), names (villages, places), stamp and pins (the pins of a span, and the words for
+//                             the pin chosen: tell/map.js), why
 //   founding                  the founding line, as html (the first visit's first step)
 // A question may carry views (the viewer's own: what is unfolded, tell/base.js keepView), taken first; an answer that
 // changed them hands them back (views).
-import { UI, bindWorld, asked, views, elOf } from './tell/base.js?b=36';
+import { UI, bindWorld, asked, views, elOf, sim, S } from './tell/base.js?b=36';
 import * as cards from './tell/cards.js?b=36';
 import * as lives from './tell/lives.js?b=36';
 import * as village from './tell/book_village.js?b=36';
@@ -35,18 +43,22 @@ import * as people from './tell/book_people.js?b=36';
 import * as chronicle from './tell/book_chronicle.js?b=36';
 import * as lore from './tell/book_lore.js?b=36';
 import * as lines from './tell/lines.js?b=36';
+import * as map from './tell/map.js?b=36';
 import { isLink } from './page/links.js?b=36';
+import { MS } from './sim.js?b=36';
 
 let made = false;
 export function createTeller() {
   if (!made) { made = true; for (const m of [cards, village, people, chronicle, lore, lives]) m.install(); }
   return { bind: bindWorld, answer, UI };
 }
-// a link part that may be followed stays one; any other is its words (the page draws every link it is handed)
+// a link part that may be followed stays one; any other is its words (the page draws every link it is handed). (A link
+// part is {ref, text} and nothing else: a card's model, which has a ref too, is not one.)
+const linkPart = (x) => isLink(x) && Object.keys(x).every((k) => k === 'ref' || k === 'text');
 function decided(x) {
   if (Array.isArray(x)) return x.map(decided);
   if (x && typeof x === 'object') {
-    if (isLink(x)) return UI.linkable(x.ref) ? { ref: x.ref, text: x.text } : x.text;
+    if (linkPart(x)) return UI.linkable(x.ref) ? { ref: x.ref, text: x.text } : x.text;
     const o = {}; for (const k in x) o[k] = decided(x[k]); return o;
   }
   return x;
@@ -92,7 +104,7 @@ function card(req) {
 // the refs a card's words link to (so that a page asking away knows them when they are followed)
 function refsIn(x, out = []) {
   if (Array.isArray(x)) { for (const y of x) refsIn(y, out); return out; }
-  if (x && typeof x === 'object') { if (isLink(x)) out.push(x.ref); else for (const k in x) refsIn(x[k], out); return out; }
+  if (x && typeof x === 'object') { if (linkPart(x)) out.push(x.ref); else for (const k in x) refsIn(x[k], out); return out; }
   if (typeof x === 'string' && x.includes('data-ref="')) for (const m of x.matchAll(/data-ref="([a-z]+\d[^"]*)"/g)) out.push(m[1]);
   return out;
 }
@@ -118,11 +130,43 @@ function book(req) {
   }
 }
 const books = () => UI.books().map((b) => ({ id: b.id, order: b.order, label: b.label, key: b.key, question: b.question, help: b.help, swipe: !!b.swipe, bar: b.bar, card: !!b.card, why: !!b.why, act: !!b.act, marks: !!b.marks, find: !!b.find }));
+// the strip's figures (page/furniture.js second): the clock, the day, the sky, how many live, who is hungry, what last happened
+function strip() {
+  const w = S.weather, e = S.events[S.events.length - 1];
+  return { ms: S.ms, cal: sim.calendar(), sky: { kind: w.kind, temp: w.temp, dry: w.dry }, pop: S.people.length,
+    hungry: S.villages.filter((v) => v.pop && v.cond.famine).map((v) => ({ id: v.id, name: v.name })), last: e ? { id: e.id, text: e.text } : null };
+}
+// the clock pane's figures (page/clockpane.js): the strip's, the sun, the world's seed, how many lines are remembered and
+// acts of god, and where the first village stands
+function clock() {
+  const c = sim.sun(), v = S.villages[0];
+  return { ...strip(), t: S.t, sun: { h: c.h, up: c.up, down: c.down }, seed: S.seed, events: S.events.length, gods: S.gods, first: v ? { x: v.x, z: v.z } : null };
+}
+// the loom (page/clockpane.js foresee): a copy of the world run ahead in secret, a slice at a time; never the world itself
+let loom = null;
+function weave(req) {
+  if (req.op === 'start') {
+    const f = sim.fork(), hours = req.hours;
+    loom = { f, from: f.S.t, until: f.S.ms + Math.round(hours * MS), hours, weight: req.weight, lastId: f.S.next, pop0: f.S.people.length, dead0: Object.keys(f.S.dead).length };
+    return loom.from;
+  }
+  const l = loom; if (!l || l.from !== req.from) return null;
+  const f = l.f, t0 = performance.now(); while (f.S.ms < l.until && performance.now() - t0 < (req.budget || 12)) f.stepMs(Math.min(l.until - f.S.ms, 600000));
+  const progress = 1 - (l.until - f.S.ms) / (l.hours * MS);
+  if (f.S.ms < l.until) return { done: false, progress };
+  loom = null;
+  return { done: true, progress, events: f.S.events.filter((e) => e.id >= l.lastId && e.w >= l.weight).map((e) => ({ t: e.t, text: e.text, w: e.w })), pop0: l.pop0, pop1: f.S.people.length, births: f.S.events.filter((e) => e.id >= l.lastId && e.type === 'birth').length, deaths: Object.keys(f.S.dead).length - l.dead0 };
+}
 function answer(req) {
   if (req.views) views.set(req.views);
   switch (req.q) {
     case 'ref': return fact(req.ref, req.want);
-    case 'prefixes': return UI.prefixes ? UI.prefixes() : [];
+    case 'prefixes': return UI.refPrefixes();
+    case 'strip': return strip();
+    case 'clock': return clock();
+    case 'line': { const e = S.events.find((x) => x.id === req.id); return e ? e.text : null; }
+    case 'save': return sim.save();
+    case 'loom': return weave(req);
     case 'card': return card(req);
     case 'body': return bodyOf(req.ref, req.key, req.via);
     case 'act': return act(req);
@@ -132,7 +176,17 @@ function answer(req) {
     case 'tell': return lines.tell(req.x, req.z);
     case 'pick': return lines.pick(req.kind, req.x, req.z, req.s);
     case 'list': return lines.list(req.kind);
-    case 'founding': { const S = UI.sim.S, f = S.events.find((e) => e.type === 'founding'); return f ? cards.evText(f) : ''; }
+    case 'map': switch (req.op) {                                                    // (page/map.js: tell/map.js)
+      case 'key': return map.landKey();
+      case 'land': return map.land();
+      case 'dots': return map.dots();
+      case 'names': return map.names();
+      case 'stamp': return map.pinStamp();
+      case 'pins': return map.pins(req);
+      case 'why': return map.why(req);
+      default: return null;
+    }
+    case 'founding': { const f = S.events.find((e) => e.type === 'founding'); return f ? cards.evText(f) : ''; }
     default: throw new Error(`the teller has no answer to '${req.q}'`);
   }
 }

@@ -63,7 +63,7 @@ export function createShell(env = {}) {
   Object.defineProperty(UI, 'sim', { get: () => sim, enumerable: true });
 
   // --- refs (refs.js) -------------------------------------------------------------------------------------------------
-  Object.assign(UI, { refKind: R.refKind, parse: R.parse, resolve: R.resolve, nameOf: R.nameOf, shortOf: R.shortOf, posOf: R.posOf, markOf: R.markOf, linkable: R.linkable, kindOf: R.kindOf, refSpec: R.spec });
+  Object.assign(UI, { refKind: R.refKind, parse: R.parse, resolve: R.resolve, nameOf: R.nameOf, shortOf: R.shortOf, posOf: R.posOf, markOf: R.markOf, linkable: R.linkable, kindOf: R.kindOf, refSpec: R.spec, refPrefixes: R.prefixes });
   UI.refOf = refOf;
 
   // --- text with links (links.js) -------------------------------------------------------------------------------------

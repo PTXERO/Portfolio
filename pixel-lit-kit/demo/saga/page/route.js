@@ -17,12 +17,17 @@ const facts = new Map();                                                        
 const views = { v: 0, data: null }, told = new Map();                              // the viewer's own, and which teller has which
 // serve(teller): the teller in this page (demo/saga.js, when a world is bound); runAway(port): the worker's (or null)
 export function serve(t) { here = t; told.delete(t); }
-export function runAway(port) { if (away) told.delete(away); away = port; facts.clear(); }
+// (when the run ends, what the worker had not yet answered is asked here)
+export function runAway(port) {
+  if (port === away) return;
+  const was = away; if (was) told.delete(was); away = port; facts.clear();
+  if (was && was.drain) for (const [req, done] of was.drain()) ask(req, done, 'here');
+}
 export const isAway = () => !!away;
 function hand(req, who) { if (views.data && told.get(who) !== views.v) { req.views = views.data; told.set(who, views.v); } return req; }
 function took(a, who) { if (a && a.views) { views.v++; views.data = a.views; told.set(who, views.v); } if (a && a.facts && who === away) for (const r in a.facts) facts.set(r, a.facts[r]); return a; }
 export function ask(req, done = null, where = 'live') {
-  if (where === 'live' && away) { const who = away; who.send(hand({ ...req }, who), (a) => { took(a, who); done?.(a); }); return undefined; }
+  if (where === 'live' && away) { const who = away; who.send(hand({ ...req, ...(req.q === 'card' ? { facts: true } : {}) }, who), (a) => { took(a, who); done?.(a); }); return undefined; }
   if (!here) { done?.(null); return null; }
   const a = took(here.answer(hand(req, here)), here); done?.(a); return a;
 }
@@ -33,7 +38,7 @@ export const askNow = (req) => ask(req, null, 'here');
 const lastAway = new Map();
 export function live(req, key, later) {
   if (!away) { lastAway.clear(); return ask(req); }
-  ask(req, (a) => { lastAway.set(key, a); later?.(a); });
+  ask(req, (a) => { const was = lastAway.get(key); lastAway.set(key, a); if (later && JSON.stringify(a) !== JSON.stringify(was)) later(a); });   // (told only of a change)
   return lastAway.has(key) ? lastAway.get(key) : askNow(req);
 }
 

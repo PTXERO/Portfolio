@@ -91,7 +91,7 @@ const HELPERS = () => {
     q('.fold', find()).click(); out.folded = !box(); return out;
   };
   // where a place on the land stands on the screen now
-  const screen = (x, z) => { const cv = document.getElementById('stage'), r = cv.getBoundingClientRect(), half = sg.sim.S.N / 2, v = sg.stage.focus.clone().set(x - half, 0, z - half).project(sg.stage.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+  const screen = (x, z) => { const cv = document.getElementById('stage'), r = cv.getBoundingClientRect(), half = sg.testDoor.sim.S.N / 2, v = sg.stage.focus.clone().set(x - half, 0, z - half).project(sg.stage.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
   window.__lp = { q, qa, sentence, closeAll, settle, card, sec, wide, small, taps, contrast, print, phone, unfold, screen };
 };
 
@@ -110,7 +110,7 @@ const HELPERS = () => {
     const b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
     const { createSim } = await import(`./demo/saga/sim.js${b}`), text = await (await fetch('/ch/world')).text(); sg.setRate(0); sg.bind(createSim({ state: text }));
     sg.layout(true); window.__T = 5000; window.__fr = (n) => { for (let i = 0; i < n; i++) { window.__T += 100; sg.frame(window.__T); } }; window.__fr(3); sg.furniture.second();
-    const st = sg.sim.story; window.__asked = {};
+    const st = sg.testDoor.sim.story; window.__asked = {};
     for (const k of Object.keys(st)) { const f = st[k]; if (typeof f !== 'function') continue; window.__asked[k] = 0; st[k] = (...a) => { window.__asked[k]++; return f(...a); }; }
   });
   await page.evaluate(HELPERS);
@@ -119,12 +119,12 @@ const HELPERS = () => {
   const keptRun = keptChecks().catch((e) => { check('the checks of the kept copy ran to their end', false, String(e && e.stack ? e.stack : e).slice(0, 500)); });
   const rest = (label) => page.evaluate(async () => {
     const sg = window.saga, sum = () => Object.values(window.__asked).reduce((a, b) => a + b, 0); await window.__lp.closeAll(); sg.furniture.second();
-    const a = sum(), t = sg.sim.S.t;
+    const a = sum(), t = sg.testDoor.sim.S.t;
     sg.setRate(1); for (let i = 0; i < 12; i++) { window.__fr(4); sg.furniture.second(); } await new Promise((r) => setTimeout(r, 300)); sg.furniture.second(); sg.setRate(0);
-    return { asked: sum() - a, lived: (sg.sim.S.t - t) * 3600, book: sg.UI.state.book, stack: sg.UI.state.stack.length, map: sg.furniture.map.ui.big, questions: Object.keys(window.__asked).length };
+    return { asked: sum() - a, lived: (sg.testDoor.sim.S.t - t) * 3600, book: sg.UI.state.book, stack: sg.UI.state.stack.length, map: sg.furniture.map.ui.big, questions: Object.keys(window.__asked).length };
   });
   const phones = {};                                                               // what each view measured at the phone's size
-  const h0 = await page.evaluate(() => window.saga.sim.hash());
+  const h0 = await page.evaluate(() => window.saga.testDoor.sim.hash());
   console.log(`(the page ready, the world bound, in ${secs(T0)} s)`);
 
   // ---- rest: everything closed, the world living at 1x ----------------------------------------------------------------------
@@ -132,24 +132,24 @@ const HELPERS = () => {
     const r = await rest();
     check(`with everything closed the page asks sim.story nothing (${r.asked} of its ${r.questions} questions over twelve of the page's seconds, the world living at 1x: ${r.lived.toFixed(0)} s of it)`, r.asked === 0 && !r.book && !r.stack && !r.map && r.lived > 0, JSON.stringify(r));
   }
-  const h1 = await page.evaluate(() => window.saga.sim.hash());      // (the world a little older: every check below is against this)
+  const h1 = await page.evaluate(() => window.saga.testDoor.sim.hash());      // (the world a little older: every check below is against this)
   lap('start and rest');
 
   // ---- life: a living person's, opened from their card ------------------------------------------------------------------------
   const who = await page.evaluate(() => {
-    const sg = window.saga, st = sg.sim.story, S = sg.sim.S, lifeOf = (id) => st.life(id);
+    const sg = window.saga, st = sg.testDoor.sim.story, S = sg.testDoor.sim.S, lifeOf = (id) => st.life(id);
     const living = S.people.filter((p) => !p.gone).map((p) => lifeOf(p.id)).filter(Boolean).sort((a, b) => b.lines - a.lines)[0];
     const dead = Object.values(S.dead).map((d) => lifeOf(d.id)).filter((L) => L && L.death && L.death.grave && L.death.by != null && L.routine.some((r) => r.n > 1)).sort((a, b) => (b.death.why ? 1 : 0) - (a.death.why ? 1 : 0) || b.lines - a.lines)[0];
     return { living: living.id, dead: dead ? dead.id : null };
   });
   const lifeOn = async (id, kind) => {
     // the card as a tap opens it, the sheet not pulled up: where the row to the life and the family stands in it
-    const tap = await page.evaluate(async (id) => { const { q, card } = window.__lp; await card(`p${id}`, false); const row = q('.cardpane .card2 .row[data-key=go]'), r = row.getBoundingClientRect(), pane = q('.cardpane').getBoundingClientRect(), under = row.previousElementSibling; return { sheet: window.saga.UI.state.sheet, top: Math.round(r.top), bottom: Math.round(r.bottom), paneTop: Math.round(pane.top), paneBottom: Math.round(Math.min(pane.bottom, innerHeight)), under: under ? under.className : '', sex: window.saga.UI.resolve(`p${id}`).rec.sex }; }, id);
+    const tap = await page.evaluate(async (id) => { const { q, card } = window.__lp; await card(`p${id}`, false); const row = q('.cardpane .card2 .row[data-key=go]'), r = row.getBoundingClientRect(), pane = q('.cardpane').getBoundingClientRect(), under = row.previousElementSibling; return { sheet: window.saga.UI.state.sheet, top: Math.round(r.top), bottom: Math.round(r.bottom), paneTop: Math.round(pane.top), paneBottom: Math.round(Math.min(pane.bottom, innerHeight)), under: under ? under.className : '', sex: window.saga.testDoor.told.resolve(`p${id}`).rec.sex }; }, id);
     await page.evaluate(() => window.__lp.settle());
     const go = await page.evaluate(() => { const { qa } = window.__lp, a = qa('.cardpane .card2 .row[data-key=go] a'), row = a[0] && a[0].closest('.row'), first = document.querySelector('.cardpane .card2 .c-secs [data-key]'); return { links: a.map((x) => x.textContent), refs: a.map((x) => x.dataset.ref), h: a.map((x) => Math.round(x.getBoundingClientRect().height)), first: first ? first.dataset.key : '', top: Math.round(row.getBoundingClientRect().top), screen: innerHeight }; }); go.tap = tap;
     await page.tap(`.cardpane .card2 .row[data-key=go] a[data-ref="life${id}"]`);
     const r = await page.evaluate(async (id) => {
-      const { q, qa, sentence, sec, unfold, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.sim.story, S = sg.sim.S; settle();
+      const { q, qa, sentence, sec, unfold, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.testDoor.sim.story, S = sg.testDoor.sim.S; settle();
       const L = st.life(id), cardEl = q('.cardpane .card2'), m = sec('mattered'), e = sec('everyday');
       const mrows = qa('li.cl.st[data-m]', m), rrows = e ? qa('li.cl.st[data-r]', e) : [];
       const rowOf = (li, x) => ({ text: sentence(q('.cl-t', li)), want: x.text, time: q('time', li).textContent, title: q('time', li).title, place: q('.cl-v', li) ? q('.cl-v', li).textContent : '', v: x.v != null ? (S.villages.find((v) => v.id === x.v) || {}).name || '' : '', n: +li.dataset.n, fold: q('.fold', li) ? q('.fold', li).textContent : '', why: !!q('.why2', li), there: q('.there', li) ? q('.there', li).dataset.go : null, sentW: q('.cl-t', li).getBoundingClientRect().width, rowW: li.getBoundingClientRect().width });
@@ -193,7 +193,7 @@ const HELPERS = () => {
     if (r.thereAt >= 0) {
       await page.evaluate((i) => window.__lp.q(`li.cl.st[data-m="${i}"] .there`, window.__lp.sec('mattered')).scrollIntoView({ block: 'center' }), r.thereAt);
       await page.tap(`.cardpane .card2 details.sec[data-key=mattered] li.cl.st[data-m="${r.thereAt}"] .there`);
-      const t = await page.evaluate(() => { const sg = window.saga; return { fly: sg.state.fly && { ...sg.state.fly }, half: sg.sim.S.N / 2, sheet: sg.UI.state.sheet, top: sg.UI.top() }; });
+      const t = await page.evaluate(() => { const sg = window.saga; return { fly: sg.state.fly && { ...sg.state.fly }, half: sg.testDoor.sim.S.N / 2, sheet: sg.UI.state.sheet, top: sg.UI.top() }; });
       check(`'Go there' on a thing that mattered flies the picture to the place (${r.at.x}, ${r.at.z}) and lets the sheet down, the life still on the stack`, !!t.fly && Math.abs(t.fly.x - (r.at.x - t.half)) < 1e-6 && Math.abs(t.fly.z - (r.at.z - t.half)) < 1e-6 && t.sheet !== 'full' && t.top === `life${who.living}`, JSON.stringify(t));
     } else check('a thing that mattered has a place to go to', false, 'none on this life');
     const back = await page.evaluate(async (want) => { const UI = window.saga.UI; UI.back(); for (let i = 0; i < 100 && UI.top() !== want; i++) await new Promise((r) => setTimeout(r, 5)); return UI.top(); }, `p${who.living}`);
@@ -223,7 +223,7 @@ const HELPERS = () => {
   // ---- tree: three generations, a dead forebear, the family's name -------------------------------------------------------------
   {
     const pick = await page.evaluate(() => {
-      const sg = window.saga, st = sg.sim.story, S = sg.sim.S, all = [...S.people.filter((p) => !p.gone).map((p) => p.id), ...Object.values(S.dead).map((d) => d.id)], three = [], deadUp = [], both = [];
+      const sg = window.saga, st = sg.testDoor.sim.story, S = sg.testDoor.sim.S, all = [...S.people.filter((p) => !p.gone).map((p) => p.id), ...Object.values(S.dead).map((d) => d.id)], three = [], deadUp = [], both = [];
       for (const id of all) { const F = st.family(id); if (!F) continue; const up = [...F.grandparents, F.mother, F.father].filter(Boolean), g3 = F.grandparents.length > 0 && !!(F.mother || F.father), d = up.some((n) => n.dead); if (g3) three.push(id); if (d) deadUp.push(id); if (g3 && d) both.push(id); }
       const living = new Set(S.people.filter((p) => !p.gone).map((p) => p.id));
       return { people: all.length, three, deadUp: deadUp.length, both, dead: deadUp.find((id) => living.has(id)) ?? deadUp[0] };
@@ -232,7 +232,7 @@ const HELPERS = () => {
       await page.evaluate((id) => window.__lp.card(`p${id}`), id);
       await page.tap(`.cardpane .card2 .row[data-key=go] a[data-ref="kin${id}"]`);
       return page.evaluate((id) => {
-        const { q, qa, sec, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.sim.story; settle();
+        const { q, qa, sec, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.testDoor.sim.story; settle();
         const F = st.family(id), c = q('.cardpane .card2'), t = sec('tree'), heads = qa('h4.hh', t).map((h) => h.textContent), rows = qa('li.who', t);
         const row = (li) => ({ ref: li.dataset.ref || '', name: q('.nm b', li).textContent, small: q('.nm small', li).textContent, dead: li.classList.contains('dead'), self: li.classList.contains('self'), g: +li.style.getPropertyValue('--g'), left: Math.round(q('.fc', li).getBoundingClientRect().left), right: Math.round(li.getBoundingClientRect().right), h: Math.round(li.getBoundingClientRect().height), links: !!li.dataset.ref && UI.linkable(li.dataset.ref), grey: getComputedStyle(q('.nm b', li)).color });
         const group = (title) => { const h = qa('h4.hh', t).find((x) => x.textContent === title), ul = h && h.nextElementSibling; return ul && ul.matches('ul.rows') ? qa('li.who', ul).map(row) : []; };
@@ -255,8 +255,8 @@ const HELPERS = () => {
     // the family's name
     await page.tap(`.cardpane .card2 a[data-ref="${b.nameLink}"]`);
     const n = await page.evaluate(() => {
-      const { q, qa, sec, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.sim.story; settle();
-      const c = q('.cardpane .card2'), rec = UI.resolve(UI.top()).rec, N = st.familyName(rec.family), rows = qa('li.who', sec('people'));
+      const { q, qa, sec, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.testDoor.sim.story; settle();
+      const c = q('.cardpane .card2'), rec = sg.testDoor.told.resolve(UI.top()).rec, N = st.familyName(rec.family), rows = qa('li.who', sec('people'));
       return { top: UI.top(), name: q('.c-head h2', c).textContent.trim(), sub: q('.c-head p.sub', c).textContent, now: q('p.now', c).textContent, rows: rows.length, n: N.n, living: N.living, dead: N.dead, refs: rows.map((li) => li.dataset.ref), want: N.people.map((p) => `p${p.id}`), born: N.people.every((p, i) => !i || p.born >= N.people[i - 1].born), how: rows.slice(0, 3).map((li) => q('.nm small', li).textContent), deadRows: rows.filter((li) => li.classList.contains('dead')).length, villages: N.villages.map((x) => `${x.n} in ${x.name}`), phone: phone('.cardpane') };
     });
     phones.name = n.phone; numbers.name = { name: n.name, people: n.n, living: n.living, dead: n.dead };
@@ -268,10 +268,10 @@ const HELPERS = () => {
   // ---- village: its history first and open (how it began, its stories by year), then whom it looked to and its numbers ---------
   {
     const r = await page.evaluate(async () => {
-      const { q, qa, sentence, phone, closeAll, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.sim.story, S = sg.sim.S;
+      const { q, qa, sentence, phone, closeAll, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.testDoor.sim.story, S = sg.testDoor.sim.S;
       const vid = (S.villages.map((v) => st.village(v.id)).filter((V) => V && V.parent != null && V.founded && V.founded.why).sort((a, b) => b.lines - a.lines)[0] || {}).id;
       await closeAll(); UI.openBook('village', String(vid)); settle(); await new Promise((res) => setTimeout(res, 60));
-      const sec = (k) => q(`.bkbody details.sec[data-key="${k}"]`), V = st.village(vid), body = q('.bkbody'), day = (t) => sg.sim.calendar(t).day;
+      const sec = (k) => q(`.bkbody details.sec[data-key="${k}"]`), V = st.village(vid), body = q('.bkbody'), day = (t) => sg.testDoor.sim.calendar(t).day;
       // the page as it opens: what stands on it in order, and what is open without a tap
       const out = { id: vid, name: V.name, parent: (S.villages.find((v) => v.id === V.parent) || {}).name, order: qa('.bkbody h3.sec-h, .bkbody details.sec').map((x) => x.dataset.key), heads: qa('.bkbody h3.sec-h').map((x) => x.textContent), open: qa('.bkbody details.sec').filter((d) => d.open).map((d) => d.dataset.key), firstTop: Math.round(q('.bkbody h3.sec-h').getBoundingClientRect().top), bodyBottom: Math.round(body.getBoundingClientRect().bottom) };
       // how it began: one story, its why open under it; 'Show all N lines' unfolds the leaving and the founding as written
@@ -332,7 +332,7 @@ const HELPERS = () => {
   // ---- pins: the big map, a year at a time ------------------------------------------------------------------------------------------
   {
     const state = () => page.evaluate(() => {
-      const { q, qa, phone } = window.__lp, sg = window.saga, st = sg.sim.story, M = sg.furniture.map, P = M.pins, panel = q('.mappins'), cv = q('canvas.map'), k = cv.width / sg.sim.S.N;
+      const { q, qa, phone } = window.__lp, sg = window.saga, st = sg.testDoor.sim.story, M = sg.furniture.map, P = M.pins, panel = q('.mappins'), cv = q('canvas.map'), k = cv.width / sg.testDoor.sim.S.N;
       const A = P.all ? st.pins('all', { gap: P.gap }) : st.pins({ year: P.year }, { gap: P.gap }), list = P.list;
       let apart = Infinity, overlap = 0; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const dx = Math.abs(list[i].x - list[j].x) * k, dy = Math.abs(list[i].z - list[j].z) * k; apart = Math.min(apart, Math.hypot(dx, dy)); if (dx < 21 && dy < 17) overlap++; }
       const r = panel.getBoundingClientRect(), m = cv.getBoundingClientRect();
@@ -357,7 +357,7 @@ const HELPERS = () => {
       b.year === a.year - 1 && c.year === a.year - 2 && b.span === `Year ${b.year}` && b.says === sayOf(b) && c.says === sayOf(c) && b.inYear && c.inYear && b.keys.join() !== a.keys.join() && c.keys.join() !== b.keys.join() && shared < b.shown && b.shown === Math.min(20, b.clear) && c.shown === Math.min(20, c.clear) && b.later === false && d.year === a.year && d.keys.join() === a.keys.join(), JSON.stringify({ b: [b.year, b.pins, b.shown], c: [c.year, c.pins, c.shown], shared }));
     // a pin the record gives no spot: it stands at the fire of the one village its story is of, and says so
     const loose = await page.evaluate(() => {
-      const { q, qa } = window.__lp, sg = window.saga, st = sg.sim.story, S = sg.sim.S, M = sg.furniture.map, P = M.pins, panel = q('.mappins'), vil = (id) => S.villages.find((v) => v.id === id);
+      const { q, qa } = window.__lp, sg = window.saga, st = sg.testDoor.sim.story, S = sg.testDoor.sim.S, M = sg.furniture.map, P = M.pins, panel = q('.mappins'), vil = (id) => S.villages.find((v) => v.id === id);
       const out = { asked: 0, inexact: 0, bad: [], unplaced: 0, both: 0 };
       for (const sp of ['all', ...st.years().map((y) => ({ year: y.year }))]) {
         const A = st.pins(sp, { gap: P.gap }); out.asked++; out.unplaced += A.unplaced.length;
@@ -381,11 +381,11 @@ const HELPERS = () => {
       loose.unWant > 0 && loose.both === 0 && loose.unRows.length === loose.unWant && loose.unRows.join('|') === loose.unTexts.join('|') && loose.unFirst === Math.min(4, loose.unWant) && loose.unH >= 44 && loose.unRefs && loose.unSays === `${loose.unWant} stories of Year ${a.year} are of no one place (of several villages, or of none) and have no pin, what mattered most first:` && !!loose.wedding && !loose.pinTexts.includes(loose.wedding), JSON.stringify({ want: loose.unWant, rows: loose.unRows.length, both: loose.both, says: loose.unSays, wedding: loose.wedding }));
     // the names give way to the pins; under a past year a name not yet given is grey, and a pin says "where ... now is"
     const lettered = () => page.evaluate(() => {
-      const { q } = window.__lp, sg = window.saga, S = sg.sim.S, M = sg.furniture.map, P = M.pins, cv = q('canvas.map'), k = cv.width / S.N, W = cv.width, H = cv.height;
+      const { q } = window.__lp, sg = window.saga, S = sg.testDoor.sim.S, M = sg.furniture.map, P = M.pins, cv = q('canvas.map'), k = cv.width / S.N, W = cv.width, H = cv.height;
       const box = (p) => { const x = Math.max(1, Math.min(W - 22, Math.round(p.x * k) - 10)), y = Math.max(1, Math.min(H - 18, Math.round(p.z * k) - 8)); return [x, y, x + 21, y + 17]; };
       const names = M.names(), boxes = P.list.map(box), hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], rect = ([, x0, y0, w]) => [x0, y0 - 11, x0 + w, y0 + 1];
       const cut = names.filter((n) => boxes.some((b) => hit(rect(n), b))).map((n) => n[4]), crossed = []; for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (hit(rect(names[i]), rect(names[j]))) crossed.push(`${names[i][4]} / ${names[j][4]}`);
-      const y = sg.sim.story.years().find((x) => x.year === P.year), grey = names.filter((n) => n[5] === '#9a917f').map((n) => n[0]);
+      const y = sg.testDoor.sim.story.years().find((x) => x.year === P.year), grey = names.filter((n) => n[5] === '#9a917f').map((n) => n[0]);
       const lateV = P.all || y.now ? [] : S.villages.filter((v) => v.founded >= y.to).map((v) => `v${v.id}`), latePl = P.all || y.now ? [] : S.places.filter((pl) => pl.t != null && pl.t >= y.to).map((pl) => `pl${pl.id}`), shown = new Set(names.map((n) => n[0]));
       return { span: P.all ? 'all years' : `Year ${P.year}`, names: names.length, villages: names.filter((n) => n[0][0] === 'v').length, wantVillages: S.villages.length, places: S.places.length, out: S.places.filter((pl) => !shown.has(`pl${pl.id}`)).map((pl) => pl.name), cut, crossed, grey, want: [...lateV, ...latePl.filter((r) => shown.has(r))], says: q('.mappins .mp-late') ? q('.mappins .mp-late').textContent : '' };
     });
@@ -393,7 +393,7 @@ const HELPERS = () => {
     await page.evaluate(() => { const M = window.saga.furniture.map, P = M.pins; P.all = true; P.sel = null; M.update(); M.drawMap(); });
     const nAll = await lettered();
     const y1 = await page.evaluate(() => {
-      const { q } = window.__lp, sg = window.saga, M = sg.furniture.map, P = M.pins, panel = q('.mappins'); P.all = false; P.year = sg.sim.story.years()[0].year; P.sel = null; M.update(); M.drawMap();
+      const { q } = window.__lp, sg = window.saga, M = sg.furniture.map, P = M.pins, panel = q('.mappins'); P.all = false; P.year = sg.testDoor.sim.story.years()[0].year; P.sel = null; M.update(); M.drawMap();
       const p = P.list.find((x) => x.place && !x.place.named), n = P.list.find((x) => x.place && x.place.named), read = (x) => { if (!x) return ''; P.sel = x.key; P.top = true; M.update(); M.drawMap(); return q('.mp-w .cl-v', panel) ? q('.mp-w .cl-v', panel).textContent : ''; };
       const out = { late: p ? { name: p.place.name, says: read(p) } : null, named: n ? { name: n.place.name, says: read(n) } : null, notYet: P.ans.pins.filter((x) => x.place && !x.place.named).length, placed: P.ans.pins.filter((x) => x.place).length }; P.sel = null; M.update(); M.drawMap(); return out;
     });
@@ -405,10 +405,10 @@ const HELPERS = () => {
     check(`under a past year the map says what was not yet there: in ${n1.span} the ${n1.grey.length} names given later are grey and the panel says so ("${n1.says}"); a pin at a place named later says "${y1.late ? y1.late.says : ''}" (${y1.notYet} of that year's ${y1.placed} pins at a named place); this year and all years have no grey name`,
       n1.grey.length > 0 && n1.grey.slice().sort().join() === n1.want.slice().sort().join() && /^The map shows the land as it is today: a name in grey had not yet been given at the end of Year \d+\.$/.test(n1.says) && n10.grey.length === 0 && nAll.grey.length === 0 && !n10.says && !nAll.says && !!y1.late && y1.late.says.startsWith(`where ${y1.late.name} now is`) && (!y1.named || y1.named.says.startsWith(y1.named.name)), JSON.stringify({ grey: n1.grey, want: n1.want, says: n1.says, y1 }));
     // a tap on a pin: the third by worth
-    const spot = await page.evaluate(() => { const sg = window.saga, cv = document.querySelector('canvas.map'), r = cv.getBoundingClientRect(), p = sg.furniture.map.pins.list[2], N = sg.sim.S.N; return { x: r.left + cv.clientLeft + p.x * cv.clientWidth / N, y: r.top + cv.clientTop + p.z * cv.clientHeight / N, key: p.key }; });
+    const spot = await page.evaluate(() => { const sg = window.saga, cv = document.querySelector('canvas.map'), r = cv.getBoundingClientRect(), p = sg.furniture.map.pins.list[2], N = sg.testDoor.sim.S.N; return { x: r.left + cv.clientLeft + p.x * cv.clientWidth / N, y: r.top + cv.clientTop + p.z * cv.clientHeight / N, key: p.key }; });
     await page.touchscreen.tap(spot.x + 2, spot.y - 2);
     const t = await page.evaluate(() => {
-      const { q, qa, sentence, phone } = window.__lp, sg = window.saga, st = sg.sim.story, P = sg.furniture.map.pins, panel = q('.mappins'), p = P.ans.pins.find((x) => x.key === P.sel), v = p && p.v != null ? sg.sim.S.villages.find((x) => x.id === p.v) : null;
+      const { q, qa, sentence, phone } = window.__lp, sg = window.saga, st = sg.testDoor.sim.story, P = sg.furniture.map.pins, panel = q('.mappins'), p = P.ans.pins.find((x) => x.key === P.sel), v = p && p.v != null ? sg.testDoor.sim.S.villages.find((x) => x.id === p.v) : null;
       const out = { sel: P.sel, no: q('.mp-pin .mp-span', panel) ? q('.mp-pin .mp-span', panel).childNodes[0].textContent : '', text: q('.mp-t', panel) ? sentence(q('.mp-t', panel)) : '', want: p ? p.text : '', place: q('.mp-w .cl-v', panel) ? q('.mp-w .cl-v', panel).textContent : '', v: v ? v.name : '', date: q('.mp-w a.ln, .mp-w time', panel) ? q('.mp-w a.ln, .mp-w time', panel).textContent : '', go: q('.mp-foot .there', panel) ? q('.mp-foot .there', panel).dataset.go : '', at: p ? `${p.x},${p.z}` : '', n: p ? p.n : 0, of: p ? p.of : 0, exact: p ? p.exact : null, spot: q('.mp-s', panel) ? q('.mp-s', panel).textContent : '', fold: q('[data-pin=lines]', panel) ? q('[data-pin=lines]', panel).textContent : '' };
       const foot = q('.mp-foot', panel).getBoundingClientRect(), box = panel.getBoundingClientRect(); out.foot = [Math.round(foot.top), Math.round(foot.bottom), Math.round(box.bottom)]; out.phone = phone('.mappins');
       if (q('[data-pin=lines]', panel)) { q('[data-pin=lines]', panel).click(); const rows = qa('.mp-lines > ol.chron > li.cl', q('.mappins')), sc = q('.mappins .mp-scroll').getBoundingClientRect(); out.linesAt = [Math.round(q('.mappins .mp-lines').getBoundingClientRect().top), Math.round(sc.top), Math.round(sc.bottom), Math.round(q('.mappins .mp-foot').getBoundingClientRect().top)]; out.lineTimes = qa('.mp-lines time', q('.mappins')).map((x) => x.textContent); out.lines = rows.reduce((k, x) => k + (+x.dataset.k || 1), 0); out.more = q('.mappins .mp-lines > button.more') ? q('.mappins .mp-lines > button.more').textContent : ''; q('.mappins [data-pin=lines]').click(); }
@@ -419,7 +419,7 @@ const HELPERS = () => {
       t.sel === spot.key && /^Number 3 of \d+$/.test(t.no) && t.text === t.want && t.text.length > 0 && bare.test(t.date) && (!t.v || t.place.includes(t.v)) && t.go === t.at && t.foot[1] <= t.foot[2] + 1 && (t.n > 1 ? t.linesAt[0] >= t.linesAt[1] - 1 && t.linesAt[0] < t.linesAt[2] - 40 && t.linesAt[2] <= t.linesAt[3] + 1 && t.lineTimes.length > 0 && t.lineTimes.every((x) => bare.test(x)) : true) && (t.n > 1 ? (t.fold === (t.n === 2 ? 'Show both lines' : `Show all ${t.n} lines`) && (t.lines === t.n || /more of its lines/.test(t.more))) : !t.fold) && (t.exact ? (t.n < t.of ? t.spot === `${t.n} of the story's ${t.of} lines ${t.n === 1 ? 'was' : 'were'} written here.` : true) : /^The record gives this story no spot: the pin stands at the fire/.test(t.spot)), JSON.stringify(t));
     await shot('pins');
     await page.tap('.mappins .mp-foot .there');
-    const g = await page.evaluate(() => { const sg = window.saga; return { big: sg.furniture.map.ui.big, hidden: document.querySelector('.mappins').hidden, fly: sg.state.fly && { ...sg.state.fly }, focus: [sg.stage.focus.x, sg.stage.focus.z], half: sg.sim.S.N / 2 }; });
+    const g = await page.evaluate(() => { const sg = window.saga; return { big: sg.furniture.map.ui.big, hidden: document.querySelector('.mappins').hidden, fly: sg.state.fly && { ...sg.state.fly }, focus: [sg.stage.focus.x, sg.stage.focus.z], half: sg.testDoor.sim.S.N / 2 }; });
     const [gx, gz] = t.go.split(',').map(Number), to = g.fly ? [g.fly.x, g.fly.z] : g.focus;
     check(`'Go there' on a pin takes the picture to the place (${t.go}) and folds the map away`, !g.big && g.hidden && Math.abs(to[0] - (gx - g.half)) < 1e-6 && Math.abs(to[1] - (gz - g.half)) < 1e-6, JSON.stringify(g));
   }
@@ -427,7 +427,7 @@ const HELPERS = () => {
   lap('pins');
   // ---- grave: a tap on a grave in the picture --------------------------------------------------------------------------------------
   {
-    const want = await page.evaluate((id) => { const sg = window.saga, L = sg.sim.story.life(id), g = L.death.grave; return { id, grave: g.id, x: g.x, z: g.z }; }, who.dead);
+    const want = await page.evaluate((id) => { const sg = window.saga, L = sg.testDoor.sim.story.life(id), g = L.death.grave; return { id, grave: g.id, x: g.x, z: g.z }; }, who.dead);
     let tapped = null;
     for (const [dx, dz] of [[0.5, 0.5], [0.5, 0.3], [0.5, 0.7], [0.3, 0.5]]) {
       const at = await page.evaluate(async ({ want, dx, dz }) => { const sg = window.saga; await window.__lp.closeAll(); sg.focusOn(want.x + 0.5, want.z + 0.5); window.__fr(40); sg.layout(true); window.__fr(2); const [x, y] = window.__lp.screen(want.x + dx, want.z + dz), el = document.elementFromPoint(x, y); return { x, y, free: !!el && el.id === 'stage' }; }, { want, dx, dz });
@@ -437,8 +437,8 @@ const HELPERS = () => {
       tapped = { ...at, top }; if (top === `g${want.grave}`) break;
     }
     const r = await page.evaluate(async (want) => {
-      const { q, qa, sec, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.sim.story; if (UI.top() !== `g${want.grave}`) return null; settle();
-      const L = st.life(want.id), D = L.death, F = st.family(want.id), c = q('.cardpane .card2'), laid = q('.row[data-key=laid]', c), kin = sec('kin'), cause = sec('cause'), by = D.by != null ? UI.resolve(`p${D.by}`).rec : null;
+      const { q, qa, sec, phone, settle } = window.__lp, sg = window.saga, UI = sg.UI, st = sg.testDoor.sim.story; if (UI.top() !== `g${want.grave}`) return null; settle();
+      const L = st.life(want.id), D = L.death, F = st.family(want.id), c = q('.cardpane .card2'), laid = q('.row[data-key=laid]', c), kin = sec('kin'), cause = sec('cause'), by = D.by != null ? sg.testDoor.told.resolve(`p${D.by}`).rec : null;
       const near = [F.mother, F.father, ...F.spouses, ...F.siblings, ...F.children].filter(Boolean);
       // (the card as it opens is measured first; then its 'Why' is unfolded and read)
       const foot = q('.c-links', c), fr = foot.getBoundingClientRect(), pr = q('.cardpane').getBoundingClientRect(), view = phone('.cardpane');
@@ -461,10 +461,10 @@ const HELPERS = () => {
   // a grave under a tale that has changed in the telling: the card says the name in it is no longer theirs
   {
     const g = await page.evaluate(async () => {
-      const { q, card } = window.__lp, sg = window.saga, UI = sg.UI, S = sg.sim.S;
+      const { q, card } = window.__lp, sg = window.saga, UI = sg.UI, S = sg.testDoor.sim.S;
       for (const t of S.tales) {
         if (t.lost || !t.truth || t.truth.hero == null) continue;
-        const gr = S.graves.find((x) => x.who === t.truth.hero), tell = gr ? UI.telling(t.id, null, t.truth.hero) : null; if (!tell || !tell.other) continue;
+        const gr = S.graves.find((x) => x.who === t.truth.hero), tell = gr ? sg.testDoor.told.telling(t.id, null, t.truth.hero) : null; if (!tell || !tell.other) continue;
         await card(`g${gr.id}`); const fig = q('.cardpane .card2 figure.voice');
         const said = { grave: q('.cardpane .card2 .c-head h2').textContent.trim(), name: t.truth.name, other: tell.other, caption: fig ? q('figcaption', fig).textContent : '', quote: fig ? q('blockquote', fig).textContent : '' };
         await card(`p${t.truth.hero}`); const f2 = q('.cardpane .card2 figure.voice'); said.card = f2 ? q('figcaption', f2).textContent : ''; return said;
@@ -482,7 +482,7 @@ const HELPERS = () => {
   // the map made big over an open card takes the room, not what the card leaves ----
   {
     const r = await page.evaluate(async () => {
-      const sg = window.saga, S = sg.sim.S, st = sg.sim.story, { q, card, closeAll } = window.__lp, words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+      const sg = window.saga, S = sg.testDoor.sim.S, st = sg.testDoor.sim.story, { q, card, closeAll } = window.__lp, words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
       const late = [...S.people, ...Object.values(S.dead)].filter((p) => { const F = st.family(p.id); return F && F.children.length !== (p.kids || []).length; }), kin = [];
       for (const p of late) { await card(`p${p.id}`); const F = st.family(p.id), row = q('.cardpane .card2 details.sec[data-key="family"] summary').textContent; kin.push({ name: p.name, own: (p.kids || []).length, page: F.children.length, row, ok: row.includes(F.children.length === 1 ? 'one child' : `${words[F.children.length] || F.children.length} children`) }); }
       const young = S.people.filter((p) => p.age < 1 / 12), heads = [];
@@ -510,7 +510,7 @@ const HELPERS = () => {
 
   // ---- rest again, and the world as it was -----------------------------------------------------------------------------------------
   {
-    const h2 = await page.evaluate(async () => { await window.__lp.closeAll(); return window.saga.sim.hash(); });
+    const h2 = await page.evaluate(async () => { await window.__lp.closeAll(); return window.saga.testDoor.sim.hash(); });
     check('reading lives, families, a village, the pins and a grave leaves sim.hash() as it was', h2 === h1 && h1 !== h0, `${h1} / ${h2} (${h0} before the twelve seconds lived at the start)`);
     const r = await rest();
     check(`with everything closed again the page asks sim.story nothing (${r.asked} questions over twelve more of the page's seconds, the world living at 1x)`, r.asked === 0 && !r.book && !r.stack && !r.map && r.lived > 0, JSON.stringify(r));
@@ -580,13 +580,13 @@ const HELPERS = () => {
       const first = await kp.evaluate(async () => {
         const sg = window.saga, keys = await window.__keys(), copies = sg.keeper.copies.map((m) => ({ ...m })), c = copies[0] ? await window.__get(copies[0].key) : null, live = await window.__get('saga');
         const t = c ? await window.__text(c.rec) : null, { createSim } = await window.__sim(), orig = createSim({ state: await (await fetch('/ch/world')).text() }).save();
-        return { keys, copies, note: c ? window.__note(c.rec) : '', same: !!t && t.text === orig, bytes: t ? new TextEncoder().encode(t.text).length : 0, hash: t ? t.hash : '', mark: c ? c.kept : null, liveB: live ? live.b : null, build: sg.look.build, world: sg.sim.hash(), ui: window.__ui() };
+        return { keys, copies, note: c ? window.__note(c.rec) : '', same: !!t && t.text === orig, bytes: t ? new TextEncoder().encode(t.text).length : 0, hash: t ? t.hash : '', mark: c ? c.kept : null, liveB: live ? live.b : null, build: sg.look.build, world: sg.testDoor.sim.hash(), ui: window.__ui() };
       });
       numbers.kept = { saveBytes: planted.bytes, build: first.build };
       check(`a valley put away as build 29 did (${planted.label}, no build on its record) and opened now leaves a copy of that record as it was: its note the same and its world the same save text to the byte (${first.bytes.toLocaleString('en')} bytes), marked with the day and as an earlier version's, before the page wrote its own (build ${first.liveB})`,
         first.copies.length === 1 && first.copies[0].why === 'update' && first.copies[0].b === null && first.keys.includes(first.copies[0].key) && first.note === planted.note && first.same && first.bytes === planted.bytes && first.hash === planted.hash && first.mark && first.mark.saved === planted.at && Math.abs(first.mark.at - Date.now()) < 120000 && first.liveB === first.build && first.world === planted.hash, JSON.stringify({ keys: first.keys, copies: first.copies, liveB: first.liveB }));
       // today's valley made another: an hour lived, and put away
-      const today = await kp.evaluate(async () => { const sg = window.saga; sg.sim.stepMs(3600000); await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { hash: sg.sim.hash(), kept: t.hash, bytes: new TextEncoder().encode(t.text).length, label: sg.sim.calendar().label, note: window.__note(live) }; });
+      const today = await kp.evaluate(async () => { const sg = window.saga; sg.testDoor.sim.stepMs(3600000); await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { hash: sg.testDoor.sim.hash(), kept: t.hash, bytes: new TextEncoder().encode(t.text).length, label: sg.testDoor.sim.calendar().label, note: window.__note(live) }; });
       // a write that fails: the world will not go into the database, and its text cannot be made
       const failed = await kp.evaluate(async () => {
         const sg = window.saga, before = await window.__keys(), c0 = await window.__get(sg.keeper.copies[0].key), n0 = window.__note(c0.rec), live0 = window.__note(await window.__get('saga'));
@@ -618,7 +618,7 @@ const HELPERS = () => {
       await press(kp, 'Go back'); await ready(kp);
       const back = await kp.evaluate(async () => {
         const sg = window.saga, { createSim } = await window.__sim(), orig = createSim({ state: await (await fetch('/ch/world')).text() }).save();
-        return { world: sg.sim.hash(), same: sg.sim.save() === orig, bytes: new TextEncoder().encode(sg.sim.save()).length, label: sg.sim.calendar().label, owed: sg.owes().owed, ui: window.__ui() };
+        return { world: sg.testDoor.sim.hash(), same: sg.testDoor.sim.save() === orig, bytes: new TextEncoder().encode(sg.testDoor.sim.save()).length, label: sg.testDoor.sim.calendar().label, owed: sg.owes().owed, ui: window.__ui() };
       });
       back.recs = await stored(kp);
       check(`'Go back' opens the copy: the valley on the screen is the one build 29 left, its save text the same to the byte (${back.bytes.toLocaleString('en')} bytes, ${back.label}), and today's valley is put aside as a copy in its turn (${today.label}, to the byte), the copy gone back to still kept: two copies; the card says so ("${back.ui.notice ? back.ui.notice.text : ''}")`,
@@ -628,14 +628,14 @@ const HELPERS = () => {
       const undo = await rows(kp);
       await Promise.all([kp.waitForNavigation({ timeout: 180000 }), kp.evaluate(() => { const sg = window.saga; sg.goBack(sg.keeper.copies.find((m) => m.why === 'update').key); })]);
       await ready(kp);
-      const twice = { world: await kp.evaluate(() => window.saga.sim.hash()), recs: await stored(kp) };
+      const twice = { world: await kp.evaluate(() => window.saga.testDoor.sim.hash()), recs: await stored(kp) };
       const here = undo.find((u) => u.text.endsWith('This is the valley on the screen now.'));
       check(`'Go back' cannot be pressed twice: the copy on the screen has no button ("${here ? here.text : ''}"), and going back to it again at once, by the page's own function, leaves the valley you had still kept (${today.label}, the same to the byte: ${twice.recs.length} copies)`,
         !!here && here.button === '' && here.text.startsWith('Your valley as an earlier version of this page left it') && twice.world === planted.hash && twice.recs.length === 2 && twice.recs.some((x) => x.why === 'back' && x.hash === today.kept && x.bytes === today.bytes) && twice.recs.some((x) => x.why === 'update' && x.hash === planted.hash), JSON.stringify({ undo, world: twice.world, recs: twice.recs.map((x) => [x.why, x.b, x.hash]) }));
       // undo
       await clock(kp); await kp.waitForSelector('.clockpane .keptc .keptl button', { timeout: 20000 });
       await press(kp, 'Undo going back'); await ready(kp);
-      const undone = { ...(await kp.evaluate(() => { const sg = window.saga; return { world: sg.sim.hash(), bytes: new TextEncoder().encode(sg.sim.save()).length, label: sg.sim.calendar().label }; })), recs: await stored(kp) };
+      const undone = { ...(await kp.evaluate(() => { const sg = window.saga; return { world: sg.testDoor.sim.hash(), bytes: new TextEncoder().encode(sg.testDoor.sim.save()).length, label: sg.testDoor.sim.calendar().label }; })), recs: await stored(kp) };
       check(`going back can be undone: the clock lists both valleys ("${undo.map((u) => `${u.text}${u.button ? ` [${u.button}]` : ''}`).join('" and "')}"), and 'Undo going back' opens today's valley again, to the byte (${undone.label}, ${undone.bytes.toLocaleString('en')} bytes); the copy from before the update is still kept`,
         undo.length === 2 && undo.some((u) => u.button === 'Undo going back' && u.h >= 44 && u.w >= 120 && u.text.startsWith(`The valley you had when you went back, at ${today.label}. Put aside on `)) && undone.world === today.hash && undone.bytes === today.bytes && undone.recs.some((x) => x.why === 'update' && x.hash === planted.hash), JSON.stringify({ undo, world: undone.world, today: today.hash, recs: undone.recs.map((x) => [x.why, x.b, x.hash]) }));
       const e = kerr.filter((x) => !/GL Driver/.test(x));
@@ -650,13 +650,13 @@ const HELPERS = () => {
       const planted = await plant(kp);
       await kp.evaluate(() => sessionStorage.setItem('__fail', 'copy'));
       await kp.goto(`${origin}/saga.html?look=6`); await ready(kp, true); await kp.waitForTimeout(1600);
-      const none = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { held: sg.keeper.held, world: sg.sim.hash(), note: window.__note(live), hash: t.hash, b: live.b === undefined ? null : live.b, copies: sg.keeper.copies.length, keys: await window.__keys(), last: sg.keeper.last, fails: window.__fails.put, ui: window.__ui(), build: sg.look.build }; });
+      const none = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { held: sg.keeper.held, world: sg.testDoor.sim.hash(), note: window.__note(live), hash: t.hash, b: live.b === undefined ? null : live.b, copies: sg.keeper.copies.length, keys: await window.__keys(), last: sg.keeper.last, fails: window.__fails.put, ui: window.__ui(), build: sg.look.build }; });
       const nb = none.ui.notice ? none.ui.notice.buttons.map((x) => x.label) : [];
       check(`when no copy can be kept before an update (the browser refused it ${none.fails} ${none.fails === 1 ? 'time' : 'times'}), the valley is opened and nothing is written over it: after 1.6 s and a call to keep, the record lies as build 29 left it, and a card that stays says so ("${none.ui.notice ? none.ui.notice.text : ''}") with '${nb.join("' and '")}'`,
         !!none.held && none.held.why === 'nocopy' && none.world === planted.hash && none.note === planted.note && none.hash === planted.hash && none.b === null && none.copies === 0 && none.last === 0 && none.fails >= 1 && !!none.ui.notice && none.ui.notice.id === 'nocopy' && none.ui.notice.text === 'This page has been updated, and no copy of your valley as it was could be kept first. So that your valley is not written over, nothing done now is kept.' && nb.includes('Try again') && nb.includes('Go on without a copy') && none.ui.notice.buttons.every((x) => x.h >= 44) && !none.ui.coach, JSON.stringify(none));
       await kp.evaluate(() => { sessionStorage.removeItem('__fail'); [...document.querySelectorAll('.keepnote button')].find((x) => x.textContent === 'Try again').click(); });
       await kp.waitForFunction(() => { const n = document.querySelector('.keepnote'); return n && !n.hidden && n.dataset.id === 'copied'; }, null, { timeout: 30000, polling: 100 });
-      const tried = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'); return { held: sg.keeper.held, b: live.b, last: sg.keeper.last, world: sg.sim.hash(), ui: window.__ui() }; });
+      const tried = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'); return { held: sg.keeper.held, b: live.b, last: sg.keeper.last, world: sg.testDoor.sim.hash(), ui: window.__ui() }; });
       tried.recs = await stored(kp);
       check(`'Try again' keeps the copy once the browser takes it (the same to the byte), says so, and only then is the valley put away in this version's form (build ${tried.b})`,
         !tried.held && tried.recs.length === 1 && tried.recs[0].why === 'update' && tried.recs[0].hash === planted.hash && tried.recs[0].note === planted.note && tried.recs[0].bytes === planted.bytes && tried.b === none.build && tried.last > 0 && tried.ui.notice.text === 'This page has been updated. A copy of your valley as it was before is kept.', JSON.stringify({ held: tried.held, recs: tried.recs.map((x) => [x.why, x.b, x.hash]), b: tried.b, notice: tried.ui.notice }));
@@ -664,7 +664,7 @@ const HELPERS = () => {
       await kp.goto(`${origin}/lp/blank`);
       const was = await kp.evaluate(async () => { const live = await window.__get('saga'), t = await window.__text(live); sessionStorage.setItem('__fail', 'slow'); return { note: window.__note(live), hash: t.hash, keys: (await window.__keys()).join() }; });
       await kp.goto(`${origin}/saga.html?look=6`); await ready(kp, true); await kp.waitForTimeout(1600);
-      const unread = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { held: sg.keeper.held, world: sg.sim.hash(), note: window.__note(live), hash: t.hash, keys: (await window.__keys()).join(), last: sg.keeper.last, unanswered: window.__fails.get, ui: window.__ui() }; });
+      const unread = await kp.evaluate(async () => { const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live); return { held: sg.keeper.held, world: sg.testDoor.sim.hash(), note: window.__note(live), hash: t.hash, keys: (await window.__keys()).join(), last: sg.keeper.last, unanswered: window.__fails.get, ui: window.__ui() }; });
       check(`a read that gives no answer (${unread.unanswered} left unanswered) ends with the valley untouched: the page shows a new valley and says so on a card that stays ("${unread.ui.notice ? unread.ui.notice.text : ''}"), with 'Try again' and no first-visit coach; after 1.6 s and a call to keep, the record and its copy lie as they were`,
         !!unread.held && unread.held.why === 'unread' && unread.unanswered >= 1 && unread.world !== was.hash && unread.note === was.note && unread.hash === was.hash && unread.keys === was.keys && unread.last === 0 && !!unread.ui.notice && unread.ui.notice.id === 'unread' && unread.ui.notice.text === 'The valley kept in this browser could not be read just now. It has not been touched. What you see is a new valley, and nothing done in it is kept.' && unread.ui.notice.buttons.some((x) => x.label === 'Try again' && x.h >= 44) && !unread.ui.coach, JSON.stringify(unread));
       // a record a newer version wrote
@@ -674,7 +674,7 @@ const HELPERS = () => {
       const held = await kp.evaluate(async () => {
         const sg = window.saga; await sg.keep(); const live = await window.__get('saga'), t = await window.__text(live), ui = window.__ui(); if (!sg.UI.state.menu) sg.UI.toggleMenu('worlds'); await new Promise((r) => setTimeout(r, 300));
         const box = document.querySelector('.clockpane .keptc');
-        return { held: sg.keeper.held, b: live.b, at: live.at, hash: t.hash, world: sg.sim.hash(), last: sg.keeper.last, text: box ? box.querySelector('p').textContent : '', button: box && box.querySelector('button') ? box.querySelector('button').textContent : '', copies: sg.keeper.copies.length, build: sg.look.build, ui };
+        return { held: sg.keeper.held, b: live.b, at: live.at, hash: t.hash, world: sg.testDoor.sim.hash(), last: sg.keeper.last, text: box ? box.querySelector('p').textContent : '', button: box && box.querySelector('button') ? box.querySelector('button').textContent : '', copies: sg.keeper.copies.length, build: sg.look.build, ui };
       });
       check(`a record a newer version of the page wrote is neither opened nor written over: after 1.6 s (the page puts a world away within its first second) and a call to keep it lies as it was (the same world), the page shows another valley with no first-visit coach, and says the valley is safe ("${held.ui.notice ? held.ui.notice.text : ''}"); the clock says so too, with '${held.button}'`,
         !!held.held && held.held.why === 'newer' && held.b === newer.b && held.at === 12345 && held.hash === was.hash && held.world !== was.hash && held.last === 0 && !held.ui.coach && !!held.ui.notice && held.ui.notice.id === 'newer' && held.ui.notice.text === 'Your valley is safe. A newer version of this page saved it, and this older page has left it as it is. What you see is a new valley, and nothing done in it is kept. Load the page again to get the newer version.' && held.text === 'This browser holds a valley that a newer version of this page saved. This older page has not opened that valley and will not write over it, so nothing done here is kept. Load the page again to get the newer version.' && held.button === 'Load the page again' && !/\bbuild\b/i.test(held.text + held.ui.notice.text), JSON.stringify(held));
@@ -693,7 +693,7 @@ const HELPERS = () => {
         await window.__put('saga', { v: 1, at: Date.now() - 3 * 86400000, rate: 0, was: 1, away: true, held: '', snowLay: false, view: { x: 0, z: 0, zoom: 3, sel: 0, follow: false }, state: sim.S });
         return { hash: sim.hash(), label: sim.calendar().label };
       });
-      const see = (kp) => kp.evaluate(() => { const sg = window.saga; return { world: sg.sim.hash(), seed: sg.sim.S.seed, label: sg.sim.calendar().label, url: location.search, ui: window.__ui(), held: sg.keeper.held, copies: sg.keeper.copies.map((m) => `${m.why}:${m.b}`) }; });
+      const see = (kp) => kp.evaluate(() => { const sg = window.saga; return { world: sg.testDoor.sim.hash(), seed: sg.testDoor.sim.S.seed, label: sg.testDoor.sim.calendar().label, url: location.search, ui: window.__ui(), held: sg.keeper.held, copies: sg.keeper.copies.map((m) => `${m.why}:${m.b}`) }; });
       const hashes = (kp) => stored(kp).then((r) => r.map((x) => `${x.why}:${x.hash}`));
       const pressRow = (kp, begins, label) => Promise.all([kp.waitForNavigation({ timeout: 180000 }), kp.evaluate(([begins, label]) => { const li = [...document.querySelectorAll('.clockpane .keptc .keptl li')].find((x) => x.querySelector('p').textContent.startsWith(begins)); [...li.querySelectorAll('button')].find((x) => x.textContent === label).click(); }, [begins, label])]);
       const UPD = 'Your valley as an earlier version of this page left it';
@@ -706,15 +706,15 @@ const HELPERS = () => {
         seeded.seed === 12 && seeded.ui.notice && seeded.ui.notice.id === 'copied' && home.world === planted.hash && !/seed=/.test(home.url) && /look=6/.test(home.url) && home.ui.notice && home.ui.notice.id === 'back' && homeRows.some((r) => r.text.startsWith(UPD) && r.text.endsWith('This is the valley on the screen now.') && !r.button), JSON.stringify({ seeded, home, homeRows }));
       // another world begun after going back, lived in, and 'Go back' pressed again: that world is kept
       await kp.evaluate(() => { document.querySelector('.clockpane .worlds input.seed').value = '12'; document.querySelector('.clockpane .worlds button[data-act="new"]').click(); });
-      await kp.waitForFunction(() => window.saga.sim.S.seed === 12, null, { timeout: 60000 });
-      const other = await kp.evaluate(async () => { const sg = window.saga; sg.sim.stepMs(40 * 3600000); await sg.keep(); return { world: sg.sim.hash(), label: sg.sim.calendar().label, ui: window.__ui() }; });
+      await kp.waitForFunction(() => window.saga.testDoor.sim.S.seed === 12, null, { timeout: 60000 });
+      const other = await kp.evaluate(async () => { const sg = window.saga; sg.testDoor.sim.stepMs(40 * 3600000); await sg.keep(); return { world: sg.testDoor.sim.hash(), label: sg.testDoor.sim.calendar().label, ui: window.__ui() }; });
       await kp.evaluate(() => window.saga.panel.update(true)); const otherRows = await rows(kp);
       await pressRow(kp, UPD, 'Go back'); await ready(kp);
       const again = await see(kp), againH = await hashes(kp);
       check(`another world begun after going back (seed 12, ${other.label}) is not taken for the copy gone back to: the clock gives that copy its button and calls no copy the valley on the screen, the card says the valley before it is kept ("${other.ui.notice ? other.ui.notice.text : ''}"), and after 'Go back' the other world lies whole among the kept valleys`,
         other.ui.notice && other.ui.notice.id === 'aside' && other.ui.notice.text === 'You asked for a new valley. The valley you had is kept.' && otherRows.some((r) => r.text.startsWith(UPD) && r.button === 'Go back') && !otherRows.some((r) => /on the screen now/.test(r.text)) && again.world === planted.hash && againH.includes(`back:${other.world}`), JSON.stringify({ other, otherRows, again, againH }));
       // an hour lived after going back, then 'Undo going back': that hour is kept, and the card says where the watcher is
-      const hour = await kp.evaluate(async () => { const sg = window.saga; sg.sim.stepMs(3600000); await sg.keep(); return { world: sg.sim.hash() }; });
+      const hour = await kp.evaluate(async () => { const sg = window.saga; sg.testDoor.sim.stepMs(3600000); await sg.keep(); return { world: sg.testDoor.sim.hash() }; });
       await clock(kp); await kp.evaluate(() => window.saga.panel.update(true)); const hourRows = await rows(kp);
       await press(kp, 'Undo going back'); await ready(kp);
       const undone = await see(kp), undoneH = await hashes(kp);
@@ -723,7 +723,7 @@ const HELPERS = () => {
       // a copy a newer version of the page wrote: no button
       await kp.evaluate(async () => { const ix = await window.__get('saga-copies'), m = ix.list.find((x) => x.why === 'update'); m.b = 99; await window.__put('saga-copies', ix); });
       await kp.reload(); await ready(kp); await clock(kp);
-      const newer = { rows: await rows(kp), res: await kp.evaluate(() => { const sg = window.saga; return sg.goBack(sg.keeper.copies.find((m) => m.why === 'update').key); }), world: await kp.evaluate(() => window.saga.sim.hash()) };
+      const newer = { rows: await rows(kp), res: await kp.evaluate(() => { const sg = window.saga; return sg.goBack(sg.keeper.copies.find((m) => m.why === 'update').key); }), world: await kp.evaluate(() => window.saga.testDoor.sim.hash()) };
       check('a kept valley that a newer version of the page saved has no button, the clock says why in plain words, and the page\'s own way back refuses it and changes nothing',
         newer.rows.some((r) => r.text.startsWith(UPD) && !r.button && /A newer version of this page saved it, so this older page cannot open it\./.test(r.text)) && newer.res === 'failed' && newer.world === other.world, JSON.stringify(newer));
       await kp.evaluate(async () => { const ix = await window.__get('saga-copies'), m = ix.list.find((x) => x.why === 'update'); m.b = null; await window.__put('saga-copies', ix); });
@@ -743,29 +743,29 @@ const HELPERS = () => {
       await kp.reload(); await ready(kp);
       const text = await kp.evaluate(async () => {
         const sg = window.saga, got = () => [localStorage.getItem('emberwick-kept-saga'), localStorage.getItem('emberwick-kept-saga-world')];
-        sessionStorage.setItem('__fail', 'dead'); sg.sim.stepMs(5 * 3600000); const ok1 = await sg.keep(), t1 = got(), world = sg.sim.hash();
-        sessionStorage.setItem('__fail', 'dead,full'); sg.sim.stepMs(5 * 3600000); const ok2 = await sg.keep(), t2 = got();
+        sessionStorage.setItem('__fail', 'dead'); sg.testDoor.sim.stepMs(5 * 3600000); const ok1 = await sg.keep(), t1 = got(), world = sg.testDoor.sim.hash();
+        sessionStorage.setItem('__fail', 'dead,full'); sg.testDoor.sim.stepMs(5 * 3600000); const ok2 = await sg.keep(), t2 = got();
         return { ok1, ok2, world, kept: !!t1[1] && t1[0] !== null, whole: t1[0] === t2[0] && t1[1] === t2[1], chars: t1[1] ? t1[1].length : 0, at: t1[0] ? JSON.parse(t1[0]).at : 0, dbAt: (await window.__get('saga')).at };
       });
       await leave(kp); await kp.evaluate(() => sessionStorage.setItem('__fail', ''));
       await kp.reload(); await ready(kp, true);
       // (three valleys of the watcher's own are kept by now: no room for a copy of the older valley in the database)
-      const full = await kp.evaluate(async () => { const sg = window.saga, world = sg.sim.hash(), own = sg.keeper.copies.filter((m) => m.why !== 'update').length; sg.sim.stepMs(3600000); const ok = await sg.keep(), live = await window.__get('saga'), t = await window.__text(live), note = JSON.parse(localStorage.getItem('emberwick-kept-saga')); return { world, own, ok, now: sg.sim.hash(), live: t.hash, held: sg.keeper.held, textT: note.t, hour: sg.sim.S.t }; });
+      const full = await kp.evaluate(async () => { const sg = window.saga, world = sg.testDoor.sim.hash(), own = sg.keeper.copies.filter((m) => m.why !== 'update').length; sg.testDoor.sim.stepMs(3600000); const ok = await sg.keep(), live = await window.__get('saga'), t = await window.__text(live), note = JSON.parse(localStorage.getItem('emberwick-kept-saga')); return { world, own, ok, now: sg.testDoor.sim.hash(), live: t.hash, held: sg.keeper.held, textT: note.t, hour: sg.testDoor.sim.S.t }; });
       await leave(kp); await kp.evaluate(async () => { const ix = await window.__get('saga-copies'); ix.list = ix.list.filter((m) => m.why !== 'back'); await window.__put('saga-copies', ix); });
       await kp.reload(); await ready(kp); await kp.waitForFunction(() => window.__ui().notice, null, { timeout: 20000 });
-      const later = await kp.evaluate(async () => { const sg = window.saga, live = await window.__get('saga'), t = await window.__text(live); return { world: sg.sim.hash(), live: t.hash, ui: window.__ui(), held: sg.keeper.held }; });
+      const later = await kp.evaluate(async () => { const sg = window.saga, live = await window.__get('saga'), t = await window.__text(live); return { world: sg.testDoor.sim.hash(), live: t.hash, ui: window.__ui(), held: sg.keeper.held }; });
       const laterH = await hashes(kp);
       check(`where the valley is kept as text: a write the database would not take goes to localStorage (${text.chars.toLocaleString('en')} characters); a write localStorage then refuses (no room) leaves the note and the text last put away as they were; the next visit opens the later of the two valleys; with ${full.own} valleys put aside already and no room for another, the older valley in the database is left as it is and the valley goes on being kept as text; with room, the older one is kept as a copy before the database's is written over ("${later.ui.notice ? later.ui.notice.text : ''}")`,
         text.ok1 === true && text.ok2 === false && text.kept && text.whole && text.at > text.dbAt && full.world === text.world && full.own === 3 && full.ok === true && !full.held && full.live === other.world && full.textT === full.hour
         && later.world === full.now && later.live === full.now && !later.held && laterH.includes(`found:${other.world}`) && later.ui.notice && later.ui.notice.id === 'found', JSON.stringify({ text, full, later, laterH }));
       // a text valley that does not say it carries on the database's valley is left where it lies, however late its date
       const plain = await kp.evaluate(async () => {
-        const sg = window.saga; sg.sim.stepMs(2 * 3600000); const ok = await sg.keep(), world = sg.sim.hash(), note = JSON.parse(localStorage.getItem('emberwick-kept-saga')), marked = note.over != null;
+        const sg = window.saga; sg.testDoor.sim.stepMs(2 * 3600000); const ok = await sg.keep(), world = sg.testDoor.sim.hash(), note = JSON.parse(localStorage.getItem('emberwick-kept-saga')), marked = note.over != null;
         delete note.over; note.at = Date.now() + 86400000; localStorage.setItem('emberwick-kept-saga', JSON.stringify(note));
         return { ok, world, marked, text: localStorage.getItem('emberwick-kept-saga-world').length };
       });
       await leave(kp); await kp.reload(); await ready(kp);
-      const plain2 = await kp.evaluate(() => ({ world: window.saga.sim.hash(), text: localStorage.getItem('emberwick-kept-saga-world').length, how: window.saga.keeper.how, held: window.saga.keeper.held }));
+      const plain2 = await kp.evaluate(() => ({ world: window.saga.testDoor.sim.hash(), text: localStorage.getItem('emberwick-kept-saga-world').length, how: window.saga.keeper.how, held: window.saga.keeper.held }));
       check('a valley as text that is not marked as carrying on the database\'s valley (an older build\'s, or one begun on a visit when the database was not there) does not open in its place, however late its date, and is left as it lies',
         plain.ok === true && plain.marked && plain2.world === plain.world && plain2.world !== later.world && plain2.text === plain.text && plain2.how === 'database' && !plain2.held, JSON.stringify({ plain, plain2 }));
       // the first visit's card waits while a card about the kept valley is up

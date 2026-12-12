@@ -14,17 +14,29 @@
 //               not as the run asked); { k: 'stop', id } the page let the run go.
 // Messages out: { k: 'ready' } once loaded; { k: 'moment', id, S, ms, dirty, snow, marks, done }; between two moments,
 //               every quarter of a second, only how far it has got: { k: 'moment', id, ms, light: true }.
+// Since build 37 it answers what the page asks while it runs, of the world as it has got to (its teller, tell.js: a
+// card, a book's page, the catch-up card): in { k: 'ask', n, req }, out { k: 'answer', n, a }. Between two strides of
+// at most 40 ms, so an answer comes within one.
 import { createSim, MS } from './sim.js?b=36';
+import { createTeller } from './tell.js?b=36';
 
 const DAYMS = 24 * MS;
-let job = null;
+let job = null, teller = null, told = null;
+// a question from the page: answered by the teller of the world being run (or the last one run)
+function answer(m) {
+  let a = null;
+  try { if (told) a = teller.answer(m.req); } catch (e) { console.warn('The worker could not answer', m.req && m.req.q, e); a = null; }
+  postMessage({ k: 'answer', n: m.n, a });
+}
 const soon = new MessageChannel();                                                 // (a turn of the loop with no wait, so that a stop is heard)
 soon.port1.onmessage = () => work();
 const next = (wait) => (wait ? setTimeout(work, wait) : soon.port2.postMessage(0));
 onmessage = (e) => {
   const m = e.data, j = job && job.id === m.id ? job : null;
+  if (m.k === 'ask') return answer(m);
   if (m.k === 'run') {
     const sim = createSim({ state: m.S }); sim.listen(false); sim.dirty.clear();
+    teller ||= createTeller(); teller.bind(sim); told = sim;
     job = { ...m, S: null, marking: !!m.marks, sim, from: sim.S.ms, began: performance.now(), want: true, sentAt: -1e9, sentMs: sim.S.ms, marks: [], snow: !!m.snow, last: m.lastDay };
     next(0);
   } else if (!j) return;
