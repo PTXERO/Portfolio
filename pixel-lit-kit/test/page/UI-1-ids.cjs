@@ -141,7 +141,7 @@ module.exports = [
   ['HI10', 'book:chronicle:eras', "return qa('.bkbody h3').some((h) => /^Year \\d+$/.test(h.textContent))"],
   // --- powers ------------------------------------------------------------------------------------------------------------------------------
   ['PW1', 'bare', "q('.rail .powers').click(); const ok = !q('.belt').hidden && /^You are not their ruler\\. You are weather\\./.test(q('.belt .bt-why').textContent); q('.rail .powers').click(); return ok && q('.belt').hidden", "changed (build 39): the powers on a belt over the picture, the rail's Powers button shows and hides it; the book's help is the belt's first line"],
-  ['PW2', 'bare', "q('.rail .powers').click(); const b = qa('.belt [data-power]'), ok = b.length === 6 && b.every((x) => x.title.length > 8 && !!x.querySelector('.mt b') && /: \\d+ of \\d+ left$/.test(x.getAttribute('aria-label'))); q('.rail .powers').click(); return ok", "changed (build 39): each power on the belt with what it does, and its allowance left on a meter"],
+  ['PW2', 'bare', "q('.rail .powers').click(); const b = qa('.belt [data-power]'), ok = b.length === 9 && b.every((x) => x.title.length > 8 && !!x.querySelector('.mt b') && /: \\d+ of \\d+ left$/.test(x.getAttribute('aria-label'))); q('.rail .powers').click(); return ok", "changed (build 39; nine powers from build 42): each power on the belt with what it does, and its allowance left on a meter"],
   ['PW3', 'bare', "q('.rail .powers').click(); q('.belt [data-power=rain]').click(); const ok = sg.state.tool === 'rain' && q('.belt [data-power=rain]').getAttribute('aria-pressed') === 'true'; sg.furniture.escape(); const off = !sg.state.tool; q('.rail .powers').click(); return ok && off", "changed (build 39): picked on the belt, it stays picked until Esc, Cancel or picked again"],
   ['PW4', 'src', ['demo/saga/page/clockpane.js', "ui\\.note = e \\?\\? \\(b \\? `\\$\\{b\\.label\\}: \\$\\{b\\.why\\}` : 'Nothing happened there\\.'\\)"]],
   ['PW5', 'menu:ahead', "return qa('.clockpane [data-span]').map((b) => b.textContent).join('|') === 'A day ahead|A week ahead|A season ahead|A year ahead'"],
@@ -183,7 +183,7 @@ module.exports = [
   ['ST16', 'bare', "return q('.strip .nowline .nl-t').textContent === S.events[S.events.length - 1].text", "gone: the strip's now-line holds the newest thing that happened"],
   // --- picking, gestures, keys ----------------------------------------------------------------------------------------------------------------
   ['PK1', 'bare', "return UI.pickers().length >= 9 && UI.pickers().every((p, i, a) => !i || a[i - 1].order <= p.order)"],
-  ['PK2', 'src', ['demo/saga.js', 'snapshot\\(`Before the \\$\\{t === \'star\'']],
+  ['PK2', 'src', ['demo/saga.js', 'snapshot\\(`Before the \\$\\{\\{ star: \'falling star\'']],
   ['PK3', 'src', ['demo/saga.js', 'state\\.pan = \\{']],
   ['PK4', 'src', ['demo/saga.js', 'state\\.pinch = \\{']],
   ['PK5', 'src', ['demo/saga.js', 'settling = \\{ to: clampK\\(Math\\.round\\(zoom\\)\\)']],
@@ -217,7 +217,7 @@ module.exports = [
   ['HB16', 'bare', "const u = sg.ui; return !!sg.stage && !!sg.state && !!(sg.testDoor || sg).sim && !!sg.panel && ['open', 'screenOf', 'state', 'visible'].every((k) => typeof u[k] === 'function') && u.look === UI.top()"],
   // --- what builds 19 to 25 added to the panel -------------------------------------------------------------------------------------------------------
   ['X1', 'card:sickevent', "return !!q('.card2 ol.chron li.ev.cause.sick') && / does not know this\\.\\)$/.test(q('.card2 ol.chron li.ev.cause.sick > small').textContent)", "build 22/24 (SK0): a sickness's true chain, the 'because' block, word for word"],
-  ['X2', 'src', ['demo/saga/tell/cards.js', "p\\.sick \\? ILL\\[p\\.sick\\.k\\]\\?\\.ing \\?\\? 'sick'"], "build 22 (SK0): the body line names what the illness does to them"],
+  ['X2', 'src', ['demo/saga/tell/cards.js', "p\\.sick \\? `\\$\\{ILL\\[p\\.sick\\.k\\]\\?\\.ing \\?\\? 'sick'\\}"], "build 22 (SK0): the body line names what the illness does to them"],
   ['X3', 'src', ['demo/saga/tell/cards.js', "'At a lesson' : 'Listening to a tale'[\\s\\S]*'Teaching the children'[\\s\\S]*'Being seen to'"], "builds 19 to 24: the now-line's lesson, listening, teaching and being seen to"],
   ['X4', 'card:person', "return /( at | yesterday at | on Year \\d+.*, at )\\d\\d:\\d\\d/.test(slot('why').textContent)", "build 19: when they chose, kept with the reasons as they stood then"],
 ];
