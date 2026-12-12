@@ -90,7 +90,7 @@ const sameDay = (L) => L.every((e) => calendarOf(e.t).day === calendarOf(L[0].t)
 const GATHERED = new Set(['hunger', 'blame', 'quarrel', 'raids', 'tale', 'wolves', 'drought', 'storm', 'festival', 'trader', 'blight', 'scarcity', 'frost', 'bounty']);
 const BASE = {
   founding: 100, abandoned: 100, war: 80, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
-  hunger: 45, wedding: 45, head: 40, exodus: 40, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
+  hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
   custom: 26, lost: 26, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
   scarcity: 12, blight: 12, frost: 10, trade: 10, accident: 10, tale: 8, festival: 8, storm: 6, bounty: 6, trader: 6,
 };
@@ -134,7 +134,10 @@ export function storyOf(S, o = {}) {
         case 'plan': k = 'building'; s = `building:${e.id}`; f = 1; break;
         case 'built': k = 'building'; if (c0 && c0.type === 'plan') { s = subj[b0]; builtOf.set(c0.id, i); } else { s = `building:${e.id}`; f = 1; } break;
         case 'tale': case 'dispute': if (e.d && e.d.tale) { k = 'tale'; s = `tale:${e.d.tale}`; f = e.type === 'tale' ? 3 : 2; } break;
-        case 'death': case 'birth': case 'wedding': case 'wolfkill': s = `${e.type}:${e.id}`; f = 1;
+        // (a courtship, build 34: its line, the line that ended it and the wedding that came of it, by the courtship's own
+        // mark on them, d.court: one story)
+        case 'court': case 'courtend': if (e.d && e.d.court) { k = 'courtship'; s = `court:${e.d.court}`; f = e.type === 'court' ? 1 : 0; } break;
+        case 'death': case 'birth': case 'wedding': case 'wolfkill': if (e.type === 'wedding' && e.d && e.d.court) { k = 'courtship'; s = `court:${e.d.court}`; break; } s = `${e.type}:${e.id}`; f = 1;
           // (the accident somebody died of is part of their death: 'A falling tree caught Hebel.' is not told beside it)
           if (e.type === 'death') for (const b of e.because) { const j = at(b); if (j >= 0 && E[j].type === 'accident' && E[j].who[0] === e.who[0] && subj[j].startsWith('same:')) { subj[j] = s; kind[j] = 'death'; flag[j] = 0; } }
           if (e.type === 'death' && b0 >= 0 && kind[b0] === 'outbreak') { let a = obDead.get(subj[b0]); if (!a) obDead.set(subj[b0], a = []); a.push(i); }
@@ -175,7 +178,8 @@ export function storyOf(S, o = {}) {
     const plans = new Map(); for (const b of S.buildings) if (b.ev) plans.set(b.ev, b);
     const tales = new Map(); for (const t of S.tales) tales.set(t.id, t);
     const wars = new Map(); for (const w of S.wars || []) wars.set(w.id, w);
-    return (IX = { stamp, E, n, at, subj, kind, flag, oc, oh, dth, leads, heads, builtOf, obDead, rumourOn, rumourSaid, obs, folk, plans, tales, wars });
+    const courts = new Map(); for (const c of S.courts || []) courts.set(c.id, c);
+    return (IX = { stamp, E, n, at, subj, kind, flag, oc, oh, dth, leads, heads, builtOf, obDead, rumourOn, rumourSaid, obs, folk, plans, tales, wars, courts });
   }
   const person = (id) => index().folk.get(id) || S.dead[id] || null;
   const P = (id) => person(id)?.name ?? null;                               // (null: nobody of that id is on record; a sentence then says 'they')
@@ -295,6 +299,29 @@ export function storyOf(S, o = {}) {
           }
         }
         return done(s, open, (Wl || end || L[L.length - 1]).id, D.length ? { dead: D.map((e) => e.who[0]) } : null);
+      }
+      case 'courtship': {
+        // A courtship (build 34), told from its own lines and the record of it (S.courts): what the two came to like each
+        // other over (the words of its line), how many days they walked out, and how it ended: the wedding, or the reason
+        // its line gives. A listing that cuts it tells the part that lies in the span.
+        const c = ix.courts.get(a), B0 = of(L, 'court')[0] || null, Wd = of(L, 'wedding')[0] || null, End = of(L, 'courtend')[0] || null;
+        if (!c || L.length === 1) return { ...own(L[0]), open: !!c && !c.t1 };
+        const A = P(c.a) || 'one of them', B = P(c.b) || 'another', open = !c.t1, close = Wd || End;
+        const after = (e) => e.text.slice(e.text.indexOf(': ') + 2, -1);           // (the reason a line gives, after its colon)
+        // (the reason in the past; forty days without a walk is told as their stopping, its days left to the line itself)
+        const PAST = [[/ has cooled toward /, ' cooled toward '], [/ has died$/, ' died'], [/ has left the valley$/, ' left the valley'], [/ has gone to live in /, ' went to live in '], [/^\d+ days have gone by without their walking out$/, 'they stopped walking out']];
+        const past = (x) => PAST.reduce((y, [re, to]) => y.replace(re, to), x);
+        let s;
+        if (B0 && close) s = `${A} and ${B} walked out together for ${t.days(B0, close)} days`;
+        else if (B0) s = `${A} and ${B} began walking out together`;
+        else s = `${A} and ${B}, who had been walking out together,`;
+        if (Wd) s += B0 ? ' and were wed' : ' were wed';
+        else if (End) {
+          const why = past(after(End));
+          s += B0 ? `, until ${why}` : ` stopped walking out: ${why}`;
+        }
+        if (B0) s += `: ${after(B0).replace(/^they came to /, 'they had come to ')}`;
+        return done(s, open, (Wd || B0 || End).id);
       }
       case 'blame': {
         if (L.length === 1) return own(L[0]);
@@ -852,6 +879,12 @@ export function storyOf(S, o = {}) {
             add('wed', [e], `Wed ${P(q) || 'another'}${go}${first}.`, { more: { spouse: q || null, moved: cross && moved(r) ? r.village : null }, refs: cross && moved(r) ? [`v${r.village}`] : [] });
             break;
           }
+          case 'court': case 'courtend': {
+            // (a courtship, build 34: begun, or over, with the other named and the reason its line gives)
+            const q = e.who.find((x) => x !== id), why = e.text.slice(e.text.indexOf(': ') + 2, -1);
+            add('court', [e], `${e.type === 'court' ? 'Began walking out with' : 'Stopped walking out with'} ${P(q) || 'another'}: ${why}.`, { quotes: [{ id: e.id, words: why }], more: { court: e.d ? e.d.court : null, with: q || null } });
+            break;
+          }
           case 'founding': case 'head': {
             // (with it, how long the village looked to them: until the next it looked to, their death, or today)
             const h = headsOf(e.v).find((x) => x.ev === e.id) || null, tail = h ? lookedTo(h, r) : '';
@@ -1285,7 +1318,19 @@ export function storyOf(S, o = {}) {
     return out.sort((a, b) => b.score - a.score || b.t - a.t || (a.key < b.key ? -1 : 1));
   }
 
-  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch };
+  // ==== courtship (build 34) ==================================================================================================
+  // courting(id): the courtship somebody is in today, read from the record (S.courts) and its line, or null:
+  //   { id, with (the other's id), name, since (the hour it began), date, why (what they came to like each other over: its
+  //     line's words, after the colon), walks (how often they have walked out together), last (the hour of the last walk,
+  //     or null), promised (the two are to be wed), ev (its line) }
+  function courting(id) {
+    const ix = index(), p = ix.folk.get(id); if (!p || p.gone || !p.court) return null;
+    const c = ix.courts.get(p.court); if (!c || c.t1 || (c.a !== id && c.b !== id)) return null;
+    const q = c.a === id ? c.b : c.a, j = ix.at(c.ev), e = j >= 0 ? ix.E[j] : null;
+    return { id: c.id, with: q, name: P(q), since: c.t, date: label(c.t), why: e ? e.text.slice(e.text.indexOf(': ') + 2, -1) : '', walks: c.walks, last: c.walks ? c.last : null, promised: !!p.betrothed && p.betrothed === q, ev: c.ev };
+  }
+
+  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
 export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a) }); }
