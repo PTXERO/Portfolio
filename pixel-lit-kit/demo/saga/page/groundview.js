@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createGround, softener } from '../../../src/index.js?b=36';
 import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from '../world.js?b=36';
 import { BUILD } from '../build.js?b=36';
-import { sim, S, L, N, stage, look, time, view, clamp, hash, sx, frame, teller } from './hub.js?b=36';
+import { sim, S, L, N, stage, look, time, view, clamp, hash, sx, frame } from './hub.js?b=36';
 
 // --- ground: grass density, flowers and water in one map; soil colours in another ------
 // The land is kept in tiles and the footprints in cells a quarter of a tile across; the ground reads two smooth maps
@@ -164,17 +164,7 @@ function groundStep() {
   if (soft && sweep < 0 && !sim.dirty.size && !maps.blocks.includes(1)) soft = false;
   repaint(whole && !soft ? Infinity : Math.max(soft ? 6 : 0, 0.15 * look.state.goal));
 }
-// What a tap on the ground says of a road or a path underfoot.
-function tellPath(x, z) {
-  if (x >= 0 && z >= 0 && x < N && z < N) {
-    const i = Math.floor(z) * N + Math.floor(x), r = L.road[i], w = L.wear[i];
-    if (r) return r > 1 ? 'A cobbled road: dressed stone, firm in any weather. People walk three tenths faster on it than over grass, and choose it when they can.' : 'A gravelled path: a quarter faster than walking over grass, and no mud when it rains.';
-    if (L.kind[i] === GRASS && w >= 200) return 'A path beaten bare by feet: a fifth faster than the grass beside it, except when rain turns it to mud.';
-    if (L.kind[i] === GRASS && w > 40) return 'A line worn in the grass. If people keep walking it, it will become a path; if they stop, the grass will have it back by the end of a summer.';
-  }
-  return null;
-}
+// (What a tap on the ground says of the path underfoot is the teller's since build 37: demo/saga/tell/lines.js.)
 export function installPage() {
   frame(100, 'ground', groundStep);
-  teller(50, tellPath);
 }

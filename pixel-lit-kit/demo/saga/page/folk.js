@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=36';
 import { ADULT, ELDER, WALKS } from '../sim.js?b=36';
 import { ACTS, equip } from './acts.js?b=36';
-import { sim, S, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=36';
+import { sim, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=36';
 import { people as copy, clock } from './news.js?b=36';
+import { askNow } from './route.js?b=36';
 import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=36';
 import { statics, VCOL, fell, setResync } from './statics.js?b=36';
 import { doorOf, doors } from './houseview.js?b=36';
@@ -297,14 +298,9 @@ export function clearFolk() {
 // A tap: everybody out of doors within 1.3 tiles of the finger (a little behind their feet, where their body is), nearest
 // first by the shell's pick. Nobody stands in a fire: a tap in the middle of a hearth's tile finds nobody here.
 function pickPerson(x, z, s) {
-  for (const b of S.buildings) if (b.kind === 'hearth' && Math.abs(b.x + 0.5 - x) < 0.4 && Math.abs(b.z + 0.5 - z) < 0.4) return null;
+  if (askNow({ q: 'pick', kind: 'hearth', x, z })) return null;                     // (the very middle of a fire is the fire's: asked of the teller, tell/lines.js)
   let out = null; for (const p of copy.values()) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < 1.3) (out ||= []).push({ ref: `p${p.id}`, d, r: 1.3 * s }); }
   return out;
-}
-// The colours of somebody's face and clothes, for the small face on their card (drawn from their looks, as the sprite is).
-export function colorsOf(p) {
-  const g = p.g, old = p.age > ELDER;
-  return { skin: SKIN[Math.min(6, Math.floor(g.skin * 7))], hair: old ? '#d9d6cc' : g.red > 0.88 ? '#c2502e' : HAIR[Math.min(6, Math.floor(g.hair * 7))], cloth: famCol(p.family), kid: p.age < ADULT };
 }
 export function installPage() {
   makeBubbles();

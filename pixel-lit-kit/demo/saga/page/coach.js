@@ -10,8 +10,8 @@
 // After it, each book has its small '?', and no book opens with a paragraph of explanation.
 // It schedules nothing: it changes when somebody taps (and is read again with the furniture's second while it shows,
 // written only where it changed), and its marks are classes on the furniture.
-import { UI, S } from './hub.js?b=36';
-import { evText } from './cards.js?b=36';
+import { UI } from './hub.js?b=36';
+import { askNow } from './route.js?b=36';
 
 export function installPage() { UI.setting('coached', { default: false }); }
 
@@ -26,10 +26,10 @@ export function createCoach(o) {
   const wait = h('span', { class: 'ck-wait', role: 'status' }, 'waiting for your tap');
   const el = h('section', { class: 'coach', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'coach-title', hidden: true }, num, title, text, h('div', { class: 'row' }, wait, skipBtn, nextBtn));
   let step = 0;
-  const founding = () => S.events.find((e) => e.type === 'founding');
+  const founding = () => askNow({ q: 'founding' }) || '';                       // (the founding line, as the teller writes it)
   const STEPS = [
     null,
-    () => { const f = founding(); return ['Tap anyone', `${f ? `<p>${evText(f)}</p>` : ''}<p class="ask">Everyone here is busy with something. Tap a person to see what they are doing, and why.</p>`]; },
+    () => { const f = founding(); return ['Tap anyone', `${f ? `<p>${f}</p>` : ''}<p class="ask">Everyone here is busy with something. Tap a person to see what they are doing, and why.</p>`]; },
     () => ['This is time', '<p>The clock up here is theirs: a second is a second. Tap it to make time run faster, let a night or a season go by, or turn back to an earlier moment. The four books below ask how the village is doing, who is who, what happened, and what they believe. A person\'s card opens their life and their family, and the Map shows where each year\'s stories happened.</p>'],
     () => ['You are the weather', '<p>You are not their ruler. Rain, lightning, wolves, a stranger, a bounty, a falling star: pick a power, then a place on the land, and watch what they decide it meant.</p>'],
   ];

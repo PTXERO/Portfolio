@@ -11,7 +11,7 @@
 // in turn, and how its numbers went year by year. 'How it began' and 'Its stories' stand open. These ask sim.story only
 // while they are open.
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, VCOL, village } from './hub.js?b=36';
+import { UI, sim, S, VCOL, village, keepView } from './base.js?b=36';
 import { A, pA, esc, many, thoughtWord } from './cards.js?b=36';
 import { storyRow, rowAct, rowWhy, told, headHtml } from './book_chronicle.js?b=36';
 
@@ -113,30 +113,26 @@ const built = (v) => Object.entries(v.has).filter((x) => x[1] > 0 && x[0] !== 'h
 // --- the people over the years: build 25's graph, one line for each village and a pale one for everyone (this village's
 // line twice as thick); under it, since build 31, this village's own head counts year by year, each with its day, its
 // births, deaths and arrivals, and what the record keeps of the counts ---
+// (made here as the rects of a 340 x 60 canvas and the words under it; page/cards.js draws them: graphNode)
 function graph(v) {
-  const box = document.createElement('div'), g = document.createElement('canvas'), W = 340, H = 60;
-  g.className = 'graph'; g.width = W; g.height = H; box.append(g);
-  const c = g.getContext('2d'), vs = S.villages, hist = S.hist.length ? S.hist : [[0, S.people.length, ...vs.map((v) => v.pop)]], n = hist.length;
+  const W = 340, H = 60, rects = [];
+  const vs = S.villages, hist = S.hist.length ? S.hist : [[0, S.people.length, ...vs.map((v) => v.pop)]], n = hist.length;
   const max = Math.max(10, ...hist.map((r) => r[1])), yOf = (v) => H - 2 - Math.round((v || 0) / max * (H - 5));
-  const line = (get, color) => { c.fillStyle = color; let was = null; for (let x = 0; x < W; x++) { const y = yOf(get(hist[Math.round(x / (W - 1) * (n - 1))])); if (was == null) was = y; c.fillRect(x, Math.min(y, was), 1, Math.abs(y - was) + 1); was = y; } };
+  const line = (get, color) => { let was = null; for (let x = 0; x < W; x++) { const y = yOf(get(hist[Math.round(x / (W - 1) * (n - 1))])); if (was == null) was = y; rects.push([x, Math.min(y, was), 1, Math.abs(y - was) + 1, color]); was = y; } };
   vs.forEach((u, i) => line((r) => r[2 + i], VCOL[u.color] || VCOL[0])); line((r) => r[1], '#efe3c8');
-  const own = vs.indexOf(v); if (own >= 0) { c.fillStyle = VCOL[v.color] || VCOL[0]; let was = null; for (let x = 0; x < W; x++) { const y = yOf(hist[Math.round(x / (W - 1) * (n - 1))][2 + own]); if (was == null) was = y; c.fillRect(x, Math.min(y, was) - 1, 1, Math.abs(y - was) + 2); was = y; } }
-  const key = document.createElement('p'); key.className = 'gkey';
-  key.innerHTML = `People alive, by village: ${vs.map((u) => `<i class="dot" style="background:${VCOL[u.color] || VCOL[0]}"></i>${esc(u.name)}`).join(' ')}. The pale line is everyone.${own >= 0 ? ` The thick line is ${esc(v.name)}.` : ''} Most at once: ${max > 10 || hist.some((r) => r[1] === max) ? Math.max(...hist.map((r) => r[1])) : max}.`;
-  box.append(key);
+  const own = vs.indexOf(v); if (own >= 0) { const color = VCOL[v.color] || VCOL[0]; let was = null; for (let x = 0; x < W; x++) { const y = yOf(hist[Math.round(x / (W - 1) * (n - 1))][2 + own]); if (was == null) was = y; rects.push([x, Math.min(y, was) - 1, 1, Math.abs(y - was) + 2, color]); was = y; } }
+  const key = `<p class="gkey">People alive, by village: ${vs.map((u) => `<i class="dot" style="background:${VCOL[u.color] || VCOL[0]}"></i>${esc(u.name)}`).join(' ')}. The pale line is everyone.${own >= 0 ? ` The thick line is ${esc(v.name)}.` : ''} Most at once: ${max > 10 || hist.some((r) => r[1] === max) ? Math.max(...hist.map((r) => r[1])) : max}.</p>`;
   const told2 = v ? sim.story.village(v.id) : null;
-  if (told2 && told2.numbers.years.length) {
-    const own2 = document.createElement('div'); own2.className = 'vnum';
-    own2.innerHTML = `<h4 class="hh">${esc(v.name)}, year by year</h4><ul class="tally">${told2.numbers.years.slice().reverse().map((yr) => `<li>${esc(yr.text)}</li>`).join('')}</ul><p class="muted">${esc(told2.numbers.gives)}</p>`;
-    box.append(own2);
-  }
-  return box;
+  const own2 = told2 && told2.numbers.years.length ? `<div class="vnum"><h4 class="hh">${esc(v.name)}, year by year</h4><ul class="tally">${told2.numbers.years.slice().reverse().map((yr) => `<li>${esc(yr.text)}</li>`).join('')}</ul><p class="muted">${esc(told2.numbers.gives)}</p></div>` : '';
+  return { graph: { w: W, h: H, rects }, html: key + own2 };
 }
 // (the most this village has held at once, by the head counts the world keeps)
 const most = (v) => { const col = 2 + S.villages.indexOf(v); return Math.max(v.pop, ...S.hist.map((r) => r[col] || 0)); };
 
 const order = () => [...S.villages.filter((v) => v.pop), ...S.villages.filter((v) => !v.pop)];
-export function installPage() {
+export function install() {
+  keepView('village', () => new Map([...opened].map(([id, vw]) => [id, { open: new Set(vw.open), unfold: new Map(vw.unfold), whole: new Set(vw.whole), years: new Map(vw.years), here: vw.here, began: vw.began && { open: new Set(vw.began.open), unfold: new Map(vw.began.unfold), here: vw.began.here }, wars: vw.wars && { open: new Set(vw.wars.open), unfold: new Map(vw.wars.unfold), here: vw.wars.here } }])),
+    (o) => { opened.clear(); for (const [id, vw] of o) opened.set(id, { ...vw, rows: [], began: vw.began && { ...vw.began, rows: [] }, wars: vw.wars && { ...vw.wars, rows: [] } }); });
   UI.book(10, 'village', {
     label: 'Village', key: 'v', question: 'How are we doing?', swipe: true,
     help: 'One page for each village: what they have in store, what is on their minds, what they need, how the village began and whom it has looked to, what is being built and why, how its numbers went, and its stories year by year. ‹ and › (or a swipe) go from one village to the next.',

@@ -20,7 +20,8 @@ import { createClockPane } from './clockpane.js?b=36';
 import { createMap } from './map.js?b=36';
 import { createCoach } from './coach.js?b=36';
 import { createInView } from './inview.js?b=36';
-import { away, wordOf } from './book_chronicle.js?b=36';
+import { away, later } from './books.js?b=36';
+import { askNow } from './route.js?b=36';
 import { SEASONS } from '../world.js?b=36';
 import { story, followStory } from './camera.js?b=36';
 
@@ -406,16 +407,16 @@ export function createFurniture(ctx) {
 
   // --- the second clock: the strip's figures, the card's live fields, the open book, the clock pane, the map ------------------
   function second() {
-    const st = S, cal = sim.calendar(), secs = Math.floor(st.ms / 1000) % 86400, rate = state.rate;
+    const st = askNow({ q: 'strip' }), cal = st.cal, secs = Math.floor(st.ms / 1000) % 86400, rate = state.rate;      // (the strip's figures, of the world the picture shows: tell.js strip)
     UI.setText(sclk, `${String(Math.floor(secs / 3600)).padStart(2, '0')}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}`);
     UI.setText(srate, state.skip ? '»' : rate ? `${rate}×` : 'paused'); UI.setText(chipText, state.skip ? '»' : rate ? `${rate}×` : 'paused');
     UI.setText(fDay, `Year ${cal.year} · ${SEASONS[cal.season]} ${cal.dos}`);
-    UI.setText(fSky, `${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.weather.kind]}, ${Math.round(st.weather.temp)}°${st.weather.dry >= 5 ? ', drought' : ''}`);
-    UI.setText(fPop, `${st.people.length} alive`);
-    const hungry = st.villages.filter((v) => v.pop && v.cond.famine);
+    UI.setText(fSky, `${{ clear: 'clear', rain: 'rain', storm: 'storm', snow: 'snow' }[st.sky.kind]}, ${Math.round(st.sky.temp)}°${st.sky.dry >= 5 ? ', drought' : ''}`);
+    UI.setText(fPop, `${st.pop} alive`);
+    const hungry = st.hungry;
     UI.setAttr(warn, 'hidden', !hungry.length);
     if (hungry.length) { UI.setText(warn, `${hungry[0].name} hungry${hungry.length > 1 ? ` +${hungry.length - 1}` : ''}`); UI.setAttr(warn, 'data-ref', `v${hungry[0].id}`); }
-    const e = st.events[st.events.length - 1];
+    const e = st.last;
     UI.setText(nowText, e ? e.text : 'Nothing has happened yet.'); UI.setAttr(nowLine, 'data-ref', e ? `e${e.id}` : null);
     const shows = rate ? 'pause' : 'play';
     if (pause.dataset.shows !== shows) { pause.dataset.shows = shows; pause.replaceChildren(ico(rate ? 'pause' : 'play', 2)); pause.title = rate ? 'Pause (space)' : 'Play (space)'; pause.setAttribute('aria-label', rate ? 'Pause' : 'Play'); pause.setAttribute('aria-pressed', String(!rate)); }
@@ -431,9 +432,10 @@ export function createFurniture(ctx) {
   // --- coming back: the catch-up card: how long went by, how many were born and how many died, then the return digest (the
   // five stories of most worth since line `from`, each with its why and 'Go there', and how many smaller things: the
   // Chronicle's) ----------------------------------------------------------------------------------------------------------
+  const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], wordOf = (n) => NUM[n] || String(n);
   const lapse = (ms) => { const m = Math.round(ms / 60000), hr = Math.round(m / 60), d = Math.round(hr / 24); return m < 90 ? `${Math.max(1, m)} minute${m === 1 ? '' : 's'}` : hr < 48 ? `${hr} hours` : d < 350 ? `${d} days` : d < 380 ? 'a year' : `${(d / 365).toFixed(1)} years`; };
   function catchUp({ ms, from = 0 }) {
-    const d = away(from), born = d.born, died = d.died;
+    const d = away(from, () => catchUp({ ms, from })), born = d.born, died = d.died;      // (while the worker runs the world, filled again when it answers)
     const said = !born && !died ? '' : ` ${born === 0 ? 'Nobody was born' : born === 1 ? 'One child was born' : `${cap(wordOf(born))} children were born`}; ${died === 0 ? 'nobody died' : died === 1 ? 'one person died' : `${wordOf(died)} people died`}.`;
     const line = `While you were away, ${lapse(ms)} went by.${said}`;
     cuText.textContent = line; cuBody.innerHTML = d.html; catchCard.scrollTop = 0;

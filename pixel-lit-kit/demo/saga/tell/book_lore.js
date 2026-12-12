@@ -12,7 +12,7 @@
 //   Sagas             everything a village remembers, in order, as its best teller would tell it
 //   More              rumours (the truth in the page's memo) and the places named after what happened there
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, VCOL } from './hub.js?b=36';
+import { UI, sim, S, VCOL, keepView } from './base.js?b=36';
 import { A, pA, esc, cap, many, when } from './cards.js?b=36';
 import { MOTIVE, STAGE } from '../legends.js?b=36';
 
@@ -121,7 +121,8 @@ const draw = (page) => (DRAW[page] || DRAW.fire)();
 const stamp = (page) => [page, S.tales.length, S.loreRev, S.events.length, view.stage, page === 'fire' ? S.villages.map((v) => `${v.telling && v.telling.until > S.t ? v.telling.tale : ''}:${v.lastTold?.t ?? ''}`).join(',') : '', page === 'more' ? `${S.rumours.length}:${S.places.length}` : ''].join('|');
 function act(name) { if (name.startsWith('stage:')) { view.stage = name.slice(6) === view.stage ? '' : name.slice(6); return true; } return false; }
 
-export function installPage() {
+export function install() {
+  keepView('lore', () => ({ stage: view.stage }), (o) => { view.stage = o.stage; });
   UI.book(40, 'lore', {
     label: 'Lore', key: 'l', question: 'What do they believe?',
     help: 'A tale lives in the heads of those who carry it. Every telling is one person choosing what to tell, to whom and why, and it can change in the telling. While somebody lives who saw it happen, a teller can be set right. After that, nobody can. Customs grow out of the tales told most; a saga is everything a village remembers, in order, in the words of whoever there carries the most of it.',

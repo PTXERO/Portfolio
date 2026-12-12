@@ -2,9 +2,7 @@
 // building has reached and its door standing open while somebody goes through, hearth and fire flames; the lights (a
 // hearth, a fire, a forge or a brazier, a lamp: hub.light) and the six that shine; and what a tap on a building says.
 import * as THREE from 'three';
-import { sim, S, stage, time, view, wx, clamp, village, frame, light, picker, LIGHT } from './hub.js?b=36';
-import { BUILD, needBy } from '../build.js?b=36';
-import { NAME } from '../town.js?b=36';
+import { S, stage, time, view, wx, clamp, frame, light, LIGHT } from './hub.js?b=36';
 import { frac } from './groundview.js?b=36';
 import { statics, lampsShown } from './statics.js?b=36';
 
@@ -56,36 +54,8 @@ function shine() {
   let slot = 0; for (; slot < Math.min(6, lights.length); slot++) { const l = lights[slot]; stage.setLight(slot, [l[0], l[1], l[2]], [l[3], l[4], l[5]], l[6]); }
   for (; slot < 6; slot++) stage.setLight(slot, [0, -50, 0], [0, 0, 0], 1);
 }
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
-// What a building is, who decided it should stand there and why, and how far along it is.
-export function describe(b) {
-  const v = village(b.v), def = BUILD[b.kind], n = def.steps.length, owner = b.owner ? sim.person(b.owner) : null, home = S.people.filter((p) => p.home === b.id), name = NAME[b.kind] || `a ${b.kind}`;
-  let t;
-  if (b.prog < 1) {
-    const need = needBy(b.kind, b.step), short = Object.keys(need).filter((k) => (b.got[k] || 0) < need[k]).map((k) => `${need[k] - (b.got[k] || 0)} ${k}`);
-    t = `${cap(name)} in the making. Step ${b.step + 1} of ${n}: ${def.steps[b.step][0]}, ${Math.round(frac(b) * 100)}% done${short.length ? `, waiting for ${short.join(' and ')}` : ''}.`;
-  } else if (b.kind === 'field') {
-    const beds = b.w * b.d;
-    t = `A field of ${v?.name}: ${b.stage === 'grow' ? `the corn is ${Math.round((b.grow || 0) * 100)}% grown` : b.stage === 'ripe' ? `ripe, ${b.reaped || 0} of ${beds} beds reaped` : b.stage === 'stubble' ? 'in stubble after the harvest' : b.sown ? `${b.sown} of ${beds} beds sown` : 'tilled and waiting for seed'}.`;
-  } else t = `${cap(name)} in ${v?.name}.`;
-  if (owner) t += ` ${owner.name} chose the spot${b.why ? `: ${b.why}` : ''}.`;
-  if (home.length) t += ` Home to ${home.map((p) => p.name).join(', ')}.`;
-  return t;
-}
-// A tap on a building: the building under the point (its card says what it is, who chose the spot and why, how far
-// along it is). The village's fire is its own kind, picked before the buildings (38).
-function pickBuilding(x, z) {
-  let out = null;
-  for (const q of S.buildings) if (q.kind !== 'hearth' && x >= q.x && x < q.x + q.w && z >= q.z - 0.5 && z < q.z + q.d) (out ||= []).push({ ref: `b${q.id}`, d: Math.hypot(q.x + q.w / 2 - x, q.z + q.d / 2 - z), r: Infinity });
-  return out;
-}
-function pickFire(x, z) {
-  let out = null;
-  for (const q of S.buildings) if (q.kind === 'hearth' && x >= q.x - 0.25 && x < q.x + q.w + 0.25 && z >= q.z - 0.6 && z < q.z + q.d + 0.1) (out ||= []).push({ ref: `b${q.id}`, d: Math.hypot(q.x + 0.5 - x, q.z + 0.5 - z), r: Infinity });
-  return out;
-}
+// (What a building is, and what a tap on one or on the fire finds, are the teller's since build 37: demo/saga/tell/lines.js.)
 export function installPage() {
   frame(60, 'doors', open); frame(80, 'lights', shine);
   light('hearth', hearths); light('fire', fires); light('building', braziers); light('lamp', lamps);
-  picker(38, 'fire', pickFire); picker(45, 'building', pickBuilding);
 }

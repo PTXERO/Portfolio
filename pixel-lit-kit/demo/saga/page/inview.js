@@ -6,21 +6,18 @@
 // The lists are the shell's (UI.pickerList, one for each picker), and UI.visible(ref) says whether a thing is in view:
 // the People book's 'off the picture' mark is the same test. Reading only: nothing here writes to the world, and nothing
 // is scheduled; it is drawn when it opens.
-import { UI, sim, S } from './hub.js?b=36';
-import { WALKS } from '../sim.js?b=36';
-import { esc, cap } from './cards.js?b=36';
+import { UI, picker } from './hub.js?b=36';
+import { askNow } from './route.js?b=36';
 
-// every pickable kind's instances, as refs (the same records the pickers find)
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+// The pickers that are not the page's own drawing (a person is: folk.js, from the page's copy of them), asked of the
+// teller of the world the picture shows (demo/saga/tell/lines.js pick), in ui.md 2.4's orders; and every pickable kind's
+// instances, as refs (the same records the pickers find), asked the same way
+const STILL = [[12, 'gathering'], [30, 'grave'], [35, 'animal'], [36, 'lamp'], [38, 'fire'], [45, 'building'], [80, 'tree'], [85, 'village']];
 export function installPage() {
-  UI.pickerList('person', () => S.people.filter((p) => !p.gone && !p.in && p.age >= WALKS).map((p) => `p${p.id}`));
-  UI.pickerList('gathering', () => []);                                    // (until conversations are records, CV3)
-  UI.pickerList('grave', () => S.graves.map((g) => `g${g.id}`));
-  UI.pickerList('animal', () => S.animals.map((a) => `an${a.id}`));
-  UI.pickerList('lamp', () => (S.lamps || []).map((l) => `lp${l.id}`));
-  UI.pickerList('fire', () => S.buildings.filter((b) => b.kind === 'hearth').map((b) => `b${b.id}`));
-  UI.pickerList('building', () => S.buildings.filter((b) => b.kind !== 'hearth').map((b) => `b${b.id}`));
-  UI.pickerList('tree', () => [...S.trees.map((t) => `tr${t.id}`), ...S.nodes.filter((n) => n.type === 'bush').map((n) => `tr${n.id}`)]);
-  UI.pickerList('village', () => S.villages.filter((v) => v.pop).map((v) => `v${v.id}`));
+  for (const [order, kind] of STILL) picker(order, kind, (x, z, s) => askNow({ q: 'pick', kind, x, z, s }));
+  for (const kind of ['person', ...STILL.map((k) => k[1])]) UI.pickerList(kind, () => askNow({ q: 'list', kind }) || []);
 }
 
 const KIND = { person: 'People', gathering: 'Gatherings', grave: 'Graves', animal: 'Animals', lamp: 'Lamps', fire: 'Fires', building: 'Buildings', tree: 'Trees and bushes', village: 'Villages' };

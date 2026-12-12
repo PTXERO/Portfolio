@@ -18,7 +18,7 @@
 //                   them in the ground, the cause on record, their kin, and their life one tap away.
 // One form of date for one list: on a life the day itself, whole ("Year 4, Autumn 26"), since a life runs over years.
 // A reader: it asks sim.story only while one of these cards is open, keeps none of the world's state and writes nothing.
-import { UI, sim, village } from './hub.js?b=36';
+import { UI, sim, village, keepView } from './base.js?b=36';
 import { esc, cap, many, faceSvg, glyphSvg, SICK } from './cards.js?b=36';
 import { timeHtml, headHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=36';
 
@@ -231,7 +231,8 @@ function registerGrave() {
   });
 }
 
-export function installPage() {
+export function install() {
+  keepView('lives', () => new Map([...views].map(([id, v]) => [id, { open: new Set(v.open), unfold: new Map(v.unfold) }])), (o) => { views.clear(); for (const [id, v] of o) views.set(id, { open: new Set(v.open), unfold: new Map(v.unfold) }); });
   // a life, a family and a family's name are pages about a person: each resolves as that person does, and asks the
   // record nothing until its card is open
   UI.refKind('life', 'life', { get: recOf, name: (p) => `${owns(p.name)} life`, short: () => [] });

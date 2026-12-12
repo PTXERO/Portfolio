@@ -19,7 +19,7 @@
 // days; a story made of several stories unfolds into them. A story of one line opens that line's card, as every line
 // does. 'Only the great events' keeps what mattered most; seventy stories at a time, and 'Earlier' for seventy more.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, village, VCOL } from './hub.js?b=36';
+import { UI, sim, village, VCOL, keepView } from './base.js?b=36';
 import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=36';
 import { SEASONS } from '../world.js?b=36';
 
@@ -338,7 +338,9 @@ export function away(from) {
   return { born: count('birth'), died: count('death'), heads: n, rest: dg.rest, html };
 }
 
-export function installPage() {
+export function install() {
+  keepView('chronicle', () => ({ great: view.great, open: new Set(view.open), unfold: new Map(view.unfold), years: new Set(view.years), more: view.more, page: view.page, away: view.away && { ...view.away } }),
+    (o) => { Object.assign(view, { great: o.great, open: new Set(o.open), unfold: new Map(o.unfold), years: new Set(o.years), more: o.more, page: o.page, away: o.away }); view.rows = []; });
   UI.book(30, 'chronicle', {
     label: 'Chronicle', key: 'c', question: 'What happened, and why?',
     help: 'What happened that anyone would remember, told as stories: the newest stretch of time first, and in each what mattered most first. Pick an event to see why it happened: a line opens its card, "Why?" unfolds what led to it, "Go there" takes the picture to the place, and a story of several lines unfolds into them. "Only the great events" leaves out the everyday; Eras keeps only what shaped the years.',

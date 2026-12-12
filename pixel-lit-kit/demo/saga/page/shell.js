@@ -2,15 +2,18 @@
 // holds no furniture (that is UI-1): refs, the one card grammar and its registries with the voice rules enforced, the
 // pickers and pick, the registries for books, book sections, clock items, tools, digest sources, markers and captions,
 // the stack with the history rule and hash routes, the three update clocks with diffed writes, and the viewer's
-// settings. It reads the world and never writes it. It schedules nothing of its own: no timer, no animation frame; its
-// per-frame and per-second clocks run when the page's own frame calls tick().
-//   const UI = createShell({doc, win, history, storage, sim})   (each optional: in node there is no document, and the
-//   stack keeps a memory history)
-import { createRefs, registerWorldRefs, refOf } from './refs.js?b=36';
+// settings. It never writes the world. It schedules nothing of its own: no timer, no animation frame; its per-frame and
+// per-second clocks run when the page's own frame calls tick().
+// Two shells are made of it (build 37): the teller's, beside the simulation, bound to the world it tells of, with the
+// world's refs and every card's and book's content (demo/saga/tell/refs.js toldShell); and the page's (page/hub.js),
+// which holds the stack, the clocks and the settings, and asks the route what a ref is and what a card says
+// (refs: page/route.js askedRefs).
+//   const UI = createShell({doc, win, history, storage, sim, refs})   (each optional: in node there is no document, and
+//   the stack keeps a memory history; refs: a registry to use in place of a new one)
+import { createRefs, refOf } from './refs.js?b=36';
 import { L, linkify, parts, plain, key, live, render, h } from './links.js?b=36';
 import { reduce, createStack, createMemoryHistory, hashOf, parseHash, BARE } from './stack.js?b=36';
 import { createSettings } from './settings.js?b=36';
-import { num } from '../legends.js?b=36';
 
 // The card's slots, in the one order every card has (ui.md 2.1, O25.1).
 export const SLOTS = ['head', 'go', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'];
@@ -50,18 +53,17 @@ export function createShell(env = {}) {
   const doc = env.doc !== undefined ? env.doc : typeof document !== 'undefined' ? document : null;
   const win = env.win !== undefined ? env.win : typeof window !== 'undefined' ? window : null;
   const history = env.history || (win ? win.history : createMemoryHistory());
-  const R = createRefs(), settings = createSettings({ storage: env.storage });
+  const R = env.refs || createRefs(), settings = createSettings({ storage: env.storage });
   let sim = env.sim || null;
   const UI = {};
   const needDoc = (what) => { if (!doc) throw new Error(`${what} needs a document`); return doc; };
 
   // --- the world shown ------------------------------------------------------------------------------------------------
-  UI.bind = (next) => { sim = next; settings.world(next && next.S ? next.S.seed : ''); };
+  UI.bind = (next) => { sim = next; settings.world(next ? (next.S ? next.S.seed : next.seed ?? '') : ''); };
   Object.defineProperty(UI, 'sim', { get: () => sim, enumerable: true });
 
   // --- refs (refs.js) -------------------------------------------------------------------------------------------------
   Object.assign(UI, { refKind: R.refKind, parse: R.parse, resolve: R.resolve, nameOf: R.nameOf, shortOf: R.shortOf, posOf: R.posOf, markOf: R.markOf, linkable: R.linkable, kindOf: R.kindOf, refSpec: R.spec });
-  UI.worldRefs = () => registerWorldRefs(R, () => sim);                           // the world's own families; returns refOf
   UI.refOf = refOf;
 
   // --- text with links (links.js) -------------------------------------------------------------------------------------
@@ -103,7 +105,7 @@ export function createShell(env = {}) {
       label, why: (c) => whyOf(read(c.rec)),
       sum: (c) => { const w = whyOf(read(c.rec)); return w ? w.lead : ['No reason on record.']; },
       when: (c) => whyOf(read(c.rec)) != null,
-      body: (c) => UI.whyNode(whyOf(read(c.rec))),
+      body: (c) => (doc ? UI.whyNode(whyOf(read(c.rec))) : { why: whyOf(read(c.rec)) }),       // (with no document, as words: the page draws it)
     });
   };
   UI.stripAct = stripAct;
@@ -142,14 +144,14 @@ export function createShell(env = {}) {
   // via(state): the last living person below the top of the stack (who you came from)
   UI.via = (s = stack.state) => { for (let i = s.stack.length - 2; i >= 0; i--) if (R.kindOf(s.stack[i]) === 'person') return s.stack[i]; return null; };
   const ctxOf = (ref, opts = {}) => { const r = R.resolve(ref); if (!r) return null; return { ref, rec: r.rec, r, kind: r.kind, via: opts.via !== undefined ? opts.via : UI.via() }; };
-  // model(ref, {via, also}) -> the card's content in the grammar's order, or null when the ref does not resolve:
+  // model(ref, {via, also, folds}) -> the card's content in the grammar's order, or null when the ref does not resolve:
   //   {ref, kind, head, also, voice, now, gauge, why, sections: [{key, label, order, sum, plan, deps, open}], links, actions}
   // Section bodies are not built here (body(ref, key) builds one on first open). Links and Also chips are only refs that
   // resolve; a thing with a place on the picture gets 'Show on the picture'.
   UI.model = (ref, opts = {}) => {
     const ctx = ctxOf(ref, opts); if (!ctx) return null;
     const spec = UI.cardOf(ctx.kind); if (!spec) throw new Error(`no card for kind '${ctx.kind}' (and no 'thing' card)`);
-    const openFolds = new Set((UI.get('open') || {})[ctx.kind] || spec.open || []);
+    const openFolds = new Set(((opts.folds !== undefined ? opts.folds : UI.get('open')) || {})[ctx.kind] || spec.open || []);
     const head = spec.head(ctx) || {};
     if (!head.name) throw new Error(`card '${ctx.kind}': head(ctx) gives no name`);
     const m = { ref, kind: ctx.kind, head, go: spec.go ? parts(spec.go(ctx)) : null, also: [...new Set(opts.also || [])].filter((a) => a !== ref && R.resolve(a)).slice(0, 3) };
@@ -167,31 +169,7 @@ export function createShell(env = {}) {
   UI.body = (ref, key, opts) => { const ctx = ctxOf(ref, opts); const s = ctx && UI.sectionsOf(ctx.kind).find((q) => q.key === key); return s && s.body ? s.body(ctx) : null; };
   // (a fold opened or shut is remembered for its kind, beginning from the folds the kind opens with)
   UI.fold = (kind, key, open) => { const all = { ...(UI.get('open') || {}) }, keys = new Set(all[kind] || (UI.cardOf(kind) || {}).open || []); if (open) keys.add(key); else keys.delete(key); all[kind] = [...keys]; UI.set('open', all); };
-  // telling(taleId, via) -> {who, text} or null: a tale's words as the person you came from tells it ('as Maeya tells it,
-  // and ten others'), or with no via (or one who does not carry it) as most of its living carriers tell it. Only the
-  // living who hold that very version are counted.
-  // about (a person's id): on that person's own card or grave, the caption also says when the name in the telling is no
-  // longer theirs (a tale changes in the telling: the deed given to somebody better known, or to the teller's forebear),
-  // in the page's own words outside the quoted ones: what the villagers say and what is true are kept apart.
-  UI.telling = (taleId, via = null, about = null) => {
-    const S = sim && sim.S; if (!S) return null;
-    const tale = R.resolve(`t${taleId}`)?.rec; if (!tale) return null;
-    const carriers = S.people.filter((p) => !p.gone && !S.dead[p.id] && p.lore && p.lore[tale.id]);
-    if (!carriers.length) return null;
-    const vp = via ? R.resolve(via) : null;
-    let teller = vp && vp.kind === 'person' && carriers.includes(vp.rec) ? vp.rec : null, ver;
-    if (teller) ver = teller.lore[tale.id][0];
-    else {
-      const n = new Map(); for (const p of carriers) n.set(p.lore[tale.id][0], (n.get(p.lore[tale.id][0]) || 0) + 1);
-      ver = [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-      for (const p of carriers) if (p.lore[tale.id][0] === ver && (!teller || p.lore[tale.id][5] > teller.lore[tale.id][5] || (p.lore[tale.id][5] === teller.lore[tale.id][5] && p.id < teller.id))) teller = p;
-    }
-    const others = carriers.filter((p) => p !== teller && p.lore[tale.id][0] === ver).length;
-    const text = sim.taleText(tale, ver);
-    if (!text) return null;
-    const f = ver && tale.vers[ver] ? tale.vers[ver].f : tale.truth, other = about != null && tale.truth.hero === about && f.name !== tale.truth.name ? f.name : '';
-    return { who: ['as ', UI.L(`p${teller.id}`, teller.name), ' tells it', others ? `, and ${num(others)} other${others === 1 ? '' : 's'}` : '', other ? `. As it is told now the name has become ${other}: it was ${tale.truth.name}.` : ''], text, ver, teller: `p${teller.id}`, n: others + 1, other };
-  };
+
 
   // --- picking --------------------------------------------------------------------------------------------------------
   // picker(order, kind, fn(px, py, scale) -> [{ref, d, r?}]): candidates near a point of the picture (d: distance in

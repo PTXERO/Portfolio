@@ -5,11 +5,11 @@
 // dimmed, a star for an epithet, a house for indoors, a dot for somebody off the picture. The dead: each with how and when,
 // and their grave. The marks change as people sleep, wake and go in: they are written each second, and only where one
 // changed (the rows themselves are drawn again only when somebody comes, goes or moves house).
-import { UI, sim, S, VCOL } from './hub.js?b=36';
+import { UI, sim, S, VCOL, keepView } from './base.js?b=36';
 import { ADULT } from '../sim.js?b=36';
 import { esc, cap, when, faceSvg } from './cards.js?b=36';
 
-const view = { find: '', inView: () => true };
+const view = { find: '' };
 const KEY = '<p class="key"><span class="kid">children in flame</span> · <span class="asleep">asleep dimmed</span> · ★ an epithet · ⌂ indoors · · off the picture</p>';
 const dot = (v) => `<i class="dot" style="background:${VCOL[v.color] || VCOL[0]}"></i>`;
 const age = (p) => (p.age < 1 / 12 ? 'newborn' : p.age < 1 ? `${Math.floor(p.age * 12)} month${Math.floor(p.age * 12) === 1 ? '' : 's'}` : sim.years(p));      // (the sim's own says '1 months' of a newborn)
@@ -54,20 +54,17 @@ function pages() {
 }
 // drawn again when somebody comes or goes, moves house, grows up or gets a name; the marks are patched each second
 const stamp = (page) => [page, S.people.length, Object.keys(S.dead).length, page === 'find' ? view.find : '', S.people.map((p) => `${p.id}.${p.home}.${p.village}.${p.age < ADULT ? 1 : 0}.${p.epithet ? 1 : 0}.${p.role}`).join(',')].join('|');
-function patch(body) {
-  for (const li of body.querySelectorAll('li.who[data-who]')) {
-    const p = sim.person(+li.dataset.who); if (!p || p.gone) continue;
-    UI.setAttr(li, 'class', `who${p.age < ADULT ? ' kid' : ''}${p.asleep ? ' asleep' : ''}`);
-    const mk = li.querySelector('.mk'), shown = p.in ? '⌂' : view.inView(`p${p.id}`) ? '' : '·';
-    UI.setText(mk, shown); UI.setAttr(mk, 'aria-label', p.in ? 'indoors' : shown ? 'off the picture' : null);
-  }
-}
-function input(el) { if (el.dataset.find) { view.find = el.value; const box = el.closest('.bkbody')?.querySelector('.found'); if (box) box.innerHTML = found(); } }
+// the marks of each row, written each second where one changed (page/books.js): [id, its class, indoors]; whether somebody
+// is off the picture the page itself knows (view.inView, there)
+const marks = () => S.people.filter((p) => !p.gone).map((p) => [p.id, `who${p.age < ADULT ? ' kid' : ''}${p.asleep ? ' asleep' : ''}`, !!p.in]);
+// a name typed in Find: who has it
+function find(value) { view.find = value; return found(); }
 
-export function installPage() {
+export function install() {
+  keepView('people', () => ({ find: view.find }), (o) => { view.find = o.find; });
   UI.book(20, 'people', {
     label: 'People', key: 'p', question: "Who's who?",
     help: 'Everyone in the valley, by the roof they sleep under, oldest first. Tap anyone for their card: what they are doing and why, what they carry in their heads, who they hold dear. Under the name on the card, \'Her life\' or \'His life\' tells what mattered in it and counts the rest, and \'Her family\' or \'His family\' shows three generations and the page of the family\'s name. The dead are kept on a page of their own, with their graves; a tap on a grave in the picture opens who lies there.',
-    pages, first: 'all', draw, stamp, patch, input, set: (o) => Object.assign(view, o),
+    pages, first: 'all', draw, stamp, marks, find,
   });
 }
