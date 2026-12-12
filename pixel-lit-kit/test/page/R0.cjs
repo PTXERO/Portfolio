@@ -477,9 +477,11 @@ function stamps() {
   // that sim.js loads, and tools/story-digest.mjs, which prints a week of them); and since build 31 tools/lives-truth.mjs,
   // which prints what the raw record says of five people, three villages and a family for whoever checks their pages,
   // and the keeper (demo/saga/keep.js, which only the Saga's page loads: it keeps a copy of a valley before an update
-  // first opens it, and goes back to one))
+  // first opens it, and goes back to one); and since build 33 the world again (wars: town.js keeps them, lore.js holds
+  // blame until something new is seen, wild.js ends them at the morning round, work.js keeps watch and carries offers of
+  // peace))
   const ours = (f) => f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
-    || /^demo\/saga\/(sim|stats|work|sick|story|keep)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
@@ -554,9 +556,12 @@ async function speed(A, B, look, B0) {
   // (and since build 26 the shell, UI-0 and UI-1, new files the page loads on purpose: its core, the cards and the furniture)
   // (UI-1's second half retired panel.js into the books, the clock pane and the map: its bytes leave the split's own)
   // (and since build 31 lives.js, the cards of a life, a family, a family's name and a grave: a new file, counted with the shell's)
-  const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture', 'book_village', 'book_people', 'book_chronicle', 'book_lore', 'lives', 'clockpane', 'map', 'coach', 'inview'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui;
+  // (and since build 33 the wars: town.js's war section and lore.js's blame held, the world's own new code, counted apart)
+  const warSec = (f, from, to) => { const t = fs.readFileSync(path.join(A.dir, f), 'utf8'), i = t.indexOf(from), j = t.indexOf(to, i); return i < 0 || j < 0 ? 0 : Buffer.byteLength(t.slice(i, j)); };
+  const war = warSec('demo/saga/town.js', '  // --- war (build 33)', '  C.betroth') + warSec('demo/saga/lore.js', '  // Who a village holds to blame', '  function rumour(');
+  const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture', 'book_village', 'book_people', 'book_chronicle', 'book_lore', 'lives', 'clockpane', 'map', 'coach', 'inview'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui - war;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
-    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
+    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms on the busy world lived at 1x, the people walking, at a laptop's size, against build 24 as it was shipped
   // (its own grass), timed as `frame` times them (both in one browser, taking turns a frame at a time). Twice: each
   // build with its own furniture, which is what a watcher's laptop draws (the whole frame within 5%, the limit as it
