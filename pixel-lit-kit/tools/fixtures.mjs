@@ -226,10 +226,10 @@ RECIPES['saga-b33-war.json.gz'] = {
     return live(w, 120, 1).save(); },
 };
 // (the courting world, build 34, ST4: two pairs made free to court in the year-10 world, where hardly anybody is left
-// unwed: Maeric of Emberwick and Feric of Millwick, he come to live in Emberwick, and Perel of Millden and Halin of
-// Hartrest, he come to live in Millden; each pair fond of the other, six fond talks counted (none of them anywhere that
-// gives a reason), so that the next fond talk begins a courtship. Lived on a day at a time by build WORLD; on the morning
-// of day 20 Halin's regard for Perel is set at 0.1, and the morning round ends theirs. 60 days.)
+// unwed: Maeric and Feric, he come to live in her village, and Perel and Halin, he come to live in hers; each pair fond
+// of the other, six fond talks counted (none of them anywhere that gives a reason), so that the next fond talk begins a
+// courtship. Lived on a day at a time by build WORLD, 60 days: Maeric and Feric walk out and are wed; Perel and Halin's
+// talks go badly once they have begun, and the morning round ends theirs as Halin cools toward her.)
 RECIPES['saga-b34-court.json.gz'] = {
   about: 'saga-b24-y10 with two pairs made free to court and fond of each other (Feric gone to live in Maeric\'s village, Halin in Perel\'s), lived on 60 days a day at a time by build WORLD: a courtship that ends in a wedding and one that fades (ST4)', after: [],
   make: async (A, M) => {
