@@ -264,8 +264,9 @@ export function installWild(C) {
       const wolves = S.animals.filter((a) => a.pack === pk.id && !a.gone); if (!wolves.length) { pk.dead = true; continue; }
       pk.hunger += winter ? 0.3 : 0.12;
       const carrion = pk.hunger > 1 && S.items.find((it) => it.type === 'carcass' && it.wild && dist(it.x, it.z, pk.x, pk.z) < 25); if (carrion) { S.items.splice(S.items.indexOf(carrion), 1); pk.hunger = Math.max(0, pk.hunger - 2); C.treeRev++; }
+      // (build 40: a called pack following the deer hunts them, not the village: see called)
       const prey = best(S.animals.filter((a) => a.type === 'deer' && !a.gone && dist(a.x, a.z, pk.x, pk.z) < 20), (a) => (ageOf(a) < 1 || ageOf(a) > 9 ? 1 : 0) + rnd(S) * 0.5);       // the young and the old are the ones they catch if (prey && pk.hunger > 1.5 && pk.mode === 'roam' && chance(S, winter ? 0.2 : 0.6)) { prey.gone = true; C.sweep = true; pk.hunger = 0; }
-      if (pk.hunger >= 4 && pk.mode === 'roam') { const v = best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, pk.x, pk.z) < 80), (u) => -dist(u.x, u.z, pk.x, pk.z)); if (v) { pk.mode = 'stalk'; pk.target = v.id; pk.took = 0; if (!(S.t - pk.said < 45 * DAY)) { pk.said = S.t; pk.ev = emit('wolves', `Hunger drove the wolf pack down toward ${v.name}.`, { v: v.id, x: pk.x, z: pk.z, because: [winter ? S.winterEv : 0, pk.sent], w: 2 }); } } }
+      if (pk.hunger >= 4 && pk.mode === 'roam' && !(pk.sent && pk.why === 'deer')) { const v = best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, pk.x, pk.z) < 80), (u) => -dist(u.x, u.z, pk.x, pk.z)); if (v) { pk.mode = 'stalk'; pk.target = v.id; pk.took = 0; if (!(S.t - pk.said < 45 * DAY)) { pk.said = S.t; pk.ev = emit('wolves', `Hunger drove the wolf pack down toward ${v.name}.`, { v: v.id, x: pk.x, z: pk.z, because: [winter ? S.winterEv : 0, pk.sent], w: 2 }); } } }
     }
     S.packs = S.packs.filter((p) => !p.dead);
   }
@@ -410,7 +411,7 @@ export function installWild(C) {
       const i = Math.floor(sz) * N + Math.floor(sx); L.burnt[i] = 255; C.dirty.add(i);
     }
     // (build 35: the pack comes in from the edge of the land nearest the spot, at a walk, to the spot, and keeps its range there)
-    else if (kind === 'wolves' && v) { const [sx, sz] = rim(x, z); e = emit('omen', `A wolf pack set out from the edge of the valley${near ? ` toward ${v.name}` : ''}, as if called.`, { v: v.id, x, z, w: 2 }); const pk = spawnPack(sx, sz, 3); pk.x = x; pk.z = z; pk.hunger = 4; pk.sent = e; pk.t0 = S.t; pk.why = 'called'; for (const a of S.animals) if (a.pack === pk.id && !a.gone) amble(a, x + between(S, -2, 2), z + between(S, -2, 2)); }
+    else if (kind === 'wolves' && v) { const [sx, sz] = rim(x, z); e = emit('omen', `A wolf pack set out from the edge of the valley${near ? ` toward ${v.name}` : ''}, as if called.`, { v: v.id, x, z, w: 2 }); const pk = spawnPack(sx, sz, 3); pk.x = x; pk.z = z; pk.hunger = 2.5; pk.sent = e; pk.t0 = S.t; pk.why = 'called'; for (const a of S.animals) if (a.pack === pk.id && !a.gone) amble(a, x + between(S, -2, 2), z + between(S, -2, 2)); }
     // (build 35: whoever comes walks in from the edge, where the storyteller's travellers come from: edge(v))
     // (build 40: a household, up the road, taken in only where the store will see them to the harvest: household() below)
     else if (kind === 'stranger' && v) e = household(v, emit('omen', `Strangers were seen on the road${near}.`, { v: v.id, x, z, w: 1 }));

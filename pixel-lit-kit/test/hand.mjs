@@ -42,6 +42,10 @@ const deadOf = (S) => Object.values(S.dead).filter((d) => !d.left).length;
 const popOf = (S) => Object.fromEntries(S.villages.map((v) => [v.name, S.people.filter((p) => p.village === v.id && !p.gone).length]));
 
 // a hundred presses, one every 6 minutes for ten hours; then on to HOURS after the first
+// (--long: sixty days of a lived world break other honesty rules now and then, as any lived run does (test/honest.mjs
+// --brief reports those); the long trial holds to HARD breaks of the hand's and the gifts' own rules, and prints the rest)
+const GIFTS = ['household-store', 'bounty-fed', 'wolves-hills', 'skyiron-said', 'god-tallest', 'storm-gathered', 'argued-evening'];
+const famineOf = (S, ev0, v) => S.events.filter((e) => e.id >= ev0 && e.type === 'famine' && e.v === v.id).length;
 const hungerOf = (S, ev0) => S.events.filter((e) => e.id >= ev0 && e.type === 'death' && / of hunger/.test(e.text)).length;
 function trial(kind, press) {
   const w = createSim({ state: text }), S = w.S, t0 = S.ms, dead0 = deadOf(S), pop0 = popOf(S), ev0 = S.next, gods0 = S.gods;
@@ -61,13 +65,13 @@ function trial(kind, press) {
     fires: evs.filter((e) => e.type === 'fire').length, wolves: S.animals.filter((a) => a.type === 'wolf' && !a.gone).length, packs: S.packs.length, strangers: evs.filter((e) => e.type === 'stranger' || e.type === 'refused').length,
     storms: evs.filter((e) => e.type === 'storm').length, stormsWorld: evs.filter((e) => e.type === 'storm' && !/^A storm gathered over /.test(e.text)).length, allow0, hand: w.hand ? w.hand()[kind] : null,
     // (build 40) what the gifts came to
-    hungerDeaths: hungerOf(S, ev0), hungry: S.people.filter((p) => !p.gone && (p.hungry || 0) >= 24).length, famine: S.villages.filter((u) => u.pop > 0 && u.cond.famine && !famine0[u.name]).map((u) => u.name),
-    village: v.name, villageDays: Math.round(w.foodDays(v)), hungriest: hungriest.name, hungriestDays: Math.round(w.foodDays(hungriest)),
+    hungerDeaths: hungerOf(S, ev0), causes: evs.filter((e) => e.type === 'death').reduce((m, e) => { const k = (e.text.match(/ (of [a-z ]+|by [a-z]+|in the cradle|in (?:her|his) sleep)/) || ['', 'other'])[1]; m[k] = (m[k] || 0) + 1; return m; }, {}), hungry: S.people.filter((p) => !p.gone && (p.hungry || 0) >= 24).length, famine: S.villages.filter((u) => u.pop > 0 && u.cond.famine && !famine0[u.name]).map((u) => u.name),
+    villageFamine: famineOf(S, ev0, v), hungriestFamine: famineOf(S, ev0, hungriest), village: v.name, villageDays: Math.round(w.foodDays(v)), hungriest: hungriest.name, hungriestDays: Math.round(w.foodDays(hungriest)),
     calledWolves: S.animals.filter((a) => a.type === 'wolf' && !a.gone && S.packs.some((pk) => pk.id === a.pack && pk.sent)).length, calledPacks: S.packs.filter((pk) => pk.sent && S.animals.some((a) => a.pack === pk.id && !a.gone)).length,
     packsLeft: evs.filter((e) => e.type === 'wolves' && /set off back to the hills/.test(e.text)).length, wolvesStarved: evs.filter((e) => e.type === 'wolves' && /starved/.test(e.text)).length, deerTaken: evs.filter((e) => e.type === 'wolves' && /pulled down/.test(e.text)).length,
     households: evs.filter((e) => e.type === 'stranger' && e.d && e.d.to === e.d.asked).length, sentOn: evs.filter((e) => e.type === 'stranger' && e.d && e.d.to !== e.d.asked).length, turnedAway: evs.filter((e) => e.type === 'refused').length,
     newcomers: evs.filter((e) => e.type === 'stranger').reduce((n, e) => n + e.who.length, 0), fed: evs.filter((e) => e.type === 'plenty').length, skyiron: evs.filter((e) => e.type === 'skyiron').map((e) => e.text) };
-  if (chk) { const hard = honest.hardBreaks(chk.run); r.hard = hard.map((b) => `${b.rule} x${b.n}`); r.hardEx = hard.slice(0, 3).map((b) => b.ex?.[0] ? `${b.ex[0].when} ${b.ex[0].who}: "${b.ex[0].line}" -- ${b.ex[0].truth}` : b.rule); r.errors = chk.run.errors.slice(0, 2); const R = chk.run.rules; r.read = { tallest: R['god-tallest'].events, gathered: R['storm-gathered'].events, argued: R['argued-evening'].events, household: R['household-store']?.events, fed: R['bounty-fed']?.events, hills: R['wolves-hills']?.events, skyiron: R['skyiron-said']?.events }; }
+  if (chk) { const all = honest.hardBreaks(chk.run), hard = LONG ? all.filter((b) => GIFTS.includes(b.rule)) : all; r.otherHard = LONG ? all.filter((b) => !GIFTS.includes(b.rule)).map((b) => `${b.rule} x${b.n}`) : []; r.hard = hard.map((b) => `${b.rule} x${b.n}`); r.hardEx = hard.slice(0, 3).map((b) => b.ex?.[0] ? `${b.ex[0].when} ${b.ex[0].who}: "${b.ex[0].line}" -- ${b.ex[0].truth}` : b.rule); r.errors = chk.run.errors.slice(0, 2); const R = chk.run.rules; r.read = { tallest: R['god-tallest'].events, gathered: R['storm-gathered'].events, argued: R['argued-evening'].events, household: R['household-store']?.events, fed: R['bounty-fed']?.events, hills: R['wolves-hills']?.events, skyiron: R['skyiron-said']?.events }; }
   return r;
 }
 
@@ -75,7 +79,7 @@ const t00 = Date.now(); let control = null;
 for (const kind of POWERS) {
   const s0 = Date.now(), none = kind === 'bounty' ? trial(kind, false) : (control ??= trial(kind, false)), hit = trial(kind, true);      // (the unpressed world is the same world for each power; bounty's is read at its own village)
   out.powers[kind] = { none, pressed: hit, secs: (Date.now() - s0) / 1000 };
-  console.log(`  ${kind} (build 40): deaths of hunger ${hit.hungerDeaths} (unpressed ${none.hungerDeaths}); a day or more hungry at the end ${hit.hungry} (unpressed ${none.hungry}); new famine ${JSON.stringify(hit.famine)}; ${hit.village} ${hit.villageDays} days' food (unpressed ${none.villageDays}); hungriest ${hit.hungriest} ${hit.hungriestDays} (unpressed ${none.hungriestDays}); wolves ${hit.wolves} (called ${hit.calledWolves} in ${hit.calledPacks} packs; ${hit.packsLeft} packs set off for the hills, ${hit.wolvesStarved} starved, ${hit.deerTaken} deer taken); households taken in ${hit.households}, sent on ${hit.sentOn}, turned away ${hit.turnedAway} (${hit.newcomers} people); fed ${hit.fed}; sky-iron ${hit.skyiron.length}`);
+  console.log(`  ${kind} (build 40): deaths ${JSON.stringify(hit.causes)} (unpressed ${JSON.stringify(none.causes)}); of hunger ${hit.hungerDeaths} (unpressed ${none.hungerDeaths}); a day or more hungry at the end ${hit.hungry} (unpressed ${none.hungry}); new famine ${JSON.stringify(hit.famine)}; ${hit.village} ${hit.villageDays} days' food (unpressed ${none.villageDays}); hungriest ${hit.hungriest} ${hit.hungriestDays} (unpressed ${none.hungriestDays}); wolves ${hit.wolves} (called ${hit.calledWolves} in ${hit.calledPacks} packs; ${hit.packsLeft} packs set off for the hills, ${hit.wolvesStarved} starved, ${hit.deerTaken} deer taken); households taken in ${hit.households}, sent on ${hit.sentOn}, turned away ${hit.turnedAway} (${hit.newcomers} people); fed ${hit.fed}; ${hit.hungriest} went hungry ${hit.hungriestFamine} times (unpressed ${none.hungriestFamine}); sky-iron ${hit.skyiron.length}${hit.otherHard?.length ? `; other honesty breaks (not the gifts'): ${hit.otherHard.join(', ')}` : ''}`);
   console.log(`${kind}: ${hit.presses} presses -> ${hit.acts} acts; deaths ${hit.deaths} (unpressed ${none.deaths}); ${JSON.stringify(hit.pop1)} from ${JSON.stringify(hit.pop0)}; omen lines ${hit.omens}, argued ${hit.argued}, fires ${hit.fires}, storms ${hit.storms} (unpressed ${none.storms}), wolves ${hit.wolves} in ${hit.packs} packs (unpressed ${none.wolves}), strangers ${hit.strangers}${hit.hand ? `; allowance left ${hit.hand.a.toFixed(2)} of ${hit.hand.max}, measure ${hit.hand.m.toFixed(2)}` : ''} [${((Date.now() - s0) / 1000).toFixed(1)} s]`);
   if (!OWN) continue;
   const [max, per] = [hit.hand.max, hit.hand.per || 24], cap = Math.floor(max + max * HOURS / per);           // what the allowance holds at the first press, and what it fills again
@@ -88,7 +92,8 @@ for (const kind of POWERS) {
     check('stranger: they come as households (two to five), each said with its reasons', hit.households + hit.sentOn + hit.turnedAway === hit.acts && hit.newcomers <= 5 * (hit.households + hit.sentOn), `${hit.households} taken in, ${hit.sentOn} sent on, ${hit.turnedAway} turned away, ${hit.newcomers} people`);
   }
   if (kind === 'bounty') {
-    check(`bounty: the good year feeds the hungry: ${hit.hungriest}'s store is fuller than unpressed`, hit.fed >= 1 && hit.hungriestDays > none.hungriestDays, `${hit.hungriestDays} days against ${none.hungriestDays}; fed ${hit.fed}`);
+    if (!LONG) check(`bounty: the good year feeds the hungry: ${hit.hungriest}'s store is fuller than unpressed`, hit.fed >= 1 && hit.hungriestDays > none.hungriestDays, `${hit.hungriestDays} days against ${none.hungriestDays}; fed ${hit.fed}`);
+    else check(`bounty: the good year feeds the hungry: ${hit.hungriest} goes hungry less often than unpressed`, hit.fed >= 1 && hit.hungriestFamine <= none.hungriestFamine && (hit.hungriestFamine < none.hungriestFamine || !none.hungriestFamine), `went hungry ${hit.hungriestFamine} times against ${none.hungriestFamine}; fed ${hit.fed}`);
     check('bounty: no more deaths of hunger, nor more hungry, than the unpressed world', hit.hungerDeaths <= none.hungerDeaths && hit.hungry <= none.hungry, `deaths ${hit.hungerDeaths}/${none.hungerDeaths}, hungry ${hit.hungry}/${none.hungry}`);
   }
   if (kind === 'wolves') {

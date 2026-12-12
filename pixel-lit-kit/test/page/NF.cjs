@@ -169,14 +169,16 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
   if (part('kept')) {
     // a valley a build 35 page kept, and one a build 37 page kept (the last before the hand), open in this build; and
     // since build 39 one kept by this build after presses opens with its storm measure, allowance and waiting presses
-    for (const kb of [35, 37, BUILD]) {
+    // (build 40: and one a build 39 page kept after presses; this build's own after the gifts too: a household on the
+    // road, a called pack and a fallen star, kept half an hour on, open with all of it)
+    for (const kb of [35, 37, 39, BUILD]) {
       const o = await open();
-      const h = await o.page.evaluate(async (kb) => { const sg = window.saga, sim = (sg.testDoor || sg).sim, S = sim.S; if (kb >= 39) { const v = Object.values(S.villages || {})[0], x = v ? v.x : 64, z = v ? v.z : 64; for (let i = 0; i < 3; i++) sim.god('lightning', x + i, z); } await sg.keeper.write({ v: 1, b: kb, t: Math.round(S.ms / 3600000), of: null, at: Date.now(), rate: 0, was: 1, away: true, held: null, snowLay: false, view: {} }, S, () => sim.save()); sg.keeper.hold({ why: 'test' }); return { hash: sim.hash(), hand: JSON.stringify(sim.hand ? sim.hand().lightning : null) }; }, kb);      // (and nothing more written by this page)
+      const h = await o.page.evaluate(async (kb) => { const sg = window.saga, sim = (sg.testDoor || sg).sim, S = sim.S; if (kb >= 39) { const v = Object.values(S.villages || {})[0], x = v ? v.x : 64, z = v ? v.z : 64; for (let i = 0; i < 3; i++) sim.god('lightning', x + i, z); if (kb >= 40) { sim.god('stranger', x + 2, z + 2); sim.god('wolves', x + 10, z + 10); sim.god('star', x + 4, z + 4); sim.stepMs(1800000); } } await sg.keeper.write({ v: 1, b: kb, t: Math.round(S.ms / 3600000), of: null, at: Date.now(), rate: 0, was: 1, away: true, held: null, snowLay: false, view: {} }, S, () => sim.save()); sg.keeper.hold({ why: 'test' }); return { hash: sim.hash(), hand: JSON.stringify(sim.hand ? sim.hand().lightning : null) }; }, kb);      // (and nothing more written by this page)
       await o.page.close();
       const o2 = await open('', null, { ctx: o.ctx, bind: false, settle: 500 });
       const opened = await o2.page.evaluate(() => { const sim = (window.saga.testDoor || window.saga).sim; return { found: !!window.saga.found, hash: sim.hash(), hand: JSON.stringify(sim.hand ? sim.hand().lightning : null), copied: window.saga.keeper.copies.map((m) => m.why) }; });
       const mine = kb === BUILD;
-      check(mine ? `a valley this build kept after three presses of lightning opens as it was (${opened.hash}), its allowance, measure and waiting presses with it` : `a valley a build ${kb} page kept opens in build ${BUILD}, as it was (${opened.hash}), a copy of it kept first (${opened.copied.join(', ')})`,
+      check(mine ? `a valley this build kept after three presses of lightning and the gifts opens as it was (${opened.hash}), its allowance, measure and waiting presses with it` : `a valley a build ${kb} page kept opens in build ${BUILD}, as it was (${opened.hash}), a copy of it kept first (${opened.copied.join(', ')})`,
         opened.found && opened.hash === h.hash && (mine ? opened.hand === h.hand && /"n":3/.test(h.hand) : opened.copied.includes('update')), JSON.stringify({ ...opened, was: h }));
       await o.ctx.close();
     }
