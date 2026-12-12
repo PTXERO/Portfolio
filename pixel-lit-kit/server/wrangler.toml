@@ -1,0 +1,31 @@
+# Emberwick Saga, the shared valley's server (Cloudflare Workers Free plan + one SQLite-backed Durable Object per valley).
+# No account id here: the deploy takes it from the environment (CLOUDFLARE_ACCOUNT_ID). No secret here: the owner's key
+# is a Cloudflare secret (`wrangler secret put OWNER_KEY`), see DEPLOY.md. This repository is public.
+name = "emberwick-valley"
+main = "src/worker.js"
+compatibility_date = "2026-11-20"
+workers_dev = true
+send_metrics = false
+
+# No logs of requests are kept by Cloudflare's Workers Logs for this worker (the valley's own few lines carry nothing
+# about a visitor either).
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "VALLEY"
+class_name = "Valley"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Valley"]
+
+[vars]
+PACE = "12"            # game seconds per real second: a game day is two hours
+LEAD_DAYS = "1095"     # a new valley is lived three game years ahead before anyone sees it
+TICK_MS = "10000"      # an alarm every ten seconds while the valley is live (8,640 a day)
+SLICE_MS = "5000"      # the most one alarm spends living the world (a catch-up goes on at the next, half a second later)
+ALLOWED_ORIGINS = ""   # more exact origins allowed besides https://ptxero.neocities.org (comma separated)
+
+[dependencies_instrumentation]
+enabled = false
