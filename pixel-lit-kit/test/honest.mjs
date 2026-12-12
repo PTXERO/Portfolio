@@ -183,6 +183,10 @@ rule('war-why', { kind: 'why', sev: 'false', tpl: 'keep watch over the store · 
 rule('court-note', { kind: 'event', sev: 'false', tpl: '(a fond talk counted for a courtship) working side by side / sitting at the fire / over a tale / {Q} saw to {P}', claim: 'as it is counted: both could court (grown, unwed, unpromised, courting nobody, man and woman, under sixteen years apart, not kin); working: both at a job, neither at their ease nor at a telling; at the fire: both within 3.6 m of their own village\'s hearth, not walking; over a tale: both telling or listening; {Q} saw to {P}: {Q} has just brought {P} water, or is tending {P} at {P}\'s side' });
 rule('court-begun', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} have begun walking out together: they came to like each other working side by side (and sitting at the fire, over a tale told at the fire, talking together)(, and {Q} saw to {P} when she was ill or hurt).', claim: 'the two could court; seven fond talks or more, both fond enough (0.36, 0.32); the reasons are the places their fond talks were counted (what was counted before the watch began, and every count seen since: the commonest place, and the next if counted twice or more), and whoever saw to the other, ill or hurt' });
 rule('court-ended', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} are no longer walking out together: they came to blows. / {P} has cooled toward {Q}. / N days have gone by without their walking out. / {P} has died. / {P} has left the valley. / {P} has gone to live in {V}.', claim: 'the courtship is kept as ended so, at that hour, by that line; blows: the line hangs on a fight between them this hour; cooled: {P}\'s regard for {Q} is under 0.15; N days: N whole days since the last walk (or the beginning), forty or more; died, left: {P} is dead (or left the valley); gone to live: the two now live in different villages, {P} in {V}' });
+// the hand (build 39): what a god's presses come to, and the argument an omen starts
+rule('god-tallest', { kind: 'event', sev: 'false', tpl: '(chronicle) Out of nowhere, lightning struck a tall pine / an oak / the roof of a hut / a standing stone / {P} / the open ground( near {V}).', claim: 'lightning takes the tallest thing within 3 m of where it was called, as it stands as the bolt falls (a grown tree 4.2 m, a young one 2.2, a sapling 0.9, a dead one 0.85 of that; a hut 3.2, a standing stone 3.4 and so on, less while it is being built; somebody out of doors within 1.5 m, 1.7 m, a child 1.2), and the line names that: the tree as it is, the roof of that building, that person by name; nothing there: the open ground' });
+rule('storm-gathered', { kind: 'event', sev: 'false', tpl: '(chronicle) A storm gathered over {V}.', claim: 'written at the hour\'s round only while what was gathered by pointing lightning holds at four presses or more (each halves by the hour), and the sky was not already a storm' });
+rule('argued-evening', { kind: 'event', sev: 'false', tpl: '(chronicle, as told) {V} argued all evening over what the {omen} meant, and agreed on nothing. / That evening (The next evening) {V} argued over ... / The {omen} set {V} arguing over what it meant.', claim: '"argued all evening" is told only of an omen in the evening (18:00 to 22:00), once that evening is over; "that evening" / "the next evening" once the evening after the omen is over; before that, only that it set them arguing' });
 rule('wed-courted', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} were wed. / (a promise to wed)', claim: 'a promise is made only to the one courted, after two walks out together or more and a week or more after the courtship began; the wedding line hangs on that courtship, which it ends (a promise made before the watch began, or staged by this checker, is not held to it)' });
 rule('court-why', { kind: 'why', sev: 'false', tpl: 'walk out with {Q} · {Q} and I were walking out together / {P} came to walk out with me', claim: 'as it is weighed, I am courting {Q} (an open courtship between us); "came to walk out with me": {P} is courting me and is beside me' });
 rule('begun-tale', { kind: 'mind', sev: 'false', tpl: '{P} has begun a tale. Mine can wait.', claim: 'when thought: {P} is telling a tale at this village\'s fire' });
@@ -1495,6 +1499,18 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const give = F.give; if (give) F.give = (p, ...rest) => { if (p.carry && p.carry[0] === 'body') { shown('body-store'); bad('body-store', p, p.say || '(put down)', `${p.name} put the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} down at the store`, 'put-down-at-the-store'); } return give(p, ...rest); };
     // the day's round (05:00): incidents name witnesses; who was awake, and where, just before it
     const brawl = C.brawl; if (brawl) C.brawl = (p, q, ...rest) => { blows.set(pairOf(p, q), S.ms); return brawl(p, q, ...rest); };      // (a talk that came to blows: see blows-said)
+    // (build 39) the hand: a lightning act read as it falls, against the tallest thing where it was called, measured here
+    // before the act (from the checker's own table); a storm gathered by pointing, against the measure as the hour began
+    if (C.HAND) {
+      const TALL = { hut: 3.2, store: 2.4, pen: 1.1, oven: 1.6, well: 1.4, shrine: 2.6, monument: 3.4, loom: 2.6, tower: 6, tent: 1.9 };
+      const tallAt = (x, z) => { const all = []; for (const t of S.trees) if (!t.stump && !t.gone && Math.hypot(t.x - x, t.z - z) < 3) all.push({ ref: `t${t.id}`, h: (t.age < 10 ? 0.9 : t.age < 30 ? 2.2 : 4.2) * (t.dead ? 0.85 : 1), word: t.kind ? 'oak' : 'pine' }); for (const b of S.buildings) { const h = TALL[b.kind]; if (!h) continue; const dx = x - Math.max(b.x, Math.min(b.x + b.w, x)), dz = z - Math.max(b.z, Math.min(b.z + b.d, z)); if (Math.hypot(dx, dz) < 3) all.push({ ref: `b${b.id}`, h: h * (0.4 + 0.6 * Math.min(1, b.prog)), word: b.kind === 'monument' ? 'a standing stone' : b.kind === 'tent' ? 'a tent' : 'the roof of' }); } for (const q of S.people) if (!q.in && !q.gone && dist(at(q), [x, z]) < 1.5) all.push({ ref: `p${q.id}`, h: q.age < 12 ? 1.2 : 1.7, word: q.name }); return all; };
+      const struck = (first, all) => { for (const ev of S.events.filter((e) => e.id >= first && e.type === 'omen' && e.d && 'struck' in e.d)) event('god-tallest', CHRON, ev.text, struckRes(ev, all), null); };
+      const god = C.god; C.god = (kind, x, z) => { const first = S.next, all = kind === 'lightning' ? tallAt(Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))) : null, r = god(kind, x, z); if (all) struck(first, all); return r; };
+      const due = C.handDue; C.handDue = (...a) => { const q = S.hand?.lightning?.q?.[0], first = S.next, all = q ? tallAt(q[0], q[1]) : null, r = due(...a); if (all) struck(first, all); return r; };
+      const hourly = C.handHourly; C.handHourly = (...a) => { const m = C.handNow('lightning')?.m ?? 0, was = S.weather.kind, first = S.next, r = hourly(...a);
+        for (const ev of S.events.filter((e) => e.id >= first && e.type === 'storm' && /^A storm gathered over /.test(e.text))) event('storm-gathered', { name: '(chronicle)', family: '', age: 30, id: 0 }, ev.text, m < C.HAND.lightning[2] ? ['too-little', `the measure was ${m.toFixed(2)}`] : was === 'storm' ? ['storm-already', 'the sky was a storm already'] : null, null);
+        return r; };
+    }
     const daily = C.daily; if (daily) C.daily = (...a) => {
       const before = whoWasAbout(), first = S.next;
       const r = daily(...a);
@@ -1544,7 +1560,22 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     event('witness-awake', q && !q.gone ? q : { name: nm, family: '', age: 30, id: wid }, ev.text.length > 140 ? ev.text.slice(0, 137) + '...' : ev.text, res, null);
     return res;
   }
-  const hookedP = new WeakSet();
+  const hookedP = new WeakSet(), arguedSeen = new Set();
+  // (build 39) the hand's rules, judged: a lightning line against what stood where it was called (all: [{ref, h, word}],
+  // measured before the bolt); an omen's argument as told at `now`
+  const CHRON = { name: '(chronicle)', family: '', age: 30, id: 0 };
+  function struckRes(ev, all) {
+    const top = all.reduce((m, o) => Math.max(m, o.h), 0), it = all.find((o) => o.ref === ev.d.struck);
+    return !ev.d.struck ? (all.length ? ['not-tallest', `the open ground, with ${all.map((o) => `${o.ref} ${o.h}`).join(', ')} there`] : !/the open ground/.test(ev.text) ? ['misnamed', 'nothing stood there'] : null)
+      : !it ? ['not-there', `${ev.d.struck} was not within reach of where it was called`] : it.h < top - 1e-9 ? ['not-tallest', `${ev.d.struck} (${it.h} m) under ${all.filter((o) => o.h > it.h).map((o) => `${o.ref} ${o.h}`).join(', ')}`]
+        : !ev.text.includes(it.word) ? ['misnamed', `the line names it otherwise: ${it.word}`] : null;
+  }
+  function arguedRes(e, told, now) {
+    const h = e.t % 24, end = e.t - h + (h >= 22 ? 24 : 0) + 22;
+    return / argued all evening /.test(told) ? (!(h >= 18 && h < 22) ? ['not-evening', `the omen came at ${clock(e.t)}`] : now < end ? ['before-it-ended', `told at ${clock(now)}, the evening ends at 22:00`] : null)
+      : /^(That|The next) evening /.test(told) ? (now < end ? ['before-it-came', `told at ${clock(now)} of the evening that ends ${clock(end)} on day ${Math.floor(end / 24)}`] : /^The next /.test(told) !== (h >= 22) ? ['wrong-evening', `the omen came at ${clock(e.t)}`] : null)
+        : /arguing over what it meant\.$/.test(told) ? null : ['unknown-form', told];
+  }
   function hook(p) {
     if (hookedP.has(p)) return; hookedP.add(p);
     Object.defineProperty(p.mind, 'push', { value: function (e) { const r = Array.prototype.push.call(this, e); try { onNote(p, e); } catch (err) { run.errors.push(err.stack); } return r; }, enumerable: false, writable: true, configurable: true });
@@ -1558,6 +1589,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // ---- a look at everyone ----
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
+    // (build 39) an omen's argument, as the tellers tell it now (sim.said): read for each such line of the last three days
+    if (w.said) for (let i = S.events.length - 1; i >= 0 && S.t - S.events[i].t < 72; i--) {
+      const e = S.events[i]; if (e.type !== 'omen' || !/ argued all evening over /.test(e.text)) continue;
+      const told = w.said(e), key = `${e.id}:${told}`; if (arguedSeen.has(key)) continue; arguedSeen.add(key);
+      event('argued-evening', CHRON, told, arguedRes(e, told, S.t), null);
+    }
     for (let i = pending.length - 1; i >= 0; i--) {                                    // "telling to N": how many did then listen
       const x = pending[i]; if (S.ms - x.t < 60000) continue; pending.splice(i, 1);
       const list = S.people.filter((q) => !q.gone && q.task && q.task.k === 'listen' && saysName(q, x.p));
@@ -1714,6 +1751,14 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     ok('fire-names: a name not at the fire fails', (fn(`Sitting by the fire with ${q.name}, ${far.name} and ${r.name}.`) || [])[0] === 'not-seated');
     ok('fire-names: "and 9 others" with too few fails', (fn(`Sitting by the fire with ${q.name} and 9 others.`) || [])[0] === 'fewer-than-said');
     ok('fire-names: "with the others" is not read as names', fn('Nothing pressing. Sitting by the fire with the others.') === 'no match');
+    { // (build 39) the hand: the tallest thing where lightning was called, and an omen's argument told for its hour
+      const all = [{ ref: 't1', h: 4.2, word: 'pine' }, { ref: 'b2', h: 3.2, word: 'the roof of' }], line = (struck, text) => struckRes({ d: { struck }, text }, all);
+      ok('god-tallest: the tall pine passes; the hut under it, the open ground with a tree there, and a misnamed one fail', line('t1', 'Out of nowhere, lightning struck a tall pine.') === null && line('b2', 'Out of nowhere, lightning struck the roof of a hut.')?.[0] === 'not-tallest' && line('', 'Out of nowhere, lightning struck the open ground.')?.[0] === 'not-tallest' && line('t1', 'Out of nowhere, lightning struck an oak.')?.[0] === 'misnamed' && struckRes({ d: { struck: '' }, text: 'Out of nowhere, lightning struck the open ground.' }, []) === null);
+      const om = (t) => ({ t, text: 'Ash argued all evening over what the lightning meant, and agreed on nothing.' }), day = Math.floor(S.t / 24) * 24;
+      ok('argued-evening: "argued all evening" of an omen at 05:00 fails; of one at 19:00 told after 22:00 passes, before it fails', arguedRes(om(day + 5), om(day + 5).text, day + 23)?.[0] === 'not-evening' && arguedRes(om(day + 19), om(day + 19).text, day + 22.5) === null && arguedRes(om(day + 19), om(day + 19).text, day + 20)?.[0] === 'before-it-ended');
+      ok('argued-evening: "That evening" of an omen at 05:00 passes after 22:00 and fails at noon; "The next evening" of one at 23:00 passes the next night; "set them arguing" passes at once', arguedRes(om(day + 5), 'That evening Ash argued over what the lightning meant, and agreed on nothing.', day + 22) === null && arguedRes(om(day + 5), 'That evening Ash argued over what the lightning meant, and agreed on nothing.', day + 12)?.[0] === 'before-it-came' && arguedRes(om(day + 23), 'The next evening Ash argued over what the lightning meant, and agreed on nothing.', day + 46.5) === null && arguedRes(om(day + 5), 'The lightning set Ash arguing over what it meant.', day + 5) === null);
+      if (w.said) { const e = { type: 'omen', ...om(S.t) }, h = S.t % 24, told = w.said(e); ok('argued-evening: the sim tells an omen just written as setting them arguing, unless it is the evening\'s end already', /set .* arguing over what it meant\.$/.test(told) || h >= 22 - 1e-9, told); }
+    }
     const pm = 'Playing with Ivo, Pell and Mila by Mother.'.match(RE_PLAY);
     ok('play: a list and a carer are read', pm && listOf(pm[1]).join('|') === 'Ivo|Pell|Mila' && pm[2] === ' by Mother');
     ok('numbers: counts in words are read, up to a hundred ("twenty-one others" is 21, "one was sitting" is 1)', count('twenty-one others') === 21 && count('twenty others') === 20 && count('3 others') === 3 && wordNum('one') === 1 && wordNum('forty-five') === 45 && count('Ivo') < 0);

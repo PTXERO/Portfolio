@@ -50,8 +50,8 @@ function trial(kind, press) {
   const evs = S.events.filter((e) => e.id >= ev0), omens = evs.filter((e) => e.type === 'omen');
   const r = { presses: i, acts: S.gods - gods0, deaths: deadOf(S) - dead0, pop0, pop1: popOf(S), omens: omens.length, argued: omens.filter((e) => / argued all evening /.test(e.text)).length,
     fires: evs.filter((e) => e.type === 'fire').length, wolves: S.animals.filter((a) => a.type === 'wolf' && !a.gone).length, packs: S.packs.length, strangers: evs.filter((e) => e.type === 'stranger' || e.type === 'refused').length,
-    storms: evs.filter((e) => e.type === 'storm').length, allow0, hand: w.hand ? w.hand()[kind] : null };
-  if (chk) { const hard = honest.hardBreaks(chk.run); r.hard = hard.map((b) => `${b.rule} x${b.n}`); r.hardEx = hard.slice(0, 3).map((b) => b.ex?.[0] ? `${b.ex[0].when} ${b.ex[0].who}: "${b.ex[0].line}" -- ${b.ex[0].truth}` : b.rule); r.errors = chk.run.errors.slice(0, 2); }
+    storms: evs.filter((e) => e.type === 'storm').length, stormsWorld: evs.filter((e) => e.type === 'storm' && !/^A storm gathered over /.test(e.text)).length, allow0, hand: w.hand ? w.hand()[kind] : null };
+  if (chk) { const hard = honest.hardBreaks(chk.run); r.hard = hard.map((b) => `${b.rule} x${b.n}`); r.hardEx = hard.slice(0, 3).map((b) => b.ex?.[0] ? `${b.ex[0].when} ${b.ex[0].who}: "${b.ex[0].line}" -- ${b.ex[0].truth}` : b.rule); r.errors = chk.run.errors.slice(0, 2); const R = chk.run.rules; r.read = { tallest: R['god-tallest'].events, gathered: R['storm-gathered'].events, argued: R['argued-evening'].events }; }
   return r;
 }
 
@@ -69,6 +69,7 @@ for (const kind of POWERS) {
     check(`${kind}: every village that had people has people`, !lost.length, lost.join(', '));
     check(`${kind}: deaths bounded (no more than 2 over the unpressed world's)`, hit.deaths <= none.deaths + 2, `${hit.deaths} against ${none.deaths}`);
   }
+  if (kind === 'lightning' && hit.read) check('lightning: the honesty checker read every bolt the hand let fall (god-tallest), and every storm gathered (storm-gathered)', hit.read.tallest === hit.acts && hit.read.gathered === hit.storms - (hit.stormsWorld || 0), JSON.stringify(hit.read));
   if (hit.hard) check(`${kind}: no HARD break of the honesty rules while pressed`, !hit.hard.length && !hit.errors.length, [...hit.hard, ...hit.hardEx, ...hit.errors].join(' | '));
 }
 
