@@ -139,21 +139,10 @@ function signs() {
   }
 }
 function skyStep() {
-  if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); sky.length = 0; }
+  if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); else if (m.what === 'howl') sign('wolves', m.x, m.z); else if (m.what === 'road') sign('stranger', m.x, m.z); else if (m.what === 'forge') sparks(m.x, m.z); sky.length = 0; }
   if (held.size) { const d = sim.dirty; for (const [i, when] of held) { if (time >= when) { held.delete(i); d.add(i); } else d.delete(i); } }
 }
-function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); if (SIGNS.length) signs(); }
-function strokeLight(v, add) {
-  for (const s of STARS) { const t = time - s.t0 - FALL; if (t >= 0 && t < GLOW) { const k = (1 - t / GLOW) ** 2; add([s.x, 1.2, s.z, 3.6 * k, 3 * k, 1.8 * k, 12]); } }
-  for (const b of BLOOMS) { const t = time - b.t0; if (t < SPREAD * 1.5) { const k = 1 - t / (SPREAD * 1.5); add([b.x, 1.5, b.z, 0.9 * k, 2.1 * k, 0.55 * k, 10]); } }
-}
-// Another world bound (demo/saga.js bind): no stroke of the last one is drawn or held back.
-export function clearStrokes() {
-  for (const s of STARS) for (const o of [s.tail, s.head, ...s.rings]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-  for (const b of BLOOMS) for (const o of [...b.layers, b.ring]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-  for (const s of SIGNS) for (const o of [...s.rings, s.pts]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-  SIGNS.length = 0; STARS.length = 0; BLOOMS.length = 0; held.clear(); unlanded.clear();
-}
+function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); if (SIGNS.length) signs(); if (SPARKS.length) sparked(); }
 export function installPage() {
   ring = new THREE.Group(); ring.name = 'selection'; ring.rotation.y = Math.atan2(ground2.x, ground2.z);       // local +z towards the camera
   const nearer = new THREE.Vector3(0, stage.back.y, Math.hypot(stage.back.x, stage.back.z)).multiplyScalar(0.6);      // (towards the eye, in the ring's own frame)
@@ -166,4 +155,38 @@ export function installPage() {
   aim = new THREE.LineLoop(circle(0, 20), new THREE.LineBasicMaterial({ color: new THREE.Color(0.6, 1.4, 1.8), depthTest: false, transparent: true })); aim.renderOrder = 998; aim.frustumCulled = false; aim.scale.setScalar(3); aim.visible = false; stage.scene.add(aim);
   frame(92, 'ring', placeRing);
   frame(31, 'sky', skyStep); frame(93, 'strokes', strokes); light('stroke', strokeLight);
+}
+// --- (build 40) the world's own answers to a god's gifts --------------------------------------------------------------
+// 'howl': a called pack sets off back to the hills (the wolves' two pale rings, where they gather); 'road': a household
+// comes in at the edge of the land (the stranger's warm rings); 'forge': sky-iron struck at the smithy or the fire, a
+// burst of sparks: hot points thrown up and falling back, white to orange to nothing, in a second and a half, each a
+// texel, lit by nothing (the fire beside them is the light). The world has gone on: these only show it.
+const SPARKS = [], SPARK = 1.5;
+function sparks(x, z) {
+  const gx = wx(x), gz = wx(z), n = 24, pos = new Float32Array(n * 3), v = [];
+  for (let i = 0; i < n; i++) { const k = Math.floor(x * 31) * 7919 + Math.floor(z * 31) * 104729 + i * 31 + Math.floor(time * 10), u = hash(k), w = hash(k + 7), a = u * TAU; v.push([Math.cos(a) * (0.4 + w), 1.6 + 2.2 * hash(k + 13), Math.sin(a) * (0.4 + w) * 0.6]); }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: new THREE.Color(3, 2.4, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pts.name = 'sparks'; pts.frustumCulled = false; pts.renderOrder = 997; stage.scene.add(pts);
+  SPARKS.push({ gx, gz, v, pts, t0: time });
+}
+function sparked() {
+  for (let i = SPARKS.length - 1; i >= 0; i--) {
+    const s = SPARKS[i], t = time - s.t0, pos = s.pts.geometry.attributes.position, f = Math.max(0, 1 - t / SPARK);
+    s.v.forEach((u, j) => { at2.set(s.gx + u[0] * t, 0.6 + u[1] * t - 4.5 * t * t, s.gz + u[2] * t); if (at2.y < 0.05) at2.y = 0.05; snap(at2); pos.setXYZ(j, at2.x, at2.y, at2.z); });
+    pos.needsUpdate = true; s.pts.material.color.setRGB(3 * f, (2.4 * f) * f, 1.2 * f * f * f); s.pts.material.opacity = Math.min(1, f * 2);
+    if (t > SPARK) { stage.scene.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); SPARKS.splice(i, 1); }
+  }
+}
+function strokeLight(v, add) {
+  for (const s of STARS) { const t = time - s.t0 - FALL; if (t >= 0 && t < GLOW) { const k = (1 - t / GLOW) ** 2; add([s.x, 1.2, s.z, 3.6 * k, 3 * k, 1.8 * k, 12]); } }
+  for (const b of BLOOMS) { const t = time - b.t0; if (t < SPREAD * 1.5) { const k = 1 - t / (SPREAD * 1.5); add([b.x, 1.5, b.z, 0.9 * k, 2.1 * k, 0.55 * k, 10]); } }
+}
+// Another world bound (demo/saga.js bind): no stroke of the last one is drawn or held back.
+export function clearStrokes() {
+  for (const s of STARS) for (const o of [s.tail, s.head, ...s.rings]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  for (const b of BLOOMS) for (const o of [...b.layers, b.ring]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  for (const s of SIGNS) for (const o of [...s.rings, s.pts]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  for (const s of SPARKS) { stage.scene.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); }
+  SIGNS.length = 0; STARS.length = 0; BLOOMS.length = 0; SPARKS.length = 0; held.clear(); unlanded.clear();
 }

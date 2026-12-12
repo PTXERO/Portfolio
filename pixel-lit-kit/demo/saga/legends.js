@@ -51,6 +51,7 @@ const KIND = {
   bearwinter: { title: () => 'The Bear\'s Winter', deed: (f) => `${f.name} slept a whole winter through in a bear's den, and woke knowing where every root and berry grew`, moral: 'wild', old: 1, tone: 'wonder' },
   saltroad: { title: () => 'The Salt Road', deed: (f) => `${f.name} walked ${num(f.n)} days to the sea and came home with salt enough for a whole village`, n: 1, moral: 'far', old: 7, tone: 'glory' },
   firstseed: { title: () => 'The First Seed', deed: (f) => `${f.name} took a handful of seed from the birds and would not eat it through ${f.n === 1 ? 'a hungry spring' : `${num(f.n)} hungry springs`}, and every field there is came out of that hand`, n: 1, moral: 'seed', old: 1, tone: 'wonder' },
+  starblade: { title: (f) => `${f.x}, the Star Blade`, deed: (f) => `${f.name} beat a blade out of a fallen star at the fire of ${f.y}, and named it ${f.x}`, moral: 'sky', epithet: 'Starsmith' },       // (build 40: a smith's work on sky-iron a god sent)
   starknife: { title: () => 'The Star Knife', deed: (f) => `${f.name} beat a knife out of a fallen star, and it never once needed whetting`, moral: 'sky', old: 1, tone: 'wonder' },
 };
 const OLD = Object.keys(KIND).filter((k) => KIND[k].old);

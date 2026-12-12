@@ -187,6 +187,11 @@ rule('court-ended', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B}
 rule('god-tallest', { kind: 'event', sev: 'false', tpl: '(chronicle) Out of nowhere, lightning struck a tall pine / an oak / the roof of a hut / a standing stone / {P} / the open ground( near {V}).', claim: 'lightning takes the tallest thing within 3 m of where it was called, as it stands as the bolt falls (a grown tree 4.2 m, a young one 2.2, a sapling 0.9, a dead one 0.85 of that; a hut 3.2, a standing stone 3.4 and so on, less while it is being built; somebody out of doors within 1.5 m, 1.7 m, a child 1.2), and the line names that: the tree as it is, the roof of that building, that person by name; nothing there: the open ground' });
 rule('storm-gathered', { kind: 'event', sev: 'false', tpl: '(chronicle) A storm gathered over {V}.', claim: 'written at the hour\'s round only while what was gathered by pointing lightning holds at four presses or more (each halves by the hour), and the sky was not already a storm' });
 rule('argued-evening', { kind: 'event', sev: 'false', tpl: '(chronicle, as told) {V} argued all evening over what the {omen} meant, and agreed on nothing. / That evening (The next evening) {V} argued over ... / The {omen} set {V} arguing over what it meant.', claim: '"argued all evening" is told only of an omen in the evening (18:00 to 22:00), once that evening is over; "that evening" / "the next evening" once the evening after the omen is over; before that, only that it set them arguing' });
+// (build 40) gifts that do not kill: what the world made of a god's stranger, good year, wolves and star, said with its reasons
+rule('household-store', { kind: 'event', sev: 'false', tpl: '(chronicle) The {F} household, ... came up the road to {V} with {N} measures of corn ... took them in / sent them on to {U} / turned them away: with them the store would last {D} days, and the harvest is {H} days off.', claim: 'D is the store of the village asked, with the corn they carry, over its eaters and theirs (3.05 a day each), as they came; H the days to the 150th day of the year (0 from then to the 240th); taken in only if D is at least H + 14 and at least 45; sent on only to the nearest village within 90 m whose store would be enough (its own days said); turned away only when there was none' });
+rule('bounty-fed', { kind: 'event', sev: 'false', tpl: '(chronicle) ... nuts and berries enough for {G} days were found heaped at its store. {V}\'s store holds {D1} days\' food now; it held {D0}.', claim: 'V was the hungriest village within 60 m of where it was pointed, its store under 20 days; D0 its days before, D1 now, G the difference' });
+rule('wolves-hills', { kind: 'event', sev: 'false', tpl: '(chronicle) The wolf pack (by {V}) set off back to the hills: there was nothing left here to hunt / two nights\' raiding had not fed them / they had hunted here five days. / The wolves pulled down a deer. / A wolf of the pack starved: {N} hours without a kill.', claim: 'nothing left: a day and more without a kill and no deer within 60 m of its range; two nights: it raided two nights; five days: it came five days ago or more; a deer pulled down is gone, from within 18 m of the pack; N the hours since its last kill (or since it came)' });
+rule('skyiron-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} carried the sky-iron to the smithy / the fire at {V}. / {P} worked the sky-iron at ... into {N} tools for {V}. / {P} beat the sky-iron into a blade at ... and named it {B}.', claim: '"the smithy": V has a smithy built ("the fire": it has none); N tools: the store gained N tools; a blade named B: it is theirs (p.blade), and the lump was spent' });
 rule('wed-courted', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} were wed. / (a promise to wed)', claim: 'a promise is made only to the one courted, after two walks out together or more and a week or more after the courtship began; the wedding line hangs on that courtship, which it ends (a promise made before the watch began, or staged by this checker, is not held to it)' });
 rule('court-why', { kind: 'why', sev: 'false', tpl: 'walk out with {Q} · {Q} and I were walking out together / {P} came to walk out with me', claim: 'as it is weighed, I am courting {Q} (an open courtship between us); "came to walk out with me": {P} is courting me and is beside me' });
 rule('begun-tale', { kind: 'mind', sev: 'false', tpl: '{P} has begun a tale. Mine can wait.', claim: 'when thought: {P} is telling a tale at this village\'s fire' });
@@ -1510,6 +1515,32 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const hourly = C.handHourly; C.handHourly = (...a) => { const m = C.handNow('lightning')?.m ?? 0, was = S.weather.kind, first = S.next, r = hourly(...a);
         for (const ev of S.events.filter((e) => e.id >= first && e.type === 'storm' && /^A storm gathered over /.test(e.text))) event('storm-gathered', { name: '(chronicle)', family: '', age: 30, id: 0 }, ev.text, m < C.HAND.lightning[2] ? ['too-little', `the measure was ${m.toFixed(2)}`] : was === 'storm' ? ['storm-already', 'the sky was a storm already'] : null, null);
         return r; };
+      // (build 40) the gifts: a household's welcome and a good year's food, read against each village's store just before
+      const vills = () => new Map(S.villages.map((v) => [v.id, { id: v.id, name: v.name, x: v.x, z: v.z, pop: v.pop, food: C.foodOf(v), eaters: C.eaters(v), days: C.foodDays(v) }]));
+      const gifts = (first, before, hv, spot) => { for (const ev of S.events.filter((e) => e.id >= first)) {
+        if ((ev.type === 'stranger' || ev.type === 'refused') && ev.d && ev.d.asked != null) event('household-store', CHRON, ev.text, householdRes(ev, before, hv), null);
+        else if (ev.type === 'plenty') event('bounty-fed', CHRON, ev.text, plentyRes(ev, before, spot, C.foodDays(S.villages.find((v) => v.id === ev.v))), null); } };
+      if (C.harvestIn) {
+        const god2 = C.god; C.god = (kind, x, z) => { const first = S.next, b = vills(), hv = C.harvestIn(), r = god2(kind, x, z); gifts(first, b, hv, [Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))]); return r; };
+        const due2 = C.handDue; C.handDue = (...a) => { const q = S.hand?.bounty?.q?.[0], first = S.next, b = vills(), hv = C.harvestIn(), r = due2(...a); gifts(first, b, hv, q || [0, 0]); return r; };
+        // a called pack's lines, at the hour's round, against the packs and the deer as the round began
+        const hr = C.hourly; C.hourly = (...a) => {
+          const first = S.next, packs = new Map(S.packs.filter((pk) => pk.sent).map((pk) => [pk.id, { ...pk }])), deer = S.animals.filter((x) => x.type === 'deer' && !x.gone).map((x) => { const p = w.pos(x, [0, 0, -1]); return { id: x.id, x: p[0], z: p[1] }; });
+          const r = hr(...a);
+          for (const ev of S.events.filter((e) => e.id >= first && e.type === 'wolves' && e.d && e.d.pack != null)) {
+            const pk = packs.get(ev.d.pack) || S.packs.find((x) => x.id === ev.d.pack), near = pk ? deer.filter((x) => Math.hypot(x.x - pk.x, x.z - pk.z) < 60).length : 0;
+            const gone = pk && deer.some((x) => Math.hypot(x.x - pk.x, x.z - pk.z) < 18 && !S.animals.some((y) => y.id === x.id && !y.gone));
+            event('wolves-hills', CHRON, ev.text, hillsRes(ev, pk, near, gone), null);
+          }
+          return r; };
+        // sky-iron: carried to the smithy or the fire, worked into tools or a blade
+        const tw = (name) => { const f = F[name]; if (f) F[name] = (p, ...a) => { const v = vil(p), tools = v ? v.stock.tools : 0, first = S.next, r = f(p, ...a);
+          for (const ev of S.events.filter((e) => e.id >= first && e.type === 'skyiron')) { const u = S.villages.find((x) => x.id === ev.v), smithy = u && S.buildings.some((b) => b.v === u.id && b.kind === 'smithy' && b.prog >= 1), n = sayN(ev.text, / into (\S+) tools/), bl = ev.text.match(/named it (\S+)\.$/);
+            event('skyiron-said', p, ev.text, / carried the sky-iron to the smithy/.test(ev.text) && !smithy ? ['no-smithy', `${u?.name} has no smithy`] : / carried the sky-iron to the fire/.test(ev.text) && smithy ? ['has-smithy', `${u?.name} has a smithy`]
+              : n >= 0 && Math.abs(u.stock.tools - tools - n) > 1e-6 ? ['tools', `the store gained ${(u.stock.tools - tools).toFixed(2)} tools`] : bl && p.blade !== bl[1] ? ['blade', `${p.name}'s blade is ${p.blade}`] : null, null); }
+          return r; }; };
+        tw('starin'); tw('starwork');
+      }
     }
     const daily = C.daily; if (daily) C.daily = (...a) => {
       const before = whoWasAbout(), first = S.next;
@@ -1575,6 +1606,39 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return / argued all evening /.test(told) ? (!(h >= 18 && h < 22) ? ['not-evening', `the omen came at ${clock(e.t)}`] : now < end ? ['before-it-ended', `told at ${clock(now)}, the evening ends at 22:00`] : null)
       : /^(That|The next) evening /.test(told) ? (now < end ? ['before-it-came', `told at ${clock(now)} of the evening that ends ${clock(end)} on day ${Math.floor(end / 24)}`] : /^The next /.test(told) !== (h >= 22) ? ['wrong-evening', `the omen came at ${clock(e.t)}`] : null)
         : /arguing over what it meant\.$/.test(told) ? null : ['unknown-form', told];
+  }
+  // (build 40) the gifts' lines judged against what was so as they were written (before: each village's store, eaters and
+  // place just before the act; hv: the days to the harvest then; spot: where the press was pointed)
+  const lastsOf = (x, d) => (x.food + d.corn) / ((x.eaters + d.n) * 3.05), sayN = (text, re) => { const m = text.match(re); return m ? wordNum(m[1]) : -1; };
+  function householdRes(ev, before, hv) {
+    const d = ev.d, b = before.get(d.asked); if (!b) return ['no-village', `village #${d.asked} was not there`];
+    const need = Math.max(45, hv + 14), D = lastsOf(b, d), ok = D >= need;
+    if (d.harvest !== hv) return ['wrong-harvest', `the harvest was ${hv} days off, not ${d.harvest}`];
+    if (Math.round(D) !== d.days || sayN(ev.text, / (?:would|will) last (\S+) days/) !== d.days) return ['wrong-days', `the store with them would have lasted ${D.toFixed(1)} days; the line says ${d.days}`];
+    const able = [...before.values()].filter((x) => x.id !== d.asked && x.pop > 0 && Math.hypot(x.x - b.x, x.z - b.z) < 90 && lastsOf(x, d) >= need).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+    if (ev.type === 'stranger' && d.to === d.asked) return ok ? null : ['taken-short', `${b.name} took them in on ${D.toFixed(1)} days, with ${need} wanted`];
+    if (ok) return ['sent-with-enough', `${b.name}'s store would have lasted ${D.toFixed(1)} days, ${need} wanted`];
+    if (ev.type === 'refused') return able.length ? ['someone-could', `${able[0].name} could have taken them in`] : null;
+    return able[0]?.id !== d.to ? ['not-nearest-able', `sent to #${d.to}; the nearest able was ${able[0]?.name ?? 'none'}`] : Math.round(lastsOf(able[0], d)) !== d.at ? ['wrong-days-there', `${able[0].name}'s would have lasted ${lastsOf(able[0], d).toFixed(1)}`] : null;
+  }
+  function plentyRes(ev, before, spot, after) {
+    const b = before.get(ev.v), d = ev.d; if (!b) return ['no-village', `#${ev.v}`];
+    const short = [...before.values()].filter((x) => x.pop > 0 && Math.hypot(x.x - spot[0], x.z - spot[1]) < 60 && x.days < 20), top = short.sort((p, q) => (p.days * 4 + Math.hypot(p.x - spot[0], p.z - spot[1]) / 15) - (q.days * 4 + Math.hypot(q.x - spot[0], q.z - spot[1]) / 15))[0];
+    if (!top || top.id !== ev.v) return ['not-the-hungriest', `the hungriest within 60 m was ${top ? top.name : 'none'}`];
+    if (Math.round(b.days) !== d.d0 || sayN(ev.text, /; it held (\S+)\./) !== d.d0) return ['wrong-before', `it held ${b.days.toFixed(1)} days`];
+    if (Math.round(after) !== d.d1 || sayN(ev.text, /store holds (\S+) days/) !== d.d1) return ['wrong-after', `it holds ${after.toFixed(1)} days`];
+    return null;
+  }
+  function hillsRes(ev, pk, deerNear, deerGone) {
+    if (!pk) return ['no-pack', 'no such pack'];
+    const lean = S.t - (pk.fed ?? pk.t0);
+    if (/set off back to the hills: there was nothing left here to hunt/.test(ev.text)) return lean < 24 ? ['not-lean', `a kill ${lean.toFixed(1)} h before`] : deerNear ? ['deer-near', `${deerNear} deer within 60 m`] : null;
+    if (/set off back to the hills: two nights' raiding/.test(ev.text)) return (pk.raids || 0) < 2 ? ['raids', `${pk.raids || 0} nights' raiding`] : null;
+    if (/set off back to the hills: they had hunted here five days/.test(ev.text)) return S.t - pk.t0 < 120 ? ['days', `${((S.t - pk.t0) / 24).toFixed(1)} days`] : null;
+    if (/pulled down /.test(ev.text)) return deerGone ? null : ['no-deer-gone', 'no deer near the pack was taken'];
+    if (/starved/.test(ev.text)) { const n = sayN(ev.text, /: (\S+) hours without a kill/); return n !== Math.floor(lean) ? ['wrong-hours', `${lean.toFixed(1)} h since its last kill`] : null; }
+    if (/^The last of the called wolves/.test(ev.text)) return null;
+    return ['unknown-form', ev.text];
   }
   function hook(p) {
     if (hookedP.has(p)) return; hookedP.add(p);
@@ -1763,6 +1827,17 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       ok('argued-evening: "argued all evening" of an omen at 05:00 fails; of one at 19:00 told after 22:00 passes, before it fails', arguedRes(om(day + 5), om(day + 5).text, day + 23)?.[0] === 'not-evening' && arguedRes(om(day + 19), om(day + 19).text, day + 22.5) === null && arguedRes(om(day + 19), om(day + 19).text, day + 20)?.[0] === 'before-it-ended');
       ok('argued-evening: "That evening" of an omen at 05:00 passes after 22:00 and fails at noon; "The next evening" of one at 23:00 passes the next night; "set them arguing" passes at once', arguedRes(om(day + 5), 'That evening Ash argued over what the lightning meant, and agreed on nothing.', day + 22) === null && arguedRes(om(day + 5), 'That evening Ash argued over what the lightning meant, and agreed on nothing.', day + 12)?.[0] === 'before-it-came' && arguedRes(om(day + 23), 'The next evening Ash argued over what the lightning meant, and agreed on nothing.', day + 46.5) === null && arguedRes(om(day + 5), 'The lightning set Ash arguing over what it meant.', day + 5) === null);
       if (w.said) { const e = { type: 'omen', ...om(S.t) }, h = S.t % 24, told = w.said(e); ok('argued-evening: the sim tells an omen just written as setting them arguing, unless it is the evening\'s end already', /set .* arguing over what it meant\.$/.test(told) || h >= 22 - 1e-9, told); }
+    }
+    if (C.harvestIn) { // (build 40) the gifts' rules on made-up lines
+      const A = { id: 1, name: 'Ash', x: 50, z: 50, pop: 20, food: 20 * 3.05 * 200, eaters: 20, days: 200 }, B = { id: 2, name: 'Bry', x: 80, z: 50, pop: 10, food: 10 * 3.05 * 400, eaters: 10, days: 400 }, C2 = { id: 3, name: 'Cal', x: 200, z: 50, pop: 9, food: 0, eaters: 9, days: 0 };
+      const before = new Map([[1, A], [2, B], [3, C2]]), dd = { n: 4, corn: 0 }, DA = Math.round(lastsOf(A, dd)), DB = Math.round(lastsOf(B, dd));
+      const hh = (type, to, days, at, text) => ({ type, d: { days, harvest: 300, n: 4, corn: 0, asked: 1, to, at }, text });
+      ok('household-store: sent on to the nearest village that can, with its days, passes; taken in short of the harvest fails; turned away while one could take them fails', householdRes(hh('stranger', 2, DA, DB, `Ash sent them on to Bry: with them its store would last ${DA} days, and the harvest is three hundred days off.`), before, 300) === null && householdRes(hh('stranger', 1, DA, 0, `Ash took them in: with them the store will last ${DA} days.`), before, 300)?.[0] === 'taken-short' && householdRes(hh('refused', 0, DA, 0, `Ash turned them away: with them the store would last ${DA} days.`), before, 300)?.[0] === 'someone-could');
+      ok('household-store: the wrong number of days fails', householdRes(hh('refused', 0, DA + 9, 0, `with them the store would last ${DA + 9} days`), before, 300)?.[0] === 'wrong-days');
+      const pl = (v, d0, d1) => ({ v, d: { d0, d1 }, text: `Cal's store holds ${d1} days' food now; it held ${d0}.` });
+      ok('bounty-fed: the hungriest near, with its days before and after, passes; another village, or the wrong days, fails', plentyRes(pl(3, 0, 20), before, [190, 50], 20.2) === null && plentyRes(pl(2, 400, 420), before, [190, 50], 420)?.[0] === 'not-the-hungriest' && plentyRes(pl(3, 0, 20), before, [190, 50], 25)?.[0] === 'wrong-after');
+      const pk = { t0: S.t - 30, fed: undefined, raids: 0 };
+      ok('wolves-hills: "nothing left to hunt" passes after a day with no deer near and fails with deer near; "two nights\' raiding" fails after one', hillsRes({ text: 'The wolf pack set off back to the hills: there was nothing left here to hunt.' }, pk, 0, false) === null && hillsRes({ text: 'The wolf pack set off back to the hills: there was nothing left here to hunt.' }, pk, 3, false)?.[0] === 'deer-near' && hillsRes({ text: 'The wolf pack set off back to the hills: two nights\' raiding had not fed them.' }, { ...pk, raids: 1 }, 0, false)?.[0] === 'raids');
     }
     const pm = 'Playing with Ivo, Pell and Mila by Mother.'.match(RE_PLAY);
     ok('play: a list and a carer are read', pm && listOf(pm[1]).join('|') === 'Ivo|Pell|Mila' && pm[2] === ' by Mother');

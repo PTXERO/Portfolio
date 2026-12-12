@@ -837,6 +837,20 @@ export function installTown(C) {
   FX.star = (p, x, z, ev) => {
     p.renown += 2; if (x == null) return; const v = village(p.village);
     note(p, 'A lump of iron out of the sky, still warm.'); p.say = 'Looking at the lump of iron that fell out of the sky.';      // (what they stand looking at a while: the line that sent them running is over)
-    emit('starfall', `${nm(p)} was first to reach the star that fell${v ? ` near ${v.name}` : ''}: a lump of sky-iron, still warm.`, { who: [p.id], v: v?.id, x, z, because: [ev], w: 4, tale: { kind: 'starfall', tone: 'wonder', hero: p.id, all: true } });
+    const e = emit('starfall', `${nm(p)} was first to reach the star that fell${v ? ` near ${v.name}` : ''}: a lump of sky-iron, still warm.`, { who: [p.id], v: v?.id, x, z, because: [ev], w: 4, tale: { kind: 'starfall', tone: 'wonder', hero: p.id, all: true } });
+    // (build 40) a star a god sent: its lump is lifted and carried to whoever can work it, at the smithy, or at the village
+    // fire where there is none (C.forge); the village's best hands work it there (work.js, 'starwork')
+    const n = S.nodes.find((o) => o.hand && o.star && Math.abs(o.x - x - 0.5) < 0.6 && Math.abs(o.z - z - 0.5) < 0.6);
+    if (n && v && p.age >= ADULT) {
+      S.nodes.splice(S.nodes.indexOf(n), 1); C.treeRev++; p.carry = ['star', 1]; v.stock.star = v.stock.star || 0; const f = C.forge(v);
+      plan(p, 'haul', [['do', 240, 'lift'], ['go', f.x, f.z], ['face', f.fx, f.fz], ['fx', 'starin', v.id, e]], `Carrying the sky-iron to ${f.smithy ? 'the smithy' : 'the fire'} at ${v.name}. It wants a smith's hands.`);
+    }
+  };
+  // Where sky-iron is worked: the smithy, at its door, or with none the village fire (build 40)
+  C.forge = (v) => { const b = built(v, 'smithy')[0]; return b ? { x: b.x + b.w / 2, z: b.z + b.d + 0.45, fx: b.x + b.w / 2, fz: b.z + b.d / 2, smithy: b.id } : { x: v.x + 0.5, z: v.z + 1.7, fx: v.x + 0.5, fz: v.z + 0.5, smithy: 0 }; };
+  // the lump set down there, for the work (an older plan: nothing)
+  FX.starin = (p, vid, ev) => {
+    const v = village(vid); if (!v || !p.carry || p.carry[0] !== 'star') return false; p.carry = null; v.stock.star = (v.stock.star || 0) + 1; const f = C.forge(v);
+    v.starEv = emit('skyiron', `${nm(p)} carried the sky-iron to ${f.smithy ? 'the smithy' : 'the fire'} at ${v.name}, for the best hands there to work.`, { who: [p.id], v: v.id, x: p.x, z: p.z, because: [ev], w: 2 }); C.postJobs(v);
   };
 }

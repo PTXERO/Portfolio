@@ -602,11 +602,21 @@ async function speed(A, B, look, B0) {
   // and the diagnostics' list), each file's bytes against build 37's (54db9fb), counted apart likewise. sim.js's,
   // stats.js's and story.js's are already F0's, and the shell's files (furniture.js, clockpane.js, tell/cards.js) are
   // counted where they live, with the shell's)
-  const b39new = size(A.dir, 'demo/saga/page/belt.js');
+  // (as build 39 left them, cc72bc6: what build 40 then changed in the same files is counted with build 40's, below)
+  const at39 = (f) => { try { return execSync(`git show cc72bc6:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
+  const b39new = at39('demo/saga/page/belt.js');
   const b39 = b39new + ['demo/saga/wild.js', 'demo/saga/lore.js', 'demo/saga/tell.js', 'demo/saga/page/fx.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
-    .reduce((n, f) => n + size(A.dir, f) - at37(f), 0);
+    .reduce((n, f) => n + at39(f) - at37(f), 0);
   console.log(`     (build 39 apart: new file ${b39new} bytes, net ${b39} bytes)`);
-  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39;
+  // (and since build 40 the gifts that do not kill: no new file; what build 40 changed in the files a load asks for (wild.js's
+  // households, the good year's food, the called packs' hunting and leaving; town.js's and work.js's sky-iron carried and
+  // worked, and tools that keep their edge; legends.js's star blade; the teller's belt and the wolves' cards; fx.js's
+  // sparks and the signs of the world's answers; folk.js's sky-iron carried), each file's bytes against build 39's
+  // (cc72bc6), counted apart likewise. sim.js's and story.js's are F0's, as before)
+  const b40 = ['demo/saga/wild.js', 'demo/saga/town.js', 'demo/saga/work.js', 'demo/saga/legends.js', 'demo/saga/tell.js', 'demo/saga/tell/lines.js', 'demo/saga/page/fx.js', 'demo/saga/page/folk.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at39(f)), 0);
+  console.log(`     (build 40 apart: no new file, net ${b40} bytes)`);
+  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
     `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), the route's and the teller's ${(b37 / 1024).toFixed(1)} KB (build 37: ${(b37new / 1024).toFixed(1)} KB of new files, the route, the page's books, the teller and its base, refs, lines and map, and ${((b37 - b37new) / 1024).toFixed(1)} KB in the files a load asked for already; the shell's files, where they now live, ${((ui - ui36) / 1024).toFixed(1)} KB against build 36's), the hand's ${(b39 / 1024).toFixed(1)} KB (build 39: the belt, ${(b39new / 1024).toFixed(1)} KB, a new file, and ${((b39 - b39new) / 1024).toFixed(1)} KB in the files a load asked for already: the world's allowance and tallest strike, the argued line's hour, the teller's belt, the sign at the press), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms on the busy world lived at 1x, the people walking, at a laptop's size, against build 24 as it was shipped

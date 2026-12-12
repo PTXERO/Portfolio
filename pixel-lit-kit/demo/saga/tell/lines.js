@@ -36,7 +36,21 @@ function fleece(a, y, v) {
 export function animalLine(a) {
   const y = (S.t - a.born) / YEAR, f = a.sex === 'f', small = y < 0.75, v = a.v && village(a.v), due = a.due ? Math.max(1, Math.round((a.due - S.t) / 24)) : 0;
   const name = a.type === 'sheep' ? (small ? `A ${f ? 'ewe' : 'ram'} lamb` : f ? 'A ewe' : 'A ram') : a.type === 'deer' ? (small ? `A ${f ? 'doe' : 'buck'} fawn` : f ? 'A doe' : 'A stag') : small ? `A wolf cub, ${f ? 'female' : 'male'}` : f ? 'A she-wolf' : 'A dog wolf';
-  return `${name}, ${years(y)}${due ? `, ${a.type === 'sheep' ? 'in lamb' : 'carrying a fawn'}, due in ${due > 13 ? `${Math.round(due / 7)} weeks` : `${due} day${due === 1 ? '' : 's'}`}` : ''}${HEEL[a.type] && y * 12 < HEEL[a.type] && a.mum && S.animals.some((m) => m.id === a.mum && !m.gone) ? ', keeping by its mother' : ''}${fleece(a, y, v)}${v ? `. One of ${v.name}'s flock` : ''}.`;
+  return `${name}, ${years(y)}${due ? `, ${a.type === 'sheep' ? 'in lamb' : 'carrying a fawn'}, due in ${due > 13 ? `${Math.round(due / 7)} weeks` : `${due} day${due === 1 ? '' : 's'}`}` : ''}${HEEL[a.type] && y * 12 < HEEL[a.type] && a.mum && S.animals.some((m) => m.id === a.mum && !m.gone) ? ', keeping by its mother' : ''}${fleece(a, y, v)}${v ? `. One of ${v.name}'s flock` : ''}.${a.type === 'wolf' ? packWhy(a) : ''}`;
+}
+// (build 40) what a pack a god called in is about, from the pack's own state (wild.js called): its card says why
+function packWhy(a) {
+  const pk = S.packs.find((x) => x.id === a.pack); if (!pk || !pk.sent) return '';
+  const near = (x, z) => { let b = null, bd = 45; for (const u of S.villages) { if (!u.pop) continue; const d = Math.hypot(u.x - x, u.z - z); if (d < bd) { bd = d; b = u; } } return b; }, v = near(pk.x, pk.z), tv = pk.target && village(pk.target);
+  const hrs = (h) => { const n = Math.max(1, Math.round(h)); return n < 48 ? `${n} hour${n === 1 ? '' : 's'}` : `${Math.round(n / 24)} days`; };
+  if (pk.mode === 'leave') return ` Its pack is going back to the hills: ${pk.left}.`;
+  if (pk.mode === 'raid' && tv) return ` Hunger has brought its pack down on ${tv.name} in the dark.`;
+  if (pk.mode === 'stalk' && tv) return ` Hungry, its pack is working down toward ${tv.name}.`;
+  const since = S.t - (pk.fed ?? pk.t0 ?? S.t);
+  if (pk.why === 'fed' && since < 12) return ` Its pack pulled down a deer ${hrs(since)} ago.`;
+  if (pk.why === 'deer') return ` Its pack is following the deer${v ? ` near ${v.name}` : ''}: nothing caught for ${hrs(since)}.`;
+  if (pk.why === 'hungry') return ` Its pack is hungry: nothing caught for ${hrs(since)}${v ? ` about ${v.name}` : ''}.`;
+  return ` It came in from the edge of the land with its pack, as if called${v ? `, toward ${v.name}` : ''}.`;
 }
 function nearestAnimal(x, z) { let a = null, bd = 1.0; for (const o of S.animals) { if (o.gone) continue; sim.pos(o, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.2); if (d < bd) { bd = d; a = o; } } return a ? [a, bd] : null; }
 

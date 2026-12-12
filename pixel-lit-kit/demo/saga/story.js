@@ -147,8 +147,8 @@ export function storyOf(S, o = {}) {
         case 'founding': s = `founding:${e.v}`; f = 1; break;
         case 'exodus': { const v = S.villages.find((u) => u.parent === e.v && u.founded >= e.t - 1 && u.founded - e.t < 3 * DAY); if (v) { k = 'founding'; s = `founding:${v.id}`; } break; }
         case 'omen': if (!e.because.length && e.x != null) { k = 'power'; s = `power:${e.id}`; f = 1; } else if (c0 && (kind[b0] === 'power' || kind[b0] === 'death' || kind[b0] === 'starfall')) join(); break;
-        case 'belief': case 'fire': case 'stranger': case 'refused': if (c0 && kind[b0] === 'power') join(); break;
-        case 'starfall': if (c0 && (kind[b0] === 'starfall' || kind[b0] === 'power')) join(); else { s = `starfall:${e.id}`; f = 1; } break;
+        case 'belief': case 'fire': case 'stranger': case 'refused': case 'plenty': if (c0 && kind[b0] === 'power') join(); break;
+        case 'starfall': case 'skyiron': if (c0 && (kind[b0] === 'starfall' || kind[b0] === 'power')) join(); else { s = `starfall:${e.id}`; f = 1; } break;
         case 'drought': s = 'drought'; f = 3; break;
         case 'rain': if (c0 && c0.type === 'drought') { k = 'drought'; s = 'drought'; f = 2; } break;
         case 'wolves': if (e.v != null) { s = `wolves:${e.v}`; f = 3; } break;

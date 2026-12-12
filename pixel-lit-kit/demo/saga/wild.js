@@ -176,6 +176,7 @@ export function installWild(C) {
   function wolf(a) {
     const pk = S.packs.find((x) => x.id === a.pack); if (!pk) { a.gone = true; C.sweep = true; return; }
     const c = C.sun();
+    if (pk.mode === 'leave') return away(a, pk);                          // (build 40: a called pack going back to the hills)
     if (pk.mode !== 'raid' || ageOf(a) < 0.7) { a.raid = false; if (a.act !== 'idle' && chance(S, 0.55)) return rest(a, 'idle', 120, 900); if (!amble(a, pk.x + between(S, -7, 7), pk.z + between(S, -7, 7))) rest(a, 'idle', 60, 300); return; }
     const v = village(pk.target); a.raid = true;
     if (!v || !v.pop || !c.dark || a.hp < 0.5) {                           // slink home
@@ -346,11 +347,13 @@ export function installWild(C) {
   // and the rest of the measure only fades. So the hundredth press is not the first: a hundred do what a few did before.
   // What one press came to is kept (how: 'now' it acted, 'wait' it waits its turn, 'spent' it only added to the measure),
   // for the belt's reasons (sim.hand). A world nobody pressed in has no S.hand, and lives as it always did.
-  //   power: [allowance (acts a day), the wait between two of your acts (s), the measure the weather answers (0: none)]
-  const HAND = C.HAND = { rain: [3, 600, 2], lightning: [4, 20, 4], wolves: [1, 3600, 0], stranger: [2, 1800, 0], bounty: [2, 600, 0], star: [2, 60, 0] };
+  //   power: [allowance (acts a day), the wait between two of your acts (s), the measure the weather answers (0: none),
+  //           the hours the allowance takes to fill again (24 when not given)]
+  // (build 40: a stranger comes as a household, and a household a week at the most: the allowance fills over 168 hours)
+  const HAND = C.HAND = { rain: [3, 600, 2], lightning: [4, 20, 4], wolves: [1, 3600, 0], stranger: [1, 1800, 0, 168], bounty: [2, 600, 0], star: [2, 60, 0] };
   const handOf = (k) => { const H = S.hand || (S.hand = { at: 0 }); return H[k] || (H[k] = { a: HAND[k][0], ta: S.t, m: 0, tm: S.t, n: 0, from: S.t, last: -1e15, q: [], x: 0, z: 0, how: '', om: -1, tp: S.t }); };
   // (the allowance and the measure as they stand now)
-  const fill = (h, k) => { const max = HAND[k][0]; h.a = Math.min(max, h.a + (S.t - h.ta) * max / 24); h.ta = S.t; h.m *= 0.5 ** (S.t - h.tm); h.tm = S.t; if (h.m < 0.05) h.m = 0; return h; };
+  const fill = (h, k) => { const max = HAND[k][0]; h.a = Math.min(max, h.a + (S.t - h.ta) * max / (HAND[k][3] || 24)); h.ta = S.t; h.m *= 0.5 ** (S.t - h.tm); h.tm = S.t; if (h.m < 0.05) h.m = 0; return h; };
   C.handNow = (k) => { const h = S.hand && S.hand[k]; return h ? { ...h, ...fill({ a: h.a, ta: h.ta, m: h.m, tm: h.tm }, k) } : null; };     // (a look, which changes nothing)
   // (the next act waiting its turn, if any: the heap is woken then, sim.js handAt)
   function due() { let at = 0; for (const k in HAND) { const h = S.hand[k]; if (h && h.q.length) { const t = Math.max(S.ms, h.last + HAND[k][1] * 1000); if (!at || t < at) at = t; } } if (!at) S.hand.at = 0; else if (at !== S.hand.at) C.handAt(at); }
@@ -407,14 +410,117 @@ export function installWild(C) {
       const i = Math.floor(sz) * N + Math.floor(sx); L.burnt[i] = 255; C.dirty.add(i);
     }
     // (build 35: the pack comes in from the edge of the land nearest the spot, at a walk, to the spot, and keeps its range there)
-    else if (kind === 'wolves' && v) { const [sx, sz] = rim(x, z); e = emit('omen', `A wolf pack set out from the edge of the valley${near ? ` toward ${v.name}` : ''}, as if called.`, { v: v.id, x, z, w: 2 }); const pk = spawnPack(sx, sz, 3); pk.x = x; pk.z = z; pk.hunger = 4; pk.sent = e; for (const a of S.animals) if (a.pack === pk.id && !a.gone) amble(a, x + between(S, -2, 2), z + between(S, -2, 2)); }
+    else if (kind === 'wolves' && v) { const [sx, sz] = rim(x, z); e = emit('omen', `A wolf pack set out from the edge of the valley${near ? ` toward ${v.name}` : ''}, as if called.`, { v: v.id, x, z, w: 2 }); const pk = spawnPack(sx, sz, 3); pk.x = x; pk.z = z; pk.hunger = 4; pk.sent = e; pk.t0 = S.t; pk.why = 'called'; for (const a of S.animals) if (a.pack === pk.id && !a.gone) amble(a, x + between(S, -2, 2), z + between(S, -2, 2)); }
     // (build 35: whoever comes walks in from the edge, where the storyteller's travellers come from: edge(v))
-    else if (kind === 'stranger' && v) { const [sx, sz] = edge(v); e = arrive(v, sx, sz, 1, emit('omen', `Someone walked out of the empty wild${near}.`, { v: v.id, x, z, w: 1 })); }
+    // (build 40: a household, up the road, taken in only where the store will see them to the harvest: household() below)
+    else if (kind === 'stranger' && v) e = household(v, emit('omen', `Strangers were seen on the road${near}.`, { v: v.id, x, z, w: 1 }));
+    // (build 40: the good year feeds the hungry, in any season: the hungriest village within 60 m of the spot, if any is
+    // short (its store under 20 days); with none, the land at the spot is made richer, as before)
+    else if (kind === 'bounty' && (e = plenty(x, z))) { /* fed */ }
     else if (kind === 'bounty') { e = emit('omen', `The land${near} turned suddenly generous.`, { v: v?.id, x, z, w: 2 }); for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = Math.floor(x) + dx, tz = Math.floor(z) + dz; if (T.inside(tx, tz) && L.kind[tz * N + tx] === GRASS) { L.fert[tz * N + tx] = Math.min(255, L.fert[tz * N + tx] + 50); C.dirty.add(tz * N + tx); } } for (const n of S.nodes) if (n.type === 'bush' && dist(n.x, n.z, x, z) < 14) n.n = n.max; for (const b of S.buildings) if (b.kind === 'field' && dist(b.x, b.z, x, z) < 12 && b.stage === 'grow') { b.health = Math.min(1.4, b.health + 0.3); b.grow = Math.min(0.99, b.grow + 0.1); } C.treeRev++; C.sky('bloom', x, z); }
-    else if (kind === 'star') e = starfall(x, z, near ? v : null, emit('omen', `The night sky tore open${near}.`, { v: v?.id, x, z, w: 1 }));
+    else if (kind === 'star') { const n0 = S.nodes.length; e = starfall(x, z, near ? v : null, emit('omen', `The night sky tore open${near}.`, { v: v?.id, x, z, w: 1 })); if (e && S.nodes.length > n0) S.nodes[S.nodes.length - 1].hand = e; }      // (build 40: its lump is for a smith: see town.js FX.star)
     // (what they make of it: once a gathering, not at every act of it, so that a hundred presses are not a hundred arguments)
     if (e && h.om !== h.from) { h.om = h.from; C.omen(kind, x, z, e); }
     return e;
+  }
+
+  // --- (build 40) gifts that do not kill -----------------------------------------------------------------------------------
+  // A household comes up the road. A god's stranger comes as a household: a couple and their children (none to three), with
+  // what they carry (a sack of corn each grown one). The village nearest where it was pointed is asked. Its head counts the
+  // store against the mouths, its own and theirs, with what they carry, to the next harvest (the corn stands ripe about
+  // the 150th day of the year; from then until the 240th it is harvest now): it must last that long and a fortnight over,
+  // and never less than 45 days. When it would not, they are sent on to the nearest village within 90 m whose store would,
+  // and walk on there; with none, they are turned away. Each line says the numbers it was decided on (e.d).
+  const HARVEST = 150, harvestIn = () => { const d = calendar().doy; return d < HARVEST ? HARVEST - d : d < 240 ? 0 : 365 + HARVEST - d; };
+  const lasts = (u, n, corn) => (C.foodOf(u) + corn) / ((C.eaters(u) + n) * 3.05);
+  const enough = (days, hv) => days >= Math.max(45, hv + 14);
+  C.harvestIn = harvestIn;
+  // (the road into a village: the made road's tile furthest from its fire within 30 m, if it has one)
+  const roadEnd = (v) => { let b = null, bd = 0; for (let dz = -30; dz <= 30; dz++) for (let dx = -30; dx <= 30; dx++) { const x = Math.floor(v.x) + dx, z = Math.floor(v.z) + dz; if (!T.inside(x, z) || !L.road[z * N + x]) continue; const d = dx * dx + dz * dz; if (d <= 900 && d > bd) { bd = d; b = [x + 0.5, z + 0.5]; } } return b; };
+  function household(v, god) {
+    const n = 2 + Math.floor(rnd(S) * 4), corn = Math.round(between(S, 30, 70)), hv = harvestIn(), fam = houseName(S), head = C.living(v.head);
+    const road = roadEnd(v), came = road ? 'came up the road' : 'came in from the edge of the land', d0 = lasts(v, n, corn), kin = n === 2 ? 'a man and a woman' : `a couple and ${n === 3 ? 'a child' : `${num(n - 2)} children`}`, hvw = hv ? `the harvest is ${num(hv)} days off` : 'it is harvest now';
+    const asked = `The ${fam} household, ${kin}, ${came} to ${v.name} with ${num(corn)} measures of corn and asked for a place at the fire.`;
+    let to = v;
+    if (!enough(d0, hv)) to = best(S.villages.filter((u) => u !== v && u.pop > 0 && dist(u.x, u.z, v.x, v.z) < 90 && enough(lasts(u, n, corn), hv)), (u) => -dist(u.x, u.z, v.x, v.z));
+    const d = { days: Math.round(d0), harvest: hv, n, corn, asked: v.id, to: to ? to.id : 0, at: to ? Math.round(lasts(to, n, corn)) : 0 };
+    if (!to) {
+      if (head) C.note(head, `Turned the ${fam} household away: with ${num(n)} more to feed the store would last ${num(d.days)} days, and ${hvw}.`);
+      return emit('refused', `${asked} ${head ? head.name : v.name} turned them away: with them the store would last ${num(d.days)} days, and ${hvw}. No village near could take them in.`, { who: head ? [head.id] : [], v: v.id, because: [god], w: 2, d });
+    }
+    const [sx, sz] = edge(v), folk = [];
+    const one = (o) => { const p = C.newPerson({ village: to.id, x: clamp(sx + between(S, -1, 1), 0.05, N - 0.05), z: clamp(sz + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.5, thirst: 0.45, rest: 0.5 }); folk.push(p); return p; };
+    const a = one({ age: between(S, 20, 40) }), b = one({ age: between(S, 20, 40), sex: a.sex === 'f' ? 'm' : 'f' }); a.hh = b.hh = a.id; a.spouse = b.id; b.spouse = a.id; like(a, b, 0.7); like(b, a, 0.7);
+    const mum = a.sex === 'f' ? a : b, dad = a.sex === 'f' ? b : a;
+    for (let i = 2; i < n; i++) { const c = one({ age: between(S, 3, 14), mother: mum.id, father: dad.id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; }
+    a.carry = ['grain', Math.ceil(corn / 2)]; b.carry = ['grain', corn - Math.ceil(corn / 2)];
+    const sent = to !== v, why = sent ? `${v.name} could not keep us: with us its store would last ${num(d.days)} days, and ${hvw}. Going on to ${to.name}, which can.` : `${road ? 'Come up the road' : 'Come in from the edge of the land'} with my family and what we carry. Looking for a place at ${v.name}'s fire.`;
+    for (const p of folk) plan(p, 'settle', [...(road ? [['go', road[0] + between(S, -0.4, 0.4), road[1] + between(S, -0.4, 0.4)]] : []), ...(sent ? [['go', ...C.yardAt(v, between(S, -1, 1), 1.5)], ['do', 90, 'idle']] : []), ['go', ...C.yardAt(to, between(S, -1, 1), 1)], ['fx', 'join', to.id], ...(p.carry ? [['go', to.sx, to.sz], ['fx', 'give']] : [])], p.age >= 16 ? why : sent ? `Going on to ${to.name} with my family.` : `${road ? 'Come up the road' : 'Come in from the edge of the land'} with my family.`);
+    if (chance(S, 0.5)) C.farTale(a);
+    to.pop = C.members(to).length; C.sky('road', sx, sz);
+    if (head && !sent) C.note(head, `Took the ${fam} household in: with them the store will last ${num(d.days)} days, and ${hvw}.`);
+    return emit('stranger', sent ? `${asked} ${v.name} sent them on to ${to.name}: with them its store would last ${num(d.days)} days, and ${hvw}. ${to.name}'s would last ${num(d.at)}.`
+      : `${asked} ${head ? head.name : v.name} took them in: with them the store will last ${num(d.days)} days, and ${hvw}.`, { who: folk.map((p) => p.id), v: to.id, x: sx, z: sz, because: [god], w: 3, d });
+  }
+  // The good year feeds the hungry. The hungriest village within 60 m of where it was pointed whose store is under 20
+  // days' food: the bushes about it bear out of season, its growing corn picks up, and food enough to bring its store to
+  // 20 days is found heaped at the store (nuts and berries); its ground greens (the bloom, at the store). None short: 0,
+  // and the spot is made richer as before.
+  function plenty(x, z) {
+    const u = best(S.villages.filter((w) => w.pop > 0 && dist(w.x, w.z, x, z) < 60 && C.foodDays(w) < 20), (w) => -C.foodDays(w) * 4 - dist(w.x, w.z, x, z) / 15); if (!u) return 0;
+    const d0 = C.foodDays(u), give = Math.max(0, Math.ceil(20 * C.eaters(u) * 3.05 - C.foodOf(u)));
+    const e = emit('omen', `The land about ${u.name} turned suddenly generous, out of season. ${u.name}'s store was down to ${num(Math.round(d0))} days' food.`, { v: u.id, x: u.sx, z: u.sz, w: 2 });
+    let bushes = 0; for (const n of S.nodes) if (n.type === 'bush' && dist(n.x, n.z, u.x, u.z) < 20 && n.n < n.max) { n.n = n.max; bushes++; }
+    for (const b of S.buildings) if (b.kind === 'field' && b.v === u.id && b.stage === 'grow') b.health = Math.min(1.4, b.health + 0.2);
+    for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = Math.floor(u.sx) + dx, tz = Math.floor(u.sz) + dz; if (T.inside(tx, tz) && L.kind[tz * N + tx] === GRASS) { L.fert[tz * N + tx] = Math.min(255, L.fert[tz * N + tx] + 40); C.dirty.add(tz * N + tx); } }
+    u.stock.berries += give; C.treeRev++; C.sky('bloom', u.sx, u.sz);
+    const d1 = C.foodDays(u);
+    emit('plenty', `${bushes ? `The bushes about ${u.name} bore again, and n` : 'N'}uts and berries ${Math.round(d1) - Math.round(d0) >= 1 ? `enough for ${num(Math.round(d1) - Math.round(d0))} days` : 'enough to tide it over'} were found heaped at its store. ${u.name}'s store holds ${num(Math.round(d1))} days' food now; it held ${num(Math.round(d0))}.`, { v: u.id, x: u.sx, z: u.sz, because: [e], w: 2, d: { d0: Math.round(d0), d1: Math.round(d1), give } });
+    return e;
+  }
+  // A pack a god called in out of the wild keeps the world's rules (looked at every third hour; pk.why is what it is about,
+  // for its card). It hunts what is there: a deer within 18 m of its range, the young and the old first, whenever it is
+  // hungry again (half a day after a kill). With none that near it follows the herd (within 60 m). With nothing to hunt it
+  // goes hungry, and comes down on the village at night as any hungry pack does. After a day with nothing caught and no deer
+  // within 60 m, or two nights' raiding, or five days in the valley, it sets off back to the hills (the edge of the land
+  // nearest it), at a walk, and is gone; a wolf a day and a half without food may starve first.
+  function called(pk) {
+    const all = S.animals.filter((a) => a.pack === pk.id && !a.gone); if (!all.length || pk.mode === 'leave') return;
+    if (pk.t0 == null) pk.t0 = S.t;                                              // (a pack called before build 40)
+    const v = best(S.villages.filter((u) => u.pop > 0), (u) => -dist(u.x, u.z, pk.x, pk.z)), by = v && dist(v.x, v.z, pk.x, pk.z) < 45 ? v : null;
+    pk.hunger += 0.25; const fed = pk.fed ?? pk.t0, lean = S.t - fed;
+    const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); for (const a of deer) C.locate(a);
+    const herd = best(deer.filter((a) => dist(a.x, a.z, pk.x, pk.z) < 60), (a) => -dist(a.x, a.z, pk.x, pk.z));
+    if (pk.mode === 'roam') {
+      if (lean >= 24 && !herd) return leave(pk, all, by, 'there was nothing left here to hunt');
+      if ((pk.raids || 0) >= 2) return leave(pk, all, by, `two nights' raiding${by ? ` at ${by.name}` : ''} had not fed them`);
+      if (S.t - pk.t0 >= 5 * DAY) return leave(pk, all, by, 'they had hunted here five days');
+    }
+    const prey = pk.mode === 'roam' && pk.hunger > 1 && best(deer.filter((a) => dist(a.x, a.z, pk.x, pk.z) < 18), (a) => (ageOf(a) < 1 || ageOf(a) > 9 ? 1 : 0) + rnd(S) * 0.5);
+    if (prey) {
+      prey.gone = true; prey.leg = null; C.sweep = true; pk.hunger = 0; pk.fed = S.t; pk.kills = (pk.kills || 0) + 1; pk.why = 'fed'; pk.x = prey.x; pk.z = prey.z;
+      S.items.push({ id: S.next++, type: 'carcass', x: prey.x, z: prey.z, stage: 0, n: 0, v: 0, t: S.t, wild: 1 }); C.treeRev++;
+      emit('wolves', `The wolves pulled down ${ageOf(prey) < 1 ? 'a fawn' : ageOf(prey) > 9 ? 'an old deer' : prey.sex === 'm' ? 'a stag' : 'a doe'}${by ? ` near ${by.name}` : ''}.`, { v: by?.id, x: prey.x, z: prey.z, because: [pk.sent], w: 1, d: { pack: pk.id } });
+      let i = 0; for (const a of all) { C.locate(a); a.leg = null; amble(a, prey.x + between(S, -1, 1), prey.z + between(S, -1, 1), true) || C.wakeAnimal(a, S.ms + 1000 + 500 * i++); }
+      return;
+    }
+    if (pk.mode !== 'roam') return;
+    if (herd && dist(herd.x, herd.z, pk.x, pk.z) >= 18) { const d = dist(herd.x, herd.z, pk.x, pk.z), r = Math.min(1, 14 / d); pk.x += (herd.x - pk.x) * r; pk.z += (herd.z - pk.z) * r; pk.why = 'deer'; for (const a of all) { C.locate(a); a.leg = null; amble(a, pk.x + between(S, -2, 2), pk.z + between(S, -2, 2)); } }
+    else if (!herd || pk.hunger > 1) pk.why = 'hungry';
+    if (lean >= 36) { const weak = best(all, (a) => (ageOf(a) < 1 || ageOf(a) > 9 ? 1 : 0) + rnd(S) * 0.5); if (weak && chance(S, 0.3)) { C.locate(weak); weak.gone = true; weak.leg = null; C.sweep = true; emit('wolves', `A wolf of the pack starved${by ? ` near ${by.name}` : ''}: ${num(Math.floor(lean))} hours without a kill.`, { v: by?.id, x: weak.x, z: weak.z, because: [pk.sent], w: 1, d: { pack: pk.id, lean } }); } }
+  }
+  function leave(pk, all, by, why) {
+    let cx = 0, cz = 0; for (const a of all) { C.locate(a); cx += a.x / all.length; cz += a.z / all.length; }
+    const [rx, rz] = rim(cx, cz); pk.mode = 'leave'; pk.x = rx; pk.z = rz; pk.why = 'leave'; pk.left = why;
+    pk.ev = emit('wolves', `The wolf pack${by ? ` by ${by.name}` : ''} set off back to the hills: ${why}.`, { v: by?.id, x: cx, z: cz, because: [pk.sent], w: 2, d: { pack: pk.id, lean: S.t - (pk.fed ?? pk.t0), raids: pk.raids || 0, days: (S.t - pk.t0) / DAY } });
+    C.sky('howl', cx, cz); let i = 0; for (const a of all) { a.leg = null; a.raid = false; C.wakeAnimal(a, S.ms + 1500 + 900 * i++); }
+  }
+  // (one of them walks out to the edge of the land, and over it: gone)
+  function away(a, pk) {
+    const d = dist(a.x, a.z, pk.x, pk.z);
+    if (d > 2.5) { const r = Math.min(1, 10 / d); if (amble(a, a.x + (pk.x - a.x) * r + between(S, -0.5, 0.5), a.z + (pk.z - a.z) * r + between(S, -0.5, 0.5))) return; }
+    a.gone = true; a.left = 1; a.leg = null; C.sweep = true;
+    if (!S.animals.some((o) => o.pack === pk.id && !o.gone)) emit('wolves', 'The last of the called wolves went over the edge of the valley, back to the hills.', { x: pk.x, z: pk.z, because: [pk.ev], w: 1, d: { pack: pk.id } });
   }
 
   // --- the clock ------------------------------------------------------------------
@@ -428,13 +534,14 @@ export function installWild(C) {
       const g = v.gather; if (g && g.guests && g.guests.length) for (let i = g.guests.length - 1; i >= 0; i--) { const u = S.villages.find((x) => x.id === g.guests[i]); const walk = u ? dist(u.sx, u.sz, v.x, v.z) / 3600 : 0; if (u && S.t + walk < g.at - 0.25) continue; g.guests.splice(i, 1); if (u && u.pop > 3 && !(u.gather && u.gather.until > S.t)) C.guests(u, v); }      // (not when they keep a feast of their own that evening)
       C.postJobs(v);
     }
-    for (const pk of S.packs) if (pk.mode === 'stalk' && (c.h >= 22 || c.h < 3)) { pk.mode = 'raid'; let i = 0; for (const a of S.animals) if (a.pack === pk.id && !a.gone) { C.locate(a); a.leg = null; C.wakeAnimal(a, S.ms + 1000 + 700 * i++); } }
+    for (const pk of S.packs) if (pk.mode === 'stalk' && (c.h >= 22 || c.h < 3)) { pk.mode = 'raid'; if (pk.sent) pk.raids = (pk.raids || 0) + 1; let i = 0; for (const a of S.animals) if (a.pack === pk.id && !a.gone) { C.locate(a); a.leg = null; C.wakeAnimal(a, S.ms + 1000 + 700 * i++); } }
     for (const b of S.bodies) if (S.t - b.t > 3 * DAY) { b.rot = true; emit('unburied', `${C.anyone(b.id)?.name ?? 'Someone'} was never buried.`, { v: b.v, w: 2 }); for (const p of S.people) if (p.village === b.v) think(p, 'unburied', -0.1, 10 * DAY); }
     if (S.bodies.some((b) => b.rot)) { S.bodies = S.bodies.filter((b) => !b.rot); C.treeRev++; }
     if (S.cart && S.t > S.cart.until) { S.cart = null; C.treeRev++; }
     // A torch burns six hours, or less in a storm; a lantern lasts the night. Daylight puts out whatever is left.
     for (const l of S.lamps) if (l.lit && ((!c.dark && c.h > c.up + 0.4 && c.h < c.down - 1) || (!l.kind && (S.t - l.lit > 6 || (S.weather.kind === 'storm' && chance(S, 0.5)))))) { l.lit = 0; C.treeRev++; }
     if (C.flash.length > 400) C.flash.splice(0, C.flash.length - 100);
+    if (S.hand && Math.round(S.t) % 3 === 0) for (const pk of S.packs) if (pk.sent) called(pk);      // (build 40: packs a god called in)
   };
   C.arrive = arrive; C.edge = edge;                                         // (the storyteller's sickness sends a real stranger: sick.js)
   C.daily = () => {
