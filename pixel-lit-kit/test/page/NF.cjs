@@ -171,11 +171,11 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
     await k.page.waitForTimeout(3000);
     const from = await k.page.evaluate(() => window.saga.state.skip.from);
     const atHide = await hide(k.page); await k.page.waitForTimeout(800);
-    const rec = await readKept(k.page);
+    const rec = await readKept(k.page), shown = await k.page.evaluate(() => window.saga.sim.ms());
     await k.page.waitForTimeout(4000);
     const later = await k.page.evaluate(() => window.saga.sim.ms());
-    check(`hidden in the middle of a season let pass: the valley is put away at the moment shown (${((rec?.ms - from) / MS).toFixed(1)} h on), and the worker goes on while it is hidden (${((later - atHide) / MS).toFixed(1)} h more in four seconds)`,
-      rec && rec.ms === atHide && rec.ms > from && later > atHide && rec.b === 36, JSON.stringify(rec));
+    check(`hidden in the middle of a season let pass: the valley is put away at the moment shown when it was hidden, or a later one shown since (a moment comes every two seconds while hidden: ${((rec?.ms - from) / MS).toFixed(1)} h on, hidden at ${((atHide - from) / MS).toFixed(1)} h), and the worker goes on while it is hidden (${((later - atHide) / MS).toFixed(1)} h more in four seconds)`,
+      rec && rec.ms >= atHide && rec.ms <= shown && rec.ms > from && later > atHide && rec.b === 36, JSON.stringify(rec));
     // closed in the middle (pagehide), then opened again: there, at that moment or later
     await k.page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
     await k.page.waitForTimeout(1500);
