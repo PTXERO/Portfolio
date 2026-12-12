@@ -89,7 +89,7 @@ const sameDay = (L) => L.every((e) => calendarOf(e.t).day === calendarOf(L[0].t)
 // Kinds gathered over a span (the rest are one story per happening). What a kind is worth before anything else is known.
 const GATHERED = new Set(['hunger', 'blame', 'quarrel', 'raids', 'tale', 'wolves', 'drought', 'storm', 'festival', 'trader', 'blight', 'scarcity', 'frost', 'bounty']);
 const BASE = {
-  founding: 100, abandoned: 100, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
+  founding: 100, abandoned: 100, war: 80, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
   hunger: 45, wedding: 45, head: 40, exodus: 40, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
   custom: 26, lost: 26, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
   scarcity: 12, blight: 12, frost: 10, trade: 10, accident: 10, tale: 8, festival: 8, storm: 6, bounty: 6, trader: 6,
@@ -126,8 +126,11 @@ export function storyOf(S, o = {}) {
         case 'truth': k = 'blame'; s = `blame:${e.v}`; f = 2; break;
         case 'sick': case 'ill': case 'outbreak': if (e.d && obs.has(e.d.ob)) { k = 'outbreak'; s = `outbreak:${e.d.ob}`; f = e.type === 'outbreak' ? 0 : 1; } break;
         case 'healing': if (c0 && kind[b0] === 'outbreak') join(); break;
-        case 'brawl': if (e.who.length > 1) { k = 'quarrel'; s = `quarrel:${Math.min(e.who[0], e.who[1])}-${Math.max(e.who[0], e.who[1])}`; f = 3; } break;
-        case 'raid': { const from = c0 && c0.type === 'famine' && c0.v !== e.v ? c0.v : 0; k = 'raids'; s = `raids:${Math.min(from, e.v)}-${Math.max(from, e.v)}`; f = 3; break; }
+        // (a war, build 33: its line, every raid and every blow between their people while it lasted, and the line that
+        // ended it, by the war's own mark on them, d.war: one story however long it ran)
+        case 'war': case 'warend': case 'peace': if (e.d && e.d.war) { k = 'war'; s = `war:${e.d.war}`; f = e.type === 'war' ? 1 : 0; } break;
+        case 'brawl': if (e.d && e.d.war) { k = 'war'; s = `war:${e.d.war}`; break; } if (e.who.length > 1) { k = 'quarrel'; s = `quarrel:${Math.min(e.who[0], e.who[1])}-${Math.max(e.who[0], e.who[1])}`; f = 3; } break;
+        case 'raid': if (e.d && e.d.war) { k = 'war'; s = `war:${e.d.war}`; break; } { const from = c0 && c0.type === 'famine' && c0.v !== e.v ? c0.v : 0; k = 'raids'; s = `raids:${Math.min(from, e.v)}-${Math.max(from, e.v)}`; f = 3; break; }
         case 'plan': k = 'building'; s = `building:${e.id}`; f = 1; break;
         case 'built': k = 'building'; if (c0 && c0.type === 'plan') { s = subj[b0]; builtOf.set(c0.id, i); } else { s = `building:${e.id}`; f = 1; } break;
         case 'tale': case 'dispute': if (e.d && e.d.tale) { k = 'tale'; s = `tale:${e.d.tale}`; f = e.type === 'tale' ? 3 : 2; } break;
@@ -171,7 +174,8 @@ export function storyOf(S, o = {}) {
     }
     const plans = new Map(); for (const b of S.buildings) if (b.ev) plans.set(b.ev, b);
     const tales = new Map(); for (const t of S.tales) tales.set(t.id, t);
-    return (IX = { stamp, E, n, at, subj, kind, flag, oc, oh, dth, leads, heads, builtOf, obDead, rumourOn, rumourSaid, obs, folk, plans, tales });
+    const wars = new Map(); for (const w of S.wars || []) wars.set(w.id, w);
+    return (IX = { stamp, E, n, at, subj, kind, flag, oc, oh, dth, leads, heads, builtOf, obDead, rumourOn, rumourSaid, obs, folk, plans, tales, wars });
   }
   const person = (id) => index().folk.get(id) || S.dead[id] || null;
   const P = (id) => person(id)?.name ?? null;                               // (null: nobody of that id is on record; a sentence then says 'they')
@@ -254,6 +258,43 @@ export function storyOf(S, o = {}) {
         for (const d of dirs.slice(1)) s += `, and ${d.from ? `${V(d.from)}'s people from ${V(d.to)}'s` : `food was taken from ${V(d.to)}'s store`} ${t.times(d.lines, 'raid')}`;
         if (L.length > 2 && L[L.length - 1].t - L[0].t < 12) s += ', all in one night';
         return done(s);
+      }
+      case 'war': {
+        // A war (build 33), told from its own lines and the record of it (S.wars): how it began, its raids each way and the
+        // blows between their people, who died of wounds taken in it, and how it ended. A listing that cuts a war (this
+        // season) tells the part of it that lies in the span.
+        const w = ix.wars.get(a), Wl = of(L, 'war')[0] || null, end = of(L, 'peace', 'warend').pop() || null;
+        if (!w || L.length === 1) return { ...own(L[0]), open: !!w && !w.t1 };
+        const A = V(w.a), B = V(w.b), open = !w.t1, now = open && cur, R = of(L, 'raid'), F = of(L, 'brawl');
+        const raidOf = (e) => (e.d && e.d.from != null ? e.d.from : (ix.E[ix.at(e.because[0])] || {}).v), Ra = R.filter((e) => raidOf(e) === w.a), Rb = R.filter((e) => raidOf(e) === w.b);
+        const first = ix.E[ix.at(w.cause)] || null, hungry = !!first && first.because.length > 0 && (ix.E[ix.at(first.because[0])] || {}).type === 'famine';
+        let s;
+        if (Wl) {
+          s = `${A} and ${B} ${now ? 'are' : 'were'} at war`;
+          if (end) s += ` for ${t.days(Wl, end)} days`;
+          s += `: it began when ${A}'s people${hungry ? ', going hungry,' : ''} took food from ${B}'s store by night`;
+        } else s = `The war between ${A} and ${B} ${now ? 'goes' : 'went'} on ${W}`;
+        const parts = [];
+        if (Ra.length) parts.push(`${A}'s people raided ${B}'s store ${t.times(Ra, 'raid')}`);
+        if (Rb.length) parts.push(`${B}'s people raided ${A}'s ${t.times(Rb, 'raid')}`);
+        if (F.length) parts.push(`their people came to blows ${t.times(F, 'brawl')}`);
+        if (parts.length) s += `; ${list(parts)}`;
+        // (the dead: those whose death line hangs on one of its lines, by name)
+        const mine = new Set(L.map((e) => e.id)), D = [], j0 = ix.at(L[0].id);
+        for (let j = j0; j < ix.n; j++) { const e = ix.E[j]; if (e.type === 'death' && e.because.some((b) => mine.has(b))) D.push(e); }
+        if (D.length && D.every((e) => P(e.who[0]))) s += `; ${list(D.map((e) => P(e.who[0])))} died of wounds taken in it`;
+        if (end) {
+          const k = end.d && end.d.end, by = end.who.length ? end.who[0] : 0, from = end.v === w.a ? B : A;
+          if (k === 'peace' && by) s += `. It ended when ${P(by) || 'one of them'} carried food from ${from} to ${V(end.v)}'s store as an offer of peace, and it was taken`;
+          else if (k === 'peace') s += '. It ended when they made their peace';
+          else if (k === 'gone') s += `. It ended when nobody was left in ${V(end.v)}`;
+          else if (k === 'weak') s += `. It ended when ${V(end.v)} had too few grown people left to raid or to keep watch`;
+          else if (k === 'quiet') {
+            const harm = [...R, ...F].pop(); if (harm) t.marks.push({ n: end.d.days, what: 'days', from: harm.id, to: end.id, whole: true });
+            s += `. It ended when the grudge was let go, ${end.d.days} days after the last raid or blow between them`;
+          }
+        }
+        return done(s, open, (Wl || end || L[L.length - 1]).id, D.length ? { dead: D.map((e) => e.who[0]) } : null);
       }
       case 'blame': {
         if (L.length === 1) return own(L[0]);
@@ -667,7 +708,8 @@ export function storyOf(S, o = {}) {
   //               ids (the lines it stands for that name the person, oldest first), n, lead (the line to open), also (lines
   //               that bear it out without naming the person), v (village), at ({x, z} or null), why, tale (the tale that
   //               line became: { id, title }, or null), counts, marks, open (still going on), refs }
-  //     kind      came, born, child, wed, founded, head, moved, sick, hurt, buried, deed, death, other
+  //     kind      came, born, child, wed, founded, head, moved, sick, hurt, buried, deed, death, war (build 33: the lines of
+  //               one war that name them, together: { war: its id }), other
   //     quoted    true: the text is a line of the record, word for word. 'tail': it is that line from after the person's
   //               name to its end ("Stood against the pack and killed a wolf."). false: a made sentence; then quotes lists
   //               every run of words taken from a line ({ id, words }), and counts and marks every other number in it.
@@ -687,6 +729,7 @@ export function storyOf(S, o = {}) {
   // a tale is lifted out as a deed, and so is a 'built' line that is no building finished (a first fire ringed with
   // stones, a tent pitched). Each line that names the person is in exactly one milestone or one routine row.
   const ROUTINE = { brawl: ['fought', 'fought'], raid: ['raided', 'sawraid'], gift: ['carried', 'carried'], tale: ['brought', 'passed'], dispute: ['corrected', 'challenged'], theft: ['stole', 'caught'], rumour: ['blamed', 'blamed'], truth: ['cleared', 'shown'], plan: ['planned', 'planned'], built: ['built', 'built'], sulk: ['sulked', 'sulked'] };
+  const WARLINE = new Set(['raid', 'brawl', 'war', 'peace', 'warend']);      // (the kinds of line a war is made of, build 33)
   const DEED = new Set(['wolfkill', 'starfall', 'carving', 'road', 'lamp', 'trade', 'belief', 'healing', 'epithet', 'adoption']);
   function life(id) {
     const r = rec(id); if (!r) return null;
@@ -758,6 +801,22 @@ export function storyOf(S, o = {}) {
           else if (row && row[5] === 3) s += `, and was still ill at ${his} death`;
         }
         add('sick', g.L, `${s}.`, { lead: e0, why: whyOfBout(g), open });
+      }
+
+      // ---- a war (build 33): the lines of one war that name them, together, as one milestone: raids made, raiders seen at
+      // the store, blows, the offer of peace that ended it
+      const inWar = new Map();
+      for (const e of mine) { const wid = e.d && e.d.war; if (used.has(e.id) || !wid || !ix.wars.has(wid) || !WARLINE.has(e.type)) continue; if (!inWar.has(wid)) inWar.set(wid, []); inWar.get(wid).push(e); }
+      for (const [wid, L] of inWar) {
+        const w = ix.wars.get(wid), t = teller(), parts = [], to = new Set();
+        const raided = L.filter((e) => e.type === 'raid' && e.who[0] === id), saw = L.filter((e) => e.type === 'raid' && e.who[0] !== id), fought = L.filter((e) => e.type === 'brawl'), offered = L.filter((e) => e.type === 'peace' && e.who[0] === id);
+        for (const e of raided) to.add(e.v);
+        if (raided.length) parts.push(`took food from ${to.size === 1 ? `${V([...to][0])}'s store` : 'their stores'} by night ${t.times(raided, 'raid')}`);
+        if (saw.length) parts.push(`saw raiders at the store ${t.times(saw, 'raid')}`);
+        if (fought.length) parts.push(`came to blows ${t.times(fought, 'brawl')}`);
+        if (offered.length) parts.push(`carried the offer of peace that ended it`);
+        if (!parts.length) parts.push('was named in it');
+        add('war', L, `${cap(list(parts))}, in the war between ${V(w.a)} and ${V(w.b)}.`, { counts: t.counts, open: !w.t1, refs: [`v${w.a}`, `v${w.b}`], more: { war: wid } });
       }
 
       // ---- every other line, in the record's order
@@ -1004,7 +1063,10 @@ export function storyOf(S, o = {}) {
       for (const k in S.dead) { const d = S.dead[k]; if (d.village !== vid) continue; const g = gr.get(d.id); (d.left ? gone : dead).push({ id: d.id, name: d.name, family: d.family, t: d.died, date: label(d.died), cause: d.left ? null : d.cause, age: Math.floor(d.age), ev: d.ev || null, grave: g ? { id: g.id, x: g.x, z: g.z } : null }); }
       dead.sort((a, b) => a.t - b.t || a.id - b.id); gone.sort((a, b) => a.t - b.t || a.id - b.id);
       const daughters = S.villages.filter((u) => u.parent === vid).map((u) => ({ id: u.id, name: u.name, t: u.founded, date: label(u.founded) }));
-      return { id: vid, name: v.name, parent: v.parent || null, founded, heads, numbers, years: told, lines: mine, dead, gone, daughters };
+      // (its wars, build 33: each with the other village, when it began and ended and why, its raids each way, and its story)
+      const wars = (S.wars || []).filter((w) => w.a === vid || w.b === vid).map((w) => { const st = all.stories.find((x) => x.key === `war:${w.id}`) || null, other = w.a === vid ? w.b : w.a, endE = w.endEv ? E[ix.at(w.endEv)] : null;
+        return { id: w.id, with: other, withName: V(other), began: w.t, beganDate: label(w.t), ended: w.t1 || null, endedDate: w.t1 ? label(w.t1) : null, end: w.end || null, endText: endE ? endE.text : null, raided: w.raids[w.a === vid ? 0 : 1], raidedBy: w.raids[w.a === vid ? 1 : 0], key: `war:${w.id}`, text: st ? st.text : null }; });
+      return { id: vid, name: v.name, parent: v.parent || null, founded, heads, numbers, years: told, lines: mine, dead, gone, daughters, wars };
     });
   }
 
