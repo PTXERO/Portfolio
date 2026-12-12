@@ -179,6 +179,12 @@ rule('war-ended', { kind: 'event', sev: 'false', tpl: '(chronicle) The war betwe
 rule('war-raid', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} of {A} was seen taking food from {B}\'s store by night. (in a war)', claim: 'a raid between two villages at war is written as part of the war; nobody raids a store where one of their village was seen raiding that night (12 h)' });
 rule('blame-held', { kind: 'event', sev: 'false', tpl: '(chronicle) Food went missing from the store. {V} still holds {P} to blame( — wrongly). / Word went round {V} that {P} was to blame( — wrongly). {Q} had been caught at the store before. / The truth had come out before that {Q} stole. / {Q} had been cleared. / {Q}, whom {V} blamed before, had died.', claim: 'the one named is the one the village named last, unless something has come out since that bears on it (somebody caught at the store, the truth come out, the one named dead or gone), and then the line says which, and names the one caught or shown; "wrongly" exactly when the one named did not take it' });
 rule('war-why', { kind: 'why', sev: 'false', tpl: 'keep watch over the store · we were at war with {V}, and their people had taken food from our store by night / carry food to {V} as an offer of peace · we were at war with {V}, there had been no raid or blow between us for a month, and we had food to spare', claim: 'as it is weighed: the village is at war with {V}; {V} has raided it in that war; for an offer, no raid or blow of the war for thirty days and forty days\' food left once a load has gone' });
+// courtship (build 34): a wedding has a courtship before it, begun for reasons on record and ended for one
+rule('court-note', { kind: 'event', sev: 'false', tpl: '(a fond talk counted for a courtship) working side by side / sitting at the fire / over a tale / {Q} saw to {P}', claim: 'as it is counted: both could court (grown, unwed, unpromised, courting nobody, man and woman, under sixteen years apart, not kin); working: both at a job, neither at their ease nor at a telling; at the fire: both within 3.6 m of their own village\'s hearth, not walking; over a tale: both telling or listening; {Q} saw to {P}: {Q} has just brought {P} water, or is tending {P} at {P}\'s side' });
+rule('court-begun', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} have begun walking out together: they came to like each other working side by side (and sitting at the fire, over a tale told at the fire, talking together)(, and {Q} saw to {P} when she was ill or hurt).', claim: 'the two could court; seven fond talks or more, both fond enough (0.36, 0.32); the reasons are the places their fond talks were counted (what was counted before the watch began, and every count seen since: the commonest place, and the next if counted twice or more), and whoever saw to the other, ill or hurt' });
+rule('court-ended', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} are no longer walking out together: they came to blows. / {P} has cooled toward {Q}. / N days have gone by without their walking out. / {P} has died. / {P} has left the valley. / {P} has gone to live in {V}.', claim: 'the courtship is kept as ended so, at that hour, by that line; blows: the line hangs on a fight between them this hour; cooled: {P}\'s regard for {Q} is under 0.15; N days: N whole days since the last walk (or the beginning), forty or more; died, left: {P} is dead (or left the valley); gone to live: the two now live in different villages, {P} in {V}' });
+rule('wed-courted', { kind: 'event', sev: 'false', tpl: '(chronicle) {A} and {B} were wed. / (a promise to wed)', claim: 'a promise is made only to the one courted, after two walks out together or more and a week or more after the courtship began; the wedding line hangs on that courtship, which it ends (a promise made before the watch began, or staged by this checker, is not held to it)' });
+rule('court-why', { kind: 'why', sev: 'false', tpl: 'walk out with {Q} · {Q} and I were walking out together / {P} came to walk out with me', claim: 'as it is weighed, I am courting {Q} (an open courtship between us); "came to walk out with me": {P} is courting me and is beside me' });
 rule('begun-tale', { kind: 'mind', sev: 'false', tpl: '{P} has begun a tale. Mine can wait.', claim: 'when thought: {P} is telling a tale at this village\'s fire' });
 rule('woodpile-low', { kind: 'why', sev: 'odd', tpl: '<job> · the woodpile was down to N when I looked ...', claim: '"down to" only when N is short of what the fire wants laid by for the season (C.woodFor); a bigger pile is said "at N"' });
 rule('named-near', { kind: 'say', sev: 'false', tpl: '(any other line naming a living person, present tense)', claim: 'that person is within 10 m (or where I am going is); lines the rules above check are left to them; quotes are skipped; a past ask ("X asked me to play.", "Asked X to play.") is checked once, when written; a healer\'s job line ("Tend X: X is in a bad way.") names the patient wherever they are, and is read as what it says: my plan is to tend X, and X has a fever or a wound' });
@@ -213,7 +219,7 @@ const SEASON = ['spring', 'summer', 'autumn', 'winter'];
 // rules the selftest also tries on scenes it stages (a festival with guests; the fire, a call, a game, a row, an incident)
 const STAGED = new Set(['guest-hour', 'why-everyone-there', 'why-gather-fire', 'gather-fire-said', 'fire-keep-said', 'witness-awake', 'word-seen', 'place-agree', 'fire-all', 'sun-up', 'call-asleep', 'wet-sit', 'wet-claim', 'wet-said', 'indoors-line', 'door-near', 'gift-need', 'begun-tale', 'went-off', 'quiet-door', 'door-company', 'door-seen', 'play-waiting',
   'not-home-in-sight', 'waiting-in-sight', 'call-in-sight', 'call-end', 'good-talk-real', 'blows-said', 'word-near', 'play-solo-false', 'play-solo-said', 'woodpile-low', 'cold-line', 'cold-fire-out', 'grave-grief', 'row-names', 'row-all', 'coming-home', 'coming-home-said', 'play-apart',
-  'war-begun', 'war-ended', 'war-raid', 'war-why', 'blame-held']);
+  'war-begun', 'war-ended', 'war-raid', 'war-why', 'blame-held', 'court-note', 'court-begun', 'court-ended', 'wed-courted', 'court-why']);
 const looksAt = (id) => ['say', 'card', 'scene'].includes(RULES[id].kind);       // counted per look, not per thing written or done
 
 const kept = (seed, warm) => path.join(CACHE, `s${seed}_w${warm}_${SIMHASH}.save`);
@@ -953,6 +959,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (ILL && (label === 'lie abed' || (label === 'sleep' && p.sick))) event('abed-why', p, line, chkAbedWhy(p, label, why), list);
       if (ILL && (label === 'bring water' || label === 'get up to fetch water')) event('water-why', p, line, chkWaterWhy(p, label, why), list);
       if (typeof why === 'string' && (label === 'keep watch over the store' || / as an offer of peace$/.test(label))) event('war-why', p, line, chkWarWhy(p, label, why), list);
+      if (typeof why === 'string' && /^walk out with /.test(label)) event('court-why', p, line, chkCourtWhy(p, label, why), list);
       // (a reason that says the weather says it as it is when weighed: rain in a storm too, snow only in snow)
       if (typeof why === 'string' && (m = why.match(/^(?:it (?:is|was) (raining|snowing)|there (?:is|was) a (storm))$/))) { const wk = S.weather.kind, ok = m[1] === 'raining' ? wk === 'rain' || wk === 'storm' : m[1] === 'snowing' ? wk === 'snow' : wk === 'storm'; event('wet-claim', p, line, ok ? null : ['weather', `the weather was ${wk}`], list); }
       // (reasons are kept in the past tense, as they stood when weighed, which is now: both tenses are read)
@@ -1315,6 +1322,93 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return C.foodOf(v) - 40 >= 40 * C.eaters(v) * 3.05 ? null : ['no-spare', `${f1(C.foodDays(v))} days' food`];
   }
 
+  // ---- courtship (build 34): read against the record, as each fond talk is counted and each line is written ----
+  const courtById = (id) => (S.courts || []).find((x) => x.id === id) || null;
+  const openCourt = (p) => (S.courts || []).find((x) => !x.t1 && (x.a === p.id || x.b === p.id)) || null;
+  const otherOf = (c, p) => C.anyone(c.a === p.id ? c.b : c.a);
+  const kinOf = (a, b) => (!!a.mother && (a.mother === b.mother || a.mother === b.id || b.mother === a.id)) || (!!a.father && (a.father === b.father || a.father === b.id || b.father === a.id));
+  const courtableNow = (p, q) => p.age >= ADULT && q.age >= ADULT && !p.spouse && !q.spouse && !p.betrothed && !q.betrothed && !openCourt(p) && !openCourt(q) && p.sex !== q.sex && Math.abs(p.age - q.age) < 16 && !kinOf(p, q)
+    && S.t - (p.widowed || -1e9) > 365 * 24 * 0.75 && S.t - (q.widowed || -1e9) > 365 * 24 * 0.75;
+  // the counts each regard held when the watch began ([work, fire, tale, kind]), and every count seen since
+  const courtBase = new Map(), courtSeen = new Map(), NOTE_AT = { w: 0, f: 1, t: 2, k: 3 };
+  for (const p of S.people) for (const id in p.rel) if (p.rel[id].cw) courtBase.set(`${p.id}>${id}`, p.rel[id].cw.slice());
+  const tallied = (a, b) => { const x = courtBase.get(`${a}>${b}`) || [0, 0, 0, 0], y = courtSeen.get(`${a}>${b}`) || [0, 0, 0, 0]; return x.map((n, i) => n + y[i]); };
+  const seeNote = (a, b, i) => { const k = `${a}>${b}`; let y = courtSeen.get(k); if (!y) courtSeen.set(k, y = [0, 0, 0, 0]); y[i]++; };
+  const AT_EASE = new Set(['social', 'idle', 'warm', 'play', 'feast', 'mourn', 'eat']), TELLING = new Set(['tell', 'listen']);
+  const byHearth = (q) => { const v = vil(q); return !!v && !q.in && !q.leg && dist(q, hearth(v)) < 3.6; };
+  // court-note: one fond talk (or a kindness) counted, as it is counted
+  function chkCourtNote(p, q, k) {
+    if (!courtableNow(p, q)) return ['not-courtable', `${p.name} and ${q.name} could not court`];
+    const kp = p.task ? p.task.k : '', kq = q.task ? q.task.k : '';
+    if (k === 'w') return kp && kq && !AT_EASE.has(kp) && !AT_EASE.has(kq) && !TELLING.has(kp) && !TELLING.has(kq) ? null : ['not-at-work', `${p.name}: ${kp || 'nothing'}, ${q.name}: ${kq || 'nothing'}`];
+    if (k === 'f') return p.village === q.village && byHearth(p) && byHearth(q) ? null : ['not-at-fire', `${brief(p, q)}; ${brief(q, p)}`];
+    if (k === 't') return TELLING.has(kp) && TELLING.has(kq) ? null : ['no-tale', `${p.name}: ${kp || 'nothing'}, ${q.name}: ${kq || 'nothing'}`];
+    if (k === 'k') { const st = stepOf(q), water = !!p.brought && p.brought[0] === q.id && p.brought[1] === S.t, tend = !!st && st[0] === 'fx' && st[1] === 'heal' && st[2] === p.id && (dist(p, q) < 2.6 || (!!p.in && p.in === q.in)); return water || tend ? null : ['no-kindness', `${q.name} neither brought ${p.name} water nor is tending ${p.sex === 'f' ? 'her' : 'him'}`]; }
+    return null;
+  }
+  // what they came to like each other over, worked out here from the counts (the checker's own words)
+  function courtWords(w, A, B) {
+    const c = [w.w, w.f, w.t], P3 = ['working side by side', 'sitting at the fire', 'over a tale told at the fire'], o = [0, 1, 2].filter((i) => c[i] > 0).sort((x, y) => c[y] - c[x] || x - y);
+    const how = (o.length > 1 && c[o[1]] >= 2 ? o.slice(0, 2) : o.slice(0, 1)).map((i) => P3[i]), she = (x) => (x.sex === 'f' ? 'she' : 'he');
+    const kind = []; if (w.kb > 0) kind.push(`${A.name} saw to ${B.name} when ${she(B)} was ill or hurt`); if (w.ka > 0) kind.push(`${B.name} saw to ${A.name} when ${she(A)} was ill or hurt`);
+    return `they came to like each other ${how.length ? how.join(' and ') : 'talking together'}${kind.length ? `, and ${kind.join(', and ')}` : ''}`;
+  }
+  const nmOf = (x) => (x.epithet ? `${x.name} ${x.epithet}` : x.name);
+  // court-begun: the line that begins a courtship (could: whether the two could court just before it)
+  function chkCourtBegun(e, could) {
+    const c = e.d && courtById(e.d.court); if (!c) return ['no-court', 'no courtship on record for the line'];
+    if (c.ev !== e.id || c.t !== S.t || c.t1) return ['record', 'the courtship is not kept as begun by this line'];
+    const A = C.anyone(c.a), B = C.anyone(c.b); if (!could) return ['not-courtable', `${A.name} and ${B.name} could not court`];
+    const ab = A.rel[B.id], ba = B.rel[A.id]; if (!ab || !ba || (ab.c || 0) < 7 || ab.a <= 0.36 || ba.a <= 0.32) return ['not-fond', `fond talks ${ab ? ab.c : 0}, regard ${f1(ab ? ab.a : 0)} and ${f1(ba ? ba.a : 0)}`];
+    const x = tallied(A.id, B.id), y = tallied(B.id, A.id), w = { w: x[0], f: x[1], t: x[2], ka: x[3], kb: y[3] };
+    if (c.why.w !== w.w || c.why.f !== w.f || c.why.t !== w.t || c.why.ka !== w.ka || c.why.kb !== w.kb) return ['counts', `kept ${JSON.stringify(c.why)}, counted ${JSON.stringify(w)}`];
+    const want = `${nmOf(A)} and ${nmOf(B)} have begun walking out together: ${courtWords(w, A, B)}.`;
+    return e.text === want ? null : ['words', `the record says: "${want}"`];
+  }
+  // court-ended: the line that ends a courtship (other than by the wedding)
+  function chkCourtEnded(e) {
+    const c = e.d && courtById(e.d.court); if (!c) return ['no-court', 'no courtship on record for the line'];
+    if (c.t1 !== S.t || c.end !== e.d.end || c.endEv !== e.id) return ['record', `the courtship is kept as ${c.t1 ? `ended (${c.end})` : 'still going on'}`];
+    const A = C.anyone(c.a), B = C.anyone(c.b), head = `${nmOf(A)} and ${nmOf(B)} are no longer walking out together: `, k = e.d.end;
+    const say = (why) => (e.text === `${head}${why}.` ? null : ['words', `the record says: "${head}${why}."`]);
+    if (k === 'blows') { const b = e.because.map((id) => C.eventById(id)).find((x) => x && x.type === 'brawl' && x.t === S.t && x.who.includes(A.id) && x.who.includes(B.id)); return b ? say('they came to blows') : ['no-blows', 'no fight between them this hour on the line']; }
+    if (k === 'dead' || k === 'left') { const x = [A, B].find((y) => !S.people.some((q) => q.id === y.id && !q.gone)); if (!x || !S.dead[x.id]) return ['alive', 'both are living']; const left = S.dead[x.id].cause === 'left'; if (left !== (k === 'left')) return ['how', `${x.name} ${left ? 'left' : 'died'}`]; return say(`${x.name} ${left ? 'has left the valley' : 'has died'}`); }
+    if (k === 'moved') { if (A.village === B.village) return ['same-village', 'both live in one village']; const m = e.text.match(/: (\S+) has gone to live in (.+)\.$/), x = m && [A, B].find((y) => y.name === m[1]); return x && S.villages.find((v) => v.id === x.village)?.name === m[2] ? null : ['words', e.text]; }
+    if (k === 'cooled') { const m = e.text.match(/: (\S+) has cooled toward (\S+)\.$/), x = m && [A, B].find((y) => y.name === m[1]), y = x && (x === A ? B : A); if (!x || y.name !== m[2]) return ['words', e.text]; const a = x.rel[y.id]?.a ?? 0; return a < 0.15 ? null : ['still-fond', `${x.name}'s regard for ${y.name} is ${f1(a)}`]; }
+    if (k === 'cold') { const n = Math.floor((S.t - c.last) / 24); return n >= 40 ? say(`${n} days have gone by without their walking out`) : ['not-cold', `${f1((S.t - c.last) / 24)} days since their last walk`]; }
+    return ['unknown-end', String(k)];
+  }
+  // wed-courted: a promise to wed, as it is made (staged: one this checker stages), and the wedding
+  const promisedBefore = new Set(S.people.filter((p) => !p.gone && p.betrothed).map((p) => p.id)), staged = new Set();
+  function chkPromise(p, q) {
+    if (staged.has(p.id) || staged.has(q.id)) return null;
+    const c = openCourt(p); if (!c || c !== openCourt(q)) return ['not-courting', `${p.name} and ${q.name} are not walking out together`];
+    if (c.walks < 2) return ['few-walks', `${c.walks} walks`]; if (S.t - c.t < 7 * 24) return ['too-soon', `${f1((S.t - c.t) / 24)} days after it began`];
+    return null;
+  }
+  function chkWedding(e) {
+    const [a, b] = e.who; if (promisedBefore.has(a) || promisedBefore.has(b) || staged.has(a) || staged.has(b)) return null;
+    const c = e.d && courtById(e.d.court); if (!c) return ['no-court', 'the wedding hangs on no courtship'];
+    if (!((c.a === a && c.b === b) || (c.a === b && c.b === a))) return ['other-pair', 'the courtship is of another pair'];
+    if (c.end !== 'wed' || c.endEv !== e.id || c.t1 !== S.t || !e.because.includes(c.ev)) return ['record', 'the courtship is not kept as ended by this wedding'];
+    return c.walks >= 2 ? null : ['few-walks', `${c.walks} walks`];
+  }
+  const courtLines = (evs) => {
+    for (const e of evs) {
+      const p0 = { name: e.text.slice(0, 30), family: '', age: 30, id: 0 }, by = e.who.length ? C.anyone(e.who[0]) || p0 : p0;
+      if (e.type === 'courtend') event('court-ended', by, e.text, chkCourtEnded(e), null);
+      else if (e.type === 'wedding') event('wed-courted', by, e.text, chkWedding(e), null);
+    }
+  };
+  // court-why: walking out with the one I am courting
+  function chkCourtWhy(p, label, why) {
+    let m = why.match(/^(\S+) and I (?:are|were) walking out together$/);
+    if (m) { const c = openCourt(p), q = c && otherOf(c, p); return q && q.name === m[1] && label === `walk out with ${q.name}` ? null : ['not-courting', `${p.name} is courting ${q ? q.name : 'nobody'}`]; }
+    m = why.match(/^(\S+) came to walk out with me$/);
+    if (m) { const c = openCourt(p), q = c && otherOf(c, p); return q && q.name === m[1] && dist(p, q) < 4 ? null : ['not-courting', q ? `${q.name} is ${f1(dist(p, q))} m away` : `${p.name} is courting nobody`]; }
+    return ['words', why];
+  }
+
   // ---- what the card's pick says against what they are doing ----
   const jobK = new Map(), kindsSeen = new Set();
   const FIXED = {
@@ -1374,7 +1468,16 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const u = S.villages.find((x) => x.id === uid), carrier = { d: u ? Math.hypot(at(p)[0] - u.sx, at(p)[1] - u.sz) : 1e9, food: !!p.carry && p.carry[1] > 0 }, first = S.next;
       const r = peace(p, uid, ...rest); warLines(S.events.filter((e) => e.id >= first), { carrier }); return r;
     };
-    const marry = C.marry; if (marry) C.marry = (...a) => { const first = S.next, r = marry(...a); warLines(S.events.filter((e) => e.id >= first)); return r; };
+    const marry = C.marry; if (marry) C.marry = (...a) => { const first = S.next, r = marry(...a), evs = S.events.filter((e) => e.id >= first); warLines(evs); courtLines(evs); return r; };
+    // courtship (build 34): each fond talk counted, the courtship begun, a promise made, ended by blows (the morning round's
+    // endings are read with the daily round below)
+    const note = C.courtNote; if (note) C.courtNote = (p, q, k, ...rest) => {
+      if (k && NOTE_AT[k] != null) { event('court-note', p, `${p.name} and ${q.name}: ${k}`, chkCourtNote(p, q, k), null); if (k === 'k') seeNote(p.id, q.id, 3); else { seeNote(p.id, q.id, NOTE_AT[k]); seeNote(q.id, p.id, NOTE_AT[k]); } }
+      return note(p, q, k, ...rest);
+    };
+    const begin = C.courtBegin; if (begin) C.courtBegin = (p, q, ...rest) => { const could = courtableNow(p, q), first = S.next, r = begin(p, q, ...rest); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'court') event('court-begun', p, e.text, chkCourtBegun(e, could), null); return r; };
+    const betroth = C.betroth; if (betroth) C.betroth = (p, q, ...rest) => { event('wed-courted', p, `${p.name} and ${q.name} are promised`, chkPromise(p, q), null); return betroth(p, q, ...rest); };
+    const blowsC = C.courtBlows; if (blowsC) C.courtBlows = (...a) => { const first = S.next, r = blowsC(...a); courtLines(S.events.filter((e) => e.id >= first)); return r; };
     // a drink, and who of the drinker's household saw it (see water-why)
     for (const k of ['drink', 'fill']) { const f = F[k]; if (f) F[k] = (p, ...rest) => { const t0 = p.drank, r = f(p, ...rest); if (p.drank !== t0) sawDrink(p); return r; }; }
     // (a cup drawn at the water and carried to a bed: what fouled the water where it was drawn, read there as it was drawn,
@@ -1393,7 +1496,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const before = whoWasAbout(), first = S.next;
       const r = daily(...a);
       const evs = S.events.filter((ev) => ev.id >= first);
-      incident(evs, before); if (ILL) ended(evs); warLines(evs);
+      incident(evs, before); if (ILL) ended(evs); warLines(evs); courtLines(evs);
       return r;
     };
     // a falling star's finder, named in the chronicle when they get there (FX.star: a moment of its own, outside the day's
@@ -1590,7 +1693,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         const v = S.villages.find((u) => u.id === a.village); if (!v || v.gather) continue;
         const m = Math.min(a.rel[b.id]?.a ?? 0, b.rel[a.id]?.a ?? 0); if (m > top) { top = m; pair = [a, b]; }
       }
-      if (pair) C.betroth(pair[0], pair[1]);
+      if (pair) { staged.add(pair[0].id); staged.add(pair[1].id); C.betroth(pair[0], pair[1]); }      // (staged: not held to wed-courted)
     });
     return out.sort((a, b) => a[0] - b[0]);
   }
@@ -2066,6 +2169,36 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         for (const k of Object.keys(v0.rel)) if (!(k in keep.rel)) delete v0.rel[k]; Object.assign(v0.rel, keep.rel); A.mem = keep.mem; A.mind = keep.mind; A.say = keep.say; A.carry = keep.carry; A.renown = keep.renown;
       }
       else ok('war rules: two grown people in the village to try them on', false, `${adults.length} grown`);
+    }
+    // court-note, court-begun, court-why, wed-courted and court-ended (build 34): a man and a woman of the village made free
+    // to court for the moment, and the sim's own courtship code run on them, the clock set on; everything put back after
+    { const grown = S.people.filter((x) => !x.gone && x.age >= ADULT), A = grown.find((x) => x.sex === 'f'), B = A && grown.find((x) => x.sex === 'm' && !kinOf(A, x) && Math.abs(A.age - x.age) < 16);
+      if (A && B) {
+        const F = ['spouse', 'betrothed', 'court', 'widowed', 'brought', 'mem', 'mind', 'th', 'task'], keep = { t: S.t, next: S.next, n: S.events.length, courts: S.courts, tension: S.tension, flash: C.flash.length, A: F.map((k) => A[k]), B: F.map((k) => B[k]), ra: A.rel[B.id], rb: B.rel[A.id], base: new Map(courtBase), seen: new Map(courtSeen) };
+        try {
+          for (const x of [A, B]) { x.spouse = 0; x.betrothed = 0; x.court = 0; x.widowed = undefined; x.mem = x.mem.slice(); x.mind = x.mind.slice(); x.th = x.th.slice(); }
+          S.courts = []; courtBase.clear(); courtSeen.clear();
+          // (counted before the watch began: three talks at work and one at the fire, each way; A once saw to B)
+          A.rel[B.id] = { a: 0.5, c: 7, cw: [3, 1, 0, 0] }; B.rel[A.id] = { a: 0.45, c: 7, cw: [3, 1, 0, 1] }; courtBase.set(`${A.id}>${B.id}`, [3, 1, 0, 0]); courtBase.set(`${B.id}>${A.id}`, [3, 1, 0, 1]);
+          B.brought = [A.id, S.t]; const n1 = chkCourtNote(B, A, 'k'); B.brought = undefined; const n2 = chkCourtNote(B, A, 'k'), n3 = chkCourtNote(A, B, 't'), n4 = chkCourtNote(A, A, 'w');
+          ok('court-note: a cup of water just brought counts as a kindness; nothing done, a tale nobody was at, and one who cannot court fail', n1 === null && n2?.[0] === 'no-kindness' && n3?.[0] === 'no-tale' && n4?.[0] === 'not-courtable', JSON.stringify([n1, n2, n3, n4]));
+          const could = courtableNow(A, B), c = C.courtBegin(A, B), be = c && C.eventById(c.ev), g1 = be && chkCourtBegun(be, could);
+          let g2 = null, g3 = null; if (be) { const tx = be.text; be.text = tx.replace('working side by side', 'sitting at the fire'); g2 = chkCourtBegun(be, could); be.text = tx; c.why.w++; g3 = chkCourtBegun(be, could); c.why.w--; }
+          ok('court-begun: seven fond talks, mostly at work, and a kindness begin a courtship whose line says so; another reason in its words, or a count not seen, fails', g1 === null && g2?.[0] === 'words' && g3?.[0] === 'counts' && /working side by side and sitting at the fire|working side by side, and /.test(be ? be.text : ''), be ? `${be.text} ${JSON.stringify([g1, g2, g3])}` : 'no line');
+          const y1 = chkCourtWhy(A, `walk out with ${B.name}`, `${B.name} and I were walking out together`), y2 = chkCourtWhy(A, 'walk out with Nobody', 'Nobody and I were walking out together');
+          ok('court-why: walking out with the one I court passes; with another fails', y1 === null && y2?.[0] === 'not-courting', JSON.stringify([y1, y2]));
+          const p1 = chkPromise(A, B); if (c) { c.walks = 2; c.t = S.t - 8 * 24; } const p2 = chkPromise(A, B);
+          ok('wed-courted: a promise after no walk fails; after two walks and eight days it passes', p1?.[0] === 'few-walks' && p2 === null, JSON.stringify([p1, p2]));
+          if (c) { c.t = S.t; c.last = S.t; } S.t += 41 * 24; const n0 = S.events.length; C.courtsDaily(); const ce = S.events.slice(n0).find((e) => e.type === 'courtend'), e1 = ce && chkCourtEnded(ce);
+          let e2 = null; if (ce) { const tx = ce.text; ce.text = tx.replace('41 days', '45 days'); e2 = chkCourtEnded(ce); ce.text = tx; }
+          const fake = { id: S.next++, t: S.t, type: 'wedding', text: `${A.name} and ${B.name} were wed.`, who: [A.id, B.id], v: A.village, because: [], w: 2, d: { court: c ? c.id : 0 } }, wd = chkWedding(fake);
+          ok('court-ended: forty-one days without a walk ends the courtship and its line says so; another count fails; a wedding on a courtship that faded fails', ce && e1 === null && c.end === 'cold' && e2?.[0] === 'words' && wd?.[0] === 'record', JSON.stringify([ce && ce.text, e1, e2, wd]));
+        } finally {
+          S.t = keep.t; S.next = keep.next; S.events.length = keep.n; S.courts = keep.courts; if (!keep.courts) delete S.courts; S.tension = keep.tension; C.flash.length = keep.flash;
+          F.forEach((k, i) => { A[k] = keep.A[i]; B[k] = keep.B[i]; }); if (keep.ra) A.rel[B.id] = keep.ra; else delete A.rel[B.id]; if (keep.rb) B.rel[A.id] = keep.rb; else delete B.rel[A.id];
+          courtBase.clear(); for (const [k, v] of keep.base) courtBase.set(k, v); courtSeen.clear(); for (const [k, v] of keep.seen) courtSeen.set(k, v);
+        }
+      } else ok('courtship rules: a grown man and woman, not kin, to try them on', false, `${grown.length} grown`);
     }
     return out;
   }
