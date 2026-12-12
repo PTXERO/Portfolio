@@ -108,11 +108,41 @@ function blooms() {
     if (t > FLOWERED) { for (const o of [...b.layers, b.ring]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); } BLOOMS.splice(i, 1); }
   }
 }
+// --- the sign of a press (build 39) -------------------------------------------------------------------------------------
+// Each press of a power shows its own sign at once where it was pointed, whatever the world makes of the press (it may
+// wait its turn, or only add to what is gathering): a ring running out over the ground, and over it a sign of its own, in
+// whole texels: a knot of cloud that flickers and rumbles (lightning), a cloud that lets a few drops go (rain), a glint
+// high up (a falling star), motes rising off the ground (bounty), a second ring, like a call (wolves, a stranger). It
+// changes nothing and lights nothing; it is gone in a second and a half.
+const SIGNS = [], SIGN = 1.5;
+const TINT = { rain: [0.5, 0.9, 1.6], lightning: [1.3, 1.3, 1.9], wolves: [1, 1, 1.1], stranger: [1.5, 1.2, 0.7], bounty: [0.9, 1.7, 0.5], star: [2, 1.8, 1.2] };
+export function sign(kind, x, z) {
+  const gx = wx(x), gz = wx(z), c = TINT[kind] || [1, 1, 1], sky = kind === 'lightning' || kind === 'rain' || kind === 'star', n = kind === 'star' ? 1 : 16;
+  const rings = [0, 1].map(() => { const m = new THREE.LineLoop(circle(0, 20), additive(...c)); m.position.set(gx, 0.03, gz); m.visible = false; return m; });
+  const pos = new Float32Array(n * 3), base = [];
+  for (let i = 0; i < n; i++) { const k = Math.floor(x) * 7919 + Math.floor(z) * 104729 + i * 31, u = hash(k), w = hash(k + 17); base.push(kind === 'star' ? [0, 9, 0] : sky ? [(u - 0.5) * 2.2, 5.2 + w * 0.6, (w - 0.5) * 1.2] : [(u - 0.5) * 2.4, 0.1 + w * 0.3, (w - u) * 1.6]); }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: kind === 'star' ? 3 : sky ? 4 : 2, sizeAttenuation: false, color: new THREE.Color(...c), transparent: true, depthTest: false, depthWrite: false }));
+  for (const o of [...rings, pts]) { o.frustumCulled = false; o.renderOrder = 997; stage.scene.add(o); }
+  SIGNS.push({ kind, gx, gz, base, pts, rings, t0: time, c, sky });
+}
+function signs() {
+  for (let i = SIGNS.length - 1; i >= 0; i--) {
+    const s = SIGNS[i], t = time - s.t0, f = Math.max(0, 1 - t / SIGN), pos = s.pts.geometry.attributes.position;
+    s.rings.forEach((m, j) => { const u = (t - j * (s.kind === 'wolves' || s.kind === 'stranger' ? 0.45 : 0.2)) / 0.9; m.visible = u > 0 && u < 1; if (m.visible) { m.scale.setScalar(0.3 + 2.4 * u); m.material.color.setRGB(s.c[0] * (1 - u), s.c[1] * (1 - u), s.c[2] * (1 - u)); } });
+    s.base.forEach((b, j) => { const fall = s.kind === 'rain' && j % 3 === 0 ? Math.min(5, t * 6) : 0, rise = s.kind === 'bounty' ? t * (0.8 + (j % 4) * 0.3) : 0; at2.set(s.gx + b[0], b[1] - fall + rise, s.gz + b[2]); snap(at2); pos.setXYZ(j, at2.x, at2.y, at2.z); });
+    pos.needsUpdate = true;
+    // (a cloud is dark, and flickers twice: the lightning's rumble before anything falls; a star's glint twinkles)
+    const k = s.kind === 'lightning' ? (Math.abs(t - 0.25) < 0.06 || Math.abs(t - 0.6) < 0.05 ? 1 : 0.3) : s.kind === 'rain' ? 0.45 : s.kind === 'star' ? 0.6 + 0.4 * Math.sin(t * 24) : 1;
+    s.pts.material.color.setRGB(s.c[0] * k, s.c[1] * k, s.c[2] * k); s.pts.material.opacity = Math.min(1, f * 3);
+    if (t > SIGN) { for (const o of [...s.rings, s.pts]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); } SIGNS.splice(i, 1); }
+  }
+}
 function skyStep() {
   if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); sky.length = 0; }
   if (held.size) { const d = sim.dirty; for (const [i, when] of held) { if (time >= when) { held.delete(i); d.add(i); } else d.delete(i); } }
 }
-function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); }
+function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); if (SIGNS.length) signs(); }
 function strokeLight(v, add) {
   for (const s of STARS) { const t = time - s.t0 - FALL; if (t >= 0 && t < GLOW) { const k = (1 - t / GLOW) ** 2; add([s.x, 1.2, s.z, 3.6 * k, 3 * k, 1.8 * k, 12]); } }
   for (const b of BLOOMS) { const t = time - b.t0; if (t < SPREAD * 1.5) { const k = 1 - t / (SPREAD * 1.5); add([b.x, 1.5, b.z, 0.9 * k, 2.1 * k, 0.55 * k, 10]); } }
@@ -121,7 +151,8 @@ function strokeLight(v, add) {
 export function clearStrokes() {
   for (const s of STARS) for (const o of [s.tail, s.head, ...s.rings]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
   for (const b of BLOOMS) for (const o of [...b.layers, b.ring]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-  STARS.length = 0; BLOOMS.length = 0; held.clear(); unlanded.clear();
+  for (const s of SIGNS) for (const o of [...s.rings, s.pts]) { stage.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  SIGNS.length = 0; STARS.length = 0; BLOOMS.length = 0; held.clear(); unlanded.clear();
 }
 export function installPage() {
   ring = new THREE.Group(); ring.name = 'selection'; ring.rotation.y = Math.atan2(ground2.x, ground2.z);       // local +z towards the camera

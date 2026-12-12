@@ -19,7 +19,7 @@ import { makeGround, paintAll } from './saga/page/groundview.js?b=37';
 import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=37';
 import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=37';
 import { beasts, clearBeasts } from './saga/page/beasts.js?b=37';
-import { aim, clearStrokes } from './saga/page/fx.js?b=37';
+import { aim, clearStrokes, sign } from './saga/page/fx.js?b=37';
 import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=37';
 import * as news from './saga/page/news.js?b=37';
 import * as runs from './saga/page/ahead.js?b=37';
@@ -494,7 +494,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (pan.moved) { const from = stage.groundAt(pan.x, pan.y), to = stage.groundAt(e.clientX, e.clientY); stage.focus.x = pan.fx + from.x - to.x; stage.focus.z = pan.fz + from.z - to.z; }
 });
 // A finger has gone. If that ends a pinch, a finger still down goes on dragging; once none is left the zoom settles on whole pixels.
-let pinchedAt = null;
+let pinchedAt = null, pressedAt = null;
 function lift(e) {
   fingers.delete(e.pointerId); const p = state.pinch;
   if (p && fingers.size >= 2) { grip(); return true; }
@@ -507,7 +507,10 @@ canvas.addEventListener('pointerup', (e) => {
   if (lift(e)) return;
   const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
-  if (state.tool) { runs.stop(); snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; lineage = null; panel?.acted(state.tool, ev); setTool(null); return; }
+  // (build 39) a press: its sign at once where it was pointed; then the world's hand takes it (sim.god: it acts now, waits its
+  // turn, or only adds to what is gathering, wild.js). The power stays picked, so the next tap is another press. A marker
+  // to go back to is kept before the first press of a run of them (not before each of a hundred).
+  if (state.tool) { const t = state.tool; runs.stop(); sign(t, x, z); const now = sim.ms(); if (!pressedAt || pressedAt.t !== t || now - pressedAt.at > 900000) snapshot(`Before the ${t === 'star' ? 'falling star' : t}, ${hhmm(S.t % 24)}`); pressedAt = { t, at: now }; const ev = sim.god(t, x, z); unkept = true; lineage = null; panel?.acted(t, ev); return; }
   const p1 = stage.groundAt(e.clientX + 16, e.clientY), scale = 16 / Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z));
   if (furniture.tap(x, z, scale, e.isTrusted)) return;          // (a real finger or mouse: the first visit's first step waits for one)
   const told = hub.tell(x, z); if (told) return say(told);

@@ -17,6 +17,7 @@
 import { UI, state, stage, ground2, wx } from './hub.js?b=37';
 import { createCardView, kindWord } from './cards.js?b=37';
 import { createClockPane } from './clockpane.js?b=37';
+import { createBelt } from './belt.js?b=37';
 import { createMap } from './map.js?b=37';
 import { createCoach } from './coach.js?b=37';
 import { createInView } from './inview.js?b=37';
@@ -27,7 +28,7 @@ import { story, followStory } from './camera.js?b=37';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
 // build 25's tab names, as the page and its tests still ask for them (saga.panel.show): the book that carries each
-const TAB_BOOK = { chronicle: 'chronicle', people: 'people', legends: 'lore', history: 'village', powers: 'powers' };
+const TAB_BOOK = { chronicle: 'chronicle', people: 'people', legends: 'lore', history: 'village' };
 const ICON = {
   village: ['.#.......', '.####....', '.######..', '.####....', '.#.......', '.#..###..', '.#.#####.', '.#.#.#.#.', '#########'],
   people: ['...###...', '...###...', '...###...', '....#....', '.#######.', '.#.###.#.', '...###...', '...#.#...', '..##.##..'],
@@ -67,7 +68,9 @@ export function createFurniture(ctx) {
   const valOf = (x) => (typeof x === 'function' ? x() : x);
 
   // --- the clock pane, the map ----------------------------------------------------------------------------------------
-  const clock = createClockPane(Object.assign(Object.create(ctx), { coach: () => { UI.closeAll(); coach.start(); } }));
+  // (build 39: the weather's powers on a belt over the picture, belt.js, in the powers book's place)
+  const belt = createBelt(ctx);
+  const clock = createClockPane(Object.assign(Object.create(ctx), { coach: () => { UI.closeAll(); coach.start(); }, belt: () => { UI.closeAll(); belt.show(true); paintRail(); } }));
   const cardHost = h('div', { class: 'pane cardpane' }), bookPane = h('div', { class: 'pane bookpane' });
   const cards = createCardView({ doc, host: cardHost, debug: new URLSearchParams(location.search).has('debug') });
 
@@ -76,7 +79,8 @@ export function createFurniture(ctx) {
   const rail = h('div', { class: 'tools rail', role: 'toolbar', 'aria-label': 'The picture' });
   // a power has been picked and waits for a place: this takes it back (on a keyboard, Esc does too)
   const cancel = h('button', { type: 'button', class: 'cancel', hidden: true }); cancel.onclick = () => ctx.setTool(null);
-  const powersBtn = tool('powers', 'Powers: you are the weather', () => toggleBook('powers'), 'powers');
+  const powersBtn = tool('powers', 'Powers: you are the weather', () => toggleBelt(), 'powers');
+  const toggleBelt = () => { const on = !belt.on; if (!on && state.tool) ctx.setTool(null); belt.show(on); paintRail(); };
   const full = tool('full', 'Fullscreen', () => { (doc.fullscreenElement ? doc.exitFullscreen() : root.requestFullscreen())?.catch?.(() => ctx.say('Fullscreen is not allowed here.')); });
   doc.addEventListener('fullscreenchange', () => { const on = !!doc.fullscreenElement; full.title = on ? 'Leave fullscreen' : 'Fullscreen'; full.setAttribute('aria-label', full.title); full.setAttribute('aria-pressed', String(on)); });
   const mapLayer = createMap({ canvas: ctx.canvas, free: () => measure(), focusOn: (x, z) => ctx.focusOn(x, z), open: (ref) => open(ref, { fresh: true }), tuck: () => { if (UI.state.stack.length) UI.closeCards(); } });
@@ -103,11 +107,12 @@ export function createFurniture(ctx) {
     if (storyArrow.hidden) UI.setAttr(storyArrow, 'hidden', false);
   }
   rail.append(cancel, powersBtn, storyBtn, tool('plus', 'Zoom in', () => ctx.zoomBy(1)), tool('minus', 'Zoom out', () => ctx.zoomBy(-1)), mapLayer.bigBtn, ...(doc.fullscreenEnabled ? [full] : []));
-  view.append(rail, storyLine, storyArrow);
+  view.append(rail, storyLine, storyArrow, belt.el);
   const paintRail = () => {
     UI.setAttr(cancel, 'hidden', !state.tool);
     if (state.tool) UI.setText(cancel, `Cancel ${({ star: 'falling star' })[state.tool] || state.tool}`);
-    UI.setAttr(powersBtn, 'aria-pressed', String(!!state.tool || (mode === 'book' && UI.state.book?.id === 'powers')));
+    UI.setAttr(powersBtn, 'aria-pressed', String(!!state.tool || belt.on));
+    belt.update();
   };
 
   // --- the strip -----------------------------------------------------------------------------------------------------
@@ -458,7 +463,7 @@ export function createFurniture(ctx) {
   addEventListener('keydown', (e) => {
     if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || inview.open) return;
     const k = e.key.toLowerCase(), b = books().find((x) => x.key === k);
-    if (b) { e.preventDefault(); toggleBook(b.id); } else if (k === 't') { e.preventDefault(); UI.toggleMenu('speed'); } else if (k === 'i') { e.preventDefault(); inview.show(); }
+    if (b) { e.preventDefault(); toggleBook(b.id); } else if (k === 'w') { e.preventDefault(); toggleBelt(); } else if (k === 't') { e.preventDefault(); UI.toggleMenu('speed'); } else if (k === 'i') { e.preventDefault(); inview.show(); }
   });
 
   // --- start ------------------------------------------------------------------------------------------------------------------
@@ -512,7 +517,7 @@ export function createFurniture(ctx) {
     get look() { return UI.top(); },
   };
   return {
-    tap, escape, open, measure, aimAbove, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, notice, toClock, hooks, drawBook,
+    tap, escape, open, measure, belt, aimAbove, relayout, render, second, cards, bookCards, strip, bar, board, rail, coach, inview, clock, map: mapLayer, catchUp, notice, toClock, hooks, drawBook,
     tick: (now) => { UI.tick(now); if (story.on || !storyArrow.hidden) paintStory(now); },
     story: { set: setStory, get on() { return story.on; }, get why() { return story.why; }, get cur() { return story.cur; }, get moves() { return story.moves; }, line: storyLine, arrow: storyArrow, button: storyBtn },
     get mode() { return mode; },
@@ -521,9 +526,9 @@ export function createFurniture(ctx) {
     // carries it), fold (the first visit put away: nothing is hushed any more), a power's outcome, the loom, the map
     compat: {
       update: (force) => { clock.update(force); paintRail(); if (force) { if (mode === 'book') drawBook(true); second(); } else mapLayer.update(); },
-      show: (tab) => { const id = TAB_BOOK[tab] || tab; if (bookOf(id)) UI.openBook(id); },
+      show: (tab) => { if (tab === 'powers') { belt.show(true); paintRail(); return; } const id = TAB_BOOK[tab] || tab; if (bookOf(id)) UI.openBook(id); },
       fold: () => { coach.skip(); return false; },
-      acted: (t, ev) => { clock.acted(t, ev); if (mode === 'book') drawBook(true); },
+      acted: (t, ev) => { belt.pressed(t); clock.acted(t, ev); if (mode === 'book') drawBook(true); },
       get ui() { return clock.ui; }, free: () => measure(), showMap: (big) => mapLayer.showMap(big), foresee: (w) => clock.foresee(w),
     },
   };

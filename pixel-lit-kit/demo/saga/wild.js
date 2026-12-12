@@ -348,7 +348,7 @@ export function installWild(C) {
   // for the belt's reasons (sim.hand). A world nobody pressed in has no S.hand, and lives as it always did.
   //   power: [allowance (acts a day), the wait between two of your acts (s), the measure the weather answers (0: none)]
   const HAND = C.HAND = { rain: [3, 600, 2], lightning: [4, 20, 4], wolves: [1, 3600, 0], stranger: [2, 1800, 0], bounty: [2, 600, 0], star: [2, 60, 0] };
-  const handOf = (k) => { const H = S.hand || (S.hand = { at: 0 }); return H[k] || (H[k] = { a: HAND[k][0], ta: S.t, m: 0, tm: S.t, n: 0, from: S.t, last: -1e15, q: [], x: 0, z: 0, how: '', om: -1 }); };
+  const handOf = (k) => { const H = S.hand || (S.hand = { at: 0 }); return H[k] || (H[k] = { a: HAND[k][0], ta: S.t, m: 0, tm: S.t, n: 0, from: S.t, last: -1e15, q: [], x: 0, z: 0, how: '', om: -1, tp: S.t }); };
   // (the allowance and the measure as they stand now)
   const fill = (h, k) => { const max = HAND[k][0]; h.a = Math.min(max, h.a + (S.t - h.ta) * max / 24); h.ta = S.t; h.m *= 0.5 ** (S.t - h.tm); h.tm = S.t; if (h.m < 0.05) h.m = 0; return h; };
   C.handNow = (k) => { const h = S.hand && S.hand[k]; return h ? { ...h, ...fill({ a: h.a, ta: h.ta, m: h.m, tm: h.tm }, k) } : null; };     // (a look, which changes nothing)
@@ -359,7 +359,7 @@ export function installWild(C) {
     x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3);
     const h = fill(handOf(kind), kind);
     if (h.m < 0.5) { h.n = 0; h.from = S.t; }                                  // (the last pointing has faded: this one begins a new gathering)
-    h.n++; h.m += 1; h.x = x; h.z = z;
+    h.n++; h.m += 1; h.x = x; h.z = z; h.tp = S.t;
     if (!h.q.length && h.a >= 1 && S.ms >= h.last + HAND[kind][1] * 1000) { h.how = 'now'; return act(kind, x, z, h); }
     if (h.a - h.q.length >= 1) { h.q.push([x, z]); h.how = 'wait'; due(); return 0; }
     h.how = 'spent'; return 0;

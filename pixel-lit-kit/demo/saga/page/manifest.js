@@ -29,7 +29,9 @@
 //   books       the four books (UI-1) as the page holds them, each a question: how are we doing, who's who, what happened
 //               and why, what do they believe; their pages asked for
 //   clockpane   what lies behind the clock: speed, letting time pass, your clock, turning back, the loom, worlds, comfort;
-//               and the weather's powers, a book of their own until UI-2's belt
+//               and a way to the weather's powers
+//   belt        the weather's powers on a belt over the picture (build 39): each with its allowance, and what the last
+//               press came to (tell.js belt); a press's own sign is fx.js's
 //   map         the whole land, small on a wide window and big from the rail; its names open their cards
 //   coach       the first visit, in three steps, once
 //   inview      pick from what is in view (the skip link, Enter on the picture): every picker's list, and what is visible
@@ -61,9 +63,10 @@ import * as route from './route.js?b=37';
 import * as cards from './cards.js?b=37';
 import * as books from './books.js?b=37';
 import * as clockpane from './clockpane.js?b=37';
+import * as belt from './belt.js?b=37';
 import * as map from './map.js?b=37';
 import * as coach from './coach.js?b=37';
 import * as inview from './inview.js?b=37';
 import * as furniture from './furniture.js?b=37';
 
-export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, route, cards, books, clockpane, map, coach, inview, furniture];
+export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, route, cards, books, clockpane, belt, map, coach, inview, furniture];

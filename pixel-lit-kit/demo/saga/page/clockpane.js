@@ -8,8 +8,8 @@
 //             valley is never written over without a copy being kept first; saga.js goBack and putAside, keep.js);
 //             time passing while you are away
 //   comfort   this valley's figures, the text step and the hand, the first visit again, the keys and the other pages, about
-// build 25 kept all of this on its Powers tab and over the side board; the weather's powers are a book of their own
-// ('powers', not on the bar: the rail's Powers button, W, and a row here reach it) until UI-2 gives them a belt. While
+// build 25 kept all of this on its Powers tab and over the side board; the weather's powers, a book of their own until
+// build 38, are on the belt over the picture since build 39 (belt.js: the rail's Powers button, W, and a row here). While
 // time is let pass, how far it has got, and Stop, stand in the strip (skipping).
 // Every write is made only when what it shows has changed. Using it writes to the world only as build 25's controls did
 // (a speed, a skip, a marker returned to, a world loaded or made): reading it never does.
@@ -29,30 +29,17 @@ const clock = () => askNow({ q: 'clock' });
 // How long something takes, said the way a person would say it.
 const span = (secs) => (secs < 90 ? `${Math.max(1, Math.round(secs))} s` : secs < 5400 ? `${Math.round(secs / 60)} min` : secs < 129600 ? `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0)} h` : `${(secs / 86400).toFixed(secs < 864000 ? 1 : 0)} days`);
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-export const TOOLS = [['rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Strikes where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'A hungry pack appears.'], ['stranger', 'Stranger', 'Someone walks out of the wild.'], ['bounty', 'Bounty', 'Rich soil, heavy bushes, tall grain.'], ['star', 'Falling star', 'Sky-iron lands where you point.']];
 export const KIT = [['./index.html', 'Campfire'], ['./characters.html', 'Character workshop'], ['./life.html', 'Emberwick'], ['./saga.html', 'Saga']];
 export const LEDE = 'A valley, a fire, and eleven people, in real time: a second is a second and a year is 365 days. Every choice is somebody\'s and every action is drawn. Slide the speed up, or let time pass. You are the weather.';
 
-// what the pane and the powers book share: the last power's outcome and the loom's visions (the page's own, not the world's)
+// what the pane keeps: the last power's outcome and the loom's visions (the page's own, not the world's)
 // (kept: what the kept valleys' part last has to say; ask: a question the watcher has to answer before a valley is let go)
 export const ui = { note: '', vision: null, lastVision: null, kept: '', ask: null };
 let ctxNow = null;
 
-// The powers: a book of their own until UI-2 puts them on a belt over the picture.
-export function installPage() {
-  UI.book(50, 'powers', {
-    label: 'Powers', key: 'w', question: 'What can you do?', bar: false,
-    help: 'You are not their ruler. You are weather. Pick a power, then a place on the land. Watch what they decide it meant.',
-    draw: () => `<div class="tools-grid">${TOOLS.map(([k, label, tip]) => `<button type="button" data-act="tool:${k}" aria-pressed="${state.tool === k}" title="${esc(tip)}"><b>${esc(label)}</b><small>${esc(tip)}</small></button>`).join('')}</div>${ui.note ? `<p class="note">${esc(ui.note)}</p>` : ''}<p class="muted">The loom, turning back time and the worlds are behind the clock.</p>`,
-    stamp: () => `${state.tool}|${ui.note}`,
-    act: (name) => {
-      if (!name.startsWith('tool:') || !ctxNow) return false;
-      const k = name.slice(5), on = state.tool === k ? null : k;
-      if (on && !document.body.classList.contains('lay-board')) UI.closeAll();        // (on a phone the picture is wanted whole to point at)
-      ctxNow.setTool(on); return true;
-    },
-  });
-}
+// The powers: since build 39 on a belt over the picture (belt.js, made by furniture.js), no longer a book; the pane keeps a
+// way to it, and the last power's outcome.
+export function installPage() {}
 
 // createClockPane(ctx) -> { el, skipping, update(force), acted(tool, ev), foresee(which), visible }
 // ctx: setRate, pass, syncClock, stepWith, yours, bind, createSim, focusOn, setAway, setTool, keeps, say, coach() (the first
@@ -152,7 +139,7 @@ export function createClockPane(ctx) {
     item(25, 'speed', 'yours', 'Your clock', () => [syncs]);
     item(30, 'back', 'back', 'Turn back time', () => [backBox]);
     item(40, 'ahead', 'loom', 'Look ahead: the loom', () => [h('p', { class: 'muted' }, 'Run a copy of the world ahead in secret. Nothing here is chance: unless you interfere, this is exactly what will happen.'), loomBox]);
-    item(45, 'ahead', 'powers', 'Your powers', () => [h('div', { class: 'row' }, btn('The weather\'s powers', () => UI.openBook('powers')))]);
+    item(45, 'ahead', 'powers', 'Your powers', () => [h('p', { class: 'muted' }, 'On the belt over the picture: pick one, then a place on the land. Each power has an allowance that fills again over a day; a press beyond it, or before your own wait is over, only adds to what is gathering.'), h('div', { class: 'row' }, btn('Show the belt', () => ctx.belt?.()))]);
     item(50, 'worlds', 'worlds', 'Worlds', () => [worldsBox]);
     item(52, 'worlds', 'kept', 'Kept valleys', () => [keptBox]);
     item(55, 'worlds', 'away', 'While you are away', () => [awayBox]);
@@ -265,7 +252,8 @@ export function createClockPane(ctx) {
   // (or one heading asked for by name: 'kept', the kept valleys)
   function show(seg) { const box = seg === 'kept' ? keptBox.previousElementSibling : segs[seg]; if (box && seg !== 'speed') box.scrollIntoView({ block: 'start' }); else el.scrollTop = 0; }
   // A power was used: note it, and remember that any earlier vision is now out of date.
-  function acted(tool, ev) { const e = askNow({ q: 'line', id: ev }); ui.note = e ?? 'Nothing happened there.'; if (ui.lastVision) ui.lastVision.acted = true; ctx.say(ui.note); update(true); }
+  // (build 39: a press that did not act at once says what became of it, as the belt does: waiting its turn, or gathering)
+  function acted(tool, ev) { const e = ev ? askNow({ q: 'line', id: ev }) : null, b = e ? null : (askNow({ q: 'belt' }) || []).find((p) => p.k === tool); ui.note = e ?? (b ? `${b.label}: ${b.why}` : 'Nothing happened there.'); if (ui.lastVision) ui.lastVision.acted = true; ctx.say(ui.note); update(true); }
   update(true);
   return { el, skipping, update, acted, foresee, show, ui };
 }

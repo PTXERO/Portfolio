@@ -1954,7 +1954,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     listen, news: takeNews, get listening() { return news.on; }, ms: () => S.ms,
     foodDays: (v) => C.foodDays(v),
     // (build 39) the hand: each power's allowance and measure as they stand now, and what the last press came to (wild.js)
-    hand: () => Object.fromEntries(Object.entries(C.HAND).map(([k, [max, wait, storm]]) => { const h = C.handNow(k); return [k, { max, wait, storm, a: h ? h.a : max, m: h ? h.m : 0, n: h ? h.n : 0, from: h ? h.from : null, q: h ? h.q.length : 0, how: h ? h.how : '', next: h && h.q.length ? Math.max(S.ms, h.last + wait * 1000) : null, ready: h ? Math.max(S.ms, h.last + wait * 1000) : S.ms }]; })),
+    hand: () => Object.fromEntries(Object.entries(C.HAND).map(([k, [max, wait, storm]]) => { const h = C.handNow(k); return [k, { max, wait, storm, a: h ? h.a : max, m: h ? h.m : 0, n: h ? h.n : 0, from: h ? h.from : null, q: h ? h.q.length : 0, how: h ? h.how : '', tp: h ? h.tp : null, last: h ? h.last : null, next: h && h.q.length ? Math.max(S.ms, h.last + wait * 1000) : null, ready: h ? Math.max(S.ms, h.last + wait * 1000) : S.ms }]; })),
     said: (e) => C.said(e),
   };
 }
