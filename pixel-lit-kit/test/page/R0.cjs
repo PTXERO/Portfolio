@@ -481,8 +481,9 @@ function stamps() {
   // blame until something new is seen, wild.js ends them at the morning round, work.js keeps watch and carries offers of
   // peace); and since build 34 courtship: town.js keeps it, sim.js has the fond talks and the walks out, work.js and
   // sick.js count a kindness, wild.js ends a faded one at the morning round, and shape.js lays out the one new field,
-  // p.court)
-  const ours = (f) => f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
+  // p.court; and since build 35 prev/, the Saga page of the build before, kept as it was served so that the failure box
+  // can offer it)
+  const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
     || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));

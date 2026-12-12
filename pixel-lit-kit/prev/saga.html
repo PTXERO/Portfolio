@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#231a13">
+<title>Pixel Lit Kit: Emberwick Saga</title>
+<link rel="preload" href="./vendor/fonts/jersey-10.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./vendor/fonts/jacquard-12.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./demo/saga.css?b=34">
+<style>
+/* the picture step (demo/saga/page/chip.js): a quiet button among the tools, lit while the picture is drawn lighter */
+.saga .tools .look{min-width:40px;padding:2px 6px;color:var(--straw)}
+.saga .tools .look.lit:not([aria-expanded=true]){color:var(--ember)}
+.saga .look-menu{position:fixed;z-index:9;box-sizing:border-box;max-height:calc(100vh - 16px);overflow:auto;padding:6px;background:var(--board);border:2px solid var(--soot);box-shadow:inset 2px 2px 0 var(--lip),inset -2px -2px 0 var(--pit)}
+.saga .look-menu .look-head{margin:2px 4px 6px;color:var(--flame)}
+.saga .look-menu button{display:block;width:100%;text-align:left;margin:0 0 4px;padding:4px 8px}
+.saga .look-menu button b{font-weight:normal;color:var(--bone)}
+.saga .look-menu button span{display:block;color:var(--straw);font-size:.8em;line-height:1.15}
+.saga .look-menu button[aria-checked="true"]{background:var(--coal)}
+.saga .look-menu button[aria-checked="true"] b{color:var(--flame)}
+</style>
+<script src="./demo/diagnose.js?b=34"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<!-- the page and its modules (demo/saga/page/manifest.js), asked for at once rather than one import at a time -->
+<link rel="modulepreload" href="./demo/saga.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/hub.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/manifest.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/camera.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/sheets.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/groundview.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/statics.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/houseview.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/folk.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/beasts.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/fx.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/weatherview.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/look.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/chip.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/acts.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/props.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/stages.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/shell.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/refs.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/links.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/stack.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/settings.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/cards.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/book_village.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/book_people.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/book_chronicle.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/book_lore.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/lives.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/clockpane.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/map.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/coach.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/inview.js?b=34">
+<link rel="modulepreload" href="./demo/saga/page/furniture.js?b=34">
+</head>
+<body>
+<h1 class="sr">Emberwick Saga</h1>
+<div class="saga">
+  <div class="view"><canvas id="stage" data-fluid="1"></canvas><p class="hint" id="status">Loading…</p></div>
+  </div>
+<script type="module">
+  try { await import('./demo/saga.js?b=34'); }
+  catch (error) { window.kitFail(error); }
+</script>
+</body>
+</html>

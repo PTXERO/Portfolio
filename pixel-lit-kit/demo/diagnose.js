@@ -28,6 +28,13 @@
       host.appendChild(box);
     }
     box.textContent = VERSION + ' hit a problem:\n' + said.concat(t ? [t] : []).join('\n\n') + '\n\n' + navigator.userAgent;
+    // The Saga's previous build is kept at prev/saga.html beside this one (build 35): a way on when this one fails. It
+    // opens a kept valley only if no newer build saved it; otherwise it shows a new one and leaves the kept one alone.
+    if (/\/saga\.html$/.test(location.pathname) && !/\/prev\//.test(location.pathname)) {
+      var a = document.createElement('a'); a.href = 'prev/saga.html'; a.textContent = 'Try the previous version';
+      a.style.cssText = 'display:inline-block;margin-top:10px;padding:6px 0;color:#ffd7d7;text-decoration:underline';
+      box.appendChild(document.createTextNode('\n\n')); box.appendChild(a);
+    }
   }
   function show(text) { text = String(text); if (said.indexOf(text) < 0 && said.length < 8) said.push(text); render(); }
   window.kitFail = function (e) { show(String(e && (e.stack || e.message) || e)); check(); };

@@ -1,0 +1,842 @@
+// Emberwick Saga: villages, homes, and what people decide to build, where, and why.
+// Nothing here is decided by "the village". A building exists because one person grew tired of
+// something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, TRAIL } from './world.js?b=34';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=34';
+import { BUILD } from './build.js?b=34';
+import { num } from './legends.js?b=34';
+import { shapeVillage, shapeBuilding } from './shape.js?b=34';
+
+export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
+export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
+// What moves somebody to build, said in their own words and in the chronicle's.
+const MOTIVE = { tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };
+const BECAUSE = { tent: 'needing a roof for the night', roof: 'tired of sleeping under canvas', seed: 'wanting seed in the ground', sheep: 'tired of chasing strays', bread: 'sick of porridge', spoil: 'after watching good food rot', water: 'tired of the long walk for water', wolves: 'after the wolves came', cold: 'after shivering through the cold', tools: 'for want of good tools', dead: 'for the dead', glory: 'so the old deeds would not be forgotten' };
+const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8 };
+// How much each thing about a piece of ground matters, for each kind of building, to this particular person.
+const WEIGH = {
+  tent: (p) => ({ fire: 1.6, kin: 0.6 * (0.5 + p.g.warm), dry: 0.6, open: 0.5 }),
+  hut: (p) => ({ fire: 0.9 * (0.4 + p.g.warm), water: 0.5, kin: 1.3 * (0.3 + p.g.warm), foe: 1.0, dry: 0.7, lean: 0.25 + 0.06 * p.skill.farm, path: 1.0, open: 0.4, edge: 0.9 * (1 - p.g.warm) * (1 - p.g.zest) }),
+  field: () => ({ soil: 2.6, water: 0.7, fire: 0.6, open: 1.2, own: 0.5 }),
+  pen: () => ({ soil: 0.7, own: 1.0, fire: 0.4, water: 0.4, open: 0.7 }),
+  well: () => ({ homes: 1.5, water: 0.7, dry: 0.8, fire: 0.6, path: 0.6 }),
+  oven: () => ({ fire: 1.0, store: 0.9, homes: 0.5, path: 0.5 }),
+  store: () => ({ fire: 1.0, homes: 0.8, dry: 1.2, path: 1.1 }),
+  smithy: () => ({ away: 1.1, path: 1.0, fire: 0.5, open: 0.4 }),
+  loom: () => ({ pen: 0.8, homes: 0.6, fire: 0.5, own: 0.5, path: 0.7 }),
+  shrine: () => ({ graves: 1.3, place: 0.9, edge: 0.5, open: 0.3 }),
+  tower: () => ({ wolf: 1.6, edge: 0.9, open: 0.8 }),
+  monument: () => ({ fire: 1.0, path: 1.0, homes: 0.5, place: 0.5 }),
+};
+const SAY = { fire: 'close to the fire', water: 'near the water', dry: 'on dry ground', kin: (c) => `beside ${c.kin}'s`, foe: (c) => `well away from ${c.foe}`, soil: 'on the best soil to be had', lean: 'on poor ground, leaving the good soil for crops', path: 'beside the path', open: 'where no trees need felling', edge: 'out at the quiet edge',
+  homes: 'in the middle of the houses', own: 'near home', store: 'beside the store', pen: 'by the sheep', away: 'well clear of the thatch', wolf: 'on the side the wolves came from', graves: 'by the graves', place: (c) => `at ${c.place}` };
+
+export function installTown(C) {
+  const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe, building } = C, L = S.land, N = S.N;
+  C.treeRev = 0; C.buildRev = 0;                                          // (buildRev: a building raised, finished or razed; see sick.js's drinking places)
+  const built = (v, kind) => S.buildings.filter((b) => b.v === v.id && b.kind === kind && b.prog >= 1);
+  const foodOf = (v) => { let n = 0; for (const f of FOOD) n += v.stock[f] || 0; return n; };
+  const eaters = (v) => Math.max(1, S.people.reduce((n, p) => n + (p.village === v.id && !p.gone && p.age >= WALKS ? 1 : 0), 0));
+  const foodDays = (v) => foodOf(v) / (eaters(v) * 3.05);
+  Object.assign(C, { foodOf, foodDays, eaters, built, NAME });
+
+  // How far every tile is from open water, in steps: worked out once.
+  const dW = new Uint8Array(N * N).fill(255); { const q = []; for (let i = 0; i < N * N; i++) if (L.kind[i] <= SHALLOW) { dW[i] = 0; q.push(i); } for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, z = (i / N) | 0, d = dW[i] + 1; if (d > 80) continue; if (x > 0 && dW[i - 1] > d) { dW[i - 1] = d; q.push(i - 1); } if (x < N - 1 && dW[i + 1] > d) { dW[i + 1] = d; q.push(i + 1); } if (z > 0 && dW[i - N] > d) { dW[i - N] = d; q.push(i - N); } if (z < N - 1 && dW[i + N] > d) { dW[i + N] = d; q.push(i + N); } } }
+  C.distWater = dW;
+
+  // --- founding -------------------------------------------------------------------
+  function newVillage(x, z, parent = null) {
+    const v = shapeVillage({ id: S.next++, name: townName(S, !S.villages.length), x, z, sx: x + 2.5, sz: z + 0.5, founded: S.t, parent: parent ? parent.id : null,
+      stock: { wood: 0, stone: 0, ore: 0, thatch: 0, grain: 0, seed: 0, sheaf: 0, stew: 0, bread: 0, berries: 0, meat: 0, fish: 0, water: 0, wool: 0, cloth: 0, tools: 0, coats: 0 }, fuel: 0, pop: 0, head: 0, jobs: [], customs: [], cond: {}, has: {}, rel: {}, gather: null, alert: 0,
+      px: x + 6, pz: z + 5, graves: 0, harvested: 0, color: S.villages.length % 6, attacks: 0, firsts: {} });
+    while (S.villages.some((u) => u !== v && u.name === v.name)) v.name = townName(S, false);
+    S.villages.push(v); return v;
+  }
+  // Put a building, or the marked ground for one, on the map.
+  function raise(v, kind, x, z, done = true, o = {}) {
+    const c = BUILD[kind], b = shapeBuilding({ id: S.next++, kind, v: v.id, x, z, w: c.w, d: c.d, prog: done ? 1 : 0, step: done ? c.steps.length : 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: o.owner || 0, why: o.why || '', ev: o.ev || 0, t: S.t, var: Math.floor(rnd(S) * 3), hp: 1, by: {} });
+    if (kind === 'field') Object.assign(b, { stage: 'turf', sown: 0, grow: 0, health: 1, weeds: 0, reaped: 0, sheaves: 0, next: 0 });
+    for (let dz = 0; dz < c.d; dz++) for (let dx = 0; dx < c.w; dx++) { const i = (z + dz) * N + x + dx; L.occ[i] = c.block ? b.id : -b.id; C.dirty.add(i); }
+    const inFoot = (o2) => o2.x >= x && o2.x < x + c.w && o2.z >= z && o2.z < z + c.d;
+    for (const t of S.trees) if (inFoot(t)) { t.gone = true; if (!done && t.age >= 10 && !t.stump) b.got.wood += 1; }
+    if (S.trees.some((t) => t.gone)) { S.trees = S.trees.filter((t) => !t.gone); C.treeRev++; }
+    S.nodes = S.nodes.filter((n) => !inFoot(n));
+    S.buildings.push(b); C.buildRev++; if (done) v.has[kind] = (v.has[kind] || 0) + 1;
+    if (kind === 'store' || (kind === 'hearth' && !v.has.store)) markYard(yardRect(kind, x, z), b.id, true);
+    T.flush(); return b;
+  }
+  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); C.buildRev++; if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id || (p.io && p.io[0] === b.id)) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }      // (in it, or in its doorway: out of doors now)
+  // --- the goods yard -------------------------------------------------------------
+  // Where a village piles its goods: before it has a storehouse, on the ground beside the fire; after, in front of the
+  // storehouse door. That ground is kept: anyone may walk over it, but nothing is built, sown, planted or grown on it.
+  // A storehouse whose front was taken before yards were kept (a world saved by an earlier build) piles its goods on
+  // whichever other side is clear: side 0 in front (+z), 1 to the right (+x), 2 behind, 3 to the left.
+  function yardRect(kind, x, z, side = 0) {
+    if (kind === 'hearth') return { x: x + 1, z, w: 4, d: 3 };
+    if (kind !== 'store') return null;
+    const { w, d } = BUILD.store;                                          // the heaps take four tiles across and three deep
+    return [{ x, z: z + d, w: w + 1, d: 3 }, { x: x + w, z: z - 1, w: 3, d: d + 2 }, { x: x - 1, z: z - 3, w: w + 1, d: 3 }, { x: x - 3, z: z - 1, w: 3, d: d + 2 }][side];
+  }
+  // Where the middle of the heap stands for a storehouse's yard on each side (the heap's layout, PILE, turns with it).
+  const yardMid = (b, side) => [[b.x + b.w / 2, b.z + b.d + 0.6], [b.x + b.w + 0.6, b.z + 1.2], [b.x + b.w / 2, b.z - 0.6], [b.x - 0.6, b.z + 0.8]][side];
+  // How many tiles of a yard are not open for it (not bare grass or sand, off the map, or somebody else's but its own).
+  function yardBlocked(r, own = 0) {
+    let n = 0;
+    for (let b = 0; b < r.d; b++) for (let a = 0; a < r.w; a++) {
+      const tx = r.x + a, tz = r.z + b; if (tx < 2 || tz < 2 || tx > N - 3 || tz > N - 3) { n++; continue; }
+      const i = tz * N + tx, k = L.kind[i]; if ((L.occ[i] !== 0 && L.occ[i] !== -own) || (k !== GRASS && k !== SAND)) n++;
+    }
+    return n;
+  }
+  const yardFree = (r, own = 0) => !yardBlocked(r, own);
+  // Keep a yard's ground for a building (its open tiles only), or let it go.
+  function markYard(r, id, keep) {
+    if (!r) return;
+    for (let b = 0; b < r.d; b++) for (let a = 0; a < r.w; a++) {
+      const tx = r.x + a, tz = r.z + b; if (!T.inside(tx, tz)) continue; const i = tz * N + tx, k = L.kind[i];
+      if (keep ? L.occ[i] === 0 && (k === GRASS || k === SAND) : L.occ[i] === -id) { L.occ[i] = keep ? -id : 0; C.dirty.add(i); }
+    }
+  }
+  // The buildings that keep a yard, for anything that must tell their ground from a field's.
+  const yardKeepers = () => new Set(S.buildings.filter((b) => b.kind === 'store' || b.kind === 'hearth').map((b) => b.id));
+  // A storehouse is finished, or a world from an earlier build is opened: put the goods where there is room for them.
+  function settleYard(v, b) {
+    // the clearest side; among sides as clear, the one in view: the front, then the right, the left, and last behind
+    let side = 0, least = 1e9; for (const s of [0, 1, 3, 2]) { const n = yardBlocked(yardRect('store', b.x, b.z, s), b.id); if (n < least) { least = n; side = s; } }
+    for (let s = 0; s < 4; s++) if (s !== side) markYard(yardRect('store', b.x, b.z, s), b.id, false);
+    markYard(yardRect('store', b.x, b.z, side), b.id, true);
+    [v.sx, v.sz] = yardMid(b, side); v.yr = side;
+    const fire = S.buildings.find((h) => h.v === v.id && h.kind === 'hearth'); if (fire) markYard(yardRect('hearth', fire.x, fire.z), fire.id, false);
+  }
+  // Once, for a world saved before yards were kept: each village's heap goes where there is room, and the ground is kept.
+  function yards() {
+    for (const v of S.villages) {
+      const stores = S.buildings.filter((b) => b.v === v.id && b.kind === 'store'), done = stores.filter((b) => b.prog >= 1);
+      const goods = done.find((b) => Math.abs(b.x + 1.5 - v.sx) < 0.01 && Math.abs(b.z + b.d + 0.6 - v.sz) < 0.01) || done[done.length - 1];
+      for (const b of stores) if (b !== goods) markYard(yardRect('store', b.x, b.z), b.id, true);
+      if (goods) settleYard(v, goods);
+      else { const fire = S.buildings.find((h) => h.v === v.id && h.kind === 'hearth'); if (fire) markYard(yardRect('hearth', fire.x, fire.z), fire.id, true); }
+    }
+  }
+
+  // Could a building of this kind stand with its corner at (x, z)?
+  function fits(kind, x, z) {
+    const c = BUILD[kind], pad = c.gap ?? (c.block ? 1 : 0);
+    if (kind === 'store' && !yardFree(yardRect('store', x, z))) return false;            // and its yard must be open ground
+    for (let b = -pad; b < c.d + pad; b++) for (let a = -pad; a < c.w + pad; a++) {
+      const tx = x + a, tz = z + b; if (tx < 2 || tz < 2 || tx > N - 3 || tz > N - 3) return false;
+      const i = tz * N + tx, k = L.kind[i], edge = a < 0 || b < 0 || a >= c.w || b >= c.d;
+      if (L.occ[i] > 0 || (!edge && (L.occ[i] !== 0 || (k !== GRASS && k !== SAND)))) return false;
+    }
+    return true;
+  }
+  // The nearest free footprint to the fire, ring by ring: for things nobody much minds the place of.
+  function ringSite(v, kind, minR, maxR) { for (let r = minR; r <= maxR; r++) { let spot = null, bs = -1e9; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || !fits(kind, v.x + dx, v.z + dz)) continue; const s = -(L.wear[(v.z + dz) * N + v.x + dx] > 40 ? 3 : 0) + rnd(S) * 0.5; if (s > bs) { bs = s; spot = [v.x + dx, v.z + dz]; } } if (spot) return spot; } return null; }
+
+  // --- choosing ground ------------------------------------------------------------
+  // One person looks over every place the thing could stand and weighs each by what they care about.
+  // Returns the spot and, in words, what set it apart from the rest.
+  const homes = (v, all = false) => S.buildings.filter((b) => b.v === v.id && BUILD[b.kind].home && (all || b.prog >= 1));
+  function chooseSite(p, v, kind) {
+    const c = BUILD[kind], W = WEIGH[kind](p), keys = Object.keys(W), maxR = Math.round(Math.min(28, RANGE[kind] + Math.sqrt(v.pop) * 1.6)), minR = kind === 'field' ? 4 : 2;
+    const hx = v.x + 0.5, hz = v.z + 0.5, hs = homes(v, true), own = C.home(p), liked = [], foes = [];
+    for (const h of hs) { const o = C.living(h.owner); if (!o || o.id === p.id || o.id === p.spouse) continue; const a = (p.rel[o.id]?.a ?? 0) + (C.kin(p, o) ? 0.3 : 0); if (a > 0.3) liked.push([h, o]); else if (a < -0.15) foes.push([h, o]); }
+    let mx = hx, mz = hz; if (hs.length) { mx = 0; mz = 0; for (const h of hs) { mx += h.x + 1; mz += h.z + 1; } mx /= hs.length; mz /= hs.length; }
+    const tr = new Uint8Array(N * N); for (const t of S.trees) if (t.age >= 3 && !t.stump) tr[T.idx(t.x, t.z)]++;
+    const gy = v.gx != null ? [v.gx + 2, v.gz + 1.5] : null, wolf = v.wolf || null;
+    const near = (list, cx, cz) => { let bd = 1e9, who = null; for (const [h, o] of list) { const d = dist(h.x + 1, h.z + 1, cx, cz); if (d < bd) { bd = d; who = o; } } return [bd, who]; };
+    const feat = (x, z, cx, cz, f) => {
+      const dh = dist(cx, cz, hx, hz), i = Math.floor(cz) * N + Math.floor(cx), w = dW[i];
+      f.fire = 1 - clamp(dh / maxR); f.edge = clamp(dh / maxR); f.water = 1 - clamp(w / 25); f.dry = clamp(w / 4);
+      if (W.kin != null) { const [d, who] = near(liked, cx, cz); f.kin = who ? 1 - clamp(d / 18) : 0; f.kinWho = who; }
+      if (W.foe != null) { const [d, who] = near(foes, cx, cz); f.foe = who ? clamp(d / 18) : 0.5; f.foeWho = who; }
+      if (W.soil != null || W.lean != null) { let s = 0; for (let b = 0; b < c.d; b++) for (let a = 0; a < c.w; a++) s += L.fert[(z + b) * N + x + a]; f.soil = s / (c.w * c.d * 255); f.lean = 1 - f.soil; }
+      if (W.path != null) { let m = 0; for (let b = -2; b < c.d + 2; b++) for (let a = -2; a < c.w + 2; a++) { const j = (z + b) * N + x + a; if (j < 0 || j >= N * N) continue; const k = L.road[j] ? 1 : firmOf(L.wear[j]); if (k > m) m = k; } f.path = m; }
+      if (W.open != null) { let n = 0; for (let b = -2; b < c.d + 2; b++) for (let a = -2; a < c.w + 2; a++) { const j = (z + b) * N + x + a; if (j >= 0 && j < N * N) n += tr[j]; } f.open = 1 - clamp(n / 6); }
+      f.homes = 1 - clamp(dist(cx, cz, mx, mz) / 14); f.own = own ? 1 - clamp(dist(cx, cz, own.x + 1, own.z + 1) / 14) : 0.5; f.store = 1 - clamp(dist(cx, cz, v.sx, v.sz) / 12); f.pen = 1 - clamp(dist(cx, cz, v.px, v.pz) / 14);
+      if (W.away != null) { let bd = 30; for (const h of hs) bd = Math.min(bd, dist(h.x + 1, h.z + 1, cx, cz)); f.away = clamp(bd / 12); }
+      if (W.wolf != null) f.wolf = wolf && dh > 0.5 ? 0.5 + 0.5 * ((cx - hx) * wolf[0] + (cz - hz) * wolf[1]) / dh : 0.5;
+      if (W.graves != null) f.graves = gy ? 1 - clamp(dist(cx, cz, gy[0], gy[1]) / 16) : 0.5;
+      if (W.place != null) { const pl = best(S.places, (q) => -dist(q.x, q.z, cx, cz)); f.place = pl ? 1 - clamp(dist(pl.x, pl.z, cx, cz) / 14) : 0; f.placeWho = pl; }
+      return f;
+    };
+    let top = null, ts = -1e9, count = 0; const mean = {}, tf = {}; for (const k of keys) mean[k] = 0;
+    const f = {};
+    for (let dz = -maxR; dz <= maxR; dz++) for (let dx = -maxR; dx <= maxR; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) < minR) continue; const x = v.x + dx, z = v.z + dz; if (!fits(kind, x, z)) continue;
+      feat(x, z, x + c.w / 2, z + c.d / 2, f); let s = rnd(S) * 0.06; for (const k of keys) { s += W[k] * f[k]; mean[k] += f[k]; } count++;
+      { let on = 0; for (let b = 0; b < c.d; b++) for (let a = 0; a < c.w; a++) { const j = (z + b) * N + x + a; if (L.road[j] || L.wear[j] > 60) on++; } s -= 3 * on / (c.w * c.d); }      // beside the path, never across it
+      if (s > ts) { ts = s; top = [x, z]; Object.assign(tf, f); }
+    }
+    if (!top) return null;
+    const ctx = { kin: tf.kinWho?.name, foe: tf.foeWho?.name, place: tf.placeWho?.name };
+    const why = keys.map((k) => [k, W[k] * (tf[k] - mean[k] / count)]).filter(([k, d]) => d > 0.03 && (k !== 'kin' || ctx.kin) && (k !== 'foe' || ctx.foe) && (k !== 'place' || ctx.place)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 2).map(([k]) => (typeof SAY[k] === 'function' ? SAY[k](ctx) : SAY[k]));
+    return { x: top[0], z: top[1], why, looked: count };
+  }
+  Object.assign(C, { raise, razed, fits, ringSite, chooseSite, homes, settleYard, yards, yardRect, yardKeepers });
+
+  // --- sitting places and the green ----------------------------------------------------
+  // The ways into the middle of a village, as bearings from its fire: to the store, and to each door and gate. (The key
+  // changes whenever a building is begun or finished, so whatever is placed off these ways is looked at again then.)
+  const TAU = Math.PI * 2, ang = (a, b) => { const d = Math.abs(a - b) % TAU; return d > Math.PI ? TAU - d : d; };
+  function lanes(v) {
+    const fx = v.x + 0.5, fz = v.z + 0.5, out = [Math.atan2(v.sz - fz, v.sx - fx)]; let key = 1;
+    for (const b of S.buildings) {
+      if (b.v !== v.id || b.kind === 'hearth') continue; key = (key * 31 + b.id * 2 + (b.prog < 1 ? 1 : 0)) % 1000003; if (b.prog < 1) continue;
+      const d = BUILD[b.kind].block ? C.door(b) : C.gateOf(v, b); out.push(Math.atan2(d[1] - fz, d[0] - fx));
+    }
+    out.key = key * 64 + Math.min(63, out.length); return out;
+  }
+  // The places round the fire where people sit, 2.3 m out: five of them (six in a village of more than 24), each with
+  // room for three side by side, set where nobody's way to the fire runs. They are places on the grass, nothing built
+  // (nothing is drawn there yet). They are set once; one is moved only if a new door or gate puts a way through it, or
+  // something is built on it. [bearing, x, z] each.
+  function benches(v) {
+    const ways = lanes(v), key = ways.key * 2 + (v.pop > 24 ? 1 : 0); if (v.benches && v.benchKey === key) return v.benches;
+    const fx = v.x + 0.5, fz = v.z + 0.5, R = 2.3, want = v.pop > 24 ? 6 : 5, off = (a) => { let m = Math.PI; for (const l of ways) m = Math.min(m, ang(a, l)); return m; };
+    const fitsAt = (a) => { for (const s of [-0.55, 0, 0.55]) if (!C.roomAt(fx + Math.cos(a) * R - Math.sin(a) * s, fz + Math.sin(a) * R + Math.cos(a) * s)) return false; return true; };
+    const set = (v.benches || []).filter((b) => off(b[0]) > 0.35 && fitsAt(b[0])).slice(0, want);
+    while (set.length < want) {
+      let top = null, ts = -1e9;
+      for (let k = 0; k < 24; k++) {                                       // (far enough apart that the end places of two are 0.7 m apart)
+        const a = k * Math.PI / 12 - Math.PI; if (!fitsAt(a)) continue; let near = Math.PI; for (const b of set) near = Math.min(near, ang(a, b[0])); if (near < 0.8) continue;
+        const s = Math.min(off(a), 0.9) + 0.3 * Math.min(near, 1.2); if (s > ts) { ts = s; top = a; }
+      }
+      if (top === null) break; set.push([top, fx + Math.cos(top) * R, fz + Math.sin(top) * R]);
+    }
+    v.benches = set; v.benchKey = key; return set;
+  }
+  // The green: a patch of open grass five to seven metres across, 7 to 13 m from the fire (best about 10, just past the huts), off the ways into the village and
+  // clear of doors and trees, where the children play and whoever has time lies in the sun. It is set once, and again
+  // only if something is built on it. [x, z, radius]
+  const GREEN = [3.5, 2.5];                                               // (seven metres across where there is room, else five)
+  const greenFree = (g) => { for (let z = Math.floor(g[1] - g[2]); z <= g[1] + g[2]; z++) for (let x = Math.floor(g[0] - g[2]); x <= g[0] + g[2]; x++) if (Math.hypot(x + 0.5 - g[0], z + 0.5 - g[1]) <= g[2] && (!T.inside(x, z) || L.occ[z * N + x] !== 0 || L.kind[z * N + x] !== GRASS)) return false; return true; };
+  function green(v) {
+    const key = `${S.next}.${S.buildings.length}.${v.gx}.${Math.floor(S.t / DAY)}`;    // (looked over again when something is built or laid, and each day)
+    if (v.green && v.greenKey === key) return v.green;
+    if (v.green && greenFree(v.green)) { v.greenKey = key; return v.green; }
+    if (v.green === 0 && S.t - (v.greenAt || 0) < 10 * DAY) return null;
+    const fx = v.x + 0.5, fz = v.z + 0.5, ways = lanes(v), tr = new Map(); for (const t of S.trees) if (!t.stump && Math.abs(t.x - fx) < 16 && Math.abs(t.z - fz) < 16) tr.set(T.idx(t.x, t.z), 1);
+    const doors = S.buildings.filter((b) => b.v === v.id && b.kind !== 'hearth' && BUILD[b.kind].block).map(C.door);
+    let top = null, ts = -1e9;
+    for (const size of GREEN) { for (let z = v.z - 13; z <= v.z + 13; z++) for (let x = v.x - 13; x <= v.x + 13; x++) {
+      const cx = x + 0.5, cz = z + 0.5, r = Math.hypot(cx - fx, cz - fz); if (r < 7 || r > 13) continue;
+      const g = [cx, cz, size]; if (!greenFree(g)) continue; let trees = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b <= size * size && tr.has((z + b) * N + x + a)) trees++; if (trees > 1) continue;
+      let lane = Math.PI; const bear = Math.atan2(cz - fz, cx - fx); for (const l of ways) lane = Math.min(lane, ang(bear, l)); let dr = 9; for (const d of doors) dr = Math.min(dr, dist(d[0], d[1], cx, cz));
+      const s = Math.min(lane, 0.8) + 0.4 * clamp((dr - 3.5) / 4) - 0.06 * Math.abs(r - 10) + (dW[z * N + x] >= 3 ? 0.1 : 0); if (s > ts) { ts = s; top = g; }
+    } if (top) break; }
+    v.green = top || 0; v.greenAt = S.t; return top;
+  }
+  // Somewhere to lie in the sun: in a row across the far edge of the green, six places a metre apart, the middle ones
+  // first, all lying the same way so that nobody lies across anybody else. Each is handed to one person at a time
+  // (C.claim); null when all six are taken. [x, z, and a point to face]
+  const sunAt = (v, p) => {
+    const g = green(v); if (!g) return null; const d = dist(g[0], g[1], v.x + 0.5, v.z + 0.5) || 1, ux = (g[0] - v.x - 0.5) / d, uz = (g[1] - v.z - 0.5) / d, R = g[2] - 0.7;
+    const slots = []; for (let k = 0; k < 6; k++) { const o = (k & 1 ? -1 : 1) * (0.5 + (k >> 1)), x = g[0] + ux * R - uz * o, z = g[1] + uz * R + ux * o; if (C.roomAt(x, z)) slots.push([k, x, z]); }
+    const s = C.claim(p, `sun:${v.id}`, slots); return s ? [s[1], s[2], s[1] + ux, s[2] + uz] : null;          // (a body lies along the way it faces: so across the row)
+  };
+  Object.assign(C, { benches, green, sunAt });
+
+  function begin() {
+    // The party: three couples (one with a child, one with a babe in arms, one expecting), a young woman, a young man and an elder.
+    const houses = [houseName(S), houseName(S), houseName(S), houseName(S)], folk = [], heads = [];
+    const mk = (o) => { const p = C.newPerson({ village: 0, ...o }); folk.push(p); return p; };
+    for (let i = 0; i < 3; i++) {
+      const a = mk({ sex: 'f', age: between(S, 19, 33), family: houses[i] }), b = mk({ sex: 'm', age: between(S, 20, 36), family: houses[i] });
+      a.spouse = b.id; b.spouse = a.id; like(a, b, 0.7); like(b, a, 0.7); a.hh = b.hh = b.id; heads.push(b);
+      if (i < 2) { const c = mk({ age: i ? between(S, 0.3, 0.9) : between(S, 5, 12), family: houses[i], mother: a.id, father: b.id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = b.id; }
+      else a.preg = { father: b.id, due: S.t + between(S, 25, 70) * DAY, told: true };
+    }
+    const w = mk({ sex: 'f', age: between(S, 17, 24), family: houses[3] }), m = mk({ sex: 'm', age: between(S, 17, 26), family: houseName(S) }), e = mk({ age: between(S, 56, 63), family: houses[3] });
+    e.skill.lore = 7; w.hh = e.hh = w.id; m.hh = m.id; heads.push(w, m); like(w, e, 0.5); like(e, w, 0.5);
+    for (const p of folk) for (const q of folk) if (p !== q && !p.rel[q.id]) like(p, q, 0.15);
+    // Whoever the others follow chooses where to stop, by what that person knows how to value.
+    const head = best(folk.filter((p) => p.age >= ADULT), (p) => p.renown + p.age * 0.03 + p.g.wit), sites = S.sites.slice(0, 10), mean = { soil: 0, water: 0, wood: 0, stone: 0 };
+    const W = { soil: 2 * (0.7 + 0.06 * head.skill.farm), water: 1.1, wood: 0.7 + 0.06 * head.skill.wood, stone: 0.5 + 0.06 * head.skill.mine };
+    for (const s of sites) for (const k in mean) mean[k] += (s[k] || 0) / sites.length;
+    const site = best(sites, (s) => W.soil * s.soil + W.water * s.water + W.wood * s.wood + W.stone * s.stone + s.score * 0.3);
+    const SITE = { soil: 'the soil crumbled black in the hand', water: 'sweet water ran close by', wood: 'there was timber within reach', stone: 'there was stone on the hill' };
+    const why = Object.keys(W).map((k) => [k, W[k] * (site[k] - mean[k] + 0.2 * site[k])]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => SITE[k]);
+    const v = newVillage(site.x, site.z); v.head = head.id; v.pop = folk.length;
+    Object.assign(v.stock, { wood: 6, grain: 2600, seed: 760, bread: 180, meat: 160, water: 14, tools: 3 });
+    for (const p of folk) { p.village = v.id; p.x = v.x + between(S, -3.5, 3.5); p.z = v.z + between(S, 2, 5); p.joined = S.t; p.coat = p.age >= WALKS ? 1 : 0; Object.assign(p.need, { food: between(S, 0.5, 0.7), thirst: between(S, 0.45, 0.7), rest: between(S, 0.6, 0.8) }); C.look(p, v, true); }
+    for (const h of heads) h.gripe.tent = 2;
+    for (const p of folk.filter((q) => q.age >= ADULT).sort((a, b) => b.skill.farm - a.skill.farm || a.id - b.id).slice(0, 3)) p.gripe.seed = 1.3;
+    const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: head.id, why: 'where the party stopped' }); head.proj = hearth.id;
+    for (let i = 0; i < 4; i++) C.spawn('sheep', v.px + between(S, -2, 2), v.pz + between(S, -2, 2), { v: v.id, sex: i ? 'f' : 'm' });          // three ewes and a ram
+    // Deer in the woods, and one wolf pack well away from the first fire.
+    const groves = S.trees.filter((t, i) => i % 23 === 0 && dist(t.x, t.z, v.x, v.z) > 18).slice(0, 7); S.groves = groves.map((g) => [g.x, g.z]);
+    for (const g of groves) for (let i = 0; i < 3; i++) C.spawn('deer', g.x + between(S, -2, 2), g.z + between(S, -2, 2), { hx: g.x, hz: g.z });
+    const den = best(S.trees.filter((t, i) => i % 11 === 0), (t) => Math.min(dist(t.x, t.z, v.x, v.z), 60)); if (den) C.spawnPack(den.x, den.z, 3);
+    C.oldTales(folk);                                                        // what they carried over the hills in their heads
+    v.firsts.fire = emit('founding', `${folk.length} people came over the hills with what they could carry. ${nm(head)} chose where to stop: ${why.join(', and ')}. They called the place ${v.name}.`, { who: [head.id], v: v.id, x: v.x, z: v.z, w: 5, tale: { kind: 'founding', tone: 'wonder', hero: head.id, n: folk.length, x: v.name } });
+    for (const p of folk) note(p, p === head ? `This is the place: ${why[0]}.` : `${head.name} says this is the place.`);
+    C.weatherDaily(); C.postJobs(v);
+    folk.forEach((p, i) => { if (p.age >= WALKS) C.wake(p, S.ms + 800 + i * 900); });
+  }
+  C.begin = begin; C.newVillage = newVillage;
+
+  // --- homes ----------------------------------------------------------------------
+  const dwellers = (b) => S.people.filter((p) => p.home === b.id && !p.gone).length;
+  const household = (p) => S.people.filter((q) => !q.gone && q.village === p.village && (q === p || q.id === p.spouse || (q.hh && q.hh === p.hh) || (q.age < ADULT && (q.mother === p.id || q.father === p.id || q.guardian === p.id || q.mother === p.spouse || q.father === p.spouse))));
+  function rehouse(v) {                                                     // put the homeless under any roof with room; returns how many are still without
+    const hs = homes(v); let out = 0;
+    for (const p of C.members(v)) {
+      if (p.home && hs.some((b) => b.id === p.home)) continue; p.home = 0;
+      const sp = C.living(p.spouse), par = C.living(p.mother) || C.living(p.father) || C.living(p.guardian);
+      const want = (sp && sp.home && sp.village === v.id ? sp.home : 0) || (p.age < ADULT && par && par.village === v.id ? par.home : 0);
+      const b = hs.find((h) => h.id === want && dwellers(h) < BUILD[h.kind].cap + 2) || (p.age < ADULT || p.age > ELDER ? best(hs.filter((h) => dwellers(h) < BUILD[h.kind].cap), (h) => -dwellers(h)) : null);
+      if (b) p.home = b.id; else out++;
+    }
+    return out;
+  }
+  // A finished home goes to whoever built it, and everyone of their household.
+  function moveIn(v, b) {
+    const who = C.living(b.owner); if (!who || who.village !== v.id) { rehouse(v); return null; }
+    const old = new Set(); for (const p of household(who)) { if (p.home) old.add(p.home); p.home = b.id; p.hh = who.hh || who.id; p.lk++; }
+    if (b.kind === 'hut') for (const id of old) { const h = building(id); if (h && h.kind === 'tent' && !dwellers(h)) strike(h); }      // strike the empty tent
+    return who;
+  }
+  // (a tent nobody lives in any more is struck; whoever is still in it, or in its doorway, finds themselves out of doors and
+  // thinks again, so that nobody sits on under the open sky saying they sit indoors)
+  function strike(h) {
+    const inside = S.people.filter((p) => !p.gone && (p.in === h.id || (p.io && p.io[0] === h.id))); razed(h);
+    for (const p of inside) { if (p.gone || p.age < WALKS) continue; note(p, 'The tent has been taken down.'); C.drop(p); }
+  }
+  Object.assign(C, { rehouse, moveIn, dwellers, household });
+
+  // --- projects: a gripe that has built up far enough makes somebody act ------------
+  const WANT = [
+    ['tent', 'tent', (p, v, X) => !C.home(p)],
+    ['roof', 'hut', (p, v, X) => X.homes < X.homeLimit && (!C.home(p) || C.home(p).kind !== 'hut' || dwellers(C.home(p)) > BUILD.hut.cap || (p.spouse && C.home(p).owner !== p.id && C.home(p).owner !== p.spouse))],
+    ['seed', 'field', (p, v, X) => (X.doy >= 325 || X.doy <= 105) && X.fields < fieldsWanted(v) && X.fieldSites < 3],
+    ['sheep', 'pen', (p, v, X) => !v.has.pen && !X.kinds.pen && X.sheep > 0 && X.other < X.limit],
+    ['bread', 'oven', (p, v, X) => !v.has.oven && !X.kinds.oven && X.other < X.limit],
+    ['spoil', 'store', (p, v, X) => (v.has.store || 0) < 1 + Math.floor(v.pop / 25) && !X.kinds.store && X.other < X.limit],
+    ['water', 'well', (p, v, X) => !v.has.well && !X.kinds.well && X.other < X.limit],
+    ['wolves', 'tower', (p, v, X) => !v.has.tower && !X.kinds.tower && X.other < X.limit],
+    ['cold', 'loom', (p, v, X) => !v.has.loom && !X.kinds.loom && X.sheep >= 3 && X.other < X.limit],
+    ['tools', 'smithy', (p, v, X) => !v.has.smithy && !X.kinds.smithy && X.other < X.limit && S.nodes.some((n) => n.type === 'ore' && dist(n.x, n.z, v.x, v.z) < 60)],
+    ['dead', 'shrine', (p, v, X) => !v.has.shrine && !X.kinds.shrine && v.graves > 0 && v.pop >= 6 && X.other < X.limit],
+    ['glory', 'monument', (p, v, X) => (v.has.monument || 0) < 2 && !X.kinds.monument && X.other < X.limit && S.t - (v.lastStone || -1e9) > YEAR * 2 && C.glory(v)],
+  ];
+  // How much ground the village needs under corn: a year of meals and a margin, at what a bed gave last time.
+  const fieldsWanted = (v) => Math.ceil(v.pop * 3.05 * 365 * 1.2 / (12 * (v.perBed || 130))) + Math.min(3, v.hungerYears || 0) + (C.says(v, 'store') || C.says(v, 'bread') || C.says(v, 'seed') ? 1 : 0);      // a village that says "sow more than you need" does
+  C.fieldsWanted = fieldsWanted;
+  // The wish for a roof, in the words of the one who has it, from where they sleep now: [their words, the chronicle's].
+  const roofWish = (p) => {
+    const h = C.home(p), we = !!(p.spouse || p.kids.some((id) => C.living(id))), own = p.sex === 'f' ? 'her' : 'his';
+    if (!h) return we ? ['We have no roof of our own', 'having no roof of their own'] : ['I have no roof of my own', `having no roof of ${own} own`];
+    if (h.kind === 'tent') return [MOTIVE.roof, BECAUSE.roof];
+    if (dwellers(h) > BUILD.hut.cap) return ['We are packed in too tight', 'packed in too tight under one roof'];
+    return ['We want a roof of our own', 'wanting a roof of their own'];
+  };
+  const motive = (p, k) => (k === 'roof' ? roofWish(p)[0] : MOTIVE[k]), because = (p, k) => (k === 'roof' ? roofWish(p)[1] : BECAUSE[k]);
+  const lower = (s) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));      // (a reason begins in lower case, but "I" stays "I")
+  C.projects = (p, v, add, c) => {
+    const mine = p.proj && building(p.proj); if (mine && mine.prog < 1) return; p.proj = 0;
+    let X = null;
+    for (const [k, kind, ok] of WANT) {
+      const gr = p.gripe[k] || 0; if (gr < 1) continue;
+      if (!X) { X = { doy: c.doy, kinds: {}, homes: 0, other: 0, fields: 0, fieldSites: 0, sheep: S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0), homeLimit: Math.max(2, Math.ceil(v.pop / 4)), limit: 1 + Math.floor(v.pop / 9) }; for (const b of S.buildings) { if (b.v !== v.id) continue; if (b.kind === 'field') { X.fields++; if (b.prog < 1) X.fieldSites++; } else if (b.prog < 1) { X.kinds[b.kind] = 1; if (b.kind === 'hut') X.homes++; else if (b.kind !== 'tent' && b.kind !== 'hearth') X.other++; } } }
+      if (!ok(p, v, X)) continue;
+      add(0.55 + 0.25 * gr, `mark out ground for ${NAME[kind]}`, () => propose(p, v, kind, k), lower(motive(p, k)));
+    }
+  };
+  function propose(p, v, kind, k) {
+    const s = chooseSite(p, v, kind), c = BUILD[kind];
+    if (!s) { p.gripe[k] *= 0.6; note(p, `There is nowhere fit for ${NAME[kind]}.`); return false; }
+    plan(p, 'found', [['go', s.x + c.w / 2, s.z + c.d + 0.5], ['face', s.x + c.w / 2, s.z], ['do', kind === 'tent' ? 45 : 200, 'hammer'], ['fx', 'mark', kind, s.x, s.z, k, s.why]], `${motive(p, k)}. I looked at ${s.looked} places. The one ${s.why[0] || 'that will do'} is best.`);
+  }
+  FX.mark = (p, kind, x, z, k, why) => {
+    const v = village(p.village); if (!fits(kind, x, z)) { note(p, 'Someone has taken the ground I wanted.'); return false; }
+    const first = !v.firsts['plan_' + kind]; v.firsts['plan_' + kind] = 1;
+    const ev = emit('plan', `${nm(p)}, ${because(p, k)}, marked out ground for ${NAME[kind]}${why.length ? `: ${why.join(' and ')}` : ''}.`, { who: [p.id], v: v.id, x, z, because: [p.gev?.[k], k === 'roof' ? v.cond.crowd : 0], w: first && kind !== 'tent' ? 2 : 1 });
+    const b = raise(v, kind, x, z, false, { owner: p.id, why: why.join(' and '), ev }); b.gripe = k;
+    p.proj = b.id; p.gripe[k] = 0; if (BUILD[kind].home) for (const q of household(p)) { q.gripe[k] = 0; if (q.age >= ADULT) q.proj = b.id; }
+    if (kind === 'monument') v.lastStone = S.t;
+    if (kind === 'pen') { v.px = x + 2; v.pz = z + 1.5; }
+    C.postJobs(v);
+  };
+  // How much somebody cares about work on another person's building: kin and friends turn out for each other.
+  C.cares = (p, job) => {
+    if (job.owner === p.id || job.owner === p.spouse) return 1.5;
+    const o = C.living(job.owner); if (!o) return 1;
+    return clamp(1 + 0.5 * (p.rel[o.id]?.a ?? 0) + (C.kin(p, o) ? 0.25 : 0) + (job.gripe && (p.gripe[job.gripe] || 0) > 0.4 ? 0.15 : 0), 0.55, 1.5);
+  };
+
+  // --- people being people ----------------------------------------------------------
+  const rel = (v, u, d) => { v.rel[u.id] = clamp((v.rel[u.id] ?? 0) + d, -1, 1); };
+  // (a war between them ends when their regard for each other rises over nought, as the feud does: a peace for a reason
+  // on record, the line that raised it; see war, below)
+  function feudCheck(v, u, ev = 0) {
+    const key = `feud${Math.min(v.id, u.id)}_${Math.max(v.id, u.id)}`, r = Math.min(v.rel[u.id] ?? 0, u.rel[v.id] ?? 0); if (!S.firsts) S.firsts = {};
+    const w = r > 0.05 ? warOf(v.id, u.id) : null;
+    if (r < -0.5 && !S.firsts[key]) S.firsts[key] = emit('feud', `${v.name} and ${u.name} are no longer on speaking terms.`, { v: v.id, x: (v.x + u.x) / 2, z: (v.z + u.z) / 2, because: [ev], w: 4, tale: { kind: 'feud', tone: 'sorrow', name: v.name, x: u.name, also: [u.id] } });
+    else if (r > 0.05 && (S.firsts[key] || w)) {
+      const e = emit('peace', `${v.name} and ${u.name} have made their peace${w ? ', and the war between them is over' : ''}.`, { v: v.id, because: [ev, S.firsts[key], w ? w.ev : 0], w: 3, ...(w ? { d: { war: w.id, end: 'peace' } } : {}) }); S.firsts[key] = 0;
+      if (w) endWar(w, 'peace', e);
+    }
+  }
+  function brawl(p, q, ev = 0) {
+    const shared = S.events.filter((e) => e.who.includes(p.id) && e.who.includes(q.id)).pop(), war = p.village !== q.village ? warOf(p.village, q.village) : null;
+    if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
+    const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(war ? { d: { war: war.id } } : {}) });
+    C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3); like(q, p, -0.35);
+    p.blows = [q.id, S.t]; q.blows = [p.id, S.t];                         // (who they last came to blows with, and when: see sore in sim.js)
+    if (p.court && p.court === q.court) C.courtBlows(p, q, e);              // (two walking out together who come to blows: build 34)
+    if (p.village !== q.village) { const v = village(p.village), u = village(q.village); rel(v, u, -0.25); rel(u, v, -0.25); feudCheck(v, u, e); }
+    return e;
+  }
+  Object.assign(C, { brawl: (p, q, ev) => brawl(p, q, ev), feudCheck, rel });
+
+  // --- war (build 33): a run of raids between two villages, in the world's own terms ------------------------------------
+  // A second raid between the same two villages, by either on the other, within thirty days of the first is a war. S.wars
+  // keeps each: { id, a (the village that raided first), b, t (the hour it began), ev (the line that says so), cause (the
+  // first raid's line: it hangs on the hunger that drove it), raids ([by a, by b], each raid counted once), last (the hour
+  // of the last harm done: a raid, or a blow between their people), seen ([a, b]: the hour one of each side was last seen raiding the
+  // other's store: nobody of theirs goes back to it that night, see C.warned), t1 (the hour it ended; 0 while it lasts),
+  // end, endEv }.
+  // Every raid while it lasts, and every blow between their people, is written as part of it (d.war on its line). It ends
+  // for a stated reason, with a line that says it (end):
+  //   peace  they made their peace: food carried to the other's store as an offer of peace and taken (FX.peace, work.js),
+  //          or their regard for each other risen over nought for a reason on record (a wedding between them: feudCheck)
+  //   gone   nobody is left in one of them
+  //   weak   one of them has fewer than three grown people left
+  //   quiet  120 days have gone by without a raid or a blow between them, and the grudge is let go (their regard for each
+  //          other is raised to no worse than -0.2, below which nobody raids, and the feud between them is over)
+  // (gone, weak and quiet are read at the morning round: warsDaily.) While it lasts a village raided in it keeps watch over
+  // its store by night (postJobs, work.js), and a raid there is seen. Nothing here draws on the dice.
+  const WAR_RUN = 30 * DAY, WAR_PEACE = 30 * DAY, WAR_QUIET = 120, WAR_WEAK = 3, WAR_LET = -0.2;
+  const wars = () => S.wars || (S.wars = []);
+  function warOf(a, b) { const W = S.wars; if (!W) return null; for (let i = W.length - 1; i >= 0; i--) { const w = W[i]; if (!w.t1 && ((w.a === a && w.b === b) || (w.a === b && w.b === a))) return w; } return null; }
+  // the village a raid was made from: its line says (d.from, build 33), or the hunger it hangs on does
+  const raidFrom = (e) => (e.d && e.d.from != null ? e.d.from : (C.eventById(e.because[0])?.v ?? 0));
+  // (a raid made by a village going hungry: its line hangs on that village's hunger, and the hunger was still on)
+  const hungry = (e, vid) => { const f = e.because.length ? C.eventById(e.because[0]) : null; return !!f && f.type === 'famine' && f.v === vid; };
+  const pairOf = (w) => `${village(w.a)?.name ?? 'a village'} and ${village(w.b)?.name ?? 'a village'}`;
+  function endWar(w, end, id) { w.t1 = S.t; w.end = end; w.endEv = id; }
+  // A raid made (FX.raid, work.js), its line written: part of the war between the two, or the second within thirty days,
+  // which begins one.
+  C.warRaid = (v, u, id) => {
+    const e = C.eventById(id); if (!e) return null;
+    let w = warOf(v.id, u.id);
+    if (!w) {
+      let prev = null;
+      for (let i = S.events.length - 1; i >= 0; i--) { const x = S.events[i]; if (S.t - x.t > WAR_RUN) break; if (x.type === 'raid' && x.id !== id && !(x.d && x.d.war) && ((x.v === u.id && raidFrom(x) === v.id) || (x.v === v.id && raidFrom(x) === u.id))) { prev = x; break; } }
+      if (!prev) return null;
+      const a = raidFrom(prev) === v.id ? v : u, b = a === v ? u : v, A = a.name, B = b.name;
+      w = { id: S.next++, a: a.id, b: b.id, t: S.t, ev: 0, cause: prev.id, raids: [0, 0], last: S.t, seen: [0, 0], t1: 0, end: '', endEv: 0 };
+      wars().push(w); prev.d = { ...(prev.d || {}), war: w.id }; w.raids[0]++;
+      const same = a === v, h = S.t - prev.t, days = calendar().day - calendar(prev.t).day;
+      const when = h < 12 ? 'in one night' : days === 1 ? 'on two nights running' : `in ${days} days`;
+      const text = same
+        ? `${A} and ${B} are at war: ${A}'s people${hungry(prev, a.id) && hungry(e, a.id) ? ', going hungry,' : ''} have taken food from ${B}'s store by night twice ${when}.`
+        : `${A} and ${B} are at war: ${A}'s people${hungry(prev, a.id) ? ', going hungry,' : ''} took food from ${B}'s store by night, and ${B}'s people${hungry(e, b.id) ? ', going hungry themselves,' : ''} have now done the same to ${A}.`;
+      const key = `feud${Math.min(a.id, b.id)}_${Math.max(a.id, b.id)}`;
+      w.ev = emit('war', text, { v: a.id, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, because: [prev.id, id, S.firsts ? S.firsts[key] : 0], w: 4, d: { war: w.id, b: b.id } });
+    }
+    e.d = { ...(e.d || {}), war: w.id }; w.raids[w.a === v.id ? 0 : 1]++; w.last = S.t;
+    return w;
+  };
+  // The open war a village is in where the other side has raided it (the latest begun), or null: it keeps watch.
+  C.foeOf = (v) => { const W = S.wars; if (!W) return null; for (let i = W.length - 1; i >= 0; i--) { const w = W[i]; if (w.t1) continue; if (w.a === v.id && w.raids[1] > 0) return village(w.b); if (w.b === v.id && w.raids[0] > 0) return village(w.a); } return null; };
+  // An offer of peace taken (FX.peace): food carried by p of v to u's store while they were at war.
+  C.peaceTaken = (p, v, u, w) => {
+    rel(v, u, Math.max(0, 0.1 - (v.rel[u.id] ?? 0))); rel(u, v, Math.max(0, 0.1 - (u.rel[v.id] ?? 0)));
+    const key = `feud${Math.min(v.id, u.id)}_${Math.max(v.id, u.id)}`; if (!S.firsts) S.firsts = {};
+    const e = emit('peace', `${nm(p)} of ${v.name} carried food to ${u.name}'s store as an offer of peace, and ${u.name} took it: the war between them is over.`, { who: [p.id], v: u.id, x: u.sx, z: u.sz, because: [w.ev, S.firsts[key]], w: 4, d: { war: w.id, end: 'peace' } });
+    S.firsts[key] = 0; endWar(w, 'peace', e); return e;
+  };
+  C.warOf = (a, b) => warOf(a, b);
+  // (an offer of peace from v to u can be carried now: they are at war, and no raid or blow between them for thirty days)
+  C.peaceOpen = (v, uid) => { const w = warOf(v.id, uid); return !!w && S.t - w.last >= WAR_PEACE; };
+  // (one of v's people was seen at u's store tonight, in a war between them: the store is watched, and nobody of v goes back
+  // to it before the next night)
+  C.warned = (v, u) => { const w = warOf(v.id, u.id), k = w ? (w.a === v.id ? 0 : 1) : 0; return !!w && w.seen[k] > 0 && S.t - w.seen[k] < 12; };
+  // The morning round: a war ends where one side is gone or too weak, or where the harm has stopped long enough.
+  C.warsDaily = () => {
+    const W = S.wars; if (!W) return;
+    for (const w of W) {
+      if (w.t1) continue;
+      const a = village(w.a), b = village(w.b), both = `between ${pairOf(w)}`;
+      const gone = !a || a.pop < 1 ? a : !b || b.pop < 1 ? b : null;
+      if (gone || !a || !b) { endWar(w, 'gone', emit('warend', `The war ${both} is over: nobody is left in ${gone ? gone.name : 'one of them'}.`, { v: gone ? gone.id : w.a, because: [w.ev], w: 3, d: { war: w.id, end: 'gone' } })); continue; }
+      const na = C.adults(a).length, nb = C.adults(b).length, weak = na < WAR_WEAK ? a : nb < WAR_WEAK ? b : null;
+      if (weak) { const n = weak === a ? na : nb; endWar(w, 'weak', emit('warend', `The war ${both} is over: ${weak.name} has ${n === 0 ? 'no grown people' : n === 1 ? 'only one grown person' : 'only two grown people'} left, too few to raid or to keep watch.`, { v: weak.id, because: [w.ev], w: 3, d: { war: w.id, end: 'weak' } })); continue; }
+      const quiet = Math.floor((S.t - w.last) / DAY);
+      if (quiet >= WAR_QUIET) {
+        if ((a.rel[b.id] ?? 0) < WAR_LET) a.rel[b.id] = WAR_LET; if ((b.rel[a.id] ?? 0) < WAR_LET) b.rel[a.id] = WAR_LET;
+        const key = `feud${Math.min(a.id, b.id)}_${Math.max(a.id, b.id)}`; if (S.firsts && S.firsts[key]) S.firsts[key] = 0;
+        endWar(w, 'quiet', emit('warend', `The war ${both} is over: ${quiet} days have gone by without a raid or a blow between them, and the grudge is let go.`, { v: w.a, because: [w.ev], w: 3, d: { war: w.id, end: 'quiet', days: quiet } }));
+      }
+    }
+  };
+  C.betroth = (p, q) => {
+    const v = village(p.village); if (v.gather) return;
+    p.betrothed = q.id; q.betrothed = p.id; const h = S.t % DAY, at = Math.floor(S.t / DAY) * DAY + (h < 12 ? 17 : 41);
+    v.gather = { kind: 'wedding', a: p.id, b: q.id, at, until: at + 4, ev: 0, say: `Celebrating the wedding of ${p.name} and ${q.name}.` };
+    note(p, `${q.name} and I are to be wed.`); note(q, `${p.name} and I are to be wed.`);
+  };
+  function marry(v) {
+    const g = v.gather, p = C.living(g.a), q = C.living(g.b); if (!p || !q) return;
+    p.spouse = q.id; q.spouse = p.id; p.betrothed = q.betrothed = 0; like(p, q, 0.3); like(q, p, 0.3); think(p, 'wed', 0.25, 40 * DAY); think(q, 'wed', 0.25, 40 * DAY);
+    const cross = p.village !== q.village;
+    if (cross) { const u = village(q.village), mover = rehouse(v) <= rehouse(u) ? q : p, to = village(mover === q ? p.village : q.village), from = village(mover.village); mover.village = to.id; mover.home = 0; mover.joined = S.t; from.pop = C.members(from).length; to.pop = C.members(to).length; rel(v, u, 0.25); rel(u, v, 0.25); feudCheck(v, u); }
+    const hp = C.home(p), hq = C.home(q); if (hp && dwellers(hp) < BUILD[hp.kind].cap) q.home = hp.id; else if (hq && dwellers(hq) < BUILD[hq.kind].cap) p.home = hq.id;
+    q.hh = p.hh = p.hh || p.id; gripe(p, 'roof', 0.6); gripe(q, 'roof', 0.6);                 // a new household wants its own roof
+    const first = !v.firsts.wedding, ct = courtFor(p, q);
+    const e = emit('wedding', `${nm(p)} and ${nm(q)} were wed${cross ? `, joining ${village(p.village).name} and ${q.family}'s people` : ''}${first ? `: the first wedding at the fire of ${v.name}` : ''}.`, { who: [p.id, q.id], v: v.id, x: v.x, z: v.z, w: cross || first ? 3 : 2, tale: first ? { kind: 'wedding', tone: 'glory', hero: p.id, x: q.name, y: v.name } : null, ...(ct ? { because: [ct.ev], d: { court: ct.id } } : {}) });
+    if (ct) courtOver(ct, 'wed', e);
+    v.firsts.wedding = v.firsts.wedding || e;
+    if (v.customs.some((c) => c.b === 'love-soil')) for (const b of built(v, 'field')) b.health = Math.min(1.3, b.health + 0.05);
+    return e;
+  }
+  C.marry = marry;
+
+  // --- courtship (build 34): two come to like each other for reasons on record, walk out together, and wed after it ------
+  // Until build 33 two unattached grown people who were fond of each other were promised the moment their fourteenth fond
+  // talk came, and wed that evening. Now a courtship comes first, kept on record (S.courts):
+  //   { id, a, b, t (begun), ev (its line), why ({ w, f, t, ka, kb, n }: what they came to like each other over, counted
+  //     talk by talk as each was had: fond talks working side by side, sitting at the fire, over a tale; ka, kb how often
+  //     b saw to a, a to b, ill or hurt; n the fond talks in all), walks, last (the hour of the last walk, or the
+  //     beginning), t1, end, endEv }
+  // Fond talks between two who could wed (courtable) are counted on each one's regard for the other (rel.c, and rel.cw:
+  // [work, fire, tale, kind: how often the other saw to me]); at the seventh, both fond enough, the courtship begins, its
+  // line saying what they came to like each other over. They walk out together (sim.js, leisure: one goes over to the
+  // other, and the two walk down to the water side by side, or to the fire after dark, and sit together a while); after
+  // the second walk, a week or more on and fonder still, they are promised (C.betroth), and wed at the evening's gathering
+  // (marry: the wedding line hangs on the courtship's). A courtship ends for a stated reason, with a line that says it:
+  //   wed      the wedding
+  //   blows    they came to blows (brawl)
+  //   cooled   one has cooled toward the other (regard under 0.15), read at the morning round
+  //   cold     forty days without a walk, read at the morning round
+  //   dead / left / moved   one of them died, left the valley, or went to live in another village
+  // Nothing here draws on the dice.
+  const COURT_TALKS = 7, COURT_WALKS = 2, COURT_DAYS = 7, COURT_COLD = 40, COURT_COOL = 0.15;
+  const courts = () => S.courts || (S.courts = []);
+  // the open courtship of p (null: none)
+  const courtOf = (p) => { const K = S.courts; if (!p || !p.court || !K) return null; for (let i = K.length - 1; i >= 0; i--) { const c = K[i]; if (c.id === p.court) return c.t1 ? null : c; } return null; };
+  function courtFor(p, q) { const c = courtOf(p); return c && ((c.a === p.id && c.b === q.id) || (c.b === p.id && c.a === q.id)) ? c : null; }
+  // two who could court: grown, unwed and unpromised, not courting anyone, man and woman, under sixteen years apart, not
+  // kin, and neither widowed within nine months
+  const courtable = (p, q) => p.age >= ADULT && q.age >= ADULT && !p.spouse && !q.spouse && !p.betrothed && !q.betrothed && !courtOf(p) && !courtOf(q) && p.sex !== q.sex && Math.abs(p.age - q.age) < 16 && !C.kin(p, q)
+    && S.t - (p.widowed || -1e9) > YEAR * 0.75 && S.t - (q.widowed || -1e9) > YEAR * 0.75;
+  const CW = { w: 0, f: 1, t: 2, k: 3 };
+  // a fond talk between two who could court, where it was had (k: 'w' working side by side, 'f' sitting at the fire, 't'
+  // over a tale, '' anywhere else); or (k 'k') q seeing to p, ill or hurt. Counted on both regards, as it happens.
+  C.courtNote = (p, q, k) => {
+    const a = p.rel[q.id], b = q.rel[p.id];
+    if (k === 'k') { if (a) (a.cw || (a.cw = [0, 0, 0, 0]))[3]++; return; }
+    if (!a || !b) return;
+    if (k && CW[k] != null) { (a.cw || (a.cw = [0, 0, 0, 0]))[CW[k]]++; (b.cw || (b.cw = [0, 0, 0, 0]))[CW[k]]++; }
+  };
+  C.courtable = courtable;
+  // What they came to like each other over, in words, from the counts: the commonest place their fond talks were had (and
+  // the next, if it was had twice or more), and whoever saw to the other, ill or hurt. (w: the counts, as kept on the record.)
+  const PLACE = ['working side by side', 'sitting at the fire', 'over a tale told at the fire'];
+  function courtWhy(w, A, B, we = false) {
+    const c = [w.w, w.f, w.t], order = [0, 1, 2].filter((i) => c[i] > 0).sort((x, y) => c[y] - c[x] || x - y), how = order.slice(0, order.length > 1 && c[order[1]] >= 2 ? 2 : 1).map((i) => PLACE[i]);
+    const kind = [w.kb > 0 ? [A, B] : null, w.ka > 0 ? [B, A] : null].filter(Boolean).map(([x, y]) => `${x.name} saw to ${y.name} when ${y.sex === 'f' ? 'she' : 'he'} was ill or hurt`);
+    const like = how.length ? `came to like each other ${how.join(' and ')}` : 'came to like each other talking together';
+    return `${we ? `we ${like}` : `they ${like}`}${kind.length ? `, and ${kind.join(', and ')}` : ''}`;
+  }
+  C.courtWhy = courtWhy;
+  // the seventh fond talk: the courtship begins, if both are fond enough (a: p's regard for q, b: q's for p)
+  C.courtBegin = (p, q) => {
+    const a = p.rel[q.id], b = q.rel[p.id], cw = a.cw || [0, 0, 0, 0], ck = b.cw || [0, 0, 0, 0];
+    const why = { w: cw[0], f: cw[1], t: cw[2], ka: cw[3], kb: ck[3], n: a.c || 0 };
+    const c = { id: S.next++, a: p.id, b: q.id, t: S.t, ev: 0, why, walks: 0, last: S.t, t1: 0, end: '', endEv: 0 };
+    courts().push(c); p.court = q.court = c.id;
+    c.ev = emit('court', `${nm(p)} and ${nm(q)} have begun walking out together: ${courtWhy(why, p, q)}.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, w: 2, d: { court: c.id } });
+    note(p, `${q.name} and I are walking out together.`); note(q, `${p.name} and I are walking out together.`);
+    C.flash.push({ p: p.id, icon: 'heart' }, { p: q.id, icon: 'heart' });
+    return c;
+  };
+  function courtOver(c, end, id) {
+    c.t1 = S.t; c.end = end; c.endEv = id;
+    for (const x of [C.living(c.a), C.living(c.b)]) if (x && x.court === c.id) x.court = 0;
+    if (end !== 'wed') { const p = C.anyone(c.a), q = C.anyone(c.b); if (p && p.rel && p.rel[c.b]) p.rel[c.b].c = 0; if (q && q.rel && q.rel[c.a]) q.rel[c.a].c = 0; }      // (fond talks are counted afresh)
+  }
+  const pairName = (c) => `${nm(C.anyone(c.a))} and ${nm(C.anyone(c.b))}`;
+  const endLine = (c, end, why, o = {}) => { const id = emit('courtend', `${pairName(c)} are no longer walking out together: ${why}.`, { who: [c.a, c.b], v: o.v ?? C.anyone(c.a)?.village ?? null, because: [c.ev, ...(o.because || [])], w: 2, d: { court: c.id, end } }); courtOver(c, end, id); return id; };
+  // a walk out together, sat out to its end (FX.walked, sim.js): counted, and both fonder; after enough of them, promised
+  C.courtWalk = (p, q) => {
+    const c = courtFor(p, q); if (!c) return null;
+    c.walks++; c.last = S.t; like(p, q, 0.04); like(q, p, 0.04);
+    think(p, 'court', 0.08, 4 * DAY, c.ev); think(q, 'court', 0.08, 4 * DAY, c.ev);
+    const a = p.rel[q.id].a, b = q.rel[p.id].a;
+    if (c.walks >= COURT_WALKS && S.t - c.t >= COURT_DAYS * DAY && a > 0.42 && b > 0.38 && !village(p.village)?.gather) C.betroth(p, q);
+    return c;
+  };
+  C.courtOf = courtOf;
+  // two who were walking out came to blows (brawl): that is the end of it
+  C.courtBlows = (p, q, ev) => { const c = courtFor(p, q); if (c) endLine(c, 'blows', 'they came to blows', { v: p.village, because: [ev] }); };
+  // The morning round: a courtship ends where one of them has died, left the valley or gone to live in another village,
+  // where one has cooled toward the other, or where forty days have gone by without a walk.
+  C.courtsDaily = () => {
+    const K = S.courts; if (!K) return;
+    for (const c of K) {
+      if (c.t1) continue;
+      const p = C.living(c.a), q = C.living(c.b);
+      if (!p || !q) { const x = p ? C.anyone(c.b) : C.anyone(c.a), left = !!x && x.cause === 'left'; endLine(c, left ? 'left' : 'dead', `${x ? x.name : 'one of them'} ${left ? 'has left the valley' : 'has died'}`, { v: (p || q)?.village }); continue; }
+      // (gone to live elsewhere since it began: one who lived apart from the first is no reason to end it; forty days
+      // without a walk ends that one, if anything does)
+      if (p.village !== q.village && !p.betrothed && Math.max(p.joined || 0, q.joined || 0) > c.t) { const [m, u] = (p.joined || 0) > (q.joined || 0) ? [p, village(p.village)] : [q, village(q.village)]; endLine(c, 'moved', `${m.name} has gone to live in ${u ? u.name : 'another village'}`, { v: m.village }); continue; }
+      const a = p.rel[q.id]?.a ?? 0, b = q.rel[p.id]?.a ?? 0;
+      if ((a < COURT_COOL || b < COURT_COOL) && !p.betrothed) { const x = a < b ? p : q, y = x === p ? q : p; endLine(c, 'cooled', `${x.name} has cooled toward ${y.name}`, { v: x.village }); continue; }
+      const days = Math.floor((S.t - c.last) / DAY);
+      if (days >= COURT_COLD && !p.betrothed) endLine(c, 'cold', `${days} days have gone by without their walking out`, { v: p.village });
+    }
+  };
+  C.breakdown = (p, v) => {
+    p.low = (p.low || 0) + 1; const because = p.th.filter((t) => t[1] < -0.08 && t[3]).map((t) => t[3]);
+    const foe = best(S.people.filter((q) => q.id !== p.id && (p.rel[q.id]?.a ?? 0) < -0.3 && dist(q.x, q.z, p.x, p.z) < 12 && q.age >= ADULT), (q) => -(p.rel[q.id].a));
+    if (foe && p.g.nerve > 0.5) return brawl(p, foe);
+    const other = best(S.villages.filter((u) => u.id !== v.id && u.pop > 2 && (v.rel[u.id] ?? 0) > -0.3), (u) => -dist(u.x, u.z, v.x, v.z));
+    if (p.low >= 4 && !p.spouse && !p.kids.some(C.living) && p.id !== v.head) {
+      p.low = 0;
+      if (other) { emit('leaving', `${nm(p)} could bear ${v.name} no longer and left for ${other.name}.`, { who: [p.id], v: v.id, because, w: 2 }); p.home = 0; p.village = other.id; p.joined = S.t; v.pop = C.members(v).length; other.pop = C.members(other).length; return plan(p, 'settle', [['go', other.sx, other.sz], ['fx', 'join', other.id]], `Leaving ${v.name} behind.`); }
+      emit('leaving', `${nm(p)} walked out of ${v.name} one morning and did not come back.`, { who: [p.id], v: v.id, because, w: 2 });
+      S.dead[p.id] = { id: p.id, name: p.name, family: p.family, sex: p.sex, born: p.born, died: S.t, age: p.age, mother: p.mother, father: p.father, spouse: 0, kids: p.kids, village: p.village, epithet: p.epithet, cause: 'left', g: p.g, renown: p.renown, role: p.role, dead: true, left: true };
+      C.halt(p); p.gone = true; p.wake = 0; C.sweep = true; v.pop = C.members(v).length; return;
+    }
+    emit('sulk', `${p.name} walked off alone, sick at heart.`, { who: [p.id], v: v.id, because, w: 1 });
+    plan(p, 'sulk', [['go', v.x + between(S, -14, 14), v.z + between(S, -14, 14)], ['do', between(S, 3600, 9000), 'sit'], ['fx', 'sulk']], 'I need to be away from everyone.');
+  };
+  C.inspired = (p, v) => {
+    const stone = built(v, 'monument')[0];
+    if (stone && (p.skill.craft > 3 || p.skill.lore > 3) && S.t - (v.lastCarve || -1e9) > YEAR) { const tale = C.carve(p, v); if (tale) { v.lastCarve = S.t; p.renown += 2; if (!p.epithet) p.epithet = 'the Carver'; emit('carving', `${p.name} cut ${C.title(tale)} into the standing stone at ${v.name}, as ${p.name} tells it: “${C.taleText(tale, tale.stone[v.id], true)}” In ${v.name} it will not change in the telling now.`, { who: [p.id], v: v.id, x: stone.x, z: stone.z, because: [tale.ev], w: 3, d: { tale: tale.id } }); plan(p, 'carve', [['go', stone.x + 0.5, stone.z + 1.4], ['face', stone.x + 0.5, stone.z + 0.5], ['do', 5400, 'carve']], 'Cutting the tale into the stone, so it cannot change.'); return; } }
+    const top = best(Object.keys(p.skill), (k) => p.skill[k]); p.skill[top] = Math.min(10, p.skill[top] + 0.5); think(p, 'bright', 0.08, 6 * DAY); note(p, 'Everything comes easily today.');
+  };
+  C.afterDeath = (v, p, e) => {
+    for (const id of p.kids) { const k = C.living(id); if (!k || k.age >= ADULT || C.living(k.mother) || C.living(k.father)) continue; const g = best(C.adults(v).filter((q) => q.id !== p.id && !q.gone), (q) => (C.kin(q, k) ? 1 : 0) + (q.rel[k.id]?.a ?? 0) + (q.rel[p.id]?.a ?? 0) + q.g.warm * 0.5); if (g) { k.guardian = g.id; k.home = g.home; k.hh = g.hh || g.id; emit('adoption', `${g.name} took in the orphan ${k.name}.`, { who: [g.id, k.id], v: v.id, because: [e], w: 2 }); } }
+    if (v.head === p.id && v.pop > 0) { const h = best(C.adults(v).filter((q) => !q.gone), (q) => q.renown + q.age * 0.04 + q.g.wit); if (h) { v.head = h.id; emit('head', `${v.name} now looks to ${nm(h)}.`, { who: [h.id], v: v.id, because: [e], w: 2 }); } }
+    for (const b of S.buildings) if (b.owner === p.id) { const heir = C.living(p.spouse) || best(household(p).filter((q) => q !== p && q.age >= ADULT), (q) => q.age); b.owner = heir ? heir.id : 0; }
+    if (v.pop === 0) emit('abandoned', `The last fire of ${v.name} went out.`, { v: v.id, x: v.x, z: v.z, because: [e], w: 5 });
+    C.sweep = true;
+  };
+
+  // --- the village, once a day: what has changed that people will notice ---------------
+  // --- streets -----------------------------------------------------------------------
+  // A path that is walked bare and goes on being walked is worth laying: with gravel, once the village has built a
+  // storehouse on stone footings and a well or an oven besides, and so knows the work; with cobbles, once it has a smithy's tools to dress them. Roads grow out
+  // from the fire in one piece, gravel everywhere before cobbles anywhere. And once people have houses to walk home
+  // to, lights are set beside the busiest paths: torches at first, iron lanterns when there is a smith to make them.
+  const roadCraft = (v) => (v.has.smithy && v.stock.tools >= 1 ? 2 : (v.has.store && (v.has.well || v.has.oven)) || v.has.smithy ? 1 : 0);
+  // How hard feet have worn a tile where no stone lies yet (stone is bare whether anyone walks on it or not).
+  const footworn = (i) => { const M = TRAIL * N, row = ((i / N) | 0) * TRAIL * M + (i % N) * TRAIL; let m = 0; for (let b = 0; b < TRAIL; b++) for (let a = 0, j = row + b * M; a < TRAIL; a++, j++) if (!L.paved[j] && L.trail[j] > m) m = L.trail[j]; return m; };
+  // Stone for roads is stone not kept for walls: none is laid unless plenty is still in the ground within reach.
+  const rockLeft = (v) => S.nodes.reduce((n, o) => n + (o.type === 'rock' && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 ? o.n : 0), 0);
+  // The ways that matter to a village: from its fire to each of its doors, and towards the next village. Stone is
+  // laid only along these, so a road is a ribbon between places and the worn ground about the fire stays a green.
+  // (Kept with the village and thought out again every few days, or when something new is finished.)
+  function waysOf(v) {
+    const done = S.buildings.filter((b) => b.v === v.id && b.prog >= 1 && BUILD[b.kind].block && b.kind !== 'hearth');
+    if (v.ways && v.waysN === done.length && S.t - v.waysAt < 5 * DAY) return v.ways;
+    const set = new Set(), fx = v.x + 0.5, fz = v.z + 0.5;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (T.inside(v.x + a, v.z + b)) set.add((v.z + b) * N + v.x + a);
+    const to = (bx, bz) => {
+      const pts = T.path(fx, fz, bx, bz); let px = fx, pz = fz;
+      for (let k = 0; k < pts.length; k += 2) {
+        const d = dist(px, pz, pts[k], pts[k + 1]), n = Math.max(1, Math.ceil(d * 3));
+        for (let q = 1; q <= n; q++) { const x = px + (pts[k] - px) * q / n, z = pz + (pts[k + 1] - pz) * q / n; if (T.inside(x, z) && dist(x, z, fx, fz) <= 30) set.add(T.idx(x, z)); }
+        px = pts[k]; pz = pts[k + 1];
+      }
+    };
+    for (const b of done) to(b.x + b.w / 2, b.z + b.d + 0.5);
+    for (const u of S.villages) if (u !== v && u.pop > 0) to(u.x + 0.5, u.z + 1.5);
+    v.ways = [...set]; v.waysN = done.length; v.waysAt = S.t; return v.ways;
+  }
+  function streets(v) {
+    v.pave = null; v.lampAt = null; if (v.pop < 4) return;
+    const craft = roadCraft(v), R = 30;
+    const day = Math.floor(S.t / DAY); if (v.laid?.[0] !== day) v.laid = [day, 0];
+    if (craft && rockLeft(v) > 120 && v.laid[1] < 1 + Math.floor(v.pop / 10)) {       // an hour or two a day is what can be spared for it
+      let top = null, bs = -1e9; const posts = new Set(S.lamps.map((l) => Math.floor(l.z) * N + Math.floor(l.x)));   // no stone where a post stands
+      for (const i of waysOf(v)) {
+        const x = i % N, z = (i / N) | 0, dx = x - v.x, dz = z - v.z, r = L.road[i];
+        if (L.kind[i] !== GRASS || L.occ[i] > 0 || r >= craft || posts.has(i) || (!r && (L.wear[i] < 200 || footworn(i) < 200))) continue;
+        let joined = Math.abs(dx) <= 2 && Math.abs(dz) <= 2; for (let b = -1; b <= 1 && !joined; b++) for (let a = -1; a <= 1; a++) if (T.inside(x + a, z + b) && L.road[(z + b) * N + x + a] > r) { joined = true; break; }
+        const s = -Math.hypot(dx, dz) + (joined ? 14 : 0) - r * 100; if (s > bs) { bs = s; top = { x, z, level: r + 1 }; }
+      }
+      v.pave = top;
+    }
+    if (!(v.has.hut >= 2) || !v.firsts.road1 || S.t - (v.lampDay || 0) < 6 * DAY) return;
+    const mine = S.lamps.filter((l) => l.v === v.id), kind = v.has.smithy ? 1 : 0, old = kind ? mine.find((l) => l.kind < kind) : null;
+    if (old) { v.lampAt = { id: old.id, x: old.x, z: old.z, kind }; return; }
+    if (mine.length >= Math.min(14, Math.floor(v.pop / 2))) return;
+    const doors = S.buildings.filter((b) => b.v === v.id && b.prog >= 1 && BUILD[b.kind].block && b.kind !== 'hearth').map((b) => [b.x + b.w / 2, b.z + b.d + 0.5]);
+    let top = null, bs = -1e9;
+    for (let dz = -22; dz <= 22; dz++) for (let dx = -22; dx <= 22; dx++) {
+      const x = v.x + dx, z = v.z + dz; if (!T.inside(x, z)) continue; const i = z * N + x;
+      if (L.kind[i] !== GRASS || L.occ[i] > 0 || !L.road[i] || Math.hypot(dx, dz) < 2.5) continue;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + a, nz = z + b; if (!T.inside(nx, nz)) continue; const j = nz * N + nx;
+        if (L.kind[j] !== GRASS || L.occ[j] !== 0 || L.road[j] || L.wear[j] > 60) continue;
+        const lx = nx + 0.5 - a * 0.28, lz = nz + 0.5 - b * 0.28;
+        if (S.lamps.some((l) => dist(l.x, l.z, lx, lz) < 6.5) || S.trees.some((t) => Math.abs(t.x - lx) < 0.8 && Math.abs(t.z - lz) < 0.8)) continue;
+        let near = 30; for (const d of doors) near = Math.min(near, dist(d[0], d[1], lx, lz));
+        const s = -near * 0.6 - Math.hypot(dx, dz) * 0.15 + (L.road[i] ? 2 : firmOf(L.wear[i])) + (b > 0 ? 0.3 : 0); if (s > bs) { bs = s; top = { x: lx, z: lz, kind, tile: j }; }
+      }
+    }
+    v.lampAt = top;
+  }
+  // Stone goes down on one tile of path: on the worn line itself and a little to each side (a cobbled street is wider
+  // than a gravelled path). What is laid stays bare and firm whether or not anyone walks it.
+  function layRoad(v, x, z, level, p) {
+    const M = TRAIL * N, keepers = yardKeepers(), lay = (tx, tz) => {
+      const i = tz * N + tx, reach = level, src = [];
+      for (let b = 0; b < TRAIL; b++) for (let a = 0; a < TRAIL; a++) { const j = (tz * TRAIL + b) * M + tx * TRAIL + a; if (L.trail[j] >= 60 || L.paved[j]) src.push(j); }
+      if (!src.length) for (let b = 1; b < 3; b++) for (let a = 1; a < 3; a++) src.push((tz * TRAIL + b) * M + tx * TRAIL + a);
+      for (const j of src) { const cx = j % M, cz = (j / M) | 0; for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) {
+        const qx = cx + a, qz = cz + b; if (qx < 0 || qz < 0 || qx >= M || qz >= M || a * a + b * b > reach * reach + 1) continue;
+        const t = ((qz / TRAIL) | 0) * N + ((qx / TRAIL) | 0), o = L.occ[t]; if (L.kind[t] !== GRASS || (o !== 0 && !(o < -1 && keepers.has(-o)))) continue;
+        const q = qz * M + qx; if (L.paved[q] < level) L.paved[q] = level; L.trail[q] = 250; C.dirty.add(t);
+      } }
+      L.road[i] = level; L.wear[i] = 250; C.dirty.add(i);
+    };
+    lay(x, z);
+    T.flush(); const day = Math.floor(S.t / DAY); v.laid = [day, (v.laid?.[0] === day ? v.laid[1] : 0) + 1];
+    const key = 'road' + level; if (!v.firsts[key]) v.firsts[key] = emit('road', level > 1 ? `${nm(p)} set the first cobbles in the road at ${v.name}: dressed stone, now that there is a smith.` : `${nm(p)} laid gravel on the path by the fire at ${v.name}: the first made road.`, { who: [p.id], v: v.id, x, z, w: 2 });
+    streets(v);
+  }
+  // A light by the path: a torch on a post, or a lantern hung in place of one.
+  function setLamp(v, at, p) {
+    const was = at.id && S.lamps.find((l) => l.id === at.id);
+    if (was) { was.kind = at.kind; was.lit = 0; }
+    else { if (S.lamps.some((l) => dist(l.x, l.z, at.x, at.z) < 3)) return false; v.lampDay = S.t; S.lamps.push({ id: S.next++, v: v.id, x: at.x, z: at.z, kind: at.kind, lit: 0, by: p.id, t: S.t }); if (L.occ[at.tile] === 0) L.occ[at.tile] = -1; }
+    C.treeRev++;
+    const key = 'lamp' + at.kind; if (!v.firsts[key]) v.firsts[key] = emit('lamp', at.kind ? `${nm(p)} hung the first iron lantern by the road at ${v.name}.` : `${nm(p)} set a torch on a post beside the path at ${v.name}, so the way home could be found after dark.`, { who: [p.id], v: v.id, x: at.x, z: at.z, w: 2 });
+    streets(v);
+  }
+  Object.assign(C, { streets, layRoad, setLamp });
+
+  // How many trees stand about a village (within 46 tiles, and how many of them within 22), counted for every village in
+  // one pass over the trees and kept for the rest of that moment: each village's count over every tree comes to the same,
+  // the trees being the same for all of them unless one is felled or planted in between (then they are counted again).
+  let woods = null;
+  function woodsAbout(v) {
+    const vs = S.villages;
+    if (!woods || woods.ms !== S.ms || woods.trees !== S.trees || woods.n !== S.trees.length || woods.rev !== C.treeRev || woods.vs !== vs.length) {
+      const near = new Int32Array(vs.length), all = new Int32Array(vs.length);
+      for (const t of S.trees) if (!t.stump) for (let k = 0; k < vs.length; k++) { const u = vs[k], dx = Math.abs(t.x - u.x), dz = Math.abs(t.z - u.z); if (dx < 46 && dz < 46) { all[k]++; if (dx < 22 && dz < 22) near[k]++; } }
+      woods = { ms: S.ms, trees: S.trees, n: S.trees.length, rev: C.treeRev, vs: vs.length, near, all };
+    }
+    const k = vs.indexOf(v); v.treesNear = woods.near[k]; v.woods = woods.all[k];
+  }
+  function townDaily(v) {
+    v.pop = C.members(v).length; if (!v.pop) return;
+    const st = v.stock, cal = calendar(), days = foodDays(v), se = cal.season, W = S.weather;
+    woodsAbout(v);
+    // conditions, each remembered as the event that began it
+    if (days < 3 && S.t - v.founded > 3 * DAY && !v.cond.famine) v.cond.famine = emit('famine', `${v.name} is going hungry.`, { v: v.id, because: [v.cond.blight, v.cond.drought, se === 3 ? S.winterEv : 0, v.cond.crowd], w: 3 });
+    else if (days > 10 && v.cond.famine) { emit('relief', `The hunger in ${v.name} has passed.`, { v: v.id, because: [v.cond.famine], w: 2 }); v.cond.famine = 0; }
+    if (v.cond.famine && foodOf(v) < 1 && st.seed >= 1) { st.grain += st.seed; st.seed = 0; emit('seedcorn', `${v.name} ate its seed corn.`, { v: v.id, because: [v.cond.famine], w: 3 }); }
+    if (v.cond.sick && !C.sickOpen(v)) delete v.cond.sick;                 // (while a catching sickness is going round: see sick.js)
+    // who sleeps where, and how they feel about it this morning
+    const homeless = rehouse(v), hs = homes(v), wet = W.rained || W.kind !== 'clear';
+    const over = hs.reduce((n, h) => n + Math.max(0, dwellers(h) - BUILD[h.kind].cap), 0) + homeless;
+    if (over > 0 && !v.cond.crowd) v.cond.crowd = emit('crowding', `${v.name} is short of roofs.`, { v: v.id, w: 1 }); else if (!over) v.cond.crowd = 0;
+    const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone), farmers = C.adults(v).sort((a, b) => b.skill.farm - a.skill.farm || a.id - b.id).slice(0, Math.max(2, Math.ceil(v.pop / 5)));
+    for (const p of C.adults(v)) {
+      const h = C.home(p), sp = C.living(p.spouse);
+      if (!h) gripe(p, hs.length ? 'roof' : 'tent', 0.3);
+      else if (h.kind === 'tent') { gripe(p, 'roof', 0.05 + (wet ? 0.1 : 0) + (W.base < 3 ? 0.08 : 0)); if (wet) note(p, 'A wet night under canvas.'); }
+      else if (dwellers(h) > BUILD[h.kind].cap) gripe(p, 'roof', 0.06);
+      else if (sp && h.owner !== p.id && h.owner !== sp.id) gripe(p, 'roof', 0.04);
+      if (sp && sp.village === v.id && sp.home !== p.home) gripe(p, 'roof', 0.1);
+      if (flock.length && !v.has.pen && (p.skill.herd > 3 || p.work.herd > 2)) gripe(p, 'sheep', 0.08);
+      if (v.spoiled > 2 && !v.has.store && p.seen && S.t - p.seen.t < 30) gripe(p, 'spoil', 0.07 + Math.min(0.1, v.spoiled / 200));
+      if (p.coat <= 0 && W.base < 8) gripe(p, 'cold', 0.08);
+    }
+    if (cal.doy >= 330 || cal.doy <= 95) { const fields = S.buildings.filter((b) => b.v === v.id && b.kind === 'field').length; if (fields < fieldsWanted(v)) for (const p of farmers) { gripe(p, 'seed', 0.5); if (p.gripe.seed >= 1) note(p, `${fields} fields will not feed ${v.pop} of us. We need ${fieldsWanted(v)}.`); } }
+    // feast days
+    const fest = C.festivalToday(v);
+    if (fest && !v.gather && days > 6) {
+      // A feast outlives its reason: when nobody there carries the tale any more, the day is still kept.
+      const at = cal.day * DAY + 17, ft = S.tales.find((t) => t.id === fest.tale), known = !!ft && !ft.lost && S.people.some((p) => !p.gone && p.village === v.id && p.lore[ft.id]);
+      v.gather = { kind: 'festival', at, until: at + 4.5, tale: fest.tale, name: fest.name, say: `Keeping ${fest.name}.`, ev: emit('festival', known ? `${v.name} keeps ${fest.name} tonight.` : `${v.name} keeps ${fest.name} tonight, though nobody there can say any more what it is for.`, { v: v.id, because: [ft?.ev], w: 2 }) }; v.gather.guests = S.villages.filter((u) => u.id !== v.id && (u.rel[v.id] ?? 0) > 0.3 && u.pop > 3).map((u) => u.id);      // (asked; they set out in time to be there when it begins: see C.hourly)
+    }
+    if (W.dry >= 18 && C.believes(v, 'feast-rain') && !v.gather && days > 10 && S.droughtFeast !== S.cond?.drought) { const at = cal.day * DAY + 17; S.droughtFeast = S.cond?.drought; v.gather = { kind: 'feast', at, until: at + 4, say: 'Feasting to call the rain.', ev: emit('feast', `${v.name} feasts tonight to call the rain, as they believe they must.`, { v: v.id, because: [S.cond?.drought], w: 2 }) }; }
+    // coats to those without, sheep in spring, and whether it is time for some to leave
+    for (const p of C.members(v)) if (p.age >= WALKS && p.coat <= 0 && st.coats >= 1 && (se >= 2 || W.base < 8)) { st.coats--; p.coat = 1; p.lk++; note(p, 'A new coat, and not before time.'); }
+    if (cal.doy === 40) for (const a of flock) a.shorn = C.ageOf(a) < 0.8;                 // this year's lambs keep their wool
+    // Hunger: one of the flock for the pot. A spare ram first, then the oldest; a ewe in lamb or with a lamb at her
+    // heel last of all, and never a lamb of a few weeks, which would feed nobody.
+    const meaty = v.cond.famine && days < 1 ? flock.filter((a) => C.ageOf(a) >= 0.3) : [];
+    if (meaty.length) {
+      const rams = meaty.filter((a) => a.sex === 'm' && C.ageOf(a) >= 1).length, nursing = new Set(flock.filter((a) => a.mum && C.ageOf(a) < 0.33).map((a) => a.mum));
+      const a = best(meaty, (x) => (x.sex === 'm' && (rams > 1 || C.ageOf(x) < 1) ? 20 : 0) + (x.due ? -20 : 0) + (nursing.has(x.id) ? -12 : 0) + C.ageOf(x)), y = C.ageOf(a);
+      a.gone = true; C.sweep = true; st.meat += y < 1 ? 15 : 40; emit('slaughter', `${v.name} killed ${y < 1 ? 'a lamb' : a.sex === 'm' ? 'a ram' : 'a ewe'} for the pot.`, { v: v.id, because: [v.cond.famine], w: 1 });
+    }
+    streets(v);
+    if (cal.day % 30 === v.id % 30) found(v, over);
+    thefts(v, days);
+    for (const k in v.rel) v.rel[k] += (0.12 - v.rel[k]) * 0.0015;
+    // Food does not keep for ever: slower in the cold, slower under a proper roof. Grain in the open goes to damp and mice.
+    const cold = W.base < 4 ? 0.3 : 1, roof = v.has.store ? 0.5 : 1, lose = (k, r) => { const n = st[k] * r * roof; st[k] -= n; return n; };
+    v.fishery = Math.min(1, (v.fishery ?? 1) + 0.06 * (1 - (v.fishery ?? 1)));   // the river fills again, slowly
+    st.stew = st.stew < 1 ? 0 : st.stew * 0.35;                                  // yesterday's pot does not keep
+    v.deadwood = Math.min(20, (v.deadwood ?? 8) + 0.012 * (v.woods || 0));         // windfall under the trees
+    v.spoiled = lose('berries', 0.18) + lose('meat', 0.03 * cold) + lose('fish', 0.04 * cold) + lose('bread', 0.07) + lose('grain', v.has.store ? 0.0006 : 0.0016) + lose('sheaf', wet && !v.has.store ? 0.004 : 0.0006) * 30;
+    for (const k of ['berries', 'meat', 'fish', 'bread']) if (st[k] < 0.5) st[k] = 0;
+    if (v.alert && v.alert < S.t) v.alert = 0;
+    if (cal.doy === 274) { if (v.pop && S.buildings.some((b) => b.v === v.id && b.kind === 'field' && b.prog >= 1)) { const thin = v.harvested < v.pop * 500, fat = v.harvested > v.pop * 1300, first = !v.firsts.harvest; v.firsts.harvest = emit('harvest', `${v.name} brought in ${Math.round(v.harvested)} measures of grain this year${thin ? ', not enough' : fat ? ', more than anyone remembers' : ''}${first ? ': its first harvest' : ''}.`, { v: v.id, x: v.x, z: v.z, because: [thin ? (v.cond.blight || S.cond?.drought) : 0], w: first ? 3 : 2, tale: first ? { kind: 'harvest', tone: thin ? 'sorrow' : 'glory', name: '', x: v.name, y: thin ? 'and it was not enough' : fat ? 'and it was more than anyone had hoped' : 'and it was enough' } : null }); } if (v.sownBeds > 0) v.perBed = clamp(0.5 * (v.perBed || 130) + 0.5 * v.harvested / v.sownBeds, 60, 180); v.sownBeds = 0; v.harvested = 0; v.cond.blight = 0; }
+    if (cal.doy === 0 && cal.year > 1) { const lost = S.events.filter((e) => e.type === 'death' && e.v === v.id && S.t - e.t < 100 * DAY && (e.text.includes('hunger') || e.text.includes('cold'))); if (lost.length >= 2) { v.hungerYears = (v.hungerYears || 0) + 1; emit('winter', `${v.name} came through the hungry winter ${lost.length} fewer.`, { v: v.id, because: [lost[0].id, S.winterEv], w: 4, tale: { kind: 'winter', tone: 'sorrow', name: '', n: lost.length, x: v.name } }); } }
+  }
+  C.townDaily = townDaily; C.guests = (u, host) => guests(u, host);
+  // A neighbour's festival: the young and unattached go, those of them who are free when it is time to set out.
+  const BUSY = new Set(['flee', 'fight', 'douse', 'settle', 'found', 'star', 'tell', 'listen', 'bury', 'tended', 'heal']);
+  function guests(u, host) { for (const p of C.adults(u).filter((q) => !q.spouse && q.age < 40 && !q.asleep && !q.sick && !(q.task && BUSY.has(q.task.k))).slice(0, 3)) plan(p, 'trade', [['go', ...C.seat(p, host, 3)], ['fx', 'company', 'guest', host.id], ['do', 7200, 'dance'], ['fx', 'visit'], ['do', 1800, 'cheer'], ['fx', 'visit'], ['go', u.sx, u.sz]], `Walking to ${host.name} for the festival.`); }
+  function thefts(v, days) {
+    if (days > 6 || foodOf(v) < 5) return;
+    const t = best(C.adults(v).filter((p) => p.g.honest < 0.36 && p.need.food < 0.5 && !(C.believes(v, 'sky-thieves') && p.g.nerve < 0.6)), (p) => -p.g.honest); if (!t || !chance(S, 0.08)) return;
+    let got = 0; for (const f of ['bread', 'meat', 'fish', 'grain', 'berries']) { const k = Math.min(12 - got, Math.floor(v.stock[f])); v.stock[f] -= k; got += k; } C.settle(t); t.need.food = 1; for (const id of t.kids) { const k = C.living(id); if (k) { C.settle(k); k.need.food = 1; } }
+    // (a witness is somebody awake and out of doors within sight of the store at that hour, or nobody)
+    const c = C.sun(), dark = c.dark, by = (p) => { if (p.asleep || p.in || p.io) return false; const a = C.pos(p); return Math.hypot(a[0] - v.sx, a[1] - v.sz) < 30; };
+    const witness = chance(S, 0.35) && best(C.adults(v).filter((p) => p.id !== t.id && by(p)), (p) => p.g.nerve + rnd(S));
+    if (witness) {
+      const e = emit('theft', `${witness.name} caught ${t.name} taking food from the store ${dark ? 'by night' : 'at first light'}.`, { who: [t.id, witness.id], v: v.id, because: [v.cond.famine], w: 2 }); t.thief = true;
+      const hard = C.believes(v, 'sky-thieves') ? 2 : 1; for (const q of C.adults(v)) if (q.id !== t.id) like(q, t, -0.22 * hard); think(t, 'shamed', -0.2 * hard, 20 * DAY, e);
+    } else { const e = emit('theft', `Food went missing from the store in ${v.name}.`, { v: v.id, because: [v.cond.famine], w: 1 }); C.rumour(v, t, e, 'Food went missing from the store.'); }
+  }
+  // When a village is full, the restless leave to start another.
+  function found(v, crowd) {
+    if (v.pop < 22 || S.villages.filter((u) => u.pop > 0).length >= 5 || S.people.some((p) => p.settling) || S.t - (v.lastSplit || 0) < YEAR) return;
+    if (v.pop < 30 && crowd < 2 && foodDays(v) > 30) return;
+    // Nobody sets out with empty sacks: they wait until the harvest is in and there is seed corn to carry, unless hunger drives them.
+    const doy = calendar().doy; if ((doy < 200 || doy > 320 || v.stock.seed < 200) && !v.cond.famine) return;
+    const site = S.sites.find((s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && dist(s.x, s.z, v.x, v.z) < 75 && L.occ[s.z * N + s.x] === 0 && T.path(v.sx, v.sz, s.x + 0.5, s.z + 0.5).length > 2); if (!site) return;
+    const lead = best(C.adults(v).filter((p) => p.age < 42 && p.id !== v.head && p.spouse !== v.head && !p.sick), (p) => p.g.nerve + p.g.zest + (C.home(p)?.kind === 'hut' ? 0 : 0.6) - (p.kids.length > 2 ? 0.5 : 0)); if (!lead) return;
+    const party = [lead], take = (p) => { if (p && !party.includes(p) && p.village === v.id && p.id !== v.head) party.push(p); };
+    take(C.living(lead.spouse)); lead.kids.forEach((id) => { const k = C.living(id); if (k && k.age < ADULT) take(k); });
+    for (const p of C.adults(v).filter((q) => q.age < 46).sort((a, b) => ((lead.rel[b.id]?.a ?? 0) - (lead.rel[a.id]?.a ?? 0)) || a.id - b.id)) { if (party.filter((q) => q.age >= ADULT).length >= Math.min(8, Math.floor(v.pop / 3.2))) break; if ((lead.rel[p.id]?.a ?? 0) < -0.1 || p.spouse === v.head) continue; take(p); take(C.living(p.spouse)); p.kids.forEach((id) => { const k = C.living(id); if (k && k.age < ADULT) take(k); }); }
+    if (party.filter((p) => p.age >= ADULT).length < 4) return;
+    const u = newVillage(site.x, site.z, v); u.why = v.cond.crowd || v.cond.famine || 0; v.lastSplit = S.t; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo')));
+    const share = party.length / v.pop; for (const k in v.stock) { const n = Math.floor(v.stock[k] * share * 0.9); v.stock[k] -= n; u.stock[k] = n; }
+    const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone); for (const a of flock.slice(0, Math.floor(flock.length * share))) { C.halt(a); a.v = u.id; a.x = site.x + 2; a.z = site.z + 2; }
+    for (const p of party) { p.settling = u.id; p.proj = 0; if (p.age >= WALKS) plan(p, 'settle', [['go', site.x + 0.5 + between(S, -2, 2), site.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]], `Leaving ${v.name} to start again at a new fire.`); }
+    emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} to found a new village.`, { who: [lead.id], v: v.id, because: [u.why], w: 3 });
+  }
+  // Arriving at the new ground: the leader rings a fire, and every household pitches its own tent where it likes.
+  FX.settle = (p, vid) => {
+    const v = village(vid); if (!v || v.settled) { if (v) { p.village = v.id; p.home = 0; } return; }
+    v.settled = true; const folk = S.people.filter((q) => q.settling === vid && !q.gone); for (const q of folk) { q.village = v.id; q.home = 0; q.joined = S.t; q.settling = undefined; if (q.age >= ADULT && (!q.spouse || q.sex === 'm' || !C.living(q.spouse))) { q.hh = q.id; q.gripe.tent = 2; } C.look(q, v, true); }
+    for (const q of folk) { const sp = C.living(q.spouse); if (sp && sp.hh) q.hh = sp.hh; else if (q.age < ADULT) { const par = C.living(q.father) || C.living(q.mother) || C.living(q.guardian); if (par) q.hh = par.hh || par.id; } }
+    const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); }
+    const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: p.id, why: 'where the party stopped' }); p.proj = hearth.id;
+    v.head = p.id; p.renown += 3;
+    v.firsts.fire = emit('founding', `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.`, { who: [p.id], v: v.id, x: v.x, z: v.z, because: [v.why], w: 5, tale: { kind: 'founding', tone: 'wonder', hero: p.id, n: folk.length, x: v.name, heard: from ? [from.id] : [] } });
+    C.postJobs(v);
+  };
+  FX.join = (p, vid) => { const v = village(vid); p.village = vid; v.pop = C.members(v).length; if (!rehouse(v)) return; if (!C.home(p) && p.age >= ADULT) { p.hh = p.hh || p.id; gripe(p, 'tent', 2); } C.look(p, v, true); };
+  FX.sulk = (p) => { think(p, 'alone', 0.12, 4 * DAY); };
+  // At the fallen star: the first there is named in the chronicle now, and the tale is theirs. (A plan made by an older
+  // build carries no place: the deed was written when it fell.)
+  FX.star = (p, x, z, ev) => {
+    p.renown += 2; if (x == null) return; const v = village(p.village);
+    note(p, 'A lump of iron out of the sky, still warm.'); p.say = 'Looking at the lump of iron that fell out of the sky.';      // (what they stand looking at a while: the line that sent them running is over)
+    emit('starfall', `${nm(p)} was first to reach the star that fell${v ? ` near ${v.name}` : ''}: a lump of sky-iron, still warm.`, { who: [p.id], v: v?.id, x, z, because: [ev], w: 4, tale: { kind: 'starfall', tone: 'wonder', hero: p.id, all: true } });
+  };
+}

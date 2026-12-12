@@ -17,6 +17,8 @@
 // world has them, and folk.js and beasts.js draw from the copy (their drawing steps name neither S.people nor S.animals).
 // Then a skip of two hours: nothing is noted while it runs (no 'act' message is made), the frames meanwhile are given a
 // fresh picture, and once it ends the page listens again and the copy is the world's.
+// Last, the previous version: a failure made up on a fresh page puts 'Try the previous version' in its box, and the link
+// opens build 34's page at prev/saga.html without a problem.
 // Run: node test/page/PW.cjs           (about half a minute; screenshots in test/page/out/PW-*-phone.png, SHOTS=<dir> copies them)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -177,6 +179,19 @@ const HELPERS = () => {
   const leaks = [['folk.js', folkSrc], ['beasts.js', fn(beastSrc, 'animals')]].filter(([, t]) => /S\.(people|animals)/.test(t)).map(([f]) => f);
   check('folk.js and beasts.js draw from the copy (news.js): neither names the world\'s people or animals where it draws', !leaks.length && /from '\.\/news\.js/.test(folkSrc) && /from '\.\/news\.js/.test(beastSrc), leaks.join(', ') || 'none');
   check('no errors in the page', !errors.length, errors.slice(0, 3).join(' | '));
+
+  // --- the previous version: offered in the failure box, and it opens (prev/, build 34's page as it was served) ------
+  const ctx2 = await browser.newContext(PHONE), p2 = await ctx2.newPage(), errs2 = [];
+  p2.on('pageerror', (e) => errs2.push(e.message)); p2.on('console', (m) => { if (m.type() === 'error') errs2.push(m.text()); });
+  await p2.goto(`http://localhost:${server.address().port}/saga.html?manual=1&rate=0&look=0`);
+  await p2.waitForFunction(() => window.saga && window.saga.furniture, null, { timeout: 180000, polling: 100 });
+  const offer = await p2.evaluate(() => { window.kitFail('PW: a failure, made up'); const a = document.querySelector('[role=alert] a'); return a ? { text: a.textContent, href: a.href } : null; });
+  check('the failure box offers the previous version', !!offer && offer.text === 'Try the previous version' && /\/prev\/saga\.html$/.test(offer.href), JSON.stringify(offer));
+  await p2.click('[role=alert] a');
+  await p2.waitForFunction(() => window.saga && window.saga.furniture, null, { timeout: 180000, polling: 100 });
+  const prev = await p2.evaluate(() => ({ at: location.pathname, b: ([...document.scripts].map((s) => s.src).join(' ').match(/diagnose\.js\?b=(\d+)/) || [])[1], box: !!document.querySelector('[role=alert]'), people: window.saga.sim.S.people.length }));
+  check('the previous version opens from there: build 34 at prev/saga.html, a valley drawn, no problem', prev.at.endsWith('/prev/saga.html') && prev.b === '34' && !prev.box && prev.people > 0 && !errs2.length, JSON.stringify(prev) + (errs2.length ? ' ' + errs2.slice(0, 2).join(' | ') : ''));
+  await ctx2.close();
   console.log(`screenshots: ${shots.map((f) => path.relative(root, f)).join(', ')}`);
   await browser.close(); server.close();
   console.log(`(PW: ${((Date.now() - T0) / 1000).toFixed(1)} s)`); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
