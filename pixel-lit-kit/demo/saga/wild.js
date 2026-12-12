@@ -491,7 +491,7 @@ export function installWild(C) {
   // for its card). It hunts what is there: a deer within 18 m of its range, the young and the old first, whenever it is
   // hungry again (half a day after a kill). With none that near it follows the herd (within 60 m). With nothing to hunt it
   // goes hungry, and comes down on the village at night as any hungry pack does. After a day with nothing caught and no deer
-  // within 60 m, or two nights' raiding, or five days in the valley, it sets off back to the hills (the edge of the land
+  // within 60 m, or a night's raiding, or five days in the valley, it sets off back to the hills (the edge of the land
   // nearest it), at a walk, and is gone; a wolf a day and a half without food may starve first.
   function called(pk) {
     const all = S.animals.filter((a) => a.pack === pk.id && !a.gone); if (!all.length || pk.mode === 'leave') return;
@@ -502,7 +502,7 @@ export function installWild(C) {
     const herd = best(deer.filter((a) => dist(a.x, a.z, pk.x, pk.z) < 60), (a) => -dist(a.x, a.z, pk.x, pk.z));
     if (pk.mode === 'roam') {
       if (lean >= 24 && !herd) return leave(pk, all, by, 'there was nothing left here to hunt');
-      if ((pk.raids || 0) >= 2) return leave(pk, all, by, `two nights' raiding${by ? ` at ${by.name}` : ''} had not fed them`);
+      if ((pk.raids || 0) >= 1) return leave(pk, all, by, `a night's raiding${by ? ` at ${by.name}` : ''} had not fed them`);
       if (S.t - pk.t0 >= 5 * DAY) return leave(pk, all, by, 'they had hunted here five days');
     }
     const prey = pk.mode === 'roam' && pk.hunger > 1 && best(deer.filter((a) => dist(a.x, a.z, pk.x, pk.z) < 18), (a) => (ageOf(a) < 1 || ageOf(a) > 9 ? 1 : 0) + rnd(S) * 0.5);
