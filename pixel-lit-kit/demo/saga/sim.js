@@ -49,7 +49,9 @@ function grownUp(S) {
   for (const n of S.nodes) if (n.type === 'bush' && n.born == null) n.born = S.t - (3 + (Math.imul(n.id, 0x9e3779b1) >>> 12) % 1000 / 1000 * 10) * YEAR;
 }
 // opts.prof: time each domain inside stepMs (C.prof, see stats.js); off by default, and the world is the same either way.
-export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}) {
+// opts.cap (build 44, for tests and benches only): how many peopled villages the valley may have (five unless told). It
+// is not kept with the world, and the page never sets it: tools/crowd.mjs lifts it to measure a valley of 400.
+export function createSim({ seed = 1, state = null, N = 120, prof = false, cap = 5 } = {}) {
   const fresh = !state;
   let S;
   if (state) { S = typeof state === 'string' ? unpack(state) : state; shapeWorld(S); if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
@@ -66,7 +68,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   const T = tiles(S), L = S.land;
   const byId = new Map(); for (const p of S.people) byId.set(p.id, p);
   const aniById = new Map(); for (const a of S.animals) aniById.set(a.id, a);
-  const C = { S, T, inc: {}, FX: {}, dirty: new Set(), flash: [], stalls: 0, aniById, prof: prof ? profiler(S) : null };
+  const C = { S, T, inc: {}, FX: {}, dirty: new Set(), flash: [], stalls: 0, aniById, prof: prof ? profiler(S) : null, CAP: cap };
   C.living = (id) => byId.get(id) || null;
   C.anyone = (id) => byId.get(id) || S.dead[id] || null;
   C.members = (v) => S.people.filter((p) => p.village === v.id && !p.gone);

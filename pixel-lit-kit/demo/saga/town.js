@@ -839,7 +839,7 @@ export function installTown(C) {
   // When a village is full, the restless look for new ground: one of them walks out to see it (the scout is chosen as the
   // leader of a party always was: nerve and zest, one with a proper roof less keen).
   function found(v, crowd) {
-    if (v.pop < 22 || S.villages.filter((u) => u.pop > 0).length >= 5 || S.people.some((p) => p.settling) || S.t - (v.lastSplit || 0) < YEAR) return;
+    if (v.pop < 22 || S.villages.filter((u) => u.pop > 0).length >= C.CAP || S.people.some((p) => p.settling) || S.t - (v.lastSplit || 0) < YEAR) return;
     if (v.pop < 30 && crowd < 2 && foodDays(v) > 30) return;
     if ((S.trips || []).some((t) => TRIP[t.st])) return;                    // (one trip at a time in the valley, as one party at a time)
     // Nobody sets out with empty sacks: they wait until the harvest is in and there is seed corn to carry, unless hunger drives them.
@@ -963,7 +963,7 @@ export function installTown(C) {
   // then the grown ones with the most reason to go and their households, as many as a third of the village, eight at the most.
   function depart(t) {
     const v = village(t.v), end = (why) => { t.st = 'off'; t.end = S.t; v.trip = 0; if (why) emit('stayed', why, { who: [t.by], v: v.id, because: [t.told], w: 1, d: { trip: t.id } }); };
-    if (S.villages.filter((u) => u.pop > 0).length >= 5 || S.people.some((p) => p.settling)) return end('');
+    if (S.villages.filter((u) => u.pop > 0).length >= C.CAP || S.people.some((p) => p.settling)) return end('');
     const site = S.sites.find((s) => s.x === t.x && s.z === t.z && S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && L.occ[s.z * N + s.x] === 0); if (!site) return end('');
     const sc = C.living(t.by), heard = t.heard.map(C.living).filter((p) => p && p.village === v.id);
     const lead = sc && sc.village === v.id && !sc.sick && sc.id !== v.head && sc.spouse !== v.head ? sc : leader(v, heard); if (!lead) return end('');
