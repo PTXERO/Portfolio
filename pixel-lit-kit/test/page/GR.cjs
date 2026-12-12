@@ -39,7 +39,10 @@ const T0 = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1), pct =
 const stamp = (fs.readFileSync(path.join(root, 'saga.html'), 'utf8').match(/demo\/saga\.js\?b=(\d+)/) || [])[1];
 const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root }).toString().trim(), sub = path.relative(top, root).split(path.sep).join('/');
 const old = (f) => Buffer.from(execFileSync('git', ['show', `${REV26}:${sub ? `${sub}/` : ''}${f}`], { cwd: top }).toString('utf8').replace(/\?b=\d+/g, `?b=${stamp}`));
-const B26 = { 'src/grass.js': old('src/grass.js'), 'demo/saga/page/groundview.js': old('demo/saga/page/groundview.js') };
+// (build 36's page asks groundview.js for softly(), which brings the ground up to date a little each frame after a moment
+// from the worker; build 26's groundview has none, so it is given one that does nothing: the meadow is drawn at rest)
+const shim = (buf, name, code) => (new RegExp(`export function ${name}\\b`).test(buf.toString('utf8')) ? buf : Buffer.concat([buf, Buffer.from(`\n${code}\n`)]));
+const B26 = { 'src/grass.js': old('src/grass.js'), 'demo/saga/page/groundview.js': shim(old('demo/saga/page/groundview.js'), 'softly', 'export function softly() {}') };
 
 // ---- serving: this tree, or this tree with build 26's grass ----
 let meadow = '';

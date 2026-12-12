@@ -727,7 +727,10 @@ const HELPERS = () => {
       check('a kept valley that a newer version of the page saved has no button, the clock says why in plain words, and the page\'s own way back refuses it and changes nothing',
         newer.rows.some((r) => r.text.startsWith(UPD) && !r.button && /A newer version of this page saved it, so this older page cannot open it\./.test(r.text)) && newer.res === 'failed' && newer.world === other.world, JSON.stringify(newer));
       await kp.evaluate(async () => { const ix = await window.__get('saga-copies'), m = ix.list.find((x) => x.why === 'update'); m.b = null; await window.__put('saga-copies', ix); });
-      // the database answers its opening with an error, over a kept valley
+      // the database answers its opening with an error, over a kept valley (the page left first holds its keeper: since
+      // build 36 the write made as a page is left lands, and these checks are of what the next page does with what lies there)
+      const leave = (p) => p.evaluate(() => window.saga.keeper.hold({ why: 'test' }));
+      await leave(kp);
       const keys0 = await kp.evaluate(async () => (await window.__keys()).join()), live0 = await kp.evaluate(async () => window.__note(await window.__get('saga')));
       await kp.evaluate(() => sessionStorage.setItem('__fail', 'openerr'));
       await kp.reload(); await ready(kp, true); await kp.waitForTimeout(1300);
@@ -744,11 +747,11 @@ const HELPERS = () => {
         sessionStorage.setItem('__fail', 'dead,full'); sg.sim.stepMs(5 * 3600000); const ok2 = await sg.keep(), t2 = got();
         return { ok1, ok2, world, kept: !!t1[1] && t1[0] !== null, whole: t1[0] === t2[0] && t1[1] === t2[1], chars: t1[1] ? t1[1].length : 0, at: t1[0] ? JSON.parse(t1[0]).at : 0, dbAt: (await window.__get('saga')).at };
       });
-      await kp.evaluate(() => sessionStorage.setItem('__fail', ''));
+      await leave(kp); await kp.evaluate(() => sessionStorage.setItem('__fail', ''));
       await kp.reload(); await ready(kp, true);
       // (three valleys of the watcher's own are kept by now: no room for a copy of the older valley in the database)
       const full = await kp.evaluate(async () => { const sg = window.saga, world = sg.sim.hash(), own = sg.keeper.copies.filter((m) => m.why !== 'update').length; sg.sim.stepMs(3600000); const ok = await sg.keep(), live = await window.__get('saga'), t = await window.__text(live), note = JSON.parse(localStorage.getItem('emberwick-kept-saga')); return { world, own, ok, now: sg.sim.hash(), live: t.hash, held: sg.keeper.held, textT: note.t, hour: sg.sim.S.t }; });
-      await kp.evaluate(async () => { const ix = await window.__get('saga-copies'); ix.list = ix.list.filter((m) => m.why !== 'back'); await window.__put('saga-copies', ix); });
+      await leave(kp); await kp.evaluate(async () => { const ix = await window.__get('saga-copies'); ix.list = ix.list.filter((m) => m.why !== 'back'); await window.__put('saga-copies', ix); });
       await kp.reload(); await ready(kp); await kp.waitForFunction(() => window.__ui().notice, null, { timeout: 20000 });
       const later = await kp.evaluate(async () => { const sg = window.saga, live = await window.__get('saga'), t = await window.__text(live); return { world: sg.sim.hash(), live: t.hash, ui: window.__ui(), held: sg.keeper.held }; });
       const laterH = await hashes(kp);
@@ -761,7 +764,7 @@ const HELPERS = () => {
         delete note.over; note.at = Date.now() + 86400000; localStorage.setItem('emberwick-kept-saga', JSON.stringify(note));
         return { ok, world, marked, text: localStorage.getItem('emberwick-kept-saga-world').length };
       });
-      await kp.reload(); await ready(kp);
+      await leave(kp); await kp.reload(); await ready(kp);
       const plain2 = await kp.evaluate(() => ({ world: window.saga.sim.hash(), text: localStorage.getItem('emberwick-kept-saga-world').length, how: window.saga.keeper.how, held: window.saga.keeper.held }));
       check('a valley as text that is not marked as carrying on the database\'s valley (an older build\'s, or one begun on a visit when the database was not there) does not open in its place, however late its date, and is left as it lies',
         plain.ok === true && plain.marked && plain2.world === plain.world && plain2.world !== later.world && plain2.text === plain.text && plain2.how === 'database' && !plain2.held, JSON.stringify({ plain, plain2 }));
