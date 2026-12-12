@@ -293,7 +293,7 @@ export function installTown(C) {
   // A finished home goes to whoever built it, and everyone of their household.
   function moveIn(v, b) {
     const who = C.living(b.owner); if (!who || who.village !== v.id) { rehouse(v); return null; }
-    const old = new Set(); for (const p of household(who)) { if (p.home) old.add(p.home); p.home = b.id; p.hh = who.hh || who.id; p.lk++; }
+    const old = new Set(); for (const p of household(who)) { if (p.home) old.add(p.home); p.home = b.id; p.hh = who.hh || who.id; p.lk++; C.touch(p); }
     if (b.kind === 'hut') for (const id of old) { const h = building(id); if (h && h.kind === 'tent' && !dwellers(h)) strike(h); }      // strike the empty tent
     return who;
   }
@@ -611,7 +611,7 @@ export function installTown(C) {
   };
   C.afterDeath = (v, p, e) => {
     for (const id of p.kids) { const k = C.living(id); if (!k || k.age >= ADULT || C.living(k.mother) || C.living(k.father)) continue; const g = best(C.adults(v).filter((q) => q.id !== p.id && !q.gone), (q) => (C.kin(q, k) ? 1 : 0) + (q.rel[k.id]?.a ?? 0) + (q.rel[p.id]?.a ?? 0) + q.g.warm * 0.5); if (g) { k.guardian = g.id; k.home = g.home; k.hh = g.hh || g.id; emit('adoption', `${g.name} took in the orphan ${k.name}.`, { who: [g.id, k.id], v: v.id, because: [e], w: 2 }); } }
-    if (v.head === p.id && v.pop > 0) { const h = best(C.adults(v).filter((q) => !q.gone), (q) => q.renown + q.age * 0.04 + q.g.wit); if (h) { v.head = h.id; emit('head', `${v.name} now looks to ${nm(h)}.`, { who: [h.id], v: v.id, because: [e], w: 2 }); } }
+    if (v.head === p.id && v.pop > 0) { const h = best(C.adults(v).filter((q) => !q.gone), (q) => q.renown + q.age * 0.04 + q.g.wit); if (h) { v.head = h.id; C.touch(h); emit('head', `${v.name} now looks to ${nm(h)}.`, { who: [h.id], v: v.id, because: [e], w: 2 }); } }
     for (const b of S.buildings) if (b.owner === p.id) { const heir = C.living(p.spouse) || best(household(p).filter((q) => q !== p && q.age >= ADULT), (q) => q.age); b.owner = heir ? heir.id : 0; }
     if (v.pop === 0) emit('abandoned', `The last fire of ${v.name} went out.`, { v: v.id, x: v.x, z: v.z, because: [e], w: 5 });
     C.sweep = true;
@@ -760,7 +760,7 @@ export function installTown(C) {
     }
     if (W.dry >= 18 && C.believes(v, 'feast-rain') && !v.gather && days > 10 && S.droughtFeast !== S.cond?.drought) { const at = cal.day * DAY + 17; S.droughtFeast = S.cond?.drought; v.gather = { kind: 'feast', at, until: at + 4, say: 'Feasting to call the rain.', ev: emit('feast', `${v.name} feasts tonight to call the rain, as they believe they must.`, { v: v.id, because: [S.cond?.drought], w: 2 }) }; }
     // coats to those without, sheep in spring, and whether it is time for some to leave
-    for (const p of C.members(v)) if (p.age >= WALKS && p.coat <= 0 && st.coats >= 1 && (se >= 2 || W.base < 8)) { st.coats--; p.coat = 1; p.lk++; note(p, 'A new coat, and not before time.'); }
+    for (const p of C.members(v)) if (p.age >= WALKS && p.coat <= 0 && st.coats >= 1 && (se >= 2 || W.base < 8)) { st.coats--; p.coat = 1; p.lk++; C.touch(p); note(p, 'A new coat, and not before time.'); }
     if (cal.doy === 40) for (const a of flock) a.shorn = C.ageOf(a) < 0.8;                 // this year's lambs keep their wool
     // Hunger: one of the flock for the pot. A spare ram first, then the oldest; a ewe in lamb or with a lamb at her
     // heel last of all, and never a lamb of a few weeks, which would feed nobody.
@@ -822,7 +822,7 @@ export function installTown(C) {
   // Arriving at the new ground: the leader rings a fire, and every household pitches its own tent where it likes.
   FX.settle = (p, vid) => {
     const v = village(vid); if (!v || v.settled) { if (v) { p.village = v.id; p.home = 0; } return; }
-    v.settled = true; const folk = S.people.filter((q) => q.settling === vid && !q.gone); for (const q of folk) { q.village = v.id; q.home = 0; q.joined = S.t; q.settling = undefined; if (q.age >= ADULT && (!q.spouse || q.sex === 'm' || !C.living(q.spouse))) { q.hh = q.id; q.gripe.tent = 2; } C.look(q, v, true); }
+    v.settled = true; const folk = S.people.filter((q) => q.settling === vid && !q.gone); for (const q of folk) { C.touch(q); q.village = v.id; q.home = 0; q.joined = S.t; q.settling = undefined; if (q.age >= ADULT && (!q.spouse || q.sex === 'm' || !C.living(q.spouse))) { q.hh = q.id; q.gripe.tent = 2; } C.look(q, v, true); }
     for (const q of folk) { const sp = C.living(q.spouse); if (sp && sp.hh) q.hh = sp.hh; else if (q.age < ADULT) { const par = C.living(q.father) || C.living(q.mother) || C.living(q.guardian); if (par) q.hh = par.hh || par.id; } }
     const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); }
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: p.id, why: 'where the party stopped' }); p.proj = hearth.id;

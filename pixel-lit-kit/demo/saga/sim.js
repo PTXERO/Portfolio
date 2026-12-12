@@ -86,7 +86,12 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   function hpush(e) { let n = heap.length; heap.push(e); while (n > 0) { const m = (n - 1) >> 1; if (!less(heap[n], heap[m])) break; const t = heap[m]; heap[m] = heap[n]; heap[n] = t; n = m; } }
   function hpop() { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0; for (;;) { const a = n * 2 + 1, b = a + 1; let m = n; if (a < heap.length && less(heap[a], heap[m])) m = a; if (b < heap.length && less(heap[b], heap[m])) m = b; if (m === n) break; const t = heap[m]; heap[m] = heap[n]; heap[n] = t; n = m; } } return top; }
   // Ask to be woken at a time. A newer request replaces an older one (the old entry is skipped when it surfaces).
-  const wake = (o, kind, t) => { o.wake = t; o.wseq = ++S.seq; hpush([t, o.wseq, kind, o.id]); };
+  // (build 35, the first messages: while the page listens, every act begun is noted as it is asked to be woken from it,
+  // who, what, from where to where, when and for how long, and sent once the moment it began in is done: see news, below)
+  const news = { on: false, acts: [], touch: [], out: [] };
+  C.touch = (o, kind = 0) => { if (news.on) news.touch.push(o, kind); };                  // (a change to how one looks, made in another's moment)
+  C.sky = (what, x, z) => { if (news.on) news.out.push({ k: 'sky', what, x, z, t0: S.ms }); };   // (a stroke from the sky, for the page to draw)
+  const wake = (o, kind, t) => { o.wake = t; o.wseq = ++S.seq; hpush([t, o.wseq, kind, o.id]); if (news.on) news.acts.push(o, kind, S.ms, t, o.act, o.leg, o.x, o.z); };
   C.wake = (p, t) => wake(p, 0, t); C.wakeAnimal = (a, t) => wake(a, 1, t);
   C.fireAt = (t) => { S.fireAt = t; hpush([t, -1, 3, 0]); };
 
@@ -249,7 +254,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     { const t = p.task; if (t && t.game && !t.here) gamesStirred.add(t.game); }      // (one walking over to a game: those there waiting for them look again; see playLine)
     return true;
   }
-  Object.assign(C, { locate, halt, tread });
+  Object.assign(C, { locate, halt: (o) => { halt(o); C.touch(o, o.type ? 1 : 0); }, tread });      // (stopped by another's hand: the page is told)
 
   // --- plans: a list of small real steps, so a plan survives being saved -----------------
   //   ['go', x, z, 'run'?]   walk there        ['face', x, z]   turn to it       ['do', seconds, act]   spend that long doing it
@@ -1706,7 +1711,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
   // --- a day in a life: growing, healing, bearing, dying -----------------------------
   function role(p) { if (p.age < WALKS) return 'Infant'; if (p.age < ADULT) return 'Child'; const top = best(Object.keys(p.work), (k) => p.work[k]); return top && p.work[top] > 6 ? ROLE[top] || 'Villager' : p.age > ELDER ? 'Elder' : 'Villager'; }
   function wound(p, sev, cause, ev, part = pick(S, PARTS)) {
-    p.wounds.push({ part, sev, ev }); if (sev > 0.55 && !p.marks.includes(part)) { p.marks.push(part); p.lk++; }
+    p.wounds.push({ part, sev, ev }); if (sev > 0.55 && !p.marks.includes(part)) { p.marks.push(part); p.lk++; C.touch(p); }
     think(p, 'hurt', -0.12, 12 * DAY, ev); note(p, `Hurt in the ${part}.`); unpressed(p);
     if (sev > 0.92 && (part === 'head' || part === 'chest')) die(p, cause, ev);
     return part;
@@ -1881,7 +1886,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
       else if (kind === 2) { if (e[0] !== S.hourAt) continue; setNow(e[0]); S.hourAt += MS; hpush([S.hourAt, -2, 2, 0]); hourly(); }
       else { if (e[0] !== S.fireAt) continue; setNow(e[0]); S.fireAt = 0; C.burn(); }
       if (unsettled()) settleLines();                                      // whoever sat down or got up at a fire or a door: the lines there worked out again
-      if (C.sweep) { C.sweep = false; S.people = S.people.filter((p) => !p.gone); const gone = S.animals.filter((a) => a.gone); if (gone.length) { for (const a of gone) aniById.delete(a.id); S.animals = S.animals.filter((a) => !a.gone); } }
+      if (news.on) { if (kind === 2) for (const p of S.people) news.touch.push(p, 0); if (news.acts.length || news.touch.length) flush(); }      // (the hour's round: ages, looks, sickness, for everyone)
+      if (C.sweep) { C.sweep = false; if (news.on) { for (const p of S.people) if (p.gone) news.out.push({ k: 'gone', of: 'p', who: p.id }); for (const a of S.animals) if (a.gone) news.out.push({ k: 'gone', of: 'a', who: a.id }); } S.people = S.people.filter((p) => !p.gone); const gone = S.animals.filter((a) => a.gone); if (gone.length) { for (const a of gone) aniById.delete(a.id); S.animals = S.animals.filter((a) => !a.gone); } }
     }
     setNow(target);
   }
@@ -1907,6 +1913,33 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     if (o.io) { const b = building(o.io[0]), f = clamp((S.ms - o.io[2]) / (o.io[3] - o.io[2])); if (b) { const d = door(b), cx = b.x + b.w / 2, cz = b.z + b.d / 2 + 0.2, k = o.io[1] > 0 ? f : 1 - f; out[0] = d[0] + (cx - d[0]) * k; out[1] = d[1] + (cz - d[1]) * k; out[2] = k; } }
     return out;
   }
+  // --- the first messages (build 35) -------------------------------------------------------------------------------
+  // The page is to be shown only what messages bring (the plan's rehearsal for a server). While it listens (listen(true)),
+  // each moment lived sends a small message for every act begun in it ('act': who, of a person 'p' or an animal 'a', what,
+  // at, to (where a walk ends, or null), t0 and dur in ms), carrying, for the last act of each, what the page needs to draw
+  // them as they now are (s: see shot). The hour's round sends each person as they are ('state'), and a god's hand everyone;
+  // one taken out of the world sends 'gone'; a stroke from the sky sends 'sky' (what: bolt, star, bloom, at x, z). Nothing
+  // is noted while it does not listen (a skip, a catch-up: nothing is spent on it there), and once it listens again one
+  // fresh full picture goes first ('picture': everyone and every animal as they are). news() hands over what has been sent
+  // since it was last asked. None of it is in the world or its save: a world lives the same whether it is listened to or not.
+  const shotPerson = (p) => {
+    const t = p.task, nx = t && t.steps[t.i + 1], v = village(p.village), g = p.g;
+    return { id: p.id, name: p.name, x: p.x, z: p.z, heading: p.heading, act: p.act, leg: p.leg && p.leg.slice(), io: p.io && p.io.slice(), in: p.in, asleep: p.asleep,
+      carry: p.carry ? p.carry[0] : null, task: t ? { k: t.k, t0: t.t0, t1: t.t1, next: nx ? nx[0] : null } : null, lk: p.lk, sick: !!p.sick, age: p.age, sex: p.sex, kids: p.kids.slice(),
+      g: { skin: g.skin, hair: g.hair, red: g.red, style: g.style, tall: g.tall, bulk: g.bulk, eye: g.eye }, family: p.family, village: p.village, color: v ? v.color : -1, head: !!v && v.head === p.id, role: p.role, coat: p.coat };
+  };
+  const shotAnimal = (a) => ({ id: a.id, type: a.type, x: a.x, z: a.z, heading: a.heading, act: a.act, leg: a.leg && a.leg.slice(), born: a.born, gone: !!a.gone });
+  const picture = () => ({ k: 'picture', ms: S.ms, people: S.people.map(shotPerson), animals: S.animals.map(shotAnimal) });
+  function flush() {
+    const a = news.acts, t = news.touch, out = news.out, last = new Map();
+    for (let i = 0; i < a.length; i += 8) { const g = a[i + 5], m = { k: 'act', of: a[i + 1] ? 'a' : 'p', who: a[i].id, what: a[i + 4], at: g ? [g[0], g[1]] : [a[i + 6], a[i + 7]], to: g ? [g[3], g[4]] : null, t0: a[i + 2], dur: a[i + 3] - a[i + 2] }; out.push(m); last.set(a[i], m); }
+    for (let i = 0; i < t.length; i += 2) if (!last.has(t[i])) { const m = { k: 'state', of: t[i + 1] ? 'a' : 'p', who: t[i].id }; out.push(m); last.set(t[i], m); }
+    for (const [o, m] of last) m.s = m.of === 'a' ? shotAnimal(o) : shotPerson(o);
+    a.length = 0; t.length = 0;
+  }
+  const NONE = [];
+  function listen(on) { on = !!on; if (on && !news.on) { news.acts.length = 0; news.touch.length = 0; news.out.push(picture()); } news.on = on; }
+  function takeNews() { if (!news.out.length) return NONE; const o = news.out; news.out = []; return o; }
   const summary = () => ({ t: S.t, pop: S.people.length, villages: S.villages.filter((v) => v.pop > 0).map((v) => ({ id: v.id, name: v.name, pop: v.pop })), dead: Object.keys(S.dead).length, events: S.events.length, tales: S.tales.length });
   return {
     S, C, stepMs, step: (seconds) => stepMs(seconds * 1000), summary, calendar, nm, moodOf, home, pos, sun, years,
@@ -1915,7 +1948,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false } = {}
     hash: () => hashText(pack(S)),
     fork: () => createSim({ state: structuredClone(S) }),
     person: C.anyone, village, why: C.why, story: C.story, taleText: C.taleText, title: C.title, held: C.held, saga: C.saga, placeAt: C.placeAt,
-    god: (kind, x, z) => { const e = C.god(kind, x, z); if (unsettled()) settleLines(); return e; },
+    god: (kind, x, z) => { const e = C.god(kind, x, z); if (unsettled()) settleLines(); if (news.on) { for (const p of S.people) news.touch.push(p, 0); for (const a of S.animals) news.touch.push(a, 1); flush(); } return e; },
+    listen, news: takeNews, get listening() { return news.on; }, ms: () => S.ms,
     foodDays: (v) => C.foodDays(v),
   };
 }
