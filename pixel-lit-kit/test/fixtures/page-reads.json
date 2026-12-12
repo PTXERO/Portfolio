@@ -1,8 +1,9 @@
 {
   "note": "Places where the Saga page reads the world's state directly (test/reads.cjs). The total may only fall.",
-  "total": 207,
+  "total": 205,
   "files": {
-    "demo/saga.js": 45,
+    "demo/saga.js": 42,
+    "demo/saga/page/ahead.js": 1,
     "demo/saga/page/beasts.js": 6,
     "demo/saga/page/book_lore.js": 14,
     "demo/saga/page/book_people.js": 14,

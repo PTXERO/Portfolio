@@ -6,6 +6,8 @@
 // (weatherview). The rest only register, each step, light, picker and teller with its own order.
 //   news        the page's own copy of the people and the animals, kept from the simulation's messages (build 35): what
 //               folk, beasts, the ring and the camera draw and follow; and the strokes from the sky, for fx and weatherview
+//   ahead       the world run ahead in a worker (build 36, demo/saga/runahead.js): skips and catching up, while the page
+//               goes on drawing; each moment handed back is shown
 //   camera      the camera's place each frame, and what is in view
 //   sheets      sprites and the sheets they are drawn from
 //   groundview  the ground's maps, kept up to date; what a tap on a path says
@@ -37,31 +39,32 @@
 // (FA-0b), bubbles and acts_gesture (CV3b), acts_play (CV6), acts_ghost (CV9); sound/engine, sound/synth, sound/beds,
 // sound/ui (SND-1), sound/events and sound/voice (SND-2), seasoncard (SE1), bearing (EX2), thoughtview (EX6), feelcard
 // (EX10), riverview (RV6) and sound/river_bank (RV7).
-import * as news from './news.js?b=35';
-import * as camera from './camera.js?b=35';
-import * as sheets from './sheets.js?b=35';
-import * as groundview from './groundview.js?b=35';
-import * as statics from './statics.js?b=35';
-import * as houseview from './houseview.js?b=35';
-import * as folk from './folk.js?b=35';
-import * as beasts from './beasts.js?b=35';
-import * as fx from './fx.js?b=35';
-import * as weatherview from './weatherview.js?b=35';
-import * as look from './look.js?b=35';
-import * as chip from './chip.js?b=35';
-import * as acts from './acts.js?b=35';
-import * as props from './props.js?b=35';
-import * as stages from './stages.js?b=35';
-import * as cards from './cards.js?b=35';
-import * as bookVillage from './book_village.js?b=35';
-import * as bookPeople from './book_people.js?b=35';
-import * as bookChronicle from './book_chronicle.js?b=35';
-import * as bookLore from './book_lore.js?b=35';
-import * as lives from './lives.js?b=35';
-import * as clockpane from './clockpane.js?b=35';
-import * as map from './map.js?b=35';
-import * as coach from './coach.js?b=35';
-import * as inview from './inview.js?b=35';
-import * as furniture from './furniture.js?b=35';
+import * as news from './news.js?b=36';
+import * as ahead from './ahead.js?b=36';
+import * as camera from './camera.js?b=36';
+import * as sheets from './sheets.js?b=36';
+import * as groundview from './groundview.js?b=36';
+import * as statics from './statics.js?b=36';
+import * as houseview from './houseview.js?b=36';
+import * as folk from './folk.js?b=36';
+import * as beasts from './beasts.js?b=36';
+import * as fx from './fx.js?b=36';
+import * as weatherview from './weatherview.js?b=36';
+import * as look from './look.js?b=36';
+import * as chip from './chip.js?b=36';
+import * as acts from './acts.js?b=36';
+import * as props from './props.js?b=36';
+import * as stages from './stages.js?b=36';
+import * as cards from './cards.js?b=36';
+import * as bookVillage from './book_village.js?b=36';
+import * as bookPeople from './book_people.js?b=36';
+import * as bookChronicle from './book_chronicle.js?b=36';
+import * as bookLore from './book_lore.js?b=36';
+import * as lives from './lives.js?b=36';
+import * as clockpane from './clockpane.js?b=36';
+import * as map from './map.js?b=36';
+import * as coach from './coach.js?b=36';
+import * as inview from './inview.js?b=36';
+import * as furniture from './furniture.js?b=36';
 
-export const PAGE_MODULES = [news, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, lives, clockpane, map, coach, inview, furniture];
+export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, lives, clockpane, map, coach, inview, furniture];

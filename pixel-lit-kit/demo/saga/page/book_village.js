@@ -11,9 +11,9 @@
 // in turn, and how its numbers went year by year. 'How it began' and 'Its stories' stand open. These ask sim.story only
 // while they are open.
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, VCOL, village } from './hub.js?b=35';
-import { A, pA, esc, many, thoughtWord } from './cards.js?b=35';
-import { storyRow, rowAct, rowWhy, told, headHtml } from './book_chronicle.js?b=35';
+import { UI, sim, S, VCOL, village } from './hub.js?b=36';
+import { A, pA, esc, many, thoughtWord } from './cards.js?b=36';
+import { storyRow, rowAct, rowWhy, told, headHtml } from './book_chronicle.js?b=36';
 
 // --- what is on their minds: why each chose what they are doing, and the thoughts weighing on them, tallied with names ---
 function tally(v) {

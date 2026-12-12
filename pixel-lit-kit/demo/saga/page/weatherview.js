@@ -2,10 +2,10 @@
 // trees, the sky's light through the day and the year, rain, snow lying and falling, and lightning: a bolt from the
 // cloud to what it strikes, its flash and the afterglow on the ground (build 35).
 import * as THREE from 'three';
-import { kitWind } from '../../../src/glsl.js?b=35';
-import { YEAR, SEASON } from '../sim.js?b=35';
-import { S, stage, cycle, ground2, K, time, view, TAU, hash, frame, light, wx } from './hub.js?b=35';
-import { ground, BLADES } from './groundview.js?b=35';
+import { kitWind } from '../../../src/glsl.js?b=36';
+import { YEAR, SEASON } from '../sim.js?b=36';
+import { S, stage, cycle, ground2, K, time, view, TAU, hash, frame, light, wx } from './hub.js?b=36';
+import { ground, BLADES } from './groundview.js?b=36';
 
 // --- the wind ------------------------------------------------------------------------
 // One wind for the grass, the trees, the bushes, the reeds and the corn, as the picture shows the weather. It is read from
@@ -36,6 +36,7 @@ export let snow = 0;
 // left (build 26), or what ?skip's days brought (demo/saga.js binds again after them). What fell before that, the page
 // cannot know.
 export let snowFell = false;
+export function setSnow(v) { snowFell = !!v; }                                     // (what the worker saw: demo/saga/page/ahead.js)
 export function watchSky() { const W = S.weather; if (W.kind === 'snow') snowFell = true; else if (W.base >= 0) snowFell = false; }
 let rainAmt = 0, flashLight = 0;
 function wind() {

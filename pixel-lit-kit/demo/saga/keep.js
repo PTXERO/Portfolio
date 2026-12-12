@@ -229,7 +229,7 @@ export function createKeeper(slot = 'saga') {
     if (db) try {
       const tx = db.transaction(STORE, 'readwrite'), store = tx.objectStore(STORE); let list = null, full = false;
       const put = () => { store.put({ ...note, state: world }, slot); if (same || list) store.put({ list: list || copies, same: null, from, undo }, INDEX); };      // copied here and now (the record is no longer the copy it was opened from)
-      if (carried) put();
+      if (carried) { put(); tx.commit?.(); }                                       // (at once: the page may be being left)
       else {
         const g1 = store.get(slot), g3 = store.get(INDEX);
         g3.onsuccess = () => {

@@ -13,10 +13,10 @@
 // time is let pass, how far it has got, and Stop, stand in the strip (skipping).
 // Every write is made only when what it shows has changed. Using it writes to the world only as build 25's controls did
 // (a speed, a skip, a marker returned to, a world loaded or made): reading it never does.
-import { UI, sim, S, state } from './hub.js?b=35';
-import { DAY, SEASON, YEAR, SPEEDS, MS } from '../sim.js?b=35';
-import { SEASONS } from '../world.js?b=35';
-import { esc, when } from './cards.js?b=35';
+import { UI, sim, S, state } from './hub.js?b=36';
+import { DAY, SEASON, YEAR, SPEEDS, MS } from '../sim.js?b=36';
+import { SEASONS } from '../world.js?b=36';
+import { esc, when } from './cards.js?b=36';
 
 // How long something takes, said the way a person would say it.
 const span = (secs) => (secs < 90 ? `${Math.max(1, Math.round(secs))} s` : secs < 5400 ? `${Math.round(secs / 60)} min` : secs < 129600 ? `${(secs / 3600).toFixed(secs < 36000 ? 1 : 0)} h` : `${(secs / 86400).toFixed(secs < 864000 ? 1 : 0)} days`);
@@ -236,7 +236,7 @@ export function createClockPane(ctx) {
     for (const b of stops.children) attr(b, 'aria-pressed', String(+b.dataset.rate === rate));
     set(rateText, !rate ? `Paused (was ${was}×)` : rate === 1 ? '1× · real time: a day takes a day' : `${rate}× · a day takes ${span(86400 / rate)}, a year ${span(86400 * 365 / rate)}`);
     const k = state.skip; attr(skipping, 'hidden', !k); attr(skips, 'hidden', !!k); attr(syncs, 'hidden', !!k);
-    if (k) { const f = Math.max(0, Math.min(1, (st.ms - k.from) / (k.until - k.from))), w = `width:${(f * 100).toFixed(1)}%`; attr(skipBar, 'style', w); set(skipText, `${k.away ? 'While you were away: ' : 'Letting '}${span((k.until - k.from) / 1000)}${k.away ? '' : k.sync ? ` pass, to your ${k.sync === 'date' ? 'time and date' : 'time'}` : ' pass'}… ${Math.round(f * 100)}%`); }
+    if (k) { const f = Math.max(0, Math.min(1, (Math.max(st.ms, k.ran || 0) - k.from) / (k.until - k.from))), w = `width:${(f * 100).toFixed(1)}%`; attr(skipBar, 'style', w); set(skipText, `${k.away ? 'While you were away: ' : 'Letting '}${span((k.until - k.from) / 1000)}${k.away ? '' : k.sync ? ` pass, to your ${k.sync === 'date' ? 'time and date' : 'time'}` : ' pass'}… ${Math.round(f * 100)}%`); }
     else {
       const w = ctx.stepWith(), y = ctx.yours(), se = Math.min(3, Math.floor(y.doy / (365 / 4)));
       attr(syncTime, 'aria-pressed', String(!!w)); attr(syncDate, 'aria-pressed', String(w === 'date'));

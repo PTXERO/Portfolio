@@ -3,26 +3,27 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 // The picture's parts are page modules (demo/saga/page/, listed in page/manifest.js), each joining the frame through
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
-import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=35';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=35';
-import { createKeeper } from './saga/keep.js?b=35';
-import * as hub from './saga/page/hub.js?b=35';
-import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=35';
-import { PAGE_MODULES } from './saga/page/manifest.js?b=35';
-import { ACTS } from './saga/page/acts.js?b=35';
-import * as P from './saga/page/props.js?b=35';
-import { createFurniture } from './saga/page/furniture.js?b=35';
-import { createLook } from './saga/page/look.js?b=35';
-import { createChip } from './saga/page/chip.js?b=35';
-import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=35';
-import { makeGround, paintAll } from './saga/page/groundview.js?b=35';
-import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=35';
-import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=35';
-import { beasts, clearBeasts } from './saga/page/beasts.js?b=35';
-import { aim, clearStrokes } from './saga/page/fx.js?b=35';
-import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=35';
-import * as news from './saga/page/news.js?b=35';
-import { describe } from './saga/page/houseview.js?b=35';
+import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=36';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=36';
+import { createKeeper } from './saga/keep.js?b=36';
+import * as hub from './saga/page/hub.js?b=36';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=36';
+import { PAGE_MODULES } from './saga/page/manifest.js?b=36';
+import { ACTS } from './saga/page/acts.js?b=36';
+import * as P from './saga/page/props.js?b=36';
+import { createFurniture } from './saga/page/furniture.js?b=36';
+import { createLook } from './saga/page/look.js?b=36';
+import { createChip } from './saga/page/chip.js?b=36';
+import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=36';
+import { makeGround, paintAll } from './saga/page/groundview.js?b=36';
+import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=36';
+import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=36';
+import { beasts, clearBeasts } from './saga/page/beasts.js?b=36';
+import { aim, clearStrokes } from './saga/page/fx.js?b=36';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=36';
+import * as news from './saga/page/news.js?b=36';
+import * as runs from './saga/page/ahead.js?b=36';
+import { describe } from './saga/page/houseview.js?b=36';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -30,7 +31,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 35,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 36,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
@@ -98,10 +99,20 @@ Object.assign(state, { rate: query.has('rate') ? +query.get('rate') : SPEEDS.inc
 // register with the hub, and the objects they lay in the scene (in the order build 24 made them: the bubbles, the ring
 // and the aim, the rain).
 for (const m of PAGE_MODULES) m.installPage?.();
+// (the world run ahead in a worker, page/ahead.js: each moment it hands back is shown; a skip's midnight markers come
+// with it; the last ends the skip, as leap ends it; what an owed run did not live, if the worker failed, is owed again)
+runs.setup({ off: manual || query.get('ahead') === '0', lost: (rest) => { owed += rest; paid = Math.max(0, paid - rest); },
+  moment: (m, j) => {
+    for (const s of m.marks) { state.lastDay = s.day; snapAt = last; snapshot(s.label, false, s); }
+    noisy = true; if (document.hidden) unkept = true; if (!m.done) return;          // (put away within the second while nobody looks: a phone may stop the page any time)
+    unkept = true;                                                                  // (and once it ends: nobody has to press Save)
+    if (j.kind === 'owed') stepBy(j.until - m.ms);                                // (the page's own last moments, sent after the worker was done)
+    else if (j.kind === 'skip' && state.skip === j.k) { state.skip = null; setResync(true); ended(j.k); panel?.update(true); }
+  } });
 
 // --- binding a world: on start, on load, on rewind ------------------------------------
 function bind(next, snowLay = false) {
-  clearStatics(); clearFolk(); clearBeasts(); clearStrokes(); news.clearNews();
+  runs.stop(true); clearStatics(); clearFolk(); clearBeasts(); clearStrokes(); news.clearNews();
   setWorld(next); window.saga.sim = sim; news.catchUp();                         // (the page's copy of its people and animals: the first picture)
   makeGround();                                                                     // first: the far half of the ring is laid on it before anything stands there
   sim.dirty.clear(); sim.flash.length = 0; paintAll(); bindWeather(snowLay);
@@ -123,7 +134,7 @@ const paceOf = (ms) => (ms <= 2 * MS ? 2 : ms <= 30 * MS ? 4 : ms <= 8 * 24 * MS
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const went = (ms) => { const m = Math.round(ms / 60000), t = m === 60 ? 'an hour' : m === 1440 ? 'a day' : m === 10080 ? 'a week' : lapse(ms); return t.charAt(0).toUpperCase() + t.slice(1); };
 function pass(hours, o = {}) {
-  const was = state.skip; if (hours > 0 && !o.sync) state.held = null;
+  const was = state.skip; runs.stop(); if (hours > 0 && !o.sync) state.held = null;
   state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS), began: last, secs: paceOf(hours * MS), ...o } : null;
   if (was) ended(was, true); panel?.update(true);
 }
@@ -227,7 +238,7 @@ let paidEv = 0;
 const lastEv = () => (S.events.length ? S.events[S.events.length - 1].id : 0);
 function keep() {
   if (!keeper || !started) return Promise.resolve(false);
-  const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
+  const debt = owed + runs.owing() + (state.skip?.away ? state.skip.until - S.ms : 0);              // what it is still owed goes with it: put away as if that much earlier
   unkept = false; keptAt = Date.now(); keptMs = S.ms;
   return keeper.write({ v: 1, b: look.build, t: hourNow(), of: lineage, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: state.held, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
 }
@@ -299,11 +310,11 @@ function tellKept(news = '') {
   if (wentBack && kept) return furniture.notice({ id: 'back', text: 'You have gone back. The valley you left is kept too, so this can be undone.', acts: [see] });
   return furniture.notice(null);
 }
-function setAway(on) { tally(); state.away = !!on; if (!on) owed = 0; unkept = true; try { localStorage.setItem('emberwick-away', on ? '1' : '0'); } catch { /* private window */ } panel?.update(true); }
+function setAway(on) { tally(); state.away = !!on; if (!on) { owed = 0; runs.stop(true, 'owed'); } unkept = true; try { localStorage.setItem('emberwick-away', on ? '1' : '0'); } catch { /* private window */ } panel?.update(true); }
 if (keeper) {
   setInterval(() => {
     if (!started) return;
-    if (document.hidden) { tally(0); if (state.skip) leap(250); else { const m0 = S.ms; repay(250, true); hidLived += S.ms - m0; } }      // nobody is looking: the world goes on all the same
+    if (document.hidden) { tally(0); runs.want(); if (state.skip) { if (!runs.skip(state.skip)) leap(250); } else if ((owed >= 10000 || runs.busy()) && runs.owe(owed)) { hidLived += owed; owed = 0; } else { const m0 = S.ms; repay(250, true); hidLived += S.ms - m0; } }      // nobody is looking: the world goes on all the same
     const since = Date.now() - keptAt;
     // (a write that the browser will not take, twice running, is said; so is a valley found lying here, and a hold)
     if ((unkept || (since >= 30000 && S.ms - keptMs >= MS / 6) || (since >= 300000 && S.ms !== keptMs)) && !state.pan && !state.pinch) keep().then((ok) => { const news = keeper.take(); failing = ok || keeper.held ? 0 : failing + 1; if (news || keeper.held !== toldHeld) tellKept(news); else if (failing === 2) tellKept('failing'); });
@@ -313,9 +324,9 @@ if (keeper) {
 }
 // Markers to return to: where the watcher came in, the moment before each thing they did, each midnight, each new year.
 // The ten newest are kept, and six new years. Each keeps whether snow lay on the roofs then (snowLay), to bind it with.
-function snapshot(label, yearly = false) {
+function snapshot(label, yearly = false, s = { label, data: sim.save(), pop: S.people.length, yearly, snowLay: snowFell }) {
   noisy = true;
-  state.snaps.push({ label, data: sim.save(), pop: S.people.length, yearly, snowLay: snowFell });
+  state.snaps.push(s);
   let days = 0, years = 0; for (let i = state.snaps.length - 1; i >= 0; i--) { const s = state.snaps[i]; if (s.yearly ? ++years > 6 : ++days > 10) state.snaps.splice(i, 1); }
 }
 
@@ -347,17 +358,18 @@ function frame(now) {
       // draws no picture: the last one stays up a frame longer)
       if (owed <= 3 * MS) {
         if (!paid) paidEv = lastEv();
-        if (owed < 10000) { paid += owed; live(owed); owed = 0; } else { const o = owed; blind = Math.floor((S.ms + Math.min(owed, 60000)) / MS) !== Math.floor(S.ms / MS); repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
+        if ((owed >= 10000 || runs.busy()) && runs.owe(owed)) { paid += owed; owed = 0; noisy = true; }
+        else if (owed < 10000) { paid += owed; live(owed); owed = 0; } else { const o = owed; blind = Math.floor((S.ms + Math.min(owed, 60000)) / MS) !== Math.floor(S.ms / MS); repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - own))); backAt = performance.now(); paid += o - owed; noisy = true; }
       } else {
-        const n = owed; owed = 0; snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, before: paid, event: S.events.length ? S.events[S.events.length - 1].id : 0 }; paid = 0; panel?.update(true); }
+        runs.stop(); const n = owed; owed = 0; snapshot(`When you left: ${sim.calendar().label}, ${hhmm(S.t % 24)}`); state.skip = { from: S.ms, until: S.ms + n, away: true, before: paid, event: lastEv() }; paid = 0; panel?.update(true); }
     }
-    if (owed <= 0 && paid && !state.skip) { if (paid >= MS / 2) furniture.catchUp({ ms: paid, from: paidEv }); paid = 0; }
+    if (owed <= 0 && paid && !state.skip && !runs.busy()) { if (paid >= MS / 2) furniture.catchUp({ ms: paid, from: paidEv }); paid = 0; }
   }
   // A valley that keeps your time follows your clock itself, not a count of frames, so it cannot fall behind it
   // however slowly the frames come. If it finds itself far from your clock (it was told to wait), it lets go.
-  if (state.held && !state.skip && state.rate === 1) { const span = state.held === 'date' ? YEARMS : DAYMS, gap = behind(state.held === 'date'); if (gap <= 600000) lived = gap; else if (span - gap <= 600000) lived = 0; else { state.held = null; panel?.update(true); } }
-  if (state.skip) leap(Math.min(250, Math.max(22, 0.6 * lastWork)), true);
-  else if (state.rate > 0) stepBy(Math.round(lived * state.rate));
+  if (state.held && !state.skip && state.rate === 1 && !runs.busy()) { const span = state.held === 'date' ? YEARMS : DAYMS, gap = behind(state.held === 'date'); if (gap <= 600000) lived = gap; else if (span - gap <= 600000) lived = 0; else { state.held = null; panel?.update(true); } }
+  if (state.skip) { if (!runs.skip(state.skip)) leap(Math.min(250, Math.max(22, 0.6 * lastWork)), true); }
+  else if (state.rate > 0 && !runs.more(Math.round(lived * state.rate))) stepBy(Math.round(lived * state.rate));
   // How fast things move on screen: true to life at 1x, a little brisker as time speeds up, never a blur.
   const rate = state.skip ? 1e6 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
   const cal = sim.calendar(), sun = sim.sun(), W = S.weather;
@@ -365,7 +377,7 @@ function frame(now) {
   // just happened, what stands still (statics), the people and their sheets (folk), the doors and the lights (houseview),
   // the animals, the ring, the rain, the ground. Each reads this frame from hub.view.
   const v = hub.view; v.now = now; v.dt = dt; v.adv = adv; v.tempo = tempo; v.rate = rate; v.fast = fast; v.whole = whole; v.cal = cal; v.sun = sun; v.W = W;
-  v.frameT0 = frameT0; v.postMs = postMs; v.idleMs = idleMs; v.backAt = backAt; v.starting = starting; v.startEnd = startEnd; v.owed = owed; v.repayMs = repayMs; v.stepped = false;
+  v.frameT0 = frameT0; v.postMs = postMs; v.idleMs = idleMs; v.backAt = backAt; v.starting = starting; v.startEnd = startEnd; v.owed = owed + runs.owing(); v.repayMs = repayMs; v.stepped = false;
   hub.runFrame(v);
   stepped = v.stepped; bakeMs = v.bakeMs; bakeEnd = v.bakeEnd;
 
@@ -390,7 +402,7 @@ function frame(now) {
 // press of Stop is still felt). Each drawn frame tells the look how long it took.
 let quietSince = 0, rafDue = false, nap = 0, skipHeld = false;
 function tick(now) {
-  const since = now - drawnAt, quiet = K.rung > 0 && state.rate === 0 && !state.skip && !settling && !state.fly && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !noisy && !owed;
+  const since = now - drawnAt, quiet = K.rung > 0 && state.rate === 0 && !state.skip && !settling && !state.fly && !state.pan && !state.pinch && !falling.length && !queue.length && !wanted.length && !baking && !sheetJobs.length && !resync && !noisy && !owed && !runs.busy();
   if (!quiet) quietSince = 0; else if (!quietSince) quietSince = now;
   const stillFor = quiet ? now - Math.max(lastInput, quietSince) : 0, still = stillFor > 3000;
   if (stillFor > 6000) return false;                                        // asleep: see wake()
@@ -489,7 +501,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (lift(e)) return;
   const pan = state.pan; state.pan = null; canvas.style.cursor = state.tool ? 'crosshair' : ''; if (!pan || pan.moved) return;
   const p0 = stage.groundAt(e.clientX, e.clientY), x = sx(p0.x), z = sx(p0.z);
-  if (state.tool) { snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; lineage = null; panel?.acted(state.tool, ev); setTool(null); return; }
+  if (state.tool) { runs.stop(); snapshot(`Before the ${state.tool === 'star' ? 'falling star' : state.tool}, ${hhmm(S.t % 24)}`); const ev = sim.god(state.tool, x, z); unkept = true; lineage = null; panel?.acted(state.tool, ev); setTool(null); return; }
   const p1 = stage.groundAt(e.clientX + 16, e.clientY), scale = 16 / Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.z - p0.z));
   if (furniture.tap(x, z, scale, e.isTrusted)) return;          // (a real finger or mouse: the first visit's first step waits for one)
   const told = hub.tell(x, z); if (told) return say(told);
@@ -548,7 +560,7 @@ if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
 if (kept && keeper) lineage = keeper.same || kept.of || null;                     // (the copy this valley is: gone back to and untouched, or carried on from it)
 const skipDays = +(query.get('skip') ?? 0);
 // (an hour a stride through live, so that every fall of snow and every thaw is seen, and the bind after keeps what was)
-if (skipDays > 0) { say('Letting the days pass…'); await next(); sim.listen(false); for (let d = 0; d < skipDays; d++) { for (let h = 0; h < 24; h++) live(MS); if (d % 6 === 5) await next(); } bind(sim, snowFell); }
+if (skipDays > 0) { say('Letting the days pass…'); await next(); sim.listen(false); const end = sim.ms() + skipDays * DAYMS; if (!await runs.run(end)) for (let h = 0; sim.ms() < end; h++) { live(Math.min(MS, end - sim.ms())); if (h % 144 === 143) await next(); } bind(sim, snowFell); }
 const v0 = S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2);
 if (kept) {
   // as it was left: the speed (or the pause), the place being looked at and how near, and whoever was being followed
@@ -641,7 +653,7 @@ function applyLook(st = null) {
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
-Object.assign(window.saga, { news, UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
+Object.assign(window.saga, { news, runs, UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 if (!furniture.coach.on) say(HINT);                                              // (the first visit says it its own way)
 // From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has
 // gone by since it was last put away is counted on the first frame.

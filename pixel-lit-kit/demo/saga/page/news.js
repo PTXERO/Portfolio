@@ -10,7 +10,7 @@
 // picture first) and takes what has come. While time is let pass or caught up the simulation notes nothing (demo/saga.js
 // leap, repay: listen(false)), so a skip or a catch-up costs what it did; a frame drawn meanwhile is given one fresh picture.
 // The copy keeps the world's order (a newcomer's number is higher than any before, as the world adds them at its end).
-import { sim, frame } from './hub.js?b=35';
+import { sim, frame } from './hub.js?b=36';
 
 export const people = new Map(), animals = new Map();
 export const clock = { ms: 0 };                                                    // the simulation's time when the copy was last brought up to date

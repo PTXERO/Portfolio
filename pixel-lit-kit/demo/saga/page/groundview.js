@@ -2,10 +2,10 @@
 // maps the kit's grass reads (one of grass, flowers and water, one of soil colours), brought up to date where the world
 // has changed; and what a tap on a path says.
 import * as THREE from 'three';
-import { createGround, softener } from '../../../src/index.js?b=35';
-import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from '../world.js?b=35';
-import { BUILD } from '../build.js?b=35';
-import { sim, S, L, N, stage, look, time, view, clamp, hash, sx, frame, teller } from './hub.js?b=35';
+import { createGround, softener } from '../../../src/index.js?b=36';
+import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from '../world.js?b=36';
+import { BUILD } from '../build.js?b=36';
+import { sim, S, L, N, stage, look, time, view, clamp, hash, sx, frame, teller } from './hub.js?b=36';
 
 // --- ground: grass density, flowers and water in one map; soil colours in another ------
 // The land is kept in tiles and the footprints in cells a quarter of a tile across; the ground reads two smooth maps
@@ -155,9 +155,14 @@ export const FLOWERS = ['#e9e2cf', '#e2a232', '#d8443c', '#8b60b2', '#4b80c2', '
 export function makeGround() {
   if (!ground) { maps = makeMaps(); ground = createGround(stage, { size: N, mask: maps.mask, tint: maps.tint, blades: BLADES[0], flowers: FLOWERS, soil: '#3a2f2a', soft: 1 }); ground.object.renderOrder = -2; stage.scene.add(ground.object); }      // first: the far half of the ring is laid on it before anything stands there
 }
+// (A world handed back from the worker, demo/saga/page/ahead.js, is brought up to date a little each frame even on Full,
+// as a lighter step does it, so that showing it never holds a frame up: softly.)
+let soft = false;
+export function softly() { soft = true; }
 function groundStep() {
   const { whole } = view;
-  repaint(whole ? Infinity : 0.15 * look.state.goal);
+  if (soft && sweep < 0 && !sim.dirty.size && !maps.blocks.includes(1)) soft = false;
+  repaint(whole && !soft ? Infinity : Math.max(soft ? 6 : 0, 0.15 * look.state.goal));
 }
 // What a tap on the ground says of a road or a path underfoot.
 function tellPath(x, z) {

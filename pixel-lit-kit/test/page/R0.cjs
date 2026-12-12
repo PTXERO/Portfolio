@@ -482,9 +482,10 @@ function stamps() {
   // peace); and since build 34 courtship: town.js keeps it, sim.js has the fond talks and the walks out, work.js and
   // sick.js count a kindness, wild.js ends a faded one at the morning round, and shape.js lays out the one new field,
   // p.court; and since build 35 prev/, the Saga page of the build before, kept as it was served so that the failure box
-  // can offer it)
+  // can offer it; and since build 36 the worker that runs the world ahead, demo/saga/runahead.js, which only the Saga's
+  // page makes)
   const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
-    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
@@ -568,9 +569,18 @@ async function speed(A, B, look, B0) {
   // a new file; fx.js's strokes from the sky and weatherview.js's bolt, the drawing's own new code, counted apart likewise)
   const b35 = size(A.dir, 'demo/saga/page/news.js') + warSec('demo/saga/page/fx.js', '// --- strokes from the sky (build 35)', 'export function installPage')
     + warSec('demo/saga/page/weatherview.js', '// --- lightning (build 35)', 'function lightning()') + warSec('demo/saga/page/weatherview.js', '// its light: blue-white', 'function rain()');
-  const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture', 'book_village', 'book_people', 'book_chronicle', 'book_lore', 'lives', 'clockpane', 'map', 'coach', 'inview'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui - war - court - b35;
+  // (and since build 36 the world run ahead in a worker: ahead.js, the page's side of it, a new file, and what build 36
+  // added to the files a load already asked for (demo/saga.js's part that shows what it hands back and its calls to it,
+  // groundview.js's soft repaint, weatherview.js's setSnow, the clock's strip, the manifest, the keeper's commit at once,
+  // the diagnostics' list), each file's bytes over build 35's (9e325d4), counted apart likewise; the worker's own file,
+  // runahead.js, is not asked for by a load: only once time is let pass or caught up)
+  const gtop = execSync('git rev-parse --show-toplevel', { cwd: root }).toString().trim(), gsub = path.relative(gtop, root).split(path.sep).join('/');
+  const was35 = (f) => { try { return execSync(`git show 9e325d4:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
+  const b36 = size(A.dir, 'demo/saga/page/ahead.js') + ['demo/saga.js', 'demo/saga/page/groundview.js', 'demo/saga/page/weatherview.js', 'demo/saga/page/clockpane.js', 'demo/saga/page/manifest.js', 'demo/saga/keep.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - was35(f)), 0);
+  const ui = ['shell', 'refs', 'links', 'stack', 'settings', 'cards', 'furniture', 'book_village', 'book_people', 'book_chronicle', 'book_lore', 'lives', 'clockpane', 'map', 'coach', 'inview'].reduce((n, f) => n + size(A.dir, `demo/saga/page/${f}.js`), 0), own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
-    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
+    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms on the busy world lived at 1x, the people walking, at a laptop's size, against build 24 as it was shipped
   // (its own grass), timed as `frame` times them (both in one browser, taking turns a frame at a time). Twice: each
   // build with its own furniture, which is what a watcher's laptop draws (the whole frame within 5%, the limit as it
