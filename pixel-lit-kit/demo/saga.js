@@ -552,7 +552,9 @@ addEventListener('keydown', (e) => {
 // Its world comes from the server; this page lives its copy on in step with the server's clock (sharedFollow, each
 // frame), and takes it again when the server sends it again (a copy that drifted, or a page come back after a while).
 // Speeds, skips, your clock and the powers belong to My valley here; each says why when pressed.
-let sharedLink = null, sharedMod = null, sharedRebinds = 0;
+let sharedLink = null, sharedMod = null, sharedRebinds = 0, sharedAccount = null;
+const acctBox = shared ? document.createElement('div') : null;     // (the clock menu's "Your account": page/account.js fills it)
+if (acctBox) acctBox.className = 'svacct';
 const SHARED_NO = { speed: 'The shared valley runs at one pace for everyone, twelve times (a day is two hours), so that everyone sees the same moment. Speeds are for My valley.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley are coming soon: every press there must be checked by the server against allowances that everyone watching shares, and that is the next build. They work in My valley.' };
 function sharedNo(what) { say(SHARED_NO[what]); panel?.update(true); }
 async function sharedStart() {
@@ -564,6 +566,7 @@ async function sharedStart() {
     world: (text, head) => { let w; try { w = createSim({ state: text }); } catch (e) { console.warn('The shared valley sent could not be opened.', e); return nt.set('The shared valley sent could not be opened. This page asks again soon.'); } if (first) { const f = first; first = null; f([w, head]); } else sharedRebind(w, head); },
     state: (m) => { const t = sharedMod.stateLine(m); if (first) nt.set(t); else if (t) say(t); },
   });
+  import(`./saga/page/account.js${new URL(import.meta.url).search}`).then((m) => { sharedAccount = m.createAccount(acctBox, sharedMod.serverUrl(query).replace(/^ws/, 'http').replace(/\/v\/shared\/ws$/, '')); });
   const [w, head] = await ready; nt.set('');
   bind(w); sharedMod.follow(sim, sharedLink, live, 1e9);
   state.rate = state.was = head.pace || 12; state.away = false;
@@ -661,7 +664,7 @@ say('Waking the people…'); await next();
 // for it all the same). Skipped, it leaves the one line of how to look about in the status line.
 // Nor for somebody whose valley is here and could not be opened this time: they are told that, on a card that stays.
 const first = query.get('first') === '1' || (!kept && !UI.get('coached') && !(keeper && keeper.held));
-furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, shared, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, get kept() { return keeper ? { copies: keeper.copies, same: keeper.same, from: keeper.from, undo: keeper.undo, fresh: fresh(), held: keeper.held, copied, build: look.build, room: keeper.room, fits: (key) => keeper.fits(key, look.build) } : null; }, goBack, putAside, tellKept, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
+furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, shared, acctBox, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, get kept() { return keeper ? { copies: keeper.copies, same: keeper.same, from: keeper.from, undo: keeper.undo, fresh: fresh(), held: keeper.held, copied, build: look.build, room: keeper.room, fits: (key) => keeper.fits(key, look.build) } : null; }, goBack, putAside, tellKept, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
 panel = furniture.compat;
 UI.load();                                                                          // an address (#card-p12, #book-lore, #clock) opens over the picture
 // The picture step: applied now and whenever it changes, and shown among the tools over the picture, where it can be
@@ -717,7 +720,7 @@ function applyLook(st = null) {
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
-Object.assign(window.saga, { news, runs, UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null, shared: shared ? { get link() { return sharedLink; }, rebinds: () => sharedRebinds } : null });
+Object.assign(window.saga, { news, runs, UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null, shared: shared ? { get link() { return sharedLink; }, rebinds: () => sharedRebinds, get account() { return sharedAccount; } } : null });
 if (shared) sharedSeen(true);
 if (!furniture.coach.on) say(HINT);                                              // (the first visit says it its own way)
 // From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has

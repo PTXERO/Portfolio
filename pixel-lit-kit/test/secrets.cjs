@@ -3,7 +3,7 @@
 //   a known token's shape (Cloudflare, GitHub, npm, Slack, Google, AWS, Stripe, OpenAI/Anthropic-style sk- keys), a
 //   private key block, a secret assigned in the open (key/token/secret/password = "...16+ characters"), a 64-digit hex
 //   string (the shape of the owner's key as DEPLOY.md makes it), an email address, and the exact owner key if a copy of
-//   it is on this machine (OWNER_KEY_FILE, and server/.dev.vars).
+//   it is on this machine (OWNER_KEY_FILE, the pepper's PEPPER_FILE, and server/.dev.vars).
 // A few files are let through for a named reason (ALLOW). Run: node test/secrets.cjs
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
@@ -35,10 +35,10 @@ const ALLOW = {
   'reel-vault/worker/index.html': [['email address'], 'a fediverse handle as a placeholder'],
   'reel-vault/worker/searchnet-worker.js': [['email address'], 'a fediverse handle in a comment'],
 };
-// the owner's key, if this machine holds a copy, must appear nowhere
+// the owner's key and the accounts' pepper, if this machine holds a copy, must appear nowhere
 const exact = [];
-for (const f of [process.env.OWNER_KEY_FILE, path.join(repo, 'pixel-lit-kit/server/.dev.vars')].filter(Boolean)) {
-  try { const t = fs.readFileSync(f, 'utf8'); for (const m of t.matchAll(/(?:OWNER_KEY=)?([0-9a-f]{32,})/g)) exact.push(m[1]); } catch { /* none here */ }
+for (const f of [process.env.OWNER_KEY_FILE, process.env.PEPPER_FILE, path.join(repo, 'pixel-lit-kit/server/.dev.vars')].filter(Boolean)) {
+  try { const t = fs.readFileSync(f, 'utf8'); for (const m of t.matchAll(/(?:[A-Z_]+=)?([0-9a-f]{32,})/g)) exact.push(m[1]); } catch { /* none here */ }
 }
 let bad = 0, read = 0;
 for (const rel of files) {

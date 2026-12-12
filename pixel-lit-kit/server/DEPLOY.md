@@ -30,13 +30,13 @@ npx wrangler deploy
 
 That uploads `src/worker.js` (with the Saga's own simulation modules from `../demo/saga/`, bundled by wrangler's
 esbuild, which strips the `?b=NN` build stamps from the import paths), creates the `Valley` Durable Object class
-(migration `v1`, SQLite storage) and serves it at `https://emberwick-valley.<your-subdomain>.workers.dev`
+(migrations `v1` for the valley and `v2` for the accounts' ledger, both SQLite storage) and serves it at `https://emberwick-valley.<your-subdomain>.workers.dev`
 (for this account: `https://emberwick-valley.ptxero.workers.dev`). The first request wakes the valley: it picks a fresh
 seed and lives it three game years ahead (a minute or two of alarms) before anyone can watch it.
 
 ## The owner's key
 
-The owner's paths (`POST /owner/pace`, `/owner/restart`, `/owner/keep`, `/owner/hash`, `/owner/stream`) are off until
+The owner's paths (`POST /owner/pace`, `/owner/restart`, `/owner/keep`, `/owner/hash`, `/owner/stream`, `/owner/a.stats`) are off until
 the secret is set. Make a long random key on your own machine and give it to Cloudflare as a secret:
 
 ```sh
@@ -54,6 +54,23 @@ curl -s -X POST -H "x-owner-key: $K" -d '{"leadDays":1095}' $U/owner/restart   #
 ```
 
 To change the key, `wrangler secret put OWNER_KEY` again; to turn the owner's paths off, `wrangler secret delete OWNER_KEY`.
+
+## The accounts' pepper
+
+Anonymous accounts (`POST /a/...`, see SECURITY.md) are off until a second secret is set: the pepper, the key of the
+HMAC that the recovery codes and session tokens are kept under. Make it as the owner's key is made, and keep it as
+carefully: with the database alone a code cannot be tried offline; with the database and the pepper it could.
+
+```sh
+openssl rand -hex 32 > pepper.txt && chmod 600 pepper.txt          # outside the repository
+npx wrangler secret put ACCOUNT_PEPPER < pepper.txt
+curl -s -X POST -H "x-owner-key: $K" $U/owner/a.stats                # how many accounts, today's counts, open or not
+```
+
+Changing the pepper signs everybody out and makes every recovery code useless (the kept hashes no longer match), so do
+it only if it may have leaked, and say so on the page. `wrangler secret delete ACCOUNT_PEPPER` turns accounts off (the
+valley goes on). `KEEP_NAMES` in `[vars]`: "0" (the default) makes a deleted account's Chronicle lines say "someone";
+"1" keeps its generated name on them.
 
 ## The page
 

@@ -682,3 +682,6 @@ body.lay-phone .saga .bookpane[data-book=village] .pg-tabs{flex-wrap:wrap;overfl
 .saga .svnote[hidden]{display:none}
 .saga .svnote a{color:var(--ember)}
 body.shared-valley .saga .srate::after{content:' · shared'}
+.saga .svacct input{min-height:44px;min-width:0;flex:1 1 12em;padding:2px 8px;font:inherit;color:var(--bone);background:var(--soot);border:2px solid var(--pit)}
+.saga .svacct .accode{font-family:ui-monospace,monospace;font-size:1.15em;padding:8px;background:var(--soot);color:var(--flame);user-select:all;overflow-wrap:anywhere}
+.saga .svacct .acline{color:var(--ember)}

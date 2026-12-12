@@ -2,7 +2,7 @@
 // (The release gate runs them as separate steps; test/watchers.mjs is the 200-watcher trial, a few minutes.)
 import { spawnSync } from 'child_process';
 let bad = 0;
-for (const t of ['same', 'restore', 'security', 'watchers']) {
+for (const t of ['same', 'restore', 'security', 'accounts', 'watchers']) {
   console.log(`--- ${t}`);
   const r = spawnSync(process.execPath, [new URL(`./${t}.mjs`, import.meta.url).pathname], { stdio: 'inherit' });
   if (r.status !== 0) bad++;
