@@ -1401,7 +1401,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
   };
   // court-why: walking out with the one I am courting
-  function chkCourtWhy(p, label, why) {
+  function chkCourtWhy(p, label0, why) {
+    // (a walk out tried first and found could not be done keeps its reason, marked "(could not)": the reason is that we
+    // are walking out together, which is as true of it as of one that could be done)
+    const label = label0.replace(/ \(could not\)$/, '');
     let m = why.match(/^(\S+) and I (?:are|were) walking out together$/);
     if (m) { const c = openCourt(p), q = c && otherOf(c, p); return q && q.name === m[1] && label === `walk out with ${q.name}` ? null : ['not-courting', `${p.name} is courting ${q ? q.name : 'nobody'}`]; }
     m = why.match(/^(\S+) came to walk out with me$/);
@@ -2186,7 +2189,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           let g2 = null, g3 = null; if (be) { const tx = be.text; be.text = tx.replace('working side by side', 'sitting at the fire'); g2 = chkCourtBegun(be, could); be.text = tx; c.why.w++; g3 = chkCourtBegun(be, could); c.why.w--; }
           ok('court-begun: seven fond talks, mostly at work, and a kindness begin a courtship whose line says so; another reason in its words, or a count not seen, fails', g1 === null && g2?.[0] === 'words' && g3?.[0] === 'counts' && /working side by side and sitting at the fire|working side by side, and /.test(be ? be.text : ''), be ? `${be.text} ${JSON.stringify([g1, g2, g3])}` : 'no line');
           const y1 = chkCourtWhy(A, `walk out with ${B.name}`, `${B.name} and I were walking out together`), y2 = chkCourtWhy(A, 'walk out with Nobody', 'Nobody and I were walking out together');
-          ok('court-why: walking out with the one I court passes; with another fails', y1 === null && y2?.[0] === 'not-courting', JSON.stringify([y1, y2]));
+          const y3 = chkCourtWhy(A, `walk out with ${B.name} (could not)`, `${B.name} and I were walking out together`), y4 = chkCourtWhy(A, 'walk out with Nobody (could not)', 'Nobody and I were walking out together');
+          ok('court-why: walking out with the one I court passes; with another fails; and so for a walk out that could not be done', y1 === null && y2?.[0] === 'not-courting' && y3 === null && y4?.[0] === 'not-courting', JSON.stringify([y1, y2, y3, y4]));
           const p1 = chkPromise(A, B); if (c) { c.walks = 2; c.t = S.t - 8 * 24; } const p2 = chkPromise(A, B);
           ok('wed-courted: a promise after no walk fails; after two walks and eight days it passes', p1?.[0] === 'few-walks' && p2 === null, JSON.stringify([p1, p2]));
           if (c) { c.t = S.t; c.last = S.t; } S.t += 41 * 24; const n0 = S.events.length; C.courtsDaily(); const ce = S.events.slice(n0).find((e) => e.type === 'courtend'), e1 = ce && chkCourtEnded(ce);
