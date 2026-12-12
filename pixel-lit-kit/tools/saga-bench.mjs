@@ -9,7 +9,8 @@
 //                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
-//     (test/fixtures/hashes-b33.json is the reference taken on build 33, which changed the world (wars), with --roundtrip;
+//     (test/fixtures/hashes-b34.json is the reference taken on build 34, which changed the world (courtship, sowing from
+//     the grain), with --roundtrip; hashes-b33.json the one taken on build 33 (wars), kept as build 33 lived;
 //     hashes-b27.json the one taken on build 27, kept as builds 27 to 32 lived; hashes-b24.json the one taken on build
 //     24, 79edf51, kept as builds 24 to 26 lived; --prof makes every world with
 //     opts.prof on, which must change nothing)
