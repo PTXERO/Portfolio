@@ -35,7 +35,7 @@ export function createBelt(ctx) {
       o.b.classList.toggle('spent', p.left < 1);
     }
     const k = state.tool || last, p = all.find((x) => x.k === k);
-    const line = p ? `${p.label}: ${p.why}` : 'Pick a power, then a place on the land.';
+    const line = p ? `${p.label}: ${p.why}` : 'You are not their ruler. You are weather. Pick a power, then a place on the land, and watch what they decide it meant.';
     if (line !== said) { said = line; UI.setText(why, line); }
   }
   function show(on) { UI.setAttr(el, 'hidden', !on); if (on) update(); }

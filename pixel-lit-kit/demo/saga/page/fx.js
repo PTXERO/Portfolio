@@ -123,7 +123,7 @@ export function sign(kind, x, z) {
   for (let i = 0; i < n; i++) { const k = Math.floor(x) * 7919 + Math.floor(z) * 104729 + i * 31, u = hash(k), w = hash(k + 17); base.push(kind === 'star' ? [0, 9, 0] : sky ? [(u - 0.5) * 2.2, 5.2 + w * 0.6, (w - 0.5) * 1.2] : [(u - 0.5) * 2.4, 0.1 + w * 0.3, (w - u) * 1.6]); }
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: kind === 'star' ? 3 : sky ? 4 : 2, sizeAttenuation: false, color: new THREE.Color(...c), transparent: true, depthTest: false, depthWrite: false }));
-  for (const o of [...rings, pts]) { o.frustumCulled = false; o.renderOrder = 997; stage.scene.add(o); }
+  pts.name = 'sign'; for (const o of [...rings, pts]) { o.frustumCulled = false; o.renderOrder = 997; stage.scene.add(o); }
   SIGNS.push({ kind, gx, gz, base, pts, rings, t0: time, c, sky });
 }
 function signs() {
