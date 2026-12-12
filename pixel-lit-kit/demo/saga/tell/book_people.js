@@ -5,9 +5,9 @@
 // dimmed, a star for an epithet, a house for indoors, a dot for somebody off the picture. The dead: each with how and when,
 // and their grave. The marks change as people sleep, wake and go in: they are written each second, and only where one
 // changed (the rows themselves are drawn again only when somebody comes, goes or moves house).
-import { UI, sim, S, VCOL, keepView } from './base.js?b=39';
-import { ADULT } from '../sim.js?b=39';
-import { esc, cap, when, faceSvg } from './cards.js?b=39';
+import { UI, sim, S, VCOL, keepView } from './base.js?b=40';
+import { ADULT } from '../sim.js?b=40';
+import { esc, cap, when, faceSvg } from './cards.js?b=40';
 
 const view = { find: '' };
 const KEY = '<p class="key"><span class="kid">children in flame</span> · <span class="asleep">asleep dimmed</span> · ★ an epithet · ⌂ indoors · · off the picture</p>';

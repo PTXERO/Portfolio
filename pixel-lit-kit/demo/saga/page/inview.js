@@ -6,8 +6,8 @@
 // The lists are the shell's (UI.pickerList, one for each picker), and UI.visible(ref) says whether a thing is in view:
 // the People book's 'off the picture' mark is the same test. Reading only: nothing here writes to the world, and nothing
 // is scheduled; it is drawn when it opens.
-import { UI, picker } from './hub.js?b=39';
-import { askNow } from './route.js?b=39';
+import { UI, picker } from './hub.js?b=40';
+import { askNow } from './route.js?b=40';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);

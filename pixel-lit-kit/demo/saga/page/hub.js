@@ -13,8 +13,8 @@
 // clock items into the same one. Since build 37 it holds no world: what a ref is, what a card says, what a book's page
 // holds and what a tap finds are asked of the teller through the route (page/route.js), and the cards and books are
 // registered in the teller's own shell, beside the simulation (demo/saga/tell.js).
-import { createShell } from './shell.js?b=39';
-import { askedRefs, askNow } from './route.js?b=39';
+import { createShell } from './shell.js?b=40';
+import { askedRefs, askNow } from './route.js?b=40';
 export const UI = createShell({ refs: askedRefs });
 
 // --- the world being shown, and what it is shown on -----------------------------------------------------------------

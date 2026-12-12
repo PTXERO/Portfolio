@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, MAX_POINTS } from './glsl.js?b=39';
+import { UTIL, MAX_POINTS } from './glsl.js?b=40';
 
 // A stage is a low-resolution orthographic render: one world "texel" is one
 // screen pixel, the camera only ever moves by whole texels, and the canvas is

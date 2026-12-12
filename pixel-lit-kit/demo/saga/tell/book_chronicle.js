@@ -19,9 +19,9 @@
 // days; a story made of several stories unfolds into them. A story of one line opens that line's card, as every line
 // does. 'Only the great events' keeps what mattered most; seventy stories at a time, and 'Earlier' for seventy more.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, village, VCOL, keepView } from './base.js?b=39';
-import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=39';
-import { SEASONS } from '../world.js?b=39';
+import { UI, sim, village, VCOL, keepView } from './base.js?b=40';
+import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=40';
+import { SEASONS } from '../world.js?b=40';
 
 const ZOOMS = [['today', 'Today', 'Today'], ['season', 'This season', 'Season'], ['year', 'This year', 'Year'], ['eras', 'Eras', 'Eras']];   // id, its name, its name on a phone's tab
 const SPAN = { today: 'day', season: 'season', year: 'year', eras: 'all' };
