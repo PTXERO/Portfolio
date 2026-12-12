@@ -75,7 +75,13 @@ export function installWork(C) {
       if (b.v !== v.id || b.prog < 1) continue; const cx = b.x + b.w / 2, cz = b.z + b.d / 2;
       if (b.kind === 'field') {
         const busy = S.people.some((q) => q.task && q.task.j === b.id && (q.task.k === 'sow' || q.task.k === 'reap')); if (!busy) b.next = b.stage === 'ripe' ? b.reaped : b.sown;
-        if (b.stage === 'fallow' && (doy >= 345 || doy <= 90) && (st.seed >= 6 || st.grain > pop * 60)) add('sow', 0.9, cx, cz, 'sow the field', { id: b.id, n: 2, skill: 'farm', why: 'it is sowing time and the ground is ready' });
+        // (with no seed corn put by, the seed comes from the grain in the store: build 34. Until then a village with no seed
+        // sowed only when it held more than sixty measures of grain a head, so one founded with none, and never that well
+        // off, never sowed at all: Sunby's fourteen fields lay fallow for eight years while it went hungry every ten days
+        // and lived on its neighbours' gifts. Now it sows from its grain while it is not going hungry; one going hungry
+        // eats it.)
+        const seedless = st.seed < 6 && st.grain >= 6 && st.grain <= pop * 60 && !v.cond.famine;
+        if (b.stage === 'fallow' && (doy >= 345 || doy <= 90) && (st.seed >= 6 || st.grain > pop * 60 || seedless)) add('sow', 0.9, cx, cz, 'sow the field', { id: b.id, n: 2, skill: 'farm', why: seedless ? 'it is sowing time and the ground is ready; with no seed corn put by, the seed must come from the grain' : 'it is sowing time and the ground is ready' });
         else if (b.stage === 'grow' && b.weeds > 0.3) add('weed', 0.45 + 0.3 * b.weeds, cx, cz, 'hoe the weeds', { id: b.id, light: true, skill: 'farm', why: 'the weeds are getting ahead of the corn' });
         else if (b.stage === 'ripe') add('reap', 0.97, cx, cz, 'bring in the harvest', { id: b.id, n: 3, skill: 'farm', light: true, why: 'the corn is ripe and will not wait' });
         if (b.sheaves >= 1) add('sheaves', 0.9, cx, cz, 'carry the sheaves in', { id: b.id, key: b.id + 's', n: 2, light: true, why: 'sheaves are standing in the field' });
