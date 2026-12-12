@@ -4,6 +4,8 @@
 // three imports deep (saga.html, demo/saga.js, a page module).
 // The order of those that lay objects in the scene is build 24's: the bubbles (folk), the ring and the aim (fx), the rain
 // (weatherview). The rest only register, each step, light, picker and teller with its own order.
+//   news        the page's own copy of the people and the animals, kept from the simulation's messages (build 35): what
+//               folk, beasts, the ring and the camera draw and follow; and the strokes from the sky, for fx and weatherview
 //   camera      the camera's place each frame, and what is in view
 //   sheets      sprites and the sheets they are drawn from
 //   groundview  the ground's maps, kept up to date; what a tap on a path says
@@ -13,8 +15,9 @@
 //   houseview   doors and the steps of a building, flames, the lights and the six that shine, a building's line
 //   folk        the people: looks, sheets, actions, animations, doorways, bubbles, a tap on somebody
 //   beasts      the animals, and what a tap on one says
-//   fx          the ring under whoever is chosen, the aim of a power
-//   weatherview the wind, the sky's light, rain and snow, lightning
+//   fx          the ring under whoever is chosen, the aim of a power; a falling star's streak, its ring of light and scorch,
+//               and a bloom (build 35)
+//   weatherview the wind, the sky's light, rain and snow, lightning: a bolt from the cloud, its flash and afterglow (build 35)
 //   look, chip  build 20's picture step and its button (the plan's 'keys'; demo/saga.js makes them before the stage)
 //   acts, props, stages   the actions, the models, the buildings' steps
 //   cards       every kind's card in the shell's grammar, the gathering slot (12) and the village's green (85), the renderer
@@ -34,6 +37,7 @@
 // (FA-0b), bubbles and acts_gesture (CV3b), acts_play (CV6), acts_ghost (CV9); sound/engine, sound/synth, sound/beds,
 // sound/ui (SND-1), sound/events and sound/voice (SND-2), seasoncard (SE1), bearing (EX2), thoughtview (EX6), feelcard
 // (EX10), riverview (RV6) and sound/river_bank (RV7).
+import * as news from './news.js?b=34';
 import * as camera from './camera.js?b=34';
 import * as sheets from './sheets.js?b=34';
 import * as groundview from './groundview.js?b=34';
@@ -60,4 +64,4 @@ import * as coach from './coach.js?b=34';
 import * as inview from './inview.js?b=34';
 import * as furniture from './furniture.js?b=34';
 
-export const PAGE_MODULES = [camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, lives, clockpane, map, coach, inview, furniture];
+export const PAGE_MODULES = [news, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, cards, bookVillage, bookPeople, bookChronicle, bookLore, lives, clockpane, map, coach, inview, furniture];

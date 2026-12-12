@@ -1,21 +1,22 @@
 // Emberwick Saga, the page: the animals (moved from demo/saga.js). Sheep, deer and wolves at their size, walking, running,
 // grazing or standing; and what a tap on one says.
 import { sim, S, view, wx, time, village, years, frame, teller, picker } from './hub.js?b=34';
-import { YEAR, DAY } from '../sim.js?b=34';
+import { YEAR, DAY, MS } from '../sim.js?b=34';
 import * as P from './props.js?b=34';
 import { sheet, place, kill, shadow } from './sheets.js?b=34';
+import { animals as copy, clock } from './news.js?b=34';
 
 const at = [0, 0, -1];
 export const beasts = new Map();
 const BEAST = { sheep: () => P.makeSheep(), deer: () => P.makeDeer(), wolf: () => P.makeWolf() };
 // The young are small: a lamb, a fawn or a cub is half its mother's size at first, three quarters by three months, grown by nine.
-const SCALE = [0.5, 0.74, 1], sizeOf = (a) => { const y = (S.t - a.born) / YEAR; return y < 0.25 ? 0 : y < 0.75 ? 1 : 2; };
+const SCALE = [0.5, 0.74, 1], sizeOf = (a) => { const y = (clock.ms / MS - a.born) / YEAR; return y < 0.25 ? 0 : y < 0.75 ? 1 : 2; };
 const beastSheet = (a, k) => sheet(k === 2 ? a.type : `${a.type}:${k}`, () => { const m = BEAST[a.type](); m.object.scale.setScalar(SCALE[k]); return m; }, 8);
 function animals() {
   const { dt, tempo, inRect } = view;
-  // animals
+  // animals, from the page's copy of them (news.js)
   const alive = new Set();
-  for (const a of S.animals) {
+  for (const a of copy.values()) {
     if (a.gone) continue; alive.add(a.id); sim.pos(a, at); let s = beasts.get(a.id); const k = sizeOf(a);
     if (s && s.size !== k) { kill(s); beasts.delete(a.id); s = null; }                                 // it has grown
     if (!s) { if (!inRect(wx(at[0]), wx(at[1]), 3)) continue; const sh = beastSheet(a, k); s = place(sh, at[0], at[1], { caster: shadow(sh) }); s.size = k; s.ax = at[0]; s.az = at[1]; s.walk = (a.id % 7) / 7; beasts.set(a.id, s); }

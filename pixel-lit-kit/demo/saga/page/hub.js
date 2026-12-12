@@ -54,10 +54,11 @@ export const FRAME = [], LIGHT = [], PICKER = [], TELLER = [], STATIC = new Map(
 // `dirs` sides (4 unless said); frame(o), if given, the frame it shows each sync (-1: hidden).
 export function registerStatic(kind, spec) { STATIC.set(kind, spec); }
 // A step of the frame: fn(view), run in `order` (equal orders in the order they were registered). Build 24's steps:
-// 0 cold (folk), 10 wind, 12 sky (weatherview), 20 focus (camera), 30 flash (folk), 32 lightning (weatherview),
-// 40 falling, 44 sync (statics), 50 people (folk), 52 woods (statics), 54 bakes (folk), 60 doors (houseview),
-// 70 animals (beasts), 72 bubbles (folk), 80 lights (houseview), 90 press (folk), 92 ring (fx), 94 drops (weatherview),
-// 100 ground (groundview); then demo/saga.js draws the picture, leaves its markers and redraws the card.
+// -5 news (news.js, build 35: the page's copy of the people and animals brought up to date from the simulation's messages),
+// 0 cold (folk), 10 wind, 12 sky (weatherview), 20 focus (camera), 30 flash (folk), 31 sky's strokes taken up (fx, build
+// 35), 32 lightning (weatherview), 40 falling, 44 sync (statics), 50 people (folk), 52 woods (statics), 54 bakes (folk),
+// 60 doors (houseview), 70 animals (beasts), 72 bubbles (folk), 80 lights (houseview), 90 press (folk), 92 ring (fx),
+// 93 a star's fall and a bloom (fx, build 35), 94 drops (weatherview), 100 ground (groundview); then demo/saga.js draws the picture, leaves its markers and redraws the card.
 export function frame(order, name, fn) { return into(FRAME, { order, name, fn }); }
 export function runFrame(v) { for (let i = 0; i < FRAME.length; i++) FRAME[i].fn(v); }
 // A light: fn(view, add) adds [x, y, z, r, g, b, reach] (world units) for each it has lit this frame. Six shine at once,

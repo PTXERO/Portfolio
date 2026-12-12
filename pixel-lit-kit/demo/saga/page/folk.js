@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=34';
 import { ADULT, ELDER, WALKS } from '../sim.js?b=34';
 import { ACTS, equip } from './acts.js?b=34';
-import { sim, S, stage, K, look, time, frames, state, view, wx, clamp, village, frame, picker } from './hub.js?b=34';
+import { sim, S, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=34';
+import { people as copy, clock } from './news.js?b=34';
 import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=34';
 import { statics, VCOL, fell, setResync } from './statics.js?b=34';
 import { doorOf, doors } from './houseview.js?b=34';
@@ -22,17 +23,18 @@ const famCol = (name) => { let h = 0; for (const ch of name) h = (h * 31 + ch.ch
 // Coats are worn when the day is cold and left at home when it is not.
 let coldDay = false;
 export function setCold(cold) { coldDay = cold; }
+// (p is the page's copy of them, news.js: their village's colour and whether they are its head come with it)
 function lookOf(p) {
-  const g = p.g, kid = p.age < ADULT, old = p.age > ELDER, v = village(p.village), role = p.role;
+  const g = p.g, kid = p.age < ADULT, old = p.age > ELDER, role = p.role;
   const hair = old ? '#d9d6cc' : g.red > 0.88 ? '#c2502e' : HAIR[Math.min(6, Math.floor(g.hair * 7))], grow = kid ? Math.min(1, (p.age - WALKS) / (ADULT - WALKS)) : 1;
   const styles = p.sex === 'f' ? ['long', 'braids', 'bun', 'bob', 'ponytail', 'long', 'braids'] : ['crop', 'crop', 'bob', 'ponytail', 'mohawk', 'crop', 'none'];
-  const s = { hair: [styles[Math.min(6, Math.floor(g.style * 7))], hair], eyes: [g.eye > 0.6 ? 'wide' : 'dots', '#20222b'], top: ['tunic', famCol(p.family)], bottom: [p.sex === 'f' && g.style > 0.35 ? 'skirt' : kid ? 'shorts' : 'trousers', '#4a4f5c'], shoes: [kid && p.age < 9 ? 'none' : 'boots', '#4a3628'], belt: ['sash', v ? VCOL[v.color] : '#5b4134'],
+  const s = { hair: [styles[Math.min(6, Math.floor(g.style * 7))], hair], eyes: [g.eye > 0.6 ? 'wide' : 'dots', '#20222b'], top: ['tunic', famCol(p.family)], bottom: [p.sex === 'f' && g.style > 0.35 ? 'skirt' : kid ? 'shorts' : 'trousers', '#4a4f5c'], shoes: [kid && p.age < 9 ? 'none' : 'boots', '#4a3628'], belt: ['sash', p.color >= 0 ? VCOL[p.color] : '#5b4134'],
     beard: 'none', hat: 'none', cloak: 'none', scarf: 'none', back: 'none', right: 'none', left: 'none', gloves: 'none' };
   if (p.sex === 'm' && p.age > 24 && g.style > 0.45) s.beard = [old ? 'long' : g.style > 0.8 ? 'moustache' : 'short', hair];
   if (role === 'Farmer') { s.hat = ['straw', '#d9c07a']; s.top[0] = 'shirt'; } else if (role === 'Woodcutter' || role === 'Builder' || role === 'Mason' || role === 'Crafter') s.top[0] = 'vest';
   else if (role === 'Lorekeeper' || role === 'Healer') { s.top[0] = 'robe'; s.bottom = 'none'; } else if (role === 'Watchman') s.hat = ['helmet', '#b9c2ce'];
   else if (role === 'Hunter') { s.hat = ['feathered', '#3f6b4a']; s.back = ['quiver', '#7a5a3c']; } else if (role === 'Fisher') s.hat = ['bandana', '#2f5f9e']; else if (role === 'Carrier') s.back = ['pack', '#7a5a3c'];
-  if (v && v.head === p.id) s.scarf = ['scarf', '#e0b84a'];
+  if (p.head) s.scarf = ['scarf', '#e0b84a'];
   if (p.coat > 0 && coldDay) { s.cloak = [old ? 'hooded' : 'cape', '#7d6e5c']; s.gloves = ['gloves', '#5b4134']; }
   const slots = Object.fromEntries(Object.entries(s).map(([k, v2]) => [k, typeof v2 === 'string' ? { v: v2 } : { v: v2[0], c: v2[1] }]));
   return completeSpec({ slots, skin: SKIN[Math.min(6, Math.floor(g.skin * 7))], build: { height: (0.56 + 0.4 * grow) * (0.94 + 0.14 * g.tall) * (old ? 0.96 : 1), bulk: (0.85 + 0.35 * g.bulk) * (kid ? 0.9 : 1), head: 1.3 - 0.3 * grow } });
@@ -113,7 +115,7 @@ function nextJob(fast) {
   let job = null; const take = (j) => { job = j; };
   while (queue.length) {
     let i = queue.findIndex((id) => !folk.has(id) && !ahead.has(id)); if (i < 0) i = Math.max(0, queue.findIndex((id) => !folk.has(id)));
-    const id = queue.splice(i, 1)[0], p = S.people.find((q) => q.id === id), old = folk.get(id);
+    const id = queue.splice(i, 1)[0], p = copy.get(id), old = folk.get(id);
     if (!p || p.age < WALKS || p.in || (old && old.lk === p.lk && old.cold === coldDay) || (ahead.has(id) && folk.size >= (K.people || CAP) - 1)) { ahead.delete(id); continue; }
     ahead.delete(id); folk.delete(id); stage.later = take;
     try { bakePerson(p); } finally { stage.later = null; }
@@ -135,7 +137,7 @@ function doneJob() {
   const b = baking; baking = null;
   if (!b.e) { b.job.sheet.pending = false; return; }
   if (b.name) { b.a.used = performance.now(); b.e.acts.set(b.name, b.a); return; }
-  if (!S.people.some((q) => q.id === b.id)) { kill(b.e.sprite); b.e.base.dispose(); b.e.model.dispose(); return; }
+  if (!copy.has(b.id)) { kill(b.e.sprite); b.e.base.dispose(); b.e.model.dispose(); return; }
   if (folk.has(b.id)) dropPerson(b.id);
   stage.casters.add(b.e.model.object); b.e.sprite.off = false; b.e.used = performance.now(); b.e.whole = frames; folk.set(b.id, b.e);
 }
@@ -151,11 +153,11 @@ export function finishJobs() {
   while (sheetJobs.length) { const job = sheetJobs.shift(); job.step(); job.sheet.pending = false; }
 }
 // A mother with a child too small to walk has it with her.
-const nursing = (p, e, now) => { if (p.sex !== 'f' || !p.kids.length) return false; if (!(now - e.babyAt < 2000)) { e.babyAt = now; e.baby = p.kids.some((id) => { const k = S.people.find((q) => q.id === id); return k && k.age < WALKS; }); } return e.baby; };
+const nursing = (p, e, now) => { if (p.sex !== 'f' || !p.kids.length) return false; if (!(now - e.babyAt < 2000)) { e.babyAt = now; e.baby = p.kids.some((id) => { const k = copy.get(id); return k && k.age < WALKS; }); } return e.baby; };
 // Which animation shows what this person is doing at this instant.
 export function animOf(p, e, now) {
   if (p.asleep) return 'sleep';
-  const a = p.act, load = p.carry ? CARRIED[p.carry[0]] || 'carry_sack' : null;
+  const a = p.act, load = p.carry ? CARRIED[p.carry] || 'carry_sack' : null;
   if (p.leg || p.io) return load || (a === 'run' ? 'run' : a === 'sneak' ? 'hunt' : nursing(p, e, now) ? 'carry_baby' : 'walk');
   if (ACTS[a] && !BASE_AT[a]) return a;                               // (talk, cheer, idle and walk are the base sheet's, as ever)
   if (a === 'talk' || a === 'cheer') return a;
@@ -217,11 +219,11 @@ function people() {
   const { now, dt, adv, tempo, fast, inRect } = view;
   // people: where each one is at this instant, and the animation of what they are doing
   bubbleCount = 0; doors.clear(); const living = new Set(), shownFolk = [];
-  for (const p of S.people) {
+  for (const p of copy.values()) {
     living.add(p.id); if (p.io) doors.add(p.io[0]); let e = folk.get(p.id);
     sim.pos(p, at); let gone = 0, door = -1, turn = p.heading;
     // Whoever is about to go in at a door, or is indoors and will come out of one, needs the stoop drawn ready.
-    const stoop = e && (p.in || p.io || p.task?.steps[p.task.i + 1]?.[0] === 'in') ? (nursing(p, e, now) ? 'duck_baby' : 'duck') : null;
+    const stoop = e && (p.in || p.io || p.task?.next === 'in') ? (nursing(p, e, now) ? 'duck_baby' : 'duck') : null;
     if (stoop) { const a = e.acts.get(stoop); if (a) a.used = now; else if (!fast && !wanted.some((w) => w[0] === p.id && w[1] === stoop)) wanted.push([p.id, stoop]); }
     // Through a door. The doors are lower than the people, so they stoop: half down on the first step, then bent double in
     // under the lintel, and the dark of the doorway takes them (or gives them back). With their arms full, or before the
@@ -256,7 +258,7 @@ function people() {
     // feet keep time with the ground covered; everything else keeps time with the clock
     if (moving && tempo) { const run = name === 'run', len = (run ? 2.3 : name === 'hunt' ? 0.9 : 1.45) * (0.45 + 0.55 * e.tall); e.stride += Math.min(d / len, dt * (run ? 3.2 : 2.3)); }
     const f = door >= 0 ? Math.min(n - 1, Math.floor(door * n))
-      : loop < 0 ? Math.min(n - 1, Math.floor((p.task && p.task.t1 > p.task.t0 ? clamp((S.ms - p.task.t0) / (p.task.t1 - p.task.t0)) : 0) * n))      // done once, over the length of the deed
+      : loop < 0 ? Math.min(n - 1, Math.floor((p.task && p.task.t1 > p.task.t0 ? clamp((clock.ms - p.task.t0) / (p.task.t1 - p.task.t0)) : 0) * n))      // done once, over the length of the deed
         : moving || !loop ? Math.floor(e.stride * n) % n : Math.floor(e.t / loop * n) % n;
     e.sprite.use(sh, pose).fade(e.fade = gone); e.sprite.position.set(wx(at[0]), 0, wx(at[1])); e.sprite.face(turn).frame(from + f); e.sprite.uniforms.uOwnLight.value = -1;
     const em = emotes.get(p.id), icon = em && em[1] > time && !(em[2] > time) ? em[0] : p.act === 'tell' && p.task?.k === 'tell' ? 'tale' : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
@@ -273,7 +275,7 @@ function bakes() {
   if (state.skip) wanted.length = 0;
   if (!whole) { if (!owed && !repayMs) bakeBit(fast); }
   else if (!state.skip) {
-    for (let i = 0; i < (queue.length > 6 ? 2 : 1) && queue.length; i++) { const id = queue.shift(), p = S.people.find((q) => q.id === id); if (p && p.age >= WALKS && !p.in) bakePerson(p); }
+    for (let i = 0; i < (queue.length > 6 ? 2 : 1) && queue.length; i++) { const id = queue.shift(), p = copy.get(id); if (p && p.age >= WALKS && !p.in) bakePerson(p); }
     for (let i = 0; i < 2 && wanted.length && !fast; i++) { const [id, name] = wanted.shift(), e = folk.get(id); if (e && !e.acts.has(name) && (e.sprite.object.visible || name.startsWith('duck'))) bakeAct(e, name); }
   }
   view.bakeMs = performance.now() - tb; view.bakeEnd = performance.now() - frameT0;
@@ -296,7 +298,7 @@ export function clearFolk() {
 // first by the shell's pick. Nobody stands in a fire: a tap in the middle of a hearth's tile finds nobody here.
 function pickPerson(x, z, s) {
   for (const b of S.buildings) if (b.kind === 'hearth' && Math.abs(b.x + 0.5 - x) < 0.4 && Math.abs(b.z + 0.5 - z) < 0.4) return null;
-  let out = null; for (const p of S.people) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < 1.3) (out ||= []).push({ ref: `p${p.id}`, d, r: 1.3 * s }); }
+  let out = null; for (const p of copy.values()) { if (p.in || p.age < WALKS) continue; sim.pos(p, at); const d = Math.hypot(at[0] - x, at[1] - z - 0.3); if (d < 1.3) (out ||= []).push({ ref: `p${p.id}`, d, r: 1.3 * s }); }
   return out;
 }
 // The colours of somebody's face and clothes, for the small face on their card (drawn from their looks, as the sprite is).

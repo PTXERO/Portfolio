@@ -19,8 +19,9 @@ import { makeGround, paintAll } from './saga/page/groundview.js?b=34';
 import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=34';
 import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=34';
 import { beasts, clearBeasts } from './saga/page/beasts.js?b=34';
-import { aim } from './saga/page/fx.js?b=34';
+import { aim, clearStrokes } from './saga/page/fx.js?b=34';
 import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=34';
+import * as news from './saga/page/news.js?b=34';
 import { describe } from './saga/page/houseview.js?b=34';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
@@ -100,8 +101,8 @@ for (const m of PAGE_MODULES) m.installPage?.();
 
 // --- binding a world: on start, on load, on rewind ------------------------------------
 function bind(next, snowLay = false) {
-  clearStatics(); clearFolk(); clearBeasts();
-  setWorld(next); window.saga.sim = sim;
+  clearStatics(); clearFolk(); clearBeasts(); clearStrokes(); news.clearNews();
+  setWorld(next); window.saga.sim = sim; news.catchUp();                         // (the page's copy of its people and animals: the first picture)
   makeGround();                                                                     // first: the far half of the ring is laid on it before anything stands there
   sim.dirty.clear(); sim.flash.length = 0; paintAll(); bindWeather(snowLay);
   const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; setResync(true); setCold(S.weather.base < 4);
@@ -137,7 +138,7 @@ function ended(k, stopped = false) {
 // The goal follows your clock, not the last frame's, so that time between frames is not lost. In the last ten days of a
 // skip every midnight is stopped at and marked (the markers keep ten days), however many a frame would have stepped over.
 function leap(budget, watched = false) {
-  const k = state.skip, t0 = performance.now(); let goal = k.until;
+  const k = state.skip, t0 = performance.now(); let goal = k.until; sim.listen(false);           // (nothing is noted while time is let pass: news.js)
   if (watched && k.secs) goal = Math.min(goal, k.from + Math.round((k.until - k.from) * clamp((t0 - k.began) / (k.secs * 1000))));
   while (S.ms < goal && performance.now() - t0 < budget) {
     const mid = (Math.floor(S.ms / DAYMS) + 1) * DAYMS, mark = mid <= goal && mid < k.until && k.until - mid <= 10 * DAYMS;
@@ -202,7 +203,7 @@ function stepBy(ms) { while (ms > 0) { const n = Math.min(ms, 60000); live(n); m
 // longer than the rest.)
 let strideMs = 0, turnMs = 0;
 function repay(budget, any = false) {
-  const t0 = performance.now();
+  const t0 = performance.now(); sim.listen(false);                                // (nor while it is caught up)
   for (let first = true; owed > 0; first = false) {
     let n = Math.min(owed, 60000);
     const turns = Math.floor((S.ms + n) / MS) !== Math.floor(S.ms / MS);
@@ -547,7 +548,7 @@ if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
 if (kept && keeper) lineage = keeper.same || kept.of || null;                     // (the copy this valley is: gone back to and untouched, or carried on from it)
 const skipDays = +(query.get('skip') ?? 0);
 // (an hour a stride through live, so that every fall of snow and every thaw is seen, and the bind after keeps what was)
-if (skipDays > 0) { say('Letting the days pass…'); await next(); for (let d = 0; d < skipDays; d++) { for (let h = 0; h < 24; h++) live(MS); if (d % 6 === 5) await next(); } bind(sim, snowFell); }
+if (skipDays > 0) { say('Letting the days pass…'); await next(); sim.listen(false); for (let d = 0; d < skipDays; d++) { for (let h = 0; h < 24; h++) live(MS); if (d % 6 === 5) await next(); } bind(sim, snowFell); }
 const v0 = S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2);
 if (kept) {
   // as it was left: the speed (or the pause), the place being looked at and how near, and whoever was being followed
@@ -572,13 +573,13 @@ say('Waking the people…'); await next();
   // frame they come into view, as a newcomer is.
   if (lighter) {
     const near = (p) => { const at = sim.pos(p); return Math.hypot(wx(at[0]) - stage.focus.x, wx(at[1]) - stage.focus.z); }, reach = Math.hypot(stage.width, stage.height / stage.back.y) * stage.texel / 2 + 4;
-    const walkers = S.people.filter((p) => p.age >= WALKS && !p.in).map((p) => [p, near(p)]).filter(([, d]) => d <= reach).sort((a, b) => a[1] - b[1]);
+    const walkers = [...news.people.values()].filter((p) => p.age >= WALKS && !p.in).map((p) => [p, near(p)]).filter(([, d]) => d <= reach).sort((a, b) => a[1] - b[1]);
     const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
     const seen = (p) => { const at = sim.pos(p), dx = wx(at[0]) - stage.focus.x, dz = wx(at[1]) - stage.focus.z; return Math.abs(dx * stage.right.x + dz * stage.right.z) < hw + 3 && Math.abs(dx * ground2.x + dz * ground2.z) < hh + 6; };
     for (const [p] of walkers) { queue.push(p.id); if (!seen(p)) ahead.add(p.id); }
   }
   // (Full is build 19: everybody who is out and about, before the first frame, in the world's own order.)
-  else for (const p of S.people) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
+  else for (const p of [...news.people.values()]) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
 }
 // The first visit (coach.js) is for somebody new to this browser: never for a world coming back, never twice (?first=1 asks
 // for it all the same). Skipped, it leaves the one line of how to look about in the status line.
@@ -640,7 +641,7 @@ function applyLook(st = null) {
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
-Object.assign(window.saga, { UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
+Object.assign(window.saga, { news, UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
 if (!furniture.coach.on) say(HINT);                                              // (the first visit says it its own way)
 // From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has
 // gone by since it was last put away is counted on the first frame.

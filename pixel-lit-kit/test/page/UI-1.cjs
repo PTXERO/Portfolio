@@ -231,7 +231,7 @@ async function desk(browser) {
     }
     // -- acts: the rows, and real frames (two poses of each that differ)
     let e = sg.folk.values().next().value;
-    if (!e) { const p = living.find((q) => q.age > 16) || living[0]; sg.bakePerson(p); e = sg.folk.get(p.id); }        // (at dawn nobody may be out of doors yet)
+    if (!e) { const p = living.find((q) => q.age > 16) || living[0]; sg.bakePerson(sg.news.people.get(p.id)); e = sg.folk.get(p.id); }        // (drawn from the page's copy of them: news.js)        // (at dawn nobody may be out of doors yet)
     out.acts = ['talk', 'cheer', 'idle', 'walk', 'touch'].map((name) => {
       const row = sg.ACTS[name]; if (!row || !e) return { name, row: !!row };
       const f = e.kit.pose(name), snap = () => { const a = []; e.model.object.traverse((o) => { a.push(o.position.x.toFixed(4), o.position.y.toFixed(4), o.quaternion.x.toFixed(4), o.quaternion.y.toFixed(4), o.quaternion.z.toFixed(4)); }); return a.join(','); };
