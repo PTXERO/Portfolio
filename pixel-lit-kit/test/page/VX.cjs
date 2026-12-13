@@ -17,6 +17,10 @@
 //   you      text size (Normal, Large, Largest), Less movement, Save battery, theme; the account is optional
 //   a11y     buttons and links 44 px high or more; body text 16 px or more; ink on paper 4.5:1 in both themes
 //   desk     the rail, the picture and the page side by side
+//   mine     My valley kept in this browser: there again on the next visit, and the old page opens the same one
+//   shared   the shared valley opens first; out of reach, the page says so and offers My valley
+//   live     (with the server's wrangler installed) a local server's valley: Live and who is watching, real time
+//            explained with no speeds, powers "coming soon", a follow kept here and then by the optional account
 // No page errors anywhere. Run: node test/page/VX.cjs   (OUT=<dir> for the screenshots; default test/page/out/)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -28,7 +32,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   if (url === '/vx/y10') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(Y10); }
-  fs.readFile(path.join(root, url), (err, data) => { if (err) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPES[path.extname(url)] || 'application/octet-stream' }); res.end(data); });
+  fs.readFile(path.join(root, url), (err, data) => { if (err) { res.writeHead(404); return res.end(); }
+    // (valley.html's own Content-Security-Policy, with this machine's test server let in: otherwise exactly as published)
+    if (url === '/valley.html') data = Buffer.from(data.toString('utf8').replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*"));
+    res.writeHead(200, { 'content-type': TYPES[path.extname(url)] || 'application/octet-stream' }); res.end(data); });
 });
 const GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
 const SIZES = { ph: { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, dk: { viewport: { width: 1400, height: 860 }, deviceScaleFactor: 1 } };
@@ -320,13 +327,92 @@ async function sharedDown(browser) {
   await ctx.close();
 }
 
+// My valley, kept: a new valley is made on the first visit, kept in this browser, and is there again on the next; the
+// old page opens the same one (the same slot, the same note)
+async function mine(browser) {
+  const ctx = await browser.newContext(SIZES.ph), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const base = `http://localhost:${server.address().port}`, ready = () => page.waitForFunction(() => window.valley && window.valley.W && window.valley.moments && !document.body.classList.contains('loading'), null, { timeout: 180000, polling: 100 });
+  await page.goto(`${base}/valley.html?valley=mine&look=6`); await ready(); await sleep(2500);
+  const a = await page.evaluate(async () => { const A = window.valley, p = A.sim.S.people[0]; A.follows.toggle('person', p.id); await A.W.keep(); return { seed: A.sim.S.seed, ms: A.sim.ms(), kept: A.W.kept, who: p.id, keeper: !!A.W.keeper, sw: [...document.querySelectorAll('.seg [data-act="valley"]')].map((b) => b.getAttribute('aria-pressed')).join(',') }; });
+  check('mine: My valley on the phone is a new valley of its own, with a keeper', a.keeper && !a.kept && a.sw === 'false,true' && a.ms > 0, `seed ${a.seed}`);
+  await page.reload(); await ready(); await sleep(1000);
+  const b = await page.evaluate((who) => { const A = window.valley; return { seed: A.sim.S.seed, ms: A.sim.ms(), kept: !!A.W.kept, fol: A.follows.has('person', who), said: document.querySelector('#said').textContent, people: A.sim.S.people.map((p) => p.name).join(',') }; }, a.who);
+  check('mine: opened again, it is the same valley, later, and who was followed is still followed', b.kept && b.seed === a.seed && b.ms >= a.ms && b.fol && /Welcome back/.test(b.said), `${a.ms} -> ${b.ms} ms; "${b.said.slice(0, 60)}"`);
+  await page.screenshot({ path: path.join(OUT, 'VX-mine-kept-phone.png') });
+  await page.evaluate(() => window.valley.W.keep());
+  await page.goto(`${base}/saga.html?look=6`);
+  await page.waitForFunction(() => window.saga && window.saga.furniture, null, { timeout: 180000, polling: 100 });
+  const c = await page.evaluate(() => { const S = (window.saga.testDoor || window.saga).sim.S; return { seed: S.seed, ms: S.ms, people: S.people.map((p) => p.name).join(',') }; });
+  check('mine: the old page opens the same valley, where this page left it', c.seed === a.seed && c.ms >= b.ms && c.people === b.people, `${b.ms} -> ${c.ms} ms`);
+  check('mine: no page errors', errors.length === 0, errors.slice(0, 3).join(' | ') || 'none');
+  await ctx.close();
+}
+
+// the shared valley, live, from a local server (wrangler dev, as test/page/SV.cjs runs it): skipped where the server's
+// wrangler is not installed
+async function live(browser) {
+  let lib = null; try { if (fs.existsSync(path.join(root, 'server/node_modules/wrangler'))) lib = await import(path.join(root, 'server/test/lib.mjs')); } catch { /* none */ }
+  if (!lib) { console.log('SKIP  live: the server\'s wrangler is not installed (server/node_modules)'); return; }
+  const srv = await lib.start({ vars: { LEAD_DAYS: '150', TICK_MS: '2000', ACCOUNT_PEPPER: require('crypto').randomBytes(32).toString('hex') } });
+  try {
+    const ctx = await browser.newContext(SIZES.ph), page = await ctx.newPage(), errors = [], hosts = new Set();
+    page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('request', (r) => hosts.add(new URL(r.url()).hostname)); page.on('websocket', (ws) => hosts.add(new URL(ws.url()).hostname));
+    const url = `http://localhost:${server.address().port}/valley.html?server=${encodeURIComponent(`ws://127.0.0.1:${srv.port}`)}`;
+    const ready = () => page.waitForFunction(() => window.valley && window.valley.W && window.valley.follows && window.valley.moments && !document.body.classList.contains('loading') && window.valley.W.sharedNow.st === 'live', null, { timeout: 420000, polling: 250 });
+    await page.goto(url);
+    const grow = await page.waitForFunction(() => /My valley/.test(document.querySelector('#loadacts').textContent) && document.querySelector('#loadmsg').textContent, null, { timeout: 60000, polling: 100 }).then((h) => h.jsonValue()).catch(() => null);
+    check('live: while the server readies the valley the page says so, and offers My valley', !!grow, grow || 'the valley was ready at once');
+    await page.screenshot({ path: path.join(OUT, 'VX-shared-growing-phone.png') });
+    await ready(); await sleep(5000);
+    const st = await page.evaluate(() => { const A = window.valley; return { sw: [...document.querySelectorAll('.seg [data-act="valley"]')].map((b) => b.getAttribute('aria-pressed')).join(','), live: document.querySelector('#livepill').hidden ? '' : document.querySelector('#livepill').innerText.replace(/\s+/g, ' '), people: A.sim.S.people.length, now: document.querySelector('#now').hidden ? '' : document.querySelector('#now').innerText.replace(/\s+/g, ' '), rate: A.W.state.rate }; });
+    check('live: the shared valley opens first, Live, with how many are watching', st.sw === 'true,false' && /Live/.test(st.live) && /\d+ watching/.test(st.live) && st.people > 0, `${st.live}; ${st.people} people; "${st.now.slice(0, 70)}"`);
+    await page.screenshot({ path: path.join(OUT, 'VX-shared-live-phone.png') });
+    await page.click('#timepill'); await sleep(500);
+    const tm = await page.evaluate(() => ({ speeds: document.querySelectorAll('#sheet .speed button').length, text: document.querySelector('#sh-body').innerText.replace(/\s+/g, ' ') }));
+    check('live: its time control explains real time, and has no speeds', tm.speeds === 0 && /can't be sped up/.test(tm.text) && /watching/.test(tm.text), tm.text.slice(0, 140));
+    await page.screenshot({ path: path.join(OUT, 'VX-shared-time-phone.png') });
+    await page.keyboard.press('Escape'); await sleep(400);
+    await page.click('#tabs [data-v="powers"]'); await sleep(500);
+    const pw = await page.evaluate(() => ({ text: document.querySelector('#sh-body').innerText.replace(/\s+/g, ' '), press: document.querySelectorAll('#sheet button.ptile').length }));
+    check('live: powers say "coming soon", and none can be pressed', /Coming soon/i.test(pw.text) && pw.press === 0 && /My valley/.test(pw.text), pw.text.slice(0, 110));
+    await page.screenshot({ path: path.join(OUT, 'VX-shared-powers-phone.png') });
+    await page.keyboard.press('Escape'); await sleep(400);
+    // follow somebody: kept in this browser; then the optional account takes it along
+    await page.click('#tabs [data-v="people"]'); await sleep(500);
+    const id = await page.evaluate(() => +document.querySelector('#pl-rows .rowlink').dataset.id);
+    await page.click('#pl-rows .rowlink'); await sleep(500);
+    await page.click('#panel .fbtn[data-kind="person"]'); await sleep(400);
+    const f1 = await page.evaluate((id) => ({ has: window.valley.follows.has('person', id), local: localStorage.getItem('emberwick-follows') || '', toast: (document.querySelector('#toasts .toast') || {}).innerText || '' }), id);
+    check('live: a follow is kept in this browser, and the account is offered once (never needed)', f1.has && f1.local.includes(`"${id}"`) && /Keep on other devices/.test(f1.toast), f1.toast.replace(/\s+/g, ' '));
+    await page.click('#tabs [data-v="valley"]'); await sleep(300); await page.click('#youbtn'); await sleep(500);
+    const y0 = await page.evaluate(() => document.querySelector('#yv-acct').innerText.replace(/\s+/g, ' '));
+    await page.click('#yv-acct [data-v="start"]');
+    const code = await page.waitForFunction(() => { const c = document.querySelector('#ac-code'); return c && c.textContent; }, null, { timeout: 30000 }).then((h) => h.jsonValue()).catch(() => null);
+    check('live: an account is optional and nameless: made at a press, it shows a name and a code, once', /don't need an account/.test(y0) && !!code && code.length >= 8, code ? `a code of ${code.length} characters` : await page.evaluate(() => document.querySelector('#yv-acct').innerText));
+    await page.screenshot({ path: path.join(OUT, 'VX-account-code-phone.png') });
+    await page.click('#yv-acct [data-v="done"]'); await sleep(600);
+    const me = await page.evaluate((id) => ({ me: window.valley.follows.account.me, has: window.valley.follows.has('person', id), local: localStorage.getItem('emberwick-follows') }), id);
+    check('live: signed in, the follow is the account\'s (and no longer only this browser\'s)', !!me.me && me.has && (me.local === 'null' || me.local === null), me.me ? me.me.name : '');
+    await page.reload(); await ready(); await sleep(1500);
+    check('live: opened again, the account\'s follow is there', await page.evaluate((id) => window.valley.follows.has('person', id) && !!window.valley.follows.account.me, id), '');
+    const out = [...hosts].filter((h) => h !== 'localhost' && h !== '127.0.0.1');
+    check('live: nothing is asked of any host but this machine', out.length === 0, out.join(', ') || [...hosts].join(', '));
+    check('live: no page errors (and the page\'s CSP refuses nothing)', errors.length === 0, errors.slice(0, 3).join(' | ') || 'none');
+    await ctx.close();
+  } finally { await srv.stop(); }
+}
+
 (async () => {
   await new Promise((r) => server.listen(0, r));
-  const browser = await chromium.launch(GL), only = (process.env.ONLY || 'phone,desk,shared').split(',');
+  const browser = await chromium.launch(GL), only = (process.env.ONLY || 'phone,desk,mine,shared,live').split(',');
   try {
     if (only.includes('phone')) await phone(browser);
     if (only.includes('desk')) await desk(browser);
+    if (only.includes('mine')) await mine(browser);
     if (only.includes('shared')) await sharedDown(browser);
+    if (only.includes('live')) await live(browser);
   } catch (e) { check('the run finished', false, String(e && e.stack || e).slice(0, 600)); }
   await browser.close(); server.close();
   const failed = results.filter((r) => !r.pass);
