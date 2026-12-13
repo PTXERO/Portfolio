@@ -18,7 +18,6 @@
 // than 16 MB unzipped), its hash the one the server kept with it, and no markup (no < or >, and no \u escapes, which
 // could hide them) in its text.
 import { tally, nextHour, HOUR } from '../tally.js?b=45';
-import { hashText } from '../stats.js?b=45';
 
 // The server's address. (Set at deploy: server/DEPLOY.md.) ?server= may name another only on this machine, for the tests.
 export const SERVER = 'wss://emberwick-valley.ptxero.workers.dev';
@@ -46,22 +45,24 @@ export async function gunzip(parts, max = MAX_SNAP) {
   }
   return out + dec.decode();
 }
-// The snapshot as sent, checked: its size, its hash, no markup. -> the text, or null.
-export async function openSnap(parts, snap) {
-  if (!snap || !(snap.parts >= 1 && snap.parts <= 32) || parts.length !== snap.parts) return null;
+// The snapshot as sent, checked: its size, its hash, no markup. -> the text, or null. (hash: the sim's own hashText, handed
+// in by the host, demo/saga.js, which holds the world: a page file does not reach into the simulation; test/reads.cjs)
+export async function openSnap(parts, snap, hash) {
+  if (typeof hash !== 'function' || !snap || !(snap.parts >= 1 && snap.parts <= 32) || parts.length !== snap.parts) return null;
   if (parts.reduce((a, p) => a + p.byteLength, 0) > MAX_SNAP) return null;
   const size = Number.isInteger(snap.size) && snap.size > 0 ? Math.min(snap.size, MAX_SNAP) : MAX_SNAP;
   let text = null; try { text = await gunzip(parts, size * 4); } catch { text = null; }
   if (!text || text.length !== snap.size) return null;
   if (/[<>]|\\u/.test(text)) return null;
-  if (hashText(text) !== snap.hash) return null;
+  if (hash(text) !== snap.hash) return null;
   return text;
 }
 // The server's https address, from its wss one.
 export const httpOf = (wsUrl) => wsUrl.replace(/^ws/, 'http').replace(/\/v\/shared\/ws$/, '');
 
 // connect(url, on) -> link. on.world(text, head) a world to show (the first, or sent again); on.state(head) how the
-// valley stands when there is no world to show yet (growing) or no connection (down, resting); on.tick(m).
+// valley stands when there is no world to show yet (growing) or no connection (down, resting); on.tick(m); on.hash(text) the
+// sim's hash of a world's text (stats.js hashText, from the host), without which no world sent is opened.
 export function connect(url, on) {
   const id = anonId();
   let ws = null, head = null, parts = [], tick = null, wait = 2000, closedFor = null, alive = 0, pinger = 0, waitSeen = null;
@@ -112,7 +113,7 @@ export function connect(url, on) {
           const h = head, got = parts; parts = [];
           // (the world's own text never holds < or >: whatever does, or is larger than announced, or is not the world
           // whose hash the server kept, is not opened)
-          const text = await openSnap(got, h.snap);
+          const text = await openSnap(got, h.snap, on.hash);
           if (!text) { on.state?.({ st: 'bad', why: 'The valley sent could not be read.' }); return; }
           theirs.clear(); mine.clear(); if (h.h) theirs.set(h.h[0], h.h[1]);
           tick = { ms: h.ms, pace: h.pace, recv: h.recv, st: h.st };

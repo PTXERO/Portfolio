@@ -5,6 +5,7 @@
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
 import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=45';
 import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=45';
+import { hashText } from './saga/stats.js?b=45';
 import { createKeeper } from './saga/keep.js?b=45';
 import * as hub from './saga/page/hub.js?b=45';
 import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=45';
@@ -563,6 +564,7 @@ async function sharedStart() {
   const ready = new Promise((r) => { first = r; });
   say('Finding the shared valley…');
   sharedLink = sharedMod.connect(sharedMod.serverUrl(query), {
+    hash: hashText,                                                // (the snapshot is opened only if it is the world the server kept)
     world: (text, head) => { let w; try { w = createSim({ state: text }); } catch (e) { console.warn('The shared valley sent could not be opened.', e); return nt.set('The shared valley sent could not be opened. This page asks again soon.'); } if (first) { const f = first; first = null; f([w, head]); } else sharedRebind(w, head); },
     state: (m) => { const t = sharedMod.stateLine(m); if (first) nt.set(t); else if (t) say(t); },
   });
