@@ -4,8 +4,9 @@
 // CPU is slowed 4x through the DevTools protocol, as R0 slows it for its first frame on a phone (the page and, attached
 // on their own, its workers). It times, from the moment the page is back until the catch-up card is shown and nothing is
 // still being lived, a return after each span (--away=2,24,48 hours), and says how much world time that was.
-// Chromium does not slow a worker this way (the protocol refuses it there, and the tool says so), so the worker's time is
-// the machine's own; --q=&ahead=0 lives the time owed in the page itself, a minute at a time between frames, all of it slowed.
+// Chromium takes the call for a worker but does not measurably slow it (on this machine 24 h owed took 2.4 s at 1x and
+// 2.5 s at "4x"; the tool prints how many workers took the call), so the worker's time is about the machine's own;
+// --q=&ahead=0 lives the time owed in the page itself, a minute at a time between frames, all of it slowed.
 // Run: node tools/catchup.cjs [--away=2,24] [--rate=4] [--reps=1] [--q=&ahead=0] [--json=out.json] [ROOT=<other pixel-lit-kit>]
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), { pathToFileURL } = require('url');

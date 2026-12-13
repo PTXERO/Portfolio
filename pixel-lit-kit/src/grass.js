@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UTIL, LIGHT, WIND, kitWind } from './glsl.js?b=43';
+import { UTIL, LIGHT, WIND, kitWind } from './glsl.js?b=44';
 
 const FRAG = /* glsl */ `${UTIL}${LIGHT}${WIND}
 uniform sampler2D uMask;uniform vec4 uBounds;

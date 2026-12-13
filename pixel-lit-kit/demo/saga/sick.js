@@ -5,8 +5,8 @@
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
-import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=43';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=43';
+import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=44';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=44';
 
 // The kinds, in the villagers' own words. air/touch: dose per weighted hour together; body: weighted hours a body
 // gives whoever carries and buries it; water: dose per drink per unit of fouling. inc/pre/post/dur in days.
@@ -140,12 +140,46 @@ export function installSick(C) {
     if (!g) { EX[i] = b.x; EZ[i] = b.z; } else { const f = clamp((S.ms - g[2]) / (g[5] - g[2])); EX[i] = g[0] + (g[3] - g[0]) * f; EZ[i] = g[1] + (g[4] - g[1]) * f; }
     EI[i] = b.in || 0; EA[i] = q.age < WALKS || b.asleep ? 1 : 0; EH[i] = pass;
   };
+  // --- (build 44) who knows that somebody is sick with something catching, and how they came to know it ---------------
+  // A case's `kn` lists [id, how, t, by] for each who knows of it: 'saw' (saw them sick: awake under the same roof, or out of
+  // doors within SEEN metres of them, both awake, in the hour's look), 'told' (in a talk with `by`, who knew). Only a case
+  // of something catching that has shown (p.sick with a strain: from its first fever until it ends) is known this way:
+  // what is hidden before it shows nobody can know. Nothing here is drawn on the dice.
+  const SEEN = 10;
+  const catching = (c) => !!c && !!c.s && !!ILL[c.k] && !!ILL[c.k].catch;
+  const knowOf = (c, id) => { const k = c.kn; if (k) for (let i = 0; i < k.length; i++) if (k[i][0] === id) return k[i]; return null; };
+  C.sickKnow = (q, p, how, by = 0) => { const c = q.sick; if (!catching(c) || p === q || knowOf(c, p.id)) return; (c.kn || (c.kn = [])).push([p.id, how, r3(S.t), by]); };
+  // (what p knows of q's sickness: the record [id, how, t, by], or null)
+  C.knowsSick = (p, q) => { const c = q.sick; return catching(c) && !q.gone ? knowOf(c, p.id) : null; };
+  // (the hour's look: whoever is awake and sees one who shows it comes to know)
+  function seenSick(P, shown) {
+    for (const p of shown) {
+      const pi = p.in || 0, pa = C.pos(p);
+      for (const q of P) {
+        if (q === p || q.gone || q.asleep || q.age < WALKS || knowOf(p.sick, q.id)) continue;
+        if (pi) { if (q.in === pi && !q.io) C.sickKnow(p, q, 'saw'); continue; }
+        if (q.in || q.io || p.asleep || p.io) continue;
+        const a = C.pos(q); if (Math.abs(a[0] - pa[0]) < SEEN && Math.abs(a[1] - pa[1]) < SEEN && (a[0] - pa[0]) ** 2 + (a[1] - pa[1]) ** 2 < SEEN * SEEN) C.sickKnow(p, q, 'saw');
+      }
+    }
+  }
+  // (a talk: each tells the other of whoever they know to be sick, of those the other does not know of yet)
+  C.sickNews = (p, q) => {
+    for (const ob of S.outbreaks) {
+      if (ob.t1 || !ob.cases) continue;
+      for (const r of ob.cases) { const x = C.living(r[0]); if (!x || x === p || x === q || !catching(x.sick)) continue; const a = knowOf(x.sick, p.id), b = knowOf(x.sick, q.id); if (a && !b) C.sickKnow(x, q, 'told', p.id); else if (b && !a) C.sickKnow(x, p, 'told', q.id); }
+    }
+  };
+  // The words for it, from what p knows: "she has been coughing since yesterday", from when p first knew of it (it was
+  // showing then, and has been since).
+  C.sickSince = (p, q) => { const k = C.knowsSick(p, q); return k ? `${q.sex === 'f' ? 'she' : 'he'} has been ${ILL[q.sick.k].ing} ${C.sinceWhen(k[2])}` : ''; };
   C.sickHour = () => {
-    const P = S.people, t = S.t; let src = null;
+    const P = S.people, t = S.t; let src = null, shown = null;
     let dry = null;
     for (let i = 0; i < P.length; i++) {
       const p = P[i]; if (p.gone) continue;
       if (p.inc || p.sick) {
+        if (p.sick && catching(p.sick)) (shown || (shown = [])).push(p);
         if (p.inc || p.sick.s) { const c = caseOf(p), x = inf(c, t); if (x > 0) (src || (src = [])).push([p, c, x, i]); }
         if (p.sick && p.asleep && p.task && p.task.abed && p.need.thirst < THIRSTY) (dry || (dry = [])).push(p);      // (lying sick and thirsty: see the water below)
         continue;
@@ -154,6 +188,7 @@ export function installSick(C) {
     }
     for (const v of S.villages) { let ids; if (dry) for (const q of dry) if (q.village === v.id) (ids || (ids = [])).push(q.id); if (ids || v.thirsty) v.thirsty = ids; }
     if (S.cart?.ill && S.t < S.cart.ill.until) cartHour();
+    if (shown) seenSick(P, shown);
     if (!src) return;
     if (EX.length < P.length) { const n = P.length * 2; EX = new Float64Array(n); EZ = new Float64Array(n); EI = new Float64Array(n); EA = new Uint8Array(n); EH = new Int32Array(n); }
     pass = (pass + 1) | 0 || 1;                                              // (this pass's mark: a place worked out in an earlier one is not used)

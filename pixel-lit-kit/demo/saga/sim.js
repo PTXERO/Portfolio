@@ -4,19 +4,19 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, ROCK, TRAIL } from './world.js?b=43';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=43';
-import { installLore } from './lore.js?b=43';
-import { installLegends, num } from './legends.js?b=43';
-import { installTown } from './town.js?b=43';
-import { installWork } from './work.js?b=43';
-import { installWild } from './wild.js?b=43';
-import { installSick, ILL } from './sick.js?b=43';
-import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=43';
-import { installStats, profiler, within, hashText } from './stats.js?b=43';
-import { installStory } from './story.js?b=43';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=44';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=44';
+import { installLore } from './lore.js?b=44';
+import { installLegends, num } from './legends.js?b=44';
+import { installTown } from './town.js?b=44';
+import { installWork } from './work.js?b=44';
+import { installWild } from './wild.js?b=44';
+import { installSick, ILL } from './sick.js?b=44';
+import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=44';
+import { installStats, profiler, within, hashText } from './stats.js?b=44';
+import { installStory } from './story.js?b=44';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=43';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=44';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -320,10 +320,40 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const seatAt = (B, k) => { const b = B[(k / SEATS) | 0], s = ((k % SEATS) - 1) * 0.55; return [k, b[1] - Math.sin(b[0]) * s, b[2] + Math.cos(b[0]) * s]; };
   C.tendAt = (v) => { const fx = v.x + 0.5, fz = v.z + 0.5, dx = v.sx - fx, dz = v.sz - fz, d = Math.hypot(dx, dz) || 1; return [fx + dx / d * 1.15, fz + dz / d * 1.15, dx / d, dz / d]; };
   // (nx, nz: the side they come at it from, or the one they want to sit near: by default where they stand)
+  // (build 44) Keeping apart from the sick. Whom p keeps apart from at v's fire: those p knows to be sick with something
+  // catching (they saw it, or were told: C.knowsSick), sitting there or holding a place there, unless they are p's own
+  // (husband or wife, mother or father, son or daughter, brother or sister: they sit by them all the same, and say so).
+  // [q, x, z] for each, where they sit or are to sit; null for none. A place APART or more from each of them is taken if
+  // there is one free: further than the 3 m within which breath carries at the fire (sick.js R).
+  const APART = 3.2;
+  const kinWord = (p, q) => (p.spouse === q.id ? (q.sex === 'f' ? 'wife' : 'husband') : p.mother === q.id ? 'mother' : p.father === q.id ? 'father' : q.mother === p.id || q.father === p.id ? (q.sex === 'f' ? 'daughter' : 'son')
+    : (p.mother && p.mother === q.mother) || (p.father && p.father === q.father) ? (q.sex === 'f' ? 'sister' : 'brother') : '');
+  C.kinWord = kinWord;
+  function sickAt(p, v) {
+    let out = null; const fx = v.x + 0.5, fz = v.z + 0.5, key = `seat:${v.id}`, tk = `tend:${v.id}`;
+    for (const q of S.people) {
+      if (!q.sick || !q.sick.s || q === p || q.gone || q.village !== v.id || !C.knowsSick(p, q) || kinWord(p, q)) continue;
+      const s = q.task && q.task.spot;
+      if (s && s.length > 3 && (s[0] === key || s[0] === tk)) (out || (out = [])).push([q, s[2], s[3]]);
+      else if (seatedHere(q, v, fx, fz)) (out || (out = [])).push([q, q.x, q.z]);
+    }
+    return out;
+  }
+  const apartFrom = (avoid) => (c) => { for (const a of avoid) if ((c[1] - a[1]) ** 2 + (c[2] - a[2]) ** 2 < APART * APART) return false; return true; };
+  let apartNext = null;                                                    // (those the place just handed out keeps apart from: see plan)
   function seat(p, v, r = 1.9, nx = p.x, nz = p.z) {
     if (r <= 1.3) { const t = C.tendAt(v), s = claim(p, `tend:${v.id}`, row(t[0], t[1], -t[3], t[2], 0.55, 5)); if (s) return [s[1], s[2]]; const o = ((p.id % 3) - 1) * 0.3; return [t[0] - t[3] * o, t[1] + t[2] * o]; }
     const B = C.benches(v), key = `seat:${v.id}`, fx = v.x + 0.5, fz = v.z + 0.5, here = [];
     for (let i = 0; i < B.length * SEATS; i++) here.push(seatAt(B, i));
+    const avoid = sickAt(p, v);
+    if (avoid) {
+      // (the same places in the same order, those too close to one of them left out: the first free is taken)
+      const ok = apartFrom(avoid), wide = [], ring = [];
+      for (let k = 0; k < 22; k++) { const a = k * Math.PI / 11, x = fx + Math.cos(a) * 3.2, z = fz + Math.sin(a) * 3.2; if (roomAt(x, z)) wide.push([2000 + k, x, z]); }
+      for (let k = 0; k < 28; k++) { const a = k * Math.PI / 14, x = fx + Math.cos(a) * 3.2, z = fz + Math.sin(a) * 3.2; if (roomAt(x, z)) ring.push([1000 + k, x, z]); }
+      const s = claim(p, key, byNear(here.filter((c) => c[0] % SEATS !== 1 && ok(c)), nx, nz), 0.75, 0.9) || claim(p, key, byNear(wide.filter(ok), nx, nz), 0.75, 0.9) || claim(p, key, byNear(here.filter(ok), nx, nz)) || claim(p, key, byNear(ring.filter(ok), nx, nz));
+      if (s) { apartNext = [p.id, S.ms, avoid.map((a) => a[0].id)]; return [s[1], s[2]]; }
+    }
     let s = claim(p, key, byNear(here.filter((c) => c[0] % SEATS !== 1), nx, nz), 0.75, 0.9);
     // (the wider ring: 22 places round, 0.91 m apart; ids from 2000, apart from those of the closer ring below)
     if (!s) { const wide = []; for (let k = 0; k < 22; k++) { const a = k * Math.PI / 11, x = fx + Math.cos(a) * 3.2, z = fz + Math.sin(a) * 3.2; if (roomAt(x, z)) wide.push([2000 + k, x, z]); } s = claim(p, key, byNear(wide, nx, nz), 0.75, 0.9); }
@@ -562,6 +592,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (deciding === p) { if (!made) made = p.task; } else setWhy(p, planWhy || setBy(k, say));
     planWhy = null;
     if (spotNext && spotNext[0] === p.id && spotNext[3] === S.ms) { p.task.spot = [spotNext[1], spotNext[2], spotNext[4], spotNext[5]]; holding(p); } spotNext = null;      // the place is held for as long as the plan lasts
+    if (apartNext && apartNext[0] === p.id && apartNext[1] === S.ms) p.task.apart = apartNext[2]; apartNext = null;
     if (taskNext && taskNext[0] === p.id) Object.assign(p.task, taskNext[1]); taskNext = null;
     advance(p); sat(p, was, v0); if (p.age >= ADULT) playBy(p);
   }
@@ -816,7 +847,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
           // (about the store: what this person saw, and when; worked out only for a job that is taken or shown on the card)
           let jw = null; const jwf = () => (jw === null ? (jw = whyFor(p, v, jwhy, p.seen || seen) || '') : jw);      // (from their latest sighting: a word had as a plan was set going may have brought news)
-          add(s, job.label, () => { const steps = C.jobPlan(p, v, job); if (!steps) return false; p.last = job.k; const w = jwf(); plan(p, job.k, steps, job.say || `${job.label.charAt(0).toUpperCase()}${job.label.slice(1)}${w ? `: ${w}` : ''}.`); if (p.task && !p.failed) p.task.j = job.key ?? job.id ?? 0; }, jwf);
+          add(s, job.label, () => { const steps = C.jobPlan(p, v, job); if (!steps) return false; p.last = job.k; const w = jwf(), j = job.key ?? job.id ?? 0, apart = workApart(p, v, job.k, j, steps); plan(p, job.k, steps, job.say || `${job.label.charAt(0).toUpperCase()}${job.label.slice(1)}${w ? `: ${w}` : ''}.`); if (p.task && !p.failed) { p.task.j = j; if (apart) { p.task.apart = apart.map((q) => q.id); note(p, `Working apart from ${apart[0].name}: ${C.sickSince(p, apart[0])}.`); } } }, jwf);
         }
       }
     }
@@ -830,7 +861,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const was = deciding, wasMade = made; deciding = p;
     try {
       for (const o of opts) {
-        leave(p); p.failed = false; p.task = null; spotNext = null; taskNext = null; made = null;
+        leave(p); p.failed = false; p.task = null; spotNext = null; apartNext = null; taskNext = null; made = null;
         if (o.go() !== false && p.task && !p.failed) { if (p.why === why) setWhy(p, p.task === made ? top(line(o, o), o) : setBy(p.task.k, p.say)); return; }
         o.no = true; if (p.gone) return;
       }
@@ -1353,7 +1384,63 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     else if (kind === 'guest') { const u = village(ref); s = u ? `Come to ${u.name} for the festival.` : null; }
     if (s == null) return;
     p.say = s; if (s.includes(' with ')) noteCompany(p, s);
+    if ((kind === 'fire' || kind === 'eat') && v) keepApart(p, v);
   };
+  // (build 44) Sat down at the fire. One who chose a place apart from somebody sick says so, if they are there still. One
+  // sitting by their own who is sick says why. And whoever sits within reach of one they know to be sick (sick.js R, 3 m),
+  // not their own, gets up and moves to a place apart if there is one: one sick sitting down beside them, or they beside one
+  // who sat down there after they chose their place. Only those at their ease move (sitting with the others, or warming).
+  const SHIFTS = new Set(['social', 'warm']);
+  const nearBy = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < 9;
+  function keepApart(p, v) {
+    const t = p.task, fx = v.x + 0.5, fz = v.z + 0.5;
+    if (t && t.apart) for (const id of t.apart) {
+      const q = C.living(id), s = q && q.task && q.task.spot, held = !!s && s.length > 3 && s[0] === `seat:${v.id}`; if (!q || !C.knowsSick(p, q) || !(held || seatedHere(q, v, fx, fz))) continue;
+      const a = held ? [s[2], s[3]] : pos(q); if ((p.x - a[0]) ** 2 + (p.z - a[1]) ** 2 >= 9) note(p, `Sitting apart from ${q.name}: ${C.sickSince(p, q)}.`);
+    }
+    if (p.sick && p.sick.s && C.knowsSick) {
+      // (one sick sat down: those near who know it move, if they can)
+      for (const q of S.people) if (q !== p && nearBy(p, q) && seatedHere(q, v, fx, fz) && C.knowsSick(q, p) && !kinWord(q, p)) stepAside(q, v);
+    }
+    for (const q of S.people) {
+      if (q === p || !q.sick || !q.sick.s || !nearBy(p, q) || !seatedHere(q, v, fx, fz) || !C.knowsSick(p, q)) continue;
+      const w = kinWord(p, q);
+      if (w) { note(p, `Sitting by ${q.name} though ${C.sickSince(p, q)}: ${q.sex === 'f' ? 'she' : 'he'} is my ${w}.`); continue; }
+      if (stepAside(p, v, true)) return;
+    }
+  }
+  // (build 44) At work: one who takes up a job that somebody they know to be sick is at (the same job, as sick.js counts
+  // working side by side), not their own, works where they can 3.2 m or more from them: each place in their plan closer to
+  // where that one is, or is going, is moved straight away from it, if the ground there is of the same kind (the same
+  // field, the same open grass). Those kept apart from, when any place was moved; else null.
+  function workApart(p, v, k, j, steps) {
+    let pts = null, who = null;
+    for (const q of S.people) {
+      if (!q.sick || !q.sick.s || q === p || q.gone || q.village !== v.id || !q.task || q.task.k !== k || q.task.j !== j || !C.knowsSick(p, q) || kinWord(p, q)) continue;
+      const a = pos(q), l = pts || (pts = []); l.push([a[0], a[1], q]); for (let i = q.task.i; i < q.task.steps.length; i++) { const st = q.task.steps[i]; if (st[0] === 'go') l.push([st[1], st[2], q]); }
+    }
+    if (!pts) return null;
+    const ok = (x, z, i0) => { if (!T.inside(x, z)) return false; const i = T.idx(x, z); if (L.kind[i] === WATER || L.occ[i] !== L.occ[i0]) return false; for (const a of pts) if ((a[0] - x) ** 2 + (a[1] - z) ** 2 < APART * APART) return false; return true; };
+    for (const st of steps) {
+      if (st[0] !== 'go' || !T.inside(st[1], st[2])) continue; let near = null, nd = APART * APART;
+      for (const a of pts) { const d = (a[0] - st[1]) ** 2 + (a[1] - st[2]) ** 2; if (d < nd) { nd = d; near = a; } }
+      if (!near) continue;
+      const d = Math.sqrt(nd), ux = d > 0.01 ? (st[1] - near[0]) / d : 1, uz = d > 0.01 ? (st[2] - near[1]) / d : 0, i0 = T.idx(st[1], st[2]);
+      for (const g of [APART + 0.1, APART + 0.6, APART + 1.2]) { const x = near[0] + ux * g, z = near[1] + uz * g; if (ok(x, z, i0)) { st[1] = x; st[2] = z; (who || (who = [])).includes(near[2]) || who.push(near[2]); break; } }
+    }
+    return who;
+  }
+  // (q sitting, or just sat down and about to: the time they meant to sit, or what is left of it, is sat out at the new place)
+  function stepAside(q, v, now = false) {
+    const t = q.task, st = t && t.steps[now ? t.i + 1 : t.i]; if (!t || deciding === q || !SHIFTS.has(t.k) || !st || st[0] !== 'do' || q.leg || q.asleep || q.in || q.io) return false;
+    const left = now ? st[1] : Math.round((t.t1 - S.ms) / 1000); if (!(left > 60)) return false;
+    const s = seat(q, v, 1.9, q.x, q.z); if (!(apartNext && apartNext[0] === q.id && apartNext[1] === S.ms)) { spotNext = null; apartNext = null; return false; }
+    const who = apartNext[2].map(C.living).filter((x) => x && nearBy(q, x)), x = who[0]; if (!x) { spotNext = null; apartNext = null; return false; }
+    const why = C.sickSince(q, x);
+    planWhy = [[`sit apart from ${x.name}`, 0, why]];
+    plan(q, t.k, [['go', ...s], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'company', 'fire'], ['do', left, 'sit']], `Moving away from ${x.name}: ${why}.`);
+    return true;
+  }
   // (at: 'door', a caller sat down at a friend's door turning to whoever else is about there, the friend aside: the
   // household of whoever they call on, a neighbour at the next door, one passing; liked or not, as at any other door)
   // (two who came to blows within the hour do not turn to each other for a word: a good talk the moment the fight is over
@@ -1719,7 +1806,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   };
   // (later: what each thinks of it is handed back, [person, thought], to be thought when the talk is over: see talk)
   function chat(p, q, later = null, busy = '') {
-    settle(p); settle(q); C.sickTalk(p, q); if (p.slept) delete p.slept[q.id]; if (q.slept) delete q.slept[p.id];      // (awake, both: see sawIn)
+    settle(p); settle(q); C.sickTalk(p, q); C.sickNews(p, q); if (p.slept) delete p.slept[q.id]; if (q.slept) delete q.slept[p.id];      // (awake, both: see sawIn)
     p.need.social = clamp(p.need.social + 0.35); q.need.social = clamp(q.need.social + 0.25);
     const fit = 1 - (Math.abs(p.g.warm - q.g.warm) + Math.abs(p.g.zest - q.g.zest) + Math.abs(p.g.honest - q.g.honest)) / 1.6, delta = ((fit - 0.32) * 0.26 + (rnd(S) - 0.38) * 0.16) * 0.5;
     const a = like(p, q, delta), b = like(q, p, delta * 0.9);
