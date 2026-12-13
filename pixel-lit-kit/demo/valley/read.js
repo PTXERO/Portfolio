@@ -122,7 +122,7 @@ export function storyCard(sim, st) {
 }
 // The feed: the stories of a stretch of time, newest first, in groups by the day (or the stretch) they belong to.
 export function feed(sim, { reach = 0, big = false, v = 0 } = {}) {
-  const S = sim.S, spanOf = reach === 0 ? { from: Math.max(0, S.t - 30 * 24), to: S.t + 1 } : reach === 1 ? 'year' : 'all';
+  const S = sim.S, spanOf = reach === 0 ? { from: Math.max(0, S.t - 30 * 24), to: S.t + 1, words: 'in the last thirty days' } : reach === 1 ? 'year' : 'all';
   let list = sim.story.stories(spanOf).stories.slice();
   if (big) list = list.filter(BIG);
   if (v) list = list.filter((st) => (st.villages || []).includes(v));
