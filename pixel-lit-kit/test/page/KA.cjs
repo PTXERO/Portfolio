@@ -85,14 +85,16 @@ const SINCE = '(?:since last night|since this morning|since this afternoon|since
     C.plan(p, 'social', [['go', ...C.seat(p, v, 1.9, q.x, q.z)], ['face', fx, fz], ['fx', 'company', 'fire'], ['do', 1800, 'sit']], v.fuel > 0 ? 'Going to sit by the fire.' : 'Going to sit at the hearth.');
     for (let k = 0; k < 600 && !(p.act === 'sit' && !p.leg); k++) sim.stepMs(1000);
     sim.stepMs(2000);
-    const lineOf = (x) => (x.mind.slice().reverse().find((m) => /^Sitting apart from /.test(m[1])) || [0, ''])[1];
+    // (the line about this sick one: with another sick at the fire too, each is kept apart from and said, one line each)
+    const lineOf = (x) => (x.mind.slice().reverse().find((m) => m[1].startsWith(`Sitting apart from ${q.name}: `)) || [0, ''])[1];
+    const lastApart = (x) => (x.mind.slice().reverse().find((m) => /^Sitting apart from /.test(m[1])) || [0, ''])[1];      // (the newest such line, as the card shows it)
     const ring = S.people.filter((x) => !x.gone && C.seatedHere(x, v, fx, fz)).map((x) => [x.name, +Math.hypot(x.x - q.x, x.z - q.z).toFixed(2)]);
     window.__see(fx, fz, p.id); sg.UI.sheet('full'); sg.layout(true); window.__fr(6);
     const card = JSON.stringify(sg.testDoor.ask({ q: 'card', ref: `p${p.id}` }));
     // (what is going through their mind, opened as a tap on it opens it, the newest first)
     const det = document.querySelector('details.sec[data-key="mind"]'); if (det) { det.open = true; det.scrollIntoView({ block: 'start' }); } window.__fr(6);
-    const opened = !!det && det.open && (det.querySelector('ol') || det).textContent.includes(lineOf(p));
-    return { rn: r.name, pn: p.name, r: lineOf(r), p: lineOf(p), dr: Math.hypot(r.x - q.x, r.z - q.z), dp: Math.hypot(p.x - q.x, p.z - q.z), ring, card: card.includes(lineOf(p).replace(/"/g, '\\"')) && !!lineOf(p), text: opened };
+    const opened = !!det && det.open && (det.querySelector('ol') || det).textContent.includes(lastApart(p));
+    return { rn: r.name, pn: p.name, r: lineOf(r), p: lineOf(p), dr: Math.hypot(r.x - q.x, r.z - q.z), dp: Math.hypot(p.x - q.x, p.z - q.z), ring, card: card.includes(lastApart(p).replace(/"/g, '\\"')) && !!lastApart(p), text: opened };
   }, K);
   check(`apart: ${B.rn}, settled again, sits ${B.dr.toFixed(1)} m from ${K.qn} and says why`, B.dr >= 3 && new RegExp(`^Sitting apart from ${K.qn}: (?:she|he) has been coughing ${SINCE}\\.$`).test(B.r), B.r);
   check(`apart: ${B.pn}, coming to the fire after, chooses a place ${B.dp.toFixed(1)} m from ${K.qn} and says why`, B.dp >= 3 && new RegExp(`^Sitting apart from ${K.qn}: (?:she|he) has been coughing ${SINCE}\\.$`).test(B.p), B.p);

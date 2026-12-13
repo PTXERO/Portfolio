@@ -338,9 +338,12 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   }
   async function sharedStart() {
     sharedMod = await import(`../saga/page/shared.js${new URL(import.meta.url).search}`);
+    // (the sim's own hash of a world's text, handed to shared.js, which opens no world sent without it: build 45)
+    const { hashText } = await import(`../saga/stats.js${new URL(import.meta.url).search}`);
     let first = null; const ready = new Promise((r) => { first = r; });
     tell('shared', sharedNow);
     link = sharedMod.connect(sharedMod.serverUrl(query), {
+      hash: hashText,
       world: (text, head) => {
         let w; try { w = createSim({ state: text }); } catch (e) { console.warn('The shared valley sent could not be opened.', e); sharedNow.st = 'bad'; sharedNow.line = 'The shared valley sent could not be opened. This page asks again soon.'; return tell('shared', sharedNow); }
         sharedNow.st = 'live'; sharedNow.line = ''; sharedNow.valley = head.valley;
