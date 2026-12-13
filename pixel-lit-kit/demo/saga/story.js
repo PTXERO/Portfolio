@@ -1346,7 +1346,7 @@ export function storyOf(S, o = {}) {
   // cause(story) -> { lines: [{ text, t, date, id, from }], nature, none }: a few short sentences, the nearest first and
   // the oldest last, each made only from what the sim kept as it happened (from: what each rests on, for the checker:
   // 'set' and 'bad' a fight's d.set and d.bad, 'first' the pair's first fight on record, 'sick' a line of a sickness's
-  // true chain (C.sickBecause), 'foul' why the water was foul, 'knew' that nobody knew, 'wed' the parents' wedding, 'plan'
+  // true chain (C.sickBecause), 'foul' why the water was foul, 'knew' that nobody knew, 'wed' the parents' wedding, 'court' the two walking out, 'plan'
   // a building's plan, whose own line says why it was marked out, 'why'
   // the story's cause of another kind and 'back' that line's own). nature: nothing caused it but the world's own turning
   // (the weather, the seasons, the land bearing, beasts coming and going, a birth, a death of old age); none: the line for a
@@ -1389,7 +1389,12 @@ export function storyOf(S, o = {}) {
   // a sickness's true chain as the sim kept it (o.sickBecause), each line with the date of the line that says it
   function sickCause(e, out) {
     const b = o.sickBecause ? o.sickBecause(e) : null; if (!b) return false;
-    for (const l of b.lines) { const x = lineAt(l.ev), t = x ? x.t : l.t ?? null; out.push({ text: l.text, t, date: t != null ? label(t) : '', id: x ? x.id : null, from: l.knew ? 'knew' : l.foul ? 'foul' : 'sick', ids: l.ids }); }
+    // (a line of why the water was foul with no hour of its own goes under the hour of the case it follows; that nobody
+    // knew stays the last, kept within the four lines told)
+    let prev = null; const told4 = [];
+    for (const l of b.lines) { const x = lineAt(l.ev), t = x ? x.t : l.t ?? prev; prev = t; told4.push({ text: l.text, t, date: t != null ? label(t) : '', id: x ? x.id : null, from: l.knew ? 'knew' : l.foul ? 'foul' : 'sick', ids: l.ids }); }
+    if (told4.length > 4 && told4[told4.length - 1].from === 'knew') told4.splice(3, told4.length - 4);
+    out.push(...told4);
     return true;
   }
   function cause(st) {
@@ -1402,6 +1407,11 @@ export function storyOf(S, o = {}) {
       const par = lead.who.slice(0, 2).filter((id) => person(id) && !lead.who.slice(2).includes(id)), ps = person(lead.who[0]);
       const wed = par.length === 2 ? S.events.find((x) => x.type === 'wedding' && x.t < lead.t && x.who.includes(par[0]) && x.who.includes(par[1])) : null;
       if (wed && ps) out.push({ text: told(wed), t: wed.t, date: label(wed.t), id: wed.id, from: 'wed' });
+    }
+    // (a wedding: the day the two began walking out together, which says why)
+    if (!out.length && st.kind === 'wedding' && lead && lead.type === 'wedding') {
+      const [a, b] = lead.who, ct = S.events.filter((x) => x.type === 'court' && x.t < lead.t && x.who.includes(a) && x.who.includes(b)).pop();
+      if (ct) out.push({ text: told(ct), t: ct.t, date: label(ct.t), id: ct.id, from: 'court' });
     }
     if (!out.length && st.why && st.why.id != null) {
       const w = lineAt(st.why.id);

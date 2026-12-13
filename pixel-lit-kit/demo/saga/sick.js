@@ -663,7 +663,7 @@ export function installSick(C) {
   function foulLines(src, fw) {
     const well = !!wellAt(src[1], src[2], 3), k = src[3], who = k === 'village' || k === 'carcass' ? null : C.anyone(src[4]);
     if (k === 'village') {
-      const v = village(src[4]), V = v ? v.name : 'the village', n = fw && fw[0] > 0 ? fw[0] : 0, H = n ? `${n === 1 ? 'a house' : `${n} houses`} of ${V}` : `the houses of ${V}`;
+      const v = village(src[4]), V = v ? v.name : 'the village', n = fw && fw[0] > 0 ? fw[0] : 0, H = n ? `${n === 1 ? 'a home' : `${n} homes`} of ${V}` : `the homes of ${V}`;
       let s = well ? `The well stands among ${H}, and what they throw out seeps down into it` : `The water there runs below ${H}, and what they throw out washes into it`;
       if (fw && fw[1] === 1) s += ', and the rain was washing it in';
       if (fw && fw[2] != null && fw[2] >= 18) s += `${fw[1] === 1 ? '; ' : ', and '}the warm days made it worse`;
@@ -692,8 +692,10 @@ export function installSick(C) {
     for (let i = 0; i < lines.length; i++) {
       const ev = C.eventById(lines[i].ev), src = ev?.d?.src; if (!src || src[0] !== 'w') continue;
       const f = foulLines(src, ev.d.fw), o2 = obById(ev.d.ob), vv = village(ev.v ?? o2?.v);
-      if (!(o2?.say?.k === 'river')) f.push({ text: `No one in ${vv ? vv.name : 'the village'} knew the ${wellAt(src[1], src[2], 3) ? 'well' : 'water'} had gone bad.`, ev: null, ids: [], knew: true });
-      lines.splice(i + 1, 0, ...f); break;
+      lines.splice(i + 1, 0, ...f);
+      // (that nobody knew goes last, the end of the little story)
+      if (!(o2?.say?.k === 'river')) lines.push({ text: `No one in ${vv ? vv.name : 'the village'} knew the ${wellAt(src[1], src[2], 3) ? 'well' : 'water'} had gone bad.`, ev: null, ids: [], knew: true, t: ev.t });
+      break;
     }
     const say = ob?.say ? { text: cap(ob.say.text.replace(/^They say /, '')), right: ob.say.right, seen: !!ob.say.seen, k: ob.say.k, ids: ob.say.ref ? [ob.say.ref] : [] } : null;
     return { lines, say, village: v ? v.name : 'The village' };
