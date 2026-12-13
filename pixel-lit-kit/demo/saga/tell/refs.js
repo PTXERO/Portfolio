@@ -3,11 +3,11 @@
 // wherever it runs, and the page asks them through the one route (demo/saga/tell.js, page/route.js).
 //   toldShell(env) -> a shell (page/shell.js createShell) with worldRefs() and telling(): the one a teller holds, bound to
 //                     the world it tells of
-import { BUILD } from '../build.js?b=48';
-import { NAME } from '../town.js?b=48';
-import { num as words } from '../legends.js?b=48';
-import { createShell } from '../page/shell.js?b=48';
-import { customKey, refOf } from '../page/refs.js?b=48';
+import { BUILD } from '../build.js?b=49';
+import { NAME } from '../town.js?b=49';
+import { num as words } from '../legends.js?b=49';
+import { createShell } from '../page/shell.js?b=49';
+import { customKey, refOf } from '../page/refs.js?b=49';
 
 // --- the world's own refs: what build 25's world holds, read through the bound sim -----------------------------------
 // A list of records found by id: an index made once and kept while the list is the same list, at the same length, with
