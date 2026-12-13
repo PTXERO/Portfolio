@@ -5,8 +5,8 @@
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
-import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=44';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=44';
+import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=45';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=45';
 
 // The kinds, in the villagers' own words. air/touch: dose per weighted hour together; body: weighted hours a body
 // gives whoever carries and buries it; water: dose per drink per unit of fouling. inc/pre/post/dur in days.
@@ -140,7 +140,7 @@ export function installSick(C) {
     if (!g) { EX[i] = b.x; EZ[i] = b.z; } else { const f = clamp((S.ms - g[2]) / (g[5] - g[2])); EX[i] = g[0] + (g[3] - g[0]) * f; EZ[i] = g[1] + (g[4] - g[1]) * f; }
     EI[i] = b.in || 0; EA[i] = q.age < WALKS || b.asleep ? 1 : 0; EH[i] = pass;
   };
-  // --- (build 44) who knows that somebody is sick with something catching, and how they came to know it ---------------
+  // --- (build 45) who knows that somebody is sick with something catching, and how they came to know it ---------------
   // A case's `kn` lists [id, how, t, by] for each who knows of it: 'saw' (saw them sick: awake under the same roof, or out of
   // doors within SEEN metres of them, both awake, in the hour's look), 'told' (in a talk with `by`, who knew). Only a case
   // of something catching that has shown (p.sick with a strain: from its first fever until it ends) is known this way:

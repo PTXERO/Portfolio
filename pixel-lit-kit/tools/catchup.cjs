@@ -1,4 +1,4 @@
-// Emberwick Saga: how long the ten-year valley takes to catch up on a phone (build 44). Playwright, as test/page/NF.cjs
+// Emberwick Saga: how long the ten-year valley takes to catch up on a phone (build 45). Playwright, as test/page/NF.cjs
 // opens it: 390 x 844, touch, the world of ten years (test/fixtures/saga-b24-y10.json.gz, 125 people) lived on in node to
 // 20:00 and bound at a standstill, then set going at rate 1 and the clock pushed on as a phone's is while it sleeps. The
 // CPU is slowed 4x through the DevTools protocol, as R0 slows it for its first frame on a phone (the page and, attached

@@ -10,8 +10,8 @@
 // After it, each book has its small '?', and no book opens with a paragraph of explanation.
 // It schedules nothing: it changes when somebody taps (and is read again with the furniture's second while it shows,
 // written only where it changed), and its marks are classes on the furniture.
-import { UI } from './hub.js?b=44';
-import { askNow } from './route.js?b=44';
+import { UI } from './hub.js?b=45';
+import { askNow } from './route.js?b=45';
 
 export function installPage() { UI.setting('coached', { default: false }); }
 

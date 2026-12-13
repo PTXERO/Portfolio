@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Emberwick Saga: what a villager costs as the valley fills and ages (build 44). Node, headless, no browser.
+// Emberwick Saga: what a villager costs as the valley fills and ages (build 45). Node, headless, no browser.
 // It separates "more people" from "more years": the same seed (7) fresh and ten years on (the ten-year world kept with the
 // tests, 125 people in five villages), each as it is and each forced to more people. Forcing lifts the cap on villages
 // (createSim's test-only opts.cap) and brings in households of newcomers through the sim's own door for strangers

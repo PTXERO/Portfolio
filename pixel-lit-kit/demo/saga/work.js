@@ -1,10 +1,10 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=44';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=44';
-import { BUILD, needOf, needBy } from './build.js?b=44';
-import { NAME } from './town.js?b=44';
-import { num } from './legends.js?b=44';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=45';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=45';
+import { BUILD, needOf, needBy } from './build.js?b=45';
+import { NAME } from './town.js?b=45';
+import { num } from './legends.js?b=45';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -531,7 +531,7 @@ export function installWork(C) {
     const q = C.living(id); if (!q) { note(p, `${C.anyone(id)?.name ?? 'They'} is dead.`); return false; }
     if (!beside(p, q)) { p.task.holds = 0; p.task.steps.splice(p.task.i + 1, 0, ['fx', 'tendee', id]); return; }      // (got up and went before it was done: after them)
     const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY); if (C.courtable(q, p)) C.courtNote(q, p, 'k');      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
-    // (build 44: one who knew it was catching, and saw to them all the same, says why: their own, or somebody must)
+    // (build 45: one who knew it was catching, and saw to them all the same, says why: their own, or somebody must)
     if (C.knowsSick(p, q)) { const w = C.kinWord(p, q), she = q.sex === 'f' ? 'she' : 'he'; note(p, `Saw to ${q.name}, though ${C.sickSince(p, q)}: ${w ? `${she} is my ${w}` : `${she} needed seeing to`}.`); }
     const said = q.asleep || q.age < WALKS ? '' : `${p.name} came and saw to me.`; if (said) note(q, said); C.release(p, (x) => (x === q ? said : ''));      // (a babe in arms says nothing of it)
     // (a tale of sitting up "night after night" counts the nights spent with this one patient, between sunset and sunrise)

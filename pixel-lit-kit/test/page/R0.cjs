@@ -642,19 +642,19 @@ async function speed(A, B, look, B0) {
   // leaves alone with theirs; wild.js's hour that walks the trip; acts.js's look over the ground; shape.js's trip kept with
   // the village; the page's stamp), each file's bytes against build 42's (5f0f34f), counted apart likewise. sim.js's,
   // stats.js's and story.js's are F0's, and tell/cards.js the shell's, as before)
-  // (as build 43 left them, c748ea8: what build 44 then changed in the same files is counted with build 44's, below)
+  // (as build 43 left them, c748ea8: what build 45 then changed in the same files is counted with build 45's, below)
   const at43 = (f) => { try { return execSync(`git show c748ea8:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
   const b43 = ['demo/saga/town.js', 'demo/saga/wild.js', 'demo/saga/page/acts.js', 'demo/saga/shape.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
     .reduce((n, f) => n + Math.max(0, at43(f) - at42(f)), 0);
   console.log(`     (build 43 apart: no new file, net ${b43} bytes)`);
-  // (and since build 44 keeping apart from the sick, and room for more people: no new file; what build 44 changed in the
+  // (and since build 45 keeping apart from the sick, and room for more people: no new file; what build 45 changed in the
   // files a load asks for (sick.js's who knows of a case and how; work.js's one who sees to the sick all the same; shape.js's
   // the task's `apart` kept; legends.js's and world.js's speed; town.js's test-only cap on villages; the page's stamp), each
   // file's bytes against build 43's (c748ea8), counted apart likewise. sim.js's is F0's, as before)
-  const b44 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
+  const b45 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
     .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at43(f)), 0);
-  console.log(`     (build 44 apart: no new file, net ${b44} bytes)`);
-  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b44;
+  console.log(`     (build 45 apart: no new file, net ${b45} bytes)`);
+  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b45;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
     `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), the route's and the teller's ${(b37 / 1024).toFixed(1)} KB (build 37: ${(b37new / 1024).toFixed(1)} KB of new files, the route, the page's books, the teller and its base, refs, lines and map, and ${((b37 - b37new) / 1024).toFixed(1)} KB in the files a load asked for already; the shell's files, where they now live, ${((ui - ui36) / 1024).toFixed(1)} KB against build 36's), the hand's ${(b39 / 1024).toFixed(1)} KB (build 39: the belt, ${(b39new / 1024).toFixed(1)} KB, a new file, and ${((b39 - b39new) / 1024).toFixed(1)} KB in the files a load asked for already: the world's allowance and tallest strike, the argued line's hour, the teller's belt, the sign at the press), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms on the busy world lived at 1x, the people walking, at a laptop's size, against build 24 as it was shipped

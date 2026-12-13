@@ -15,7 +15,7 @@
 //   saga-b34-court.json.gz the courting world (build 34, ST4): saga-b24-y10 with two pairs made free to court and fond of each
 //                          other, lived on 60 days a day at a time by build WORLD: a courtship that ends in a wedding, and one
 //                          that fades when their talks go badly and one cools toward the other
-//   saga-g3-start.json.gz  where golden point G3 starts: seed 12 lived to day 362 of its first year (30-day strides)
+//   saga-g3-start.json.gz  where golden point G3 starts: seed 36 lived to day 362 of its first year (30-day strides)
 //   golden.json            the golden points: digests (stats.js) at checkpoints, the same whether stepped a minute or an hour
 //                          at a time; G1 seed 3 days 0-60; G2 the y3 world across Martinmas and the harvest; G3 the year's
 //                          turn with a birth and a death in it
@@ -36,8 +36,9 @@
 //                          set against ensemble.json: within the chaos, or which headline statistics moved; about five
 //                          minutes on four cores)
 // --dir is the sim that makes the measuring fixtures, golden.json, ensemble.json, ensemble-calib.json and rnd-stream.json
-// (default demo/saga): they record the world of build WORLD (34, the last build to change the world: courtship before
-// a wedding, and a village with no seed corn sowing from its grain; before it build 33: wars, a village's watch over its
+// (default demo/saga): they record the world of build WORLD (45, the last build to remake them: keeping apart from the
+// sick moved the young set's year and G3's span, and G3 moved to seed 36, where a death still comes in the span; before it
+// build 34: courtship before a wedding, and a village with no seed corn sowing from its grain; before it build 33: wars, a village's watch over its
 // store and offers of peace, blame held until something new is seen; and build 27: the fire's
 // wood kept, a gathering's fire fed). The saved worlds of build 24 (saga-b24-y3, saga-b24-y10, saga-chain-b24,
 // saga-g3-start) stay build 24's: they are made and checked by build 24's own sim (79edf51), as the saga-bNN-d40 are by
@@ -55,7 +56,7 @@ import { pathToFileURL, fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(HERE, '..');
-export const WORLD = 34;                                                  // (the build whose world the measuring fixtures record)
+export const WORLD = 45;                                                  // (the build whose world the measuring fixtures record)
 export const FIX = path.join(ROOT, 'test/fixtures');
 const args = (argv = process.argv.slice(2)) => Object.fromEntries(argv.map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
 const DAY = 24 * 3600000;
@@ -90,7 +91,7 @@ function oldDir(n, A) {
 export const POINTS = {
   G1: { about: 'seed 3, a fresh valley, from day 0 to day 60', start: { seed: 3 }, days: 60, marks: [0, 1, 2, 5, 10, 20, 30, 45, 60] },
   G2: { about: 'the year-3 world (saga-b24-y3) from day 230 of its year to day 280: Martinmas (day 236) and the harvest (day 274)', start: { fixture: 'saga-b24-y3.json.gz' }, days: 50, marks: [0, 1, 2, 5, 10, 20, 30, 40, 50], want: ['cull', 'harvest'] },
-  G3: { about: 'seed 12 from day 362 of its first year to day 22 of its second, over the year\'s turn (2.75 days in), with a birth and a death', start: { fixture: 'saga-g3-start.json.gz' }, days: 25, marks: [0, 1, 2, 3, 4, 5, 10, 15, 20, 25], births: 1, deaths: 1 },
+  G3: { about: 'seed 36 from day 362 of its first year to day 22 of its second, over the year\'s turn (2.75 days in), with a birth and a death', start: { fixture: 'saga-g3-start.json.gz' }, days: 25, marks: [0, 1, 2, 3, 4, 5, 10, 15, 20, 25], births: 1, deaths: 1 },
 };
 const MINUTE = 60000, HOUR = 3600000;
 function openPoint(M, pt) { return pt.start.fixture ? M.createSim({ state: readFixture(pt.start.fixture) }) : M.createSim({ seed: pt.start.seed }); }
@@ -219,7 +220,7 @@ RECIPES['saga-chain-b24.json.gz'] = {
   about: 'saga-b24-y3 lived 10 days, a stranger with the cough sent to its first peopled village (C.sickForce), 18 days more', after: ['saga-b24-y3.json.gz'], world: 24,
   make: async (A, M) => { const w = live(M.createSim({ state: readFixture('saga-b24-y3.json.gz') }), 10, 1), v = w.S.villages.find((u) => u.pop > 0); if (!w.C.sickForce(v, 'cough')) throw new Error('the stranger did not come'); return live(w, 18, 1).save(); },
 };
-RECIPES['saga-g3-start.json.gz'] = { about: 'seed 12 lived to day 362 (its first year, day 362) in 30-day strides', world: 24, make: async (A, M) => live(M.createSim({ seed: 12 }), 362).save() };
+RECIPES['saga-g3-start.json.gz'] = { about: 'seed 36 lived to day 362 (its first year, day 362) in 30-day strides (build 45: seed 12 until then, whose span lost its death to the chaos)', world: 24, make: async (A, M) => live(M.createSim({ seed: 36 }), 362).save() };
 RECIPES['saga-b33-war.json.gz'] = {
   about: 'saga-b24-y10 with Emberwick and Millwick set at odds (-0.7 each way) and Emberwick\'s store emptied, lived on 120 days a day at a time by build 33 (01076a1, its own code since build 34 changed the world): raids, a war begun by them, its watch, and its ending (ST3)', after: [], world: 33,
   make: async (A, M) => { const w = M.createSim({ state: readFixture('saga-b24-y10.json.gz') }), S = w.S, V = (n) => S.villages.find((v) => v.name === n), a = V('Emberwick'), b = V('Millwick');

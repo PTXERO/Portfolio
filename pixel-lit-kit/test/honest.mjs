@@ -16,7 +16,7 @@
 //             --full: 1:0:60,7:0:60,13:0:60,7:912:60,13:912:60,1:912:190,1:1010:20:1 — three fresh springs, three lived-in summers
 //             (two and a half years on, children about), seed 1 on through autumn and its third winter, and a staged
 //             run in that winter (a fourth field of 1: see staging(); the pot emptied at dawn, the fire put out at night,
-//             a death, a wedding, so the rules for those are tried every time). A fourth field of 2 (build 44): a cough
+//             a death, a wedding, so the rules for those are tried every time). A fourth field of 2 (build 45): a cough
 //             brought to every village on the first morning, and nothing else staged (e.g. --runs=1:912:12:2).
 //   --every   sim minutes between looks at everyone (what a watcher could see on the card)
 //   --cache   where worlds lived through unwatched are kept, by seed, days and a hash of the sim's source
@@ -213,7 +213,7 @@ rule('warn-line', { kind: 'say', sev: 'false', tpl: 'A white heron circled over 
 rule('warn-why', { kind: 'why', sev: 'false', tpl: 'wonder at the heron / keep watch for the wolves / go and fight the fire / go in from the wolves (fire) / gather food against hunger / heed the heron / go in before the storm (out of the storm) · a white heron circled over {V} at {T}, and wolves were N m from {V} / ...', claim: 'as it is weighed: as for warn-line, with the numbers the Chronicle gives' });
 rule('heal-said', { kind: 'event', sev: 'false', tpl: '(chronicle) At {T}, by your hand, {P}\'s {illness}( and {Q}\'s {illness}) eased(. {C}( and N others) saw it).', claim: 'each named is sick with that illness and the case was eased by this blessing (kept with the case, how bad it was before and after: never worse); those who saw it are awake and under the same roof as one eased, or out of doors within 4 m; N as said' });
 rule('heal-line', { kind: 'say', sev: 'false', tpl: 'My {illness} eased at {T}.( Sitting up.) / Saw {P}\'s {illness} ease at {T}. (and the reason: sit up · my {illness} eased at {T})', claim: 'my case (or P\'s) of that illness was eased by a blessing at T; sitting up: I was lying abed and am sitting up now; who saw it was beside P as it eased' });
-// (build 44) keeping apart from the sick: who knows somebody is sick, how they came to know, and the lines of those who keep apart (or do not)
+// (build 45) keeping apart from the sick: who knows somebody is sick, how they came to know, and the lines of those who keep apart (or do not)
 rule('knew-sick', { kind: 'event', sev: 'unknowable', tpl: '(the record that p knows of q\'s sickness: saw / told by r)', claim: 'q is sick with something catching that has shown; "saw": p is awake and under the same roof as q (not in the doorway), or both are out of doors, q awake, within 10 m; "told": r knew of it already and is beside p, awake, talking (within 4.6 m); never one who knew already' });
 rule('apart-said', { kind: 'mind', sev: 'false', tpl: 'Sitting apart from {Q}: she has been coughing since yesterday. / Moving away from {Q}: ... / Working apart from {Q}: ...', claim: 'Q is sick with that illness (catching, shown) and I know it (saw it or was told), since the time the words say (when I first knew, as the calendar puts it); "she" or "he" as Q is; Q is not my own; sitting apart: Q sits or has a place at the fire and my place is 3 m or more from theirs; moving away: Q sits within 3.6 m of me and the place I go to is 3 m or more from them; working apart: Q is at the same job as I am' });
 rule('apart-why', { kind: 'why', sev: 'false', tpl: 'sit apart from {Q} · she has been coughing since yesterday', claim: 'as apart-said, weighed as I move away' });
@@ -1000,16 +1000,16 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (!said) return null;
     return (q.in ? p.in === q.in : !p.in && dist(p, q) < 4.05) ? null : ['not-beside', brief(q, p)];
   }
-  // (build 44) keeping apart from the sick. What p knows of q's sickness is read from the record the sim keeps with the case
+  // (build 45) keeping apart from the sick. What p knows of q's sickness is read from the record the sim keeps with the case
   // (each entry checked as it is written: knew-sick), and the words for since when from when p first knew.
-  const SINCE44 = '(since last night|since this morning|since this afternoon|since this evening|since yesterday|for days)';
-  const RE_APART44 = new RegExp(`^(Sitting apart from|Moving away from|Working apart from) (\\S+): (she|he) has been (.+?) ${SINCE44}\\.$`);
-  const RE_KINBY44 = new RegExp(`^Sitting by (\\S+) though (she|he) has been (.+?) ${SINCE44}: (she|he) is my (\\w+)\\.$`);
-  const RE_SAWTO44 = new RegExp(`^Saw to (\\S+), though (she|he) has been (.+?) ${SINCE44}: (she|he) (?:is my (\\w+)|needed seeing to)\\.$`);
-  const kinOf44 = (p, q) => (p.spouse === q.id ? (q.sex === 'f' ? 'wife' : 'husband') : p.mother === q.id ? 'mother' : p.father === q.id ? 'father' : q.mother === p.id || q.father === p.id ? (q.sex === 'f' ? 'daughter' : 'son') : (p.mother && p.mother === q.mother) || (p.father && p.father === q.father) ? (q.sex === 'f' ? 'sister' : 'brother') : '');
-  const sickName44 = (name, p) => { const all = S.people.filter((q) => !q.gone && q.name === name); return all.find((q) => q.sick && q.sick.s && q.village === p.village) || all.find((q) => q.sick && q.sick.s) || all[0] || null; };
+  const SINCE45 = '(since last night|since this morning|since this afternoon|since this evening|since yesterday|for days)';
+  const RE_APART45 = new RegExp(`^(Sitting apart from|Moving away from|Working apart from) (\\S+): (she|he) has been (.+?) ${SINCE45}\\.$`);
+  const RE_KINBY45 = new RegExp(`^Sitting by (\\S+) though (she|he) has been (.+?) ${SINCE45}: (she|he) is my (\\w+)\\.$`);
+  const RE_SAWTO45 = new RegExp(`^Saw to (\\S+), though (she|he) has been (.+?) ${SINCE45}: (she|he) (?:is my (\\w+)|needed seeing to)\\.$`);
+  const kinOf45 = (p, q) => (p.spouse === q.id ? (q.sex === 'f' ? 'wife' : 'husband') : p.mother === q.id ? 'mother' : p.father === q.id ? 'father' : q.mother === p.id || q.father === p.id ? (q.sex === 'f' ? 'daughter' : 'son') : (p.mother && p.mother === q.mother) || (p.father && p.father === q.father) ? (q.sex === 'f' ? 'sister' : 'brother') : '');
+  const sickName45 = (name, p) => { const all = S.people.filter((q) => !q.gone && q.name === name); return all.find((q) => q.sick && q.sick.s && q.village === p.village) || all.find((q) => q.sick && q.sick.s) || all[0] || null; };
   // (q is sick with something catching, p knows it, and the words say what and since when as p knows it)
-  function knew44(p, q, pron, ing, since) {
+  function knew45(p, q, pron, ing, since) {
     if (!q) return ['no-such-person', 'nobody of that name'];
     const c = q.sick; if (!c || !c.s || !ILL[c.k] || !ILL[c.k].catch) return ['not-sick', `${q.name} is ${c ? `sick with ${c.k}, which is not catching` : 'not sick'}`];
     if (ILL[c.k].ing !== ing) return ['wrong-illness', `${q.name} is ${ILL[c.k].ing}`];
@@ -1018,9 +1018,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (k[2] > S.t + 1e-6 || k[2] < c.t0 - 1e-6) return ['when', `known from ${clock(k[2])}, the case from ${clock(c.t0)}`];
     const words = C.sinceWhen(k[2]); return words === since ? null : ['since', `${p.name} knew of it ${words}`];
   }
-  function chkApart44(p, m) {
-    const q = sickName44(m[2], p), r = knew44(p, q, m[3], m[4], m[5]); if (r) return r;
-    if (kinOf44(p, q)) return ['own', `${q.name} is ${p.name}'s ${kinOf44(p, q)}`];
+  function chkApart45(p, m) {
+    const q = sickName45(m[2], p), r = knew45(p, q, m[3], m[4], m[5]); if (r) return r;
+    if (kinOf45(p, q)) return ['own', `${q.name} is ${p.name}'s ${kinOf45(p, q)}`];
     const t = p.task, sp = (x) => (x.task && x.task.spot && x.task.spot.length > 3 ? [x.task.spot[2], x.task.spot[3]] : at(x));
     if (m[1] === 'Working apart from') return t && q.task && t.k === q.task.k && t.j !== undefined && t.j === q.task.j ? null : ['not-same-job', `${q.name}: ${q.task ? q.task.k : 'idle'}, ${p.name}: ${t ? t.k : 'idle'}`];
     const v = vil(p); if (!v) return ['no-village', p.name];
@@ -1030,20 +1030,20 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const g = goal(p); if (dist(p, q) >= 3.6) return ['not-near', `${f1(dist(p, q))} m from ${q.name}`];
     return g && dist(g, sp(q)) >= 3 ? null : ['not-apart', g ? `going to ${f1(dist(g, sp(q)))} m from ${q.name}` : 'going nowhere'];
   }
-  function chkKinBy44(p, m) {
-    const q = sickName44(m[1], p), r = knew44(p, q, m[2], m[3], m[4]); if (r) return r;
+  function chkKinBy45(p, m) {
+    const q = sickName45(m[1], p), r = knew45(p, q, m[2], m[3], m[4]); if (r) return r;
     if (m[5] !== m[2]) return ['pronoun', m[5]];
-    if (kinOf44(p, q) !== m[6]) return ['not-kin', `${q.name} is ${kinOf44(p, q) ? `${p.name}'s ${kinOf44(p, q)}` : 'not of their own'}`];
+    if (kinOf45(p, q) !== m[6]) return ['not-kin', `${q.name} is ${kinOf45(p, q) ? `${p.name}'s ${kinOf45(p, q)}` : 'not of their own'}`];
     return dist(p, q) < 3 ? null : ['not-by', `${f1(dist(p, q))} m from ${q.name}`];
   }
-  function chkSawTo44(p, m) {
-    const q = sickName44(m[1], p), r = knew44(p, q, m[2], m[3], m[4]); if (r) return r;
+  function chkSawTo45(p, m) {
+    const q = sickName45(m[1], p), r = knew45(p, q, m[2], m[3], m[4]); if (r) return r;
     if (m[5] !== m[2]) return ['pronoun', m[5]];
-    if ((m[6] || '') !== kinOf44(p, q)) return ['not-kin', `${q.name} is ${kinOf44(p, q) ? `${p.name}'s ${kinOf44(p, q)}` : 'not of their own'}`];
+    if ((m[6] || '') !== kinOf45(p, q)) return ['not-kin', `${q.name} is ${kinOf45(p, q) ? `${p.name}'s ${kinOf45(p, q)}` : 'not of their own'}`];
     return (q.in ? p.in === q.in : !p.in && dist(p, q) <= 2.45) ? null : ['not-beside', brief(q, p)];
   }
   // (the record as it is written: p comes to know of q's sickness, by seeing it or being told by r)
-  function knewRes44(q, p, how, by) {
+  function knewRes45(q, p, how, by) {
     const c = q.sick; if (!c || !c.s || !ILL[c.k] || !ILL[c.k].catch) return ['not-sick', `${q.name} is not sick with anything catching`];
     if ((c.kn || []).some((x) => x[0] === p.id)) return null;                              // (known already: nothing is written)
     if (p.asleep) return ['asleep', `${p.name} is asleep`];
@@ -1238,9 +1238,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (C.warnAt && (m = text.match(RE_WARN))) event('warn-line', p, text, chkWarn(p, m, true), e);
     if (C.healAt && (m = text.match(RE_EASED))) event('heal-line', p, text, chkEased(p, m, true), e);
     if (C.tripHour && (m = text.match(/^Staying in (.+?): (.+)\.$/))) event('stay-said', p, text, chkStay43(p, m), e);      // (build 43)
-    if (C.knowsSick && (m = text.match(RE_APART44))) event('apart-said', p, text, chkApart44(p, m), e);      // (build 44)
-    if (C.knowsSick && (m = text.match(RE_KINBY44))) event('kin-by-sick', p, text, chkKinBy44(p, m), e);
-    if (C.knowsSick && (m = text.match(RE_SAWTO44))) event('tend-though', p, text, chkSawTo44(p, m), e);
+    if (C.knowsSick && (m = text.match(RE_APART45))) event('apart-said', p, text, chkApart45(p, m), e);      // (build 45)
+    if (C.knowsSick && (m = text.match(RE_KINBY45))) event('kin-by-sick', p, text, chkKinBy45(p, m), e);
+    if (C.knowsSick && (m = text.match(RE_SAWTO45))) event('tend-though', p, text, chkSawTo45(p, m), e);
     if (C.tripHour && text === p.say && p.task && p.task.i === 0 && !p.task.t1 && (m = text.match(RE_SCOUT43))) event('scout-said', p, text, chkScout43(p, m), e);
     if (C.tripHour && text === p.say && p.task && p.task.i === 0 && !p.task.t1 && (m = text.match(RE_LEAVE43))) event('leave-said', p, text, leaveRes(p, m), e);
     if (C.shelter && /^(?:The storm has passed|The sky is quiet again)\.$/.test(text)) event('storm-passed', p, text, S.shel ? ['still-on', 'the shelter is still on'] : S.weather.kind === 'storm' ? ['storm', 'it is storming'] : null, e);
@@ -1430,7 +1430,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (typeof why === 'string' && C.calmAt && label === 'come out') { const m2 = why.match(/^(?:the storm broke up|the storm that was gathering faded) at (\d\d:\d\d)$/); event('calm-out', p, line, m2 ? (p.task && p.task.k === 'calmed' ? chkCalm(p, m2[1]) : null) : ['unknown-form', why], list); }
       if (typeof why === 'string' && C.tripHour && (label === 'go and look at new ground' || label === 'tell of the new ground' || (label === 'go and listen' && / walked out to look at new ground and (?:is|was) telling of it$/.test(why)))) event('scout-why', p, line, chkScoutWhy43(p, label, why), list);      // (build 43)
       if (typeof why === 'string' && C.tripHour && (label === 'go and settle' || label === 'go and live elsewhere') && p.task && p.task.k === 'settle') event('leave-said', p, line, leaveWhy43(p, why), list);
-      if (typeof why === 'string' && C.knowsSick && (m = label.match(/^sit apart from (\S+)$/))) { const m2 = why.match(new RegExp(`^(she|he) has been (.+?) ${SINCE44}$`)); event('apart-why', p, line, m2 ? chkApart44(p, [line, 'Moving away from', m[1], m2[1], m2[2], m2[3]]) : ['unknown-form', why], list); }      // (build 44)
+      if (typeof why === 'string' && C.knowsSick && (m = label.match(/^sit apart from (\S+)$/))) { const m2 = why.match(new RegExp(`^(she|he) has been (.+?) ${SINCE45}$`)); event('apart-why', p, line, m2 ? chkApart45(p, [line, 'Moving away from', m[1], m2[1], m2[2], m2[3]]) : ['unknown-form', why], list); }      // (build 45)
       if (typeof why === 'string' && C.healAt && label === 'sit up') { const m2 = why.match(/^my (.+) eased at (\d\d:\d\d)$/); event('heal-line', p, line, m2 ? chkEased(p, [why, m2[1], m2[2], null], false) : ['unknown-form', why], list); }
       // (a reason that says the weather says it as it is when weighed: rain in a storm too, snow only in snow)
       if (typeof why === 'string' && (m = why.match(/^(?:it (?:is|was) (raining|snowing)|there (?:is|was) a (storm))$/))) { const wk = S.weather.kind, ok = m[1] === 'raining' ? wk === 'rain' || wk === 'storm' : m[1] === 'snowing' ? wk === 'snow' : wk === 'storm'; event('wet-claim', p, line, ok ? null : ['weather', `the weather was ${wk}`], list); }
@@ -1919,9 +1919,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       event('heal-reach', q || p, `${p.name} tends ${q ? q.name : C.anyone(id)?.name ?? '#' + id}${e ? `: "${e[1]}"` : ''}`, res, e);
       return r;
     };
-    // (build 44) who comes to know that somebody is sick: each record as it is written
-    const know44 = C.sickKnow; if (know44) C.sickKnow = (q, p, how, by = 0) => {
-      const had = !!(q.sick && (q.sick.kn || []).some((x) => x[0] === p.id)), res = had ? null : knewRes44(q, p, how, by), r = know44(q, p, how, by);
+    // (build 45) who comes to know that somebody is sick: each record as it is written
+    const know45 = C.sickKnow; if (know45) C.sickKnow = (q, p, how, by = 0) => {
+      const had = !!(q.sick && (q.sick.kn || []).some((x) => x[0] === p.id)), res = had ? null : knewRes45(q, p, how, by), r = know45(q, p, how, by);
       if (!had && q.sick && (q.sick.kn || []).some((x) => x[0] === p.id)) event('knew-sick', p, `${p.name} knows ${q.name} is sick (${how}${by ? ` by ${C.living(by)?.name ?? '#' + by}` : ''})`, res, null);
       return r;
     };
@@ -2392,7 +2392,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     });
     return out.sort((a, b) => a[0] - b[0]);
   }
-  // (build 44) a fourth field of 2: a cough brought over the hills to every peopled village at nine on the first morning
+  // (build 45) a fourth field of 2: a cough brought over the hills to every peopled village at nine on the first morning
   // (C.sickForce: a stranger already coughing), so the lines of those who keep apart from it, or tend it all the same,
   // and the record of who knows of it, are tried in a lived run (nothing else is staged)
   function sickStaging() {
@@ -3074,7 +3074,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         }
       } else ok('leaving rules: two grown people in the village to try them on', false, `${grown.length} grown`);
     }
-    // (build 44) keeping apart from the sick: q given a cough that p saw a little while ago (put back after); p moved about
+    // (build 45) keeping apart from the sick: q given a cough that p saw a little while ago (put back after); p moved about
     // the fire to try each line where it holds and where it does not
     if (C.knowsSick) {
       const keep = { qs: q.sick, p: [p.x, p.z, p.task, p.spouse, p.leg, p.in], r: [r.x, r.z, r.leg, r.in, r.asleep], q: [q.task] };
@@ -3082,7 +3082,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         const t0 = S.t - 30, kt = S.t - 20, she = q.sex === 'f' ? 'she' : 'he', ing = ILL.cough.ing, since = C.sinceWhen(kt), wrong = since === 'for days' ? 'since this morning' : 'for days';
         q.sick = { s: 9e8, k: 'cough', st: 1, t0, on: t0 + 2, sev: 0.2, pk: 0.3, dur: 8, d: 1, src: ['?', 0], how: '?', kn: [[p.id, 'saw', kt, 0]] };
         const qa = w.pos(q, [0, 0, -1]), put = (o, d) => { o.leg = null; o.in = 0; o.x = qa[0] + d; o.z = qa[1]; };
-        const ap = (text, who = p) => { const m = text.match(RE_APART44); return m ? chkApart44(who, m) : 'no match'; };
+        const ap = (text, who = p) => { const m = text.match(RE_APART45); return m ? chkApart45(who, m) : 'no match'; };
         put(p, 3.4);
         ok('apart-said: "Sitting apart from Q" 3.4 m from them passes; at 1 m fails', ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${since}.`) === null && (put(p, 1), ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${since}.`)?.[0] === 'not-apart'));
         put(p, 3.4);
@@ -3095,17 +3095,17 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         const w1 = ap(`Working apart from ${q.name}: ${she} has been ${ing} ${since}.`); q.task.j = 78; const w2 = ap(`Working apart from ${q.name}: ${she} has been ${ing} ${since}.`);
         ok('apart-said: "Working apart from Q" at the same job passes; at another fails', w1 === null && w2?.[0] === 'not-same-job', JSON.stringify([w1, w2]));
         q.task = keep.q[0];
-        const kb = (text) => { const m = text.match(RE_KINBY44); return m ? chkKinBy44(p, m) : 'no match'; }, word = q.sex === 'f' ? 'wife' : 'husband';
+        const kb = (text) => { const m = text.match(RE_KINBY45); return m ? chkKinBy45(p, m) : 'no match'; }, word = q.sex === 'f' ? 'wife' : 'husband';
         put(p, 1.2); const k0 = kb(`Sitting by ${q.name} though ${she} has been ${ing} ${since}: ${she} is my ${word}.`); p.spouse = q.id; const k1 = kb(`Sitting by ${q.name} though ${she} has been ${ing} ${since}: ${she} is my ${word}.`), k2 = kb(`Sitting by ${q.name} though ${she} has been ${ing} ${since}: ${she} is my ${q.sex === 'f' ? 'sister' : 'brother'}.`);
         put(p, 5); const k3 = kb(`Sitting by ${q.name} though ${she} has been ${ing} ${since}: ${she} is my ${word}.`); p.spouse = keep.p[3];
         ok('kin-by-sick: "she is my wife" of one who is passes beside them; of one who is not, of a sister who is a wife, and 5 m off fail', k0?.[0] === 'not-kin' && k1 === null && k2?.[0] === 'not-kin' && k3?.[0] === 'not-by', JSON.stringify([k0, k1, k2, k3]));
-        const st = (text) => { const m = text.match(RE_SAWTO44); return m ? chkSawTo44(p, m) : 'no match'; };
+        const st = (text) => { const m = text.match(RE_SAWTO45); return m ? chkSawTo45(p, m) : 'no match'; };
         put(p, 1); const s1 = st(`Saw to ${q.name}, though ${she} has been ${ing} ${since}: ${she} needed seeing to.`); put(p, 6); const s2 = st(`Saw to ${q.name}, though ${she} has been ${ing} ${since}: ${she} needed seeing to.`); put(p, 1); const s3 = st(`Saw to ${q.name}, though ${she} has been ${ing} ${since}: ${she} is my ${word}.`);
         ok('tend-though: beside them, "needed seeing to" passes; 6 m off fails; "is my wife" of one who is not fails', s1 === null && s2?.[0] === 'not-beside' && s3?.[0] === 'not-kin', JSON.stringify([s1, s2, s3]));
         // knew-sick: r sees q within 10 m, not at 14; told by p beside, not by p far off, nor by one who did not know
-        r.asleep = false; put(r, 6); const n1 = knewRes44(q, r, 'saw'); put(r, 14); const n2 = knewRes44(q, r, 'saw');
-        put(p, 2); put(r, 4); const n3 = knewRes44(q, r, 'told', p.id); put(p, -8); const n4 = knewRes44(q, r, 'told', p.id); const n5 = knewRes44(q, p, 'told', r.id);
-        ok('knew-sick: seen at 6 m passes, at 14 m fails; told by p, who knew, beside them passes, 12 m off fails, and by one who did not know fails', n1 === null && n2?.[0] === 'out-of-sight' && n3 === null && n4?.[0] === 'not-talking' && n5 === null && knewRes44(q, far, 'told', r.id)?.[0] === 'teller-did-not-know', JSON.stringify([n1, n2, n3, n4, n5]));
+        r.asleep = false; put(r, 6); const n1 = knewRes45(q, r, 'saw'); put(r, 14); const n2 = knewRes45(q, r, 'saw');
+        put(p, 2); put(r, 4); const n3 = knewRes45(q, r, 'told', p.id); put(p, -8); const n4 = knewRes45(q, r, 'told', p.id); const n5 = knewRes45(q, p, 'told', r.id);
+        ok('knew-sick: seen at 6 m passes, at 14 m fails; told by p, who knew, beside them passes, 12 m off fails, and by one who did not know fails', n1 === null && n2?.[0] === 'out-of-sight' && n3 === null && n4?.[0] === 'not-talking' && n5 === null && knewRes45(q, far, 'told', r.id)?.[0] === 'teller-did-not-know', JSON.stringify([n1, n2, n3, n4, n5]));
       } finally {
         q.sick = keep.qs; [p.x, p.z, p.task, p.spouse, p.leg, p.in] = keep.p; [r.x, r.z, r.leg, r.in, r.asleep] = keep.r; q.task = keep.q[0];
       }

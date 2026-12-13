@@ -4,19 +4,19 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=44';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=44';
-import { installLore } from './lore.js?b=44';
-import { installLegends, num } from './legends.js?b=44';
-import { installTown } from './town.js?b=44';
-import { installWork } from './work.js?b=44';
-import { installWild } from './wild.js?b=44';
-import { installSick, ILL } from './sick.js?b=44';
-import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=44';
-import { installStats, profiler, within, hashText } from './stats.js?b=44';
-import { installStory } from './story.js?b=44';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=45';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=45';
+import { installLore } from './lore.js?b=45';
+import { installLegends, num } from './legends.js?b=45';
+import { installTown } from './town.js?b=45';
+import { installWork } from './work.js?b=45';
+import { installWild } from './wild.js?b=45';
+import { installSick, ILL } from './sick.js?b=45';
+import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=45';
+import { installStats, profiler, within, hashText } from './stats.js?b=45';
+import { installStory } from './story.js?b=45';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=44';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=45';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -49,7 +49,7 @@ function grownUp(S) {
   for (const n of S.nodes) if (n.type === 'bush' && n.born == null) n.born = S.t - (3 + (Math.imul(n.id, 0x9e3779b1) >>> 12) % 1000 / 1000 * 10) * YEAR;
 }
 // opts.prof: time each domain inside stepMs (C.prof, see stats.js); off by default, and the world is the same either way.
-// opts.cap (build 44, for tests and benches only): how many peopled villages the valley may have (five unless told). It
+// opts.cap (build 45, for tests and benches only): how many peopled villages the valley may have (five unless told). It
 // is not kept with the world, and the page never sets it: tools/crowd.mjs lifts it to measure a valley of 400.
 export function createSim({ seed = 1, state = null, N = 120, prof = false, cap = 5 } = {}) {
   const fresh = !state;
@@ -274,7 +274,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // closer than that read as one heap), is handed out; or null when there is none. (Places of one kind are laid out
   // apart already, 0.9 m in a row at a door or on a bench, some closer; half a metre still guards those.)
   let spotNext = null;                                                     // (the place just handed out, for the plan being made)
-  // (build 44) Everyone who may hold a place, kept outside the world: all who held one when the world was opened, and
+  // (build 45) Everyone who may hold a place, kept outside the world: all who held one when the world was opened, and
   // whoever is handed one since; one found holding none any more, or gone, is let go from it. Whether a place is free
   // looks only at what each holds, in no order, so this finds the same as a look along everybody.
   let holders = null;
@@ -287,7 +287,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (!slots.length) return null;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const c of slots) { if (c[1] < x0) x0 = c[1]; if (c[1] > x1) x1 = c[1]; if (c[2] < z0) z0 = c[2]; if (c[2] > z1) z1 = c[2]; }
     const r0 = Math.max(clear, same); x0 -= r0; x1 += r0; z0 -= r0; z1 += r0;
-    // (build 44: looked for among those who may hold a place, not among everybody: see holders)
+    // (build 45: looked for among those who may hold a place, not among everybody: see holders)
     const held = []; for (const q of holdersNow()) { const s = q.task && q.task.spot; if (!s || q.gone) { holders.delete(q); continue; } if (q !== p && (s[0] === key || (s.length > 3 && s[2] > x0 && s[2] < x1 && s[3] > z0 && s[3] < z1))) held.push(s); }
     for (const c of slots) {
       let free = true;
@@ -320,7 +320,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const seatAt = (B, k) => { const b = B[(k / SEATS) | 0], s = ((k % SEATS) - 1) * 0.55; return [k, b[1] - Math.sin(b[0]) * s, b[2] + Math.cos(b[0]) * s]; };
   C.tendAt = (v) => { const fx = v.x + 0.5, fz = v.z + 0.5, dx = v.sx - fx, dz = v.sz - fz, d = Math.hypot(dx, dz) || 1; return [fx + dx / d * 1.15, fz + dz / d * 1.15, dx / d, dz / d]; };
   // (nx, nz: the side they come at it from, or the one they want to sit near: by default where they stand)
-  // (build 44) Keeping apart from the sick. Whom p keeps apart from at v's fire: those p knows to be sick with something
+  // (build 45) Keeping apart from the sick. Whom p keeps apart from at v's fire: those p knows to be sick with something
   // catching (they saw it, or were told: C.knowsSick), sitting there or holding a place there, unless they are p's own
   // (husband or wife, mother or father, son or daughter, brother or sister: they sit by them all the same, and say so).
   // [q, x, z] for each, where they sit or are to sit; null for none. A place APART or more from each of them is taken if
@@ -447,7 +447,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     }
     return [n, q1, q2, q3];
   }
-  // (build 44) The same first three, worked out again for everybody at a fire each time one sits down or gets up, cost the
+  // (build 45) The same first three, worked out again for everybody at a fire each time one sits down or gets up, cost the
   // square of those sitting there. They are carried over instead from the last time this fire's lines were worked out, if
   // this person's liking for anyone has not changed since (relRev) and none of their three has got up: then only those
   // who sat down since are weighed against the three, by the same order (liked most, then the lower number). Otherwise
@@ -1386,7 +1386,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     p.say = s; if (s.includes(' with ')) noteCompany(p, s);
     if ((kind === 'fire' || kind === 'eat') && v) keepApart(p, v);
   };
-  // (build 44) Sat down at the fire. One who chose a place apart from somebody sick says so, if they are there still. One
+  // (build 45) Sat down at the fire. One who chose a place apart from somebody sick says so, if they are there still. One
   // sitting by their own who is sick says why. And whoever sits within reach of one they know to be sick (sick.js R, 3 m),
   // not their own, gets up and moves to a place apart if there is one: one sick sitting down beside them, or they beside one
   // who sat down there after they chose their place. Only those at their ease move (sitting with the others, or warming).
@@ -1409,7 +1409,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       if (stepAside(p, v, true)) return;
     }
   }
-  // (build 44) At work: one who takes up a job that somebody they know to be sick is at (the same job, as sick.js counts
+  // (build 45) At work: one who takes up a job that somebody they know to be sick is at (the same job, as sick.js counts
   // working side by side), not their own, works where they can 3.2 m or more from them: each place in their plan closer to
   // where that one is, or is going, is moved straight away from it, if the ground there is of the same kind (the same
   // field, the same open grass). Those kept apart from, when any place was moved; else null.

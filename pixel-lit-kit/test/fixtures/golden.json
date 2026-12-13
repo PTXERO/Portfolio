@@ -1,9 +1,9 @@
 {
- "about": "Golden points (F0, build 34's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
+ "about": "Golden points (F0, build 45's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
-  "build": 34
+  "build": 45
  },
  "points": {
   "G1": {
@@ -68,25 +68,25 @@
    }
   },
   "G3": {
-   "about": "seed 12 from day 362 of its first year to day 22 of its second, over the year's turn (2.75 days in), with a birth and a death",
+   "about": "seed 36 from day 362 of its first year to day 22 of its second, over the year's turn (2.75 days in), with a birth and a death",
    "start": {
     "fixture": "saga-g3-start.json.gz"
    },
    "days": 25,
    "digests": {
-    "0": "3256de7d",
-    "1": "aea4292a",
-    "2": "9559f4e1",
-    "3": "13ebcd5f",
-    "4": "895f7a1b",
-    "5": "e82e2343",
-    "10": "af43f8a0",
-    "15": "b549192f",
-    "20": "7e457319",
-    "25": "30790694"
+    "0": "886a7c94",
+    "1": "950c38dd",
+    "2": "964fcd55",
+    "3": "01d77b5d",
+    "4": "e4cd102e",
+    "5": "20480389",
+    "10": "10ce99ef",
+    "15": "25b05ef5",
+    "20": "2260ad92",
+    "25": "e777d020"
    },
    "end": {
-    "hash": "196f062c",
+    "hash": "3fc2bf04",
     "births": 1,
     "deaths": 1,
     "byCause": {

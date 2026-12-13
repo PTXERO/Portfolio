@@ -1,4 +1,4 @@
-// KA: keeping apart from the sick (build 44), seen on a phone (390x844, 2 pixels to the point, touch), on the world of the
+// KA: keeping apart from the sick (build 45), seen on a phone (390x844, 2 pixels to the point, touch), on the world of the
 // work at midday (test/scenes/fixtures/s1_w912@12.6), frames drawn by hand a tenth of a second apart (?manual=1).
 // A cough is brought in as the storyteller brings one (C.sickForce: a stranger who comes over the hills coughing), and
 // given to a grown villager the way any cough passes, by a dose on record (C.expose); the world then lives until it shows

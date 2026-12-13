@@ -58,7 +58,7 @@ function layTask(s) {
     bowl: s.bowl, tries: s.tries, waits: s.waits,
     // water being brought to one who lies sick (their id)
     water: s.water,
-    // (build 44) those this one keeps apart from, at the fire or at the work (their ids), and why
+    // (build 45) those this one keeps apart from, at the fire or at the work (their ids), and why
     apart: s.apart,
   };
 }
