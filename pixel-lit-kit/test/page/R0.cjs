@@ -677,20 +677,31 @@ async function speed(A, B, look, B0) {
   const b44 = ['demo/saga.js', 'demo/saga/page/belt.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
     .reduce((n, f) => n + Math.max(0, at44(f) - at43(f)), 0);
   console.log(`     (build 44 apart: no new file a load asks for, net ${b44} bytes)`);
-  // (as build 48, the record that lasts, left them, 47d9d7e: builds 45 to 48 counted together, as they were)
-  const at48 = (f) => { try { return execSync(`git show 47d9d7e:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
-  const B45 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js'];
-  const b45 = B45.reduce((n, f) => n + Math.max(0, at48(f) - at44(f)), 0);
+  // (as build 46 left them, 4746757: what build 48 then changed in the same files is counted with build 48's, below)
+  const at46 = (f) => { try { return execSync(`git show 4746757:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
+  const b45 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, at46(f) - at44(f)), 0);
   console.log(`     (build 45 apart: no new file, net ${b45} bytes)`);
+  // (as build 48 left them, 47d9d7e: what build 49 then changed in the same files is counted with build 49's, below)
+  const at48 = (f) => { try { return execSync(`git show 47d9d7e:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
+  // (and since build 48 the record that lasts: no new file; what build 48 changed in the files a load asks for (lore.js's
+  // seal, a year two years gone kept in S.annals and its lines let go, and blame held from a sealed year; tell.js's founding
+  // from Year 1's record; town.js's look back of a year and thin harvests kept; legends.js's taboo from a sealed year; the
+  // page's stamp), each file's bytes against build 46's (4746757), counted apart likewise. sim.js's and story.js's (the
+  // Annals) are F0's, and the books the shell's, as before)
+  const b48 = ['demo/saga/lore.js', 'demo/saga/tell.js', 'demo/saga/town.js', 'demo/saga/legends.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, at48(f) - at46(f)), 0);
+  console.log(`     (build 48 apart: no new file, net ${b48} bytes)`);
   // (and since build 49 causes that tell a story: no new file; what it changed in the files a load asks for (sick.js's why
   // the water was foul, town.js's what set a fight off, legends.js's, lore.js's and work.js's reasons a regard went bad;
   // the page's stamp), each file's bytes against build 48's (47d9d7e), counted apart likewise. sim.js's and story.js's are
   // F0's, and the books' and cards' the shell's, as before)
-  const b49 = [...B45, 'demo/saga/lore.js'].reduce((n, f) => n + Math.max(0, size(A.dir, f) - at48(f)), 0);
+  const b49 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga/lore.js', 'demo/saga/tell.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at48(f)), 0);
   console.log(`     (build 49 apart: no new file, net ${b49} bytes)`);
-  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b44 - b45 - b49;
+  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b44 - b45 - b48 - b49;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
-    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), the route's and the teller's ${(b37 / 1024).toFixed(1)} KB (build 37: ${(b37new / 1024).toFixed(1)} KB of new files, the route, the page's books, the teller and its base, refs, lines and map, and ${((b37 - b37new) / 1024).toFixed(1)} KB in the files a load asked for already; the shell's files, where they now live, ${((ui - ui36) / 1024).toFixed(1)} KB against build 36's), the hand's ${(b39 / 1024).toFixed(1)} KB (build 39: the belt, ${(b39new / 1024).toFixed(1)} KB, a new file, and ${((b39 - b39new) / 1024).toFixed(1)} KB in the files a load asked for already: the world's allowance and tallest strike, the argued line's hour, the teller's belt, the sign at the press), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
+    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), the route's and the teller's ${(b37 / 1024).toFixed(1)} KB (build 37: ${(b37new / 1024).toFixed(1)} KB of new files, the route, the page's books, the teller and its base, refs, lines and map, and ${((b37 - b37new) / 1024).toFixed(1)} KB in the files a load asked for already; the shell's files, where they now live, ${((ui - ui36) / 1024).toFixed(1)} KB against build 36's), the hand's ${(b39 / 1024).toFixed(1)} KB (build 39: the belt, ${(b39new / 1024).toFixed(1)} KB, a new file, and ${((b39 - b39new) / 1024).toFixed(1)} KB in the files a load asked for already: the world's allowance and tallest strike, the argued line's hour, the teller's belt, the sign at the press), the record's ${(b48 / 1024).toFixed(1)} KB (build 48: lore.js's seal, the rest's look back), the causes' ${(b49 / 1024).toFixed(1)} KB (build 49: what set a fight off, bad blood, foul water), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms on the busy world lived at 1x, the people walking, at a laptop's size, against build 24 as it was shipped
   // (its own grass), timed as `frame` times them (both in one browser, taking turns a frame at a time). Twice: each
   // build with its own furniture, which is what a watcher's laptop draws (the whole frame within 5%, the limit as it

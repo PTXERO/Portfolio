@@ -138,7 +138,7 @@ module.exports = [
   ['HI7', 'book:village', "return !!sec('stores')"],
   ['HI8', 'book:village', "return !!sec('stands') && /chose the spot/.test(body('stands'))"],
   ['HI9', 'book:village', "return /(close friends|on good terms|wary|bitter|feuding)/.test(sec('neighbours').textContent)"],
-  ['HI10', 'book:chronicle:eras', "return qa('.bkbody h3').some((h) => /^Year \\d+$/.test(h.textContent))"],
+  ['HI10', 'book:chronicle:eras', "return qa('.bkbody h3').some((h) => /^Year \\d+(?:: .+)?$/.test(h.textContent))"],      // (build 48: each year under its name)
   // --- powers ------------------------------------------------------------------------------------------------------------------------------
   ['PW1', 'bare', "q('.rail .powers').click(); const ok = !q('.belt').hidden && /^You are not their ruler\\. You are weather\\./.test(q('.belt .bt-why').textContent); q('.rail .powers').click(); return ok && q('.belt').hidden", "changed (build 39): the powers on a belt over the picture, the rail's Powers button shows and hides it; the book's help is the belt's first line"],
   ['PW2', 'bare', "q('.rail .powers').click(); const b = qa('.belt [data-power]'), ok = b.length === 9 && b.every((x) => x.title.length > 8 && !!x.querySelector('.mt b') && /: \\d+ of \\d+ left$/.test(x.getAttribute('aria-label'))); q('.rail .powers').click(); return ok", "changed (build 39; nine powers from build 42): each power on the belt with what it does, and its allowance left on a meter"],
