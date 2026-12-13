@@ -3,17 +3,17 @@
 // animation shows what they are doing at this instant, and where they are, through doors too; the bubbles over their
 // heads; and what a tap on somebody chooses.
 import * as THREE from 'three';
-import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=43';
-import { ADULT, ELDER, WALKS } from '../sim.js?b=43';
-import { ACTS, equip } from './acts.js?b=43';
-import { sim, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=43';
-import { people as copy, clock } from './news.js?b=43';
-import { askNow } from './route.js?b=43';
-import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=43';
-import { statics, VCOL, fell, setResync } from './statics.js?b=43';
-import { doorOf, doors } from './houseview.js?b=43';
-import { ground } from './groundview.js?b=43';
-import { snow } from './weatherview.js?b=43';
+import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=44';
+import { ADULT, ELDER, WALKS } from '../sim.js?b=44';
+import { ACTS, equip } from './acts.js?b=44';
+import { sim, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=44';
+import { people as copy, clock } from './news.js?b=44';
+import { askNow } from './route.js?b=44';
+import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=44';
+import { statics, VCOL, fell, setResync } from './statics.js?b=44';
+import { doorOf, doors } from './houseview.js?b=44';
+import { ground } from './groundview.js?b=44';
+import { snow } from './weatherview.js?b=44';
 
 const wide = matchMedia('(min-width:900px)').matches, at = [0, 0, -1];
 // People: a look grown from their genes, their work, their house and the weather.

@@ -16,11 +16,11 @@
 // Since build 37 it asks for the figures it shows (page/route.js askNow, of the world the picture shows: tell.js clock),
 // for a save, and for the loom's vision run on a copy beside the simulation (tell.js loom); a world made or loaded is the
 // host's (ctx.bind, ctx.createSim: demo/saga.js).
-import { UI, state } from './hub.js?b=43';
-import { DAY, SEASON, YEAR, SPEEDS } from '../sim.js?b=43';
-import { calendarOf } from '../clock.js?b=43';
-import { SEASONS } from '../world.js?b=43';
-import { askNow } from './route.js?b=43';
+import { UI, state } from './hub.js?b=44';
+import { DAY, SEASON, YEAR, SPEEDS } from '../sim.js?b=44';
+import { calendarOf } from '../clock.js?b=44';
+import { SEASONS } from '../world.js?b=44';
+import { askNow } from './route.js?b=44';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const when = (t) => { const c = calendarOf(t); return `Year ${c.year}, ${SEASONS[c.season]} ${c.dos}`; };
@@ -133,7 +133,18 @@ export function createClockPane(ctx) {
 
   // --- the clock menu's items, registered (the pane draws them by segment, in order) -------------------------------------
   const item = (ord, seg, id, label, mount) => UI.clockItem(ord, seg, id, { label, sum: () => label, mount });
+  // The two valleys, side by side (build: the shared valley): this browser's own, and the one the server lives for everyone.
+  const valleys = () => h('div', { class: 'row valleys', role: 'group', 'aria-label': 'Which valley' }, h('a', { class: 'vbtn', href: './saga.html', 'aria-current': ctx.shared ? null : 'page' }, 'My valley'), h('a', { class: 'vbtn', href: './saga.html?valley=shared', 'aria-current': ctx.shared ? 'page' : null }, 'Shared valley'));
+  if (!UI.clockItems().length && ctx.shared) {
+    item(5, 'speed', 'valleys', 'Valleys', () => [valleys(), h('p', { class: 'muted' }, 'This is the shared valley: one world, lived by the server, the same moment for everyone who watches it, on a phone or a computer. It runs at twelve times (a day is two hours) and goes on while nobody watches; come back tomorrow and the card tells you what happened. Speeds, skips, looking ahead, new worlds and the powers are for My valley, which stays in this browser as it was. Powers here are coming soon.'), h('p', null, h('a', { href: './privacy.html' }, 'What the server keeps: the world, anonymous counts, and an account only if you make one.'))]);
+    item(7, 'speed', 'account', 'Your account', () => [ctx.acctBox]);
+    item(60, 'comfort', 'valley', 'This valley', () => [valleyBox]);
+    item(70, 'comfort', 'comfort', 'Comfort', () => [h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Text'), ...textBtns), h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Hand'), ...handBtns), h('div', { class: 'row' }, again)]);
+    item(80, 'comfort', 'keys', 'Keys and the other pages', () => [h('p', { class: 'muted' }, 'V P C L the books, T the clock, + and - zoom, Esc back.'), h('nav', { class: 'kitnav', 'aria-label': 'The other pages of the kit' }, ...KIT.map(([href, label]) => h('a', { href, 'aria-current': label === 'Saga' ? 'page' : null }, label)))]);
+    item(90, 'comfort', 'about', 'About', () => [h('p', { class: 'about' }, h('b', { class: 'title' }, 'Emberwick ', h('span', null, 'Saga')), ' ', LEDE)]);
+  }
   if (!UI.clockItems().length) {
+    item(5, 'speed', 'valleys', 'Valleys', () => [valleys()]);
     item(10, 'speed', 'speed', 'How fast time runs', () => [stops, rateText]);
     item(20, 'speed', 'pass', 'Let time pass', () => [skips]);
     item(25, 'speed', 'yours', 'Your clock', () => [syncs]);

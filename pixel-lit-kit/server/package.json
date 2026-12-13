@@ -1,0 +1,13 @@
+{
+  "name": "emberwick-shared-valley",
+  "private": true,
+  "type": "module",
+  "description": "The shared valley's server: one Durable Object per valley, living the Saga's own simulation modules.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  }
+}
