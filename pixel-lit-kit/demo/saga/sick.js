@@ -663,8 +663,9 @@ export function installSick(C) {
   function foulLines(src, fw) {
     const well = !!wellAt(src[1], src[2], 3), k = src[3], who = k === 'village' || k === 'carcass' ? null : C.anyone(src[4]);
     if (k === 'village') {
-      const v = village(src[4]), V = v ? v.name : 'the village', n = fw && fw[0] > 0 ? fw[0] : 0, H = n ? `${n === 1 ? 'a home' : `${n} homes`} of ${V}` : `the homes of ${V}`;
-      let s = well ? `The well stands among ${H}, and what they throw out seeps down into it` : `The water there runs below ${H}, and what they throw out washes into it`;
+      const v = village(src[4]), V = v ? v.name : 'the village', n = fw && fw[0] > 0 ? fw[0] : 0, H = `${n === 1 ? 'a house' : `${n} houses`} of ${V}`;
+      let s = n ? (well ? `The well stands among ${H}, and what they throw out seeps down into it` : `The water there runs below ${H}, and what they throw out washes into it`)
+        : well ? `What ${V} throws out seeps down into the well` : `What ${V} throws out washes into the water there`;
       if (fw && fw[1] === 1) s += ', and the rain was washing it in';
       if (fw && fw[2] != null && fw[2] >= 18) s += `${fw[1] === 1 ? '; ' : ', and '}the warm days made it worse`;
       return [{ text: `${s}.`, ev: null, ids: [], foul: k }];
