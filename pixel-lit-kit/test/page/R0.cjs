@@ -663,10 +663,18 @@ async function speed(A, B, look, B0) {
   // file's bytes against build 44's (77c7fa9), counted apart likewise. sim.js's is F0's, as before)
   // (as build 44, the shared valley, left them, 77c7fa9: its own growth stays with this split's own, as it counted it)
   const at44 = (f) => { try { return execSync(`git show 77c7fa9:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
+  // (and since build 44 the shared valley: its new files (page/shared.js, page/account.js, tally.js) are asked for only
+  // when the shared valley is opened, not by a load of My valley; what it changed in the files a load asks for (demo/saga.js's
+  // two valleys, the shared one followed and its moment kept; belt.js's powers held back there), each file's bytes against
+  // build 43's (c748ea8), counted apart as every build's own has been since build 35. clockpane.js and the books are the
+  // shell's, and sim.js's and story.js's F0's, as before)
+  const b44 = ['demo/saga.js', 'demo/saga/page/belt.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, at44(f) - at43(f)), 0);
+  console.log(`     (build 44 apart: no new file a load asks for, net ${b44} bytes)`);
   const b45 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
     .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at44(f)), 0);
   console.log(`     (build 45 apart: no new file, net ${b45} bytes)`);
-  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b45;
+  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b44 - b45;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
     `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), the route's and the teller's ${(b37 / 1024).toFixed(1)} KB (build 37: ${(b37new / 1024).toFixed(1)} KB of new files, the route, the page's books, the teller and its base, refs, lines and map, and ${((b37 - b37new) / 1024).toFixed(1)} KB in the files a load asked for already; the shell's files, where they now live, ${((ui - ui36) / 1024).toFixed(1)} KB against build 36's), the hand's ${(b39 / 1024).toFixed(1)} KB (build 39: the belt, ${(b39new / 1024).toFixed(1)} KB, a new file, and ${((b39 - b39new) / 1024).toFixed(1)} KB in the files a load asked for already: the world's allowance and tallest strike, the argued line's hour, the teller's belt, the sign at the press), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms on the busy world lived at 1x, the people walking, at a laptop's size, against build 24 as it was shipped
