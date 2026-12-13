@@ -48,6 +48,7 @@ export async function createMoments(W, { valley, on = {} }) {
   trim();
 
   // --- keeping points ---------------------------------------------------------------------------------------------------
+  const offs = [];                                                                 // (what this listens to, let go when the other valley comes on: close)
   W.setPointDue((before, after, k) => {
     if (W.replaying) return false;
     if (k) { const left = k.until - after; if (left > 10 * DAY) return false; if (left > 2 * DAY) return Math.floor(after / DAY) !== Math.floor(before / DAY); return Math.floor(after / (6 * MS)) !== Math.floor(before / (6 * MS)); }
@@ -70,14 +71,14 @@ export async function createMoments(W, { valley, on = {} }) {
       for (const p of old) if (!nights.has(p)) { del(p.key); points.splice(points.indexOf(p), 1); }
     } finally { busy = false; }
   }
-  W.on('point', () => { keepPoint(); });
+  offs.push(W.on('point', () => { keepPoint(); }));
   // a power pressed: made again when a moment after it is played (and a point is kept straight after it)
   function pressed(kind, x, z) { presses.push({ ms: W.sim.ms(), kind, x, z }); presses = presses.slice(-200); put(`${pre}g|0`, presses); keepPoint(true); }
 
   // --- stills, taken as lines are written ------------------------------------------------------------------------------
   let seenEv = W.lastEv(), stillAt = 0;
   function watchLines() {
-    if (W.replaying || W.covered || W.state.skip) { seenEv = W.lastEv(); return; }
+    if (W.replaying || W.covered || W.state.skip || W.catching || W.switching) { seenEv = W.lastEv(); return; }
     const S = W.sim.S, E = S.events; let best = null;
     for (let i = E.length - 1; i >= 0 && E[i].id > seenEv; i--) { const e = E[i]; if (e.w >= 2 && e.x != null && inView(e.x, e.z) && (!best || e.w > best.w)) best = e; }
     seenEv = W.lastEv();
@@ -90,8 +91,9 @@ export async function createMoments(W, { valley, on = {} }) {
     if (stills.size > 60) { const [old, k] = stills.entries().next().value; stills.delete(old); urls.delete(old); del(k); }
     on.still?.(ev); return true;
   }
-  W.on('second', watchLines);
-  W.on('world', () => { if (!W.replaying) { trim(); seenEv = W.lastEv(); } });
+  offs.push(W.on('second', watchLines));
+  offs.push(W.on('world', () => { if (!W.replaying && !W.switching) { trim(); seenEv = W.lastEv(); } }));
+  function close() { for (const f of offs.splice(0)) f(); W.setPointDue(null); for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
   async function stillUrl(ids) {
     for (const ev of ids) {
       if (urls.has(ev)) return urls.get(ev);
@@ -162,5 +164,5 @@ export async function createMoments(W, { valley, on = {} }) {
   }
   const stop = () => { if (playing) playing.stop = true; };
 
-  return { pictureFor, play, stop, pressed, keepPoint, takeStill, get playing() { return playing; }, get points() { return points.map((p) => p.ms); }, get stills() { return [...stills.keys()]; } };
+  return { pictureFor, play, stop, pressed, keepPoint, takeStill, close, get playing() { return playing; }, get points() { return points.map((p) => p.ms); }, get stills() { return [...stills.keys()]; } };
 }

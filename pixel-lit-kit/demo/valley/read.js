@@ -189,3 +189,48 @@ export function kin(sim) {
 }
 export const yearOf = (t) => Math.floor(Math.max(0, t) / YEAR) + 1;
 export { ADULT, ELDER, YEAR, MS };
+
+// --- part 2: the dead, what is happening where, the land ------------------------------------------------------------
+// those who died in the valley (not those who walked out of it), as rows
+export const gone = (sim) => Object.values(sim.S.dead).filter((p) => !p.left).map((p) => row(sim, p)).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id));
+// What is happening now, and where (sim.story.watch, the record's own sentences): those with a place, the most worth
+// watching first; each with the reason of whoever it is about where the record has one.
+export function happenings(sim, rate = 1, most = 4) {
+  const hours = Math.max(1, Math.min(24, (rate || 0) / 60)), out = [];
+  for (const c of sim.story.watch({ hours })) {
+    const p = c.who ? alive(sim, c.who) : null, at = c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null); if (!at) continue;
+    const v = village(sim, c.v);
+    out.push({ key: c.key, text: `${c.text.replace(/\.$/, '')}.`, at, who: p ? row(sim, p) : null, why: p && c.kind === 'telling' && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', where: v ? v.name : '' });
+    if (out.length >= most) break;
+  }
+  return out;
+}
+// The land as colours, a tile a pixel (N by N, RGBA): water, shallows, sand, rock, grass by how rich the soil is, woods,
+// roads and trodden paths, fields and what is built. Snow in winter. `key` says when it is worth making again.
+const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'];
+export const villageColor = (v) => VCOL[(v.color ?? 0) % VCOL.length];
+export function land(sim) {
+  const S = sim.S, N = S.N, L = S.land, d = new Uint8ClampedArray(N * N * 4), winter = Math.floor((S.t % YEAR) / (YEAR / 4)) === 3, wood = new Uint8Array(N * N), yards = new Set(S.buildings.filter((b) => b.kind === 'store' || b.kind === 'hearth').map((b) => b.id));
+  for (const t of S.trees) if (!t.stump && t.age >= 10) wood[Math.floor(t.z) * N + Math.floor(t.x)] = 1;
+  for (let i = 0; i < N * N; i++) {
+    const k = L.kind[i]; let c;
+    if (k === 0) c = [34, 78, 110]; else if (k === 1) c = [62, 122, 140]; else if (k === 2) c = [176, 152, 106]; else if (k === 4) c = [112, 110, 116];
+    else {
+      const f = L.fert[i] / 255; c = winter ? [150 + f * 30, 160 + f * 30, 165 + f * 20] : [70 - f * 20, 112 + f * 30, 60];
+      if (wood[i]) c = winter ? [70, 92, 84] : [34, 74, 44];
+      if (L.burnt[i] > 40) c = [40, 36, 34];
+      if (L.road && L.road[i]) c = [172, 160, 138];
+      if (L.occ[i] < -1 && !yards.has(-L.occ[i])) c = [150, 126, 64];
+      if (L.occ[i] > 0) c = [200, 180, 150];
+    }
+    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
+  }
+  return { N, rgba: d };
+}
+export const landKey = (sim) => `${sim.S.seed}|${sim.S.N}|${Math.floor(sim.S.t / 12)}`;
+// where everybody who walks is, with their village's colour: [x, z, colour, followed-or-not is the page's to say]
+export function dots(sim) {
+  const S = sim.S, out = [];
+  for (const p of S.people) { if (p.gone || p.age < WALKS) continue; const at = sim.pos(p), v = village(sim, p.village); out.push({ id: p.id, x: at[0], z: at[1], color: v ? villageColor(v) : '#ffffff' }); }
+  return out;
+}

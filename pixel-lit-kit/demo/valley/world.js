@@ -1,31 +1,34 @@
 // Emberwick, the new page (valley.html): the world and its picture. A lean start for the same world and the same
 // picture saga.html shows: the simulation (demo/saga/sim.js), the picture's modules (demo/saga/page/: the hub they share,
-// the camera, the sheets sprites are drawn from, the ground, what stands still, houses, people, animals, strokes from the
-// sky, the weather, the picture step) and the keeper (demo/saga/keep.js). Nothing of the old page's furniture is loaded:
-// no strip, bar, card, book, clock pane, belt, map or first visit. What goes over the picture is demo/valley/'s own.
+// the camera, the sheets sprites are drawn from, the page's copy of the people, the ground, what stands still, houses,
+// people, animals, strokes from the sky, the weather, the picture step) and the keeper (demo/saga/keep.js). Nothing of
+// the old page's furniture is loaded, nor its shell, its route or its teller's cards and books: the hub is handed a
+// small shell of this page's own (what a tap finds), and what stands there says its line through tell/lines.js.
 //
 // The frame is saga.js's frame (the same steps in the same order, the same frame clock, the same picture step), so the
-// picture costs what it costs there. What this file leaves out of saga.js: frames drawn by hand, the worker that runs
-// the world ahead (time let pass is lived here, a slice a frame), your clock, the markers of each midnight, going back
-// to kept copies. What it adds: the picture can be covered (a reading page over it on a phone: nothing is drawn, the
-// world lives on), and another world can be shown for a while and the valley come back to (a moment played again).
+// picture costs what it costs there. What this file leaves out of saga.js: frames drawn by hand, your clock, the markers
+// of each midnight, going back to kept copies. What it adds: the picture can be covered (a reading page over it on a
+// phone: nothing is drawn, the world lives on), another world can be shown for a while and the valley come back to (a
+// moment played again), and the two valleys change places without the page being loaded again (switchTo).
+// Time let pass and time away are lived in the Saga's worker (ahead.js here, demo/saga/runahead.js), not in frames.
 //
-//   const W = await startWorld({ canvas, shared, query, free(), said(line) })
+//   const W = await startWorld({ canvas, shared, query, free(), said(line), early(door) })
 // W.sim is the world shown now (it changes when another is bound: always ask W.sim); W.on(kind, fn) tells of 'tap'
 // ({ref, also, x, z} or {told}), 'second' (about once a second while frames are drawn: the page writes its words then),
 // 'world' (another world bound), 'away' ({ms, from}: time went by unwatched, from the line numbered `from`), 'skip'
-// (time let pass began or ended), 'shared' (how the shared valley stands), 'look' (the picture step changed).
+// (time let pass began or ended), 'shared' (how the shared valley stands), 'look' (the picture step changed), 'drawn'
+// (a frame of the picture was drawn: name tags are moved then), 'valley' (the other valley is on the picture).
 import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=45';
 import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=45';
 import { createKeeper } from '../saga/keep.js?b=45';
 import * as hub from '../saga/page/hub.js?b=45';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker } from '../saga/page/hub.js?b=45';
+import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=45';
 import * as P from '../saga/page/props.js?b=45';
 import { createLook } from '../saga/page/look.js?b=45';
 import * as sheetsMod from '../saga/page/sheets.js?b=45';
 import { sheet, sheetJobs } from '../saga/page/sheets.js?b=45';
 import * as groundview from '../saga/page/groundview.js?b=45';
-import { makeGround, paintAll } from '../saga/page/groundview.js?b=45';
+import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=45';
 import * as staticsMod from '../saga/page/statics.js?b=45';
 import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=45';
 import * as houseview from '../saga/page/houseview.js?b=45';
@@ -36,22 +39,23 @@ import { clearBeasts } from '../saga/page/beasts.js?b=45';
 import * as fx from '../saga/page/fx.js?b=45';
 import { clearStrokes, sign } from '../saga/page/fx.js?b=45';
 import * as weatherview from '../saga/page/weatherview.js?b=45';
-import { bindWeather, watchSky, snowFell } from '../saga/page/weatherview.js?b=45';
+import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=45';
 import * as news from '../saga/page/news.js?b=45';
 import * as camera from '../saga/page/camera.js?b=45';
-import { createTeller } from '../saga/tell.js?b=45';
-import * as route from '../saga/page/route.js?b=45';
+import { bindWorld as tellOf } from '../saga/tell/base.js?b=45';
+import * as lines from '../saga/tell/lines.js?b=45';
+import { createAhead } from './ahead.js?b=45';
 
-const BUILD = 44, DAYMS = 24 * MS, MOST = YEAR * MS;
+const BUILD = 45, DAYMS = 24 * MS, MOST = YEAR * MS;
 // the picture's modules, in the order saga.js makes them ready (page/manifest.js, without the furniture)
 const PICTURE = [news, camera, sheetsMod, groundview, staticsMod, houseview, folkMod, beastsMod, fx, weatherview];
 // what stands still and can be tapped, asked of the teller's lines (tell/lines.js pick), in the orders hub.js lists
 const STILL = [[12, 'gathering'], [30, 'grave'], [35, 'animal'], [36, 'lamp'], [38, 'fire'], [45, 'building'], [80, 'tree'], [85, 'village']];
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* a private window */ } } };
 
-export async function startWorld({ canvas, shared = false, query = new URLSearchParams(), free = null, said = () => {}, hear = {} }) {
+export async function startWorld({ canvas, shared = false, query = new URLSearchParams(), free = null, said = () => {}, hear = {}, early = null }) {
   const hears = {};
-  const on = (kind, fn) => { (hears[kind] ||= []).push(fn); };
+  const on = (kind, fn) => { (hears[kind] ||= []).push(fn); return () => { const l = hears[kind], i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); }; };
   const tell = (kind, a) => { for (const f of hears[kind] || []) f(a); };
   for (const k in hear) on(k, hear[k]);                                            // (what the page wants to hear from the first moment)
 
@@ -72,7 +76,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   const kMin = () => { let k = kLow; while (k < k0 && innerWidth * innerHeight * ratio() ** 2 / (k * k) > 9e5) k++; return Math.min(kMax, k + zoomUp); };
   let zoom = wide ? Math.max(kMin(), k0 - 1) : k0, css = zoom / ratio(), bufW = 0, bufH = 0, tidy = 0, settling = null, wiped = false;
   let own = null, steering = false, covered = false;
-  const even = (v) => Math.ceil(v / 2) * 2;
+  const even = (v) => Math.ceil(v / 2) * 2, box = { x: 0, y: 0, w: 1, h: 1 };
   const freeRect = () => { const f = free && free(); return f && f.w > 40 && f.h > 40 ? f : { x: 0, y: 0, w: innerWidth, h: innerHeight }; };
   function layout(now = false) {
     const r = ratio(), f = freeRect(), level = Math.max(1, Math.floor(zoom + 1e-3)), needW = even(f.w * r / level) + 2, needH = even(f.h * r / level) + 2;
@@ -82,7 +86,8 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     css = zoom / r;
     const snap = (v) => Math.round(v * r) / r;
     canvas.style.width = `${bufW * css}px`; canvas.style.height = `${bufH * css}px`;
-    canvas.style.left = `${snap(f.x + (f.w - bufW * css) / 2)}px`; canvas.style.top = `${snap(f.y + (f.h - bufH * css) / 2)}px`;
+    box.x = snap(f.x + (f.w - bufW * css) / 2); box.y = snap(f.y + (f.h - bufH * css) / 2); box.w = bufW * css; box.h = bufH * css;
+    canvas.style.left = `${box.x}px`; canvas.style.top = `${box.y}px`;
   }
   layout(); addEventListener('resize', () => { noisy = true; layout(); if (started) wake(); });
   setStage(createStage({ canvas, width: bufW, height: bufH, texel: 1 / 24 }));
@@ -91,10 +96,30 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
 
   // --- the world being shown --------------------------------------------------------------------------------------------
   const remembered = +store.get('emberwick-rate');
-  Object.assign(state, { rate: query.has('rate') ? +query.get('rate') : SPEEDS.includes(remembered) ? remembered : 1, was: 1, sel: 0, follow: false, tool: null, pan: null, pinch: null, snaps: [], lastDay: 0, skip: null, away: true });
-  const teller = createTeller(); route.serve(teller); hub.onWorld((w) => teller.bind(w));
+  const rate0 = () => (query.has('rate') ? +query.get('rate') : SPEEDS.includes(remembered) ? remembered : 1);
+  Object.assign(state, { rate: rate0(), was: 1, sel: 0, follow: false, tool: null, pan: null, pinch: null, snaps: [], lastDay: 0, skip: null, away: true });
+  // What the hub asks of a shell, in this page's own small one: the pickers in their order, and what a tap finds among
+  // them (page/shell.js pickAt, word for word: every candidate within its touch radius, the lowest order first, ties to
+  // the nearer; up to three others are Also). What stands still is asked of the teller's lines, bound to the world shown.
+  const PICKERS = [], TOUCH = 22;
+  const answer = (req) => (req.q === 'pick' ? lines.pick(req.kind, req.x, req.z, req.s) : req.q === 'tell' ? lines.tell(req.x, req.z) : req.q === 'belt' ? lines.belt() : null);
+  const teller = { answer };
+  setShell({
+    bind() {},
+    picker(order, kind, fn) { let i = PICKERS.length; while (i > 0 && PICKERS[i - 1].order > order) i--; PICKERS.splice(i, 0, { order, kind, fn }); },
+    pickAt(px, py, s = 1) {
+      const cand = [];
+      for (const p of PICKERS) { const got = p.fn(px, py, s); if (!got) continue; for (const c of got) { const d = c.d * s; if (d <= (c.r ?? TOUCH)) cand.push({ ref: c.ref, d, order: p.order, kind: p.kind }); } }
+      if (!cand.length) return null;
+      cand.sort((a, b) => a.order - b.order || a.d - b.d || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
+      const seen = new Set(), all = [], also = [];
+      for (const c of cand) { if (seen.has(c.ref)) continue; seen.add(c.ref); all.push(c.ref); if (all.length > 1 && c.order < 85 && also.length < 3) also.push(c.ref); }
+      return { ref: cand[0].ref, order: cand[0].order, kind: cand[0].kind, d: cand[0].d, also, all };
+    },
+  }, answer);
+  hub.onWorld((w) => tellOf(w));
   for (const m of PICTURE) m.installPage?.();
-  for (const [order, kind] of STILL) picker(order, kind, (x, z, s) => route.askNow({ q: 'pick', kind, x, z, s }));
+  for (const [order, kind] of STILL) picker(order, kind, (x, z, s) => lines.pick(kind, x, z, s));
 
   // Another world on the picture: the valley's own at the start, the shared valley sent again, a moment played again.
   function bind(next, snowLay = false) {
@@ -109,12 +134,13 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   // --- time ---------------------------------------------------------------------------------------------------------
   // One second of the valley is one second of yours, times the speed chosen (My valley); the shared valley keeps the
   // server's moment. Time let pass is lived as fast as this machine goes, a slice a frame, and can be stopped.
-  let unkept = false, started = false, replay = null;                              // replay: another world is shown for a while (see show)
+  let unkept = false, started = false, switching = false, replay = null;                              // replay: another world is shown for a while (see show)
   function setRate(rate) { if (shared || replay) return false; tally(); state.rate = rate; if (rate) state.was = rate; unkept = true; store.set('emberwick-rate', String(rate || state.was)); noisy = true; wake(); tell('second'); return true; }
   const paceOf = (ms) => (ms <= 2 * MS ? 2 : ms <= 30 * MS ? 4 : ms <= 8 * DAYMS ? 6 : 0);
   function pass(hours, o = {}) {
     if ((shared || replay) && hours > 0) return false;
     const was = state.skip;
+    if (was) ahead.stop();
     state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS), began: last, secs: paceOf(hours * MS), event: lastEv(), ...o } : null;
     if (was) ended(was, true); else if (state.skip) tell('skip', { on: true, k: state.skip });
     noisy = true; wake(); return true;
@@ -137,12 +163,39 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     if (watched) k.behind = S.ms < goal;
     if (S.ms >= k.until) { state.skip = null; ended(k); }
   }
+  // The same time lived off this thread (ahead.js): the worker is handed the world as it stands and hands it back now
+  // and then; each moment handed back is shown (the world swapped for it, the people given one fresh picture, what
+  // stands still looked at again, the ground brought up to date a little a frame), and the last one ends the skip.
+  // False: the page lives it itself (leap), from the moment it shows.
+  const ahead = createAhead({
+    off: query.get('ahead') === '0',
+    send: () => ({ S: sim.S, lastDay: state.lastDay, lastYear: state.lastYear, snow: snowFell }),
+    moment(m, j) {
+      const k = j.k; if (state.skip !== k) return;
+      const before = S.ms, next = createSim({ state: m.S });
+      for (const i of sim.dirty) next.dirty.add(i);
+      for (const i of m.dirty) next.dirty.add(i);
+      setWorld(next); news.catchUp(); setSnow(m.snow); setResync(true); softly(); setCold(S.weather.base < 4);
+      if (state.sel && !sim.person(state.sel)) { state.sel = 0; state.follow = false; }
+      noisy = true; point(before, k);
+      if (m.done) { const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; ended(k); tell('world', sim); }
+      wake();
+    },
+    failed() { noisy = true; wake(); },
+  });
+  function away1(k) {
+    const j = ahead.job; if (j) return j.k === k;
+    return !!ahead.run(k.until, { k, secs: k.away || covered ? 0 : k.secs || 0 });
+  }
+  // how far a skip has got, on the world's clock (the worker says between two moments)
+  const skipAt = () => { const k = state.skip, j = ahead.job; return k && j && j.k === k && j.ran != null ? Math.max(S.ms, j.ran) : S.ms; };
 
   // --- kept, and going on unwatched (saga.js, keep.js): My valley only ---------------------------------------------------
-  const keeper = shared || query.has('seed') || query.get('keep') === '0' ? null : createKeeper();
+  // (made when My valley is first opened in this visit: the shared valley is kept by its server)
+  const keeps = !(query.has('seed') || query.get('keep') === '0'); let keeper = null;
   let owed = 0, seenAt = Date.now(), keptAt = 0, keptMs = -1, hidLived = 0, paid = 0, paidEv = 0;
   const lastEv = () => (S && S.events.length ? S.events[S.events.length - 1].id : 0);
-  const away = () => state.away && !shared && !replay;
+  const away = () => state.away && !shared && !replay && !switching;
   function tally(least = 1000) {
     const now = Date.now(), gone = now - seenAt; seenAt = now;
     if (!(gone > least && away() && state.rate > 0) || (state.skip && !state.skip.away)) return false;
@@ -168,21 +221,19 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   let lineage = null;
   // (the note is saga.js's own, so that either page opens what the other put away)
   function keep() {
-    if (!keeper || !started || replay) return Promise.resolve(false);
+    if (!keeper || !started || replay || shared) return Promise.resolve(false);
     const debt = owed + (state.skip?.away ? state.skip.until - S.ms : 0);
     unkept = false; keptAt = Date.now(); keptMs = S.ms;
     return keeper.write({ v: 1, b: BUILD, t: hourNow(), of: lineage, at: seenAt - (state.rate > 0 ? debt / state.rate : 0), rate: state.rate, was: state.was, away: state.away, held: null, snowLay: snowFell, view: { x: stage.focus.x, z: stage.focus.z, zoom: Math.round(own ?? zoom), sel: state.sel, follow: state.follow } }, S, () => sim.save());
   }
-  if (keeper) {
-    setInterval(() => {
-      if (!started || replay) return;
-      if (document.hidden) { tally(0); if (state.skip) leap(250); else { const m0 = S.ms; repay(250, true); hidLived += S.ms - m0; } }
-      const since = Date.now() - keptAt;
-      if ((unkept || (since >= 30000 && S.ms - keptMs >= MS / 6) || (since >= 300000 && S.ms !== keptMs)) && !state.pan && !state.pinch) keep();
-    }, 1000);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
-    addEventListener('pagehide', keep);
-  }
+  setInterval(() => {
+    if (!keeper || shared || switching || !started || replay) return;
+    if (document.hidden) { tally(0); if (state.skip) { if (away1(state.skip)) ahead.want(); else leap(250); } else { const m0 = S.ms; repay(250, true); hidLived += S.ms - m0; } }
+    const since = Date.now() - keptAt;
+    if ((unkept || (since >= 30000 && S.ms - keptMs >= MS / 6) || (since >= 300000 && S.ms !== keptMs)) && !state.pan && !state.pinch) keep();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  addEventListener('pagehide', () => { keep(); });
 
   // --- the frame (saga.js frame) ------------------------------------------------------------------------------------------
   let starting = true, startEnd = -Infinity, shownAt = -Infinity, blind = false, last = performance.now(), saidAt = 0, grab = null;
@@ -195,14 +246,16 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     if (away()) {
       if (tally()) { lived = 0; backAt = performance.now(); }
       if (owed > 0 && !state.skip) {
-        if (owed <= 3 * MS) {
+        if (owed <= (ahead.usable ? MS / 2 : 3 * MS)) {
           if (!paid) paidEv = lastEv();
           if (owed < 10000) { paid += owed; live(owed); owed = 0; } else { const o = owed; blind = Math.floor((S.ms + Math.min(owed, 60000)) / MS) !== Math.floor(S.ms / MS); repayMs = repay(Math.max(4, Math.min(look.state.goal, 70 - mine))); backAt = performance.now(); paid += o - owed; noisy = true; }
         } else { const n = owed; owed = 0; state.skip = { from: S.ms, until: S.ms + n, away: true, before: paid, event: paid ? paidEv : lastEv() }; paid = 0; tell('skip', { on: true, k: state.skip }); }
       }
       if (owed <= 0 && paid && !state.skip) { if (paid >= MS / 2) tell('away', { ms: paid, from: paidEv }); paid = 0; unkept = true; }
     }
-    if (state.skip) leap(Math.min(250, Math.max(22, 0.6 * lastWork)), !covered);
+    if (switching) { /* (the valleys are changing places: neither is lived on) */ }
+    else if (state.skip && away1(state.skip)) ahead.want();                              // (lived in the worker: the page draws the moment it was last handed)
+    else if (state.skip) leap(Math.min(250, Math.max(22, 0.6 * lastWork)), !covered);
     else if (shared && !replay) { const b = S.ms; sharedFollow(); point(b); }
     else if (replay) {
       // (a power pressed in the moment being played is pressed again at its own instant)
@@ -219,7 +272,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
       hub.runFrame(v);
       stepped = v.stepped; bakeMs = v.bakeMs; bakeEnd = v.bakeEnd;
       if (!blind && !(starting && !whole && now - shownAt < 2000 && performance.now() - lastInput > 1000 && !state.pan && !state.pinch && !settling)) {
-        stage.render(time); wiped = false; shownAt = now;
+        stage.render(time); wiped = false; shownAt = now; if (hears.drawn && hears.drawn.length) tell('drawn', now);
         if (grab) { const g = grab; grab = null; g(); }                           // (a still asked for: taken in the task that drew it)
       }
     } else { sim.listen(false); bakeMs = 0; bakeEnd = 0; }
@@ -235,8 +288,8 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     if (stillFor > 6000) return false;
     let every = K.cap ? 1000 / K.cap : 0, held = false;
     if (still) { every = Math.max(every, 100); held = true; }
-    if (covered && !state.skip) every = Math.max(every, 250);                        // (nothing is drawn: the world is lived four times a second)
-    if (state.skip?.behind) { if (since < Math.max(250, 4 * lastWork)) { leap(200, true); return true; } held = true; }
+    if (covered && (!state.skip || ahead.busy)) every = Math.max(every, 250);                        // (nothing is drawn: the world is lived four times a second)
+    if (state.skip?.behind && !ahead.busy) { if (since < Math.max(250, 4 * lastWork)) { leap(200, true); return true; } held = true; }
     if (every && since < every - 2) return true;
     const b0 = stage.bakes || 0, t0 = performance.now(); idleMs = since < 1000 ? Math.max(0, since - lastWork) : 0;
     frame(now);
@@ -330,33 +383,46 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   canvas.addEventListener('gestureend', (e) => { e.preventDefault(); if (trackpad) settling = { to: clampK(Math.round(zoom)), x: e.clientX, y: e.clientY }; trackpad = false; });
 
   // --- the shared valley (page/shared.js: the link and its protocol; the words over the picture are this page's) ---------
-  let link = null, sharedMod = null, liveSim = null;
+  let link = null, sharedMod = null, leaveShared = null, leaving = false, linkNo = 0; const LEFT = new Error('left');
+  const dropLink = () => { linkNo++; try { link?.close(); } catch { /* closed */ } link = null; };
+  const leave = () => { leaving = true; leaveShared?.(); };
   const sharedNow = { st: 'finding', line: 'Finding the shared valley…', watchers: null, valley: null };
   function sharedSeen() {
     const hd = link?.head; if (!hd || replay) return;
     store.set('emberwick-valley-seen', JSON.stringify({ v: hd.valley, ms: sim.ms(), ev: lastEv() }));
   }
   async function sharedStart() {
+    leaving = false;
     sharedMod = await import(`../saga/page/shared.js${new URL(import.meta.url).search}`);
     // (the sim's own hash of a world's text, handed to shared.js, which opens no world sent without it: build 45)
     const { hashText } = await import(`../saga/stats.js${new URL(import.meta.url).search}`);
-    let first = null; const ready = new Promise((r) => { first = r; });
+    if (leaving) throw LEFT;
+    const no = ++linkNo; let first = null; const ready = new Promise((r, not) => { first = r; leaveShared = () => { leaveShared = null; first = null; dropLink(); not(LEFT); }; });
+    Object.assign(sharedNow, { st: 'finding', line: 'Finding the shared valley…', watchers: null, valley: null });
     tell('shared', sharedNow);
     link = sharedMod.connect(sharedMod.serverUrl(query), {
       hash: hashText,
       world: (text, head) => {
+        if (no !== linkNo) return;
         let w; try { w = createSim({ state: text }); } catch (e) { console.warn('The shared valley sent could not be opened.', e); sharedNow.st = 'bad'; sharedNow.line = 'The shared valley sent could not be opened. This page asks again soon.'; return tell('shared', sharedNow); }
         sharedNow.st = 'live'; sharedNow.line = ''; sharedNow.valley = head.valley;
         if (first) { const f = first; first = null; f([w, head]); } else sharedRebind(w, head);
         tell('shared', sharedNow);
       },
-      state: (m) => { sharedNow.st = m.st || sharedNow.st; sharedNow.line = sharedMod.stateLine(m) || ''; tell('shared', sharedNow); },
-      tick: (m) => { if (Number.isFinite(m.w) && m.w !== sharedNow.watchers) { sharedNow.watchers = m.w; } if (m.st && m.st !== sharedNow.st && link.head && link.head.snap) { sharedNow.st = m.st; tell('shared', sharedNow); } },
+      state: (m) => { if (no !== linkNo) return; sharedNow.st = m.st || sharedNow.st; sharedNow.line = sharedMod.stateLine(m) || ''; tell('shared', sharedNow); },
+      tick: (m) => { if (no !== linkNo) return; if (Number.isFinite(m.w) && m.w !== sharedNow.watchers) { sharedNow.watchers = m.w; } if (m.st && m.st !== sharedNow.st && link.head && link.head.snap) { sharedNow.st = m.st; tell('shared', sharedNow); } },
     });
-    const [w, head] = await ready;
+    const [w, head] = await ready; leaveShared = null;
     bind(w); sharedMod.follow(sim, link, live, 1e9);
     state.rate = state.was = head.pace || 12; state.away = false;
   }
+  // the moment last seen here (the catch-up counts from it next time): the valley's number, its moment, its last line
+  function sharedArrived() {
+    let was = null; try { was = JSON.parse(store.get('emberwick-valley-seen')); } catch { was = null; }
+    const hd = link && link.head;
+    if (was && hd && was.v === hd.valley && sim.ms() - was.ms >= MS / 2) setTimeout(() => tell('away', { ms: sim.ms() - was.ms, from: was.ev }), 0);
+  }
+  setInterval(() => { if (shared && link && started && !switching) sharedSeen(); }, 5000); addEventListener('pagehide', () => { if (shared && link && started) sharedSeen(); });
   function sharedRebind(w, head) {
     if (replay) { replay.live = w; return; }                                       // (the valley is taken up when the moment has been played)
     const was = { ms: sim.ms(), ev: lastEv() }, v = { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow };
@@ -409,29 +475,82 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     });
   }
 
+  // Where a spot of the world is on the screen (CSS px in the window), from the camera the picture was last drawn with
+  // and the canvas's own place as layout() set it: nothing is read from the page's layout.
+  const probe = stage.focus.clone();
+  function screenOf(x, y, z, out = [0, 0]) {
+    probe.set(x, y, z).project(stage.camera);
+    out[0] = box.x + (probe.x + 1) / 2 * box.w; out[1] = box.y + (1 - probe.y) / 2 * box.h; return out;
+  }
+  // everybody drawn in the last frame: fn(id, x, z), where their feet are, in world units
+  function eachShown(fn) { for (const [id, e] of folk) { if (e.sprite.object.visible && !e.sprite.off) fn(id, e.sprite.position.x, e.sprite.position.z); } }
+
   // --- start (saga.js's, without what the furniture asked of it) --------------------------------------------------------
   const next = () => new Promise((r) => requestAnimationFrame(r));
-  const found = keeper ? await keeper.read() : null;
-  let heldWhy = '';
-  if (keeper && keeper.unread) { keeper.hold({ why: 'unread' }); heldWhy = 'unread'; }
-  else if (found && found.b > BUILD) { keeper.hold({ why: 'newer', b: found.b }); heldWhy = 'newer'; }
-  else if (found && !(found.b >= BUILD) && !keeper.same) { if (!await keeper.copy('update')) { keeper.hold({ why: 'nocopy' }); heldWhy = 'nocopy'; } }
-  let kept = found && (!keeper.held || keeper.held.why === 'nocopy') ? found : null;
-  said(shared ? 'Finding the shared valley…' : kept ? 'Finding your valley as you left it…' : 'Raising the land…'); await next();
-  if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The valley that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; heldWhy = 'unopened'; await keeper.aside(); }
-  if (kept) keeper.carry();
-  if (shared) await sharedStart();
-  else if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
-  if (kept && keeper) lineage = keeper.same || kept.of || null;
-  const v0 = S.villages.find((v) => v.pop) || S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2);
-  if (kept) {
-    if (!query.has('rate')) { state.rate = SPEEDS.includes(kept.rate) ? kept.rate : 0; state.was = SPEEDS.includes(kept.was) ? kept.was : state.rate || 1; }
-    const view = kept.view || {};
-    if (Number.isFinite(view.x) && Number.isFinite(view.z)) stage.focus.set(view.x, 0.8, view.z);
-    if (view.zoom > 0) { const z = Math.round(view.zoom); zoom = clampK(z); if (zoomUp && z < zoom) own = z; layout(true); }
-    if (view.sel && sim.person(view.sel)) { state.sel = view.sel; state.follow = !!view.follow; }
-    if (kept.away === false) state.away = false;
+  const home = () => { const v0 = S.villages.find((v) => v.pop) || S.villages[0]; stage.focus.set(wx(v0.x), 0.8, wx(v0.z) + 2); };
+  // My valley, the first time it is wanted in this visit: as this browser kept it (the keeper's, saga.js's own note), or
+  // a new one. Held aside and said so when it cannot be opened here (a newer page's, unread, no copy could be made).
+  let heldWhy = '', kept = null, mine = null;
+  async function findMine() {
+    keeper = keeps ? createKeeper() : null;
+    const found = keeper ? await keeper.read() : null;
+    heldWhy = '';
+    if (keeper && keeper.unread) { keeper.hold({ why: 'unread' }); heldWhy = 'unread'; }
+    else if (found && found.b > BUILD) { keeper.hold({ why: 'newer', b: found.b }); heldWhy = 'newer'; }
+    else if (found && !(found.b >= BUILD) && !keeper.same) { if (!await keeper.copy('update')) { keeper.hold({ why: 'nocopy' }); heldWhy = 'nocopy'; } }
+    kept = found && (!keeper.held || keeper.held.why === 'nocopy') ? found : null;
+    said(kept ? 'Finding your valley as you left it…' : 'Raising the land…'); await next();
+    if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The valley that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; heldWhy = 'unopened'; await keeper.aside(); }
+    if (kept) keeper.carry();
+    else bind(createSim({ seed: +(query.get('seed') ?? 7) }));
+    lineage = kept && keeper ? keeper.same || kept.of || null : null;
+    home(); state.rate = rate0(); state.was = state.rate || 1; state.away = true; owed = 0; paid = 0;
+    if (kept) {
+      if (!query.has('rate')) { state.rate = SPEEDS.includes(kept.rate) ? kept.rate : 0; state.was = SPEEDS.includes(kept.was) ? kept.was : state.rate || 1; }
+      const view = kept.view || {};
+      if (Number.isFinite(view.x) && Number.isFinite(view.z)) stage.focus.set(view.x, 0.8, view.z);
+      if (view.zoom > 0) { const z = Math.round(view.zoom); zoom = clampK(z); if (zoomUp && z < zoom) own = z; layout(true); }
+      if (view.sel && sim.person(view.sel)) { state.sel = view.sel; state.follow = !!view.follow; }
+      if (kept.away === false) state.away = false;
+    }
+    seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); unkept = false; keptAt = 0; keptMs = -1;
   }
+  // The other valley on the picture, in place (nothing is loaded again): My valley is put away as it stands and kept
+  // aside in this page while the shared valley is shown, and comes back owing the time it was not watched; the shared
+  // valley is let go of and found again. While the shared valley is still being found, going back to mine lets it go.
+  async function switchTo(to) {
+    const want = to !== 'mine';
+    if (switching) { if (!want) leave(); return false; }
+    if (want === shared) return false;
+    switching = true;
+    try {
+      if (replay) back();
+      if (state.skip) pass(0);
+      camera.followStory(false); state.sel = 0; state.follow = false; state.fly = null;
+      if (!shared) {
+        tally();
+        mine = { sim, snow: snowFell, rate: state.rate, was: state.was, away: state.away, at: seenAt - (state.rate > 0 ? owed / state.rate : 0), x: stage.focus.x, z: stage.focus.z, lineage };
+        await keep(); owed = 0; paid = 0;
+        shared = true; state.away = false;
+        try { await sharedStart(); home(); sharedArrived(); }
+        catch (e) { if (e !== LEFT) throw e; shared = false; restoreMine(); }
+      } else {
+        sharedSeen(); dropLink(); shared = false;
+        if (mine) restoreMine(); else await findMine();
+      }
+    } finally { switching = false; }
+    seenAtFrame(); noisy = true; wake(); tell('valley', shared);
+    return true;
+  }
+  function restoreMine() {
+    const m = mine; mine = null; if (sim !== m.sim) bind(m.sim, m.snow);
+    state.rate = m.rate; state.was = m.was; state.away = m.away; lineage = m.lineage; seenAt = m.at; stage.focus.set(m.x, 0.8, m.z);
+  }
+  const seenAtFrame = () => { last = performance.now(); };
+  early?.({ toMine: leave });
+  said(shared ? 'Finding the shared valley…' : 'Finding your valley…'); await next();
+  if (shared) try { await sharedStart(); home(); } catch (e) { if (e !== LEFT) throw e; shared = false; }
+  if (!shared) await findMine();
   const lighter = K.bakeShare !== Infinity, gl = stage.renderer.getContext();
   if (!lighter) { said('Carving the trees…'); await next(); for (const kind of ['pine', 'oak']) for (let sz = 0; sz < 3; sz++) for (let v = 0; v < 2; v++) sheet(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1)); }
   said('Waking the people…'); await next();
@@ -455,14 +574,8 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   }
   applyLook(); look.on('change', () => { noisy = true; applyLook(); wake(); tell('look', look.state); });
   layout();
-  seenAt = kept && kept.at > 0 ? Math.min(kept.at, Date.now()) : Date.now(); started = true;
-  if (shared) {
-    // the moment last seen here (the catch-up counts from it next time): the valley's number, its moment, its last line
-    let was = null; try { was = JSON.parse(store.get('emberwick-valley-seen')); } catch { was = null; }
-    const hd = link.head;
-    if (was && hd && was.v === hd.valley && sim.ms() - was.ms >= MS / 2) setTimeout(() => tell('away', { ms: sim.ms() - was.ms, from: was.ev }), 0);
-    setInterval(sharedSeen, 5000); addEventListener('pagehide', sharedSeen);
-  }
+  started = true;
+  if (shared) sharedArrived();
   if (lighter) {
     const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
     const view = (x, z, m) => { const dx = wx(x) - stage.focus.x, dz = wx(z) - stage.focus.z; return Math.abs(dx * stage.right.x + dz * stage.right.z) < hw + m + 3 && Math.abs(dx * ground2.x + dz * ground2.z) < hh + m + 6; };
@@ -485,7 +598,8 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   wake();
 
   return {
-    on, shared, keeper, look, state, canvas, stage, teller, SPEEDS, MS, DAYMS,
+    on, look, state, canvas, stage, teller, SPEEDS, MS, DAYMS, switchTo, skipAt, screenOf, eachShown,
+    get shared() { return shared; }, get keeper() { return keeper; }, get switching() { return switching; }, get catching() { return ahead.busy; }, get aheadReady() { return ahead.ready; },
     get sim() { return sim; }, get S() { return S; }, get replaying() { return !!replay; }, get heldWhy() { return heldWhy; }, get kept() { return !!kept; },
     get sharedNow() { return sharedNow; }, get link() { return link; }, get covered() { return covered; },
     get owed() { return owed; }, get zoom() { return zoom; }, get story() { return camera.story; },
@@ -494,7 +608,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     // the picture covered (a reading page lies over it): nothing is drawn until it is uncovered
     cover(v) { v = !!v; if (v === covered) return; covered = v; if (!v) { news.catchUp(); setResync(true); noisy = true; layout(); } wake(); },
     // a power pressed (My valley): its sign where it was pointed, then the world's hand takes it (sim.god)
-    press(kind, x, z) { if (shared || replay) return null; if (state.skip) pass(0); sign(kind, x, z); const ev = sim.god(kind, x, z); unkept = true; lineage = null; noisy = true; wake(); return ev; },
+    press(kind, x, z) { if (shared || replay || switching) return null; if (state.skip) pass(0); sign(kind, x, z); const ev = sim.god(kind, x, z); unkept = true; lineage = null; noisy = true; wake(); return ev; },
     // time gone by unwatched, as on coming back to the page (the tests' door, and ?away=1)
     awayFor(ms) { seenAt -= ms / Math.max(1, state.rate); wake(); },
     setPointDue(fn) { pointDue = fn; },

@@ -16,12 +16,16 @@ import * as tree from './tree.js?b=45';
 import * as powers from './powers.js?b=45';
 import * as tales from './tales.js?b=45';
 import * as you from './you.js?b=45';
+import * as tags from './tags.js?b=45';
+import * as map from './map.js?b=45';
+import * as intro from './intro.js?b=45';
+import * as share from './share.js?b=45';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };
 
 // --- what the viewer chose (this browser only) --------------------------------------------------------------------------
-const prefs = { text: 'n', still: false, battery: false, theme: 'auto', matters: false, valley: 'shared', ...store.get('emberwick-valley-prefs', {}) };
+const prefs = { text: 'n', still: false, battery: false, theme: 'auto', matters: false, tags: false, valley: 'shared', ...store.get('emberwick-valley-prefs', {}) };
 const savePrefs = () => store.set('emberwick-valley-prefs', prefs);
 function applyPrefs() {
   const root = document.documentElement;
@@ -34,20 +38,26 @@ const calm = () => prefs.still || matchMedia('(prefers-reduced-motion: reduce)')
 
 // Which valley: the shared one first, unless My valley was chosen last time or the address asks (valley=mine|shared; a
 // seed asks for My valley, new, kept nowhere: the tests' door).
+// The two change places without the page being loaded again (world.js switchTo): which one is shown is asked of the
+// world, once there is one.
 const which = query.get('valley') || (query.has('seed') ? 'mine' : prefs.valley);
-const shared = which !== 'mine';
-document.body.dataset.valley = shared ? 'shared' : 'mine';
-for (const b of $$('[data-act="valley"]')) b.setAttribute('aria-pressed', String(b.dataset.v === (shared ? 'shared' : 'mine')));
+let wanted = which !== 'mine';                                                   // (until the world is there: the one asked for)
+const isShared = () => (A.W ? A.W.shared : wanted);
+function markValley(to = isShared()) {
+  document.body.dataset.valley = to ? 'shared' : 'mine';
+  for (const b of $$('[data-act="valley"]')) b.setAttribute('aria-pressed', String(b.dataset.v === (to ? 'shared' : 'mine')));
+}
 $('#youbtn').innerHTML = IC.you; $('#sh-x').innerHTML = IC.x; $('#loadicon').innerHTML = px('flame');
 const wide = matchMedia('(min-width:900px)');
 
 // --- the app the views share ------------------------------------------------------------------------------------------
 const A = {
-  W: null, moments: null, follows: null, prefs, query, shared, read, acts: {}, views: {}, calm,
-  get sim() { return A.W.sim; }, get wide() { return wide.matches; },
+  W: null, moments: null, follows: null, prefs, query, read, store, acts: {}, views: {}, calm,
+  get shared() { return isShared(); }, get sim() { return A.W.sim; }, get wide() { return wide.matches; },
   savePrefs() { savePrefs(); applyPrefs(); },
 };
 window.valley = A;
+markValley();
 
 // --- toasts, and the one line over the picture ------------------------------------------------------------------------------
 function toast(text, act = null) {
@@ -84,7 +94,7 @@ let tab = 'valley', side = 'stories';                                           
 $('#tabs').innerHTML = TABS.map(([id, label, icon]) => (id === 'powers'
   ? html`<button class="tab power" data-act="tab" data-v="powers"><span class="orb">${IC.spark}</span>Powers</button>`
   : html`<button class="tab" data-act="tab" data-v="${id}"><span class="ico">${icon}</span>${label}</button>`)).join('');
-const MAKE = { stories: () => stories.feedView(A), people: () => people.listView(A), tales: () => tales.listView(A) }, roots = {};
+const MAKE = { stories: () => stories.feedView(A), people: () => people.listView(A), tales: () => tales.listView(A) }; let roots = {};
 const ROOT = new Proxy({}, { get: (_, k) => () => roots[k] || (roots[k] = MAKE[k]()) });
 let pendingScroll = null;
 const topView = () => { for (let i = layers.length - 1; i >= 0; i--) if (layers[i].type === 'view') return layers[i]; return null; };
@@ -118,12 +128,31 @@ A.redraw = () => { if (!shown) return; const panel = $('#panel'), y = panel.scro
 A.go = (t) => { if (t === 'powers') return powers.open(A); closeAll(); if (t !== 'valley' && (tab !== t || !A.wide)) shown = null; tab = t; if (t !== 'valley') side = t; show(); if (t !== 'valley') $('#panel').scrollTop = 0; };
 A.acts.tab = (el) => A.go(el.dataset.v);
 A.acts.back = () => A.back();
-A.acts.valley = (el) => {
-  const to = el.dataset.v; if ((to === 'shared') === shared) return;
-  prefs.valley = to; savePrefs();
-  document.body.classList.add('loading', 'switching'); $('#loadmsg').textContent = to === 'mine' ? 'Opening My valley…' : 'Finding the shared valley…';
-  const u = new URL(location.href); u.search = ''; u.searchParams.set('valley', to); if (query.get('server')) u.searchParams.set('server', query.get('server'));
-  (A.W && A.W.keep ? A.W.keep() : Promise.resolve()).finally(() => location.replace(u.href));
+// The other valley, in place. The veil comes over the picture while it is found, the switch shows the one asked for at
+// once, and the picture arrives when it is there. Asking for My valley while the shared one is still being found lets
+// that go (also before the page has any world: the first visit with the server out of reach).
+let door = null, changing = false;
+A.acts.valley = async (el) => {
+  const to = el.dataset.v, toShared = to === 'shared', veil = (line) => { document.body.classList.add('loading', 'switching'); $('#loadmsg').textContent = line; setHtml($('#loadacts'), ''); };
+  if (!A.W) { if (!toShared && wanted && door) { wanted = false; markValley(false); prefs.valley = 'mine'; savePrefs(); veil('Opening My valley…'); door.toMine(); } return; }
+  const W = A.W;
+  if (changing) { if (!toShared && W.switching) { markValley(false); $('#loadmsg').textContent = 'Opening My valley…'; W.switchTo('mine'); } return; }
+  if (toShared === W.shared) return;
+  changing = true;
+  try {
+    closeAll(); tab = 'valley'; show();
+    if (A.moments.playing) { A.moments.stop(); for (let i = 0; i < 40 && W.replaying; i++) await new Promise((r) => setTimeout(r, 50)); }
+    markValley(toShared); const seg = $('#bar .seg'); seg.classList.remove('moved'); void seg.offsetWidth; seg.classList.add('moved');
+    veil(toShared ? 'Finding the shared valley…' : 'Opening My valley…'); A.awayDone(); say('');
+    await leaveValley();
+    try { await W.switchTo(to); } catch (error) { console.error(error); toast('That valley could not be opened just now.'); }
+    await enterValley();
+    prefs.valley = W.shared ? 'shared' : 'mine'; savePrefs(); markValley();
+    document.body.classList.remove('loading', 'switching');
+    const pic = $('#picture'); pic.classList.remove('arrive'); void pic.offsetWidth; pic.classList.add('arrive');
+    const u = new URL(location.href); u.searchParams.set('valley', W.shared ? 'shared' : 'mine'); for (const k of ['person', 'story', 'n']) u.searchParams.delete(k); history.replaceState(history.state, '', u.href);
+    welcome(); drawTime(); nowAt = 0; drawNow(); A.relayout();
+  } finally { changing = false; }
 };
 
 // --- the sheet: one dialog, with the focus kept in it and given back --------------------------------------------------------
@@ -159,41 +188,58 @@ addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || !A.W) return;
   if (layers.length) return;
   if (e.key === '+' || e.key === '=') A.W.zoomBy(1); else if (e.key === '-') A.W.zoomBy(-1);
-  else if (e.key === ' ' && !shared && e.target === document.body) { e.preventDefault(); A.W.setRate(A.W.state.rate ? 0 : A.W.state.was || 1); drawTime(); }
+  else if (e.key === ' ' && !A.shared && e.target === document.body) { e.preventDefault(); A.W.setRate(A.W.state.rate ? 0 : A.W.state.was || 1); drawTime(); }
 });
 
 // --- start the world ---------------------------------------------------------------------------------------------------------
 const stageEl = $('#stage');
 let freeBox = null;
 const measure = () => { const r = stageEl.getBoundingClientRect(); freeBox = r.width > 40 && r.height > 40 ? { x: r.left, y: r.top, w: r.width, h: r.height } : freeBox; };
+A.stageBox = () => freeBox;
 A.relayout = () => { const was = freeBox && `${freeBox.x},${freeBox.y},${freeBox.w},${freeBox.h}`; measure(); if (A.W && freeBox && was !== `${freeBox.x},${freeBox.y},${freeBox.w},${freeBox.h}`) A.W.layout(); };
 measure(); addEventListener('resize', () => { measure(); show(); });
 wide.addEventListener('change', () => show());
 
 function sharedCard(now) {
   const card = $('#netcard'), down = now.st !== 'live';
-  if (!down || !now.line) { card.hidden = true; return; }
+  if (!down || !now.line || !isShared()) { card.hidden = true; return; }
   card.hidden = false;
   setHtml(card, html`<div class="row"><i class="spinner" aria-hidden="true"></i><b>${now.st === 'resting' ? 'The valley is resting' : now.st === 'growing' ? 'The valley is getting ready' : 'The shared valley cannot be reached'}</b></div><p>${now.line}</p><div class="btnrow"><button class="btn light" data-act="valley" data-v="mine">Open My valley</button></div>`);
-  if (document.body.classList.contains('loading')) { $('#loadmsg').textContent = now.line; setHtml($('#loadacts'), html`<button class="btn light" data-act="valley" data-v="mine">Open My valley</button>`); }
+  if (document.body.classList.contains('loading') && isShared()) { $('#loadmsg').textContent = now.line; setHtml($('#loadacts'), html`<button class="btn light" data-act="valley" data-v="mine">Open My valley</button>`); }
 }
 
 let W, awayReady = false; const awayEarly = [];
 try {
   // (the shared valley not found after a while: My valley is offered, and the page goes on looking)
-  const slow = shared ? setTimeout(() => { if (!document.body.classList.contains('loading')) return; if (/^Finding/.test($('#loadmsg').textContent)) $('#loadmsg').textContent = 'Still looking for the shared valley. It may be resting, or out of reach.'; setHtml($('#loadacts'), html`<button class="btn light" data-act="valley" data-v="mine">Open My valley</button>`); }, 7000) : 0;
-  W = A.W = await startWorld({ canvas: $('#picture'), shared, query, free: () => freeBox, said: (line) => { $('#loadmsg').textContent = line; }, hear: { shared: sharedCard, away: (a) => (awayReady ? offerAway(a) : awayEarly.push(a)) } });
+  const slow = wanted ? setTimeout(() => { if (!document.body.classList.contains('loading') || !wanted) return; if (/^Finding/.test($('#loadmsg').textContent)) $('#loadmsg').textContent = 'Still looking for the shared valley. It may be resting, or out of reach.'; setHtml($('#loadacts'), html`<button class="btn light" data-act="valley" data-v="mine">Open My valley</button>`); }, 7000) : 0;
+  W = await startWorld({ canvas: $('#picture'), shared: wanted, query, free: () => freeBox, said: (line) => { $('#loadmsg').textContent = line; }, early: (d) => { door = d; }, hear: { shared: sharedCard, away: (a) => (awayReady ? offerAway(a) : awayEarly.push(a)) } });
+  A.W = W; door = null;
   clearTimeout(slow);
 } catch (error) {
   console.error(error); document.body.classList.add('failed');
   $('#loadmsg').textContent = `The valley could not be opened on this device. ${String(error && error.message || error)}`;
   throw error;
 }
-const valleyKey = shared ? `s${W.sharedNow.valley ?? 0}` : `m${W.S.seed}`;
-A.follows = await createFollows({ shared, query, store, valleyKey });
-A.moments = await createMoments(W, { valley: valleyKey, on: { still: () => stories.stillTaken?.(A) } });
-document.body.classList.remove('loading');
-if (W.heldWhy) toast(W.heldWhy === 'newer' ? 'Your valley was saved by a newer version of this page. It is safe; what you see is a new valley and is not kept.' : W.heldWhy === 'unread' ? 'The valley kept on this device could not be read just now. It has not been touched; nothing done here is kept.' : 'Your kept valley could not be opened here. It has been put aside, not thrown away.');
+// What belongs to the valley shown: who is followed in it, and the moments kept of it. Made again when the other valley
+// comes on (the pages' listeners stay: A.onFollows).
+const followHears = [];
+A.onFollows = (fn) => { followHears.push(fn); };
+const heldSaid = () => { if (!W.shared && W.heldWhy) toast(W.heldWhy === 'newer' ? 'Your valley was saved by a newer version of this page. It is safe; what you see is a new valley and is not kept.' : W.heldWhy === 'unread' ? 'The valley kept on this device could not be read just now. It has not been touched; nothing done here is kept.' : 'Your kept valley could not be opened here. It has been put aside, not thrown away.'); };
+async function enterValley() {
+  const valleyKey = W.shared ? `s${W.sharedNow.valley ?? 0}` : `m${W.S.seed}`;
+  A.valleyKey = valleyKey;
+  A.follows = await createFollows({ shared: W.shared, query, store, valleyKey });
+  A.follows.on((l) => { for (const f of followHears) f(l); });
+  A.moments = await createMoments(W, { valley: valleyKey, on: { still: () => stories.stillTaken?.(A) } });
+  roots = {}; shown = null; nowC = null; nowKey = '';
+  if (awayReady) { show(); for (const f of followHears) f(A.follows.list); heldSaid(); }
+}
+async function leaveValley() { A.moments?.close?.(); }
+let nowKey = '', nowAt = 0, nowC = null;
+await enterValley();
+markValley(); prefs.valley = W.shared ? 'shared' : 'mine';
+document.body.classList.remove('loading', 'switching');
+heldSaid();
 
 // --- the valley's own furniture ------------------------------------------------------------------------------------------------
 const SPEEDS = [[0, 'Pause', 'stopped'], [1, '1×', 'real time'], [10, '10×', ''], [100, '100×', ''], [1000, '1000×', 'a day in 90 s']];
@@ -202,18 +248,17 @@ const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };
 const setAttr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
 function drawTime() {
   const c = read.clock(W.sim), st = W.state, k = st.skip;
-  const speed = shared ? '' : W.replaying ? '' : k ? '' : st.rate === 0 ? ' · Paused' : st.rate === 1 ? '' : ` · ${st.rate}×`;
+  const shared = W.shared, speed = shared ? '' : W.replaying ? '' : k ? '' : st.rate === 0 ? ' · Paused' : st.rate === 1 ? '' : ` · ${st.rate}×`;
   setHtml($('#timepill'), html`${c.dark ? IC.moon : IC.sun}<span><b class="clock">${c.time}</b> · ${c.part}${speed}</span>`);
   setAttr($('#timepill'), 'aria-label', `Time: ${c.time}, ${c.part}, ${c.date}${speed}. Open the time control.`);
   const live = $('#livepill');
   if (shared) { const n = W.sharedNow.watchers, ok = W.sharedNow.st === 'live'; hide(live, false); setHtml(live, html`${ok ? raw('<i class="dot" aria-hidden="true"></i>') : ''}<span><b>${ok ? 'Live' : cap(W.sharedNow.st)}</b>${ok && n != null ? ` · ${n} watching` : ''}</span>`); } else hide(live, true);
   // time let pass, or caught up: how far it has got, and a way to stop
   const bar = $('#replaybar');
-  if (k && !W.replaying) { hide(bar, false); const done = Math.round(100 * (W.sim.ms() - k.from) / Math.max(1, k.until - k.from)); setHtml(bar, html`<div class="tx"><b>${k.away ? 'Catching up on the time you were away' : 'Skipping ahead'}</b><span>${c.date} · ${done}%</span></div><button class="btn light" data-act="stopSkip">Stop here</button>`); }
+  if (k && !W.replaying) { hide(bar, false); const done = Math.max(0, Math.min(100, Math.round(100 * (W.skipAt() - k.from) / Math.max(1, k.until - k.from)))); setHtml(bar, html`<div class="tx"><b>${k.away ? 'Catching up on the time you were away' : 'Skipping ahead'}</b><span>${c.date} · ${done}%</span></div><button class="btn light" data-act="stopSkip">Stop here</button>`); }
   else if (!W.replaying && !A.replayBusy) hide(bar, true);
 }
 A.acts.stopSkip = () => { W.pass(0); drawTime(); };
-let nowKey = '', nowAt = 0, nowC = null;
 function drawNow() {
   const el = $('#now');
   if (W.replaying || W.state.skip) { hide(el, true); return; }
@@ -265,8 +310,14 @@ W.on('second', () => {
 W.on('skip', () => { drawTime(); });
 W.on('world', () => { nowC = null; if (shown && !W.replaying) A.redraw(); });
 
-for (const m of [people, stories, away, tree, powers, tales, you]) m.install?.(A);
+for (const m of [people, stories, away, tree, powers, tales, you, tags, map, intro, share]) m.install?.(A);
 show(); drawTime(); drawNow();
-const c0 = read.clock(W.sim), v0 = read.villages(W.sim)[0];
-say(shared ? `Welcome. It's ${c0.part.toLowerCase()} in the shared valley. Everyone watching sees this same moment.` : `Welcome${W.kept ? ' back' : ''}. It's ${c0.part.toLowerCase()} in ${v0 ? v0.name : 'your valley'}. Tap anyone to see what they are doing, and why.`);
+function welcome() {
+  const c0 = read.clock(W.sim), v0 = read.villages(W.sim)[0];
+  say(W.shared ? `Welcome. It's ${c0.part.toLowerCase()} in the shared valley. Everyone watching sees this same moment.` : `Welcome${W.kept ? ' back' : ''}. It's ${c0.part.toLowerCase()} in ${v0 ? v0.name : 'your valley'}. Tap anyone to see what they are doing, and why.`);
+}
+welcome();
+$('#mapbtn').hidden = false; setHtml($('#mapbtn'), html`${IC.map}<span>Map</span>`);
+// a link to somebody or to a story (share.js makes them), and the first visit's three cards
+share.arrive(A); intro.offer(A);
 if (query.get('away')) setTimeout(() => W.awayFor(+query.get('away') * 3600000), 500);

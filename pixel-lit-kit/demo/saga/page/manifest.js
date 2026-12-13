@@ -37,7 +37,7 @@
 //   inview      pick from what is in view (the skip link, Enter on the picture): every picker's list, and what is visible
 //   furniture   the three layouts: the strip, the bar, the rail, the board or sheet, the book frame, the camera rule, the
 //               text step, the catch-up card
-//   (the shell itself, shell.js with refs, links, stack and settings, is made by hub.js: UI)
+//   (the shell itself, shell.js with refs, links, stack and settings, is made here and handed to hub.js: UI)
 // Modules the plan adds later join this list when they are written (none is made empty ahead of time: each file is a
 // request): bridgeview and overview (render); talkview, gathercard and acts_talk (CV3), faithcard (FA-0), acts_faith
 // (FA-0b), bubbles and acts_gesture (CV3b), acts_play (CV6), acts_ghost (CV9); sound/engine, sound/synth, sound/beds,
@@ -68,5 +68,9 @@ import * as map from './map.js?b=45';
 import * as coach from './coach.js?b=45';
 import * as inview from './inview.js?b=45';
 import * as furniture from './furniture.js?b=45';
+import { createShell } from './shell.js?b=45';
+import { setShell } from './hub.js?b=45';
+
+setShell(createShell({ refs: route.askedRefs }), route.askNow);
 
 export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, route, cards, books, clockpane, belt, map, coach, inview, furniture];

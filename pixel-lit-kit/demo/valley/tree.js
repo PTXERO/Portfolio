@@ -165,6 +165,6 @@ export function install(A) {
       <div class="btnrow"><button class="btn ghost" data-act="tPeek" data-id="${a}">${na.name}</button><button class="btn ghost" data-act="tPeek" data-id="${b}">${nb.name}</button></div>` });
   };
   A.acts.tTaught = (el) => { const t = T.taught[+el.dataset.i]; if (!t) return; A.openSheet({ title: 'Taught by', kind: 'link', body: html`<div class="peekhead">${avatar(t.from.colors)}${avatar(t.to.colors)}</div><p>${t.t.text}</p>${because('How is this known?', `Each person remembers who told them each tale. This counts ${t.to.name}'s own memory.`)}<div class="btnrow"><button class="btn ghost" data-act="tPeek" data-id="${t.from.id}">${t.from.name}</button><button class="btn ghost" data-act="tPeek" data-id="${t.to.id}">${t.to.name}</button></div>` }); };
-  A.follows.on(() => { if (T) apply(A); });
+  A.onFollows(() => { if (T) apply(A); });
   addEventListener('resize', () => { if (T && !T.list) centre(T.sel, false); });
 }

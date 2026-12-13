@@ -672,3 +672,95 @@ body.aiming #world canvas{cursor:crosshair}
 .btnrow .btn{min-width:0}
 .veil .btn{margin-top:4px}
 .veil .box:has(#loadacts button) .sk{display:none}
+
+/* ---------- part 2 ---------- */
+/* the top bar: which valley, and You. Solid, so that the picture is drawn only between it and the places at the foot
+   (no larger than the old page draws it: a frame costs no more) */
+#app{grid-template-rows:auto minmax(0,1fr) auto}
+#bar{grid-row:1;grid-column:1;display:flex;gap:10px;align-items:center;min-height:calc(80px + var(--safe-t));padding:calc(13px + var(--safe-t)) 12px 13px;background:var(--surface);border-bottom:1px solid var(--line);position:relative;z-index:5;pointer-events:auto}
+#stage,#panel{grid-row:2}
+#tabs{grid-row:3}
+#bar .seg{background:var(--surface2);border:1px solid var(--line)}
+#bar .seg button{color:var(--ink2);min-height:44px;transition:background .25s,color .25s}
+#bar .seg button[aria-pressed="true"]{background:var(--ember-fill);color:var(--on-ember)}
+#bar .seg button[aria-pressed="true"] .dot{background:#fff}
+#bar .round{background:var(--surface2);border:1px solid var(--line);color:var(--ink)}
+body[data-show="panel"] #bar{display:none}
+.stage-top{padding-top:10px}
+/* aiming a power: the places stay where they are (the picture keeps its size), but cannot be pressed */
+body.aiming #tabs,body.casting #tabs{display:grid;opacity:.35;pointer-events:none}
+@media (min-width:900px){
+  #app{grid-template-rows:auto minmax(0,1fr)}
+  #bar{grid-column:2;grid-row:1}
+  #stage{grid-row:2}
+  #tabs{grid-row:1 / span 2} #panel{grid-row:1 / span 2}
+  body[data-show="panel"] #bar{display:flex}
+  body.aiming #tabs,body.casting #tabs{opacity:1}
+}
+/* the valleys changing places: the veil comes and goes softly, the picture arrives */
+body.loading .veil.load{animation:veilin .25s ease}
+@keyframes veilin{from{opacity:0}}
+#world canvas.arrive{animation:arrive .7s ease}
+@keyframes arrive{from{opacity:0;filter:brightness(1.6)}}
+#bar .seg.moved button[aria-pressed="true"]{animation:segpop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes segpop{from{transform:scale(.9)}}
+.mapbtn{margin-left:auto}
+
+/* name tags over people in the picture (off unless switched on in Settings) */
+#tags{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.tag{position:absolute;left:0;top:0;pointer-events:auto;min-height:44px;min-width:44px;padding:4px 2px 14px;display:flex;align-items:flex-start;justify-content:center;will-change:transform;animation:tagin .25s ease}
+.tag span{display:block;background:var(--glass);color:var(--glass-ink);border:1px solid var(--glass-line);border-radius:999px;padding:3px 9px;font:600 .8125rem/1.2 var(--sans);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.tag.fol span{border-color:var(--glow);color:#FFE2B8}
+.tag:active span{transform:scale(.94)}
+@keyframes tagin{from{opacity:0}}
+body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
+
+/* the map of the whole valley */
+.mapwrap{position:relative;border-radius:var(--r);overflow:hidden;background:#1b1310;border:1px solid var(--line);touch-action:manipulation}
+.mapwrap canvas{display:block;width:100%;height:auto;image-rendering:pixelated;animation:fadein .35s ease}
+@keyframes fadein{from{opacity:0}}
+.mapwrap .mk{position:absolute;transform:translate(-50%,-50%);min-width:44px;min-height:44px;display:grid;place-items:center}
+.mapwrap .mk.v span{background:var(--glass);color:var(--glass-ink);border:1px solid var(--glass-line);border-radius:999px;padding:3px 9px;font:700 .8125rem/1.2 var(--sans);white-space:nowrap;margin-top:34px}
+.mapwrap .mk.v i{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mapwrap .mk.h i{width:16px;height:16px;border-radius:50%;background:#FF5A3C;border:2px solid #fff;box-shadow:0 0 0 0 rgba(255,90,60,.7);animation:pulse 1.8s infinite}
+.mapwrap .here{position:absolute;border:2px solid #fff;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.6);pointer-events:none;transition:left .3s,top .3s}
+.mapwrap .fly{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:3px solid #fff;pointer-events:none;animation:flyring .6s ease-out forwards}
+@keyframes flyring{from{transform:scale(.3);opacity:1}to{transform:scale(1.6);opacity:0}}
+.maplegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 2px;font-size:.875rem;color:var(--ink2)}
+.maplegend span{display:inline-flex;align-items:center;gap:6px}
+.maplegend i{width:10px;height:10px;border-radius:50%;display:inline-block;background:#fff;border:1px solid var(--ink2)}
+.maplegend i.h{background:#FF5A3C;border-color:#fff;box-shadow:0 0 0 1px #FF5A3C}
+.maplegend i.w{border-radius:2px;background:none;border:2px solid var(--ink)}
+.maphap .rowlink{min-height:60px}
+
+/* the first visit: three cards at most, once */
+#intro{position:fixed;inset:0;z-index:40;display:grid;place-items:end center;background:rgba(15,9,6,.6);padding:16px 16px calc(16px + var(--safe-b));animation:fadein .3s ease}
+#intro .icard{width:min(440px,100%);background:var(--bg);color:var(--ink);border-radius:26px;padding:22px 20px 18px;box-shadow:0 -10px 40px rgba(0,0,0,.35);display:grid;gap:12px;animation:introin .35s cubic-bezier(.2,.9,.25,1)}
+#intro .icard.next{animation:introswap .3s ease}
+@keyframes introin{from{transform:translateY(40px);opacity:0}}
+@keyframes introswap{from{transform:translateX(28px);opacity:0}}
+#intro .ihead{display:flex;align-items:center;gap:12px}
+#intro .ihead .pxi{width:44px;height:44px;flex:none}
+#intro h2{font-size:1.5rem}
+#intro p{color:var(--ink2);font-size:1.0625rem}
+#intro .idots{display:flex;gap:6px;justify-content:center}
+#intro .idots i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .2s,width .2s}
+#intro .idots i.on{background:var(--ember-fill);width:20px;border-radius:4px}
+#intro .btnrow{margin-top:2px}
+#intro:focus{outline:none}
+@media (min-width:900px){#intro{place-items:center}}
+
+/* people: sort and filter */
+.sortrow{display:flex;align-items:center;gap:8px;margin:10px 0 0}
+.sortrow .lbl{font-size:.875rem;color:var(--ink2);flex:none}
+.sortrow .chips{margin:0 -16px 0 0;padding:2px 16px 2px 0;flex:1}
+.seg3.flush{margin:10px 0 12px}
+.grouph{font:700 .9375rem/1.2 var(--sans);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.grouph small{font-weight:400;color:var(--ink2)}
+#pl-rows .card{animation:fadein .25s ease}
+
+/* share */
+.sharelink{width:100%;min-height:56px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);padding:0 14px;font:inherit;font-size:.9375rem;color:inherit}
+.sharelink:focus{outline:3px solid var(--focus);outline-offset:1px}
+.copied{display:flex;gap:8px;align-items:center;color:var(--good);font-weight:700;min-height:28px;animation:rise .3s ease}
+.copied svg{width:20px;height:20px}

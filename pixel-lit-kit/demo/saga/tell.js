@@ -159,28 +159,6 @@ function weave(req) {
   loom = null;
   return { done: true, progress, events: f.S.events.filter((e) => e.id >= l.lastId && e.w >= l.weight).map((e) => ({ t: e.t, text: e.text, w: e.w })), pop0: l.pop0, pop1: f.S.people.length, births: f.S.events.filter((e) => e.id >= l.lastId && e.type === 'birth').length, deaths: Object.keys(f.S.dead).length - l.dead0 };
 }
-// the belt (page/belt.js): each power, how much of its allowance is left, and what the last press came to, from the
-// world's own record of it (sim.hand: wild.js). Said only of what is so: 'now' it was answered then; 'wait' it waits its
-// turn behind the god's own wait; 'spent' none was left, and it went only to what is gathering, which fades by the hour.
-const POWERS = [['rain', 'Rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Bolt', 'Strikes the tallest thing near where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'Pack', 'A hungry pack comes in from the wild toward where you point. It hunts what is there, and goes back to the hills when nothing is left.'], ['stranger', 'Stranger', 'Guest', 'A household comes up the road, a week at the most. A village that cannot feed them to the harvest sends them on.'], ['bounty', 'Bounty', 'Bloom', 'Feeds the hungry, in any season: the land about a village short of food bears. Elsewhere, rich soil and heavy bushes.'], ['star', 'Falling star', 'Star', 'Sky-iron lands where you point. Whoever finds it carries it to a smith.'],
-  // (build 42) the blessings: each answers a harm, and with none where it is pressed it does nothing, and is not spent
-  ['calm', 'Calm the storm', 'Calm', 'Breaks up the storm, or one gathering from your lightning. Those sheltering come out. Two a day.'], ['warn', 'Warn a village', 'Omen', 'A white heron circles over the village nearest you. They act on the harm truly coming (fire, wolves, a storm, hunger), or wonder at it if none is. Three a day.'], ['heal', 'Help the sick', 'Heal', 'Eases the sick one nearest where you press, or all the sick under a roof you press on. Three a day.']];
-const hm = (t) => { const m = Math.floor(((t % 24) + 24) % 24 * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-const secs = (ms) => { const s = Math.max(1, Math.ceil(ms / 1000)); return s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`; };
-function belt() {
-  const all = sim.hand ? sim.hand() : {};
-  return POWERS.map(([k, label, short, tip]) => {
-    const H = all[k] || { max: 0, a: 0, q: 0, how: '' }, left = Math.max(0, Math.floor(H.a + 1e-9) - H.q), more = H.a < H.max ? S.t + (Math.floor(H.a + 1e-9) + 1 - H.a) * (H.per || 24) / H.max : null;
-    const by = more == null ? '' : more - S.t >= 24 ? `in ${Math.ceil((more - S.t) / 24 - 1e-9)} days` : `by ${hm(more)}`;      // (build 40: a household a week fills over days)
-    const of = `${left} of ${H.max} left${left < H.max && more != null ? `; one more ${by}` : ''}.`, fresh = H.tp != null && H.m >= 0.5;
-    const why = H.how === 'wait' && H.q ? `${H.q} of your presses ${H.q > 1 ? 'wait' : 'waits'} ${H.q > 1 ? 'their' : 'its'} turn: the next in ${secs(H.next - S.ms)}. ${of}`
-      : k === 'lightning' && H.calm > S.t && H.m >= 0.5 ? `The sky is calmed until ${hm(H.calm)}: no storm gathers before then. ${of}`
-      : H.how === 'spent' && fresh ? `${k === 'lightning' ? 'The storm is gathering' : k === 'rain' ? 'The rain is gathering' : 'Nothing more comes of it now'}: ${H.n} of your presses since ${hm(H.from)}. ${of}`
-        : H.how === 'none' && H.tn != null && S.t - H.tn < 1 ? `Nothing came of your press at ${hm(H.tn)}: ${H.no}. It was not spent. ${of}`
-        : H.how === 'now' && H.last != null && S.ms - H.last < 3600000 ? `Your press was answered at ${hm(H.last / 3600000)}. ${of}` : `${tip} ${of}`;
-    return { k, label, short, tip, left, max: H.max, frac: H.max ? Math.max(0, H.a - H.q) / H.max : 0, n: H.n || 0, how: H.how, why };
-  });
-}
 function answer(req) {
   if (req.views) views.set(req.views);
   switch (req.q) {
@@ -211,7 +189,7 @@ function answer(req) {
       case 'why': return map.why(req);
       default: return null;
     }
-    case 'belt': return belt();
+    case 'belt': return lines.belt();
     case 'founding': { const f = S.events.find((e) => e.type === 'founding'); return f ? cards.evText(f) : ''; }
     default: throw new Error(`the teller has no answer to '${req.q}'`);
   }

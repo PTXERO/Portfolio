@@ -9,13 +9,16 @@
 // registered here by the modules that hold them (camera, sheets, groundview, statics, houseview, folk, beasts, fx,
 // weatherview: see manifest.js), in build 24's order.
 // (No three.js here, and no objects of its: the page makes its objects in the order build 24 made them.)
-// The shell (UI-0's core, shell.js): one for the page, made here so that every module registers its pickers, books and
-// clock items into the same one. Since build 37 it holds no world: what a ref is, what a card says, what a book's page
-// holds and what a tap finds are asked of the teller through the route (page/route.js), and the cards and books are
-// registered in the teller's own shell, beside the simulation (demo/saga/tell.js).
-import { createShell } from './shell.js?b=45';
-import { askedRefs, askNow } from './route.js?b=45';
-export const UI = createShell({ refs: askedRefs });
+// The shell (UI-0's core, shell.js): one for the page, handed here (setShell) so that every module registers its pickers,
+// books and clock items into the same one. Since build 37 it holds no world: what a ref is, what a card says, what a book's
+// page holds and what a tap finds are asked of the teller through the route (page/route.js), and the cards and books are
+// registered in the teller's own shell, beside the simulation (demo/saga/tell.js). saga.html's is made by manifest.js,
+// with the route's askNow; valley.html hands a small one of its own (bind, picker, pickAt) and its own askNow, and loads
+// neither shell.js nor route.js for the picture.
+export let UI = null;
+let asker = () => null;
+export function setShell(ui, ask) { UI = ui; asker = ask; }
+export const askNow = (req) => asker(req);
 
 // --- the world being shown, and what it is shown on -----------------------------------------------------------------
 export let sim = null, S = null, L = null, N = 0, HALF = 0;

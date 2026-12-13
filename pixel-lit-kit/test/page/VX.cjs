@@ -41,9 +41,11 @@ const GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsaf
 const SIZES = { ph: { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, dk: { viewport: { width: 1400, height: 860 }, deviceScaleFactor: 1 } };
 const results = [], check = (name, pass, detail = '') => { results.push({ name, pass: !!pass, detail }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  (${detail})`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SEEN = () => { try { localStorage.setItem('emberwick-valley-intro', 'true'); } catch { /* no storage */ } };
 
 async function open(browser, size, query = 'seed=7&look=6&rate=0') {
   const ctx = await browser.newContext(SIZES[size]), page = await ctx.newPage(), errors = [];
+  await ctx.addInitScript(SEEN);                                                   // (the first visit's cards have been seen: the intro has a lane of its own)
   page.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1] || ''}`)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/valley.html?${query}`);
   await page.waitForFunction(() => window.valley && window.valley.W && window.valley.moments && !document.body.classList.contains('loading'), null, { timeout: 180000, polling: 100 });

@@ -29,6 +29,7 @@ function view(A) {
         ${sw('still', p.still, 'Less movement', 'Turns off slides, flickers and effects on this page.')}
         ${sw('battery', p.battery, 'Save battery', 'A simpler picture that is easier on your phone.')}
         ${sw('matters', p.matters, 'Show me what matters', 'The picture moves by itself to what is happening.')}
+        ${sw('tags', p.tags, 'Name tags', 'Names under the people in the picture. Tap a name to open that person.')}
         <div class="setlbl">Colours</div>${seg('theme', p.theme, [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], 'Colours')}
         <button class="rowlink" data-act="describe"><span class="tx"><b>Describe the scene</b><span>What is happening in the valley, as plain text. Made for screen readers.</span></span>${IC.chev}</button>
       </div></section>
@@ -79,6 +80,7 @@ export function install(A) {
     if (k === 'battery') { A.W.look.set(on ? 3 : 'auto', performance.now()); A.toast(on ? 'Saving battery: the picture is simpler now.' : 'The picture chooses its own detail again.'); }
     if (k === 'matters') { A.W.followStory(on); if (on) A.toast('The picture now moves to what is happening. Drag it to take over.'); }
     if (k === 'still') A.toast(on ? 'Less movement: slides and effects are off.' : 'Movement is back on.');
+    if (k === 'tags') { A.setTags(on); A.toast(on ? 'Name tags are on. Tap a name in the picture to open that person.' : 'Name tags are off.'); }
     el.setAttribute('aria-checked', String(on));
   };
   A.acts.speed = (el) => { const W = A.W; if (W.state.skip) W.pass(0); W.setRate(+el.dataset.v); A.drawTime(); A.sheetBody(timeBody(A)); };
@@ -103,5 +105,5 @@ export function install(A) {
       else if (v === 'download') { const r = await a.download(); if (r.ok) { const u = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' })), l = document.createElement('a'); l.href = u; l.download = 'emberwick-account.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } else acct.err = r.why; }
     } finally { acct.busy = false; again(); }
   };
-  A.follows.on(again);
+  A.onFollows(again);
 }

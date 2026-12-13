@@ -79,7 +79,7 @@ export function storyView(A, c) {
       <div class="body"><div class="meta">${c.date} · ${c.time}${c.where ? ` · ${c.where}` : ''}${c.power ? ' · You did this' : ''}</div><h2 class="big">${c.text}</h2>
       ${c.who.length ? html`<div class="who">${c.who.map(whoChip)}</div>` : ''}</div>
       ${whyBlock(A, c, true)}</article>
-      <div class="btnrow">${c.at ? html`<button class="btn ghost" data-act="showAt" data-x="${c.at.x}" data-z="${c.at.z}">${IC.pin}Show where</button>` : ''}${c.tale ? html`<button class="btn ghost" data-act="legend" data-id="${c.tale.id}">${IC.book}It became a tale</button>` : ''}</div>
+      <div class="btnrow">${c.at ? html`<button class="btn ghost" data-act="showAt" data-x="${c.at.x}" data-z="${c.at.z}">${IC.pin}Show where</button>` : ''}${c.tale ? html`<button class="btn ghost" data-act="legend" data-id="${c.tale.id}">${IC.book}It became a tale</button>` : ''}<button class="btn ghost" data-act="share" data-kind="story" data-ref="${c.key}">${IC.share}Share</button></div>
       ${c.villages.length ? html`<section class="sect"><h2>Where</h2><div class="card">${c.villages.map((v) => html`<button class="rowlink" data-act="village" data-id="${v.id}"><span class="tx"><b>${v.name}</b></span>${IC.chev}</button>`)}</div></section>` : ''}
       <p class="note">A picture is kept when a moment happens in view while the valley is open on this device. Otherwise the moment can be played again from a kept point, for a few days after.</p></div>`,
     after: () => { detail = me; if (pic) drawPic(); else find(); },
@@ -117,4 +117,7 @@ export function install(A) {
   A.acts.noop = () => {};
   A.acts.villageStories = (el) => { A.go('stories'); A.shownView()?.set?.({ f: `v${el.dataset.id}`, reach: 1 }); };
   A.openStory = (c) => openStory(A, c);
+  // a story by its key: one drawn lately, or found in the whole record (a link to it: share.js)
+  A.storyByKey = (key) => cards.get(key) || (() => { const st = A.sim.story.stories('all').stories.find((x) => x.key === key); return st ? remember(A.read.storyCard(A.sim, st)) : null; })();
+  A.W.on('valley', () => { cards.clear(); detail = null; });
 }

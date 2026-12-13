@@ -18,25 +18,28 @@
 <link rel="modulepreload" href="./demo/valley/world.js?b=45">
 <link rel="modulepreload" href="./demo/saga/sim.js?b=45">
 <link rel="modulepreload" href="./demo/saga/page/hub.js?b=45">
+<link rel="modulepreload" href="./demo/saga/tell/lines.js?b=45">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 </head>
 <body data-show="stage" data-tab="valley" class="loading">
 <div id="world" aria-hidden="true"><canvas id="picture"></canvas></div>
 <div id="app">
+  <header id="bar">
+    <div class="seg" role="group" aria-label="Which valley">
+      <button data-act="valley" data-v="shared" aria-pressed="false"><i class="dot" aria-hidden="true"></i>Shared valley</button>
+      <button data-act="valley" data-v="mine" aria-pressed="false">My valley</button>
+    </div>
+    <button class="round" data-act="you" aria-label="You and settings" id="youbtn"></button>
+  </header>
   <main id="stage" aria-label="The valley">
     <h1 class="sr">Emberwick</h1>
     <button class="sr skiplink" data-act="describe">Describe the scene in words</button>
+    <div id="tags" hidden></div>
     <div class="stage-top">
-      <div class="row">
-        <div class="seg glass" role="group" aria-label="Which valley">
-          <button data-act="valley" data-v="shared" aria-pressed="false"><i class="dot" aria-hidden="true"></i>Shared valley</button>
-          <button data-act="valley" data-v="mine" aria-pressed="false">My valley</button>
-        </div>
-        <button class="round glass" data-act="you" aria-label="You and settings" id="youbtn"></button>
-      </div>
       <div class="row wrap">
         <button class="pill glass" data-act="time" id="timepill" aria-label="Time"></button>
         <button class="pill glass" data-act="time" id="livepill" hidden></button>
+        <button class="pill glass mapbtn" data-act="map" id="mapbtn" hidden></button>
       </div>
       <p class="said glass" id="said" role="status" hidden></p>
     </div>
@@ -64,6 +67,7 @@
   <div class="sh-body" id="sh-body"></div>
 </div>
 <div id="recap" role="dialog" aria-modal="true" aria-label="While you were away" tabindex="-1"></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="in-title" tabindex="-1" hidden></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <noscript><p style="padding:24px">Emberwick needs JavaScript to run the valley.</p></noscript>
 <script type="module">
