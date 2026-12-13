@@ -363,7 +363,7 @@ async function idle(browser) {
 
 // ---- ids: every id the old panel and page exposed, reached where it lives now ---------------------------------------------
 async function ids(browser) {
-  const t = Date.now(), IDS = require('./UI-1-ids.cjs'), s = await open(browser, 'dk', undefined, { w: 'y10' });
+  const t = Date.now(), IDS = require('./UI-1-ids.cjs'), ctx = await browser.newContext({ ...SIZES.dk.vp, bypassCSP: true }), s = await open(browser, 'dk', undefined, { w: 'y10', ctx });
   await s.page.evaluate(() => {
     const sg = window.saga, UI = sg.UI, S = (sg.testDoor || sg).sim.S, sim = (sg.testDoor || sg).sim, alive = (p) => p && !p.gone && !S.dead[p.id];
     const living = S.people.filter((p) => alive(p) && p.age > 16), first = (l, ...tests) => { for (const f of tests) { const x = l.find(f); if (x) return x; } return l[0]; };
@@ -388,6 +388,7 @@ async function ids(browser) {
     const sec = (k) => card()?.querySelector(`[data-key="${k}"]`) || null, slot = (k) => card()?.querySelector(`:scope > [data-slot="${k}"]`) || null;
     const body = (k) => { const ref = card()?.dataset.ref, b = ref ? UI.body(ref, k) : null; if (b == null) return ''; if (typeof b !== 'string') return b.textContent; const d = document.createElement('div'); d.innerHTML = b; return d.textContent; };
     const until = async (f, ms = 3000) => { const end = performance.now() + ms; while (!f()) { if (performance.now() > end) return false; await new Promise((r) => setTimeout(r, 10)); } return true; };
+    // (the probes are the test's own code compiled in the page: its context bypasses saga.html's CSP, which allows no eval)
     const AF = Object.getPrototypeOf(async function () {}).constructor;
     window.__probe = (src) => new AF('q', 'qa', 'txt', 'top', 'sec', 'body', 'slot', 'bk', 'until', 'UI', 'sg', 'S', 'sim', src)(q, qa, txt, () => UI.top(), sec, body, slot, () => txt(q('.bkbody')), until, UI, sg, S, sim);
     window.__go = async (where) => {

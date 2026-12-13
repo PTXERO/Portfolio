@@ -32,7 +32,7 @@ export const kindWord = (kind) => KIND_WORD[kind] || cap(kind);
 // --- links in a card's own text ------------------------------------------------------------------------------------
 // A link only to a ref the record holds, and only while it resolves (else plain words). A link is an <a class="ln">
 // to #card-<ref> with data-ref: the board opens it on the stack.
-const A = (ref, text) => { const t = text ?? UI.nameOf(ref) ?? ''; return ref && UI.linkable(ref) ? `<a class="ln" href="#card-${ref}" data-ref="${ref}">${esc(t)}</a>` : esc(t); };
+const A = (ref, text) => { const t = text ?? UI.nameOf(ref) ?? ''; return ref && UI.linkable(ref) ? `<a class="ln" href="#card-${esc(ref)}" data-ref="${esc(ref)}">${esc(t)}</a>` : esc(t); };
 const pA = (id, text) => { const p = id && sim.person(id); return p ? A(`p${id}`, text ?? p.name) : esc(text ?? '?'); };
 const html = (x) => UI.txt ? partsHtml(x) : esc(x);
 function partsHtml(x) { let s = ''; for (const p of [x].flat(Infinity)) { if (p == null || p === false) continue; s += typeof p === 'object' && p.ref ? A(p.ref, p.text) : esc(p); } return s; }

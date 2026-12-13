@@ -28,6 +28,10 @@ import * as route from './saga/page/route.js?b=45';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
+// The shared valley (saga.html?valley=shared): the world the server lives, the same for everyone; this page lives its
+// copy in step with it (page/shared.js, asked for only here). Nothing is kept in this browser but the moment last seen.
+const shared = query.get('valley') === 'shared';
+if (shared) document.body.classList.add('shared-valley');
 window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
@@ -132,7 +136,7 @@ window.saga = { stage, state, route, testDoor: { get sim() { return sim; }, get 
 // --- time ---------------------------------------------------------------------------
 // One second of the world is one second of yours, times the speed chosen. To cross a night or a season without
 // watching it, time can be let pass: the world runs as fast as the machine will go until the moment asked for.
-function setRate(rate) { tally(); state.rate = rate; if (rate !== 1) state.held = null; if (rate) state.was = rate; unkept = true; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
+function setRate(rate) { if (shared) return sharedNo('speed'); tally(); state.rate = rate; if (rate !== 1) state.held = null; if (rate) state.was = rate; unkept = true; try { localStorage.setItem('emberwick-rate', String(rate || state.was)); } catch { /* private window */ } panel?.update(true); }
 // A skip somebody is watching plays as a time-lapse: long enough to see the light swing round and the day's work
 // get done, never a wait. (An hour or two takes two seconds, a day four, a week six; a season or a year goes as fast
 // as the machine will.) When it ends, or is stopped, the page says what went by and what time it has become.
@@ -140,6 +144,7 @@ const paceOf = (ms) => (ms <= 2 * MS ? 2 : ms <= 30 * MS ? 4 : ms <= 8 * 24 * MS
 const hhmm = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const went = (ms) => { const m = Math.round(ms / 60000), t = m === 60 ? 'an hour' : m === 1440 ? 'a day' : m === 10080 ? 'a week' : lapse(ms); return t.charAt(0).toUpperCase() + t.slice(1); };
 function pass(hours, o = {}) {
+  if (shared && hours > 0) return sharedNo('skip');
   const was = state.skip; runs.stop(); if (hours > 0 && !o.sync) state.held = null;
   state.skip = hours > 0 ? { from: S.ms, until: S.ms + Math.round(hours * MS), began: last, secs: paceOf(hours * MS), ...o } : null;
   if (was) ended(was, true); panel?.update(true);
@@ -179,6 +184,7 @@ function yours(d = new Date()) {
 function behind(date = false, d = new Date()) { const r = yours(d), span = date ? YEARMS : DAYMS; return (((date ? r.doy * DAYMS + r.ms : r.ms) - S.ms % span) % span + span) % span; }
 const stepWith = () => { if (state.held && !state.skip && state.rate === 1) return state.held; const off = (date) => { const b = behind(date); return Math.min(b, (date ? YEARMS : DAYMS) - b); }; return state.rate !== 1 || state.skip || off(false) > 90000 ? null : off(true) <= 90000 ? 'date' : 'time'; };
 function syncClock(date = false) {
+  if (shared) return sharedNo('clock');
   const gap = behind(date); if (state.skip) pass(0);
   if (gap < 1000) return inStep(date ? 'date' : 'time');
   snapshot(`Before keeping your time: ${sim.calendar().label}, ${hhmm(S.t % 24)}`);
@@ -198,7 +204,7 @@ function inStep(kind) {
 // your time has gone by uncounted (hidden behind another tab, asleep in a pocket, or closed for a week), and the
 // world is owed that much of its own, at the speed it was left running at: at most a year of it, and none at all if it
 // was paused or told to wait.
-const keeper = manual ? null : createKeeper(), MOST = YEAR * MS;
+const keeper = manual || shared ? null : createKeeper(), MOST = YEAR * MS;
 let lineage = null;                                                               // the kept copy this valley is, carried on (see fresh); no copy's once another world is bound or a power used
 let owed = 0, seenAt = Date.now(), keptAt = 0, keptMs = -1, unkept = false, started = false, hidLived = 0;     // hidLived: what the world lived through while the page was hidden, not yet told
 // Count the time of yours that has gone by since it was last counted. A frame counts its own sixtieth of a second as it
@@ -375,6 +381,7 @@ function frame(now) {
   // however slowly the frames come. If it finds itself far from your clock (it was told to wait), it lets go.
   if (state.held && !state.skip && state.rate === 1 && !runs.busy()) { const span = state.held === 'date' ? YEARMS : DAYMS, gap = behind(state.held === 'date'); if (gap <= 600000) lived = gap; else if (span - gap <= 600000) lived = 0; else { state.held = null; panel?.update(true); } }
   if (state.skip) { if (!runs.skip(state.skip)) leap(Math.min(250, Math.max(22, 0.6 * lastWork)), true); }
+  else if (shared) sharedFollow();
   else if (state.rate > 0 && !runs.more(Math.round(lived * state.rate))) stepBy(Math.round(lived * state.rate));
   // How fast things move on screen: true to life at 1x, a little brisker as time speeds up, never a blur.
   const rate = state.skip ? 1e6 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
@@ -520,7 +527,7 @@ canvas.addEventListener('pointercancel', (e) => { if (!lift(e)) state.pan = null
 // After a finger lifts, a browser sends a click to whatever is under it by then. A tap on somebody brings their card up
 // under the finger, and that click would press something on it: so a touch on the picture ends here, with no click after it.
 canvas.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-function setTool(t) { state.tool = t; aim.visible = !!t && !coarse; canvas.style.cursor = t ? 'crosshair' : ''; say(t ? `Choose where the ${t === 'star' ? 'star falls' : t === 'stranger' ? 'stranger appears' : t === 'bounty' ? 'bounty lands' : t + ' strikes'}.${coarse ? '' : ' (Esc to cancel)'}` : HINT); panel?.update(); }
+function setTool(t) { if (shared && t) return sharedNo('powers'); state.tool = t; aim.visible = !!t && !coarse; canvas.style.cursor = t ? 'crosshair' : ''; say(t ? `Choose where the ${t === 'star' ? 'star falls' : t === 'stranger' ? 'stranger appears' : t === 'bounty' ? 'bounty lands' : t + ' strikes'}.${coarse ? '' : ' (Esc to cancel)'}` : HINT); panel?.update(); }
 let wheel = 0, wheelRest = 0;
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -540,6 +547,56 @@ addEventListener('keydown', (e) => {
   else if (e.key === ' ') { e.preventDefault(); setRate(state.rate ? 0 : state.was || 1); }
   else if (e.key === ',' || e.key === '.') { const i = SPEEDS.indexOf(state.rate || state.was) + (e.key === '.' ? 1 : -1); setRate(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i))]); }
 });
+
+// --- the shared valley (page/shared.js) ------------------------------------------------------------------------------
+// Its world comes from the server; this page lives its copy on in step with the server's clock (sharedFollow, each
+// frame), and takes it again when the server sends it again (a copy that drifted, or a page come back after a while).
+// Speeds, skips, your clock and the powers belong to My valley here; each says why when pressed.
+let sharedLink = null, sharedMod = null, sharedRebinds = 0, sharedAccount = null;
+const acctBox = shared ? document.createElement('div') : null;     // (the clock menu's "Your account": page/account.js fills it)
+if (acctBox) acctBox.className = 'svacct';
+const SHARED_NO = { speed: 'The shared valley runs at one pace for everyone, twelve times (a day is two hours), so that everyone sees the same moment. Speeds are for My valley.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley are coming soon: every press there must be checked by the server against allowances that everyone watching shares, and that is the next build. They work in My valley.' };
+function sharedNo(what) { say(SHARED_NO[what]); panel?.update(true); }
+async function sharedStart() {
+  sharedMod = await import(`./saga/page/shared.js${new URL(import.meta.url).search}`);       // (with this page's own build stamp)
+  const nt = sharedMod.note(canvas.parentElement); let first = null;
+  const ready = new Promise((r) => { first = r; });
+  say('Finding the shared valley…');
+  sharedLink = sharedMod.connect(sharedMod.serverUrl(query), {
+    world: (text, head) => { let w; try { w = createSim({ state: text }); } catch (e) { console.warn('The shared valley sent could not be opened.', e); return nt.set('The shared valley sent could not be opened. This page asks again soon.'); } if (first) { const f = first; first = null; f([w, head]); } else sharedRebind(w, head); },
+    state: (m) => { const t = sharedMod.stateLine(m); if (first) nt.set(t); else if (t) say(t); },
+  });
+  import(`./saga/page/account.js${new URL(import.meta.url).search}`).then((m) => { sharedAccount = m.createAccount(acctBox, sharedMod.serverUrl(query).replace(/^ws/, 'http').replace(/\/v\/shared\/ws$/, '')); });
+  const [w, head] = await ready; nt.set('');
+  bind(w); sharedMod.follow(sim, sharedLink, live, 1e9);
+  state.rate = state.was = head.pace || 12; state.away = false;
+}
+// The moment last seen here (the catch-up card counts from it next time): the valley's number, its moment, its last line.
+function sharedSeen(arrive = false) {
+  const hd = sharedLink?.head; if (!hd) return;
+  let was = null; try { was = JSON.parse(localStorage.getItem('emberwick-shared-seen')); } catch { was = null; }
+  if (arrive) {
+    if (was && was.v === hd.valley && sim.ms() - was.ms >= MS / 2) furniture.catchUp({ ms: sim.ms() - was.ms, from: was.ev });
+    setInterval(sharedSeen, 5000); addEventListener('pagehide', () => sharedSeen());
+  }
+  try { localStorage.setItem('emberwick-shared-seen', JSON.stringify({ v: hd.valley, ms: sim.ms(), ev: lastEv() })); } catch { /* a private window: no card next time */ }
+}
+// The valley sent again: shown in place of the copy (a page come back after a long while is told what happened since).
+function sharedRebind(w, head) {
+  const was = { ms: sim.ms(), ev: lastEv() }, view = { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow };
+  bind(w); sharedMod.follow(sim, sharedLink, live, 1e9); sharedRebinds++;
+  stage.focus.set(view.x, 0.8, view.z); if (view.sel && sim.person(view.sel)) { state.sel = view.sel; state.follow = view.follow; }
+  state.rate = state.was = head.pace || 12;
+  if (sim.ms() - was.ms >= MS / 2) furniture?.catchUp({ ms: sim.ms() - was.ms, from: was.ev });
+  sharedSeen();
+}
+// Each frame: on to the server's moment, a little at a time. A page far behind (it was hidden) asks for the valley again.
+function sharedFollow() {
+  if (!sharedLink) return;
+  const g = sharedLink.goal(); if (g == null) return;
+  if (g - sim.ms() > 2 * MS) sharedLink.again('behind');
+  sharedMod.follow(sim, sharedLink, live, 12);
+}
 
 // --- start ---------------------------------------------------------------------------
 const next = () => new Promise((r) => (manual ? r() : requestAnimationFrame(r)));
@@ -565,7 +622,8 @@ let kept = found && (!keeper.held || (keeper.held.why === 'nocopy' && !keeper.he
 say(kept ? 'Finding the valley as you left it…' : 'Raising the land…'); await next();
 if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; unopened = true; await keeper.aside(); }
 if (kept) keeper.carry();                                                          // (any other world's first write looks for a valley lying in its place, and keeps it: keep.js write)
-if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
+if (shared) await sharedStart();
+else if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7) }));
 if (kept && keeper) lineage = keeper.same || kept.of || null;                     // (the copy this valley is: gone back to and untouched, or carried on from it)
 const skipDays = +(query.get('skip') ?? 0);
 // (an hour a stride through live, so that every fall of snow and every thaw is seen, and the bind after keeps what was)
@@ -606,7 +664,7 @@ say('Waking the people…'); await next();
 // for it all the same). Skipped, it leaves the one line of how to look about in the status line.
 // Nor for somebody whose valley is here and could not be opened this time: they are told that, on a card that stays.
 const first = query.get('first') === '1' || (!kept && !UI.get('coached') && !(keeper && keeper.held));
-furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, get kept() { return keeper ? { copies: keeper.copies, same: keeper.same, from: keeper.from, undo: keeper.undo, fresh: fresh(), held: keeper.held, copied, build: look.build, room: keeper.room, fits: (key) => keeper.fits(key, look.build) } : null; }, goBack, putAside, tellKept, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
+furniture = createFurniture(hub.panel({ get sim() { return sim; }, state, shared, acctBox, select, focusOn, setTool, bind, createSim, zoomBy, layout, canvas, say, setRate, pass, syncClock, stepWith, yours, setAway, get keeps() { return keeper ? keeper.how : 'none'; }, get kept() { return keeper ? { copies: keeper.copies, same: keeper.same, from: keeper.from, undo: keeper.undo, fresh: fresh(), held: keeper.held, copied, build: look.build, room: keeper.room, fits: (key) => keeper.fits(key, look.build) } : null; }, goBack, putAside, tellKept, wake: () => { if (!manual) wake(); }, first, hint: () => say(HINT) }));
 panel = furniture.compat;
 UI.load();                                                                          // an address (#card-p12, #book-lore, #clock) opens over the picture
 // The picture step: applied now and whenever it changes, and shown among the tools over the picture, where it can be
@@ -662,7 +720,8 @@ function applyLook(st = null) {
 applyLook(); look.on('change', (st) => { noisy = true; applyLook(st); if (!manual) wake(); });
 const tools = canvas.parentElement.querySelector('.tools'), chip = tools ? createChip(look, { tools, debug: look.state.debug }) : null;
 layout();
-Object.assign(window.saga, { news, runs, UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null });
+Object.assign(window.saga, { news, runs, UI, ui: furniture.hooks, furniture, look, chip, applyLook, tell: hub.tell, syncClock, stepWith, behind, frame, select, focusOn, zoomBy, zoomTo, layout, view: () => ({ zoom, css, buffer: [bufW, bufH], min: kMin(), max: kMax, settling: !!settling }), panel, folk, statics, bind, setRate, pass, falling, sheets, beasts, bakeAct, animOf, ACTS, queue, wanted, bakePerson, keeper, keep, goBack, putAside, setAway, owes: () => ({ owed, seenAt, keptAt, keptMs, unkept, started }), found: kept ? { at: kept.at, rate: kept.rate, ms: S.ms } : null, shared: shared ? { get link() { return sharedLink; }, rebinds: () => sharedRebinds, get account() { return sharedAccount; } } : null });
+if (shared) sharedSeen(true);
 if (!furniture.coach.on) say(HINT);                                              // (the first visit says it its own way)
 // From here on the world is kept (and can be put away while the first picture is made ready, below). Whatever time has
 // gone by since it was last put away is counted on the first frame.

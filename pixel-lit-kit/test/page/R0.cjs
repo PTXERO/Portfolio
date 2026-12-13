@@ -452,8 +452,14 @@ function stamps() {
   const said = execFileSync(process.execPath, [path.join(copy, 'tools/stamp.cjs'), '99'], { cwd: copy }).toString().trim();
   const g99 = graph(copy, 'saga.html', '99');
   check(`after node tools/stamp.cjs 99 every import under saga.html carries ?b=99 ("${said}")`, !g99.unstamped.length && g99.seen.size === g.seen.size, g99.unstamped.slice(0, 5).join(', ') || `${g99.seen.size} files`);
-  const odd = [];
-  for (const [f, was] of before) { const now = fs.readFileSync(f, 'utf8'); if (now !== was && was.replace(/\?b=\d+/g, '?b=99').replace(/kit build \d+/g, 'kit build 99') !== now) odd.push(path.relative(copy, f)); }
+  // (saga.html's Content-Security-Policy allows its inline scripts by their hashes: the stamp makes them again, and they
+  // must be the hashes of the scripts as they are, before and after)
+  const cspOk = (dir) => { const html = fs.readFileSync(path.join(dir, 'saga.html'), 'utf8'), meta = (html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
+    const want = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${require('crypto').createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+    return want.length > 0 && want.every((h) => meta.includes(h)) && (meta.match(/'sha256-/g) || []).length === want.length; };
+  check('saga.html\'s Content-Security-Policy allows exactly its inline scripts, by their hashes, before and after the stamp', cspOk(root) && cspOk(copy));
+  const odd = [], unhash = (t) => t.replace(/'sha256-[A-Za-z0-9+/=]+'/g, "'sha256'");
+  for (const [f, was] of before) { const now = fs.readFileSync(f, 'utf8'); if (now !== was && unhash(was.replace(/\?b=\d+/g, '?b=99').replace(/kit build \d+/g, 'kit build 99')) !== unhash(now)) odd.push(path.relative(copy, f)); }
   check('every other change the stamp makes is a stamp (the other pages differ only in their stamps)', !odd.length, odd.join(', ') || `${[...before].filter(([f, w]) => fs.readFileSync(f, 'utf8') !== w).length} files changed, by their stamps alone`);
   fs.rmSync(copy, { recursive: true, force: true });
   // preloads: each one a module the page imports (its URL exactly as imported), and every page module imported preloaded
@@ -484,9 +490,12 @@ function stamps() {
   // p.court; and since build 35 prev/, the Saga page of the build before, kept as it was served so that the failure box
   // can offer it; and since build 36 the worker that runs the world ahead, demo/saga/runahead.js, which only the Saga's
   // page makes; and since build 37 the teller, demo/saga/tell.js and demo/saga/tell/, which answers what the Saga's page
-  // asks, in the page and in that worker; and since build 45 tools/crowd.mjs, what a villager costs at 15, 125 and a
-  // forced 400 people, and tools/catchup.cjs, how long a return to the ten-year valley takes on a phone)
-  const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || f === 'demo/saga/tell.js' || f.startsWith('demo/saga/tell/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/')
+  // asks, in the page and in that worker; and with the shared valley, demo/saga/tally.js (the hour's tally that the page
+  // and the server compare), privacy.html (its privacy note, which only the Saga's page links to), and server/ (the
+  // shared valley's server, deployed to Cloudflare and never served from the site);
+  // and since build 45 tools/crowd.mjs, what a villager costs at 15, 125 and a forced 400 people, and tools/catchup.cjs,
+  // how long a return to the ten-year valley takes on a phone)
+  const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || f === 'demo/saga/tell.js' || f.startsWith('demo/saga/tell/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/') || f === 'demo/saga/tally.js' || f === 'privacy.html' || f === 'tools/stamp.cjs' || f.startsWith('server/')
     || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
@@ -651,9 +660,11 @@ async function speed(A, B, look, B0) {
   // (and since build 45 keeping apart from the sick, and room for more people: no new file; what build 45 changed in the
   // files a load asks for (sick.js's who knows of a case and how; work.js's one who sees to the sick all the same; shape.js's
   // the task's `apart` kept; legends.js's and world.js's speed; town.js's test-only cap on villages; the page's stamp), each
-  // file's bytes against build 43's (c748ea8), counted apart likewise. sim.js's is F0's, as before)
+  // file's bytes against build 44's (77c7fa9), counted apart likewise. sim.js's is F0's, as before)
+  // (as build 44, the shared valley, left them, 77c7fa9: its own growth stays with this split's own, as it counted it)
+  const at44 = (f) => { try { return execSync(`git show 77c7fa9:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
   const b45 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
-    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at43(f)), 0);
+    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at44(f)), 0);
   console.log(`     (build 45 apart: no new file, net ${b45} bytes)`);
   const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b45;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,

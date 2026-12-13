@@ -45,7 +45,7 @@ export function createInView(o) {
   function show() {
     back = doc.activeElement;
     const groups = list();
-    el.innerHTML = `<header class="iv-h"><h2 id="inview-t">In view</h2><button type="button" class="iv-x" aria-label="Close">×</button></header>${groups.length ? groups.map((g) => `<h3>${esc(KIND[g.kind] || cap(g.kind))} · ${g.refs.length}</h3><ul class="rows">${g.refs.slice(0, MAX).map((r) => `<li><button type="button" data-ref="${r}"><b>${esc(cap(UI.nameOf(r) || r))}</b><small>${esc(line(r))}</small></button></li>`).join('')}${g.refs.length > MAX ? `<li class="muted">and ${g.refs.length - MAX} more: look closer to choose among them</li>` : ''}</ul>`).join('') : '<p class="muted">Nothing that can be picked is in view. Drag the picture, or zoom out.</p>'}`;
+    el.innerHTML = `<header class="iv-h"><h2 id="inview-t">In view</h2><button type="button" class="iv-x" aria-label="Close">×</button></header>${groups.length ? groups.map((g) => `<h3>${esc(KIND[g.kind] || cap(g.kind))} · ${g.refs.length}</h3><ul class="rows">${g.refs.slice(0, MAX).map((r) => `<li><button type="button" data-ref="${esc(r)}"><b>${esc(cap(UI.nameOf(r) || r))}</b><small>${esc(line(r))}</small></button></li>`).join('')}${g.refs.length > MAX ? `<li class="muted">and ${g.refs.length - MAX} more: look closer to choose among them</li>` : ''}</ul>`).join('') : '<p class="muted">Nothing that can be picked is in view. Drag the picture, or zoom out.</p>'}`;
     el.hidden = false; (el.querySelector('[data-ref]') || el.querySelector('.iv-x')).focus();
   }
   // a line under each name: what it is doing now (its card's now), short
