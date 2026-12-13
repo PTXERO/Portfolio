@@ -754,6 +754,7 @@ body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
 .sortrow{display:flex;align-items:center;gap:8px;margin:10px 0 0}
 .sortrow .lbl{font-size:.875rem;color:var(--ink2);flex:none}
 .sortrow .chips{margin:0 -16px 0 0;padding:2px 16px 2px 0;flex:1}
+.sortrow .chips{gap:6px}.sortrow .chip{padding-left:12px;padding-right:12px}
 .seg3.flush{margin:10px 0 12px}
 .grouph{font:700 .9375rem/1.2 var(--sans);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
 .grouph small{font-weight:400;color:var(--ink2)}

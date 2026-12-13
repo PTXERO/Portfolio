@@ -33,7 +33,7 @@ import * as staticsMod from '../saga/page/statics.js?b=45';
 import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=45';
 import * as houseview from '../saga/page/houseview.js?b=45';
 import * as folkMod from '../saga/page/folk.js?b=45';
-import { folk, queue, wanted, ahead, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=45';
+import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=45';
 import * as beastsMod from '../saga/page/beasts.js?b=45';
 import { clearBeasts } from '../saga/page/beasts.js?b=45';
 import * as fx from '../saga/page/fx.js?b=45';
@@ -238,6 +238,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   // --- the frame (saga.js frame) ------------------------------------------------------------------------------------------
   let starting = true, startEnd = -Infinity, shownAt = -Infinity, blind = false, last = performance.now(), saidAt = 0, grab = null;
   function frame(now) {
+    if (!sim) return;                                                               // (no valley is open yet: the first is still being found)
     frameT0 = performance.now(); const mine = Math.max(0, lastWork - repayMs - bakeMs); repayMs = 0; stepped = false; blind = false;
     const whole = K.bakeShare === Infinity;
     const real = Math.max(0, Math.min(1000, now - last)), dt = Math.min(0.1, real / 1000); last = now; advance(dt);
@@ -559,7 +560,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     const walkers = [...news.people.values()].filter((p) => p.age >= WALKS && !p.in).map((p) => [p, near(p)]).filter(([, d]) => d <= reach).sort((a, b) => a[1] - b[1]);
     const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
     const seen = (p) => { const at = sim.pos(p), dx = wx(at[0]) - stage.focus.x, dz = wx(at[1]) - stage.focus.z; return Math.abs(dx * stage.right.x + dz * stage.right.z) < hw + 3 && Math.abs(dx * ground2.x + dz * ground2.z) < hh + 6; };
-    for (const [p] of walkers) { queue.push(p.id); if (!seen(p)) ahead.add(p.id); }
+    for (const [p] of walkers) { queue.push(p.id); if (!seen(p)) early1.add(p.id); }
   } else for (const p of [...news.people.values()]) if (p.age >= WALKS && !p.in) { bakePerson(p); if (folk.size % 3 === 0) await next(); }
 
   // the picture step: applied now and whenever it changes
