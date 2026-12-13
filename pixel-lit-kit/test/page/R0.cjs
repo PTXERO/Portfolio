@@ -454,13 +454,17 @@ function stamps() {
   check(`after node tools/stamp.cjs 99 every import under saga.html carries ?b=99 ("${said}")`, !g99.unstamped.length && g99.seen.size === g.seen.size, g99.unstamped.slice(0, 5).join(', ') || `${g99.seen.size} files`);
   // (saga.html's Content-Security-Policy allows its inline scripts by their hashes: the stamp makes them again, and they
   // must be the hashes of the scripts as they are, before and after)
-  const cspOk = (dir) => { const html = fs.readFileSync(path.join(dir, 'saga.html'), 'utf8'), meta = (html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
+  const cspOk = (dir, page = 'saga.html') => { const html = fs.readFileSync(path.join(dir, page), 'utf8'), meta = (html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
     const want = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${require('crypto').createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
     return want.length > 0 && want.every((h) => meta.includes(h)) && (meta.match(/'sha256-/g) || []).length === want.length; };
   check('saga.html\'s Content-Security-Policy allows exactly its inline scripts, by their hashes, before and after the stamp', cspOk(root) && cspOk(copy));
   const odd = [], unhash = (t) => t.replace(/'sha256-[A-Za-z0-9+/=]+'/g, "'sha256'");
   for (const [f, was] of before) { const now = fs.readFileSync(f, 'utf8'); if (now !== was && unhash(was.replace(/\?b=\d+/g, '?b=99').replace(/kit build \d+/g, 'kit build 99')) !== unhash(now)) odd.push(path.relative(copy, f)); }
   check('every other change the stamp makes is a stamp (the other pages differ only in their stamps)', !odd.length, odd.join(', ') || `${[...before].filter(([f, w]) => fs.readFileSync(f, 'utf8') !== w).length} files changed, by their stamps alone`);
+  // the new page (valley.html, the redesign: its own shell over the same world): the same guards
+  const gv = graph(root, 'valley.html', b), gv99 = graph(copy, 'valley.html', '99');
+  check(`valley.html: every relative import carries ?b=${b}, every file is there, and after the stamp each carries ?b=99`, !gv.unstamped.length && !gv.missing.length && !gv99.unstamped.length && gv99.seen.size === gv.seen.size, [...gv.unstamped, ...gv.missing, ...gv99.unstamped].slice(0, 5).join(', ') || `${gv.seen.size} files`);
+  check('valley.html\'s Content-Security-Policy allows exactly its inline scripts, by their hashes, before and after the stamp', cspOk(root, 'valley.html') && cspOk(copy, 'valley.html'));
   fs.rmSync(copy, { recursive: true, force: true });
   // preloads: each one a module the page imports (its URL exactly as imported), and every page module imported preloaded
   const imported = new Set([...g.seen].flatMap(([f, qs]) => qs.map((q) => `./${f}${q ? `?${q}` : ''}`))), mods = [...g.seen.keys()].filter((f) => f.startsWith('demo/saga/page/') || f === 'demo/saga.js');
@@ -496,6 +500,8 @@ function stamps() {
   // and since build 45 tools/crowd.mjs, what a villager costs at 15, 125 and a forced 400 people, and tools/catchup.cjs,
   // how long a return to the ten-year valley takes on a phone)
   const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || f === 'demo/saga/tell.js' || f.startsWith('demo/saga/tell/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/') || f === 'demo/saga/tally.js' || f === 'privacy.html' || f === 'tools/stamp.cjs' || f.startsWith('server/')
+    // (and the redesign's new page: valley.html, its code in demo/valley/, and its three fonts)
+    || f === 'valley.html' || f.startsWith('demo/valley/') || /^vendor\/fonts\/(dm-sans\.woff2|fraunces\.woff2|pixelify-sans\.woff2|VALLEY-FONTS-LICENSE)$/.test(f)
     || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));

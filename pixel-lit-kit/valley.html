@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b1310">
+<!-- What this page may load and run (a meta tag: Neocities sets no headers), as strict as saga.html's. Scripts only from
+     this site, and the two inline scripts below by their hashes (tools/stamp.cjs makes them again with each stamp);
+     connections only to this site and the shared valley's server; no plugins, no <base>, no forms. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM=' 'sha256-mtF6GLP5oSdiWrqmlPjvIkIQBdiXyHGVfXIIOBww/wQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://emberwick-valley.ptxero.workers.dev wss://emberwick-valley.ptxero.workers.dev; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Emberwick</title>
+<meta name="description" content="A living village you can watch. Every villager's line is true, and has a reason you can read.">
+<link rel="preload" href="./vendor/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./demo/valley/valley.css?b=44">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="./demo/valley/app.js?b=44">
+<link rel="modulepreload" href="./demo/valley/world.js?b=44">
+<link rel="modulepreload" href="./demo/saga/sim.js?b=44">
+<link rel="modulepreload" href="./demo/saga/page/hub.js?b=44">
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+</head>
+<body data-show="stage" data-tab="valley" class="loading">
+<div id="world" aria-hidden="true"><canvas id="picture"></canvas></div>
+<div id="app">
+  <main id="stage" aria-label="The valley">
+    <h1 class="sr">Emberwick</h1>
+    <button class="sr skiplink" data-act="describe">Describe the scene in words</button>
+    <div class="stage-top">
+      <div class="row">
+        <div class="seg glass" role="group" aria-label="Which valley">
+          <button data-act="valley" data-v="shared" aria-pressed="false"><i class="dot" aria-hidden="true"></i>Shared valley</button>
+          <button data-act="valley" data-v="mine" aria-pressed="false">My valley</button>
+        </div>
+        <button class="round glass" data-act="you" aria-label="You and settings" id="youbtn"></button>
+      </div>
+      <div class="row wrap">
+        <button class="pill glass" data-act="time" id="timepill" aria-label="Time"></button>
+        <button class="pill glass" data-act="time" id="livepill" hidden></button>
+      </div>
+      <p class="said glass" id="said" role="status" hidden></p>
+    </div>
+    <div class="stage-bottom">
+      <div class="netcard glass" id="netcard" role="status" hidden></div>
+      <div class="replaybar glass" id="replaybar" hidden></div>
+      <button class="away" id="away" data-act="recap" hidden></button>
+      <button class="now glass" id="now" data-act="nowpeek" hidden></button>
+    </div>
+    <div class="veil load" id="veil" aria-live="polite"><div class="box">
+      <div id="loadicon"></div>
+      <p id="loadmsg">Finding the valley…</p>
+      <div class="sk" style="height:56px;width:100%"></div><div class="sk" style="height:76px;width:100%"></div>
+      <div id="loadacts"></div>
+    </div></div>
+  </main>
+  <section id="panel" aria-label="Details" tabindex="-1"></section>
+  <nav id="tabs" aria-label="Main"></nav>
+</div>
+<div id="tree" role="region" aria-label="Family tree" hidden></div>
+<div id="scrim" data-act="closeSheet"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title" tabindex="-1">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="sh-head"><h2 id="sh-title"></h2><button data-act="closeSheet" aria-label="Close" id="sh-x"></button></div>
+  <div class="sh-body" id="sh-body"></div>
+</div>
+<div id="recap" role="dialog" aria-modal="true" aria-label="While you were away" tabindex="-1"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">Emberwick needs JavaScript to run the valley.</p></noscript>
+<script type="module">
+  try { await import('./demo/valley/app.js?b=44'); }
+  catch (error) { document.body.classList.add('failed'); const p = document.getElementById('loadmsg'); if (p) p.textContent = 'The valley could not be opened on this device. ' + String(error && error.message || error); console.error(error); }
+</script>
+</body>
+</html>
