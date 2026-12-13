@@ -19,7 +19,7 @@
 // only as a keyed hash (src/proto.js addressHash): the valley never sees an address. Nothing here writes a log line.
 import { Valley } from './valley.js';
 import { ACCOUNT_OPS, SIGNED_IN, TOKEN_RE, checkBody, bodyMax } from './accounts.js';
-import { originAllowed, SECURITY_HEADERS, VALLEYS, sameSecret, LIMITS, utcDay, secretOf, addressHash, makeTicket, ticketOk, readCapped, hit } from './proto.js';
+import { originAllowed, SECURITY_HEADERS, VALLEYS, sameSecret, LIMITS, utcDay, secretOf, addressHash, makeTicket, ticketWho, readCapped, hit } from './proto.js';
 
 export { Valley };
 
@@ -87,7 +87,7 @@ export default {
     const ws = door === 'ws';
     if (ws && request.headers.get('upgrade') !== 'websocket') return withHeaders(text('A WebSocket is expected.', 426), cors);
     if ((acct || door === 'ticket') ? method !== 'POST' : method !== 'GET') return withHeaders(text(acct ? 'POST only.' : 'Not this way.', 405), cors);
-    if (acct ? url.search : url.search.length > 64) return withHeaders(text(acct ? 'No query here.' : 'Too long.', 414), cors);
+    if (acct ? url.search : url.search.length > 96) return withHeaders(text(acct ? 'No query here.' : 'Too long.', 414), cors);
     if (acct === 'press' && !local) return withHeaders(json({ ok: false, why: 'unknown' }, 404), cors);
     // An account ask: its body (read no further than its cap, whatever the headers say), its shape, and its token's shape,
     // all before anything is woken.
@@ -116,7 +116,10 @@ export default {
     if (!r.ok) return refuse(429, LIMITED, 4029);
 
     if (door === 'ticket') return withHeaders(json({ ok: true, t: await makeTicket(secret, who, now), ms: LIMITS.ticketMs }), cors);
-    if (ws && !(await ticketOk(secret, who, url.searchParams.get('t'), now))) return closedSocket(4001, 'No join ticket (or an old one): this page asks for another.');
+    // (a socket is counted as the place its ticket was made for: see proto.js)
+    const sockWho = ws ? await ticketWho(secret, url.searchParams.get('t'), now) : null;
+    if (ws && !sockWho) return closedSocket(4001, 'No join ticket (or an old one): this page asks for another.');
+    if (sockWho && (memo.limited.get(sockWho) || 0) > now) return refuse(429, LIMITED, 4029);
 
     const valley = env.VALLEY.get(env.VALLEY.idFromName(parts[0] === 'v' ? parts[1] : 'shared'));
     if (acct) {
@@ -125,10 +128,10 @@ export default {
       remember((k) => out.headers[k], who);
       return withHeaders(json(out.body, out.status, out.headers), cors);
     }
-    const headers = new Headers({ 'x-who': who });
+    const headers = new Headers({ 'x-who': sockWho || who });
     if (ws) headers.set('upgrade', 'websocket');
     const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}`, { method: 'GET', headers }));
-    remember((k) => res.headers.get(k), who);
+    remember((k) => res.headers.get(k), sockWho || who);
     if (ws && res.status !== 101) return closedSocket(Number(res.headers.get('x-close-code')) || 1011, res.headers.get('x-close-why') || 'Not now.');
     return withHeaders(res, cors);
   },

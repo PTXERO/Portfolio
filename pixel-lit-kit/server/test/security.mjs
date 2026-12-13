@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import zlib from 'zlib';
-import { SECURITY_HEADERS, parse, originAllowed, sameSecret, LIMITS, prefixOf, hit, readCapped, addressHash, makeTicket, ticketOk } from '../src/proto.js';
+import { SECURITY_HEADERS, parse, originAllowed, sameSecret, LIMITS, prefixOf, hit, readCapped, addressHash, makeTicket, ticketWho } from '../src/proto.js';
 import { openSnap, MAX_SNAP } from '../../demo/saga/page/shared.js';
 import { hashText } from '../../demo/saga/stats.js';
 
@@ -32,8 +32,9 @@ check(prefixOf('2001:db8:1:2:aaaa::1') === prefixOf('2001:0db8:0001:0002:ffff:ff
   const plain = crypto.createHash('sha256').update('2001:db8:1:2::/64').digest('hex').slice(0, 32);
   check(a === b && a !== c && a !== e && /^[0-9a-f]{32}$/.test(a) && a !== plain, 'H2/M2 an address is kept only as a keyed hash of its prefix: the same all day, unrelated the next day, and not a plain hash');
   const t = await makeTicket(SECRET, a), now = Date.now();
-  check(await ticketOk(SECRET, a, t) && !(await ticketOk(SECRET, c, t)) && !(await ticketOk('j'.repeat(64), a, t)) && !(await ticketOk(SECRET, a, t, now + LIMITS.ticketMs + 10000)) && !(await ticketOk(SECRET, a, t.slice(0, -1) + (t.endsWith('A') ? 'B' : 'A'))) && !(await ticketOk(SECRET, a, null)),
-    'H2 a join ticket is good only for its own address, for two minutes, and cannot be made without the secret');
+  const forged = t.split('.'); forged[1] = c;
+  check((await ticketWho(SECRET, t)) === a && (await ticketWho(SECRET, forged.join('.'))) === null && (await ticketWho('j'.repeat(64), t)) === null && (await ticketWho(SECRET, t, now + LIMITS.ticketMs + 10000)) === null && (await ticketWho(SECRET, t.slice(0, -1) + (t.endsWith('A') ? 'B' : 'A'))) === null && (await ticketWho(SECRET, null)) === null,
+    'H2 a join ticket names the place it was made for, cannot be changed to name another, lasts two minutes, and cannot be made without the secret');
 }
 {
   // sliding, per key: "3 in a day" cannot become 6 across a boundary; each key has its own window
@@ -106,12 +107,20 @@ try {
   // H2 tickets: none, another address's, or one from the right address are each told apart (before the valley is woken)
   const n0t = (await srv.day()).n, t0t = Date.now();
   const nt = await watcher(srv, { ip: '192.0.2.50', ticket: false }); await until(() => nt.closed, 5000);
-  const otherT = await ticketFor(srv, { ip: '192.0.2.51' });
-  const wt = await watcher(srv, { ip: '192.0.2.50', ticket: otherT }); await until(() => wt.closed, 5000);
+  const bad = await watcher(srv, { ip: '192.0.2.50', ticket: 'zzzzzzzz.' + '0'.repeat(32) + '.' + 'A'.repeat(22) }); await until(() => bad.closed, 5000);
   const n1t = (await srv.day()).n;
   const yes = await watcher(srv, { ip: '192.0.2.50' }); await until(() => yes.msgs.find((m) => m.t === 'hi') || yes.closed, 10000);
-  check(nt.closed && nt.closed.code === 4001 && wt.closed && wt.closed.code === 4001 && n1t - n0t <= 2 + Math.ceil((Date.now() - t0t) / 1000) && yes.msgs.some((m) => m.t === 'hi'), 'H2 a WebSocket needs a join ticket made for its own address: none, or another address\'s, is refused at the front (the valley not woken)', `${nt.closed && nt.closed.code} ${wt.closed && wt.closed.code}; valley asks ${n1t - n0t} (alarms)`);
+  check(nt.closed && nt.closed.code === 4001 && bad.closed && bad.closed.code === 4001 && n1t - n0t <= 2 + Math.ceil((Date.now() - t0t) / 1000) && yes.msgs.some((m) => m.t === 'hi'), 'H2 a WebSocket needs a good join ticket: none, or a made-up one, is refused at the front (the valley not woken)', `${nt.closed && nt.closed.code} ${bad.closed && bad.closed.code}; valley asks ${n1t - n0t} (alarms)`);
   try { yes.ws.close(); } catch { /* closed */ }
+  // ... and a socket counts as the place its ticket was made for, wherever it comes from: one place's ticket used from
+  // ten other addresses opens that place's 8, no more (and a visitor whose connections leave by several exits gets in)
+  const oneT = await ticketFor(srv, { ip: '192.0.2.51' });
+  const spread = []; for (let i = 0; i < 10; i++) spread.push(await watcher(srv, { ip: `198.51.100.${60 + i}`, ticket: oneT }));
+  await sleep(1500);
+  const spreadIn = spread.filter((w) => !w.closed).length, spreadOut = spread.filter((w) => w.closed && w.closed.code === 4029).length;
+  check(spreadIn === LIMITS.perIp && spreadOut === 10 - LIMITS.perIp, `H2 a socket counts as the place its ticket was made for: one place's ticket used from ten addresses opens ${LIMITS.perIp}, the rest refused`, `${spreadIn} open, ${spreadOut} refused`);
+  for (const w of spread) try { w.ws.close(); } catch { /* closed */ }
+  await sleep(500);
   // L1 the public status says nothing of the day's counts; the owner's does
   const pub = await srv.status(), od = await srv.day();
   check(!('today' in pub) && !JSON.stringify(pub).includes('cap') && od && od.a > 0, 'L1 the day\'s request count and its cap are the owner\'s to see, not in the public status', Object.keys(pub).join(','));

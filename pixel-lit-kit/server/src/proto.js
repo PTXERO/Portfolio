@@ -121,20 +121,23 @@ export async function addressHash(secret, ip, day) {
   return hexOf(await mac(k, prefixOf(ip))).slice(0, 32);
 }
 // A join ticket: the front makes one for an address (no Durable Object is woken for it), and a WebSocket is let through
-// to the valley only with a ticket made for the same address in the last two minutes.
+// to the valley only with a ticket made in the last two minutes. The ticket names the place it was made for (its keyed
+// hash, nothing of the address), and the socket is counted as that place's, wherever it comes from: a visitor whose
+// connections leave by different addresses (a pool of exits, a relay) still gets in, and tickets made at one place and
+// used from many are all counted against that one place (its 8 open, its 40 joins in ten minutes).
 const ticketKeys = new Map();
 async function ticketKey(secret) { let k = ticketKeys.get(secret); if (!k) { k = await hmacKey(await mac(await hmacKey(secret), 'ws-ticket')); ticketKeys.clear(); ticketKeys.set(secret, k); } return k; }
 export async function makeTicket(secret, who, now = Date.now()) {
-  const exp = (now + LIMITS.ticketMs).toString(36);
-  return `${exp}.${b64url(await mac(await ticketKey(secret), `${who}.${exp}`)).slice(0, 22)}`;
+  return makeTicketAt(secret, who, (now + LIMITS.ticketMs).toString(36));
 }
-export async function ticketOk(secret, who, ticket, now = Date.now()) {
-  if (typeof ticket !== 'string' || !/^[0-9a-z]{6,10}\.[A-Za-z0-9_-]{22}$/.test(ticket)) return false;
-  const [exp] = ticket.split('.'), at = parseInt(exp, 36);
-  if (!(at > now && at <= now + LIMITS.ticketMs + 5000)) return false;
-  const want = `${exp}.${b64url(await mac(await ticketKey(secret), `${who}.${exp}`)).slice(0, 22)}`;
-  return sameSecret(want, ticket);
+// ticketWho(secret, ticket) -> the place a good ticket was made for, or null
+export async function ticketWho(secret, ticket, now = Date.now()) {
+  if (typeof ticket !== 'string' || !/^[0-9a-z]{6,10}\.[0-9a-f]{32}\.[A-Za-z0-9_-]{22}$/.test(ticket)) return null;
+  const [exp, who] = ticket.split('.'), at = parseInt(exp, 36);
+  if (!(at > now && at <= now + LIMITS.ticketMs + 5000)) return null;
+  return (await sameSecret(await makeTicketAt(secret, who, exp), ticket)) ? who : null;
 }
+async function makeTicketAt(secret, who, exp) { return `${exp}.${who}.${b64url(await mac(await ticketKey(secret), `${who}.${exp}`)).slice(0, 22)}`; }
 
 // --- counting --------------------------------------------------------------------------------------------------------
 // hit(state, now, max, span) -> { ok, st }: one more ask, if fewer than `max` were let in during the last `span` ms.

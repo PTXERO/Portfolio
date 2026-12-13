@@ -95,7 +95,7 @@ export function connect(url, on) {
     closedFor = null; parts = []; head = null;
     // a join ticket first (made by the server's front for this address, good for two minutes)
     let t = null;
-    try { const r = await fetch(`${httpOf(url)}/v/shared/ticket`, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); const j = await r.json(); if (r.ok && typeof j.t === 'string' && /^[0-9a-z.A-Z_-]{1,40}$/.test(j.t)) t = j.t; else if (r.status === 503) { closedFor = 'resting'; on.state?.({ st: 'resting', why: j.why || '' }); return later(300000); } } catch { t = null; }
+    try { const r = await fetch(`${httpOf(url)}/v/shared/ticket`, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); const j = await r.json(); if (r.ok && typeof j.t === 'string' && /^[0-9a-z.A-Z_-]{1,80}$/.test(j.t)) t = j.t; else if (r.status === 503) { closedFor = 'resting'; on.state?.({ st: 'resting', why: j.why || '' }); return later(300000); } } catch { t = null; }
     if (closedFor === 'left') return;
     if (!t) { closedFor = 'down'; on.state?.({ st: 'down', why: '' }); return later(); }
     try { ws = new WebSocket(`${url}?t=${encodeURIComponent(t)}`); } catch (e) { closedFor = 'down'; on.state?.({ st: 'down', why: String(e && e.message) }); return later(); }
