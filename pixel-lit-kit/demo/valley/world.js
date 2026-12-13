@@ -15,32 +15,32 @@
 // ({ref, also, x, z} or {told}), 'second' (about once a second while frames are drawn: the page writes its words then),
 // 'world' (another world bound), 'away' ({ms, from}: time went by unwatched, from the line numbered `from`), 'skip'
 // (time let pass began or ended), 'shared' (how the shared valley stands), 'look' (the picture step changed).
-import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=44';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=44';
-import { createKeeper } from '../saga/keep.js?b=44';
-import * as hub from '../saga/page/hub.js?b=44';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker } from '../saga/page/hub.js?b=44';
-import * as P from '../saga/page/props.js?b=44';
-import { createLook } from '../saga/page/look.js?b=44';
-import * as sheetsMod from '../saga/page/sheets.js?b=44';
-import { sheet, sheetJobs } from '../saga/page/sheets.js?b=44';
-import * as groundview from '../saga/page/groundview.js?b=44';
-import { makeGround, paintAll } from '../saga/page/groundview.js?b=44';
-import * as staticsMod from '../saga/page/statics.js?b=44';
-import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=44';
-import * as houseview from '../saga/page/houseview.js?b=44';
-import * as folkMod from '../saga/page/folk.js?b=44';
-import { folk, queue, wanted, ahead, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=44';
-import * as beastsMod from '../saga/page/beasts.js?b=44';
-import { clearBeasts } from '../saga/page/beasts.js?b=44';
-import * as fx from '../saga/page/fx.js?b=44';
-import { clearStrokes, sign } from '../saga/page/fx.js?b=44';
-import * as weatherview from '../saga/page/weatherview.js?b=44';
-import { bindWeather, watchSky, snowFell } from '../saga/page/weatherview.js?b=44';
-import * as news from '../saga/page/news.js?b=44';
-import * as camera from '../saga/page/camera.js?b=44';
-import { createTeller } from '../saga/tell.js?b=44';
-import * as route from '../saga/page/route.js?b=44';
+import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=45';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=45';
+import { createKeeper } from '../saga/keep.js?b=45';
+import * as hub from '../saga/page/hub.js?b=45';
+import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker } from '../saga/page/hub.js?b=45';
+import * as P from '../saga/page/props.js?b=45';
+import { createLook } from '../saga/page/look.js?b=45';
+import * as sheetsMod from '../saga/page/sheets.js?b=45';
+import { sheet, sheetJobs } from '../saga/page/sheets.js?b=45';
+import * as groundview from '../saga/page/groundview.js?b=45';
+import { makeGround, paintAll } from '../saga/page/groundview.js?b=45';
+import * as staticsMod from '../saga/page/statics.js?b=45';
+import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=45';
+import * as houseview from '../saga/page/houseview.js?b=45';
+import * as folkMod from '../saga/page/folk.js?b=45';
+import { folk, queue, wanted, ahead, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=45';
+import * as beastsMod from '../saga/page/beasts.js?b=45';
+import { clearBeasts } from '../saga/page/beasts.js?b=45';
+import * as fx from '../saga/page/fx.js?b=45';
+import { clearStrokes, sign } from '../saga/page/fx.js?b=45';
+import * as weatherview from '../saga/page/weatherview.js?b=45';
+import { bindWeather, watchSky, snowFell } from '../saga/page/weatherview.js?b=45';
+import * as news from '../saga/page/news.js?b=45';
+import * as camera from '../saga/page/camera.js?b=45';
+import { createTeller } from '../saga/tell.js?b=45';
+import * as route from '../saga/page/route.js?b=45';
 
 const BUILD = 44, DAYMS = 24 * MS, MOST = YEAR * MS;
 // the picture's modules, in the order saga.js makes them ready (page/manifest.js, without the furniture)

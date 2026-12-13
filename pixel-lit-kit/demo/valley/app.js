@@ -4,18 +4,18 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=44';
-import { createMoments } from './moments.js?b=44';
-import { createFollows } from './follows.js?b=44';
-import * as read from './read.js?b=44';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=44';
-import * as people from './people.js?b=44';
-import * as stories from './stories.js?b=44';
-import * as away from './away.js?b=44';
-import * as tree from './tree.js?b=44';
-import * as powers from './powers.js?b=44';
-import * as tales from './tales.js?b=44';
-import * as you from './you.js?b=44';
+import { startWorld } from './world.js?b=45';
+import { createMoments } from './moments.js?b=45';
+import { createFollows } from './follows.js?b=45';
+import * as read from './read.js?b=45';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=45';
+import * as people from './people.js?b=45';
+import * as stories from './stories.js?b=45';
+import * as away from './away.js?b=45';
+import * as tree from './tree.js?b=45';
+import * as powers from './powers.js?b=45';
+import * as tales from './tales.js?b=45';
+import * as you from './you.js?b=45';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };
