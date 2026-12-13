@@ -247,7 +247,8 @@ export function installLegends(C) {
   // (What is the same for every tale on one evening, worked out once.)
   function evening(p, v, folk) {
     const cal = calendar(); let most = 0; for (const k in p.lore) if (p.lore[k][5] > most) most = p.lore[k][5];      // how often they have told the tale they tell most
-    return { cal, doy: cal.doy, mourning: S.graves.some((g) => g.v === v.id && S.t - g.t < 7 * DAY), most, young: folk.some((q) => q.age < ADULT), fills: folk.map(fill) };
+    // (and for each listener what does not change from tale to tale: how full of tales they are, how they like the teller)
+    return { cal, doy: cal.doy, mourning: S.graves.some((g) => g.v === v.id && S.t - g.t < 7 * DAY), most, young: folk.some((q) => q.age < ADULT), fills: folk.map(fill), rels: folk.map((q) => q.rel[p.id]?.a ?? 0) };
   }
   function choose(p, v, folk, feast) {
     const X = evening(p, v, folk); let got = null, bw = 0;
@@ -274,8 +275,16 @@ export function installLegends(C) {
       const home = ours(tale, v) || L[4] === 0 || (!!h && !h.dead && h.village === v.id), reach = home ? 1 : TRAVELS.has(tale.kind) ? 0.7 : 0.35;
       if (!home && !TRAVELS.has(tale.kind) && age > 30 * DAY && tale.told[v.id]) return { tale, w: 0, why, own, top, skip: true };      // somebody else's news, and it has had its telling here
       let fresh = 0, kids = 0, one = null, weary = 0, away = 0, willing = 0;
-      for (let i = 0; i < folk.length; i++) { const q = folk[i], Lq = q.lore[tale.id]; if (!Lq) { fresh++; one = q; if (q.age < ADULT) kids++; } else { weary += tired(Lq); if (Lq[4] !== 0) away++; } if (keen(q, p, v, tale, X.fills[i]) >= 0.2) willing++; }
-      if (willing < Math.max(2, Math.ceil(folk.length / 3))) return { tale, w: 0, why, own, top, skip: true };           // a teller can see when nobody wants it
+      // (keen, below, for each listener, with what is the same for every tale worked out once an evening (X), and how worn
+      // the tale is for them worked out once: the same sums in the same order. Once enough are willing, or too few are left
+      // to make enough, nobody more need be asked)
+      const n = folk.length, ask = Math.max(2, Math.ceil(n / 3)), id = tale.id, th = tale.truth.hero, hk = th ? C.anyone(th) : null, gat = v.gather ? 0.2 : 0, fills = X.fills, rels = X.rels;
+      for (let i = 0; i < n; i++) {
+        const q = folk[i], Lq = q.lore[id]; let tq = 0;
+        if (!Lq) { fresh++; one = q; if (q.age < ADULT) kids++; } else { tq = tired(Lq); weary += tq; if (Lq[4] !== 0) away++; }
+        if (willing < ask) { if (0.45 + 0.3 * rels[i] + (Lq ? -0.55 * tq : 0.35) - 0.35 * fills[i] + (q.age < ADULT ? 0.2 : 0) + gat + (th === q.id ? 0.4 : hk && C.kin(q, hk) ? 0.25 : 0) >= 0.2) willing++; else if (willing + n - 1 - i < ask) break; }
+      }
+      if (willing < ask) return { tale, w: 0, why, own, top, skip: true };           // a teller can see when nobody wants it
       const others = (fresh + away) / folk.length;                               // how many of those here did not see it for themselves
       if (fresh) say(1.8 * fresh / folk.length + (kids ? 0.5 : 0), fresh === 1 ? `${one.name} has not heard it` : kids === fresh ? 'the children have not heard it' : fresh === folk.length ? 'nobody here has heard it' : `${num(fresh)} of those here have not heard it`);
       if (!tale.far && age < 6 * DAY) say((2.2 - age / (3 * DAY)) * (0.25 + 0.75 * others), 'it has only just happened');

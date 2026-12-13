@@ -194,6 +194,9 @@ export function tiles(S) {
   }
   // A* over the tile grid. Worn paths are cheaper, so traffic gathers into roads.
   const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N); let gen = 0;
+  // (build 44: the cost a tile was last looked round from, in this search: a tile taken off the open list again at that
+  // same cost, an older entry for it, would find nothing new round it, and is not looked round again; see route)
+  const xg = new Float32Array(N * N), xs = new Uint32Array(N * N);
   // (the open list: a binary heap of [cost, tile] kept in two flat arrays, hn long, so that a search makes no garbage.
   // It moves entries exactly as a heap of pairs swapped one step at a time would, so routes come out the same.)
   let hf = new Float64Array(4096), hi = new Int32Array(4096), hn = 0;
@@ -219,7 +222,8 @@ export function tiles(S) {
     let seen = 0, hit = false;
     while (hn && seen++ < 9000) {
       const i = pop(); if (i === goal) { hit = true; break; }
-      const x = i % N, z = (i / N) | 0, gi = g[i];
+      const gi = g[i]; if (xs[i] === gen && xg[i] === gi) continue; xs[i] = gen; xg[i] = gi;
+      const x = i % N, z = (i / N) | 0;
       for (let dz = -1; dz <= 1; dz++) {
         const nz = z + dz; if (nz < 0 || nz >= N) continue;
         for (let dx = -1; dx <= 1; dx++) {

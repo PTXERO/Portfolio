@@ -130,7 +130,9 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     t.cn = s; note(p, s);
   }
   function gripe(p, k, amount, ev = 0) { p.gripe[k] = Math.min(3, (p.gripe[k] || 0) + amount); if (ev) (p.gev || (p.gev = {}))[k] = ev; }
-  function like(a, b, delta) { const r = a.rel[b.id] || (a.rel[b.id] = { a: kin(a, b) ? 0.35 : 0 }); r.a = clamp(r.a + delta, -1, 1); return r; }
+  // (relRev: how many times somebody's liking for others has changed, kept outside the world: see companyLine's ranks)
+  const relRev = new WeakMap(), relTouch = (a) => relRev.set(a, (relRev.get(a) || 0) + 1);
+  function like(a, b, delta) { const r = a.rel[b.id] || (a.rel[b.id] = { a: kin(a, b) ? 0.35 : 0 }); r.a = clamp(r.a + delta, -1, 1); relTouch(a); return r; }
   const kin = (a, b) => a.mother && (a.mother === b.mother || a.mother === b.id || b.mother === a.id) || a.father && (a.father === b.father || a.father === b.id || b.father === a.id) || false;
   const closeKin = (a, b) => { if (kin(a, b)) return true; const ga = [a.mother, a.father].map(C.anyone).filter(Boolean).flatMap((x) => [x.mother, x.father]).filter(Boolean), gb = [b.mother, b.father].map(C.anyone).filter(Boolean).flatMap((x) => [x.mother, x.father]).filter(Boolean); return ga.some((x) => gb.includes(x)); };
   function moodOf(p) { let m = 0.56 + (p.need.joy - 0.5) * 0.2; for (const t of p.th) m += t[1]; const n = p.need; if (n.food < 0.25) m -= 0.15; if (n.thirst < 0.2) m -= 0.1; if (n.rest < 0.2) m -= 0.07; if (n.warm < 0.25) m -= 0.12; if (n.social < 0.2) m -= 0.07; return clamp(m); }
@@ -272,6 +274,12 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // closer than that read as one heap), is handed out; or null when there is none. (Places of one kind are laid out
   // apart already, 0.9 m in a row at a door or on a bench, some closer; half a metre still guards those.)
   let spotNext = null;                                                     // (the place just handed out, for the plan being made)
+  // (build 44) Everyone who may hold a place, kept outside the world: all who held one when the world was opened, and
+  // whoever is handed one since; one found holding none any more, or gone, is let go from it. Whether a place is free
+  // looks only at what each holds, in no order, so this finds the same as a look along everybody.
+  let holders = null;
+  const holdersNow = () => { if (!holders) { holders = new Set(); for (const q of S.people) if (q.task && q.task.spot) holders.add(q); } return holders; };
+  const holding = (q) => { if (holders) holders.add(q); };
   // (clear: how far a place must be from one of another kind; a child at play wants a metre. same: from one of the same kind)
   // (the first of the slots nobody else holds, nor stands within clear of: only looked at, nothing held; see claim)
   function freeSlot(p, key, slots, clear = 0.75, same = 0.5) {
@@ -279,7 +287,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (!slots.length) return null;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const c of slots) { if (c[1] < x0) x0 = c[1]; if (c[1] > x1) x1 = c[1]; if (c[2] < z0) z0 = c[2]; if (c[2] > z1) z1 = c[2]; }
     const r0 = Math.max(clear, same); x0 -= r0; x1 += r0; z0 -= r0; z1 += r0;
-    const held = []; for (const q of S.people) { const s = q.task && q.task.spot; if (s && q !== p && !q.gone && (s[0] === key || (s.length > 3 && s[2] > x0 && s[2] < x1 && s[3] > z0 && s[3] < z1))) held.push(s); }
+    // (build 44: looked for among those who may hold a place, not among everybody: see holders)
+    const held = []; for (const q of holdersNow()) { const s = q.task && q.task.spot; if (!s || q.gone) { holders.delete(q); continue; } if (q !== p && (s[0] === key || (s.length > 3 && s[2] > x0 && s[2] < x1 && s[3] > z0 && s[3] < z1))) held.push(s); }
     for (const c of slots) {
       let free = true;
       for (const s of held) {
@@ -384,24 +393,53 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // "Sitting by the fire with Asa and Ivo." / "... with Asa, Ivo and three others." / "Sitting by the fire." (alone), and
   // "at the hearth" while the fire is out. Those named first are the ones this person cares for most.
   // (one sat further out than the circle, at the end of a bench, is near it, and names nobody: from there they are not of the circle)
-  function companyLine(p, v, seated, verb = 'Sitting') {
+  // (ring: when fireLines asks, what changed at that fire since it last asked, so that each one's first three are carried
+  // over from last time with only those who sat down weighed against them; see rankAt)
+  function companyLine(p, v, seated, verb = 'Sitting', ring = null) {
     const at = p.leg || p.io ? pos(p, [0, 0, -1]) : null, ax = at ? at[0] : p.x, az = at ? at[1] : p.z; if ((ax - v.x - 0.5) ** 2 + (az - v.z - 0.5) ** 2 >= 12.96) return `${verb} ${v.fuel > 0 ? 'near the fire' : 'near the hearth'}.`;
-    const where = v.fuel > 0 ? 'by the fire' : 'at the hearth', rel = p.rel;
-    // (the first named: liked most, then the lower number; with more than three only the first two are named. The first
-    // three are found in one look along those seated, as this is worked out again for each of them whenever one sits or rises)
-    let n = 0, q1 = null, q2 = null, q3 = null, a1 = 0, a2 = 0, a3 = 0;
-    for (const q of seated) {
-      if (q === p) continue; n++; const r = rel[q.id], a = r ? r.a ?? 0 : 0;
-      if (!q1 || a > a1 || (a === a1 && q.id < q1.id)) { q3 = q2; a3 = a2; q2 = q1; a2 = a1; q1 = q; a1 = a; }
-      else if (!q2 || a > a2 || (a === a2 && q.id < q2.id)) { q3 = q2; a3 = a2; q2 = q; a2 = a; }
-      else if (!q3 || a > a3 || (a === a3 && q.id < q3.id)) { q3 = q; a3 = a; }
-    }
+    const where = v.fuel > 0 ? 'by the fire' : 'at the hearth';
+    const R = ring ? rankAt(p, v, seated, ring) : rank(p, seated), n = R[0], q1 = R[1], q2 = R[2], q3 = R[3];
     if (!n) return `${verb} ${where}.`;
     const n1 = callName(p, q1), n2 = q2 && callName(p, q2);
     if (n === 1) return `${verb} ${where} with ${n1}.`;
     if (n === 2) return `${verb} ${where} with ${n1} and ${n2}.`;
     return n === 3 ? `${verb} ${where} with ${n1}, ${n2} and ${callName(p, q3)}.` : `${verb} ${where} with ${n1}, ${n2} and ${num(n - 2)} others.`;
   }
+  // (the first named: liked most, then the lower number; with more than three only the first two are named. The first
+  // three are found in one look along those seated. [how many others, the first, second and third])
+  function rank(p, seated) {
+    const rel = p.rel; let n = 0, q1 = null, q2 = null, q3 = null, a1 = 0, a2 = 0, a3 = 0;
+    for (const q of seated) {
+      if (q === p) continue; n++; const r = rel[q.id], a = r ? r.a ?? 0 : 0;
+      if (!q1 || a > a1 || (a === a1 && q.id < q1.id)) { q3 = q2; a3 = a2; q2 = q1; a2 = a1; q1 = q; a1 = a; }
+      else if (!q2 || a > a2 || (a === a2 && q.id < q2.id)) { q3 = q2; a3 = a2; q2 = q; a2 = a; }
+      else if (!q3 || a > a3 || (a === a3 && q.id < q3.id)) { q3 = q; a3 = a; }
+    }
+    return [n, q1, q2, q3];
+  }
+  // (build 44) The same first three, worked out again for everybody at a fire each time one sits down or gets up, cost the
+  // square of those sitting there. They are carried over instead from the last time this fire's lines were worked out, if
+  // this person's liking for anyone has not changed since (relRev) and none of their three has got up: then only those
+  // who sat down since are weighed against the three, by the same order (liked most, then the lower number). Otherwise
+  // they are found afresh. Kept outside the world, by person: a world loaded or forked finds them afresh, the same.
+  const ranks = new WeakMap();
+  function rankAt(p, v, seated, ring) {
+    const rv = relRev.get(p) || 0, c = ranks.get(p); let R = null;
+    if (c && c[0] === v.id && c[1] === ring.was && c[2] === rv && !(ring.gone.has(c[4]) || ring.gone.has(c[5]) || ring.gone.has(c[6]))) {
+      const rel = p.rel; let n = c[3], q1 = c[4], q2 = c[5], q3 = c[6], a1 = q1 ? rel[q1.id]?.a ?? 0 : 0, a2 = q2 ? rel[q2.id]?.a ?? 0 : 0, a3 = q3 ? rel[q3.id]?.a ?? 0 : 0;
+      for (const q of ring.gone) if (q !== p) n--;                        // (themselves never counted among the others)
+      for (const q of ring.came) {
+        if (q === p) continue; n++; const r = rel[q.id], a = r ? r.a ?? 0 : 0;
+        if (!q1 || a > a1 || (a === a1 && q.id < q1.id)) { q3 = q2; a3 = a2; q2 = q1; a2 = a1; q1 = q; a1 = a; }
+        else if (!q2 || a > a2 || (a === a2 && q.id < q2.id)) { q3 = q2; a3 = a2; q2 = q; a2 = a; }
+        else if (!q3 || a > a3 || (a === a3 && q.id < q3.id)) { q3 = q; a3 = a; }
+      }
+      R = [n, q1, q2, q3];
+    } else R = rank(p, seated);
+    ranks.set(p, [v.id, ring.now, rv, R[0], R[1], R[2], R[3]]);
+    return R;
+  }
+  const rings = new Map();                                                 // (village id -> [turn, the set seated]: see fireLines)
   const SETOUT = /^(?:Going to sit (?:by the fire|at the hearth)\.|(?:Nothing pressing\. )?Going to sit (?:by the fire|at the hearth) a while\.|(?:Nothing pressing\. )?Going over to sit with \S+ (?:by the fire|at the hearth)\.)$/, SITTING = /^(Sitting|Eating) (?:by the fire|at the hearth|near the fire|near the hearth)(?: with .+)?\.$/, BEDDED = /^No roof of my own\. Sleeping by (?:the fire|the cold hearth)\.$/;
   const GATHER = /^(\S+ is teaching|Going to tell .+?) (?:by the fire|at the hearth)([.:].*)$/;      // (on the way to a lesson or a telling)
   const PLAYON = /^Going over by the (?:fire|hearth) to play on\.$/;
@@ -418,13 +456,17 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     // (with the fire as it was when last worked out, burning or out, only a line within 6 m of it can have changed: one
     // seated there, or sitting near it. Further off, a line says where the fire is as it did, by the fire or at the hearth)
     const flip = !v.linesFor || v.linesFor.slice(0, 3) !== key.slice(0, 3); v.linesFor = key;
+    // (who sat down and who got up since this fire's lines were last worked out: see rankAt)
+    const last = rings.get(v.id), set = new Set(seated), was = last ? last[0] : 0, gone = new Set(), came = [];
+    if (last) { for (const q of last[1]) if (!set.has(q)) gone.add(q); for (const q of seated) if (!last[1].has(q)) came.push(q); }
+    const ring = { was: last ? was : -1, now: was + 1, gone, came }; rings.set(v.id, [was + 1, set]);
     for (const q of S.people) {
       if (!flip && (q.x - fx) ** 2 + (q.z - fz) ** 2 >= 36) continue;
       const s = q.say; if (!s || q.village !== v.id || q.gone || (s.indexOf(' the fire') < 0 && s.indexOf(' hearth') < 0)) continue;
       if (SETOUT.test(s)) {
-        if (seated.includes(q)) { q.say = companyLine(q, v, seated); if (q.say.includes(' with ')) noteCompany(q, q.say); }        // sat down: who is here
+        if (seated.includes(q)) { q.say = companyLine(q, v, seated, 'Sitting', ring); if (q.say.includes(' with ')) noteCompany(q, q.say); }        // sat down: who is here
         else { const t = lit ? s.replace('at the hearth', 'by the fire') : s.replace('by the fire', 'at the hearth'); if (t !== s) q.say = t; }
-      } else if ((m = SITTING.exec(s))) { if (!q.leg && !q.in && (q.x - fx) ** 2 + (q.z - fz) ** 2 < 36) { const t = companyLine(q, v, seated, m[1]); if (t !== s) q.say = t; } }
+      } else if ((m = SITTING.exec(s))) { if (!q.leg && !q.in && (q.x - fx) ** 2 + (q.z - fz) ** 2 < 36) { const t = companyLine(q, v, seated, m[1], ring); if (t !== s) q.say = t; } }
       else if (BEDDED.test(s)) { const t = bedLine(v); if (t !== s) q.say = t; }
       else if ((m = GATHER.exec(s))) { const t = `${m[1]} ${lit ? 'by the fire' : 'at the hearth'}${m[2]}`; if (t !== s) q.say = t; }
       else if (PLAYON.test(s)) { const t = lit ? s.replace('by the hearth', 'by the fire') : s.replace('by the fire', 'by the hearth'); if (t !== s) q.say = t; }      // (a game moving over by the fire)
@@ -519,7 +561,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     p.task = shapeTask({ k, steps: p.in && !stay ? [['out'], ...steps] : steps, i: 0, path: null, pi: 0, t0: 0, t1: 0 }); p.say = say; if (say) note(p, say); p.act = 'idle';
     if (deciding === p) { if (!made) made = p.task; } else setWhy(p, planWhy || setBy(k, say));
     planWhy = null;
-    if (spotNext && spotNext[0] === p.id && spotNext[3] === S.ms) p.task.spot = [spotNext[1], spotNext[2], spotNext[4], spotNext[5]]; spotNext = null;      // the place is held for as long as the plan lasts
+    if (spotNext && spotNext[0] === p.id && spotNext[3] === S.ms) { p.task.spot = [spotNext[1], spotNext[2], spotNext[4], spotNext[5]]; holding(p); } spotNext = null;      // the place is held for as long as the plan lasts
     if (taskNext && taskNext[0] === p.id) Object.assign(p.task, taskNext[1]); taskNext = null;
     advance(p); sat(p, was, v0); if (p.age >= ADULT) playBy(p);
   }
@@ -1130,7 +1172,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const D = [between(S, 60, 300), between(S, 60, 300), between(S, 60, 300)], old = t.game, lw = where[3] || null;
       on.forEach((q, i) => {
         const qt = q.task, s = ss[i];
-        qt.extAt = S.ms; qt.alignAt = 0; qt.game = g2; qt.at = at; qt.here = 0; qt.spot = [key, s[0], s[1], s[2]];
+        qt.extAt = S.ms; qt.alignAt = 0; qt.game = g2; qt.at = at; qt.here = 0; qt.spot = [key, s[0], s[1], s[2]]; holding(q);
         qt.steps.push(['go', s[1], s[2], null], ['fx', 'playing']); for (const d of D) qt.steps.push(['do', d, pick(S, ['cheer', 'dance', 'sit', 'dance', 'cheer'])], ['fx', 'play']); qt.steps.push(['fx', 'played']);
       });
       // (what each says and why, once all of them have their goes: none of them is at a game's end now)
@@ -1749,7 +1791,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       if (q.spouse === p.id) { q.spouse = 0; q.widowed = S.t; }
       if (q.betrothed === p.id) q.betrothed = 0;
       if (near > 0.3) { const x = { k: 'death', name: p.name, near, e, t: S.t, v: p.village }; if (knowsNow(q, p.village, p.x, p.z)) hearNews(q, x); else (q.news || (q.news = [])).push(x); }
-      delete q.rel[p.id];
+      delete q.rel[p.id]; relTouch(q);
     }
     if (v) { v.pop = C.members(v).length; C.afterDeath(v, p, e); }
     return e;
