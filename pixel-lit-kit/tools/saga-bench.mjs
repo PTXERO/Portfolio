@@ -9,7 +9,10 @@
 //                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
-//     (test/fixtures/hashes-b34.json is the reference taken on build 34, which changed the world (courtship, sowing from
+//     (test/fixtures/hashes-b48.json is the reference taken on build 48, whose worlds warmed past day 730 have sealed
+//     Year 1: its lines left the living world for S.annals, and a fight names an old fight as its cause only within a
+//     year; the fresh runs are as build 44 took them, and every life is the same as build 46 lived it;
+//     test/fixtures/hashes-b34.json is the reference taken on build 34, which changed the world (courtship, sowing from
 //     the grain), with --roundtrip; hashes-b33.json the one taken on build 33 (wars), kept as build 33 lived;
 //     hashes-b27.json the one taken on build 27, kept as builds 27 to 32 lived; hashes-b24.json the one taken on build
 //     24, 79edf51, kept as builds 24 to 26 lived; --prof makes every world with

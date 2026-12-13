@@ -80,7 +80,7 @@ const DAY = 24, YEAR = 365 * DAY;
       const allowed = [];
       for (const c of s.counts) {
         counts++;
-        if (c.n !== c.ids.length || new Set(c.ids).size !== c.ids.length) say(`counts ${c.n} for ${c.ids.length} lines`);
+        if (c.n !== c.ids.length + (c.sealed || 0) || new Set(c.ids).size !== c.ids.length) say(`counts ${c.n} for ${c.ids.length} lines`);      // (sealed: fights of years sealed, build 47)
         if (!s.text.includes(c.as)) say(`does not say '${c.as}'`);
         const want = KIND[c.what] || [c.what];
         for (const id of c.ids) { const e = byId.get(id); if (!e || !want.includes(e.type)) { say(`counts a line that is no ${c.what}`); break; } if (!c.all && !own.has(id)) { say('counts a line outside the story'); break; } }

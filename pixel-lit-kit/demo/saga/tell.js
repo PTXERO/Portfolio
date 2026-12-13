@@ -37,17 +37,17 @@
 //   belt                      the weather's powers (build 39): each with its allowance left and what the last press came to
 // A question may carry views (the viewer's own: what is unfolded, tell/base.js keepView), taken first; an answer that
 // changed them hands them back (views).
-import { UI, bindWorld, asked, views, elOf, sim, S } from './tell/base.js?b=47';
-import * as cards from './tell/cards.js?b=47';
-import * as lives from './tell/lives.js?b=47';
-import * as village from './tell/book_village.js?b=47';
-import * as people from './tell/book_people.js?b=47';
-import * as chronicle from './tell/book_chronicle.js?b=47';
-import * as lore from './tell/book_lore.js?b=47';
-import * as lines from './tell/lines.js?b=47';
-import * as map from './tell/map.js?b=47';
-import { isLink } from './page/links.js?b=47';
-import { MS } from './sim.js?b=47';
+import { UI, bindWorld, asked, views, elOf, sim, S } from './tell/base.js?b=48';
+import * as cards from './tell/cards.js?b=48';
+import * as lives from './tell/lives.js?b=48';
+import * as village from './tell/book_village.js?b=48';
+import * as people from './tell/book_people.js?b=48';
+import * as chronicle from './tell/book_chronicle.js?b=48';
+import * as lore from './tell/book_lore.js?b=48';
+import * as lines from './tell/lines.js?b=48';
+import * as map from './tell/map.js?b=48';
+import { isLink } from './page/links.js?b=48';
+import { MS } from './sim.js?b=48';
 
 let made = false;
 export function createTeller() {
@@ -190,7 +190,8 @@ function answer(req) {
       default: return null;
     }
     case 'belt': return lines.belt();
-    case 'founding': { const f = S.events.find((e) => e.type === 'founding'); return f ? cards.evText(f) : ''; }
+    // (the first year sealed, its lines gone: the founding as Year 1 keeps it in words, build 48)
+    case 'founding': { const f = S.events.find((e) => e.type === 'founding'); if (f) return cards.evText(f); const k = S.annals && S.annals[0] && S.annals[0].top.find((x) => x.kind === 'founding'); return k ? k.text : ''; }
     default: throw new Error(`the teller has no answer to '${req.q}'`);
   }
 }
