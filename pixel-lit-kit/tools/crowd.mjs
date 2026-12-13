@@ -79,11 +79,18 @@ for (const name of CASES) {
   let tot = 0;
   for (const [id, us] of tick) { const n = byId.get(id), f = n.callFrame, k = `${f.functionName || '(anon)'} ${path.basename(f.url || '') || f.url}:${f.lineNumber + 1}`; self.set(k, (self.get(k) || 0) + us); tot += us; }
   const top = [...self].sort((a, b) => b[1] - a[1]).slice(0, TOP).map(([k, us]) => [k, us / 1000, us / tot]);
+  // (--lines=N: the hottest lines of the N functions that took most, from the samples' line ticks)
+  const lines = [];
+  if (+A.lines) {
+    const ticks = new Map(); for (const n of profile.nodes) { const f = n.callFrame, k = `${f.functionName || '(anon)'} ${path.basename(f.url || '') || f.url}:${f.lineNumber + 1}`; for (const t of n.positionTicks || []) { const m = ticks.get(k) || new Map(); m.set(t.line, (m.get(t.line) || 0) + t.ticks); ticks.set(k, m); } }
+    for (const [k] of top.slice(0, +A.lines)) { const m = ticks.get(k); if (m) lines.push([k, [...m].sort((a, b) => b[1] - a[1]).slice(0, 8)]); }
+  }
   out[name] = { years: +years.toFixed(2), pop: pop0, popEnd: pop1, villages: vil, days: DAYS, cpuMs: best, msPerPersonDay: best / pd, domains: Object.fromEntries(Object.entries(R.ms).map(([d, ms]) => [d, ms / R.total])), top };
   log(`\n## ${name}: ${pop0} people (${pop1} at the end) in ${vil} villages, ${years.toFixed(1)} years lived; ${DAYS} days: ${(best / 1000).toFixed(1)} s CPU, ${(best / pd).toFixed(3)} ms per person-day`);
   log(`   by domain: ${Object.entries(out[name].domains).sort((a, b) => b[1] - a[1]).map(([d, s]) => `${d} ${(s * 100).toFixed(1)}%`).join(', ')}`);
   log(`   by function (self time):`);
   for (const [k, ms, s] of top) log(`     ${(s * 100).toFixed(1).padStart(5)}%  ${ms.toFixed(0).padStart(7)} ms  ${k}`);
+  for (const [k, l] of lines) log(`   lines of ${k}: ${l.map(([ln, n]) => `${ln} (${n})`).join(', ')}`);
 }
 log('\n## per person-day (ms)');
 for (const n of CASES) log(`  ${n.padEnd(10)} ${String(out[n].pop).padStart(4)} people, ${String(out[n].years).padStart(5)} years: ${out[n].msPerPersonDay.toFixed(3)}`);

@@ -4,7 +4,9 @@
 // CPU is slowed 4x through the DevTools protocol, as R0 slows it for its first frame on a phone (the page and, attached
 // on their own, its workers). It times, from the moment the page is back until the catch-up card is shown and nothing is
 // still being lived, a return after each span (--away=2,24,48 hours), and says how much world time that was.
-// Run: node tools/catchup.cjs [--away=2,24] [--rate=4] [--reps=1] [--json=out.json] [ROOT=<other pixel-lit-kit>]
+// Chromium does not slow a worker this way (the protocol refuses it there, and the tool says so), so the worker's time is
+// the machine's own; --q=&ahead=0 lives the time owed in the page itself, a minute at a time between frames, all of it slowed.
+// Run: node tools/catchup.cjs [--away=2,24] [--rate=4] [--reps=1] [--q=&ahead=0] [--json=out.json] [ROOT=<other pixel-lit-kit>]
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), { pathToFileURL } = require('url');
 const A = Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
@@ -33,8 +35,8 @@ const AWAY = (A.away || '2,24').split(',').map(Number), RATE = +(A.rate || 4), R
     const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
     // (the workers too: each is its own target, slowed as it is attached)
     await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
-    let workers = 0; cdp.on('Target.attachedToTarget', async (e) => { if (e.targetInfo.type !== 'worker') return; workers++; try { await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE }, e.sessionId); } catch { /* (an older protocol: the page's rate covers it) */ } });
-    await page.goto(`${origin}/saga.html?look=5&rate=0`);
+    let workers = 0, slowed = 0, why = ''; cdp.on('Target.attachedToTarget', async (e) => { if (e.targetInfo.type !== 'worker') return; workers++; try { await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE }, e.sessionId); slowed++; } catch (err) { why = err.message.split('\n')[0]; } });
+    await page.goto(`${origin}/saga.html?look=5&rate=0${A.q || ''}`);
     await page.waitForFunction(() => window.saga && window.saga.furniture, null, { timeout: 240000, polling: 100 });
     await page.evaluate(async () => {
       const sg = window.saga; sg.panel.fold(); await document.fonts.ready;
@@ -51,8 +53,8 @@ const AWAY = (A.away || '2,24').split(',').map(Number), RATE = +(A.rate || 4), R
       while (performance.now() - t0 < 1800000) { if (window.__card && !sg.state.skip && !sg.runs.busy()) break; await new Promise((r) => setTimeout(r, 25)); }
       return { took: performance.now() - t0, lived: (sg.testDoor || sg).sim.ms() - m0, card: window.__card };
     }, h * MS);
-    out.push({ hours: h, rep, took: r.took, lived: r.lived / MS, card: r.card, workers });
-    console.log(`back after ${h} h away, CPU ${RATE}x slower: caught up in ${(r.took / 1000).toFixed(1)} s (${(r.lived / MS).toFixed(2)} h of the world lived; ${workers} worker(s) slowed too) "${r.card}"`);
+    out.push({ hours: h, rep, took: r.took, lived: r.lived / MS, card: r.card, workers, slowed, q: A.q || '' });
+    console.log(`back after ${h} h away${A.q ? ` (${A.q})` : ''}, the page's CPU ${RATE}x slower: caught up in ${(r.took / 1000).toFixed(1)} s (${(r.lived / MS).toFixed(2)} h of the world lived; ${workers} worker(s), ${slowed} of them slowed${why ? `: ${why}` : ''}) "${r.card}"`);
     await ctx.close();
   }
   if (A.json) fs.writeFileSync(A.json, JSON.stringify(out, null, 1));
