@@ -12,6 +12,8 @@
 //   sent      everything the page sent the server: hellos with a 22-character id, "send it again", keep-alives; nothing else
 //   nothing   no request to any host but this machine; My valley opens no connection and never asks for page/shared.js
 //   down      a server that cannot be reached: the page says so, with the way to My valley
+//   csp       saga.html's Content-Security-Policy (as published, with this machine's server let in) refuses nothing that
+//             either valley does (the runahead worker, styles, pictures, the server's ticket and socket)
 // Run: node test/page/SV.cjs   (a few minutes; screenshots test/page/out/SV-*.png, SHOTS=<dir> copies them)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -19,7 +21,13 @@ const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.jo
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png' };
 const site = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
-  fs.readFile(path.join(root, url.replace(/\/$/, '/index.html')), (err, data) => { if (err) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPES[path.extname(url)] || 'application/octet-stream' }); res.end(data); });
+  fs.readFile(path.join(root, url.replace(/\/$/, '/index.html')), (err, data) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    // (saga.html's own Content-Security-Policy, with this machine's test server let into connect-src: what the page may
+    // load and run is otherwise exactly as published, and a violation is a console error the test catches)
+    if (url === '/saga.html') data = Buffer.from(data.toString('utf8').replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*"));
+    res.writeHead(200, { 'content-type': TYPES[path.extname(url)] || 'application/octet-stream' }); res.end(data);
+  });
 });
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const DESK = { viewport: { width: 1280, height: 800 } };
@@ -114,7 +122,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check(/keeps/.test(pt.h) && /No address/.test(pt.t) && /No cookies/.test(pt.t) && /Cloudflare/.test(pt.t) && pt.wide, 'privacy: the note says what is kept and what is not, and that the host sees connections', pt.h);
     await shot(priv, 'privacy-phone');
     // My valley: no connection, no shared.js
-    const mine = await phoneCtx.newPage(); const mineReq = []; mine.on('request', (r) => mineReq.push(r.url())); let mineWs = 0; mine.on('websocket', () => mineWs++);
+    const mine = await phoneCtx.newPage(); watch(mine, 'mine'); const mineReq = []; mine.on('request', (r) => mineReq.push(r.url())); let mineWs = 0; mine.on('websocket', () => mineWs++);
     await mine.goto(`${SITE}/saga.html`); await mine.waitForFunction(() => window.saga && window.saga.furniture, null, { timeout: 180000 });
     await sleep(2000);
     check(mineWs === 0 && !mineReq.some((u) => /shared\.js|tally\.js/.test(u)) && await mine.evaluate(() => window.saga.shared === null), 'nothing: My valley opens no connection and never asks for the shared valley\'s files');
@@ -131,7 +139,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check(ids.size <= 2, 'sent: one anonymous id per browser profile', `${ids.size} ids (phone and desktop)`);
     const others = [...hosts].filter((h) => !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h));
     check(others.length === 0, 'nothing: no request to any host but this machine (no fonts, scripts or analytics from elsewhere)', others.join(', '));
-    const errs = errors.filter((e) => !/127\.0\.0\.1:9|ERR_CONNECTION_REFUSED|WebSocket connection/.test(e));
+    const csp = errors.filter((e) => /Content Security Policy/i.test(e) && !/127\.0\.0\.1:9\b/.test(e));
+    check(csp.length === 0, 'csp: saga.html\'s Content-Security-Policy (as published, with this machine\'s server let in) refused nothing the page does, on either valley', csp.slice(0, 2).join(' | '));
+    const errs = errors.filter((e) => !/127\.0\.0\.1:9|ERR_CONNECTION_REFUSED|ERR_UNSAFE_PORT|WebSocket connection/.test(e));
     check(errs.length === 0, 'no page error', errs.slice(0, 3).join(' | '));
   } finally { await browser.close(); await srv.stop(); site.close(); }
   console.log(`SV: ${failed ? `${failed} FAILED` : 'all passed'} in ${Math.round((Date.now() - T0) / 1000)} s; screenshots ${shots.map((f) => path.basename(f)).join(', ')}`);

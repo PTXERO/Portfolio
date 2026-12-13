@@ -50,9 +50,10 @@ for (const rel of files) {
   for (const [name, re] of RULES) {
     if (allow.includes(name)) continue;
     const m = text.match(re);
-    if (m) { bad++; const line = text.slice(0, m.index).split('\n').length; console.log(`FAIL ${rel}:${line} looks like ${name}: ${m[0].slice(0, 12)}…`); }
+    // (where and which rule only: what matched may be a real secret, and this output can end up in a log)
+    if (m) { bad++; const line = text.slice(0, m.index).split('\n').length; console.log(`FAIL ${rel}:${line} looks like ${name}`); }
   }
-  for (const k of exact) if (text.includes(k)) { bad++; console.log(`FAIL ${rel} holds the owner's key`); }
+  for (const k of exact) { const i = text.indexOf(k); if (i >= 0) { bad++; console.log(`FAIL ${rel}:${text.slice(0, i).split('\n').length} holds the owner's key or the pepper`); } }
 }
 console.log(`secrets: ${read} text files read, ${bad ? `${bad} FOUND` : 'nothing that looks like a key, a token or an email'}${exact.length ? ` (and the owner's key, checked by value)` : ''}`);
 process.exit(bad || process.exitCode ? 1 : 0);

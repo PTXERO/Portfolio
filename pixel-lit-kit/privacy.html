@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#231a13">
 <title>Emberwick Saga: what the server keeps</title>
 <style>
@@ -27,10 +27,11 @@ a{color:#ff9a3d}
 <ul>
 <li>The world itself: the valley, its people and its history, and a copy of it now and then so that it survives a restart.</li>
 <li>Anonymous counts: how many requests it has answered today, so that it can rest before it runs out of its free allowance.</li>
+<li>For one day, counts kept against a scrambled form of the place a request came from (see "No address" below), so that one place cannot use up the day for everyone. They are deleted the day after.</li>
 </ul>
 <h2>What it does not keep</h2>
 <ul>
-<li>No address. Your connection's address is used only in the server's memory, scrambled with a secret that changes every day and is never written down, to stop one place opening hundreds of connections. It is never stored or logged.</li>
+<li>No address. Your connection's address is never stored or logged. To stop one place opening hundreds of connections or using up the day's allowance, the server counts requests per place: the address (for IPv6, only its first half, the part a home or phone network is given) is scrambled with a key that changes every day and is made from a secret only the server holds, and only that scrambled form is counted, for that day and the next. Without the secret it cannot be turned back into an address, and tomorrow's scrambled form of the same address looks nothing like today's.</li>
 <li>No real name, no email, no password. Every name you see in the valley is made up by the game; nobody can type one in. An account is optional, and keeps only what the next section lists.</li>
 <li>No cookies, no analytics, no tracking, no fingerprinting, and nothing from any other company's servers on these pages.</li>
 </ul>
@@ -44,11 +45,18 @@ a{color:#ff9a3d}
 <li>What you follow: people, families, villages, legends.</li>
 <li>What your account did with powers: which power, the moment in the valley, the day, the events that came of it, and how many times each.</li>
 </ul>
-<p>No address, browser or device is kept with it. "Download my data" gives you all of it as a file. "Delete my account" erases the account and everything above; Chronicle lines your account called then say "someone".</p>
+<p>No address, browser or device is kept with it. "Download my data" gives you all of it as a file. "Sign out everywhere" lets go of every browser signed in to it. "Delete my account" (it asks for your recovery code as well) erases the account and everything above at once; Chronicle lines your account called then say "someone".</p>
+<p>One thing deleting cannot reach at once: Cloudflare keeps the server's database recoverable to any moment of the last 30 days (its "point-in-time recovery", for when something goes badly wrong), so a deleted account's rows, and the day's scrambled counts, still exist in that history until they are 30 days old. Nothing reads that history unless the whole server has to be put back to an earlier moment; if that ever happens, accounts deleted since then are deleted again.</p>
 <h2>What your page sends</h2>
 <p>Only an anonymous id, sixteen random bytes made in your own browser (it is in no way worked out from you, and you can clear it with your browser's site data), and, when powers come to the shared valley, which power you pressed and where. With an account, also its session token (in a header, never a cookie) and what you ask of it: follow, download, delete, sign out. Nothing else.</p>
 <h2>What your browser keeps</h2>
-<p>Your own valley ("My valley") lives only in your browser. For the shared valley, your browser remembers the anonymous id and the moment you last saw, so that it can tell you what happened while you were away. None of it leaves your browser except the id. What you follow without an account stays in your browser too. With an account, your browser keeps its session token and the account's name until you sign out.</p>
+<p>All of it in this site's own storage in your browser; you can clear it with your browser's site data. None of it leaves your browser except where said.</p>
+<ul>
+<li>Your own valley ("My valley"): the world itself (in the browser's database, or its local storage where there is no database), a copy you saved by hand if you did, and a mark that the database has been used.</li>
+<li>Your settings: how the picture looks, the speed, whether time runs on while you are away, the shell's own settings, and, for the moment you go back to the previous build and return, a mark for this visit only.</li>
+<li>For the shared valley: the anonymous id (sent with each connection); which valley you last saw, the moment in it and the last event you saw (so that it can tell you what happened while you were away); and, without an account, what you follow (each thing's kind and number).</li>
+<li>With an account: its id, its generated name, the session token (sent to the server in a header with each account request) and when the token runs out, until you sign out. What you follow is then kept by the server, with the day you began following it.</li>
+</ul>
 <h2>The host</h2>
 <p>The server runs on Cloudflare. Like any host, Cloudflare sees the connection itself (your address, when you connected) under <a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">its own privacy policy</a>. On the server's default address Cloudflare also asks your browser to report failed connections back to Cloudflare (it calls this Network Error Logging); this server never sees those reports. These pages are served by Neocities, under <a href="https://neocities.org/privacy" rel="noreferrer">its own policy</a>.</p>
 <p class="quiet"><a href="./saga.html?valley=shared">Back to the shared valley</a> · <a href="./saga.html">My valley</a></p>

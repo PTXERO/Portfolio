@@ -7,11 +7,18 @@
 // both take the world's tally (demo/saga/tally.js); where the page's differs from the server's (a different engine can
 // differ in the last bit of an angle), the page asks for the valley again.
 //
-// What the page sends: a hello with an anonymous id made at random in this browser (kept in localStorage so that a
-// visitor's later presses can be counted against their own allowance; nothing else is in it), and now and then "send
-// the valley again". Nothing else about the visitor: no cookie, no name, no address of theirs beyond what any
-// connection carries. It talks to the server only over wss:// (ws:// only to this machine, for the tests).
+// What the page sends: a hello with an anonymous id made at random in this browser (kept in localStorage; nothing else is
+// in it, and it is never counted for anything: allowances belong to accounts only), now and then "send the valley
+// again", and a keep-alive every 30 s while the page is being looked at. Before each connection it asks the server for a
+// join ticket (an empty POST). Nothing else about the visitor: no cookie, no name, no address of theirs beyond what any
+// connection carries. It talks to the server only over wss:// and https:// (ws:// and http:// only to this machine,
+// for the tests).
+//
+// The world the server sends is checked before it is opened: no more than the size it was announced at (and never more
+// than 16 MB unzipped), its hash the one the server kept with it, and no markup (no < or >, and no \u escapes, which
+// could hide them) in its text.
 import { tally, nextHour, HOUR } from '../tally.js?b=42';
+import { hashText } from '../stats.js?b=42';
 
 // The server's address. (Set at deploy: server/DEPLOY.md.) ?server= may name another only on this machine, for the tests.
 export const SERVER = 'wss://emberwick-valley.ptxero.workers.dev';
@@ -26,13 +33,38 @@ export function anonId() {
   const make = () => { const b = crypto.getRandomValues(new Uint8Array(16)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   try { let id = localStorage.getItem('emberwick-shared-id'); if (!/^[A-Za-z0-9_-]{22}$/.test(id || '')) { id = make(); localStorage.setItem('emberwick-shared-id', id); } return id; } catch { return make(); }
 }
-const gunzip = async (parts) => new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+// The snapshot unzipped, but never past `max` bytes (a small gzip can unzip to gigabytes): null if it would.
+export const MAX_SNAP = 16 * 1024 * 1024;
+export async function gunzip(parts, max = MAX_SNAP) {
+  const reader = new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), dec = new TextDecoder();
+  let n = 0, out = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength; if (n > max) { try { await reader.cancel(); } catch { /* gone */ } return null; }
+    out += dec.decode(value, { stream: true });
+  }
+  return out + dec.decode();
+}
+// The snapshot as sent, checked: its size, its hash, no markup. -> the text, or null.
+export async function openSnap(parts, snap) {
+  if (!snap || !(snap.parts >= 1 && snap.parts <= 32) || parts.length !== snap.parts) return null;
+  if (parts.reduce((a, p) => a + p.byteLength, 0) > MAX_SNAP) return null;
+  const size = Number.isInteger(snap.size) && snap.size > 0 ? Math.min(snap.size, MAX_SNAP) : MAX_SNAP;
+  let text = null; try { text = await gunzip(parts, size * 4); } catch { text = null; }
+  if (!text || text.length !== snap.size) return null;
+  if (/[<>]|\\u/.test(text)) return null;
+  if (hashText(text) !== snap.hash) return null;
+  return text;
+}
+// The server's https address, from its wss one.
+export const httpOf = (wsUrl) => wsUrl.replace(/^ws/, 'http').replace(/\/v\/shared\/ws$/, '');
 
 // connect(url, on) -> link. on.world(text, head) a world to show (the first, or sent again); on.state(head) how the
 // valley stands when there is no world to show yet (growing) or no connection (down, resting); on.tick(m).
 export function connect(url, on) {
   const id = anonId();
-  let ws = null, head = null, parts = [], tick = null, wait = 2000, closedFor = null, alive = 0, pinger = 0;
+  let ws = null, head = null, parts = [], tick = null, wait = 2000, closedFor = null, alive = 0, pinger = 0, waitSeen = null;
   const theirs = new Map(), mine = new Map();                       // tallies by the hour: the server's, this page's
   let againAt = -Infinity, drift = 0, agreed = 0;
   const link = {
@@ -50,7 +82,7 @@ export function connect(url, on) {
     // once a minute; meanwhile the page goes on with its own copy.
     again(why) { const now = performance.now(); if (now - againAt < 61000 || !ws || ws.readyState !== 1) return false; againAt = now; ws.send(JSON.stringify({ t: 'snap' })); link.why = why; return true; },
     press(k, x, z, n) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'press', k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, n })); },
-    close() { closedFor = 'left'; clearInterval(pinger); try { ws?.close(1000); } catch { /* closed */ } },
+    close() { closedFor = 'left'; clearInterval(pinger); if (waitSeen) document.removeEventListener('visibilitychange', waitSeen); try { ws?.close(1000); } catch { /* closed */ } },
   };
   const trim = (m) => { if (m.size > 48) for (const k of [...m.keys()].sort((a, b) => a - b).slice(0, m.size - 48)) m.delete(k); };
   function compare(ms) {
@@ -58,22 +90,30 @@ export function connect(url, on) {
     if (a === b) { drift = 0; agreed++; return; }
     drift++; on.drift?.(ms, a, b); link.again('drift');
   }
-  function open() {
+  const seen = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  async function open() {
     closedFor = null; parts = []; head = null;
-    try { ws = new WebSocket(url); } catch (e) { closedFor = 'down'; on.state?.({ st: 'down', why: String(e && e.message) }); return later(); }
+    // a join ticket first (made by the server's front for this address, good for two minutes)
+    let t = null;
+    try { const r = await fetch(`${httpOf(url)}/v/shared/ticket`, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); const j = await r.json(); if (r.ok && typeof j.t === 'string' && /^[0-9a-z.A-Z_-]{1,40}$/.test(j.t)) t = j.t; else if (r.status === 503) { closedFor = 'resting'; on.state?.({ st: 'resting', why: j.why || '' }); return later(300000); } } catch { t = null; }
+    if (closedFor === 'left') return;
+    if (!t) { closedFor = 'down'; on.state?.({ st: 'down', why: '' }); return later(); }
+    try { ws = new WebSocket(`${url}?t=${encodeURIComponent(t)}`); } catch (e) { closedFor = 'down'; on.state?.({ st: 'down', why: String(e && e.message) }); return later(); }
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { wait = 2000; alive = performance.now(); ws.send(JSON.stringify({ t: 'hi', id })); clearInterval(pinger); pinger = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 30000); };
+    // keep-alives only while the page is being looked at: a page left in a hidden tab is let go by the server after a few
+    // minutes, and joins again when it is looked at
+    ws.onopen = () => { wait = 2000; alive = performance.now(); ws.send(JSON.stringify({ t: 'hi', id })); clearInterval(pinger); pinger = setInterval(() => { if (ws.readyState === 1 && seen()) ws.send('ping'); }, 30000); };
     ws.onmessage = async (e) => {
       alive = performance.now();
       if (typeof e.data !== 'string') {                              // a part of the snapshot that the last head announced
         if (!head || !head.snap) return;
         parts.push(new Uint8Array(e.data));
-        if (parts.length === head.snap.parts) {
+        if (parts.length >= head.snap.parts) {
           const h = head, got = parts; parts = [];
-          let text = null;
-          try { text = await gunzip(got); } catch { text = null; }
-          // (the world's own text never holds < or >: whatever does is not the world, and is not shown)
-          if (!text || /[<>]/.test(text)) { on.state?.({ st: 'bad', why: 'The valley sent could not be read.' }); return; }
+          // (the world's own text never holds < or >: whatever does, or is larger than announced, or is not the world
+          // whose hash the server kept, is not opened)
+          const text = await openSnap(got, h.snap);
+          if (!text) { on.state?.({ st: 'bad', why: 'The valley sent could not be read.' }); return; }
           theirs.clear(); mine.clear(); if (h.h) theirs.set(h.h[0], h.h[1]);
           tick = { ms: h.ms, pace: h.pace, recv: h.recv, st: h.st };
           on.world(text, h);
@@ -97,12 +137,19 @@ export function connect(url, on) {
     ws.onclose = (e) => {
       clearInterval(pinger);
       if (closedFor === 'left') return;
-      closedFor = e.code === 4003 ? 'resting' : e.code === 4010 ? 'new' : e.code === 4029 ? 'busy' : 'down';
+      // 4011: let go while nobody looked (joins again when looked at); 4012: two hours are up (joins again at once);
+      // 4001: the ticket was old (another at once); 4014: made room for someone new (tries again in a minute)
+      if (e.code === 4011 || e.code === 4012 || e.code === 4001) {
+        closedFor = 'again';
+        if (e.code === 4011 && !seen()) { waitSeen = () => { if (seen()) { document.removeEventListener('visibilitychange', waitSeen); waitSeen = null; if (closedFor !== 'left') open(); } }; document.addEventListener('visibilitychange', waitSeen); return; }
+        return later(1000);
+      }
+      closedFor = e.code === 4003 ? 'resting' : e.code === 4010 ? 'new' : e.code === 4029 || e.code === 4014 ? 'busy' : 'down';
       on.state?.({ st: closedFor, why: e.reason || '' });
-      later(e.code === 4003 ? 300000 : e.code === 4010 ? 1000 : 0);
+      later(e.code === 4003 ? 300000 : e.code === 4010 ? 1000 : e.code === 4014 ? 60000 : 0);
     };
   }
-  function later(ms = 0) { const w = ms || wait; wait = Math.min(60000, wait * 2); setTimeout(() => { if (closedFor !== 'left') open(); }, w); }
+  function later(ms = 0) { const w = ms || wait; if (!ms) wait = Math.min(60000, wait * 2); setTimeout(() => { if (closedFor !== 'left') open(); }, w); }
   open();
   return link;
 }

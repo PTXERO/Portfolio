@@ -452,8 +452,14 @@ function stamps() {
   const said = execFileSync(process.execPath, [path.join(copy, 'tools/stamp.cjs'), '99'], { cwd: copy }).toString().trim();
   const g99 = graph(copy, 'saga.html', '99');
   check(`after node tools/stamp.cjs 99 every import under saga.html carries ?b=99 ("${said}")`, !g99.unstamped.length && g99.seen.size === g.seen.size, g99.unstamped.slice(0, 5).join(', ') || `${g99.seen.size} files`);
-  const odd = [];
-  for (const [f, was] of before) { const now = fs.readFileSync(f, 'utf8'); if (now !== was && was.replace(/\?b=\d+/g, '?b=99').replace(/kit build \d+/g, 'kit build 99') !== now) odd.push(path.relative(copy, f)); }
+  // (saga.html's Content-Security-Policy allows its inline scripts by their hashes: the stamp makes them again, and they
+  // must be the hashes of the scripts as they are, before and after)
+  const cspOk = (dir) => { const html = fs.readFileSync(path.join(dir, 'saga.html'), 'utf8'), meta = (html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
+    const want = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${require('crypto').createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+    return want.length > 0 && want.every((h) => meta.includes(h)) && (meta.match(/'sha256-/g) || []).length === want.length; };
+  check('saga.html\'s Content-Security-Policy allows exactly its inline scripts, by their hashes, before and after the stamp', cspOk(root) && cspOk(copy));
+  const odd = [], unhash = (t) => t.replace(/'sha256-[A-Za-z0-9+/=]+'/g, "'sha256'");
+  for (const [f, was] of before) { const now = fs.readFileSync(f, 'utf8'); if (now !== was && unhash(was.replace(/\?b=\d+/g, '?b=99').replace(/kit build \d+/g, 'kit build 99')) !== unhash(now)) odd.push(path.relative(copy, f)); }
   check('every other change the stamp makes is a stamp (the other pages differ only in their stamps)', !odd.length, odd.join(', ') || `${[...before].filter(([f, w]) => fs.readFileSync(f, 'utf8') !== w).length} files changed, by their stamps alone`);
   fs.rmSync(copy, { recursive: true, force: true });
   // preloads: each one a module the page imports (its URL exactly as imported), and every page module imported preloaded
@@ -487,7 +493,7 @@ function stamps() {
   // asks, in the page and in that worker; and with the shared valley, demo/saga/tally.js (the hour's tally that the page
   // and the server compare), privacy.html (its privacy note, which only the Saga's page links to), and server/ (the
   // shared valley's server, deployed to Cloudflare and never served from the site))
-  const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || f === 'demo/saga/tell.js' || f.startsWith('demo/saga/tell/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/') || f === 'demo/saga/tally.js' || f === 'privacy.html' || f.startsWith('server/')
+  const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || f === 'demo/saga/tell.js' || f.startsWith('demo/saga/tell/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/') || f === 'demo/saga/tally.js' || f === 'privacy.html' || f === 'tools/stamp.cjs' || f.startsWith('server/')
     || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth)\.mjs$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));

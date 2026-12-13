@@ -12,14 +12,22 @@ export const LIMITS = {
   helloWithinMs: 15000,       // a connection that has not said hello by then is closed (checked at the next tick)
   badBeforeClose: 3,          // refused messages a connection may send before it is closed
   snapEveryMs: 60000,         // the least time between two "send it again" a connection is answered
-  watchers: 500,              // connections open at once, the whole valley (the 200-watcher trial fits)
-  perIp: 8,                   // connections open at once from one (hashed) address
-  joinsPerIp: 40,             // new connections from one (hashed) address in ten minutes
-  statusPerIp: 60,            // status asks from one (hashed) address in ten minutes
-  dayRequests: 60000,         // the most Durable Object requests the valley lets itself spend in a UTC day, alarms
-                              // included, before it rests (the Free plan's daily limit is 100,000)
+  watchers: 500,              // connections open at once, the whole valley (the 200-watcher trial fits); when full, the
+                              // most crowded address gives up its oldest connection to a newcomer from elsewhere
+  perIp: 8,                   // connections open at once from one address (an IPv4 address, or an IPv6 /64)
+  joinsPerIp: 40,             // new connections from one address in ten minutes (sliding)
+  statusPerIp: 60,            // status asks from one address in ten minutes (sliding)
+  lifeMs: 2 * 3600000,        // a connection is let go after two hours whatever it does (the page joins again by itself)
+  idleMs: 180000,             // ... and after three minutes without a message or a keep-alive (a page pings only while seen)
+  ticketMs: 120000,           // a join ticket (made by the front, bound to the address) lasts two minutes
+  frontPerMinute: 120,        // asks from one address in a minute that the front lets through to the valley (in memory)
+  dayRequests: 60000,         // the Durable Object requests let in, in a UTC day (alarms included), before the valley rests
+  dayAll: 90000,              // ... and every request that reached it, refused ones too: it rests before Cloudflare's 100,000
+  dayPerPrefix: 3000,         // one address's share of the day's requests: no one place can make the valley rest
+  dayActiveS: 70000,          // estimated seconds of activity (duration) in a UTC day: 70,000 s x 128 MB = 8,960 GB-s of
+                              // the Free plan's 13,000 GB-s (the valley's own alarms use about 250 s)
+  dayRows: 80000,             // estimated rows written in a UTC day (the Free plan allows 100,000)
 };
-
 export const POWERS = ['lightning', 'rain', 'star', 'bounty', 'wolves', 'stranger', 'calm', 'warn', 'heal'];
 export const VALLEYS = ['shared'];                                // the valleys this server keeps (one, for now)
 
@@ -74,16 +82,102 @@ export const SECURITY_HEADERS = {
   'cache-control': 'no-store',
 };
 
-// A fixed-window counter keyed by a string, kept in memory only (never in storage): for the per-address limits.
-export function windowCounter(spanMs) {
-  let start = 0, counts = new Map();
-  return {
-    hit(key, now, max) {
-      if (now - start >= spanMs) { start = now; counts = new Map(); }
-      const n = (counts.get(key) || 0) + 1; counts.set(key, n); return n <= max;
-    },
-    get size() { return counts.size; },
-  };
+// --- addresses ------------------------------------------------------------------------------------------------------
+// The place a request comes from, as the limits count it: an IPv4 address whole, an IPv6 address by its /64 (one
+// household or machine is given a whole /64, so counting single IPv6 addresses would let one place count as millions).
+// Anything else (the tests' made-up addresses) is taken as it is, cut to 64 characters.
+export function prefixOf(ip) {
+  const s = String(ip || '-').trim().toLowerCase().slice(0, 64);
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/.exec(s);
+  if (v4) return v4[1];
+  if (!s.includes(':') || !/^[0-9a-f:.]+$/.test(s)) return s;
+  const [head, tail] = s.split('::');
+  const h = head ? head.split(':') : [], t = tail === undefined ? null : tail ? tail.split(':') : [];
+  if (t && t.length && t[t.length - 1].includes('.')) t.splice(t.length - 1, 1, '0', '0');     // (an IPv4 tail: two groups)
+  const g = t === null ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return `${g.slice(0, 4).map((x) => (parseInt(x || '0', 16) || 0).toString(16)).join(':')}::/64`;
+}
+
+const enc = new TextEncoder();
+const hexOf = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const hmacKey = (raw) => crypto.subtle.importKey('raw', typeof raw === 'string' ? enc.encode(raw) : raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+const mac = async (key, text) => crypto.subtle.sign('HMAC', key, enc.encode(text));
+
+// What an address is kept and counted as: HMAC(key of the day, its prefix), the key of the day being HMAC(secret, day).
+// The secret is a Cloudflare secret (the accounts' pepper, else the owner's key), never in the database, so the hashes
+// kept for the day's counts cannot be turned back into addresses from the database alone, and tomorrow's hashes of the
+// same address are unrelated to today's. With no secret set, a random key held in memory is used instead.
+let fallback = null;
+export function secretOf(env) {
+  for (const k of ['ACCOUNT_PEPPER', 'OWNER_KEY']) { const v = env[k]; if (typeof v === 'string' && v.length >= 32) return v; }
+  return (fallback ||= hexOf(crypto.getRandomValues(new Uint8Array(32))));
+}
+const dayKeys = new Map();
+export async function addressHash(secret, ip, day) {
+  const id = `${day}:${secret.length}:${secret.slice(-6)}`;
+  let k = dayKeys.get(id);
+  if (!k) { k = await hmacKey(await mac(await hmacKey(secret), `address-day:${day}`)); if (dayKeys.size > 8) dayKeys.clear(); dayKeys.set(id, k); }
+  return hexOf(await mac(k, prefixOf(ip))).slice(0, 32);
+}
+// A join ticket: the front makes one for an address (no Durable Object is woken for it), and a WebSocket is let through
+// to the valley only with a ticket made for the same address in the last two minutes.
+const ticketKeys = new Map();
+async function ticketKey(secret) { let k = ticketKeys.get(secret); if (!k) { k = await hmacKey(await mac(await hmacKey(secret), 'ws-ticket')); ticketKeys.clear(); ticketKeys.set(secret, k); } return k; }
+export async function makeTicket(secret, who, now = Date.now()) {
+  const exp = (now + LIMITS.ticketMs).toString(36);
+  return `${exp}.${b64url(await mac(await ticketKey(secret), `${who}.${exp}`)).slice(0, 22)}`;
+}
+export async function ticketOk(secret, who, ticket, now = Date.now()) {
+  if (typeof ticket !== 'string' || !/^[0-9a-z]{6,10}\.[A-Za-z0-9_-]{22}$/.test(ticket)) return false;
+  const [exp] = ticket.split('.'), at = parseInt(exp, 36);
+  if (!(at > now && at <= now + LIMITS.ticketMs + 5000)) return false;
+  const want = `${exp}.${b64url(await mac(await ticketKey(secret), `${who}.${exp}`)).slice(0, 22)}`;
+  return sameSecret(want, ticket);
+}
+
+// --- counting --------------------------------------------------------------------------------------------------------
+// hit(state, now, max, span) -> { ok, st }: one more ask, if fewer than `max` were let in during the last `span` ms.
+// Each key has its own window, and it slides: the times themselves are kept for small caps (exact), and for large ones
+// the count of this window and the last, the last weighed by how much of it is still within the span. The state is a
+// small plain object, kept in storage by the valley so that a restart does not forget it.
+export function hit(st, now, max, span) {
+  if (max <= 64) {
+    const t = (st && Array.isArray(st.t) ? st.t : []).filter((x) => x > now - span);
+    if (t.length >= max) return { ok: false, st: { t } };
+    t.push(now); return { ok: true, st: { t } };
+  }
+  let s = st && Number.isFinite(st.s) ? { ...st } : { s: now, c: 0, p: 0 };
+  const k = Math.floor((now - s.s) / span);
+  if (k >= 1) { s = { s: s.s + k * span, c: 0, p: k === 1 ? s.c : 0 }; }
+  const est = s.c + s.p * Math.max(0, 1 - (now - s.s) / span);
+  if (est + 1 > max) return { ok: false, st: s };
+  s.c++; return { ok: true, st: s };
+}
+// How many asks `hit` would count now (for a check that does not itself count).
+export function seen(st, now, span) {
+  if (!st) return 0;
+  if (Array.isArray(st.t)) return st.t.filter((x) => x > now - span).length;
+  const k = Math.floor((now - st.s) / span);
+  if (k >= 2) return 0;
+  if (k === 1) return st.c * Math.max(0, 1 - (now - st.s - span) / span);
+  return st.c + st.p * Math.max(0, 1 - (now - st.s) / span);
+}
+
+// Read a request's body, but no more than `max` bytes of it, whatever its Content-Length says (or does not: chunked).
+export async function readCapped(request, max) {
+  const len = request.headers.get('content-length');
+  if (len != null && +len > max) return null;
+  if (!request.body) return '';
+  const reader = request.body.getReader(), parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength; if (n > max) { try { await reader.cancel(); } catch { /* gone */ } return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.byteLength; }
+  return new TextDecoder().decode(all);
 }
 
 // The UTC day a moment falls in (the Free plan's limits reset at 00:00 UTC).

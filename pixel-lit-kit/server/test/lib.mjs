@@ -36,6 +36,7 @@ export async function start({ port = 8790 + Math.floor(Math.random() * 100), per
   return {
     url, port, key, persist, get log() { return log; },
     ws: `ws://127.0.0.1:${port}/v/shared/ws`,
+    day: async () => (await (await fetch(`${url}/owner/day`, { method: 'POST', headers: { 'x-owner-key': key }, body: '{}' })).json()).today,
     owner: async (op, args = {}) => { const r = await fetch(`${url}/owner/${op}`, { method: 'POST', headers: { 'x-owner-key': key, 'content-type': 'application/json' }, body: JSON.stringify(args) }); return r.json(); },
     status: async () => (await fetch(`${url}/v/shared/status`, { headers: { 'x-test-ip': 'status-' + Math.random() } })).json(),
     stop: () => new Promise((r) => { if (child.exitCode != null) { group('SIGKILL'); return r(); } child.once('exit', () => { group('SIGKILL'); r(); }); group('SIGINT'); setTimeout(() => group('SIGKILL'), 8000); }),
@@ -48,13 +49,20 @@ export async function live(srv, ms = 120000) {
   for (;;) { const s = await srv.status(); if (s.state === 'live' && s.kept && s.kept.ms >= (s.goal - 1e9)) return s; if (Date.now() - t0 > ms) throw new Error(`not live: ${JSON.stringify(s).slice(0, 300)}`); await sleep(500); }
 }
 
-// A watcher: a WebSocket like the page's (its Origin, an anonymous id). Collects what it is sent.
+// A watcher: a WebSocket like the page's (its Origin, a join ticket for its address, an anonymous id). Collects what it
+// is sent. `ticket`: false to join without one; a string to use that one.
 export const anonId = () => crypto.randomBytes(16).toString('base64url');
-export function watcher(srv, { origin = ORIGIN, ip = 'w-' + Math.random(), hello = true, id = anonId() } = {}) {
+export const httpOf = (wsUrl) => wsUrl.replace(/^ws/, 'http').replace(/\/ws$/, '');
+export async function ticketFor(srv, { origin = ORIGIN, ip = '-' } = {}) {
+  const headers = { 'x-test-ip': ip }; if (origin) headers.origin = origin;
+  try { const r = await ufetch(`${httpOf(srv.ws)}/ticket`, { method: 'POST', headers, ...(srv.ws.startsWith('wss:') ? { dispatcher: proxied() } : {}) }); const j = await r.json(); return j.t || null; } catch { return null; }
+}
+export async function watcher(srv, { origin = ORIGIN, ip = 'w-' + Math.random(), hello = true, id = anonId(), ticket = true } = {}) {
+  const t = ticket === true ? await ticketFor(srv, { origin, ip }) : ticket || null;
   // (node's WebSocket sends no Origin and takes no headers; undici's own does: see below)
   return new Promise((resolve) => {
-    const ws = new UWebSocket(srv.ws, { headers: { origin, 'x-test-ip': ip }, ...(srv.ws.startsWith('wss:') ? { dispatcher: proxied() } : {}) });
-    const w = { ws, id, msgs: [], bins: [], closed: null, opened: false, startAt: Date.now(), gotAt: 0 };      // (gotAt: when the whole valley had come)
+    const ws = new UWebSocket(t ? `${srv.ws}?t=${t}` : srv.ws, { headers: { origin, 'x-test-ip': ip }, ...(srv.ws.startsWith('wss:') ? { dispatcher: proxied() } : {}) });
+    const w = { ws, id, ip, msgs: [], bins: [], closed: null, opened: false, startAt: Date.now(), gotAt: 0 };      // (gotAt: when the whole valley had come)
     ws.binaryType = 'arraybuffer';
     ws.addEventListener('open', () => { w.opened = true; if (hello) ws.send(JSON.stringify({ t: 'hi', id })); resolve(w); });
     ws.addEventListener('message', (e) => { if (typeof e.data === 'string') { if (e.data !== 'pong') w.msgs.push(JSON.parse(e.data)); } else { w.bins.push(new Uint8Array(e.data)); const hi = w.msgs.find((m) => m.t === 'hi'); if (!w.gotAt && hi && hi.snap && w.bins.length >= hi.snap.parts) w.gotAt = Date.now(); } });
@@ -65,7 +73,7 @@ export function watcher(srv, { origin = ORIGIN, ip = 'w-' + Math.random(), hello
 export async function until(fn, ms = 20000, every = 50) { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) return null; await sleep(every); } }
 
 // undici (wrangler's own dependency) has a WebSocket that takes headers, so a test can send an Origin as a page would.
-const { WebSocket: UWebSocket, EnvHttpProxyAgent } = await import(path.join(SERVER, 'node_modules/undici/index.js'));
+const { WebSocket: UWebSocket, EnvHttpProxyAgent, fetch: ufetch } = await import(path.join(SERVER, 'node_modules/undici/index.js'));
 // (a deployed server is reached through this machine's HTTPS proxy, if it has one, as everything else is)
 let agent = null; const proxied = () => (agent ||= new EnvHttpProxyAgent());
 
