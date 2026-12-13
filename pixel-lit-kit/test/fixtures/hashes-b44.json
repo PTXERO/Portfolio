@@ -1,7 +1,7 @@
 {
- "src": "e9dc3868a4",
+ "src": "62b585f0a9",
  "dir": "demo/saga",
- "at": "2026-12-13T00:30:52.728Z",
+ "at": "2026-12-13T06:10:45.363Z",
  "frames": 2,
  "roundtrip": true,
  "runs": {
@@ -333,16 +333,16 @@
   "7:912:60": [
    {
     "day": 0,
-    "save": "5a5505bcf5a7",
-    "text": "4c17e2699fce",
-    "bytes": 684868,
+    "save": "728afa1da35d",
+    "text": "7d9c74769daf",
+    "bytes": 684865,
     "agree": true
    },
    {
     "day": 1,
-    "save": "30f0ce8c846b",
-    "text": "bebc58113d0c",
-    "bytes": 680631,
+    "save": "2c06d4dd69f0",
+    "text": "79f9980f9e51",
+    "bytes": 680629,
     "agree": true
    },
    {
@@ -382,9 +382,9 @@
    },
    {
     "day": 45,
-    "save": "b3248b8a1366",
-    "text": "f66c64f13b8b",
-    "bytes": 714243,
+    "save": "49d9f5396944",
+    "text": "740a9f547ff7",
+    "bytes": 714254,
     "agree": true
    },
    {
@@ -398,9 +398,9 @@
   "13:912:60": [
    {
     "day": 0,
-    "save": "467fe2f67fc2",
-    "text": "d7368af41d67",
-    "bytes": 657243,
+    "save": "399d2b0cd53e",
+    "text": "0f1d350745c5",
+    "bytes": 657276,
     "agree": true
    },
    {
@@ -419,16 +419,16 @@
    },
    {
     "day": 5,
-    "save": "362731d679be",
-    "text": "2b0d7fce5136",
-    "bytes": 649558,
+    "save": "b24ad86f9662",
+    "text": "88a420b7a17b",
+    "bytes": 649571,
     "agree": true
    },
    {
     "day": 10,
-    "save": "1066e0e50695",
-    "text": "6354a742fd24",
-    "bytes": 651647,
+    "save": "58fd37962f5c",
+    "text": "4b6f81e5d2a9",
+    "bytes": 651621,
     "agree": true
    },
    {
@@ -440,16 +440,16 @@
    },
    {
     "day": 30,
-    "save": "6e793b4c4a36",
-    "text": "dd600688c351",
-    "bytes": 665162,
+    "save": "87a5ad125cc5",
+    "text": "d2d01f574879",
+    "bytes": 665148,
     "agree": true
    },
    {
     "day": 45,
-    "save": "ff37138750e0",
-    "text": "03cc749ab0fc",
-    "bytes": 665464,
+    "save": "799fec37bd22",
+    "text": "48925b00e94b",
+    "bytes": 665484,
     "agree": true
    },
    {
@@ -554,5 +554,5 @@
    }
   ]
  },
- "secs": 153.804
+ "secs": 150.406
 }

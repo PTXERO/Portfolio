@@ -1021,9 +1021,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function chkApart45(p, m) {
     const q = sickName45(m[2], p), r = knew45(p, q, m[3], m[4], m[5]); if (r) return r;
     if (kinOf45(p, q)) return ['own', `${q.name} is ${p.name}'s ${kinOf45(p, q)}`];
-    const t = p.task, sp = (x) => (x.task && x.task.spot && x.task.spot.length > 3 ? [x.task.spot[2], x.task.spot[3]] : at(x));
+    const t = p.task;
     if (m[1] === 'Working apart from') return t && q.task && t.k === q.task.k && t.j !== undefined && t.j === q.task.j ? null : ['not-same-job', `${q.name}: ${q.task ? q.task.k : 'idle'}, ${p.name}: ${t ? t.k : 'idle'}`];
     const v = vil(p); if (!v) return ['no-village', p.name];
+    // (one's place at the fire: the seat they hold there, else where they are; a place held for something else, such as
+    // the place by the pot a bowl is taken from, is not where they sit)
+    const sp = (x) => { const s = x.task && x.task.spot; return s && s.length > 3 && s[0] === `seat:${v.id}` ? [s[2], s[3]] : at(x); };
     const qs = q.task && q.task.spot, atFire = (qs && qs[0] === `seat:${v.id}`) || (!q.in && dist(q, hearth(v)) < 3.6);
     if (!atFire) return ['not-at-fire', brief(q, p)];
     if (m[1] === 'Sitting apart from') return dist(at(p), sp(q)) >= 3 ? null : ['not-apart', `${f1(dist(at(p), sp(q)))} m from ${q.name}`];
@@ -3085,6 +3088,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         const ap = (text, who = p) => { const m = text.match(RE_APART45); return m ? chkApart45(who, m) : 'no match'; };
         put(p, 3.4);
         ok('apart-said: "Sitting apart from Q" 3.4 m from them passes; at 1 m fails', ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${since}.`) === null && (put(p, 1), ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${since}.`)?.[0] === 'not-apart'));
+        { const v = vil(q), at3 = [qa[0] + 3.4, qa[1]]; put(p, 3.4);
+          q.task = { k: 'eat', steps: [['do', 300, 'eat']], i: 0, spot: [`tend:${v ? v.id : 0}`, 0, at3[0] - 1, at3[1]] }; const h1 = ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${since}.`);
+          q.task = { k: 'social', steps: [['do', 300, 'sit']], i: 0, spot: [`seat:${v ? v.id : 0}`, 0, at3[0] - 1, at3[1]] }; const h2 = ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${since}.`); q.task = keep.q[0];
+          ok('apart-said: a place held by the pot is not where Q sits (passes); a seat held 1 m from me is (fails)', h1 === null && h2?.[0] === 'not-apart', JSON.stringify([h1, h2])); }
         put(p, 3.4);
         const a2 = ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${wrong}.`), a3 = ap(`Sitting apart from ${q.name}: ${she === 'she' ? 'he' : 'she'} has been ${ing} ${since}.`), a4 = ap(`Sitting apart from ${q.name}: ${she} has been ${ILL.flux.ing} ${since}.`), a5 = ap(`Sitting apart from ${q.name}: ${she} has been ${ing} ${since}.`, r);
         ok('apart-said: the wrong "since", "he" for "she", another illness, and one who does not know of it each fail', a2?.[0] === 'since' && a3?.[0] === 'pronoun' && a4?.[0] === 'wrong-illness' && a5?.[0] === 'unknown', JSON.stringify([a2, a3, a4, a5]));

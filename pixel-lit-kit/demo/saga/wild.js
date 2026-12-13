@@ -509,7 +509,7 @@ export function installWild(C) {
   // goes hungry, and comes down on the village at night as any hungry pack does. After a day with nothing caught and no deer
   // within 60 m, or a night's raiding, or five days in the valley, it sets off back to the hills (the edge of the land
   // nearest it), at a walk, and is gone; a wolf a day and a half without food may starve first.
-  function called(pk) {
+  function called(pk, deer0) {
     const all = S.animals.filter((a) => a.pack === pk.id && !a.gone); if (!all.length || pk.mode === 'leave') return;
     if (pk.t0 == null) pk.t0 = S.t;                                              // (a pack called before build 40)
     const v = best(S.villages.filter((u) => u.pop > 0), (u) => -dist(u.x, u.z, pk.x, pk.z)), by = v && dist(v.x, v.z, pk.x, pk.z) < 45 ? v : null;
@@ -517,7 +517,7 @@ export function installWild(C) {
     const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); for (const a of deer) C.locate(a);
     const herd = best(deer.filter((a) => dist(a.x, a.z, pk.x, pk.z) < 60), (a) => -dist(a.x, a.z, pk.x, pk.z));
     if (pk.mode === 'roam') {
-      if (lean >= 24 && !herd) return leave(pk, all, by, 'there was nothing left here to hunt');
+      if (lean >= 24 && !herd && !deer0.some((a) => dist(a.x, a.z, pk.x, pk.z) < 60)) return leave(pk, all, by, 'there was nothing left here to hunt');
       if ((pk.raids || 0) >= 1) return leave(pk, all, by, `a night's raiding${by ? ` at ${by.name}` : ''} had not fed them`);
       if (S.t - pk.t0 >= 5 * DAY) return leave(pk, all, by, 'they had hunted here five days');
     }
@@ -567,7 +567,10 @@ export function installWild(C) {
     // A torch burns six hours, or less in a storm; a lantern lasts the night. Daylight puts out whatever is left.
     for (const l of S.lamps) if (l.lit && ((!c.dark && c.h > c.up + 0.4 && c.h < c.down - 1) || (!l.kind && (S.t - l.lit > 6 || (S.weather.kind === 'storm' && chance(S, 0.5)))))) { l.lit = 0; C.treeRev++; }
     if (C.flash.length > 400) C.flash.splice(0, C.flash.length - 100);
-    if (S.hand && Math.round(S.t) % 3 === 0) for (const pk of S.packs) if (pk.sent) called(pk);      // (build 40: packs a god called in)
+    // (build 40: packs a god called in. Build 45: a pack sets off for want of deer only if there were none about it as the
+    // round began, not when another called pack has just pulled down the last of them here: that one goes hungry this
+    // round, and goes the next, with nothing left)
+    if (S.hand && Math.round(S.t) % 3 === 0 && S.packs.some((pk) => pk.sent)) { const deer0 = S.animals.filter((a) => a.type === 'deer' && !a.gone).map((a) => (C.locate(a), { x: a.x, z: a.z })); for (const pk of S.packs) if (pk.sent) called(pk, deer0); }
   };
   C.arrive = arrive; C.edge = edge; C.rimOf = rim; C.roadEnd = roadEnd;                                         // (the storyteller's sickness sends a real stranger: sick.js)
   C.daily = () => {

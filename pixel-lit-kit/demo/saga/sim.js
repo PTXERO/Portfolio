@@ -516,12 +516,19 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // (and calls whose host's plan ended this moment, whether the host stays or goes being known only once their next plan
   // is made: see unvisit; and games somebody left, whose players' lines are worked out once that one has a line of their
   // own again: see unplay)
-  const partings = [], gamesStirred = new Set();
+  const partings = [], gamesStirred = new Set(), leftGame = new Set();      // (leftGame: who left a game this moment; see FX.playing)
   const waiting = new Map();                                               // (who waits at whose door: see watchFor)
   const unsettled = () => stirred.size || doorsStirred.size || partings.length || gamesStirred.size;
   function settleLines() {
     if (partings.length) settlePartings();
-    if (gamesStirred.size) { for (const g of gamesStirred) { const game = gameOf(g); for (const q of game) if (q.task.here && playLeft(q) > 0) reline(q, game); } gamesStirred.clear(); }      // (one whose game is over this instant too is about to think again: nothing to say first)
+    // (one whose game is over this instant too is about to think again: nothing to think first, though what they say is put
+    // right, not left naming one who has gone; build 45. Every game stirred has its
+    // lines worked out before any of them is thought, so that one gone over from one game to another is not thought to
+    // play without a child whose line, in the game they left, is yet to be worked out and still names them; build 45)
+    if (gamesStirred.size) {
+      const re = []; for (const g of gamesStirred) { const game = gameOf(g); for (const q of game) if (q.task.here) { const was = q.say, s = playLine(q, game); if (s !== was) { q.say = s; if (playLeft(q) > 0) re.push(q, was, s); } } }
+      gamesStirred.clear(); leftGame.clear(); for (let i = 0; i < re.length; i += 3) if (bare(re[i + 2]) !== bare(re[i + 1])) notePlay(re[i], re[i + 2]);
+    }
     for (const v of stirred) fireLines(v); stirred.clear(); if (doorsStirred.size) { for (const k of doorsStirred) doorLines(k); doorsStirred.clear(); }
   }
   // The fire has gone out: whoever was warming at it, or on the way to, finds so and thinks again (a line tied to a state
@@ -1072,7 +1079,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   function reline(q, game) { const was = q.say, s = playLine(q, game); if (s === was) return; q.say = s; if (bare(s) !== bare(was)) notePlay(q, s); }
   // (one leaving a game: those still in it have their lines worked out at the end of the moment, once the one leaving has
   // a line of their own again, so that nobody is said to play alone beside a child whose line still names them; see settleLines)
-  function unplay(p) { const g = p.task.game; p.task.game = 0; gamesStirred.add(g); }
+  function unplay(p) { const g = p.task.game; p.task.game = 0; gamesStirred.add(g); leftGame.add(p); }
   // (carers: who has a little one at play by them, so that the many plans of everyone else look at nobody's game. Not
   // kept with the world: worked out afresh from it when it is loaded, and a name stays until a look finds no such child.)
   const carers = new Set();
@@ -1138,6 +1145,9 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     // there, so what they are playing, and with whom, is said at the end of it: not "Playing on my own." as the one asked
     // comes over; see settleLines)
     if (!game.some((q) => q !== p)) { gamesStirred.add(t.game); return; }
+    // (one come straight from another game this same moment says who they play with now at its end, once the lines of the
+    // game they left are worked out again: not while a child there still names them; build 45)
+    if (leftGame.has(p)) { gamesStirred.add(t.game); for (const q of game) if (q !== p && q.task.here) reline(q, game); return; }
     reline(p, game); for (const q of game) if (q !== p && q.task.here) reline(q, game);
   };
   // The game is over for all of them at once (FX.played, the last step of each player's plan, met first by whichever of them
