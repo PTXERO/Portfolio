@@ -178,11 +178,11 @@ function sharedCard(now) {
   if (document.body.classList.contains('loading')) { $('#loadmsg').textContent = now.line; setHtml($('#loadacts'), html`<button class="btn light" data-act="valley" data-v="mine">Open My valley</button>`); }
 }
 
-let W;
+let W, awayReady = false; const awayEarly = [];
 try {
   // (the shared valley not found after a while: My valley is offered, and the page goes on looking)
   const slow = shared ? setTimeout(() => { if (!document.body.classList.contains('loading')) return; if (/^Finding/.test($('#loadmsg').textContent)) $('#loadmsg').textContent = 'Still looking for the shared valley. It may be resting, or out of reach.'; setHtml($('#loadacts'), html`<button class="btn light" data-act="valley" data-v="mine">Open My valley</button>`); }, 7000) : 0;
-  W = A.W = await startWorld({ canvas: $('#picture'), shared, query, free: () => freeBox, said: (line) => { $('#loadmsg').textContent = line; }, hear: { shared: sharedCard } });
+  W = A.W = await startWorld({ canvas: $('#picture'), shared, query, free: () => freeBox, said: (line) => { $('#loadmsg').textContent = line; }, hear: { shared: sharedCard, away: (a) => (awayReady ? offerAway(a) : awayEarly.push(a)) } });
   clearTimeout(slow);
 } catch (error) {
   console.error(error); document.body.classList.add('failed');
@@ -197,27 +197,30 @@ if (W.heldWhy) toast(W.heldWhy === 'newer' ? 'Your valley was saved by a newer v
 
 // --- the valley's own furniture ------------------------------------------------------------------------------------------------
 const SPEEDS = [[0, 'Pause', 'stopped'], [1, '1×', 'real time'], [10, '10×', ''], [100, '100×', ''], [1000, '1000×', 'a day in 90 s']];
+// (written only when changed: nothing touches the page while nothing changes)
+const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };
+const setAttr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
 function drawTime() {
   const c = read.clock(W.sim), st = W.state, k = st.skip;
   const speed = shared ? '' : W.replaying ? '' : k ? '' : st.rate === 0 ? ' · Paused' : st.rate === 1 ? '' : ` · ${st.rate}×`;
   setHtml($('#timepill'), html`${c.dark ? IC.moon : IC.sun}<span><b class="clock">${c.time}</b> · ${c.part}${speed}</span>`);
-  $('#timepill').setAttribute('aria-label', `Time: ${c.time}, ${c.part}, ${c.date}${speed}. Open the time control.`);
+  setAttr($('#timepill'), 'aria-label', `Time: ${c.time}, ${c.part}, ${c.date}${speed}. Open the time control.`);
   const live = $('#livepill');
-  if (shared) { const n = W.sharedNow.watchers, ok = W.sharedNow.st === 'live'; live.hidden = false; setHtml(live, html`${ok ? raw('<i class="dot" aria-hidden="true"></i>') : ''}<span><b>${ok ? 'Live' : cap(W.sharedNow.st)}</b>${ok && n != null ? ` · ${n} watching` : ''}</span>`); } else live.hidden = true;
+  if (shared) { const n = W.sharedNow.watchers, ok = W.sharedNow.st === 'live'; hide(live, false); setHtml(live, html`${ok ? raw('<i class="dot" aria-hidden="true"></i>') : ''}<span><b>${ok ? 'Live' : cap(W.sharedNow.st)}</b>${ok && n != null ? ` · ${n} watching` : ''}</span>`); } else hide(live, true);
   // time let pass, or caught up: how far it has got, and a way to stop
   const bar = $('#replaybar');
-  if (k && !W.replaying) { bar.hidden = false; const done = Math.round(100 * (W.sim.ms() - k.from) / Math.max(1, k.until - k.from)); setHtml(bar, html`<div class="tx"><b>${k.away ? 'Catching up on the time you were away' : 'Skipping ahead'}</b><span>${c.date} · ${done}%</span></div><button class="btn light" data-act="stopSkip">Stop here</button>`); }
-  else if (!W.replaying && !A.replayBusy) bar.hidden = true;
+  if (k && !W.replaying) { hide(bar, false); const done = Math.round(100 * (W.sim.ms() - k.from) / Math.max(1, k.until - k.from)); setHtml(bar, html`<div class="tx"><b>${k.away ? 'Catching up on the time you were away' : 'Skipping ahead'}</b><span>${c.date} · ${done}%</span></div><button class="btn light" data-act="stopSkip">Stop here</button>`); }
+  else if (!W.replaying && !A.replayBusy) hide(bar, true);
 }
 A.acts.stopSkip = () => { W.pass(0); drawTime(); };
 let nowKey = '', nowAt = 0, nowC = null;
 function drawNow() {
   const el = $('#now');
-  if (W.replaying || W.state.skip) { el.hidden = true; return; }
+  if (W.replaying || W.state.skip) { hide(el, true); return; }
   if (performance.now() - nowAt < 6000 && nowC) return;                             // (it stays long enough to be read)
   const c = read.happening(W.sim, W.state.rate); nowAt = performance.now();
-  if (!c) { el.hidden = true; nowC = null; return; }
-  nowC = c; el.hidden = false;
+  if (!c) { hide(el, true); nowC = null; return; }
+  nowC = c; hide(el, false);
   const swap = c.key !== nowKey; nowKey = c.key;
   setHtml(el, html`${c.who ? avatar(c.who.colors) : html`<span class="avatar">${px('flame', 'px')}</span>`}<div><div class="k"><i class="dot" aria-hidden="true"></i>Happening now</div><div class="t">${c.quote ? html`${c.quote}: “${c.text}”` : c.text}</div>${c.why ? html`<div class="w"><b>Why?</b> “${c.why}.”</div>` : ''}</div>`);
   if (swap && !calm()) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
@@ -248,7 +251,7 @@ function offerAway(a) {
   setHtml(el, html`<span class="ring"><i>${px('flame', 'px')}</i></span><span class="tx"><b>While you were away</b><small>${awayNow.banner}</small></span>${IC.chev}`);
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
-W.on('away', offerAway);
+awayReady = true; for (const a of awayEarly.splice(0)) offerAway(a);
 A.acts.recap = () => { if (awayNow) away.open(A, awayNow); };
 A.awayDone = () => { awayNow = null; $('#away').hidden = true; };
 

@@ -29,7 +29,7 @@ function view(A) {
         ${sw('still', p.still, 'Less movement', 'Turns off slides, flickers and effects on this page.')}
         ${sw('battery', p.battery, 'Save battery', 'A simpler picture that is easier on your phone.')}
         ${sw('matters', p.matters, 'Show me what matters', 'The picture moves by itself to what is happening.')}
-        <div class="setlbl">Colours</div>${seg('theme', p.theme, [['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']], 'Colours')}
+        <div class="setlbl">Colours</div>${seg('theme', p.theme, [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], 'Colours')}
         <button class="rowlink" data-act="describe"><span class="tx"><b>Describe the scene</b><span>What is happening in the valley, as plain text. Made for screen readers.</span></span>${IC.chev}</button>
       </div></section>
       <section class="sect"><h2>Account <span class="muted small">optional</span></h2><div id="yv-acct">${account(A)}</div></section>
