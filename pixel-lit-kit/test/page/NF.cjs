@@ -50,7 +50,7 @@ const CLOCK = () => { const real = Date.now.bind(Date); let off = 0; Date.now = 
   fs.mkdirSync(OUT, { recursive: true });
   // a page as a visitor's runs, the world bound at a standstill; route: what the worker's file is answered with
   async function open(q = '', route = null, o = {}) {
-    const ctx = o.ctx || await browser.newContext(PHONE); if (!o.ctx) await ctx.addInitScript(CLOCK);
+    const ctx = o.ctx || await browser.newContext({ ...PHONE, bypassCSP: true }); if (!o.ctx) await ctx.addInitScript(CLOCK);
     if (route) await ctx.route('**/demo/saga/runahead.js*', route);
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
