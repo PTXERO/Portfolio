@@ -10,7 +10,7 @@
 //            place, the slider takes it back through the years, the list says the same
 //   stories  the feed has stories, each with the one "Why?" block; a story with no moment kept says so honestly; a
 //            power pressed after a point was kept gives a story whose moment is played again (and a real still of it)
-//   years    (build 47) the feed leads to the years: one line a year as sim.story.annals names it; Year 5 opens on its
+//   years    (build 48) the feed leads to the years: one line a year as sim.story.annals names it; Year 5 opens on its
 //            name, what it was, why so named and its stories; a year closed (sealed at once) reads as it did, its stories kept
 //   powers   the four steps in My valley (choose, read, where on the real picture, what happened), and Take it back
 //   tales    legends and village ways from the lore; a legend's page says what truly happened
@@ -243,7 +243,7 @@ async function phone(browser) {
   await page.keyboard.press('Escape'); await settle();
   await page.goBack(); await settle();
   check('story: the browser\'s back is the feed again', await page.evaluate(() => document.querySelector('#panel h1').textContent === 'Stories'), '');
-  // the years (build 47): the feed opens on them; one line a year, as the record names it; a year opens on its stories
+  // the years (build 48): the feed opens on them; one line a year, as the record names it; a year opens on its stories
   const yb = await page.evaluate(() => { const b = document.querySelector('#panel .yearsbtn'), A = window.valley.sim.story.annals(); return { first: b ? 1 : 0, text: b ? b.innerText.replace(/\s+/g, ' ') : '', last: A.length ? `Year ${A[A.length - 1].y}: ${A[A.length - 1].name}` : '' }; });
   check('years: the feed leads to the years, newest first', yb.first > 0 && yb.text.includes(yb.last), `"${yb.text.slice(0, 90)}"`);
   await page.click('#panel [data-act="annals"]'); await settle(600);

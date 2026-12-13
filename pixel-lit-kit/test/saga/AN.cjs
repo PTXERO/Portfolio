@@ -1,4 +1,4 @@
-// AN: the record that lasts (build 47: demo/saga/lore.js seal, demo/saga/story.js annal and annals). About a minute.
+// AN: the record that lasts (build 48: demo/saga/lore.js seal, demo/saga/story.js annal and annals). About a minute.
 //   node test/saga/AN.cjs           (SAGA_DIR=<sim folder> to test another copy)
 // 1. The Annals of the ten-year world (test/fixtures/saga-b24-y10.json.gz): one record a year from Year 1 to this one, each
 //    named, counted and storied as test/honest.mjs holds it (annal-name, annal-says, annal-stories), read against the

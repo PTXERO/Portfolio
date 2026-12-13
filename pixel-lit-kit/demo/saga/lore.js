@@ -1,8 +1,8 @@
 // Emberwick Saga: the story layer. Every event records what caused it; the notable ones become tales
 // (legends.js); places get names; people explain the sky with whatever just happened; rumour blames
 // the wrong person; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=47';
-import { DAY, YEAR, calendarOf } from './clock.js?b=47';
+import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=48';
+import { DAY, YEAR, calendarOf } from './clock.js?b=48';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, sick: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 
 export function installLore(C) {
@@ -28,7 +28,7 @@ export function installLore(C) {
     const walk = (i, d) => { if (seen.has(i) || d > depth) return; seen.add(i); const e = S.events.find((x) => x.id === i); if (!e) return; out.push([e, d]); for (const b of e.because) walk(b, d + 1); };
     walk(id, 0); return out;
   }
-  // The record that lasts (build 47). On the first day of each year, every year more than C.KEEPY (one) whole years
+  // The record that lasts (build 48). On the first day of each year, every year more than C.KEEPY (one) whole years
   // gone is sealed: its record is kept in S.annals (sim.story.annal: its name, what it was, its counts and its stories in
   // words), and its lines leave the living world, so the record a world carries stays the same size however long it
   // lives. Nothing the villagers do reads a line older than a year (test/saga/AN.cjs lives a world with every line kept
@@ -152,7 +152,7 @@ export function installLore(C) {
     let N = null, K = null, X = null;
     for (let i = S.rumours.length - 1; i >= 0; i--) { const r = S.rumours[i]; if (r.v !== v.id) continue; if (!N) N = r; if (r.out != null && (!K || r.out > K.out)) K = r; }
     if (N) for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (e.t < N.t) break; if (e.type === 'theft' && e.v === v.id && e.who.length > 1) { X = e; break; } }
-    if (N && !X) { const k = S.past && S.past.caught[v.id]; if (k && k[0] >= N.t) X = { t: k[0], who: [k[1], 0], id: k[2] }; }      // (one caught in a year since sealed: build 47)
+    if (N && !X) { const k = S.past && S.past.caught[v.id]; if (k && k[0] >= N.t) X = { t: k[0], who: [k[1], 0], id: k[2] }; }      // (one caught in a year since sealed: build 48)
     const here = (id) => folk.find((p) => p.id === id) || null;
     if (!N) return { why: 'first', p: null, was: null };
     const tK = K ? K.out : -Infinity, tX = X ? X.t : -Infinity;

@@ -6,8 +6,8 @@
 // fingerprint of what the world has drawn on its dice and who is in it; the server sends its own, and a page whose tally
 // differs asks for the valley again. Used by the server (server/src/valley.js) and by the page (page/shared.js) alike.
 // It reads the world and changes nothing.
-import { hashText } from './stats.js?b=47';
-import { MS } from './clock.js?b=47';
+import { hashText } from './stats.js?b=48';
+import { MS } from './clock.js?b=48';
 
 export const HOUR = MS;
 // tally(S) -> 8 hex digits: the moment, the dice drawn, the ids given out, who lives, what is remembered, the weather,

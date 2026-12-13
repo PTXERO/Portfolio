@@ -4,19 +4,19 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=47';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=47';
-import { installLore } from './lore.js?b=47';
-import { installLegends, num } from './legends.js?b=47';
-import { installTown } from './town.js?b=47';
-import { installWork } from './work.js?b=47';
-import { installWild } from './wild.js?b=47';
-import { installSick, ILL } from './sick.js?b=47';
-import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=47';
-import { installStats, profiler, within, hashText } from './stats.js?b=47';
-import { installStory } from './story.js?b=47';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=48';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=48';
+import { installLore } from './lore.js?b=48';
+import { installLegends, num } from './legends.js?b=48';
+import { installTown } from './town.js?b=48';
+import { installWork } from './work.js?b=48';
+import { installWild } from './wild.js?b=48';
+import { installSick, ILL } from './sick.js?b=48';
+import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=48';
+import { installStats, profiler, within, hashText } from './stats.js?b=48';
+import { installStory } from './story.js?b=48';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=47';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=48';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -51,8 +51,8 @@ function grownUp(S) {
 // opts.prof: time each domain inside stepMs (C.prof, see stats.js); off by default, and the world is the same either way.
 // opts.cap (build 45, for tests and benches only): how many peopled villages the valley may have (five unless told). It
 // is not kept with the world, and the page never sets it: tools/crowd.mjs lifts it to measure a valley of 400.
-// opts.keepYears (build 47, for tests only): how many whole years before this one keep their lines in the living world
-// (one unless told; Infinity: no year is ever sealed, every line kept, as before build 47). The world lives the same
+// opts.keepYears (build 48, for tests only): how many whole years before this one keep their lines in the living world
+// (one unless told; Infinity: no year is ever sealed, every line kept, as before build 48). The world lives the same
 // either way (test/saga/AN.cjs): only the record is moved.
 export function createSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepYears = 1 } = {}) {
   const fresh = !state;

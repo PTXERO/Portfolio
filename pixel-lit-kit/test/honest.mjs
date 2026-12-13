@@ -259,7 +259,7 @@ const RETIRED = {
 };
 
 // ---- counting ----------------------------------------------------------------------------------------------------------
-// (build 47) the record that lasts: a year's record, as it is sealed (lore.js seal), against that year's own lines
+// (build 48) the record that lasts: a year's record, as it is sealed (lore.js seal), against that year's own lines
 rule('annal-name', { kind: 'event', sev: 'false', tpl: '(the Annals) Year {Y}: the year {V} was founded / the year the star fell / the raiding year / the year {A} and {B} went to war / the year of {illness} / the hungry year / the cold year / the year of mourning / the year of weddings / the year of many births / the year of quarrels / the building year (the second ..., the third ...) / a quiet year / an ordinary year', claim: 'the name is so of that year\'s lines: founded, a founding line for each village named and no other; the star, a star fell (the stars: more than one); raiding, 12 raids or more; went to war, a war line between those two; of {illness}, 2 or more died of it (as the dead\'s own records say); hungry, 2 or more died of hunger or a village went hungry 3 times or more; cold, 2 or more died of the cold; mourning, 6 deaths or more; weddings, 3 or more; many births, 6 or more; quarrels, 40 fights or more outside a war; building, 6 buildings finished or more; quiet, none of those, no more than 2 died, no raid and no hunger; ordinary, none of those; "the second" exactly when one earlier year had the same name (and so on)' });
 rule('annal-says', { kind: 'event', sev: 'false', tpl: '(the Annals, under a year) 484 raids on a neighbour\'s store; Emberwick and Millwick went to war. 3 children were born and one died.', claim: 'every count the record keeps of the year, and every number its sentence states, is a count of that year\'s lines (births, deaths and what they died of, weddings, raids, hungers, fights outside a war, buildings finished, stars, wars, foundings)' });
 rule('annal-stories', { kind: 'event', sev: 'false', tpl: '(the Annals, a year opened) its stories, in words', claim: 'the stories kept for a year are the Chronicle\'s own stories of that year as it tells them when the year is sealed, at most eight, the most worth first' });
@@ -774,7 +774,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   const trip43 = (id) => (S.trips || []).find((t) => t.id === id) || null;
   const anyone43 = (id) => S.people.find((q) => q.id === id) || C.anyone(id);
   const timesOf43 = (s) => (s === 'once' ? 1 : s === 'twice' ? 2 : wordNum(s.replace(/ times$/, '')));
-  const short43 = (v) => S.events.filter((e) => e.type === 'harvest' && e.v === v.id && S.t - e.t < 2 * YEAR_H && / not enough/.test(e.text)).length + ((S.past && S.past.thin[v.id]) || []).filter((t) => S.t - t < 2 * YEAR_H).length;      // (and those of a year since sealed: build 47)
+  const short43 = (v) => S.events.filter((e) => e.type === 'harvest' && e.v === v.id && S.t - e.t < 2 * YEAR_H && / not enough/.test(e.text)).length + ((S.past && S.past.thin[v.id]) || []).filter((t) => S.t - t < 2 * YEAR_H).length;      // (and those of a year since sealed: build 48)
   const sib43 = (a, b) => a.id !== b.id && ((a.mother && a.mother === b.mother) || (a.father && a.father === b.father));
   const fd43 = (v) => Math.floor(C.foodDays(v));
   const home43 = (q) => S.buildings.find((b) => b.id === q.home && b.prog >= 1) || null;
@@ -1767,7 +1767,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     let want = 'first', x = 0;
     if (N) {
       let X = null; for (const ev of S.events) if (ev.type === 'theft' && ev.v === v.id && ev.who.length > 1 && ev.t >= N.t && ev.id < e.id) X = ev;
-      { const k = !X && S.past && S.past.caught[v.id]; if (k && k[0] >= N.t && k[2] < e.id) X = { t: k[0], who: [k[1], 0] }; }      // (one caught in a year since sealed: build 47)
+      { const k = !X && S.past && S.past.caught[v.id]; if (k && k[0] >= N.t && k[2] < e.id) X = { t: k[0], who: [k[1], 0] }; }      // (one caught in a year since sealed: build 48)
       let K = null; for (const q of mine) if (q.out != null && (!K || q.out > K.out)) K = q;
       const tK = K ? K.out : -Infinity, tX = X ? X.t : -Infinity;
       if (X && tX >= tK) { x = X.who[0]; want = here(x) ? 'caught' : 'gone'; }
@@ -1789,7 +1789,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       else if (e.type === 'rumour') event('blame-held', by, e.text, chkBlame(e), null);
     }
   };
-  // ---- the record that lasts (build 47): a year's record, read against that year's own lines as it is sealed ----
+  // ---- the record that lasts (build 48): a year's record, read against that year's own lines as it is sealed ----
   // (counted here from the raw lines and the dead's own records, not through story.js)
   const ORD47 = ['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'], AGAIN47 = new Set(['raiding', 'ill', 'hungry', 'cold', 'mourning', 'weddings', 'births', 'quarrels', 'building']);
   const and47 = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
@@ -2161,7 +2161,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const god4 = C.god; C.god = (...a) => { const o = pre(), r = god4(...a); post(o); return r; };
       const due4 = C.handDue; if (due4) C.handDue = (...a) => { if (!S.hand) return due4(...a); const o = pre(), r = due4(...a); post(o); return r; };
     }
-    // a year sealed (build 47): its record read against its lines as it is made, before they leave
+    // a year sealed (build 48): its record read against its lines as it is made, before they leave
     if (C.story && C.story.annal) { const annal = C.story.annal; C.story.annal = (y, before, ...rest) => { const r = annal(y, before, ...rest); annalLines(r, yearOf47(y), before || []); return r; }; }
     const daily = C.daily; if (daily) C.daily = (...a) => {
       const before = whoWasAbout(), first = S.next;
@@ -2996,7 +2996,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         ok('sick rules: a cough brought by a stranger into a lived village and let go round eight days or more is read as it goes (each first fever, each take, the guess, the sick abed), and passes', n >= 3 && nc >= 4 && ny >= 1 && na >= 10 && nb === 0, `${days} days: ${n} entries, ${nc} chain reads, ${ny} guesses, ${na} abed reads, ${nb} bad: ${JSON.stringify(['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].map((id) => R[id].ex[0]).filter(Boolean))}`);
       }
     }
-    // annal-name, annal-says, annal-stories (build 47): a year three years on, made of made-up lines (raids, births, deaths of
+    // annal-name, annal-says, annal-stories (build 48): a year three years on, made of made-up lines (raids, births, deaths of
     // hunger and of the flux, the dead's own records for what they died of), named by the sim's own C.story.annal and read
     // by the checker; then the record altered every way it could lie. The lines and the dead are taken away after.
     if (C.story && C.story.annal) {

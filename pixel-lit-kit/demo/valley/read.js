@@ -3,11 +3,11 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=47';
-import { NAME } from '../saga/town.js?b=47';
-import { ILL } from '../saga/sick.js?b=47';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=47';
-import { cap, many } from './dom.js?b=47';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=48';
+import { NAME } from '../saga/town.js?b=48';
+import { ILL } from '../saga/sick.js?b=48';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=48';
+import { cap, many } from './dom.js?b=48';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -131,7 +131,7 @@ export function feed(sim, { reach = 0, big = false, v = 0 } = {}) {
   for (const st of list) { const c = storyCard(sim, st), g = groups[groups.length - 1]; if (g && g.label === c.rel) g.items.push(c); else groups.push({ label: c.rel, items: [c] }); }
   return { groups, n: list.length, reach };
 }
-// --- the years (build 47: the Annals) ---------------------------------------------------------------------------------
+// --- the years (build 48: the Annals) ---------------------------------------------------------------------------------
 // One line a year, the newest first, each with what it was and why it is called so (sim.story.annals: a year two years
 // gone is sealed, its record kept and its lines gone; the others are worked out the same way from their lines).
 export function annals(sim) {

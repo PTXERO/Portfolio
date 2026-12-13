@@ -72,11 +72,11 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=47';
-import { SEASONS } from './world.js?b=47';
-import { NAME } from './town.js?b=47';
-import { ILL } from './sick.js?b=47';
-import { MOTIVE, STAGE } from './legends.js?b=47';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=48';
+import { SEASONS } from './world.js?b=48';
+import { NAME } from './town.js?b=48';
+import { ILL } from './sick.js?b=48';
+import { MOTIVE, STAGE } from './legends.js?b=48';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -251,7 +251,7 @@ export function storyOf(S, o = {}) {
       }
       case 'quarrel': {
         const all = ix.leads.get(key) || [], last = L[L.length - 1], upto = []; for (const i of all) { upto.push(ix.E[i]); if (ix.E[i].id === last.id) break; }
-        // (with the fights of years since sealed, as many as were kept for the two: S.past.fought, build 47; the count
+        // (with the fights of years since sealed, as many as were kept for the two: S.past.fought, build 48; the count
         // then says how many it adds to the lines it stands for, in sealed)
         const pk = /^quarrel:(\d+-\d+)/.exec(key), sealed = (pk && S.past && S.past.fought[pk[1]]) || 0;
         if (L.length === 1 && upto.length <= 1 && !sealed) return own(last);
@@ -937,7 +937,7 @@ export function storyOf(S, o = {}) {
         for (const x of same) ms.splice(ms.indexOf(x), 1);
         Object.assign(m, { ids: all.map((x) => x.ids[0]), n: all.length, t1: all[all.length - 1].t, text: `${again(m.text, t.times(all.map((x) => E[ix.at(x.ids[0])]), m.type), 'that day')}.`, quoted: false, quotes: [{ id: m.ids[0], words }], counts: t.counts });
       }
-      // ---- what mattered in years since sealed (build 47): kept for the living as the seal found them, in words, with no
+      // ---- what mattered in years since sealed (build 48): kept for the living as the seal found them, in words, with no
       // line of the record behind them any more (S.past.life: [hour, kind, sentence, its why in words or 0])
       const kept = (S.past && S.past.life && S.past.life[id]) || [];
       kept.forEach(([t0, kind, text, why], i) => ms.push({ key: `kept:${i}`, kind, type: '', t: t0, t1: t0, date: label(t0), text, quoted: false, quotes: [], ids: [], n: 0, lead: null, also: [], v: null, at: null,
@@ -1340,7 +1340,7 @@ export function storyOf(S, o = {}) {
     return out.sort((a, b) => b.score - a.score || b.t - a.t || (a.key < b.key ? -1 : 1));
   }
 
-  // ==== the Annals (build 47) =================================================================================================
+  // ==== the Annals (build 48) =================================================================================================
   // One line a year, each opening into that year's stories. A year's line is named for what stood out in it, from the
   // year's own lines counted (and the dead's own records, for what they died of): never from anything else. Once a year
   // is two years gone the sim seals it (lore.js seal): its record (annal(y), below) is kept in S.annals, and its lines

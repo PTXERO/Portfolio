@@ -765,7 +765,7 @@ body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
 .sharelink:focus{outline:3px solid var(--focus);outline-offset:1px}
 .copied{display:flex;gap:8px;align-items:center;color:var(--good);font-weight:700;min-height:28px;animation:rise .3s ease}
 .copied svg{width:20px;height:20px}
-/* the years (build 47: the Annals) */
+/* the years (build 48: the Annals) */
 .yearsbtn{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;margin:2px 0 14px;text-align:left}
 .yearsbtn .tx{flex:1;min-width:0;display:grid;gap:3px}
 .yearsbtn .tx b{font:600 1.0625rem/1.3 var(--serif)}

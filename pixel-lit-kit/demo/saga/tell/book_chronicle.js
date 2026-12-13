@@ -19,9 +19,9 @@
 // days; a story made of several stories unfolds into them. A story of one line opens that line's card, as every line
 // does. 'Only the great events' keeps what mattered most; seventy stories at a time, and 'Earlier' for seventy more.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, village, VCOL, keepView } from './base.js?b=47';
-import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=47';
-import { SEASONS } from '../world.js?b=47';
+import { UI, sim, village, VCOL, keepView } from './base.js?b=48';
+import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=48';
+import { SEASONS } from '../world.js?b=48';
 
 const ZOOMS = [['today', 'Today', 'Today'], ['season', 'This season', 'Season'], ['year', 'This year', 'Year'], ['eras', 'Eras', 'Eras']];   // id, its name, its name on a phone's tab
 const SPAN = { today: 'day', season: 'season', year: 'year', eras: 'all' };
@@ -255,7 +255,7 @@ function sections(page) {
   if (page === 'away') { const dg = st.digest(view.away.from, { words: AWAY }); return [{ head: '', list: [...dg.heads, ...dg.more].filter(great) }]; }
   const all = st.stories(SPAN[page]).stories;
   if (page === 'eras') {
-    // (build 47: each year under its name in the Annals; a year sealed, its lines gone, by the stories kept with it)
+    // (build 48: each year under its name in the Annals; a year sealed, its lines gone, by the stories kept with it)
     const A = new Map(st.annals ? st.annals().map((a) => [a.y, a]) : []), named = (y) => (A.has(y) ? `Year ${y}: ${A.get(y).name}${A.get(y).now ? ' (so far)' : ''}` : `Year ${y}`);
     const years = new Map(); for (const s of worthy(all)) { if (!years.has(s.year)) years.set(s.year, []); years.get(s.year).push(s); }
     const sealed = [...A.values()].filter((a) => a.sealed).reverse().map((a) => ({ head: named(a.y), list: [], bare: true,
