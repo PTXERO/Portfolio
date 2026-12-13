@@ -5,14 +5,17 @@ import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from '.
 
 const whoChip = (r) => html`<button class="who-chip" data-act="person" data-id="${r.id}">${avatar(r.colors, r.dead ? 'sm gone' : 'sm')}${r.name}</button>`;
 const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;
-// the one "Why?" block of a story: its cause as the record has it, then the lines it is made of
+// the one "Why?" block of a story (build 49): what brought it about, told as a little story of a few short sentences, the
+// nearest cause first and the oldest last, each with its date; what the village says of a sickness; on the story's own page
+// the lines it is made of, after. With no cause on record, one short line: the way of nature, or that no one knows why.
+const lineList = (w) => (w.lines.length > 1 ? html`<p class="whyh">Line by line, as it was written</p><ol class="chain">${w.lines.slice(-12).map((l) => html`<li>${l.text}<small>${l.date} · ${l.time}</small></li>`)}</ol>${w.lines.length > 12 ? html`<p class="note">The last twelve of ${w.lines.length} lines on record.</p>` : ''}` : '');
 export function whyBlock(A, c, open = false) {
   const w = A.read.storyWhy(A.sim, c);
-  if (!w.cause && w.lines.length < 2 && c.power) return html`<div class="why none"><span class="q" aria-hidden="true">?</span><span>Why? You sent it, with one of your powers.</span></div>`;
-  if (!w.cause && w.lines.length < 2) return html`<div class="why none"><span class="q" aria-hidden="true">?</span><span>Why? The record gives no cause for this. It is written as it happened.</span></div>`;
+  if (!w.causes.length && c.power) return html`<div class="why none"><span class="q" aria-hidden="true">?</span><span>Why? You sent it, with one of your powers.</span></div>${open ? lineList(w) : ''}`;
+  if (!w.causes.length) return html`<div class="why none${w.nature ? ' nature' : ''}"><span class="q" aria-hidden="true">?</span><span>Why? ${w.none}</span></div>${open ? html`<div class="whylines">${lineList(w)}</div>` : ''}`;
   return html`<details class="why" ${open ? raw('open') : ''}><summary><span class="q" aria-hidden="true">?</span>Why did this happen?${IC.down}</summary>
-    ${w.cause ? html`<div class="because inwhy"><b>Because</b>${w.cause.text}${w.cause.date ? html`<small class="when">${w.cause.date}</small>` : ''}${w.cause.said ? html`<small class="when">${w.cause.right === false ? 'The village says otherwise: ' : 'The village says: '}${w.cause.said}</small>` : ''}</div>` : ''}
-    ${w.lines.length > 1 ? html`<ol class="chain">${w.lines.slice(-12).map((l) => html`<li>${l.text}<small>${l.date} · ${l.time}</small></li>`)}</ol>${w.lines.length > 12 ? html`<p class="note">The last twelve of ${w.lines.length} lines on record.</p>` : ''}` : ''}</details>`;
+    <div class="whytale">${w.causes.map((l) => html`<p>${l.text}${l.date ? html`<small class="when">${l.date}</small>` : ''}</p>`)}${w.said ? html`<p class="said">${w.said.right === false ? 'The village says otherwise: ' : 'The village says: '}${w.said.text}</p>` : ''}</div>
+    ${open ? lineList(w) : ''}</details>`;
 }
 export function card(A, c) {
   return html`<article class="card story compact" data-key="${c.key}"><div class="thumbw" data-pic="${c.key}" hidden></div>

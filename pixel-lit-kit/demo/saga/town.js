@@ -380,17 +380,27 @@ export function installTown(C) {
       if (w) endWar(w, 'peace', e);
     }
   }
-  function brawl(p, q, ev = 0) {
+  // (build 49: what set it off and where the bad blood began, kept with the line as it is written, d.set and d.bad:
+  // set = [how, mood, line, at]: how 'words' (a talk between them went to blows; at where, as talkPlace has it), 'low'
+  // (p was sick at heart and went for q), 'raid' (p caught q raiding their store); mood the darkest thing weighing on p
+  // as it happened (C.darkOf: a thought, and the line it came of, or a need), '' where nothing did. bad = [whose, hour,
+  // how, line, more]: the regard of p for q (else of q for p) as it first went bad, as like() kept it; none where no
+  // reason was kept for it)
+  const brawlRecs = C.brawlRecs = [];
+  function brawl(p, q, ev = 0, how = null) {
     const shared = S.events.filter((e) => e.who.includes(p.id) && e.who.includes(q.id)).pop(), war = p.village !== q.village ? warOf(p.village, q.village) : null;
     if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
-    const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(war ? { d: { war: war.id } } : {}) });
-    C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3); like(q, p, -0.35);
+    const dk = how && how[0] !== 'raid' ? C.darkOf(p) : null, rb = p.rel[q.id]?.b ? [p.id, ...p.rel[q.id].b] : q.rel[p.id]?.b ? [q.id, ...q.rel[p.id].b] : null;
+    const d = { ...(how ? { set: [how[0], dk ? dk[0] : '', dk ? dk[1] : 0, how[1] || ''] } : {}), ...(rb ? { bad: rb } : {}), ...(war ? { war: war.id } : {}) };
+    const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(how || rb || war ? { d } : {}) });
+    for (const f of brawlRecs) f(p, q, e);                                    // (tests listen: the line as it is written)
+    C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3, ['blows', e]); like(q, p, -0.35, ['blows', e]);
     p.blows = [q.id, S.t]; q.blows = [p.id, S.t];                         // (who they last came to blows with, and when: see sore in sim.js)
     if (p.court && p.court === q.court) C.courtBlows(p, q, e);              // (two walking out together who come to blows: build 34)
     if (p.village !== q.village) { const v = village(p.village), u = village(q.village); rel(v, u, -0.25); rel(u, v, -0.25); feudCheck(v, u, e); }
     return e;
   }
-  Object.assign(C, { brawl: (p, q, ev) => brawl(p, q, ev), feudCheck, rel });
+  Object.assign(C, { brawl: (p, q, ev, how) => brawl(p, q, ev, how), feudCheck, rel });
 
   // --- war (build 33): a run of raids between two villages, in the world's own terms ------------------------------------
   // A second raid between the same two villages, by either on the other, within thirty days of the first is a war. S.wars
@@ -591,10 +601,11 @@ export function installTown(C) {
       if (days >= COURT_COLD && !p.betrothed) endLine(c, 'cold', `${days} days have gone by without their walking out`, { v: p.village });
     }
   };
+  const LOW = ['low'];
   C.breakdown = (p, v) => {
     p.low = (p.low || 0) + 1; const because = p.th.filter((t) => t[1] < -0.08 && t[3]).map((t) => t[3]);
     const foe = best(S.people.filter((q) => q.id !== p.id && (p.rel[q.id]?.a ?? 0) < -0.3 && dist(q.x, q.z, p.x, p.z) < 12 && q.age >= ADULT), (q) => -(p.rel[q.id].a));
-    if (foe && p.g.nerve > 0.5) return brawl(p, foe);
+    if (foe && p.g.nerve > 0.5) return brawl(p, foe, 0, LOW);
     const other = best(S.villages.filter((u) => u.id !== v.id && u.pop > 2 && (v.rel[u.id] ?? 0) > -0.3), (u) => -dist(u.x, u.z, v.x, v.z));
     if (p.low >= 4 && !p.spouse && !p.kids.some(C.living) && p.id !== v.head) {
       // (build 43: their reason goes with them, as every leaving's does: d.go)
@@ -802,7 +813,7 @@ export function installTown(C) {
     const witness = chance(S, 0.35) && best(C.adults(v).filter((p) => p.id !== t.id && by(p)), (p) => p.g.nerve + rnd(S));
     if (witness) {
       const e = emit('theft', `${witness.name} caught ${t.name} taking food from the store ${dark ? 'by night' : 'at first light'}.`, { who: [t.id, witness.id], v: v.id, because: [v.cond.famine], w: 2 }); t.thief = true;
-      const hard = C.believes(v, 'sky-thieves') ? 2 : 1; for (const q of C.adults(v)) if (q.id !== t.id) like(q, t, -0.22 * hard); think(t, 'shamed', -0.2 * hard, 20 * DAY, e);
+      const hard = C.believes(v, 'sky-thieves') ? 2 : 1; for (const q of C.adults(v)) if (q.id !== t.id) like(q, t, -0.22 * hard, ['thief', e]); think(t, 'shamed', -0.2 * hard, 20 * DAY, e);
     } else { const e = emit('theft', `Food went missing from the store in ${v.name}.`, { v: v.id, because: [v.cond.famine], w: 1 }); C.rumour(v, t, e, 'Food went missing from the store.'); }
   }
   // --- leaving has a reason (build 43) ------------------------------------------------------------------------------

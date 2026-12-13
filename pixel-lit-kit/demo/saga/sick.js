@@ -123,6 +123,7 @@ export function installSick(C) {
     // Which contact it was: the one whose dose carried the total past the person's threshold, at that moment.
     const K = ILL[s.k], days = lerp(K.inc, h01(q.id, s.id, 5 + (q.exn || 0)));
     q.inc = { s: s.id, t0: Math.round(S.t * 1000) / 1000, on: Math.round(S.t + days * DAY), src: pick[6], how: pick[2], hours: r3(pick[3]), days: pick[4] };
+    const fw = foulWhy(pick[6], pick[2]); if (fw) q.inc.fw = fw;
     q.exn = (q.exn || 0) + 1; delete q.ex[s.id]; if (!Object.keys(q.ex).length) q.ex = undefined;
     if (recs.length) tell('take', { q, s, src: pick[6], how: pick[2], inc: q.inc });
   }
@@ -395,6 +396,20 @@ export function installSick(C) {
   const ref5 = (sp, x, z) => { let m = sp.m5; if (!m || m[3] !== FK || m[4] !== FI) sp.m5 = m = ['w', Math.round(x), Math.round(z), FK, FI]; return m; };
   function foulAt(x, z) { foulRead(x, z); return [FT, FK ? ['w', Math.round(x), Math.round(z), FK, FI, FV] : null]; }
   C.foulAt = foulAt;
+  // (build 49) why the water carried it, kept as it took (q.inc.fw, then the case's line, d.fw), for water fouled by the
+  // village's own houses: [homes, wet, warm]: how many homes of that village stand within 30 m of where it was drawn (what
+  // they throw out soaks or washes into it), and for a drink at the water itself (not from the jar, filled earlier) whether
+  // the ground was wet with rain (1, else 0) and the warmth in whole degrees as it was drunk (-1 and null from the jar).
+  // The other kinds need nothing kept: a grave, a body, a carcass and a sick neighbour's house are on record.
+  // (the homes of village vid within 30 m of (x, z), as spotOf counts them, worked out afresh: nothing kept)
+  const homesBy = (x, z, vid) => { let n = 0; for (const b of S.buildings) if (HOME[b.kind] && b.prog >= 1 && b.v === vid && Math.abs(b.x + 1 - x) < 30 && Math.abs(b.z + 1 - z) < 30 && dist(b.x + 1, b.z + 1, x, z) < 30) n++; return n; };
+  C.homesBy = homesBy;
+  function foulWhy(src, how) {
+    if (!src || src[0] !== 'w' || src[3] !== 'village') return null;
+    const n = homesBy(src[1], src[2], src[4]);
+    return how === 'water' ? [n, S.weather.wet ? 1 : 0, Math.round(S.weather.temp)] : [n, -1, null];
+  }
+  C.foulWhy = foulWhy;
   C.sickDrink = (p, jar) => {
     const v = village(p.village); let f = 0, src = null;
     if (jar) { const j = v && v.jarFoul; if (!j) return; f = j[0]; src = j[1]; if (src && src.length > 5) src = src.slice(0, 5); }
@@ -479,7 +494,7 @@ export function installSick(C) {
       if (!ob) { ob = { id: S.next++, v: v.id, s: c.s, k, t0: S.t, t1: 0, first: p.id, src: o.src, why, n: 0, dead: 0, other: 0, pop0: v.pop, cases: [], ev: 0, last: S.t, say: null }; S.outbreaks.push(ob); }
       ob.n++; ob.last = S.t; c.ob = ob.id;
     }
-    const d = { src: o.src, why, ob: c.ob || 0, k, s: c.s || c.cs || 0 };
+    const d = { src: o.src, why, ob: c.ob || 0, k, s: c.s || c.cs || 0, ...(o.fw ? { fw: o.fw } : {}) };
     if (!v) c.ev = 0;
     else if (ob && ob.n === 1 && k !== 'flux') {
       ob.say = guess(v, p, ob);
@@ -533,7 +548,7 @@ export function installSick(C) {
   C.sickDaily = (p) => {
     if (p.gone) return;
     if (p.ex) { const ep = epoch(); for (const k of Object.keys(p.ex)) { const e = p.ex[k]; if (e.ep !== ep && !S.outbreaks.some((o) => !o.t1 && o.s === +k && o.v === p.village)) delete p.ex[k]; } if (!Object.keys(p.ex).length) p.ex = undefined; }
-    if (p.inc && S.t >= p.inc.on) { const i = p.inc; onset(p, { s: i.s, src: i.src, how: i.how, t0: i.t0, hours: i.hours, days: i.days }); }
+    if (p.inc && S.t >= p.inc.on) { const i = p.inc; onset(p, { s: i.s, src: i.src, how: i.how, t0: i.t0, hours: i.hours, days: i.days, fw: i.fw }); }
     // wounds can fester: untended, deep and dirty
     if (!p.sick && p.wounds.length) { let day = -1; for (const w of p.wounds) { if (w.sev <= 0.5 || p.sick) continue; if (day < 0) day = calendar().day; if (p.tended !== day && rnd(S) < 0.025) onset(p, { k: 'rot', src: ['r', w.ev || 0, w.part], how: 'wound' }); } }
     const c = p.sick; if (!c) return;
@@ -643,6 +658,23 @@ export function installSick(C) {
     }
   }
   C.sickWhy = whyText;
+  // (build 49) why a drinking place was foul, in words, from the case's own source and what was kept as it took (fw); each
+  // { text, ev: null, ids, t (the hour it began, where known), foul: kind }
+  function foulLines(src, fw) {
+    const well = !!wellAt(src[1], src[2], 3), k = src[3], who = k === 'village' || k === 'carcass' ? null : C.anyone(src[4]);
+    if (k === 'village') {
+      const v = village(src[4]), V = v ? v.name : 'the village', n = fw && fw[0] > 0 ? fw[0] : 0, H = n ? `${n === 1 ? 'a house' : `${n} houses`} of ${V}` : `the houses of ${V}`;
+      let s = well ? `The well stands among ${H}, and what they throw out seeps down into it` : `The water there runs below ${H}, and what they throw out washes into it`;
+      if (fw && fw[1] === 1) s += ', and the rain was washing it in';
+      if (fw && fw[2] != null && fw[2] >= 18) s += `${fw[1] === 1 ? '; ' : ', and '}the warm days made it worse`;
+      return [{ text: `${s}.`, ev: null, ids: [], foul: k }];
+    }
+    if (k === 'grave') { const g = S.graves.find((x) => x.who === src[4]), dead = S.dead[src[4]], flux = /flux/.test(dead?.cause || ''); return [{ text: `${who ? who.name : 'Someone'} lies buried ${well ? 'close by the well' : 'above the water there'}${flux ? `, dead of the flux` : ''}, and the grave seeps into it.`, ev: null, ids: who ? [who.id] : [], t: g ? g.t : null, foul: k }]; }
+    if (k === 'body') { const dead = S.dead[src[4]]; return [{ text: `${who ? who.name : 'Someone'} died${dead && /flux/.test(dead.cause || '') ? ' of the flux' : ''}, and the body lay unburied ${well ? 'by the well' : 'by the water'}.`, ev: null, ids: who ? [who.id] : [], t: dead ? dead.died : null, foul: k }]; }
+    if (k === 'carcass') return [{ text: `A dead beast lay rotting ${well ? 'close by the well' : 'in the water above'}.`, ev: null, ids: [], foul: k }];
+    return [];
+  }
+  C.foulLines = foulLines;
   // The Chronicle's 'because' for a sick, ill or outbreak event: up to three links of the true chain, what the village
   // says, and whether that is right. Only from what the events themselves recorded when they happened.
   C.sickBecause = (e) => {
@@ -655,6 +687,14 @@ export function installSick(C) {
       if (n.d?.why) { lines.push({ text: n.d.why, ev: n.id, ids: ids(n, n.d.src) }); x = n.d; } else break;
     }
     const ob = obById(d.ob), v = village(e.v ?? ob?.v);
+    // (build 49: why the water carried it, after the line that names the water, and that nobody knew, unless the village
+    // says the river is bad)
+    for (let i = 0; i < lines.length; i++) {
+      const ev = C.eventById(lines[i].ev), src = ev?.d?.src; if (!src || src[0] !== 'w') continue;
+      const f = foulLines(src, ev.d.fw), o2 = obById(ev.d.ob), vv = village(ev.v ?? o2?.v);
+      if (!(o2?.say?.k === 'river')) f.push({ text: `No one in ${vv ? vv.name : 'the village'} knew the ${wellAt(src[1], src[2], 3) ? 'well' : 'water'} had gone bad.`, ev: null, ids: [], knew: true });
+      lines.splice(i + 1, 0, ...f); break;
+    }
     const say = ob?.say ? { text: cap(ob.say.text.replace(/^They say /, '')), right: ob.say.right, seen: !!ob.say.seen, k: ob.say.k, ids: ob.say.ref ? [ob.say.ref] : [] } : null;
     return { lines, say, village: v ? v.name : 'The village' };
   };

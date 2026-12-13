@@ -131,13 +131,14 @@ export function feed(sim, { reach = 0, big = false, v = 0 } = {}) {
   for (const st of list) { const c = storyCard(sim, st), g = groups[groups.length - 1]; if (g && g.label === c.rel) g.items.push(c); else groups.push({ label: c.rel, items: [c] }); }
   return { groups, n: list.length, reach };
 }
-// How a story came about: its cause as the record has it, and the lines it folds, oldest first.
+// How a story came about, as a little story (build 49, sim.story.cause): a few short sentences, the nearest cause first
+// and the oldest last, each with its date where it is known, made only from what the sim kept as it happened; what the
+// village says of a sickness, and whether that is so; and the lines the story folds, oldest first. With no cause on record:
+// none, 'The way of nature.' for the weather, the seasons and the land, and 'No one knows why.' for the rest.
 export function storyWhy(sim, c) {
-  const S = sim.S, lines = sim.story.lines(c.st).map((e) => ({ id: e.id, text: sim.said(e), date: sim.calendar(e.t).label, time: time12(e.t % 24), t: e.t }));
-  let cause = null;
-  if (c.why) cause = { text: c.why.text, date: c.why.date || '', said: c.why.said || '', right: c.why.right, old: !!c.why.old };
-  else { const lead = S.events.find((e) => e.id === c.lead), bc = lead ? (lead.because || []).map((id) => S.events.find((e) => e.id === id)).filter(Boolean) : []; if (bc.length) cause = { text: bc.map((e) => sim.said(e)).join(' '), date: sim.calendar(bc[0].t).label, said: '', right: undefined, old: false }; }
-  return { cause, lines };
+  const lines = sim.story.lines(c.st).map((e) => ({ id: e.id, text: sim.said(e), date: sim.calendar(e.t).label, time: time12(e.t % 24), t: e.t }));
+  const k = sim.story.cause(c.st), said = c.why && c.why.said ? { text: c.why.said, right: c.why.right } : null;
+  return { causes: k.lines.map((l) => ({ text: l.text, date: l.date || '' })), cause: k.lines[0] || null, none: k.none, nature: k.nature, said, lines };
 }
 // whether a story touches something followed ({kind, ref}: a person, a family name, a village, a legend)
 export function touches(sim, st, f) {

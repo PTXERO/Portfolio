@@ -606,7 +606,7 @@ export function installWork(C) {
     const e = emit('raid', seen ? `${p.name} of ${v.name} was seen taking food from ${u.name}'s store by night.` : `Food vanished from ${u.name}'s store in the night. They suspect ${v.name}.`, { who: [p.id, ...(seen ? [seen.id] : [])], v: u.id, because: [v.cond.famine], w: 3, d: { from: v.id } });
     const w = C.warRaid(v, u, e);                                            // (part of a war between them, or the raid that begins one)
     if (w && seen) w.seen[w.a === v.id ? 0 : 1] = S.t;                                             // (seen at their store in a war: none of them goes back there tonight)
-    if (seen && seen.g.nerve > 0.5) C.brawl(seen, p, e);
+    if (seen && seen.g.nerve > 0.5) C.brawl(seen, p, e, ['raid']);
     C.feudCheck(v, u, e);
   };
 }

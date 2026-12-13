@@ -53,7 +53,7 @@ function slide(A, d, i) {
     txt = html`<span class="tagf">${IC.check}People you follow</span><h2>${type === 'none' ? 'Nothing on record about who you follow.' : 'Nothing on record about the others.'}</h2>${rows.length ? html`<p>Right now:</p><ul class="qlist">${rows.map((p) => html`<li>${avatar(p.colors, 'sm')}<span><b>${p.name}:</b> ${p.now}</span></li>`)}</ul>` : ''}
       <div class="btnrow"><button class="btn glassy" data-act="recapGo" data-to="people">Who I follow</button>${next}</div>`; }
   else { const w = R.storyWhy(sim, s.c);
-    txt = html`${tag(s.tag)}<p class="when">${s.c.rel} · ${s.c.time}${s.c.where ? ` · ${s.c.where}` : ''}</p><h2>${s.c.text}</h2>${w.cause ? html`<div class="whybox"><b>Why?</b>${w.cause.text}</div>` : ''}
+    txt = html`${tag(s.tag)}<p class="when">${s.c.rel} · ${s.c.time}${s.c.where ? ` · ${s.c.where}` : ''}</p><h2>${s.c.text}</h2>${w.cause ? html`<div class="whybox"><b>Why?</b>${w.cause.text}</div>` : w.nature ? html`<div class="whybox"><b>Why?</b>${w.none}</div>` : ''}
       <div class="btnrow"><button class="btn glassy" data-act="recapGo" data-to="story" data-key="${s.c.key}">Open this story</button>${next}</div>`; }
   const pic = type === 'story' || type === 'mem';
   return html`<div class="frame ${type}"><div class="bg" id="rc-bg"></div>

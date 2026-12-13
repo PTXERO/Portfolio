@@ -131,12 +131,37 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   }
   function gripe(p, k, amount, ev = 0) { p.gripe[k] = Math.min(3, (p.gripe[k] || 0) + amount); if (ev) (p.gev || (p.gev = {}))[k] = ev; }
   // (relRev: how many times somebody's liking for others has changed, kept outside the world: see companyLine's ranks)
+  const BAD = -0.3, WORDS = ['words'];
   const relRev = new WeakMap(), relTouch = (a) => relRev.set(a, (relRev.get(a) || 0) + 1);
-  function like(a, b, delta) { const r = a.rel[b.id] || (a.rel[b.id] = { a: kin(a, b) ? 0.35 : 0 }); r.a = clamp(r.a + delta, -1, 1); relTouch(a); return r; }
+  // (build 49: where the bad blood began. The moment a's regard for b first falls under BAD, what did it is kept with the
+  // regard, r.b = [hour, how, line, more]: how is the reason the caller gives ('words': they had words, more being where
+  // (talkPlace); 'blows'; 'tale': they argued over how a tale goes, more the tale; 'boast' or 'grudge': b told a tale to
+  // look the better for it or out of a grudge, before a; 'slight': b made little of a in a telling, more the tale; 'blame':
+  // word went round that b stole; 'thief': b was caught at the store, or the truth came out that b stole), line the line
+  // of it on record (0: none). It is let go once the regard is back over nought, and kept only where a reason is given, so
+  // a regard that fell before build 49 has none. Nothing is drawn; tests listen in C.badRecs.)
+  const badRecs = C.badRecs = [];
+  function like(a, b, delta, why = null) {
+    const r = a.rel[b.id] || (a.rel[b.id] = { a: kin(a, b) ? 0.35 : 0 }), was = r.a; r.a = clamp(r.a + delta, -1, 1); relTouch(a);
+    if (r.b && r.a >= 0) delete r.b;
+    else if (why && r.a < BAD && was >= BAD && !r.b) { r.b = [Math.round(S.t * 100) / 100, why[0], why[1] || 0, why[0] === 'words' ? talkPlace(a, b) : why[2] || 0]; for (const f of badRecs) f(a, b, r.b); }
+    return r;
+  }
   const kin = (a, b) => a.mother && (a.mother === b.mother || a.mother === b.id || b.mother === a.id) || a.father && (a.father === b.father || a.father === b.id || b.father === a.id) || false;
   const closeKin = (a, b) => { if (kin(a, b)) return true; const ga = [a.mother, a.father].map(C.anyone).filter(Boolean).flatMap((x) => [x.mother, x.father]).filter(Boolean), gb = [b.mother, b.father].map(C.anyone).filter(Boolean).flatMap((x) => [x.mother, x.father]).filter(Boolean); return ga.some((x) => gb.includes(x)); };
   function moodOf(p) { let m = 0.56 + (p.need.joy - 0.5) * 0.2; for (const t of p.th) m += t[1]; const n = p.need; if (n.food < 0.25) m -= 0.15; if (n.thirst < 0.2) m -= 0.1; if (n.rest < 0.2) m -= 0.07; if (n.warm < 0.25) m -= 0.12; if (n.social < 0.2) m -= 0.07; return clamp(m); }
-  Object.assign(C, { think, note, gripe, like, kin, closeKin, moodOf });
+  // (build 49) the darkest thing weighing on somebody now, as moodOf counts it: [key, line] of a thought (DARK and below,
+  // not yet past), or of a need under moodOf's mark ('hungry', 'cold', 'thirsty', 'tired', 'lonely', line 0); null if none.
+  // The thought wins a tie. A brawl keeps it as what set it off (town.js).
+  const DARK = -0.07;
+  function darkOf(p) {
+    let k = null, m = DARK + 1e-9;
+    for (const t of p.th) if (t[2] > S.t && t[1] < m) { m = t[1]; k = [t[0], t[3] || 0]; }
+    const n = p.need, needs = [[n.food < 0.25, -0.15, 'hungry'], [n.warm < 0.25, -0.12, 'cold'], [n.thirst < 0.2, -0.1, 'thirsty'], [n.rest < 0.2, -0.07, 'tired'], [n.social < 0.2, -0.07, 'lonely']];
+    for (const [on, v, key] of needs) if (on && v < m) { m = v; k = [key, 0]; }
+    return k;
+  }
+  Object.assign(C, { think, note, gripe, like, kin, closeKin, moodOf, darkOf });
 
   // --- saying only what is so ------------------------------------------------------------
   // When something was seen, in the words a person would use: by the calendar, not by the hours (a look at eight the
@@ -1828,7 +1853,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     settle(p); settle(q); C.sickTalk(p, q); C.sickNews(p, q); if (p.slept) delete p.slept[q.id]; if (q.slept) delete q.slept[p.id];      // (awake, both: see sawIn)
     p.need.social = clamp(p.need.social + 0.35); q.need.social = clamp(q.need.social + 0.25);
     const fit = 1 - (Math.abs(p.g.warm - q.g.warm) + Math.abs(p.g.zest - q.g.zest) + Math.abs(p.g.honest - q.g.honest)) / 1.6, delta = ((fit - 0.32) * 0.26 + (rnd(S) - 0.38) * 0.16) * 0.5;
-    const a = like(p, q, delta), b = like(q, p, delta * 0.9);
+    const a = like(p, q, delta, WORDS), b = like(q, p, delta * 0.9, WORDS);
     const he = q.sex === 'f' ? 'she' : 'he', how = !busy || busy === 'near' ? '' : busy === 'walk' ? ' in passing' : busy === 'tell' ? ` as ${he} told a tale` : busy === 'listen' ? ` as ${he} listened to a tale` : ` at ${q.sex === 'f' ? 'her' : 'his'} work`;
     const me = !busy || busy === 'near' ? '' : busy === 'walk' ? ' in passing' : busy === 'tell' ? ' as I told a tale' : busy === 'listen' ? ' as I listened to a tale' : ' at my work';
     const qn = callName(p, q), pn = callName(q, p);      // (as each names the other: a child's "Mother")
@@ -1846,7 +1871,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const blows = a.a < -0.55 && p.mood < 0.4 && chance(S, 0.15);
     if (blows && delta > 0) { const was = ps; [ps, qs] = words(true); if (p.say === was) p.say = ps; }
     if (later) { later.push([p, ps]); if (!q.asleep) later.push([q, qs]); } else { note(p, ps); if (!q.asleep) note(q, qs); }
-    if (blows) return C.brawl(p, q);
+    if (blows) return C.brawl(p, q, 0, ['words', talkPlace(p, q)]);
     // Courtship: unattached, grown, not kin, and fond of each other. It takes many evenings. (build 34: each fond talk is
     // counted with where it was had, and the seventh, both fond enough, begins a courtship, which comes before any
     // promise: see town.js)

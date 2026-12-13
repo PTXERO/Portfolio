@@ -447,15 +447,15 @@ export function installLegends(C) {
     }
     if (obj) {
       const d = differ(f, F(tale, right)), yields = p.g.honest > 0.35 || sided * 2 >= heard.length, how = ver ? tale.vers[ver].why : '';
-      emit('dispute', `${p.name} told ${name} by the fire${d ? ` and ${d[0]}` : ''}. ${obj.name}, who ${stone != null ? 'knows what is cut in the stone' : 'was there'}, said ${d ? d[1] : 'that was not how it went'}. ${yields ? `${p.name} let it stand corrected.` : `${p.name} would not take it back.`}`, { who: [p.id, obj.id], v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } });
+      const de = emit('dispute', `${p.name} told ${name} by the fire${d ? ` and ${d[0]}` : ''}. ${obj.name}, who ${stone != null ? 'knows what is cut in the stone' : 'was there'}, said ${d ? d[1] : 'that was not how it went'}. ${yields ? `${p.name} let it stand corrected.` : `${p.name} would not take it back.`}`, { who: [p.id, obj.id], v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } });
       C.note(obj, `That is not how it was, and I said so in front of everyone.`); C.note(p, yields ? `${obj.name} set me right in front of everyone.` : `${obj.name} says I have it wrong. I know what I know.`);
       if (ver) tale.vers[ver].no = [S.t, obj.id]; obj.lore[id][1] = S.t;
-      L[6] = S.t; if (yields) { L[0] = right; C.think(p, 'corrected', -0.05, 2 * DAY); } else { C.like(p, obj, -0.1); C.like(obj, p, -0.1); }
-      if ((how === 'boast' || how === 'grudge') && tale.vers[ver].by === p.id) { for (const q of ears) C.like(q, p, -0.04); if (how === 'boast') { p.renown = Math.max(0, p.renown - 0.3); C.think(p, 'shamed', -0.08, 3 * DAY); } }
+      L[6] = S.t; if (yields) { L[0] = right; C.think(p, 'corrected', -0.05, 2 * DAY); } else { C.like(p, obj, -0.1, ['tale', de, tale.id]); C.like(obj, p, -0.1, ['tale', de, tale.id]); }
+      if ((how === 'boast' || how === 'grudge') && tale.vers[ver].by === p.id) { for (const q of ears) C.like(q, p, -0.04, [how, de, tale.id]); if (how === 'boast') { p.renown = Math.max(0, p.renown - 0.3); C.think(p, 'shamed', -0.08, 3 * DAY); } }
     }
     // the one it is about, the one who told it, and what the village now makes of it
     const hero = tale.truth.hero ? C.living(tale.truth.hero) : null, slight = ver && tale.vers[ver].why === 'grudge';
-    if (hero && hero !== p) { hero.renown += 0.2; if (slight && ears.includes(hero)) { C.think(hero, 'slighted', -0.08, 2 * DAY); C.like(hero, p, -0.15); C.note(hero, `${p.name} made little of me in front of everyone.`); } else if (hero.village === v.id) C.think(hero, 'honoured', 0.1, 60); }
+    if (hero && hero !== p) { hero.renown += 0.2; if (slight && ears.includes(hero)) { C.think(hero, 'slighted', -0.08, 2 * DAY); C.like(hero, p, -0.15, ['slight', 0, tale.id]); C.note(hero, `${p.name} made little of me in front of everyone.`); } else if (hero.village === v.id) C.think(hero, 'honoured', 0.1, 60); }
     L[1] = S.t; L[5]++; p.fill = [fill(p) + 1, S.t]; p.skill.lore = Math.min(10, p.skill.lore + 0.05); p.work.lore = (p.work.lore || 0) + 0.75; p.need.social = clamp(p.need.social + 0.3); p.need.joy = clamp(p.need.joy + 0.1);
     p.say = `Told ${name} ${v.fuel > 0 ? 'by the fire' : 'at the hearth'}.`; C.note(p, ears.length ? `Told ${name}. ${ears.length === 1 ? 'One was' : `${cap(num(ears.length))} were`} listening.` : `Told ${name}. Nobody stayed to the end.`);
     // (the tale is over: those who sat through it heard it, and their line says so; matched on the whole line, as a title can carry a name)

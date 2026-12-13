@@ -20,7 +20,7 @@
 // does. 'Only the great events' keeps what mattered most; seventy stories at a time, and 'Earlier' for seventy more.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
 import { UI, sim, village, VCOL, keepView } from './base.js?b=47';
-import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=47';
+import { A, esc, causesHtml, whyCount, SICK, fightLis, noneLi } from './cards.js?b=47';
 import { SEASONS } from '../world.js?b=47';
 
 const ZOOMS = [['today', 'Today', 'Today'], ['season', 'This season', 'Season'], ['year', 'This year', 'Year'], ['eras', 'Eras', 'Eras']];   // id, its name, its name on a phone's tab
@@ -113,7 +113,6 @@ export function told(text, refs, t, e, seen, o = {}) {
 const who = (ids) => (ids || []).filter(Boolean).map((id) => `p${id}`);
 
 // --- why -----------------------------------------------------------------------------------------------------------------
-const NONE = '<li class="ev cause none" style="--d:1"><span>No cause on record: it simply happened.</span></li>';
 const causeLi = (c, d, when, cls = '', note = '') => `<li class="ev w${Math.min(5, c.w)} cause ${cls}" data-ref="e${c.id}" style="--d:${d}">${timeHtml(when)}<span>${told(c.text, who(c.who), c.t, c, null)}</span>${note}</li>`;
 // The rows of a chain of causes ([[line, depth], ...] as sim.why gives it, each cause after its effect). Each is dated
 // by how long before its effect it was. o.head: the first is itself a cause (a story's why), dated against the story's
@@ -131,7 +130,7 @@ function causeRows(chain, o = {}) {
 function chainOf(e) {
   if (SICK.has(e.type)) return causesHtml(e);
   const chain = sim.why(e.id);
-  return `<ol class="chron">${chain.length > 1 ? causeRows(chain) : NONE}</ol>`;
+  return `<ol class="chron">${fightLis(e)}${chain.length > 1 ? causeRows(chain) : e.type === 'brawl' && fightLis(e) ? '' : noneLi(e)}</ol>`;
 }
 // (a story gathered over a span may have begun before it: then nothing is dated against "when it began")
 const beganOf = (st) => (st.prior || (st.under || []).some((c) => c.prior) ? null : { t: st.t0, began: dayNo(st.t0) !== dayNo(st.t1) });

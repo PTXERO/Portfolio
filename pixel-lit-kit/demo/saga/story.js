@@ -1342,7 +1342,81 @@ export function storyOf(S, o = {}) {
     return { id: c.id, with: q, name: P(q), since: c.t, date: label(c.t), why: e ? e.text.slice(e.text.indexOf(': ') + 2, -1) : '', walks: c.walks, last: c.walks ? c.last : null, promised: !!p.betrothed && p.betrothed === q, ev: c.ev };
   }
 
-  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting };
+  // ---- what brought a story about, told as a little story (build 49) -----------------------------------------------------
+  // cause(story) -> { lines: [{ text, t, date, id, from }], nature, none }: a few short sentences, the nearest first and
+  // the oldest last, each made only from what the sim kept as it happened (from: what each rests on, for the checker:
+  // 'set' and 'bad' a fight's d.set and d.bad, 'first' the pair's first fight on record, 'sick' a line of a sickness's
+  // true chain (C.sickBecause), 'foul' why the water was foul, 'knew' that nobody knew, 'wed' the parents' wedding, 'plan'
+  // a building's plan, whose own line says why it was marked out, 'why'
+  // the story's cause of another kind and 'back' that line's own). nature: nothing caused it but the world's own turning
+  // (the weather, the seasons, the land bearing, beasts coming and going, a birth, a death of old age); none: the line for a
+  // story with no cause on record ('No one knows why.', or a plain line of a few kinds: traders, strangers, the wood cut).
+  const NATURE = new Set(['bounty', 'frost', 'storm', 'drought', 'rain', 'season', 'ripe', 'lamb', 'blight', 'harvest', 'age', 'cull', 'starfall', 'wolves', 'plenty', 'birth']);
+  const DARKW = {
+    grief: (n, e) => { const d = e && e.type === 'death' ? P(e.who[0]) : null; return `${n} was grieving${d ? ` for ${d}` : ''}`; },
+    accused: (n) => `${n} had been blamed for food taken from the store`, hurt: (n) => `${n} was hurting from a wound`, sick: (n) => `${n} was ill`,
+    shamed: (n, e) => (e && e.type === 'theft' ? `${n} had been shamed, caught taking food from the store` : `${n} had been shamed`), slighted: (n) => `${n} had been made little of at a telling`,
+    unburied: (n) => `${n} was troubled: the dead lay unburied`, hungry: (n, e) => (e && e.type === 'famine' ? `the store was empty and ${n} was hungry` : `${n} was hungry`),
+    cold: (n) => `${n} was cold to the bone`, thirsty: (n) => `${n} was parched`, tired: (n) => `${n} was worn out`, lonely: (n) => `${n} had had nobody to talk to`,
+  };
+  const AT = { f: ' at the fire', w: ' at their work', t: ' at a telling' };
+  const NONE = { trader: 'Traders come over the hills when they will.', stranger: 'No one knows what brought them out of the wild.', scarcity: 'Every fire and every roof takes wood.' };
+  const lineAt = (id) => { if (!id) return null; const ix = index(), j = ix.at(id); return j >= 0 ? ix.E[j] : null; };
+  const taleName = (id) => { const t = id ? index().tales.get(id) : null; return t ? title(t) : 'a tale'; };
+  // a fight: what set it off (d.set), then where the bad blood between them began (d.bad), else their first fight on record
+  function fightCause(e, out) {
+    const d = e.d || {}, [a, b] = e.who, A = P(a) || 'One of them', B = P(b) || 'the other';
+    if (d.set) {
+      const [how, mood, mid] = d.set, at = AT[d.set[3]] || '', dk = mood && DARKW[mood] ? DARKW[mood](A, lineAt(mid)) : '';
+      const text = how === 'raid' ? `${A} caught ${B} taking food from ${V(e.v)}'s store by night.`
+        : how === 'low' ? `${dk ? `${cap(dk)}. ` : ''}${A} was sick at heart, and went for ${B}.`
+          : `${dk ? `${cap(dk)}. ` : ''}${A} and ${B} had words${at}, and it came to blows.`;
+      out.push({ text, t: e.t, date: label(e.t), id: e.id, from: 'set' });
+    }
+    if (d.bad) {
+      const [w, t, how, line, more] = d.bad, X = P(w) || 'one', Y = P(w === a ? b : a) || 'the other', l = lineAt(line);
+      const s = how === 'words' ? `they had words${AT[more] || ''}` : how === 'blows' ? 'they first came to blows' : how === 'tale' ? `they argued over how ${taleName(more)} goes`
+        : how === 'boast' ? `${Y} told ${taleName(more)} to look the better for it` : how === 'grudge' ? `${Y} told ${taleName(more)} out of a grudge`
+          : how === 'slight' ? `${Y} made little of ${X} in a telling of ${taleName(more)}` : how === 'blame' ? `word went round that ${Y} had taken food from the store`
+            : how === 'thief' ? (l && l.type === 'truth' ? `the truth came out that ${Y} had stolen from the store` : `${Y} was caught taking food from the store`) : '';
+      if (s) out.push({ text: `The bad blood between them began when ${s}.`, t, date: label(t), id: l ? l.id : null, from: 'bad' });
+    }
+    if (!d.bad) {
+      const ix = index(), key = `quarrel:${Math.min(a, b)}-${Math.max(a, b)}`, all = ix.leads.get(key) || [], f = all.length ? ix.E[all[0]] : null;
+      if (f && f.id !== e.id && f.t < e.t) out.push({ text: `Their quarrel goes back to their first fight, ${f.t < e.t - YEAR ? 'long before' : 'not long before'}.`, t: f.t, date: label(f.t), id: f.id, from: 'first' });
+    }
+  }
+  // a sickness's true chain as the sim kept it (o.sickBecause), each line with the date of the line that says it
+  function sickCause(e, out) {
+    const b = o.sickBecause ? o.sickBecause(e) : null; if (!b) return false;
+    for (const l of b.lines) { const x = lineAt(l.ev), t = x ? x.t : l.t ?? null; out.push({ text: l.text, t, date: t != null ? label(t) : '', id: x ? x.id : null, from: l.knew ? 'knew' : l.foul ? 'foul' : 'sick', ids: l.ids }); }
+    return true;
+  }
+  function cause(st) {
+    const ix = index(), out = [], lead = lineAt(st.lead);
+    if (lead && lead.type === 'brawl' && !(lead.d && lead.d.war)) fightCause(lead, out);
+    const sickLine = lead && SICK.has(lead.type) && lead.d && lead.d.why ? lead : st.why && st.why.id ? (() => { const x = lineAt(st.why.id); return x && SICK.has(x.type) && x.d && x.d.why ? x : null; })() : null;
+    if (!out.length && st.kind === 'death' && lead && lead.type === 'death') { const c = lineAt(lead.because[0]); if (c && SICK.has(c.type) && c.d && c.d.why) sickCause(c, out); }
+    if (!out.length && sickLine) sickCause(sickLine, out);
+    if (!out.length && st.kind === 'birth' && lead) {
+      const par = lead.who.slice(0, 2).filter((id) => person(id) && !lead.who.slice(2).includes(id)), ps = person(lead.who[0]);
+      const wed = par.length === 2 ? S.events.find((x) => x.type === 'wedding' && x.t < lead.t && x.who.includes(par[0]) && x.who.includes(par[1])) : null;
+      if (wed && ps) out.push({ text: told(wed), t: wed.t, date: label(wed.t), id: wed.id, from: 'wed' });
+    }
+    if (!out.length && st.why && st.why.id != null) {
+      const w = lineAt(st.why.id);
+      out.push({ text: st.why.text, t: st.why.t, date: st.why.date, id: st.why.id, from: 'why' });
+      if (w && w.type === 'brawl' && !(w.d && w.d.war)) { const more = []; fightCause(w, more); out.push(...more.slice(0, 2)); }
+      else if (w) { const j = ix.at(w.id), c = j >= 0 && ix.oc[j] >= 0 ? ix.E[ix.oc[j]] : null; if (c && c.id !== w.id && !st.ids.includes(c.id)) out.push({ text: SICK.has(c.type) && c.d && c.d.why ? c.d.why : told(c), t: c.t, date: label(c.t), id: c.id, from: 'back' }); }
+    }
+    // (a building: the plan's own line, which says why it was marked out)
+    if (!out.length && st.kind === 'building') { const pl = st.ids.map(lineAt).find((x) => x && x.type === 'plan' && /, marked out ground for /.test(x.text) && /^[^,]+, [^,]/.test(x.text)); if (pl) out.push({ text: told(pl), t: pl.t, date: label(pl.t), id: pl.id, from: 'plan' }); }
+    const old = lead && lead.type === 'death' && /full of years/.test(lead.text);
+    const nature = !out.length && (NATURE.has(st.kind) || old);
+    return { lines: out.slice(0, 4), nature, none: out.length ? '' : nature ? 'The way of nature.' : NONE[st.kind] || 'No one knows why.' };
+  }
+
+  return { stories, digest, lines, gloss, ago, cause, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null) }); }

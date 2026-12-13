@@ -245,11 +245,16 @@ function because(b) {
   const say = b.say ? `<li class="ev say" style="--d:1"><span>They say: ${named(b.say.text, b.say.ids)}</span>${b.say.k === 'none' ? '' : `<small>${b.say.right ? (b.say.seen ? 'They are right: they could see it.' : 'They are right, by accident.') : 'They are wrong.'}</small>`}</li>` : '';
   return `<li class="ev cause sick" style="--d:1">${lines}<small>(${esc(b.village)} does not know this.)</small></li>${say}`;
 }
+// (build 49) a fight's own cause as it was kept: what set it off and where the bad blood began (sim.story.cause); and the
+// line for a line with no cause on record: the way of nature for the weather, the seasons and the land, else no one knows
+const NATURE = /^(bounty|frost|storm|drought|rain|season|ripe|lamb|blight|harvest|age|cull|starfall|wolves|plenty|birth)$/;
+const fightLis = (e) => (e.type === 'brawl' && sim.story.cause ? sim.story.cause({ lead: e.id, kind: 'quarrel', ids: [e.id], why: null }).lines.map((l) => `<li class="ev cause" style="--d:1"><span>${esc(l.text)}</span>${l.date ? `<small>${esc(l.date)}</small>` : ''}</li>`).join('') : '');
+const noneLi = (e) => `<li class="ev cause none" style="--d:1"><span>${NATURE.test(e.type) || /full of years/.test(e.text) ? 'The way of nature.' : 'No one knows why.'}</span></li>`;
 function causesHtml(e) {
   const b = SICK.has(e.type) && sim.C.sickBecause?.(e);
   if (b) return `<ol class="chron">${because(b)}</ol>`;
-  const chain = sim.why(e.id).slice(1);
-  return `<ol class="chron">${chain.length ? chain.map(([c, d]) => evLi(c, d, 'cause')).join('') : '<li class="ev cause none" style="--d:1"><span>No cause on record: it simply happened.</span></li>'}</ol>`;
+  const chain = sim.why(e.id).slice(1), f = fightLis(e);
+  return `<ol class="chron">${f}${chain.length ? chain.map(([c, d]) => evLi(c, d, 'cause')).join('') : f ? '' : noneLi(e)}</ol>`;
 }
 // how many links a line's 'why' holds: a sickness's true chain (up to three) and what is said of it, else the causes on record
 const whyCount = (e) => { const b = SICK.has(e.type) && sim.C.sickBecause?.(e); return b ? b.lines.length + (b.say ? 1 : 0) : sim.why(e.id).length - 1; };
@@ -431,4 +436,4 @@ export function install() {
 }
 
 // (what the books share with the cards: links from a record's own refs, the words, a sickness's 'because', the pictures)
-export { A, pA, esc, cap, many, when, evText, causesHtml, whyCount, faceSvg, glyphSvg, thoughtWord, SICK };
+export { A, pA, esc, cap, many, when, evText, causesHtml, whyCount, faceSvg, glyphSvg, thoughtWord, SICK, fightLis, noneLi };

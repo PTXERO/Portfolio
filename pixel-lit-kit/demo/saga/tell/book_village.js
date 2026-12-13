@@ -54,7 +54,7 @@ function beganBody(v) {
   let out = '';
   if (st) out += `<ol class="chron">${storyRow(st, bw.rows.push(st) - 1, new Set(), false, bw)}</ol>`;
   else { const e = UI.resolve(`e${f.id}`)?.rec || null; out += `<ol class="chron"><li class="ev w3 cl"${e ? ` data-ref="e${f.id}"` : ''}>${headHtml({ rel: f.date, full: f.date }, null, null)}<span class="cl-t">${told(f.text, f.refs, f.t, e, null)}</span></li></ol>`; }
-  if (!f.why && from) out += '<p class="muted">The record gives no cause for their leaving.</p>';
+  if (!f.why && from) out += '<p class="muted">No one knows why they left.</p>';
   if (H.daughters.length) out += `<p class="fam">Founded from here: ${H.daughters.map((d) => `${A(`v${d.id}`, d.name)} (${esc(d.date)})`).join(', ')}.</p>`;
   return out;
 }

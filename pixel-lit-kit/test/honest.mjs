@@ -243,6 +243,12 @@ rule('group-generic', { kind: 'scene', sev: 'odd', tpl: '(3+ sitting together)',
 // sickness (build 22, SK0): the chronicle's true chain, the village's guess, and the sick who lie abed
 rule('sick-cause', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} fell ill with {ill}. / {Ill} has come to {V}: {P} has it. ... / {Ill} has left {V}. N fell ill ... (and its "because")', claim: 'every sick, ill and outbreak entry carries its source (d.src) and a line of how it came (d.why); the source was real (a person, the dead, a grave, a stranger\'s or a trader\'s coming, a storm, a wound) and the line names the one who fell ill, and the source when it is a person; an outbreak\'s count ("N fell ill", "M died", "all lived") is its own' });
 rule('sick-chain', { kind: 'event', sev: 'false', tpl: '{P} sat by the fire with {Q}, who had {ill}, before anyone knew {Q} was sick, on N days. / {P} shared a bed with {Q} ... / {P} drank from the water below ...', claim: 'as it took: {Q} had {ill} and was catching; the setting was so (a bed: wed, or a mother and a small child; under one roof: the same roof; out of doors: within 3 m; tending or a talk: beside them; water or a pot: fouled then); the words name that setting (a bed is not said of a fire); N no more than the days (nights, times) the checker saw them so; "before anyone knew" only when it took before {Q} first fell ill; one generation more than its source; a body: "who died of {ill}" only if that is what they died of, "carried and buried" only if {P} buried them' });
+// (build 49) causes that tell a story: kept by the sim as they happen, and every line of a story's "Why?" resting on them
+rule('fight-set', { kind: 'event', sev: 'false', tpl: '(a fight\'s line, what set it off: d.set) {P} was grieving for {D} (hungry, cold to the bone, ...). {P} and {Q} had words at the fire, and it came to blows. / {P} was sick at heart, and went for {Q}. / {P} caught {Q} taking food from {V}\'s store by night.', claim: 'as the line is written: what is kept as weighing on {P} is the darkest thing that does (a thought under -0.07 not yet past, with the line it came of; else a need under moodOf\'s mark: food 0.25, warmth 0.25, water 0.2, rest 0.2, company 0.2), and nothing is kept where nothing does; "had words": the two are awake within talking distance (4.7 m) and where they are is as kept (at the fire, at their work, at a telling); "sick at heart": {P}\'s mood is under 0.24; "caught": the line hangs on a raid of {Q}\'s on the store of {P}\'s village' });
+rule('fight-bad', { kind: 'event', sev: 'false', tpl: '(a fight\'s line, where the bad blood began: d.bad) The bad blood between them began when ...', claim: 'what the line keeps is the record of that regard as it stands when the blow falls (whose, the hour, how, the line), the regard under -0.3, kept no later than now; and none is kept where neither regard has one' });
+rule('bad-began', { kind: 'event', sev: 'false', tpl: '(where bad blood began, kept as a regard first falls under -0.3) they had words (at the fire) / they came to blows / they argued over how {T} goes / {Q} told {T} to look the better for it (out of a grudge) / {Q} made little of {P} at a telling / word went round that {Q} stole / {Q} was caught at the store', claim: 'as it is kept, this hour: words: the two are awake within 4.7 m, where as said; blows: the line is a fight of the two now; a tale: the line is a dispute of the two over that tale now; boast, grudge: a dispute now, {Q} telling it, the way told being for that reason; a slight: {Q} is telling that tale now, of {P}; blame: word going round now that {Q} took it; caught: a theft line now naming {Q} as caught, or the truth come out now that {Q} stole' });
+rule('sick-foul', { kind: 'event', sev: 'false', tpl: '(why the water was foul, kept as a case took: d.fw) The well stands among N houses of {V}( and the rain was washing it in)(, the warm days made it worse).', claim: 'as it took: N homes of that village stand within 30 m of where the water was drawn; for a drink at the water itself, the ground is wet with rain (or not) and the warmth as kept, in whole degrees; from the jar, no weather is kept' });
+rule('story-cause', { kind: 'event', sev: 'false', tpl: '(a story\'s "Why?", sim.story.cause) a few short sentences, the nearest first, or "The way of nature." / "No one knows why."', claim: 'every sentence rests on what was kept: what set a fight off and where its bad blood began are the very fight\'s own (d.set, d.bad), naming the two and those kept (the dead grieved for); "goes back to their first fight" is the pair\'s first fight on record, before it; a sickness\'s lines are its true chain as each case kept it, and why the water was foul is of that water; "No one knew" only where the village does not say the river is bad; a wedding is of the two parents, before the birth; a cause of another kind is the story\'s own, and the next one back a cause on record of it; "The way of nature." only of the weather, the seasons, the land and its beasts, a birth with no wedding on record, or a death of old age' });
 rule('sick-say', { kind: 'event', sev: 'false', tpl: '... They say {Q} brought it over the hills. / They say the trader brought it. / They say it came off {D} when {P} buried them. / They say the river is bad below the graves. / They say it was the meat. / They say {Q} has the evil eye. / They say nobody knows where it came from.', claim: 'the village\'s guess is said as theirs ("They say") and what it rests on is so as it is said: {Q} came out of the wild at that village (or a trader stopped there) in the last 21 days; {P} buried {D} in the last 14 days; a grave of the village lies by the water and it has no well; meat that lay too long is in its store; {Q} lives there; "right" (by accident, or "they could see it") only when the guess is the true source, and "they could see it" only of one plainly sick with it as it was said' });
 rule('water-why', { kind: 'why', sev: 'false', tpl: 'bring water · {Q} lay sick with {ill} and had had nothing to drink since this morning / bring water · {Q} lay sick with {ill}, with nobody at home free to bring her water / ... , and everyone at home was asleep / ... , with no roof of her own and nobody to bring her water / get up to fetch water · I was parched', claim: 'whom water is brought to lies abed, sick with the illness named and thirsty (under 0.35) as it is weighed; "nothing to drink since ..." is said only by one who shares their roof and saw that last drink (awake under the same roof, or out of doors close by), and says when it was as the calendar says it (before sunrise last night, the morning to noon, the afternoon to sunset, then the evening); "nobody at home free to bring her water" only when they have a roof and no one of their house is awake, well, big enough, in the village, empty-handed and free; "everyone at home was asleep" only when they have a roof, others live under it, and every one of those is asleep; "no roof of her own" only when they have none; "her", "his" or "him" as they are; the one bringing it is awake and well; "get up to fetch water" only by one sick and parched (thirst under 0.12)' });
 rule('water-said', { kind: 'mind', sev: 'false', tpl: 'Fetching water for {Q}. / Giving {Q} water. / Brought {Q} water. / {H} brought me water. / Parched. Getting up to drink from the jar.', claim: 'one fetching water for {Q} has that plan, for {Q}; giving or having brought {Q} water, they are at {Q}\'s side (the same building, or within 2.5 m out of doors) and {Q} lives; "{H} brought me water." is written as {H} gives it, at my side, and is what is kept of who last brought it; "Parched." only while thirst is under 0.12 and sick' });
@@ -1683,12 +1689,103 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (say.seen) { const c = ref && !ref.dead && !ref.gone ? ref.sick : null; if (!say.right || !c || (c.s !== ob.s && c.cs !== ob.s)) return ['not-seen', `"they could see it", but ${ref ? `${ref.name} was ${c ? 'sick with another' : 'not sick'}` : 'nobody is named'}${say.right ? '' : ', and the guess is wrong'}`]; }
     return null;
   }
+  // ---- causes that tell a story (build 49): read as the sim keeps them, and every story's "Why?" against what it kept ----
+  const TALK49 = 4.7, BAD49 = -0.3, DARK49 = -0.07;
+  const NEEDS49 = (n) => [[n.food < 0.25, -0.15, 'hungry'], [n.warm < 0.25, -0.12, 'cold'], [n.thirst < 0.2, -0.1, 'thirsty'], [n.rest < 0.2, -0.07, 'tired'], [n.social < 0.2, -0.07, 'lonely']];
+  // (the darkest thing weighing on p now, worked out here from the thoughts and the needs as they are, on a copy)
+  function dark49(p) {
+    let k = null, m = DARK49 + 1e-9;
+    for (const t of p.th) if (t[2] > S.t && t[1] < m) { m = t[1]; k = [t[0], t[3] || 0]; }
+    for (const [on, v, key] of NEEDS49(needNow(p))) if (on && v < m) { m = v; k = [key, 0]; }
+    return k;
+  }
+  // fight-set: what set a fight off, read as its line is written
+  function chkFightSet(p, q, e) {
+    const set = e.d && e.d.set; if (!set) return ['none-kept', 'the line keeps nothing of what set it off'];
+    const [how, mood, mid, at] = set;
+    if (how === 'raid') { const r = C.eventById(e.because[0]); return r && r.type === 'raid' && r.who[0] === q.id && r.v === p.village ? null : ['no-raid', `the line does not hang on a raid of ${q.name}'s on ${p.name}'s store`]; }
+    const dk = dark49(p);
+    if (!dk) { if (mood) return ['nothing-weighs', `nothing weighs on ${p.name} (${mood} kept)`]; }
+    else if (mood !== dk[0] || (mid || 0) !== dk[1]) return ['not-the-darkest', `the darkest thing weighing on ${p.name} is ${dk[0]}${dk[1] ? ` (#${dk[1]})` : ''}, not ${mood || 'nothing'}${mid ? ` (#${mid})` : ''}`];
+    if (how === 'low') return p.mood < 0.24 ? null : ['not-low', `${p.name}'s mood is ${f1(p.mood)}`];
+    if (how !== 'words') return ['unknown-how', String(how)];
+    if (p.asleep || q.asleep || dist(p, q) > TALK49) return ['not-talking', `${q.name} is ${f1(dist(p, q))} m off${p.asleep || q.asleep ? ', asleep' : ''}`];
+    if (C.talkPlace && (at || '') !== C.talkPlace(p, q)) return ['not-there', `kept as "${at}", they are at "${C.talkPlace(p, q)}"`];
+    return null;
+  }
+  // fight-bad: where the bad blood began, as the line keeps it, against the record of the regard as the blow falls
+  function chkFightBad(p, q, e) {
+    const rp = p.rel[q.id]?.b, rq = q.rel[p.id]?.b, want = rp ? [p.id, ...rp] : rq ? [q.id, ...rq] : null, got = e.d && e.d.bad;
+    if (JSON.stringify(want) !== JSON.stringify(got || null)) return ['not-the-record', `the record has ${JSON.stringify(want)}, the line ${JSON.stringify(got || null)}`];
+    if (!got) return null;
+    const [whose, t] = got, x = whose === p.id ? p : q, y = x === p ? q : p, a = x.rel[y.id]?.a ?? 0;
+    if (a >= BAD49) return ['not-bad', `${x.name}'s regard for ${y.name} is ${f1(a)}`];
+    return t > S.t ? ['after', 'kept after the fight'] : null;
+  }
+  // bad-began: where bad blood began, as like() keeps it, this very hour
+  function chkBadBegan(a, b, r) {
+    const [t, how, line, more] = r, l = line ? C.eventById(line) : null, now = Math.abs(t - S.t) < 0.011, at = (e, type) => !!e && e.type === type && Math.abs(e.t - S.t) < 0.011;
+    if (!now) return ['not-now', `kept for hour ${t}, it is ${f1(S.t)}`];
+    if ((a.rel[b.id]?.a ?? 0) >= BAD49) return ['not-bad', `${a.name}'s regard for ${b.name} is not under ${BAD49}`];
+    if (how === 'words') { if (a.asleep || b.asleep || dist(a, b) > TALK49) return ['not-talking', `${b.name} is ${f1(dist(a, b))} m off`]; return C.talkPlace && (more || '') !== C.talkPlace(a, b) ? ['not-there', `kept "${more}", they are at "${C.talkPlace(a, b)}"`] : null; }
+    if (how === 'blows') return at(l, 'brawl') && l.who.includes(a.id) && l.who.includes(b.id) ? null : ['no-fight', 'no fight of the two now'];
+    if (how === 'tale') return at(l, 'dispute') && l.who.includes(a.id) && l.who.includes(b.id) && l.d?.tale === more ? null : ['no-dispute', 'no dispute of the two over that tale now'];
+    if (how === 'boast' || how === 'grudge') { const tl = S.tales.find((x) => x.id === more); return at(l, 'dispute') && l.who[0] === b.id && l.d?.tale === more && !!tl && tl.vers.some((v) => v.by === b.id && v.why === how) ? null : ['no-telling', `${b.name} did not tell that tale ${how === 'boast' ? 'to look the better for it' : 'out of a grudge'} now`]; }
+    if (how === 'slight') { const tl = S.tales.find((x) => x.id === more); return b.task && b.task.k === 'tell' && !!tl && tl.truth.hero === a.id ? null : ['no-slight', `${b.name} is not telling a tale of ${a.name}'s`]; }
+    if (how === 'blame') { const rm = S.rumours.find((x) => x.id === more); return rm && rm.about === b.id && Math.abs(rm.t - S.t) < 0.011 ? null : ['no-word', `no word going round now that ${b.name} took it`]; }
+    if (how === 'thief') return (at(l, 'theft') && l.who[0] === b.id && l.who.length > 1) || (at(l, 'truth') && l.who[1] === b.id) ? null : ['not-caught', `${b.name} was not caught, nor shown to have stolen, now`];
+    return ['unknown-how', String(how)];
+  }
+  // sick-foul: why the water was foul, kept as a case took
+  function chkFoul(q, src, how) {
+    const fw = q.inc && q.inc.fw, want = src && src[0] === 'w' && src[3] === 'village';
+    if (!want) return fw ? ['kept-for-other', `kept for a source of kind ${src && src[3]}`] : null;
+    if (!fw) return ['none-kept', 'nothing kept of why the water was foul'];
+    const n = C.homesBy(src[1], src[2], src[4]); if (fw[0] !== n) return ['homes', `${n} homes of that village within 30 m, kept ${fw[0]}`];
+    if (how === 'water') { if (fw[1] !== (S.weather.wet ? 1 : 0) || fw[2] !== Math.round(S.weather.temp)) return ['weather', `wet ${S.weather.wet ? 1 : 0}, ${Math.round(S.weather.temp)} degrees; kept ${fw[1]}, ${fw[2]}`]; }
+    else if (fw[1] !== -1 || fw[2] !== null) return ['weather-from-jar', 'weather kept for water from the jar'];
+    return null;
+  }
+  // story-cause: every sentence of a story's "Why?" against what it rests on
+  const NATURE49 = new Set(['bounty', 'frost', 'storm', 'drought', 'rain', 'season', 'ripe', 'lamb', 'blight', 'harvest', 'age', 'cull', 'starfall', 'wolves', 'plenty', 'birth']);
+  const MOODRE = { grief: /was grieving(?: for (\S+))?/, accused: /had been blamed for food/, hurt: /was hurting from a wound/, sick: /was ill\b/, shamed: /had been shamed/, slighted: /had been made little of/, unburied: /the dead lay unburied/, hungry: /was hungry/, cold: /was cold to the bone/, thirsty: /was parched/, tired: /was worn out/, lonely: /had had nobody to talk to/ };
+  function chkStoryCause(st, k) {
+    const line = (id) => (id ? C.eventById(id) : null), lead = line(st.lead);
+    for (const l of k.lines) {
+      if (l.from === 'set' || l.from === 'bad' || l.from === 'first') {
+        const e = line(l.id && l.from !== 'bad' ? l.id : st.lead), f = l.from === 'set' ? e : lead;
+        if (!f || f.type !== 'brawl') return ['no-fight', `"${l.text}" rests on no fight`];
+        const [a, b] = f.who, A = C.anyone(a)?.name, B = C.anyone(b)?.name;
+        if (l.from === 'set') { const s = f.d && f.d.set; if (!s) return ['nothing-kept', `"${l.text}": the fight kept nothing`]; if (!l.text.includes(A) || !l.text.includes(B)) return ['names', `"${l.text}" does not name ${A} and ${B}`];
+          if (s[1] && MOODRE[s[1]]) { const m = l.text.match(MOODRE[s[1]]); if (!m) return ['mood', `"${l.text}" does not say what was kept (${s[1]})`]; if (s[1] === 'grief' && m[1]) { const d = line(s[2]); if (!d || d.type !== 'death' || C.anyone(d.who[0])?.name !== m[1].replace(/[.,:]$/, '')) return ['grieved', `"${l.text}": the line kept is not ${m[1]}'s death`]; } }
+          else if (s[1]) return ['mood', `unknown ${s[1]}`]; else if (Object.values(MOODRE).some((re) => re.test(l.text))) return ['mood', `"${l.text}" says something weighed, none was kept`];
+          if (s[0] === 'words' && !/had words/.test(l.text)) return ['how', `"${l.text}"`]; if (s[0] === 'low' && !/sick at heart/.test(l.text)) return ['how', `"${l.text}"`]; if (s[0] === 'raid' && !/caught .* taking food/.test(l.text)) return ['how', `"${l.text}"`]; }
+        else if (l.from === 'bad') { const bd = f.d && f.d.bad; if (!bd || bd[1] !== l.t) return ['not-kept', `"${l.text}": the fight keeps ${JSON.stringify(bd || null)}`]; }
+        else { const pair = (x) => x.type === 'brawl' && x.who.includes(a) && x.who.includes(b); if (!pair(e) || e.t >= f.t || S.events.some((x) => pair(x) && x.t < e.t)) return ['not-first', `"${l.text}": #${l.id} is not their first fight before this one`]; }
+      } else if (l.from === 'sick') { if (!S.events.some((x) => x.d && x.d.why === l.text)) return ['not-kept', `"${l.text}" is no case's own line`]; }
+      else if (l.from === 'foul') { if (!/^(The well stands among|The water there runs below|A dead beast|.+ lies buried|.+ died.*the body lay)/.test(l.text)) return ['foul', `"${l.text}"`]; }
+      else if (l.from === 'knew') { const ob = st.kind === 'outbreak' ? S.outbreaks.find((o) => `outbreak:${o.id}` === st.key.replace(/[|+].*$/, '')) : null; if (ob && ob.say && ob.say.k === 'river') return ['they-say', 'the village says the river is bad']; }
+      else if (l.from === 'wed') { const e = line(l.id), par = lead ? lead.who.slice(0, 2) : []; if (!e || e.type !== 'wedding' || !par.every((id) => e.who.includes(id)) || e.t >= lead.t) return ['not-their-wedding', `"${l.text}"`]; }
+      else if (l.from === 'plan') { const e = line(l.id); if (!e || e.type !== 'plan' || !st.ids.includes(e.id) || (C.said ? C.said(e) : e.text) !== l.text) return ['not-its-plan', `"${l.text}"`]; }
+      else if (l.from === 'why') { if (!st.why || st.why.id !== l.id || st.why.text !== l.text) return ['not-its-why', `"${l.text}"`]; }
+      else if (l.from === 'back') { const w = line(st.why?.id), seen = new Set(), up = (e, d) => { if (!e || d > 60 || seen.has(e.id)) return false; seen.add(e.id); return e.because.includes(l.id) || e.because.some((b) => up(line(b), d + 1)); }; if (!up(w, 0)) return ['not-a-cause', `"${l.text}" is not a cause on record of its why`]; }
+      else return ['unknown', String(l.from)];
+    }
+    if (k.nature && (k.lines.length || !(NATURE49.has(st.kind) || (lead && lead.type === 'death' && /full of years/.test(lead.text))))) return ['not-nature', `"${st.text}" said to be the way of nature`];
+    return null;
+  }
+  // (a run's end: every story on record, every sentence of its "Why?")
+  function causes() { if (!C.story || !C.story.cause) return; for (const st of C.story.stories('all').stories) { const k = C.story.cause(st); event('story-cause', CHRON49, `${st.text} | ${k.lines.map((l) => l.text).join(' ') || k.none}`, chkStoryCause(st, k), null); } }
+  const CHRON49 = { name: '(chronicle)', family: '', age: 30, id: 0 };
+  if (hooks && C.brawlRecs) C.brawlRecs.push((p, q, id) => { const e = C.eventById(id); if (!e) return; event('fight-set', p, e.text, chkFightSet(p, q, e), null); event('fight-bad', p, e.text, chkFightBad(p, q, e), null); });
+  if (hooks && C.badRecs) C.badRecs.push((a, b, r) => event('bad-began', a, `${a.name} toward ${b.name}: ${r[1]}`, chkBadBegan(a, b, r), null));
   // read as they happen: each credit (counted), each take and each first fever (the sim calls these; nothing is changed)
   const sickRec = (k, o) => {
     if (k === 'credit') { const key = `${o.q.id}:${o.s.id}`; if (PRE.has(key)) return; let m = SEEN.get(key); if (!m) SEEN.set(key, (m = new Map())); const sk = srcKey(o.src, o.how); let d = m.get(sk); if (!d) m.set(sk, (d = { days: new Set(), n: 0 })); d.days.add(dayKey(o.how)); d.n++; return; }
     if (k === 'take') {
       const key = `${o.q.id}:${o.s.id}`, d = !PRE.has(key) && SEEN.get(key)?.get(srcKey(o.src, o.how)), n = d ? (o.how === 'tend' || o.how === 'tendedby' ? d.n : d.days.size) : null;
       takes.set(o.q.id, { n, how: o.how }); SEEN.delete(key); PRE.delete(key);
+      if (C.homesBy) event('sick-foul', o.q, `${o.q.name} took ${o.s.name} (${o.how})`, chkFoul(o.q, o.src, o.how), null);
       event('sick-chain', o.q, `${o.q.name} took ${o.s.name} (${o.how}, from ${o.src.slice(0, 2).join(' ')})`, chkTake(o.q, o.s, o.src, o.how), null);
       return;
     }
@@ -2356,7 +2453,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
 
   // ---- live ----
   if (hooks) { for (const q of S.people) hook(q); }
-  return { w, run, look, hook, onNote, staging, sickStaging, selftest, witness, whoWasAbout, incident };
+  return { w, run, look, hook, onNote, staging, sickStaging, selftest, witness, whoWasAbout, incident, causes };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
   // The same in a hooked and an unhooked run (nothing here reads the checker's hooks or draws a random number; --verify
@@ -2808,6 +2905,37 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       incident([{ id: -7, type: 'starfall', who: [] }], new Map([[q.id, { asleep: false, in: 0, at: qa }]])); incident([{ id: -8, type: 'starfall', who: [] }], new Map([[q.id, { asleep: false, in: 0, at: [qa[0] + 45, qa[1]] }]]));
       const old = { say: q.say, renown: q.renown }; try { C.FX.star(q, Math.floor(qa[0]), Math.floor(qa[1]), -7); C.FX.star(q, Math.floor(qa[0]), Math.floor(qa[1]), -8); } finally { Object.assign(q, old); }
       ok('witness-awake: a star\'s finder, named outside the day\'s round when they get there, is read then: there as it fell passes, awake 45 m off fails', R.events - e0 === 2 && R.badEvents - b0 === 1 && (R.subs['too-far'] || 0) - f0 === 1, `${R.events - e0} read, ${R.badEvents - b0} bad: ${JSON.stringify(R.subs)}`); }
+    // causes that tell a story (build 49): a fight's d.set and d.bad, where bad blood began, why the water was foul and a
+    // story's "Why?", on two grown people put side by side and lines made up here (taken out again after)
+    if (C.brawlRecs && C.story && C.story.cause) {
+      const folk = S.people.filter((x) => !x.gone && x.age >= ADULT && !x.in).sort((x, y) => x.id - y.id), a = folk[0], b = folk[1], c = folk[2];
+      if (a && b && c) {
+        const keep = { th: a.th, need: a.need, nt: a.nt, ra: a.rel[b.id], rb: b.rel[a.id], b: [b.x, b.z, b.leg, b.asleep, b.in], a: [a.asleep, a.leg], ev: S.events.length, next: S.next };
+        try {
+          a.asleep = false; a.leg = null; b.asleep = false; b.leg = null; b.in = 0; [b.x, b.z] = [a.x + 1.5, a.z];
+          a.need = { ...a.need, food: 1, warm: 1, thirst: 1, rest: 1, social: 1 }; a.nt = S.ms;
+          const mk = (type, o) => { const e = { id: S.next++, t: S.t, type, text: '', who: [], v: a.village, x: null, z: null, because: [], w: 2, ...o }; S.events.push(e); return e; };
+          const dead = mk('death', { who: [c.id], text: `${c.name} died.` }); a.th = [['grief', -0.32, S.t + 100, dead.id]];
+          const at = C.talkPlace(a, b), fight = mk('brawl', { who: [a.id, b.id], text: `${a.name} and ${b.name} came to blows.`, d: { set: ['words', 'grief', dead.id, at] } });
+          const fs1 = chkFightSet(a, b, fight); fight.d.set[1] = 'hungry'; const fs2 = chkFightSet(a, b, fight); fight.d.set[1] = 'grief'; b.x += 9; const fs3 = chkFightSet(a, b, fight); b.x -= 9;
+          ok('fight-set: grieving, kept with the death it came of, beside each other, passes; "hungry" kept instead fails; 10 m apart fails', fs1 === null && fs2?.[0] === 'not-the-darkest' && fs3?.[0] === 'not-talking', JSON.stringify([fs1, fs2, fs3]));
+          a.rel[b.id] = { a: -0.6, b: [S.t - 5, 'words', 0, 'f'] }; fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f']; const fb1 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 9, 'blows', 0, 0]; const fb2 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f'];
+          ok('fight-bad: the record of the regard as kept passes; another hour and reason fails', fb1 === null && fb2?.[0] === 'not-the-record', JSON.stringify([fb1, fb2]));
+          const bb1 = chkBadBegan(a, b, [S.t, 'words', 0, at]); b.x += 9; const bb2 = chkBadBegan(a, b, [S.t, 'words', 0, C.talkPlace(a, b)]); b.x -= 9; const bb3 = chkBadBegan(a, b, [S.t, 'blows', 0, 0]); const bb4 = chkBadBegan(a, b, [S.t, 'blows', fight.id, 0]);
+          ok('bad-began: words had side by side pass, 10 m apart fail; blows with no fight fail, with the fight of the two now pass', bb1 === null && bb2?.[0] === 'not-talking' && bb3?.[0] === 'no-fight' && bb4 === null, JSON.stringify([bb1, bb2, bb3, bb4]));
+          const st = { key: `quarrel:${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}`, kind: 'quarrel', lead: fight.id, ids: [fight.id], why: null, text: fight.text }, k = C.story.cause(st);
+          const sc1 = chkStoryCause(st, k), lie = { ...k, lines: k.lines.map((l) => (l.from === 'set' ? { ...l, text: l.text.replace(c.name, b.name) } : l)) }, sc2 = chkStoryCause(st, lie);
+          const sc3 = chkStoryCause(st, { lines: [], nature: true, none: 'The way of nature.' }), sc4 = chkStoryCause({ ...st, kind: 'frost', lead: 0 }, { lines: [], nature: true, none: 'The way of nature.' });
+          ok('story-cause: a fight told from what it kept passes; grieving for the wrong one fails; a fight called the way of nature fails, a frost passes', sc1 === null && k.lines.length === 2 && sc2?.[0] === 'grieved' && sc3?.[0] === 'not-nature' && sc4 === null, JSON.stringify([k.lines.map((l) => l.text), sc1, sc2, sc3, sc4]));
+          const v = S.villages.find((x) => x.id === a.village), src = ['w', Math.round(v.x), Math.round(v.z), 'village', v.id], n = C.homesBy(src[1], src[2], v.id);
+          const f1q = chkFoul({ inc: { fw: [n, -1, null] } }, src, 'jar'), f2q = chkFoul({ inc: { fw: [n + 3, -1, null] } }, src, 'jar'), f3q = chkFoul({ inc: { fw: [n, 1, 40] } }, src, 'jar'), f4q = chkFoul({ inc: {} }, src, 'water');
+          ok('sick-foul: the homes counted as it took pass; three more fail; weather kept from the jar fails; nothing kept fails', f1q === null && f2q?.[0] === 'homes' && f3q?.[0] === 'weather-from-jar' && f4q?.[0] === 'none-kept', JSON.stringify([n, f1q, f2q, f3q, f4q]));
+        } finally {
+          a.th = keep.th; a.need = keep.need; a.nt = keep.nt; if (keep.ra) a.rel[b.id] = keep.ra; else delete a.rel[b.id]; if (keep.rb) b.rel[a.id] = keep.rb; else delete b.rel[a.id];
+          [b.x, b.z, b.leg, b.asleep, b.in] = keep.b; [a.asleep, a.leg] = keep.a; S.events.length = keep.ev; S.next = keep.next;
+        }
+      }
+    }
     // sickness (build 22): the four rules on entries, cases and lines made up here (a strain and an outbreak pushed for the
     // purpose and taken out again), then a cough brought in by a stranger and let go round for some days, read as it goes
     if (ILL && C.sickRecs) {
@@ -3124,7 +3252,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
 // One run: a world (lived first, if warm), watched for so many days, a look every few minutes.
 function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
   const w = warmWorld(seed, warm), S = w.S;
-  const { run, look, staging, sickStaging, selftest } = watch(w, { seed, days, hooks, warm, stage });
+  const { run, look, staging, sickStaging, selftest, causes } = watch(w, { seed, days, hooks, warm, stage });
   const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 2 ? sickStaging() : stage ? staging() : [];
   // (a staged change is made at its own instant, between two looks, and the world then lives on to the next look, so
   // that the lines it touches are worked out again as the sim does after any change made in a moment: see staging)
@@ -3134,6 +3262,7 @@ function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
     w.stepMs(end - S.ms);
     if (hooks) look();
   }
+  if (hooks) causes();
   run.pop = S.people.length; run.kids = S.people.filter((q) => q.age >= WALKS && q.age < HELPS).length; run.secs = (Date.now() - t0) / 1000;
   if (arg.selftest) run.selftest = selftest();
   return { w, run };
