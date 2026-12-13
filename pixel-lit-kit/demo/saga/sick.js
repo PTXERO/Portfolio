@@ -123,7 +123,7 @@ export function installSick(C) {
     // Which contact it was: the one whose dose carried the total past the person's threshold, at that moment.
     const K = ILL[s.k], days = lerp(K.inc, h01(q.id, s.id, 5 + (q.exn || 0)));
     q.inc = { s: s.id, t0: Math.round(S.t * 1000) / 1000, on: Math.round(S.t + days * DAY), src: pick[6], how: pick[2], hours: r3(pick[3]), days: pick[4] };
-    const fw = foulWhy(pick[6], pick[2]); if (fw) q.inc.fw = fw;
+    const fw = foulWhy(pick[6], pick[2]); if (fw) q.inc.fwWhy = fw;
     q.exn = (q.exn || 0) + 1; delete q.ex[s.id]; if (!Object.keys(q.ex).length) q.ex = undefined;
     if (recs.length) tell('take', { q, s, src: pick[6], how: pick[2], inc: q.inc });
   }
@@ -396,7 +396,7 @@ export function installSick(C) {
   const ref5 = (sp, x, z) => { let m = sp.m5; if (!m || m[3] !== FK || m[4] !== FI) sp.m5 = m = ['w', Math.round(x), Math.round(z), FK, FI]; return m; };
   function foulAt(x, z) { foulRead(x, z); return [FT, FK ? ['w', Math.round(x), Math.round(z), FK, FI, FV] : null]; }
   C.foulAt = foulAt;
-  // (build 49) why the water carried it, kept as it took (q.inc.fw, then the case's line, d.fw), for water fouled by the
+  // (build 49) why the water carried it, kept as it took (q.inc.fwWhy, then the case's line, d.fw), for water fouled by the
   // village's own houses: [homes, wet, warm]: how many homes of that village stand within 30 m of where it was drawn (what
   // they throw out soaks or washes into it), and for a drink at the water itself (not from the jar, filled earlier) whether
   // the ground was wet with rain (1, else 0) and the warmth in whole degrees as it was drunk (-1 and null from the jar).
@@ -548,7 +548,7 @@ export function installSick(C) {
   C.sickDaily = (p) => {
     if (p.gone) return;
     if (p.ex) { const ep = epoch(); for (const k of Object.keys(p.ex)) { const e = p.ex[k]; if (e.ep !== ep && !S.outbreaks.some((o) => !o.t1 && o.s === +k && o.v === p.village)) delete p.ex[k]; } if (!Object.keys(p.ex).length) p.ex = undefined; }
-    if (p.inc && S.t >= p.inc.on) { const i = p.inc; onset(p, { s: i.s, src: i.src, how: i.how, t0: i.t0, hours: i.hours, days: i.days, fw: i.fw }); }
+    if (p.inc && S.t >= p.inc.on) { const i = p.inc; onset(p, { s: i.s, src: i.src, how: i.how, t0: i.t0, hours: i.hours, days: i.days, fw: i.fwWhy }); }
     // wounds can fester: untended, deep and dirty
     if (!p.sick && p.wounds.length) { let day = -1; for (const w of p.wounds) { if (w.sev <= 0.5 || p.sick) continue; if (day < 0) day = calendar().day; if (p.tended !== day && rnd(S) < 0.025) onset(p, { k: 'rot', src: ['r', w.ev || 0, w.part], how: 'wound' }); } }
     const c = p.sick; if (!c) return;

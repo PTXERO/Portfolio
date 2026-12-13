@@ -1715,7 +1715,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   // fight-bad: where the bad blood began, as the line keeps it, against the record of the regard as the blow falls
   function chkFightBad(p, q, e) {
-    const rp = p.rel[q.id]?.b, rq = q.rel[p.id]?.b, want = rp ? [p.id, ...rp] : rq ? [q.id, ...rq] : null, got = e.d && e.d.bad;
+    const rp = p.rel[q.id]?.badWhy, rq = q.rel[p.id]?.badWhy, want = rp ? [p.id, ...rp] : rq ? [q.id, ...rq] : null, got = e.d && e.d.bad;
     if (JSON.stringify(want) !== JSON.stringify(got || null)) return ['not-the-record', `the record has ${JSON.stringify(want)}, the line ${JSON.stringify(got || null)}`];
     if (!got) return null;
     const [whose, t] = got, x = whose === p.id ? p : q, y = x === p ? q : p, a = x.rel[y.id]?.a ?? 0;
@@ -1738,7 +1738,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   // sick-foul: why the water was foul, kept as a case took
   function chkFoul(q, src, how) {
-    const fw = q.inc && q.inc.fw, want = src && src[0] === 'w' && src[3] === 'village';
+    const fw = q.inc && q.inc.fwWhy, want = src && src[0] === 'w' && src[3] === 'village';
     if (!want) return fw ? ['kept-for-other', `kept for a source of kind ${src && src[3]}`] : null;
     if (!fw) return ['none-kept', 'nothing kept of why the water was foul'];
     const n = C.homesBy(src[1], src[2], src[4]); if (fw[0] !== n) return ['homes', `${n} homes of that village within 30 m, kept ${fw[0]}`];
@@ -2936,7 +2936,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           const at = C.talkPlace(a, b), fight = mk('brawl', { who: [a.id, b.id], text: `${a.name} and ${b.name} came to blows.`, d: { set: ['words', 'grief', dead.id, at] } });
           const fs1 = chkFightSet(a, b, fight); fight.d.set[1] = 'hungry'; const fs2 = chkFightSet(a, b, fight); fight.d.set[1] = 'grief'; b.x += 9; const fs3 = chkFightSet(a, b, fight); b.x -= 9;
           ok('fight-set: grieving, kept with the death it came of, beside each other, passes; "hungry" kept instead fails; 10 m apart fails', fs1 === null && fs2?.[0] === 'not-the-darkest' && fs3?.[0] === 'not-talking', JSON.stringify([fs1, fs2, fs3]));
-          a.rel[b.id] = { a: -0.6, b: [S.t - 5, 'words', 0, 'f'] }; fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f']; const fb1 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 9, 'blows', 0, 0]; const fb2 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f'];
+          a.rel[b.id] = { a: -0.6, badWhy: [S.t - 5, 'words', 0, 'f'] }; fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f']; const fb1 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 9, 'blows', 0, 0]; const fb2 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f'];
           ok('fight-bad: the record of the regard as kept passes; another hour and reason fails', fb1 === null && fb2?.[0] === 'not-the-record', JSON.stringify([fb1, fb2]));
           const bb1 = chkBadBegan(a, b, [S.t, 'words', 0, at]); b.x += 9; const bb2 = chkBadBegan(a, b, [S.t, 'words', 0, C.talkPlace(a, b)]); b.x -= 9; const bb3 = chkBadBegan(a, b, [S.t, 'blows', 0, 0]); const bb4 = chkBadBegan(a, b, [S.t, 'blows', fight.id, 0]);
           ok('bad-began: words had side by side pass, 10 m apart fail; blows with no fight fail, with the fight of the two now pass', bb1 === null && bb2?.[0] === 'not-talking' && bb3?.[0] === 'no-fight' && bb4 === null, JSON.stringify([bb1, bb2, bb3, bb4]));
@@ -2945,7 +2945,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           const sc3 = chkStoryCause(st, { lines: [], nature: true, none: 'The way of nature.' }), sc4 = chkStoryCause({ ...st, kind: 'frost', lead: 0 }, { lines: [], nature: true, none: 'The way of nature.' });
           ok('story-cause: a fight told from what it kept passes; grieving for the wrong one fails; a fight called the way of nature fails, a frost passes', sc1 === null && k.lines.length === 2 && sc2?.[0] === 'grieved' && sc3?.[0] === 'not-nature' && sc4 === null, JSON.stringify([k.lines.map((l) => l.text), sc1, sc2, sc3, sc4]));
           const v = S.villages.find((x) => x.id === a.village), src = ['w', Math.round(v.x), Math.round(v.z), 'village', v.id], n = C.homesBy(src[1], src[2], v.id);
-          const f1q = chkFoul({ inc: { fw: [n, -1, null] } }, src, 'jar'), f2q = chkFoul({ inc: { fw: [n + 3, -1, null] } }, src, 'jar'), f3q = chkFoul({ inc: { fw: [n, 1, 40] } }, src, 'jar'), f4q = chkFoul({ inc: {} }, src, 'water');
+          const f1q = chkFoul({ inc: { fwWhy: [n, -1, null] } }, src, 'jar'), f2q = chkFoul({ inc: { fwWhy: [n + 3, -1, null] } }, src, 'jar'), f3q = chkFoul({ inc: { fwWhy: [n, 1, 40] } }, src, 'jar'), f4q = chkFoul({ inc: {} }, src, 'water');
           ok('sick-foul: the homes counted as it took pass; three more fail; weather kept from the jar fails; nothing kept fails', f1q === null && f2q?.[0] === 'homes' && f3q?.[0] === 'weather-from-jar' && f4q?.[0] === 'none-kept', JSON.stringify([n, f1q, f2q, f3q, f4q]));
           // (the words: a case that kept 7 homes and rain, pushed for the purpose; 7 homes with the rain passes, 9 fails, 7 dry fails)
           S.events.push({ id: S.next++, t: S.t, type: 'ill', who: [a.id], text: '', because: [], d: { k: 'flux', src, fw: [7, 1, 10] } });

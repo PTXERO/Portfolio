@@ -390,7 +390,7 @@ export function installTown(C) {
   function brawl(p, q, ev = 0, how = null) {
     const shared = S.events.filter((e) => e.who.includes(p.id) && e.who.includes(q.id)).pop(), war = p.village !== q.village ? warOf(p.village, q.village) : null;
     if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
-    const dk = how && how[0] !== 'raid' ? C.darkOf(p) : null, rb = p.rel[q.id]?.b ? [p.id, ...p.rel[q.id].b] : q.rel[p.id]?.b ? [q.id, ...q.rel[p.id].b] : null;
+    const dk = how && how[0] !== 'raid' ? C.darkOf(p) : null, rb = p.rel[q.id]?.badWhy ? [p.id, ...p.rel[q.id].badWhy] : q.rel[p.id]?.badWhy ? [q.id, ...q.rel[p.id].badWhy] : null;
     const d = { ...(how ? { set: [how[0], dk ? dk[0] : '', dk ? dk[1] : 0, how[1] || ''] } : {}), ...(rb ? { bad: rb } : {}), ...(war ? { war: war.id } : {}) };
     const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(how || rb || war ? { d } : {}) });
     for (const f of brawlRecs) f(p, q, e);                                    // (tests listen: the line as it is written)
