@@ -137,7 +137,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const BAD = -0.3, WORDS = ['words'];
   const relRev = new WeakMap(), relTouch = (a) => relRev.set(a, (relRev.get(a) || 0) + 1);
   // (build 49: where the bad blood began. The moment a's regard for b first falls under BAD, what did it is kept with the
-  // regard, r.b = [hour, how, line, more]: how is the reason the caller gives ('words': they had words, more being where
+  // regard, r.badWhy = [hour, how, line, more]: how is the reason the caller gives ('words': they had words, more being where
   // (talkPlace); 'blows'; 'tale': they argued over how a tale goes, more the tale; 'boast' or 'grudge': b told a tale to
   // look the better for it or out of a grudge, before a; 'slight': b made little of a in a telling, more the tale; 'blame':
   // word went round that b stole; 'thief': b was caught at the store, or the truth came out that b stole), line the line
@@ -146,8 +146,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const badRecs = C.badRecs = [];
   function like(a, b, delta, why = null) {
     const r = a.rel[b.id] || (a.rel[b.id] = { a: kin(a, b) ? 0.35 : 0 }), was = r.a; r.a = clamp(r.a + delta, -1, 1); relTouch(a);
-    if (r.b && r.a >= 0) delete r.b;
-    else if (why && r.a < BAD && was >= BAD && !r.b) { r.b = [Math.round(S.t * 100) / 100, why[0], why[1] || 0, why[0] === 'words' ? talkPlace(a, b) : why[2] || 0]; for (const f of badRecs) f(a, b, r.b); }
+    if (r.badWhy && r.a >= 0) delete r.badWhy;
+    else if (why && r.a < BAD && was >= BAD && !r.badWhy) { r.badWhy = [Math.round(S.t * 100) / 100, why[0], why[1] || 0, why[0] === 'words' ? talkPlace(a, b) : why[2] || 0]; for (const f of badRecs) f(a, b, r.badWhy); }
     return r;
   }
   const kin = (a, b) => a.mother && (a.mother === b.mother || a.mother === b.id || b.mother === a.id) || a.father && (a.father === b.father || a.father === b.id || b.father === a.id) || false;
