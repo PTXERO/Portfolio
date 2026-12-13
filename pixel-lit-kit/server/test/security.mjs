@@ -49,17 +49,19 @@ check(prefixOf('2001:db8:1:2:aaaa::1') === prefixOf('2001:0db8:0001:0002:ffff:ff
   const small = new Request('http://x/', { method: 'POST', body: '{"a":1}' });
   check(big.headers.get('content-length') === null && (await readCapped(big, 1024)) === null && (await readCapped(small, 1024)) === '{"a":1}', 'L2 a body is read no further than its cap, also when it comes chunked (no Content-Length)');
 }
-// L3/M4 the page opens a snapshot only if it is the size announced, its hash the server's, and free of markup
+// L3/M4 the page opens a snapshot only if it is the size announced, its hash the server's, and free of markup (the host
+// hands it the sim's hash, as the page does since 008ee51)
 {
   const gz = (t) => [new Uint8Array(zlib.gzipSync(Buffer.from(t)))];
   const good = JSON.stringify({ people: [{ name: 'Ada' }], said: 'She said "yes".' }), head = (t) => ({ parts: 1, size: t.length, hash: hashText(t) });
-  const ok = await openSnap(gz(good), head(good));
-  const wrongHash = await openSnap(gz(good), { ...head(good), hash: '00000000' });
-  const hidden = JSON.stringify({ name: '\u003cimg src=x onerror=alert(1)\u003e' }), sneaky = await openSnap(gz(hidden), head(hidden));
-  const markup = '{"name":"<b>"}', marked = await openSnap(gz(markup), head(markup));
-  const bomb = 'a'.repeat(MAX_SNAP + 10), bombed = await openSnap(gz(bomb), { parts: 1, size: 100, hash: hashText(bomb) });
-  const lied = await openSnap(gz(good), { ...head(good), size: good.length - 5 });
-  check(ok === good && !wrongHash && !sneaky && !marked && !bombed && !lied, 'L3/M4 the page opens the snapshot only at its announced size (never past 16 MB unzipped), with the hash the server kept, and with no markup (not even as \\u escapes)');
+  const ok = await openSnap(gz(good), head(good), hashText);
+  const wrongHash = await openSnap(gz(good), { ...head(good), hash: '00000000' }, hashText);
+  const hidden = JSON.stringify({ name: '\u003cimg src=x onerror=alert(1)\u003e' }), sneaky = await openSnap(gz(hidden), head(hidden), hashText);
+  const markup = '{"name":"<b>"}', marked = await openSnap(gz(markup), head(markup), hashText);
+  const bomb = 'a'.repeat(MAX_SNAP + 10), bombed = await openSnap(gz(bomb), { parts: 1, size: 100, hash: hashText(bomb) }, hashText);
+  const lied = await openSnap(gz(good), { ...head(good), size: good.length - 5 }, hashText);
+  const nohash = await openSnap(gz(good), head(good));
+  check(ok === good && !wrongHash && !sneaky && !marked && !bombed && !lied && !nohash, 'L3/M4 the page opens the snapshot only at its announced size (never past 16 MB unzipped), with the hash the server kept, and with no markup (not even as \\u escapes)');
 }
 // M4 the page's own defences, read from the files as published
 {
