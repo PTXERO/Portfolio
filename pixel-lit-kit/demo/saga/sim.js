@@ -330,11 +330,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     : (p.mother && p.mother === q.mother) || (p.father && p.father === q.father) ? (q.sex === 'f' ? 'sister' : 'brother') : '');
   C.kinWord = kinWord;
   function sickAt(p, v) {
-    let out = null; const fx = v.x + 0.5, fz = v.z + 0.5, key = `seat:${v.id}`, tk = `tend:${v.id}`;
+    let out = null; const fx = v.x + 0.5, fz = v.z + 0.5, key = `seat:${v.id}`;
     for (const q of S.people) {
       if (!q.sick || !q.sick.s || q === p || q.gone || q.village !== v.id || !C.knowsSick(p, q) || kinWord(p, q)) continue;
       const s = q.task && q.task.spot;
-      if (s && s.length > 3 && (s[0] === key || s[0] === tk)) (out || (out = [])).push([q, s[2], s[3]]);
+      // (a seat they hold at the fire, where they will sit; else where they sit now. A place held by the pot, for a bowl, or
+      // to be tended, is not where they will sit: they are kept apart from once they are there)
+      if (s && s.length > 3 && s[0] === key) (out || (out = [])).push([q, s[2], s[3]]);
       else if (seatedHere(q, v, fx, fz)) (out || (out = [])).push([q, q.x, q.z]);
     }
     return out;
