@@ -9,12 +9,14 @@ const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;
 // nearest cause first and the oldest last, each with its date; what the village says of a sickness; on the story's own page
 // the lines it is made of, after. With no cause on record, one short line: the way of nature, or that no one knows why.
 const lineList = (w) => (w.lines.length > 1 ? html`<p class="whyh">Line by line, as it was written</p><ol class="chain">${w.lines.slice(-12).map((l) => html`<li>${l.text}<small>${l.date} · ${l.time}</small></li>`)}</ol>${w.lines.length > 12 ? html`<p class="note">The last twelve of ${w.lines.length} lines on record.</p>` : ''}` : '');
+// (what the village says of it, in one sentence: "The village says Cory brought it over the hills. That is not so.")
+const saidLine = (s) => { const t = s.text.replace(/^They say /i, '').replace(/\.$/, ''); if (/^nobody knows/i.test(t)) return `The village did not know where it came from.`; return `The village says ${/^[A-Z][a-z]+ [a-z]/.test(t) && !/^[A-Z][a-z]+(?:'s)? (?:brought|has|had|was|is|came|took|stole|went)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t}.${s.right === false ? ' That is not so.' : ''}`; };
 export function whyBlock(A, c, open = false) {
   const w = A.read.storyWhy(A.sim, c);
   if (!w.causes.length && c.power) return html`<div class="why none"><span class="q" aria-hidden="true">?</span><span>Why? You sent it, with one of your powers.</span></div>${open ? lineList(w) : ''}`;
   if (!w.causes.length) return html`<div class="why none${w.nature ? ' nature' : ''}"><span class="q" aria-hidden="true">?</span><span>Why? ${w.none}</span></div>${open ? html`<div class="whylines">${lineList(w)}</div>` : ''}`;
   return html`<details class="why" ${open ? raw('open') : ''}><summary><span class="q" aria-hidden="true">?</span>Why did this happen?${IC.down}</summary>
-    <div class="whytale">${w.causes.map((l) => html`<p>${l.text}${l.date ? html`<small class="when">${l.date}</small>` : ''}</p>`)}${w.said ? html`<p class="said">${w.said.right === false ? 'The village says otherwise: ' : 'The village says: '}${w.said.text}</p>` : ''}</div>
+    <div class="whytale">${w.causes.map((l) => html`<p>${l.text}${l.date ? html`<small class="when">${l.date}</small>` : ''}</p>`)}${w.said ? html`<p class="said">${saidLine(w.said)}</p>` : ''}</div>
     ${open ? lineList(w) : ''}</details>`;
 }
 export function card(A, c) {
