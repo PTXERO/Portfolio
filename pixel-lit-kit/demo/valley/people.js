@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a village's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=46';
-import * as tree from './tree.js?b=46';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=47';
+import * as tree from './tree.js?b=47';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ function family(A, p) {
 function lifeSoFar(p) {
   const l = p.life; if (!l || !l.milestones.length) return '';
   const ms = l.milestones.slice(-10).reverse();
-  return html`<section class="sect"><h2>${p.dead ? 'A life' : 'Life so far'}</h2><div class="card"><ol class="life">${ms.map((m) => html`<li><small>${m.date}</small>${m.text}${m.why && m.why.text ? html`<span class="lifewhy"><b>Why?</b> ${m.why.text}</span>` : ''}</li>`)}</ol></div>${l.milestones.length > 10 ? html`<p class="note">The ten latest of ${l.milestones.length} moments on record.</p>` : ''}</section>`;
+  return html`<section class="sect"><h2>${p.dead ? 'A life' : 'Life so far'}</h2><div class="card"><ol class="life">${ms.map((m) => html`<li><small>${m.date}</small>${m.text}${m.why && m.why.text ? html`<span class="lifewhy"><b>Why?</b> ${m.why.text}</span>` : ''}</li>`)}</ol></div>${l.milestones.length > 10 ? html`<p class="note">The ten latest of ${l.milestones.length} moments on record.</p>` : ''}${l.since ? html`<p class="note">Years before Year ${l.since} are closed: what mattered in them is kept here in words, and what is counted day to day is from Year ${l.since} on.</p>` : ''}</section>`;
 }
 export function personView(A, id) {
   let open = false;

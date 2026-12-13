@@ -10,6 +10,8 @@
 //            place, the slider takes it back through the years, the list says the same
 //   stories  the feed has stories, each with the one "Why?" block; a story with no moment kept says so honestly; a
 //            power pressed after a point was kept gives a story whose moment is played again (and a real still of it)
+//   years    (build 47) the feed leads to the years: one line a year as sim.story.annals names it; Year 5 opens on its
+//            name, what it was, why so named and its stories; a year closed (sealed at once) reads as it did, its stories kept
 //   powers   the four steps in My valley (choose, read, where on the real picture, what happened), and Take it back
 //   tales    legends and village ways from the lore; a legend's page says what truly happened
 //   away     time away with somebody followed dying in it: a banner, opened by a tap; the memorial card comes first
@@ -241,6 +243,18 @@ async function phone(browser) {
   await page.keyboard.press('Escape'); await settle();
   await page.goBack(); await settle();
   check('story: the browser\'s back is the feed again', await page.evaluate(() => document.querySelector('#panel h1').textContent === 'Stories'), '');
+  // the years (build 47): the feed opens on them; one line a year, as the record names it; a year opens on its stories
+  const yb = await page.evaluate(() => { const b = document.querySelector('#panel .yearsbtn'), A = window.valley.sim.story.annals(); return { first: b ? 1 : 0, text: b ? b.innerText.replace(/\s+/g, ' ') : '', last: A.length ? `Year ${A[A.length - 1].y}: ${A[A.length - 1].name}` : '' }; });
+  check('years: the feed leads to the years, newest first', yb.first > 0 && yb.text.includes(yb.last), `"${yb.text.slice(0, 90)}"`);
+  await page.click('#panel [data-act="annals"]'); await settle(600);
+  const yl = await page.evaluate(() => ({ h: document.querySelector('#panel h1').textContent, rows: [...document.querySelectorAll('#panel .annals [data-act="year"]')].map((b) => b.querySelector('b').textContent.replace(/ \(so far\)$/, '')), want: window.valley.sim.story.annals().map((a) => `Year ${a.y}: ${a.name}`).reverse() }));
+  check('years: one line a year, named as the record names it', yl.h === 'The years' && yl.rows.length >= 10 && yl.rows.join('|') === yl.want.join('|'), yl.rows.slice(-6).join('; '));
+  await look('years'); await shot('years-phone');
+  await page.click('#panel [data-act="year"][data-y="5"]'); await settle(600);
+  const y5 = await page.evaluate(() => { const a = window.valley.sim.story.annal(5); return { h: document.querySelector('#panel h1').textContent, says: (document.querySelector('#panel .quote') || {}).textContent || '', want: a.says, name: a.name, cards: document.querySelectorAll('#panel .story').length, why: !!document.querySelector('#panel details.why, #panel .why') }; });
+  check('years: a year opens with its name, what it was, why it is so named, and its stories', y5.h.toLowerCase() === y5.name.toLowerCase() && y5.says === y5.want && y5.cards > 0 && y5.why, `"${y5.h}": ${y5.says.slice(0, 80)} (${y5.cards} stories)`);
+  await look('year'); await shot('year-phone');
+  await page.goBack(); await settle(); await page.goBack(); await settle();
 
   // --- powers: the four steps, on the real picture; then the moment played again ---
   await page.click('#tabs [data-v="valley"]'); await settle(300);
@@ -428,6 +442,17 @@ async function phone(browser) {
   await page.click('#panel [data-act="pref"][data-k="tags"]'); await settle(300);
   await page.click('#tabs [data-v="valley"]'); await settle(500);
   check('tags: switched off, they are gone', await page.evaluate(() => document.querySelector('#tags').hidden && document.querySelectorAll('#tags .tag').length === 0), '');
+
+  // --- the years closed: a year two years gone is kept as it read, its lines let go (sealed here at once, as at a new year) ---
+  await page.click('#tabs [data-v="stories"]'); await settle();
+  await page.click('#panel [data-act="annals"]'); await settle(600);
+  const before1 = await page.evaluate(() => { const A = window.valley.sim; A.story.annals(); const a = A.story.annal(1); A.C.seal({ now: true }); return { name: a.name, says: a.says, n: a.top.length, sealed: A.S.annals.length }; });
+  await settle(1200);
+  await page.click('#panel [data-act="year"][data-y="1"]'); await settle(600);
+  const y1 = await page.evaluate(() => ({ h: document.querySelector('#panel h1').textContent, says: (document.querySelector('#panel .quote') || {}).textContent || '', kept: document.querySelectorAll('#panel .story.kept').length, note: [...document.querySelectorAll('#panel .note')].map((n) => n.textContent).join(' ') }));
+  check('years: a closed year reads as it did, its stories kept', before1.sealed > 0 && y1.h.toLowerCase() === before1.name.toLowerCase() && y1.says === before1.says && y1.kept === before1.n && /is closed/.test(y1.note), `${before1.sealed} years closed; "${y1.h}", ${y1.kept} stories kept`);
+  await look('closed year'); await shot('year-closed-phone');
+  await page.goBack(); await settle();
 
   const out = [...hosts].filter((h) => h !== 'localhost' && h !== '127.0.0.1');
   check('phone: nothing is asked of any host but this machine (sharing only writes a link)', out.length === 0, out.join(', ') || [...hosts].join(', '));

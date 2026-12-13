@@ -765,3 +765,15 @@ body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
 .sharelink:focus{outline:3px solid var(--focus);outline-offset:1px}
 .copied{display:flex;gap:8px;align-items:center;color:var(--good);font-weight:700;min-height:28px;animation:rise .3s ease}
 .copied svg{width:20px;height:20px}
+/* the years (build 47: the Annals) */
+.yearsbtn{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;margin:2px 0 14px;text-align:left}
+.yearsbtn .tx{flex:1;min-width:0;display:grid;gap:3px}
+.yearsbtn .tx b{font:600 1.0625rem/1.3 var(--serif)}
+.yearsbtn .tx > span:last-child{color:var(--ink2);font-size:.9375rem}
+.yearsbtn > svg{width:20px;height:20px;color:var(--ink2);flex:none}
+.annals .rowlink{align-items:flex-start}
+.annals .yr{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface2);font:600 1rem/1 var(--pixel);color:var(--ember);margin-top:2px}
+.annals .rowlink > svg{align-self:center}
+.story.kept .body{padding:14px 16px 6px}
+.story.kept .body h2{font:500 1.0625rem/1.4 var(--serif)}
+.story.kept .who{padding:0 16px 10px}

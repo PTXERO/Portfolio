@@ -1,7 +1,7 @@
 // Emberwick, the new page: Stories. The chronicle read as a feed of stories (sim.story), each with the one "Why?" block;
 // a story's own page with the snapshot of its moment: a real still where one was kept, the moment played again from a
 // kept point where one reaches it, and otherwise the plain line that no picture of it was kept (moments.js).
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=46';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=47';
 
 const whoChip = (r) => html`<button class="who-chip" data-act="person" data-id="${r.id}">${avatar(r.colors, r.dead ? 'sm gone' : 'sm')}${r.name}</button>`;
 const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;
@@ -40,12 +40,14 @@ export function feedView(A) {
     const chips = [['all', 'Everything'], ['big', 'Big moments'], ...vs.map((x) => [`v${x.id}`, x.name])];
     let n = 0; const groups = [];
     for (const g of feed.groups) { if (n >= shownN) break; const items = g.items.slice(0, shownN - n); n += items.length; groups.push({ label: g.label, items }); }
-    return html`<div class="chips" role="group" aria-label="Filter stories">${chips.map(([k, l]) => html`<button class="chip" data-act="sfilter" data-v="${k}" aria-pressed="${f === k}">${l}</button>`)}</div>
+    const yrs = A.read.annals(sim), y0 = yrs[0];
+    return html`${y0 ? html`<button class="card yearsbtn" data-act="annals"><span class="tx"><span class="kicker">The years</span><b>${y0.line}${y0.now ? ' (so far)' : ''}</b><span>${yrs.length > 1 ? `${yrs[1].line}${yrs.length > 2 ? ` · and ${many(yrs.length - 2, 'year')} before` : ''}` : 'Every year of the valley, one line each'}</span></span>${IC.chev}</button>` : ''}
+      <div class="chips" role="group" aria-label="Filter stories">${chips.map(([k, l]) => html`<button class="chip" data-act="sfilter" data-v="${k}" aria-pressed="${f === k}">${l}</button>`)}</div>
       ${!feed.n ? html`<div class="card emptybox">${px('zzz')}<b>${f === 'all' ? 'Nothing much has happened yet' : 'Nothing like that in this stretch'}</b><span class="muted">${reach < 2 ? 'Real lives take real time. Look further back, or give them a while.' : 'Real lives take real time. Give them a while.'}</span></div>` : ''}
       ${groups.map((g) => html`<h2 class="daylabel">${g.label}</h2><div class="stack">${g.items.map((c) => card(A, remember(c)))}</div>`)}
       ${feed.n > n ? html`<div class="btnrow"><button class="btn ghost" data-act="smore">Show more (${feed.n - n} more)</button></div>` : ''}
       <div class="btnrow">${reach < 2 ? html`<button class="btn ghost" data-act="sreach" data-v="${reach + 1}">${reach === 0 ? 'Look back over this year' : 'Look back over every year'}</button>` : ''}${reach > 0 ? html`<button class="btn ghost" data-act="sreach" data-v="0">Only the last 30 days</button>` : ''}</div>
-      <p class="note">${reach === 0 ? 'The last 30 days' : reach === 1 ? 'This year' : 'Every year on record'}: ${many(feed.n, 'story', 'stories')}.</p>`;
+      <p class="note">${reach === 0 ? 'The last 30 days' : reach === 1 ? 'This year' : 'Every year told line by line'}: ${many(feed.n, 'story', 'stories')}.${reach === 2 && yrs.some((x) => x.sealed) ? ' Older years are kept in The years, by their names and their stories.' : ''}</p>`;
   };
   const redo = (root) => { setHtml($('#sf-body', root), body()); fillStills(A, root); };
   return {
@@ -55,6 +57,40 @@ export function feedView(A) {
     // a new line was written: the feed is drawn again, unless a "Why?" is open or the reader has scrolled down
     tick: (root) => { if (A.sim.story.stamp() === stamp || $('details[open]', root) || root.scrollTop > 200 || A.W.state.skip) return; redo(root); },
     filter: (k) => { f = k; },
+  };
+}
+
+// --- the years (build 47: the Annals) ----------------------------------------------------------------------------------------
+// One line a year, the newest first ("Year 5: the raiding year"), each opening into that year's stories. A year two years
+// gone keeps its name, what it was and its stories in words; its lines have left the living world.
+export function annalsView(A) {
+  return {
+    render: () => {
+      const yrs = A.read.annals(A.sim);
+      return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">${A.shared ? 'Shared valley' : 'My valley'}</span><h1 tabindex="-1">The years</h1></div></header>
+        <p class="sub lead">One line for every year of the valley, named for what stood out in it. Open a year for its stories.</p>
+        <div class="card annals">${yrs.map((a) => html`<button class="rowlink" data-act="year" data-y="${a.y}"><span class="yr">${a.y}</span><span class="tx"><b>${a.line}${a.now ? ' (so far)' : ''}</b><span>${a.says}</span></span>${IC.chev}</button>`)}</div>
+        <p class="note">${yrs.some((a) => a.sealed) ? 'A year two years gone is closed: its name, its counts and its stories are kept, and the line-by-line record of it is let go, so the valley can go on for ever.' : 'When a year is two years gone it is closed: its name, its counts and its stories are kept, and its line-by-line record is let go.'}</p></div>`;
+    },
+    // (a new year, or a year closed: drawn again)
+    tick: (root) => { const k = A.read.annals(A.sim).map((a) => `${a.y}${a.name}${a.sealed}`).join(); if (root.__ak !== undefined && root.__ak !== k) A.redraw(); root.__ak = k; },
+  };
+}
+const keptCard = (c) => html`<article class="card story compact kept"><div class="body"><span class="meta">${c.badge ? html`<span class="tagk">${c.badge}</span> ` : ''}${c.rel} · ${c.date}${c.where ? ` · ${c.where}` : ''}</span><h2>${c.text}</h2></div>
+  ${c.who.length ? html`<div class="who inbody">${c.who.map((r) => (r.id ? whoChip(r) : html`<span class="who-chip">${r.name}</span>`))}</div>` : ''}
+  ${c.why ? html`<div class="why none"><span class="q" aria-hidden="true">?</span><span><b>Why?</b> ${c.why}</span></div>` : ''}</article>`;
+export function yearView(A, y) {
+  return {
+    render: () => {
+      const Y = A.read.annalYear(A.sim, y); if (!Y) return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><h1 tabindex="-1">Year ${y}</h1></div></header><p class="note">That year is not on record.</p></div>`;
+      const n = Y.sealed ? Y.kept.length : Y.cards.length;
+      return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">${Y.title}${Y.now ? ' · so far' : ''}</span><h1 tabindex="-1">${cap(Y.name)}</h1></div></header>
+        <div class="card pad"><p class="quote">${Y.says}</p>${because('Why this name?', Y.why, Y.also.length ? `Also: ${Y.also.join('; ')}.` : '')}</div>
+        <section class="sect"><h2>${Y.sealed ? 'Its stories' : Y.now ? 'Its stories so far' : 'Its stories'} <span class="muted small">${many(n, 'story', 'stories')}</span></h2>
+        ${n ? html`<div class="stack">${Y.sealed ? Y.kept.map(keptCard) : Y.cards.slice(0, 40).map((c) => card(A, remember(c)))}</div>` : html`<div class="card emptybox">${px('zzz')}<b>Nothing worth telling</b></div>`}</section>
+        <p class="note">${Y.sealed ? `Year ${y} is closed. What is kept of it is its name, its counts and the ${many(n, 'story', 'stories')} that mattered most, as they were told when it closed; its line-by-line record has been let go.` : Y.now ? 'This year is still going on: its name may change before it ends.' : `Year ${y} is still told line by line. When it is two years gone it will be closed and kept as it reads now.`}${!Y.sealed && Y.cards.length > 40 ? ` The forty that mattered most of ${Y.cards.length}.` : ''}</p></div>`;
+    },
+    after: (root) => { fillStills(A, root); },
   };
 }
 
@@ -115,6 +151,8 @@ export function install(A) {
   A.acts.replay = (el) => { const c = cards.get(el.dataset.key); if (c) replay(A, c); };
   A.acts.stopReplay = () => { A.moments.stop(); };
   A.acts.noop = () => {};
+  A.acts.annals = () => A.push('annals', annalsView(A));
+  A.acts.year = (el) => A.push(`year:${el.dataset.y}`, yearView(A, +el.dataset.y));
   A.acts.villageStories = (el) => { A.go('stories'); A.shownView()?.set?.({ f: `v${el.dataset.id}`, reach: 1 }); };
   A.openStory = (c) => openStory(A, c);
   // a story by its key: one drawn lately, or found in the whole record (a link to it: share.js)

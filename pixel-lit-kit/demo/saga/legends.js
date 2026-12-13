@@ -9,8 +9,8 @@
 //                      when they were last set right in front of everyone]
 //   person.fill, village.fed   how many tales a person, or a fire, has had lately. There are only so many
 //                      evenings, so tales compete for them, and the plain ones are let lie
-import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=46';
-import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=46';
+import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=47';
+import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=47';
 
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 // (in words up to a hundred, as people say them: "twenty-one others", never "21 others" beside "twenty others")
@@ -486,7 +486,7 @@ export function installLegends(C) {
       }
     }
     if (tale.kind === 'death' && n >= 4) {
-      const e = S.events.find((x) => x.id === tale.ev), what = e?.d?.taboo;
+      const tb = S.past && S.past.tb[tale.id], e = S.events.find((x) => x.id === tale.ev) || (tb ? { x: tb[1], z: tb[2], d: { taboo: tb[0] } } : null), what = e?.d?.taboo;      // (its line sealed: what it said, kept: build 47)
       if (what && e.x != null && dist(v.x, v.z, e.x, e.z) < 45 && !v.customs.some((c) => c.k === 'taboo' && dist(c.x, c.z, e.x, e.z) < 6)) {      // only where this village goes
         const place = placeAt(e.x, e.z, 2), where = place ? place.name : 'that place', verb = { chop: 'fells a tree', fish: 'casts a line', hunt: 'hunts', mine: 'breaks stone' }[what];
         v.customs.push({ k: 'taboo', what, x: e.x, z: e.z, r: 7, since: S.t, text: `No one ${verb} at ${where}.` });

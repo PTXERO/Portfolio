@@ -1,8 +1,8 @@
 // Emberwick Saga: the story layer. Every event records what caused it; the notable ones become tales
 // (legends.js); places get names; people explain the sky with whatever just happened; rumour blames
 // the wrong person; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=46';
-import { DAY, YEAR, calendarOf } from './clock.js?b=46';
+import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=47';
+import { DAY, YEAR, calendarOf } from './clock.js?b=47';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, sick: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 
 export function installLore(C) {
@@ -28,7 +28,51 @@ export function installLore(C) {
     const walk = (i, d) => { if (seen.has(i) || d > depth) return; seen.add(i); const e = S.events.find((x) => x.id === i); if (!e) return; out.push([e, d]); for (const b of e.because) walk(b, d + 1); };
     walk(id, 0); return out;
   }
+  // The record that lasts (build 47). On the first day of each year, every year more than C.KEEPY (one) whole years
+  // gone is sealed: its record is kept in S.annals (sim.story.annal: its name, what it was, its counts and its stories in
+  // words), and its lines leave the living world, so the record a world carries stays the same size however long it
+  // lives. Nothing the villagers do reads a line older than a year (test/saga/AN.cjs lives a world with every line kept
+  // and with the years sealed, and they live the same); the few things that once looked further back keep what they
+  // need here, in S.past, taken from the lines as they are sealed:
+  //   caught  the last one caught at a village's store ([hour, who, line]): blame (lore.js blameNow) reads it after the
+  //           last rumour, however long ago that was
+  //   thin    the hours of a village's short harvests (two years back: a leaving's reasons, town.js)
+  //   tb      what a death tale's place is shunned for ([what, x, z]): a taboo can grow from it any year (legends.js)
+  //   fought  how many fights a living pair had in the sealed years (the Chronicle's "their 15th fight": story.js)
+  // S.annals and S.past are made by the first seal, so a world that has sealed nothing saves as it did before.
+  // (o.now: seal now whatever the day: the tests' way to seal a kept world without living to its new year)
+  function seal(o = {}) {
+    if (!(C.KEEPY < Infinity)) return;
+    const c = calendar(); if (c.doy !== 0 && !o.now) return;
+    const upto = c.year - 1 - C.KEEPY, A = S.annals || [];
+    let y = A.length ? A[A.length - 1].y + 1 : 1; if (y > upto) return;
+    S.annals = A;
+    for (; y <= upto; y++) A.push(C.story.annal(y, A));
+    const end = upto * YEAR, P = S.past || (S.past = { caught: {}, thin: {}, tb: {}, fought: {}, life: {} });
+    // (what mattered in a life, in the years now sealed: kept for the living, and for the dead until their death is sealed)
+    const life = {};
+    for (const p of S.people) {
+      if (p.gone && !(S.dead[p.id] && S.dead[p.id].died >= end)) continue;
+      const L = C.story.life(p.id), rows = L ? L.milestones.filter((m) => m.t < end).slice(-16).map((m) => [m.t, m.kind, m.text, m.why && m.why.text ? m.why.text : 0]) : [];
+      if (rows.length) life[p.id] = rows;
+    }
+    P.life = life;
+    let n = 0; while (n < S.events.length && S.events[n].t < end) n++;
+    const gone = S.events.slice(0, n), death = new Map();
+    for (const e of gone) {
+      if (e.type === 'theft' && e.v != null && e.who.length > 1) P.caught[e.v] = [e.t, e.who[0], e.id];
+      else if (e.type === 'harvest' && e.v != null && / not enough/.test(e.text)) (P.thin[e.v] || (P.thin[e.v] = [])).push(e.t);
+      else if (e.type === 'death' && e.d && e.d.taboo) death.set(e.id, e);
+      else if (e.type === 'brawl' && !(e.d && e.d.war) && e.who.length > 1) { const k = `${Math.min(e.who[0], e.who[1])}-${Math.max(e.who[0], e.who[1])}`; P.fought[k] = (P.fought[k] || 0) + 1; }
+    }
+    for (const t of S.tales) { const e = death.get(t.ev); if (e && e.x != null) P.tb[t.id] = [e.d.taboo, e.x, e.z]; }
+    for (const k in P.thin) { P.thin[k] = P.thin[k].filter((t) => S.t - t < 2 * YEAR); if (!P.thin[k].length) delete P.thin[k]; }
+    for (const k in P.fought) { const [a, b] = k.split('-').map(Number); if (!C.living(a) || !C.living(b)) delete P.fought[k]; }
+    for (const k in P.tb) if (!S.tales.some((t) => t.id === +k && !t.lost)) delete P.tb[k];
+    S.events = S.events.slice(n);
+  }
   function prune() {                                         // forget the small stuff, keep what mattered
+    seal();
     if (S.events.length < 5000) return;
     const keep = new Set(); for (const e of S.events) if (e.w >= 2) for (const b of e.because) keep.add(b);
     S.events = S.events.filter((e) => e.w >= 2 || keep.has(e.id) || S.t - e.t < 20 * DAY);
@@ -108,6 +152,7 @@ export function installLore(C) {
     let N = null, K = null, X = null;
     for (let i = S.rumours.length - 1; i >= 0; i--) { const r = S.rumours[i]; if (r.v !== v.id) continue; if (!N) N = r; if (r.out != null && (!K || r.out > K.out)) K = r; }
     if (N) for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (e.t < N.t) break; if (e.type === 'theft' && e.v === v.id && e.who.length > 1) { X = e; break; } }
+    if (N && !X) { const k = S.past && S.past.caught[v.id]; if (k && k[0] >= N.t) X = { t: k[0], who: [k[1], 0], id: k[2] }; }      // (one caught in a year since sealed: build 47)
     const here = (id) => folk.find((p) => p.id === id) || null;
     if (!N) return { why: 'first', p: null, was: null };
     const tK = K ? K.out : -Infinity, tX = X ? X.t : -Infinity;
@@ -170,5 +215,5 @@ export function installLore(C) {
     let r = rnd(S) * total; for (const [k, w] of options) { r -= w; if (r <= 0) { if (C.inc[k](v)) S.lastInc = S.t; return; } }
   }
 
-  return { emit, why, prune, calendar, nm, village, placeAt, namePlace, taboo, believes, festivalToday, omen, said, rumour, rumoursDaily, storyteller };
+  return { emit, why, prune, seal, calendar, nm, village, placeAt, namePlace, taboo, believes, festivalToday, omen, said, rumour, rumoursDaily, storyteller };
 }

@@ -19,9 +19,9 @@
 // days; a story made of several stories unfolds into them. A story of one line opens that line's card, as every line
 // does. 'Only the great events' keeps what mattered most; seventy stories at a time, and 'Earlier' for seventy more.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, village, VCOL, keepView } from './base.js?b=46';
-import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=46';
-import { SEASONS } from '../world.js?b=46';
+import { UI, sim, village, VCOL, keepView } from './base.js?b=47';
+import { A, esc, causesHtml, whyCount, SICK } from './cards.js?b=47';
+import { SEASONS } from '../world.js?b=47';
 
 const ZOOMS = [['today', 'Today', 'Today'], ['season', 'This season', 'Season'], ['year', 'This year', 'Year'], ['eras', 'Eras', 'Eras']];   // id, its name, its name on a phone's tab
 const SPAN = { today: 'day', season: 'season', year: 'year', eras: 'all' };
@@ -255,13 +255,17 @@ function sections(page) {
   if (page === 'away') { const dg = st.digest(view.away.from, { words: AWAY }); return [{ head: '', list: [...dg.heads, ...dg.more].filter(great) }]; }
   const all = st.stories(SPAN[page]).stories;
   if (page === 'eras') {
+    // (build 47: each year under its name in the Annals; a year sealed, its lines gone, by the stories kept with it)
+    const A = new Map(st.annals ? st.annals().map((a) => [a.y, a]) : []), named = (y) => (A.has(y) ? `Year ${y}: ${A.get(y).name}${A.get(y).now ? ' (so far)' : ''}` : `Year ${y}`);
     const years = new Map(); for (const s of worthy(all)) { if (!years.has(s.year)) years.set(s.year, []); years.get(s.year).push(s); }
-    return [...years].sort((a, b) => b[0] - a[0]).map(([y, list]) => {
+    const sealed = [...A.values()].filter((a) => a.sealed).reverse().map((a) => ({ head: named(a.y), list: [], bare: true,
+      foot: `<p class="muted">${esc(a.says)} ${esc(a.why)}</p>${a.top.length ? `<ol class="chron">${a.top.map((k) => `<li class="ev w3 cl st"><span class="cl-t">${esc(k.text)}</span></li>`).join('')}</ol>` : ''}` }));
+    return [...[...years].sort((a, b) => b[0] - a[0]).map(([y, list]) => {
       // (a year's stories ranked among themselves: in the all-years listing worth counts every year together)
       const R = tidy(st.rank(st.fold(list))), some = R.filter((s) => s.worth >= (view.great ? ERA_GREAT : ERA)), whole = view.years.has(y);
       const foot = R.length > some.length ? `<button type="button" class="more yr" data-act="year" data-year="${y}" aria-expanded="${whole}">${whole ? `Only what mattered most in Year ${y}` : `Show all of Year ${y}`}</button>` : '';
-      return { head: `Year ${y}`, list: whole ? R : some, foot, bare: true };
-    });
+      return { head: named(y), list: whole ? R : some, foot, bare: true };
+    }), ...sealed];
   }
   const F = st.fold(worthy(all));
   if (page === 'today') return [{ head: '', list: tidy(F).filter(great) }];

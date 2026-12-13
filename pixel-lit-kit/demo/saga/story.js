@@ -72,11 +72,11 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=46';
-import { SEASONS } from './world.js?b=46';
-import { NAME } from './town.js?b=46';
-import { ILL } from './sick.js?b=46';
-import { MOTIVE, STAGE } from './legends.js?b=46';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=47';
+import { SEASONS } from './world.js?b=47';
+import { NAME } from './town.js?b=47';
+import { ILL } from './sick.js?b=47';
+import { MOTIVE, STAGE } from './legends.js?b=47';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -251,11 +251,14 @@ export function storyOf(S, o = {}) {
       }
       case 'quarrel': {
         const all = ix.leads.get(key) || [], last = L[L.length - 1], upto = []; for (const i of all) { upto.push(ix.E[i]); if (ix.E[i].id === last.id) break; }
-        if (L.length === 1 && upto.length <= 1) return own(last);
+        // (with the fights of years since sealed, as many as were kept for the two: S.past.fought, build 47; the count
+        // then says how many it adds to the lines it stands for, in sealed)
+        const pk = /^quarrel:(\d+-\d+)/.exec(key), sealed = (pk && S.past && S.past.fought[pk[1]]) || 0;
+        if (L.length === 1 && upto.length <= 1 && !sealed) return own(last);
         const x = P(last.who[0]), y = P(last.who[1]);
         let s = `${x && y ? `${x} and ${y}` : 'They'} came to blows ${t.times(L, 'brawl')} ${W}`;
         if (L.length > 2 && sameDay(L)) s += ', all on one day';
-        if (upto.length > L.length) s += `${L.length === 1 ? ':' : '; the last was'} their ${t.ord(upto, 'brawl', true)} fight`;
+        if (upto.length > L.length || sealed) { s += `${L.length === 1 ? ':' : '; the last was'} their ${t.ord(upto, 'brawl', true)} fight`; if (sealed) { const c = t.counts[t.counts.length - 1], as = ordinal(upto.length + sealed); s = s.slice(0, -` fight`.length - c.as.length) + `${as} fight`; c.as = as; c.n += sealed; c.sealed = sealed; } }
         return done(s);
       }
       case 'raids': {
@@ -934,9 +937,15 @@ export function storyOf(S, o = {}) {
         for (const x of same) ms.splice(ms.indexOf(x), 1);
         Object.assign(m, { ids: all.map((x) => x.ids[0]), n: all.length, t1: all[all.length - 1].t, text: `${again(m.text, t.times(all.map((x) => E[ix.at(x.ids[0])]), m.type), 'that day')}.`, quoted: false, quotes: [{ id: m.ids[0], words }], counts: t.counts });
       }
+      // ---- what mattered in years since sealed (build 47): kept for the living as the seal found them, in words, with no
+      // line of the record behind them any more (S.past.life: [hour, kind, sentence, its why in words or 0])
+      const kept = (S.past && S.past.life && S.past.life[id]) || [];
+      kept.forEach(([t0, kind, text, why], i) => ms.push({ key: `kept:${i}`, kind, type: '', t: t0, t1: t0, date: label(t0), text, quoted: false, quotes: [], ids: [], n: 0, lead: null, also: [], v: null, at: null,
+        why: why ? { id: null, kind: '', text: why, t: t0, date: label(t0) } : null, tale: null, refs: [], kept: true }));
       ms.sort((a, b) => a.t - b.t || (a.lead || 0) - (b.lead || 0));
 
-      // ---- the everyday, counted
+      // ---- the everyday, counted (from the years still on record: "Since Year 9, ..." where the life began before them)
+      const sealedY = sealedTo(), since = sealedY && Math.min(r.born, r.joined ?? r.born) < sealedY * YEAR ? sealedY + 1 : 0;
       const routine = [];
       for (const [key, { kind, L }] of rows) {
         const t = teller(), n = L.length, more = ms.some((m) => m.kind === 'deed' && m.type === kind);
@@ -974,12 +983,13 @@ export function storyOf(S, o = {}) {
           case 'sulked': s = L.every((e) => / walked off alone, sick at heart\.$/.test(e.text)) ? `Walked off alone, sick at heart, ${T()}` : `Went off alone ${T()}`; break;
           default: s = `${L[0].text} That happened ${T()}`;
         }
+        if (since) s = !/^(Fought|Took|Saw|Carried|Brought|Passed|Was|Challenged|Caught|Marked|Finished|Walked|Went) /.test(s) ? `Since Year ${since}: ${s}` : `Since Year ${since}, ${s.charAt(0).toLowerCase()}${s.slice(1)}`;
         const wr = w && rec(w.k) ? { id: w.k, name: rec(w.k).name, n: w.L.length } : null, wh = at && vil(at.k) ? { v: at.k, name: V(at.k), n: at.L.length } : null;
         routine.push({ key, kind, n, ids: L.map((e) => e.id), text: `${s}.`, counts: t.counts, marks: t.marks, with: wr, where: wh, t0: L[0].t, t1: L[n - 1].t, first: label(L[0].t), last: label(L[n - 1].t), refs: refsOf(L) });
       }
       routine.sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1));
       const tales = S.tales.filter((x) => x.truth && x.truth.hero === id).map((x) => ({ id: x.id, title: title(x), ev: x.ev || null, lost: !!x.lost }));
-      return { id, name: r.name, family: r.family, sex: r.sex, epithet: r.epithet || '', dead: dead && !r.left, left: !!r.left, born: r.born, bornDate: r.born >= 0 ? label(r.born) : null, died: dead ? r.died : null, diedDate: dead ? label(r.died) : null, age: Math.floor(r.age), village: r.village, lines: mine.length, milestones: ms, routine, death, tales };
+      return { id, since, name: r.name, family: r.family, sex: r.sex, epithet: r.epithet || '', dead: dead && !r.left, left: !!r.left, born: r.born, bornDate: r.born >= 0 ? label(r.born) : null, died: dead ? r.died : null, diedDate: dead ? label(r.died) : null, age: Math.floor(r.age), village: r.village, lines: mine.length, milestones: ms, routine, death, tales };
     });
   }
 
@@ -1330,6 +1340,98 @@ export function storyOf(S, o = {}) {
     return out.sort((a, b) => b.score - a.score || b.t - a.t || (a.key < b.key ? -1 : 1));
   }
 
+  // ==== the Annals (build 47) =================================================================================================
+  // One line a year, each opening into that year's stories. A year's line is named for what stood out in it, from the
+  // year's own lines counted (and the dead's own records, for what they died of): never from anything else. Once a year
+  // is two years gone the sim seals it (lore.js seal): its record (annal(y), below) is kept in S.annals, and its lines
+  // leave the living world. A sealed year is read from its record; a year still on record is worked out the same way.
+  //   annal(y, before)  one year's record: { y, name, n (the how-manyeth year of that name), k (what it is named for),
+  //                     says (one sentence of what it was), why (the reason for the name, in words), also (other marks the
+  //                     year passed), f (the counts behind them: lines, born, died, wed, raids, famines, fights, built,
+  //                     hunger, cold, ill {kind: deaths}, wars [[a, b]], founded [names], star), top (its stories of most
+  //                     worth, at most eight, each in words: { key, kind, text, t0, t1, n, v [names], who [[id, name]],
+  //                     why (its cause in words, or ''), worth }) }. before: the records of the years before it (for n).
+  //   annals()          every year from the first: the sealed ones as kept, the rest worked out now ({ ...record, sealed,
+  //                     now (the year it is: so far) }), the oldest first
+  // The marks a year must pass to be named for a thing (test/honest.mjs holds every name to them):
+  //   founded: a village founded that year; star: a star fell; raiding: 12 raids or more (or a war begun: "the year A and B
+  //   went to war"); ill: 2 or more died of one sickness; hungry: 2 or more died of hunger, or a village went hungry 3
+  //   times or more; cold: 2 or more died of the cold; mourning: 6 deaths or more; weddings: 3 or more; births: 6 or more;
+  //   quarrels: 40 fights or more (not in a war); building: 6 buildings finished or more. With none passed: "a quiet year"
+  //   if no more than 2 died and there was no raid and no hunger, else "an ordinary year".
+  const ORDW = ['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  const nth = (n) => ORDW[n] || ordinal(n);
+  const AGAIN = new Set(['raiding', 'ill', 'hungry', 'cold', 'mourning', 'weddings', 'births', 'quarrels', 'building']);
+  const deathKind = (cause) => { if (cause === 'of hunger') return 'hunger'; if (cause === 'of the cold') return 'cold'; for (const k in ILL) if (cause === `of ${ILL[k].name}`) return `ill:${k}`; return 'other'; };
+  function yearLines(y) {
+    const ix = index(), E = ix.E, from = (y - 1) * YEAR, to = y * YEAR;
+    let a = 0, b = ix.n; while (a < b) { const m = (a + b) >> 1; if (E[m].t < from) a = m + 1; else b = m; } const lo = a;
+    b = ix.n; while (a < b) { const m = (a + b) >> 1; if (E[m].t < to) a = m + 1; else b = m; }
+    return E.slice(lo, a);
+  }
+  // the counts of a year, from its lines (exported for the tests: honest.mjs counts them again from the raw lines)
+  function yearFacts(L) {
+    const f = { lines: L.length, born: 0, died: 0, wed: 0, raids: 0, famines: 0, fights: 0, built: 0, hunger: 0, cold: 0, ill: {}, wars: [], founded: [], star: 0 };
+    for (const e of L) {
+      switch (e.type) {
+        case 'birth': f.born++; break;
+        case 'death': { f.died++; const k = deathKind(rec(e.who[0])?.cause || ''); if (k === 'hunger') f.hunger++; else if (k === 'cold') f.cold++; else if (k.startsWith('ill:')) f.ill[k.slice(4)] = (f.ill[k.slice(4)] || 0) + 1; break; }
+        case 'wedding': f.wed++; break;
+        case 'raid': f.raids++; break;
+        case 'famine': f.famines++; break;
+        case 'brawl': if (!(e.d && e.d.war)) f.fights++; break;
+        case 'built': f.built++; break;
+        case 'war': if (e.d && e.d.b != null) f.wars.push([V(e.v), V(e.d.b)]); break;
+        case 'founding': if (e.v != null) f.founded.push(V(e.v)); break;
+        case 'starfall': f.star++; break;
+      }
+    }
+    return f;
+  }
+  // what a year passed, each with its worth for choosing the name, its name, what it says and why
+  function yearMarks(f) {
+    const out = [], add = (k, worth, name, says) => out.push({ k, worth, name, says });
+    if (f.founded.length) add('founded', 100 + f.founded.length, `the year ${list(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`, `${list(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`);
+    if (f.star) add('star', 90, f.star > 1 ? 'the year the stars fell' : 'the year the star fell', f.star > 1 ? `${f.star} stars fell` : 'a star fell');
+    if (f.raids >= 12 || f.wars.length) add(f.raids >= 12 ? 'raiding' : 'war', 70 + Math.min(30, f.raids / 10), f.raids >= 12 ? 'the raiding year' : `the year ${f.wars[0][0]} and ${f.wars[0][1]} went to war`,
+      `${f.raids === 1 ? 'one raid' : `${f.raids} raids`} on a neighbour's store${f.wars.length ? `; ${list(f.wars.map(([a, b]) => `${a} and ${b}`))} went to war` : ''}`);
+    let ik = null; for (const k in f.ill) if (f.ill[k] >= 2 && (!ik || f.ill[k] > f.ill[ik])) ik = k;
+    if (ik) add('ill', 50 + 10 * f.ill[ik], `the year of ${ILL[ik]?.name ?? 'the sickness'}`, `${f.ill[ik]} died of ${ILL[ik]?.name ?? 'a sickness'}`);
+    if (f.hunger >= 2 || f.famines >= 3) add('hungry', f.hunger >= 2 ? 50 + 10 * f.hunger : 30 + 2 * f.famines, 'the hungry year',
+      [f.famines ? `a village went hungry ${f.famines === 1 ? 'once' : f.famines === 2 ? 'twice' : `${f.famines} times`}` : '', f.hunger ? `${f.hunger} died of hunger` : ''].filter(Boolean).join(', and '));
+    if (f.cold >= 2) add('cold', 45 + 10 * f.cold, 'the cold year', `${f.cold} died of the cold`);
+    if (f.died >= 6) add('mourning', 25 + 3 * f.died, 'the year of mourning', `${f.died} died`);
+    if (f.wed >= 3) add('weddings', 20 + 4 * f.wed, 'the year of weddings', `${f.wed} couples were wed`);
+    if (f.born >= 6) add('births', 15 + 2 * f.born, 'the year of many births', `${f.born} children were born`);
+    if (f.fights >= 40) add('quarrels', 10 + f.fights / 10, 'the year of quarrels', `${f.fights} fights`);
+    if (f.built >= 6) add('building', 12 + f.built, 'the building year', `${f.built} buildings were finished`);
+    return out.sort((a, b) => b.worth - a.worth);
+  }
+  // (a story as a sealed year keeps it: in words, with the names of those it was about)
+  const keptStory = (st) => ({ key: st.key, kind: st.kind, text: st.text, t0: st.t0, t1: st.t1, n: st.n, v: (st.villages || []).map(V), who: (st.who || []).slice(0, 4).map((id) => [id, P(id) || 'someone']), why: st.why && st.why.text ? st.why.text : '', worth: st.worth });
+  function annal(y, before = S.annals || []) {
+    const L = yearLines(y), f = yearFacts(L), M = yearMarks(f), top = M[0] || null, quiet = f.died <= 2 && !f.raids && !f.famines;
+    const base = top ? top.name : quiet ? 'a quiet year' : 'an ordinary year', k = top ? top.k : quiet ? 'quiet' : 'ordinary';
+    // (a name the valley has had before is counted: "the second hungry year"; a founding, a war, a star, a quiet or an
+    // ordinary year are not)
+    let n = 1; if (AGAIN.has(k)) for (const a of before) if (a.y < y && a.base === base) n++;
+    const name = n > 1 ? `the ${nth(n)} ${base.slice(4)}` : base;
+    const life = `${f.born === 1 ? 'One child was born' : `${f.born || 'No'} children were born`} and ${f.died === 1 ? 'one died' : `${f.died || 'none'} died`}`;
+    const says = `${top ? `${cap(top.says)}. ` : ''}${life}.`;
+    const why = top ? `Named for what stood out most that year: ${top.says}.` : quiet ? `Nothing passed the marks a year is named for, and no more than two died, with no raid and no hunger.` : `Nothing passed the marks a year is named for.`;
+    const sts = L.length ? rank(stories({ year: y }).stories).slice(0, 8).map(keptStory) : [];
+    return { y, name, base, n, k, says, why, also: M.slice(1, 3).map((m) => m.says), f, top: sts };
+  }
+  function annals() {
+    return keep('annals', () => {
+      const A = S.annals || [], y1 = calendarOf(S.t).year, out = A.map((a) => ({ ...a, sealed: true, now: false }));
+      for (let y = A.length ? A[A.length - 1].y + 1 : 1; y <= y1; y++) out.push({ ...annal(y, out), sealed: false, now: y === y1 });
+      return out;
+    });
+  }
+  // the year sealed records reach to (0: none sealed), and the first hour still on record in the living world
+  const sealedTo = () => { const A = S.annals; return A && A.length ? A[A.length - 1].y : 0; };
+
   // ==== courtship (build 34) ==================================================================================================
   // courting(id): the courtship somebody is in today, read from the record (S.courts) and its line, or null:
   //   { id, with (the other's id), name, since (the hour it began), date, why (what they came to like each other over: its
@@ -1342,7 +1444,7 @@ export function storyOf(S, o = {}) {
     return { id: c.id, with: q, name: P(q), since: c.t, date: label(c.t), why: e ? e.text.slice(e.text.indexOf(': ') + 2, -1) : '', walks: c.walks, last: c.walks ? c.last : null, promised: !!p.betrothed && p.betrothed === q, ev: c.ev };
   }
 
-  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting };
+  return { stories, digest, lines, gloss, ago, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
 export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c) }); }

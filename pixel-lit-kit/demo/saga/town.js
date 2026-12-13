@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=46';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=46';
-import { BUILD } from './build.js?b=46';
-import { num } from './legends.js?b=46';
-import { shapeVillage, shapeBuilding } from './shape.js?b=46';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=47';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=47';
+import { BUILD } from './build.js?b=47';
+import { num } from './legends.js?b=47';
+import { shapeVillage, shapeBuilding } from './shape.js?b=47';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -381,7 +381,9 @@ export function installTown(C) {
     }
   }
   function brawl(p, q, ev = 0) {
-    const shared = S.events.filter((e) => e.who.includes(p.id) && e.who.includes(q.id)).pop(), war = p.village !== q.village ? warOf(p.village, q.village) : null;
+    // (the last line the two share, within a year: build 47 gave the look back its limit, so a sealed year is never needed)
+    let shared = null; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (S.t - e.t > YEAR) break; if (e.who.includes(p.id) && e.who.includes(q.id)) { shared = e; break; } }
+    const war = p.village !== q.village ? warOf(p.village, q.village) : null;
     if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
     const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(war ? { d: { war: war.id } } : {}) });
     C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3); like(q, p, -0.35);
@@ -940,7 +942,7 @@ export function installTown(C) {
     if (foe) add('foe', 0.6, `I cannot abide ${foe.name}, and ${foe.sex === 'f' ? 'she' : 'he'} stays`);
     if (v.cond.famine) add('hunger', 0.5, `${v.name} is going hungry`);
     else { const fd = foodDays(v); if (fd <= 30) add('store', 0.4, `the store at ${v.name} holds ${num(Math.floor(fd))} days' food`); }
-    const thin = S.events.filter((e) => e.type === 'harvest' && e.v === v.id && S.t - e.t < 2 * YEAR && / not enough/.test(e.text)).length;
+    const thin = S.events.filter((e) => e.type === 'harvest' && e.v === v.id && S.t - e.t < 2 * YEAR && / not enough/.test(e.text)).length + ((S.past && S.past.thin[v.id]) || []).filter((t) => S.t - t < 2 * YEAR).length;      // (and those in a year since sealed: build 47)
     if (thin) add('harvest', 0.3 + 0.2 * thin, `the harvest at ${v.name} fell short ${timesW(thin)} in two years`);
     const a = lead && lead.id !== q.id && lead.id !== q.spouse ? q.rel[lead.id]?.a ?? 0 : 0; if (a > 0.3) add('friend', 0.3 + 0.5 * a, `${lead.name} leads it, and ${lead.sex === 'f' ? 'she' : 'he'} is my friend`);
     if (t.heard.includes(q.id) && q.id !== t.by) add('heard', 0.3, `I heard ${C.anyone(t.by)?.name ?? 'them'} tell of ${t.said}`);

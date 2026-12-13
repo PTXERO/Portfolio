@@ -18,9 +18,9 @@
 //                   them in the ground, the cause on record, their kin, and their life one tap away.
 // One form of date for one list: on a life the day itself, whole ("Year 4, Autumn 26"), since a life runs over years.
 // A reader: it asks sim.story only while one of these cards is open, keeps none of the world's state and writes nothing.
-import { UI, sim, village, keepView } from './base.js?b=46';
-import { esc, cap, many, faceSvg, glyphSvg, SICK } from './cards.js?b=46';
-import { timeHtml, headHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=46';
+import { UI, sim, village, keepView } from './base.js?b=47';
+import { esc, cap, many, faceSvg, glyphSvg, SICK } from './cards.js?b=47';
+import { timeHtml, headHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=47';
 
 const recOf = (id) => UI.resolve(`p${id}`)?.rec || null;
 const fullName = (p) => `${p.name}${p.family ? ` ${p.family}` : ''}`;
@@ -108,7 +108,8 @@ function lifeSub(L) {
 // how much the page holds, said once before it: the lines that name them. What follows is not announced here: each
 // heading below says what it holds ("What mattered: 4 things, the oldest first").
 function lifeHolds(L) {
-  return L.lines ? `The Chronicle holds ${many(L.lines, 'line')} that name${L.lines === 1 ? 's' : ''} ${L.name}.` : `No line of the Chronicle names ${L.name}.`;
+  const since = L.since ? ` from Year ${L.since} on; the years before are closed, and what mattered in them is kept below in words` : '';      // (build 47)
+  return L.lines ? `The Chronicle holds ${many(L.lines, 'line')} that name${L.lines === 1 ? 's' : ''} ${L.name}${since}.` : `No line of the Chronicle names ${L.name}${since}.`;
 }
 function registerLife() {
   const lifeOf = (c) => sim.story.life(c.rec.id);
