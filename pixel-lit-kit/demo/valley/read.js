@@ -3,11 +3,11 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=46';
-import { NAME } from '../saga/town.js?b=46';
-import { ILL } from '../saga/sick.js?b=46';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=46';
-import { cap, many } from './dom.js?b=46';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=47';
+import { NAME } from '../saga/town.js?b=47';
+import { ILL } from '../saga/sick.js?b=47';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=47';
+import { cap, many } from './dom.js?b=47';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -122,7 +122,7 @@ export function storyCard(sim, st) {
 }
 // The feed: the stories of a stretch of time, newest first, in groups by the day (or the stretch) they belong to.
 export function feed(sim, { reach = 0, big = false, v = 0 } = {}) {
-  const S = sim.S, spanOf = reach === 0 ? { from: Math.max(0, S.t - 30 * 24), to: S.t + 1 } : reach === 1 ? 'year' : 'all';
+  const S = sim.S, spanOf = reach === 0 ? { from: Math.max(0, S.t - 30 * 24), to: S.t + 1, words: 'in the last thirty days' } : reach === 1 ? 'year' : 'all';
   let list = sim.story.stories(spanOf).stories.slice();
   if (big) list = list.filter(BIG);
   if (v) list = list.filter((st) => (st.villages || []).includes(v));

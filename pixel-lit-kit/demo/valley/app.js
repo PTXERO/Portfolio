@@ -4,22 +4,22 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=46';
-import { createMoments } from './moments.js?b=46';
-import { createFollows } from './follows.js?b=46';
-import * as read from './read.js?b=46';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=46';
-import * as people from './people.js?b=46';
-import * as stories from './stories.js?b=46';
-import * as away from './away.js?b=46';
-import * as tree from './tree.js?b=46';
-import * as powers from './powers.js?b=46';
-import * as tales from './tales.js?b=46';
-import * as you from './you.js?b=46';
-import * as tags from './tags.js?b=46';
-import * as map from './map.js?b=46';
-import * as intro from './intro.js?b=46';
-import * as share from './share.js?b=46';
+import { startWorld } from './world.js?b=47';
+import { createMoments } from './moments.js?b=47';
+import { createFollows } from './follows.js?b=47';
+import * as read from './read.js?b=47';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=47';
+import * as people from './people.js?b=47';
+import * as stories from './stories.js?b=47';
+import * as away from './away.js?b=47';
+import * as tree from './tree.js?b=47';
+import * as powers from './powers.js?b=47';
+import * as tales from './tales.js?b=47';
+import * as you from './you.js?b=47';
+import * as tags from './tags.js?b=47';
+import * as map from './map.js?b=47';
+import * as intro from './intro.js?b=47';
+import * as share from './share.js?b=47';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };
