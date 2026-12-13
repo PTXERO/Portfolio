@@ -1,0 +1,151 @@
+// Emberwick, the new page: People. Villages on top, everyone below, a search; a person's page ("Right now", "Why?",
+// "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
+// the picture opens; a village's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
+// Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=44';
+import * as tree from './tree.js?b=44';
+
+const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
+// --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
+export const followBtn = (A, kind, ref, cls = 'btn primary') => { const on = A.follows.has(kind, ref); return html`<button class="${cls} fbtn" data-act="follow" data-kind="${kind}" data-ref="${ref}" aria-pressed="${on}">${on ? IC.check : IC.plus}<span>${on ? 'Following' : 'Follow'}</span></button>`; };
+function syncFollowButtons(A) { for (const b of $$('.fbtn[data-act="follow"]')) { const on = A.follows.has(b.dataset.kind, b.dataset.ref); if (b.getAttribute('aria-pressed') !== String(on)) { b.setAttribute('aria-pressed', String(on)); b.innerHTML = String(html`${on ? IC.check : IC.plus}<span>${on ? 'Following' : 'Follow'}</span>`); if (on && !A.calm()) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); } } } }
+
+const personRow = (r, extra = '') => html`<button class="rowlink" data-act="person" data-id="${r.id}">${avatar(r.colors, r.dead ? 'sm gone' : 'sm')}<span class="tx"><b>${r.full}</b><span>${extra || r.sub}</span></span>${r.state ? html`<span class="state ${r.state}">${r.state}</span>` : ''}${IC.chev}</button>`;
+export { personRow };
+
+// --- the People tab ------------------------------------------------------------------------------------------------------------
+export function listView(A) {
+  let q = '';
+  const rowsHtml = () => { const sim = A.sim, all = A.read.everyone(sim), find = q.trim().toLowerCase(), list = find ? all.filter((r) => r.full.toLowerCase().includes(find)) : all; return list.length ? html`<div class="card">${list.map((r) => personRow(r))}</div>` : html`<div class="card emptybox">${px('zzz')}<b>Nobody by that name</b><span class="muted">Try a shorter name, or look through the villages above.</span></div>`; };
+  const following = () => { const f = A.follows.list; if (!f.length) return html`<p class="note">You follow nobody yet. Open someone's page and press Follow: their news comes first when you return.</p>`; return html`<div class="chips" role="list">${f.map((x) => { const name = A.read.followName(A.sim, x); return name ? html`<button class="chip" role="listitem" data-act="openFollow" data-kind="${x.kind}" data-ref="${x.ref}">${name}</button>` : ''; })}</div>`; };
+  return {
+    render: () => { const sim = A.sim, vs = A.read.villages(sim); return html`<div class="view"><header class="vhead"><div class="ttl"><span class="kicker">${kick(A)}</span><h1 tabindex="-1">People</h1></div></header>
+      <section class="sect first" aria-label="Following"><h2>Following</h2><div id="pl-follow">${following()}</div></section>
+      <section class="sect"><h2>Villages</h2><div class="vscroll">${vs.map((v) => html`<button class="card vcard" data-act="village" data-id="${v.id}"><span class="in"><b>${v.name}</b><span>${v.line}</span></span></button>`)}</div></section>
+      <section class="sect"><h2>Everyone <span class="muted small" id="pl-n">${many(sim.S.people.length, 'person', 'people')}</span></h2>
+      <label class="search">${IC.search}<input type="search" id="pl-q" placeholder="Find someone by name" aria-label="Find someone by name" autocomplete="off" value="${q}"></label>
+      <div id="pl-rows">${rowsHtml()}</div></section></div>`; },
+    after: (root) => { $('#pl-q', root).addEventListener('input', (e) => { q = e.target.value; setHtml($('#pl-rows', root), rowsHtml()); }); },
+    tick: (root) => { if (Math.floor(performance.now() / 1000) % 5 === 0 && document.activeElement !== $('#pl-q', root)) setHtml($('#pl-rows', root), rowsHtml()); setHtml($('#pl-follow', root), following()); },
+  };
+}
+
+// --- a person ------------------------------------------------------------------------------------------------------------------
+const pron = (p) => (p.sex === 'f' ? ['she', 'her', 'her'] : p.sex === 'm' ? ['he', 'him', 'his'] : ['they', 'them', 'their']);
+// "Right now" and "Why?": the card at the top of a person's page and of the short page
+function doing(p, open) {
+  const w = p.why;
+  return html`<div class="doing"><span class="kicker"><i class="dot" aria-hidden="true"></i> Right now${p.indoors ? ' · indoors' : ''}</span>
+    <p class="line">${p.now}</p>
+    ${w ? because('Why?', w.because ? html`“${cap(w.because)}.”` : html`${p.name} chose to ${w.what}. No reason was recorded.`, w.at ? `Chose to ${w.what} ${w.day === 'today' ? '' : `${w.day} `}at ${w.at}.` : '') : because('Why?', 'Nothing chosen yet.')}
+    </div>
+    ${p.also.length ? html`<details class="why" ${open ? raw('open') : ''}><summary><span class="q" aria-hidden="true">?</span>What else ${p.name} thought about${IC.down}</summary><ul class="also">${p.also.map((a) => html`<li><span><b>${cap(a.what)}</b>${a.because ? html`: ${a.because}` : ''}</span></li>`)}</ul></details>` : ''}`;
+}
+const needs = (p) => html`${p.needs.map((n) => html`<div class="card need"><div class="lbl">${n.label}<span>${n.word}</span></div><div class="bar ${n.v < 0.25 ? 'low' : ''}" role="img" aria-label="${n.label}: ${n.word}">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => raw(`<i${i < Math.round(n.v * 8) ? ' class="on"' : ''}></i>`))}</div></div>`)}`;
+const mind = (p) => (p.mind.length ? html`<ol class="mind">${p.mind.map((m) => html`<li><time>${m.at}</time><span>${m.text}</span></li>`)}</ol>` : html`<p class="pad muted">Nothing in particular.</p>`);
+function family(A, p) {
+  const f = p.fam; if (!f) return '';
+  const rows = [], sim = A.sim, add = (n, rel) => { const q = A.read.anyone(sim, n.id); if (q) rows.push(personRow(A.read.row(sim, q), `${cap(rel)}${n.dead ? ` · died Year ${n.year}` : n.left ? ' · left the valley' : ''}`)); };
+  if (f.mother) add(f.mother, 'mother'); if (f.father) add(f.father, 'father');
+  for (const s of f.spouses) add(s, s.rel); for (const c of f.children) add(c, c.rel); for (const s of f.siblings) add(s, s.rel);
+  if (f.guardian) add(f.guardian, 'guardian');
+  return html`<section class="sect"><h2>Family</h2>${rows.length ? html`<div class="card">${rows}</div>` : html`<p class="note">No family is on record for ${p.name}.</p>`}
+    <div class="btnrow"><button class="btn ghost" data-act="tree" data-id="${p.id}">${IC.tree}Family tree</button>${followBtn(A, 'family', p.family, 'btn ghost')}</div></section>`;
+}
+function lifeSoFar(p) {
+  const l = p.life; if (!l || !l.milestones.length) return '';
+  const ms = l.milestones.slice(-10).reverse();
+  return html`<section class="sect"><h2>${p.dead ? 'A life' : 'Life so far'}</h2><div class="card"><ol class="life">${ms.map((m) => html`<li><small>${m.date}</small>${m.text}${m.why && m.why.text ? html`<span class="lifewhy"><b>Why?</b> ${m.why.text}</span>` : ''}</li>`)}</ol></div>${l.milestones.length > 10 ? html`<p class="note">The ten latest of ${l.milestones.length} moments on record.</p>` : ''}</section>`;
+}
+export function personView(A, id) {
+  let open = false;
+  const get = () => A.read.person(A.sim, id);
+  return {
+    render: () => {
+      const p = get(); if (!p) return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><h1 tabindex="-1">Gone</h1></div></header><p class="note">Nobody of that name is on record in this valley.</p></div>`;
+      const head = html`<header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">${p.village ? p.village.name : ''}</span><h1 tabindex="-1">${p.name}</h1></div></header>`;
+      const hero = html`<div class="hero">${avatar(p.colors, p.dead ? 'lg gone' : 'lg')}<p class="sub">${p.epithet ? html`<b>${p.name} ${p.epithet}</b> · ` : ''}${p.sub}</p>${!p.dead && p.traits.length ? html`<div class="traits">${p.traits.map((t) => html`<span class="trait">${t}</span>`)}${p.body.map((t) => html`<span class="trait cool">${t}</span>`)}</div>` : ''}</div>`;
+      if (p.dead) {
+        const d = p.death;
+        return html`<div class="view">${head}${hero}
+          <div class="card doing"><span class="kicker">In memory</span><p class="line">${d ? d.text : p.left ? `${p.name} walked out of the valley and was not seen again.` : `${p.name} died ${p.cause}.`}</p>
+          ${d && d.why && d.why.text ? because('Why?', d.why.text, d.why.date || '') : ''}</div>
+          <div class="btnrow">${followBtn(A, 'family', p.family)}${p.grave ? html`<button class="btn ghost" data-act="showAt" data-x="${p.grave.x}" data-z="${p.grave.z}">${IC.pin}Show the grave</button>` : ''}</div>
+          ${p.hero.length ? html`<section class="sect"><h2>Remembered in</h2><div class="card">${p.hero.map((t) => html`<button class="rowlink" data-act="legend" data-id="${t.id}"><span class="tx"><b>${t.title}</b><span>A tale told of ${pron(p)[1]}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
+          ${family(A, p)}${lifeSoFar(p)}</div>`;
+      }
+      return html`<div class="view">${head}${hero}
+        <div class="card" id="pv-doing">${doing(p, open)}</div>
+        <div class="btnrow">${followBtn(A, 'person', p.id)}<button class="btn ghost" data-act="watch" data-id="${p.id}">${IC.eye}Watch</button></div>
+        <p class="muted small center">Follow ${p.name} and ${pron(p)[2]} news comes first when you return.</p>
+        <section class="sect"><h2>How ${p.name} is doing</h2><div class="needs" id="pv-needs">${needs(p)}</div></section>
+        <section class="sect"><h2>On ${p.name}'s mind</h2><div class="card" id="pv-mind">${mind(p)}</div></section>
+        ${p.court ? html`<section class="sect"><h2>Walking out</h2><div class="card pad">${p.name} is walking out with <button class="inl" data-act="person" data-id="${p.court.with}">${p.court.name}</button>.${p.court.why ? because('Why?', html`${cap(p.court.why)}.`, `Since ${p.court.date}.`) : ''}</div></section>` : ''}
+        ${p.taught ? html`<section class="sect"><h2>Taught by</h2><div class="card"><button class="rowlink" data-act="person" data-id="${p.taught.id}"><span class="tx"><b>${p.taught.name}</b><span>${p.taught.text}</span></span>${IC.chev}</button></div></section>` : ''}
+        ${p.hero.length ? html`<section class="sect"><h2>In the tales</h2><div class="card">${p.hero.map((t) => html`<button class="rowlink" data-act="legend" data-id="${t.id}"><span class="tx"><b>${t.title}</b><span>A tale told of ${pron(p)[1]}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
+        ${family(A, p)}${lifeSoFar(p)}</div>`;
+    },
+    after: (root) => { root.addEventListener('toggle', (e) => { if (e.target.matches?.('#pv-doing details')) open = e.target.open; }, true); },
+    tick: (root) => { const p = get(); if (!p) return; if (p.dead) { if ($('#pv-doing', root)) A.redraw(); return; } if (!$('#pv-doing', root)) return A.redraw(); setHtml($('#pv-doing', root), doing(p, open)); setHtml($('#pv-needs', root), needs(p)); setHtml($('#pv-mind', root), mind(p)); },
+  };
+}
+// The short page: what a tap on somebody in the picture opens.
+export function peek(A, id) {
+  const p0 = A.read.person(A.sim, id); if (!p0) return;
+  if (p0.dead) return A.push(`person:${id}`, personView(A, id));
+  let open = false;
+  const body = () => { const p = A.read.person(A.sim, id); if (!p || p.dead) return html`<p class="note">${p0.name} is gone.</p><div class="btnrow"><button class="btn primary" data-act="person" data-id="${id}">Open ${p0.name}'s page</button></div>`;
+    return html`<div class="peekhead">${avatar(p.colors)}<p class="sub">${p.sub}</p></div><div class="card" id="pk-doing">${doing(p, open)}</div>
+    <div class="btnrow">${followBtn(A, 'person', id)}<button class="btn ghost" data-act="watch" data-id="${id}">${IC.eye}Watch</button></div>
+    <div class="btnrow"><button class="btn ghost" data-act="person" data-id="${id}">Open ${p.name}'s page${IC.chev}</button></div>`; };
+  A.openSheet({ title: p0.full, kind: 'peek', body: body(), tick: (root) => setHtml(root, body()), after: (root) => root.addEventListener('toggle', (e) => { if (e.target.matches?.('details')) open = e.target.open; }, true) });
+}
+
+// --- a village ---------------------------------------------------------------------------------------------------------------
+export function villageView(A, id) {
+  return {
+    render: () => {
+      const v = A.read.villagePage(A.sim, id); if (!v) return html`<div class="view"><p class="note">No such village.</p></div>`;
+      const f = v.founded;
+      return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">Village</span><h1 tabindex="-1">${v.name}</h1></div></header>
+        <p class="sub lead">${v.pop ? many(v.pop, 'person', 'people') : 'Nobody lives here any more'}${v.head ? html` · looks to <button class="inl" data-act="person" data-id="${v.head.id}">${v.head.name}</button>` : ''}</p>
+        <div class="btnrow">${followBtn(A, 'village', id)}<button class="btn ghost" data-act="showAt" data-x="${v.x}" data-z="${v.z}">${IC.pin}Show on the valley</button></div>
+        ${v.facts.length ? html`<section class="sect"><h2>How ${v.name} is doing</h2><div class="card health" id="vv-facts">${v.facts.map((x) => html`<div>${px(x.icon)}<span><b>${x.head}</b><span>${x.text}</span></span></div>`)}</div></section>` : ''}
+        ${f ? html`<section class="sect"><h2>How it began</h2><div class="card pad"><p>${f.text}</p><p class="muted small">${f.date}</p>${f.why && f.why.text ? because('Why?', f.why.text, f.why.date || '') : f.led ? because('Why?', f.led.text) : ''}</div></section>` : ''}
+        ${v.ways.length ? html`<section class="sect"><h2>Village ways</h2><div class="card">${v.ways.map((c) => html`<button class="rowlink" data-act="custom" data-key="${c.key}"><span class="tx"><b>${c.name || cap(c.what)}</b><span>${c.text}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
+        <section class="sect"><h2>Who lives here</h2><div class="card">${v.people.map((r) => personRow(r))}</div></section>
+        <div class="btnrow"><button class="btn ghost" data-act="villageStories" data-id="${id}">${IC.stories}Stories of ${v.name}</button></div></div>`;
+    },
+  };
+}
+
+// --- what a tap on the picture opens ----------------------------------------------------------------------------------------
+export function openThing(A, th, tap) {
+  if (th.kind === 'person') return peek(A, th.id);
+  if (th.kind === 'village') return A.push(`village:${th.id}`, villageView(A, th.id));
+  if (th.kind === 'grave') return A.push(`person:${th.who}`, personView(A, th.who));
+  const who = th.who ? A.read.anyone(A.sim, th.who) : null;
+  A.openSheet({ title: th.title, kind: 'thing', body: html`<div class="thing">${px(th.icon)}<p>${th.line}</p></div>
+    ${th.why ? because(th.why.label, th.why.text) : ''}
+    ${th.home && th.home.length ? html`<h3 class="sub3">Who lives here</h3><div class="card">${th.home.map((r) => personRow(r))}</div>` : ''}
+    ${who && !th.why ? html`<div class="card">${personRow(A.read.row(A.sim, who))}</div>` : ''}
+    ${th.why && th.why.who ? html`<div class="btnrow"><button class="btn ghost" data-act="person" data-id="${th.why.who}">Open ${A.read.anyone(A.sim, th.why.who)?.name}'s page</button></div>` : ''}
+    ${th.village ? html`<div class="btnrow"><button class="btn ghost" data-act="village" data-id="${th.village.id}">About ${th.village.name}${IC.chev}</button></div>` : ''}` });
+}
+
+export function install(A) {
+  A.acts.person = (el) => A.push(`person:${el.dataset.id}`, personView(A, +el.dataset.id));
+  A.acts.village = (el) => A.push(`village:${el.dataset.id}`, villageView(A, +el.dataset.id));
+  A.acts.tree = (el) => tree.open(A, +el.dataset.id);
+  A.acts.watch = (el) => { const id = +el.dataset.id, p = A.read.alive(A.sim, id); if (!p) return; A.go('valley'); A.W.watch(id); A.toast(`Watching ${p.name}. Drag the picture to stop.`); };
+  A.acts.showAt = (el) => { A.go('valley'); A.W.flyTo(+el.dataset.x, +el.dataset.z); };
+  A.acts.follow = (el) => {
+    const kind = el.dataset.kind, ref = el.dataset.ref, on = A.follows.toggle(kind, ref), name = A.read.followName(A.sim, { kind, ref }) || 'them';
+    syncFollowButtons(A);
+    if (!on) return A.toast(`You no longer follow ${name}.`);
+    if (A.shared && !A.follows.account.me && !A.follows.asked) { A.follows.setAsked(); A.toast(`Following ${name}. Their news comes first when you return.`, { label: 'Keep on other devices', go: () => A.acts.you() }); }
+    else A.toast(`Following ${name}. Their news comes first when you return.`);
+  };
+  A.acts.openFollow = (el) => { const k = el.dataset.kind, r = el.dataset.ref; if (k === 'person') A.push(`person:${r}`, personView(A, +r)); else if (k === 'village') A.push(`village:${r}`, villageView(A, +r)); else if (k === 'legend') A.acts.legend({ dataset: { id: r } }); else if (k === 'family') { const p = A.sim.S.people.find((q) => q.family === r && !q.gone) || Object.values(A.sim.S.dead).find((q) => q.family === r); if (p) tree.open(A, p.id); } };
+  A.follows.on(() => syncFollowButtons(A));
+}

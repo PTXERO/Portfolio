@@ -7,7 +7,7 @@ const build = process.argv[2];
 if (build === '--csp') { const f = path.resolve(process.argv[3]); fs.writeFileSync(f, cspHashes(fs.readFileSync(f, 'utf8'))); console.log(`${f}: script hashes made`); process.exit(0); }
 if (!/^\d+$/.test(build || '')) { console.error('usage: node tools/stamp.cjs <build number>   (or --csp <page.html>: its inline scripts\' hashes made again)'); process.exit(1); }
 const root = path.resolve(__dirname, '..'), changed = [];
-// A page whose Content-Security-Policy allows its inline scripts by their hashes ('sha256-...' in script-src: saga.html's
+// A page whose Content-Security-Policy allows its inline scripts by their hashes ('sha256-...' in script-src: saga.html's and valley.html's
 // import map and the few lines that load the page) has them made again from the scripts as they are after the stamp.
 function cspHashes(html) {
   if (!/http-equiv="Content-Security-Policy"[^>]*'sha256-/.test(html)) return html;
