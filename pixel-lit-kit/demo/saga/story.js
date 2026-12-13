@@ -1392,7 +1392,7 @@ export function storyOf(S, o = {}) {
     // (a line of why the water was foul with no hour of its own goes under the hour of the case it follows; that nobody
     // knew stays the last, kept within the four lines told)
     let prev = null; const told4 = [];
-    for (const l of b.lines) { const x = lineAt(l.ev), t = x ? x.t : l.t ?? prev; prev = t; told4.push({ text: l.text, t, date: t != null ? label(t) : '', id: x ? x.id : null, from: l.knew ? 'knew' : l.foul ? 'foul' : 'sick', ids: l.ids }); }
+    for (const l of b.lines) { const x = lineAt(l.ev), t = x ? x.t : l.knew ? prev : l.t ?? prev; prev = t; told4.push({ text: l.text, t, date: t != null ? label(t) : '', id: x ? x.id : null, from: l.knew ? 'knew' : l.foul ? 'foul' : 'sick', ids: l.ids }); }
     if (told4.length > 4 && told4[told4.length - 1].from === 'knew') told4.splice(3, told4.length - 4);
     out.push(...told4);
     return true;
