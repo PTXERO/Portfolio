@@ -1431,7 +1431,14 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     return who;
   }
   // (q sitting, or just sat down and about to: the time they meant to sit, or what is left of it, is sat out at the new place)
+  // (one at a time: the new plan sets going at once, and one who reaches a place there and then sits down again (FX.company)
+  // is not moved again within it: aside, while a move is being made)
+  let aside = false;
   function stepAside(q, v, now = false) {
+    if (aside) return false;
+    aside = true; try { return stepAside1(q, v, now); } finally { aside = false; }
+  }
+  function stepAside1(q, v, now) {
     const t = q.task, st = t && t.steps[now ? t.i + 1 : t.i]; if (!t || deciding === q || !SHIFTS.has(t.k) || !st || st[0] !== 'do' || q.leg || q.asleep || q.in || q.io) return false;
     const left = now ? st[1] : Math.round((t.t1 - S.ms) / 1000); if (!(left > 60)) return false;
     const s = seat(q, v, 1.9, q.x, q.z); if (!(apartNext && apartNext[0] === q.id && apartNext[1] === S.ms)) { spotNext = null; apartNext = null; return false; }
