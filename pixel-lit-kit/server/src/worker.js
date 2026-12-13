@@ -1,38 +1,55 @@
 // Emberwick Saga, the shared valley's server: the front. Every request comes here first. It answers only a few paths,
-// lets only the site's own pages in (their Origin), puts the security headers on everything, checks the owner's key
-// for the owner's paths, and hands the rest to the valley's Durable Object (src/valley.js).
+// lets only the site's own pages in (their Origin), puts the security headers on everything, checks the owner's key for
+// the owner's paths, and holds every other ask to its address's limits before it may wake the valley's Durable Object
+// (src/valley.js, which keeps the accounts too: src/ledger.js).
 //
 //   GET  /                        a line saying what this is, and where the privacy note is
-//   GET  /v/shared/ws             a watcher's WebSocket (Origin must be the site's)
+//   POST /v/shared/ticket         a join ticket for this address (two minutes; made here, no Durable Object woken)
+//   GET  /v/shared/ws?t=<ticket>  a watcher's WebSocket (Origin must be the site's, and the ticket this address's)
 //   GET  /v/shared/status         how the valley stands (JSON)
-//   POST /a/{start,signin,me,follow,export,delete,signout}   anonymous accounts (src/ledger.js; off unless the
+//   POST /a/{start,signin,me,follow,follows,export,delete,signout,signoutall}   anonymous accounts (off unless the
 //                                 ACCOUNT_PEPPER secret is set). The device's session token comes in the Authorization
 //                                 header, never a cookie.
-//   POST /owner/{pace,restart,keep,hash,stream,a.stats}   the owner's (header x-owner-key; off unless the OWNER_KEY secret is set)
+//   POST /owner/{pace,restart,keep,hash,stream,day,a.stats}   the owner's (header x-owner-key; off unless OWNER_KEY is set)
 //
-// Nothing here writes a log line about a visitor. The connecting address is passed to the valley in memory, where it
-// is hashed with a salt of the day and only counted; it is never stored.
+// Before the valley is woken, in this order: the path, the Origin, the method, the size and shape of the body, the
+// token's shape (an ask that needs a session and has none is refused here); then what this front remembers (the valley
+// said it rests, or that this address has used its share of the day); then this address's rate (Cloudflare's rate
+// limiting binding, and this isolate's own count). An address is counted by its prefix (IPv4 whole, IPv6 by /64), and
+// only as a keyed hash (src/proto.js addressHash): the valley never sees an address. Nothing here writes a log line.
 import { Valley } from './valley.js';
-import { Ledger } from './ledger.js';
-import { ACCOUNT_OPS } from './accounts.js';
-import { originAllowed, SECURITY_HEADERS, VALLEYS, sameSecret } from './proto.js';
+import { ACCOUNT_OPS, SIGNED_IN, TOKEN_RE, checkBody, bodyMax } from './accounts.js';
+import { originAllowed, SECURITY_HEADERS, VALLEYS, sameSecret, LIMITS, utcDay, secretOf, addressHash, makeTicket, ticketWho, readCapped, hit } from './proto.js';
 
-export { Valley, Ledger };
+export { Valley };
 
 const PRIVACY = 'https://ptxero.neocities.org/pixel-lit-kit/privacy.html';
-let restingUntil = 0;                       // (this front's memory of the valley saying it rests: until 00:00 UTC)
-let accountsRestUntil = 0;                  // (and of the accounts saying so)
-const midnight = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); };
+// This isolate's memory: until when the valley (or its accounts) said it rests, which addresses have used their day's
+// share, and each address's asks in the last minute. (Per isolate: a refusal the valley gives is cheap, and is then
+// remembered here.)
+const memo = { restingUntil: 0, acctUntil: 0, limited: new Map(), rate: new Map() };
+const bounded = (m, max) => { if (m.size > max) m.clear(); return m; };
 
 function withHeaders(res, origin) {
   if (res.status === 101) return res;      // (a WebSocket's switch: its headers are the runtime's)
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  for (const k of ['x-resting', 'x-accounts-resting', 'x-limited-until']) out.headers.delete(k);
   if (origin) { out.headers.set('access-control-allow-origin', origin); out.headers.set('vary', 'Origin'); }
   return out;
 }
 const text = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
+// A WebSocket refused here is still answered as one, closed at once with its reason, so that the page can read it.
+function closedSocket(code, why) { const pair = new WebSocketPair(); pair[1].accept(); pair[1].close(code, why); return new Response(null, { status: 101, webSocket: pair[0] }); }
+// What the valley's answer says to remember (read before the headers are dropped).
+function remember(get, who) {
+  const r = +get('x-resting'); if (r > Date.now()) memo.restingUntil = r;
+  const a = +get('x-accounts-resting'); if (a > Date.now()) memo.acctUntil = a;
+  const l = +get('x-limited-until'); if (l > Date.now()) bounded(memo.limited, 20000).set(who, l);
+}
+const RESTING = 'The valley is resting until midnight (UTC): it has had as many visitors today as it can take for free.';
+const LIMITED = 'Too many asks from here; try again later.';
 
 export default {
   async fetch(request, env) {
@@ -50,49 +67,72 @@ export default {
     if (method === 'GET' && parts.length === 0) return withHeaders(text(`Emberwick Saga: the shared valley's server. It keeps the world and anonymous counts, nothing about you. Privacy: ${PRIVACY}\n`), allowed ? origin : null);
 
     if (parts[0] === 'owner' && parts.length === 2) {
-      if (method !== 'POST' || origin) return withHeaders(text('Not here.', 404), null);
+      // Off, wrong key, from a page, or not a POST: all the same "not here", so nothing tells whether the paths are on.
       const key = env.OWNER_KEY;
-      if (!key || key.length < 32) return withHeaders(text('Not here.', 404), null);          // off while the secret is unset
-      if (!(await sameSecret(request.headers.get('x-owner-key') || '', key))) return withHeaders(text('No.', 403), null);
-      const len = +(request.headers.get('content-length') || 0); if (len > 1024) return withHeaders(text('Too big.', 413), null);
+      if (method !== 'POST' || origin || !key || key.length < 32 || !(await sameSecret(request.headers.get('x-owner-key') || '', key))) return withHeaders(text('Not here.', 404), null);
+      const t = await readCapped(request, 1024); if (t == null) return withHeaders(text('Too big.', 413), null);
       let args = {};
-      try { const t = await request.text(); if (t.length > 1024) throw new Error('big'); args = t ? JSON.parse(t) : {}; } catch { return withHeaders(text('Bad body.', 400), null); }
+      try { args = t ? JSON.parse(t) : {}; } catch { return withHeaders(text('Bad body.', 400), null); }
       if (!args || typeof args !== 'object' || Array.isArray(args)) return withHeaders(text('Bad body.', 400), null);
-      if (parts[1].startsWith('a.')) return withHeaders(json(await env.LEDGER.get(env.LEDGER.idFromName('accounts')).owner(parts[1].slice(2))), null);
       const valley = env.VALLEY.get(env.VALLEY.idFromName('shared'));
       return withHeaders(json(await valley.owner(parts[1], args)), null);
     }
 
-    if (parts[0] === 'a' && parts.length === 2 && ACCOUNT_OPS.includes(parts[1])) {
-      // An account ask comes only from the site's pages (a browser always sends its Origin with a POST), as a small JSON
-      // object. The session token, if any, is in the Authorization header.
-      if (!allowed) return withHeaders(text('This server talks only to the Emberwick pages.', 403), null);
-      if (method !== 'POST') return withHeaders(text('POST only.', 405), origin);
-      if (Date.now() < accountsRestUntil) return withHeaders(json({ ok: false, why: 'Accounts are resting until midnight (UTC). The valley can still be watched.' }, 503), origin);
-      if (url.search) return withHeaders(text('No query here.', 414), origin);
-      const len = +(request.headers.get('content-length') || 0); if (len > 1024) return withHeaders(json({ ok: false, why: 'too big' }, 413), origin);
-      let body;
-      try { const t = await request.text(); if (t.length > 1024) return withHeaders(json({ ok: false, why: 'too big' }, 413), origin); body = t ? JSON.parse(t) : {}; } catch { return withHeaders(json({ ok: false, why: 'not json' }, 400), origin); }
+    const acct = parts[0] === 'a' && parts.length === 2 && ACCOUNT_OPS.includes(parts[1]) ? parts[1] : null;
+    const door = parts[0] === 'v' && parts.length === 3 && VALLEYS.includes(parts[1]) && ['ws', 'status', 'ticket'].includes(parts[2]) ? parts[2] : null;
+    if (!acct && !door) return withHeaders(text('Not here.', 404), null);
+    const cors = allowed ? origin : null;
+    // Accounts, tickets and sockets only from the site's pages (a browser always sends its Origin with these).
+    if ((acct || door !== 'status') && !allowed) return withHeaders(text('This server talks only to the Emberwick pages.', 403), null);
+    const ws = door === 'ws';
+    if (ws && request.headers.get('upgrade') !== 'websocket') return withHeaders(text('A WebSocket is expected.', 426), cors);
+    if ((acct || door === 'ticket') ? method !== 'POST' : method !== 'GET') return withHeaders(text(acct ? 'POST only.' : 'Not this way.', 405), cors);
+    if (acct ? url.search : url.search.length > 96) return withHeaders(text(acct ? 'No query here.' : 'Too long.', 414), cors);
+    if (acct === 'press' && !local) return withHeaders(json({ ok: false, why: 'unknown' }, 404), cors);
+    // An account ask: its body (read no further than its cap, whatever the headers say), its shape, and its token's shape,
+    // all before anything is woken.
+    let body = null, token = null;
+    if (acct) {
+      const t = await readCapped(request, bodyMax(acct));
+      if (t == null) return withHeaders(json({ ok: false, why: 'too big' }, 413), cors);
+      try { body = t ? JSON.parse(t) : {}; } catch { return withHeaders(json({ ok: false, why: 'not json' }, 400), cors); }
+      const bad = checkBody(acct, body); if (bad) return withHeaders(json({ ok: false, why: bad }, bad === 'unknown' ? 404 : 400), cors);
       const auth = request.headers.get('authorization') || '';
-      const token = auth.length <= 60 && auth.startsWith('Bearer ') ? auth.slice(7) : null;
-      const ip = (local && request.headers.get('x-test-ip')) || request.headers.get('cf-connecting-ip') || '-';
-      const out = await env.LEDGER.get(env.LEDGER.idFromName('accounts')).handle({ op: parts[1], body, token, ip });
-      if (out.headers['x-resting'] === '1') { accountsRestUntil = midnight(); delete out.headers['x-resting']; }
-      return withHeaders(json(out.body, out.status, out.headers), origin);
+      token = auth.startsWith('Bearer ') && TOKEN_RE.test(auth.slice(7)) ? auth.slice(7) : null;
+      if (SIGNED_IN.includes(acct) && !token) return withHeaders(json({ ok: false, why: 'Not signed in (or the session ran out). Sign in again with your recovery code.' }, 401), cors);
     }
 
-    if (parts[0] === 'v' && parts.length === 3 && VALLEYS.includes(parts[1]) && (parts[2] === 'ws' || parts[2] === 'status') && method === 'GET') {
-      if (parts[2] === 'ws' && !allowed) return withHeaders(text('This server talks only to the Emberwick pages.', 403), null);
-      if (Date.now() < restingUntil) return withHeaders(json({ resting: true, why: 'The valley is resting until midnight (UTC).' }, 503), allowed ? origin : null);
-      if (url.search.length > 64) return withHeaders(text('Too long.', 414), null);
-      const headers = new Headers();
-      headers.set('x-ip', (local && request.headers.get('x-test-ip')) || request.headers.get('cf-connecting-ip') || '-');
-      if (parts[2] === 'ws') { headers.set('upgrade', request.headers.get('upgrade') || ''); }
-      const valley = env.VALLEY.get(env.VALLEY.idFromName(parts[1]));
-      const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${parts[2]}`, { method: 'GET', headers }));
-      if (res.headers.get('x-resting') === '1') { const d = new Date(); restingUntil = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); }
-      return withHeaders(res, allowed ? origin : null);
+    // What this front remembers, then this address's rate.
+    const now = Date.now(), secret = secretOf(env);
+    const ip = (local && request.headers.get('x-test-ip')) || request.headers.get('cf-connecting-ip') || '-';
+    const who = await addressHash(secret, ip, utcDay(now));
+    const refuse = (status, why, code, extra = {}) => (ws ? closedSocket(code, why) : withHeaders(json({ ok: false, why, ...extra }, status, status === 429 ? { 'retry-after': '60' } : {}), cors));
+    if (now < memo.restingUntil) return refuse(503, RESTING, 4003, { resting: true });
+    if (acct && now < memo.acctUntil) return refuse(503, 'Accounts are resting until midnight (UTC). The valley can still be watched.', 4003);
+    if ((memo.limited.get(who) || 0) > now) return refuse(429, LIMITED, 4029);
+    if (env.DOOR) { try { const { success } = await env.DOOR.limit({ key: who }); if (!success) return refuse(429, LIMITED, 4029); } catch { /* the binding is best effort */ } }
+    const perMin = Number(env.LIMIT_FRONTPERMINUTE) > 0 ? Number(env.LIMIT_FRONTPERMINUTE) : LIMITS.frontPerMinute;
+    const r = hit(memo.rate.get(who), now, perMin, 60000); bounded(memo.rate, 20000).set(who, r.st);
+    if (!r.ok) return refuse(429, LIMITED, 4029);
+
+    if (door === 'ticket') return withHeaders(json({ ok: true, t: await makeTicket(secret, who, now), ms: LIMITS.ticketMs }), cors);
+    // (a socket is counted as the place its ticket was made for: see proto.js)
+    const sockWho = ws ? await ticketWho(secret, url.searchParams.get('t'), now) : null;
+    if (ws && !sockWho) return closedSocket(4001, 'No join ticket (or an old one): this page asks for another.');
+    if (sockWho && (memo.limited.get(sockWho) || 0) > now) return refuse(429, LIMITED, 4029);
+
+    const valley = env.VALLEY.get(env.VALLEY.idFromName(parts[0] === 'v' ? parts[1] : 'shared'));
+    if (acct) {
+      const whoPrev = ['start', 'signin', 'delete'].includes(acct) ? await addressHash(secret, ip, utcDay(now) - 1) : null;
+      const out = await valley.account({ op: acct, body, token, who, whoPrev });
+      remember((k) => out.headers[k], who);
+      return withHeaders(json(out.body, out.status, out.headers), cors);
     }
-    return withHeaders(text('Not here.', 404), null);
+    const headers = new Headers({ 'x-who': sockWho || who });
+    if (ws) headers.set('upgrade', 'websocket');
+    const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}`, { method: 'GET', headers }));
+    remember((k) => res.headers.get(k), sockWho || who);
+    if (ws && res.status !== 101) return closedSocket(Number(res.headers.get('x-close-code')) || 1011, res.headers.get('x-close-why') || 'Not now.');
+    return withHeaders(res, cors);
   },
 };

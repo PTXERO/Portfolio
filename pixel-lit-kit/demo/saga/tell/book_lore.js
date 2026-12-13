@@ -96,7 +96,7 @@ function customs() {
   return `<p class="lead">${many(C.length, 'custom, saying or belief', 'customs, sayings and beliefs')}, the oldest first.</p><ul class="rows gloss">${C.map((c) => {
     const vid = c.keep.length ? c.keep[0].v : c.began.v, b = c.began, line = b.line;
     const kept = c.keep.length ? c.keep.map((k) => `${A(`v${k.v}`, k.name)}${k.how !== 'began' && HOW[k.how] ? ` <small>(${HOW[k.how]}${k.how === 'own' ? `, ${esc(k.date)}` : ''})</small>` : ''}`).join(', ') : '';
-    return `<li class="crow" data-ref="${UI.refOf('custom', { k: c.k, since: (c.keep[0] || b).t }, vid)}"><span class="g-what"><b>${esc(cap(c.what))}</b> ${esc(c.text)}</span>`
+    return `<li class="crow" data-ref="${esc(UI.refOf('custom', { k: c.k, since: (c.keep[0] || b).t }, vid))}"><span class="g-what"><b>${esc(cap(c.what))}</b> ${esc(c.text)}</span>`
       + `<span class="g-began">Began in ${A(`v${b.v}`, b.name)}, <time>${esc(b.date)}</time>${line ? `: ${A(`e${line.id}`, line.text)}` : '.'}</span>`
       + (c.why ? `<span class="g-why">Why: ${A(`e${c.why.id}`, c.why.text)} <time>${esc(c.why.date)}</time></span>` : '')
       + (c.tale ? `<small class="from">from ${A(`t${c.tale.id}`, c.tale.title)}</small>` : '')

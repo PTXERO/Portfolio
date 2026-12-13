@@ -40,7 +40,7 @@ try {
   const same = last.every((m) => m && m.ms === last[0].ms);
   check(same, 'all saw the same moment at the last tick', `${new Set(last.map((m) => m && m.ms)).size} different`);
   const s1 = await srv.status();
-  report.watching = { ticksEach: [Math.min(...got), Math.max(...got)], sameMoment: same, watchersSeen: s1.watchers, alarms: s1.cost, rssMB: rss(), rssBeforeMB: mem0, todayRequests: s1.today };
+  report.watching = { ticksEach: [Math.min(...got), Math.max(...got)], sameMoment: same, watchersSeen: s1.watchers, alarms: s1.cost, rssMB: rss(), rssBeforeMB: mem0, today: srv.day ? await srv.day() : null };
   console.log('alarms with', s1.watchers, 'watching:', JSON.stringify(s1.cost && s1.cost.slice(-5)));
   for (const w of a.all) try { w.ws.close(); } catch { /* closed */ }
   await sleep(2000);
@@ -48,7 +48,7 @@ try {
   check(b.joined === N && b.refused === 0, `all ${N} left and joined again together`, `${b.joined} joined; waited ${b.wait.median} ms (median), ${b.wait.max} ms (most)`);
   report.rejoin = { joined: b.joined, waitMedianMs: b.wait.median, waitMaxMs: b.wait.max };
   for (const w of b.all) try { w.ws.close(); } catch { /* closed */ }
-  const s2 = await srv.status(); report.after = { today: s2.today, rssMB: rss() };
+  report.after = { today: srv.day ? await srv.day() : null, rssMB: rss() };
   console.log(JSON.stringify({ trial: report }));
 } finally { await srv.stop(); }
 done('watchers');

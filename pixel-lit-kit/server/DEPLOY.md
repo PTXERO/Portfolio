@@ -30,14 +30,26 @@ npx wrangler deploy
 
 That uploads `src/worker.js` (with the Saga's own simulation modules from `../demo/saga/`, bundled by wrangler's
 esbuild, which strips the `?b=NN` build stamps from the import paths), creates the `Valley` Durable Object class
-(migrations `v1` for the valley and `v2` for the accounts' ledger, both SQLite storage) and serves it at `https://emberwick-valley.<your-subdomain>.workers.dev`
-(for this account: `https://emberwick-valley.ptxero.workers.dev`). The first request wakes the valley: it picks a fresh
-seed and lives it three game years ahead (a minute or two of alarms) before anyone can watch it.
+(migration `v1`, SQLite storage; `v2` once made a second class for the accounts' ledger and `v3` deletes it again: the
+ledger now lives inside the valley, one object, see SECURITY.md "H3") and serves it at
+`https://emberwick-valley.<your-subdomain>.workers.dev` (for this account: `https://emberwick-valley.ptxero.workers.dev`).
+The first request wakes the valley: it picks a fresh seed and lives it three game years ahead (a minute or two of
+alarms) before anyone can watch it. A redeploy keeps the valley: its storage stays, and the next alarm goes on from the
+last snapshot.
+
+`v3` deletes the old `Ledger` class and its storage. Before the first deploy with `v3`, check that it holds nothing you
+want (`curl -s -X POST -H "x-owner-key: $K" $U/owner/a.stats` on the old deploy: `accounts` 0); accounts made after it
+live in the valley's own storage.
+
+It also binds Cloudflare's rate limiting (`[[ratelimits]]` `DOOR`: 100 asks a minute per place, counted per location),
+which the Free plan includes; no dashboard step is needed. The front asks it before waking the valley; if the binding is
+missing the front goes on without it.
 
 ## The owner's key
 
-The owner's paths (`POST /owner/pace`, `/owner/restart`, `/owner/keep`, `/owner/hash`, `/owner/stream`, `/owner/a.stats`) are off until
-the secret is set. Make a long random key on your own machine and give it to Cloudflare as a secret:
+The owner's paths (`POST /owner/pace`, `/owner/restart`, `/owner/keep`, `/owner/hash`, `/owner/stream`, `/owner/day`,
+`/owner/a.stats`) are off until the secret is set. Any refusal (no key, a wrong key, a GET, a request with an Origin)
+is a plain 404, the same as when they are off. Make a long random key on your own machine and give it to Cloudflare as a secret:
 
 ```sh
 openssl rand -hex 32 > owner-key.txt && chmod 600 owner-key.txt     # keep this file outside the repository
@@ -51,7 +63,10 @@ K=$(cat owner-key.txt); U=https://emberwick-valley.ptxero.workers.dev
 curl -s -X POST -H "x-owner-key: $K" $U/owner/hash
 curl -s -X POST -H "x-owner-key: $K" -d '{"pace":12}' $U/owner/pace            # 0 pauses; up to 120
 curl -s -X POST -H "x-owner-key: $K" -d '{"leadDays":1095}' $U/owner/restart   # a new valley (optional "seed")
+curl -s -X POST -H "x-owner-key: $K" $U/owner/day     # today's counts and caps, and whether the valley rests
 ```
+
+The public status no longer shows the day's counts; `/owner/day` does.
 
 To change the key, `wrangler secret put OWNER_KEY` again; to turn the owner's paths off, `wrangler secret delete OWNER_KEY`.
 
@@ -67,16 +82,21 @@ npx wrangler secret put ACCOUNT_PEPPER < pepper.txt
 curl -s -X POST -H "x-owner-key: $K" $U/owner/a.stats                # how many accounts, today's counts, open or not
 ```
 
+The pepper is also the key the day's address keys are derived from (the per-place counts are kept under a keyed hash,
+never the address); without it the owner's key is used, and without either a random key made in memory.
+
 Changing the pepper signs everybody out and makes every recovery code useless (the kept hashes no longer match), so do
-it only if it may have leaked, and say so on the page. `wrangler secret delete ACCOUNT_PEPPER` turns accounts off (the
-valley goes on). `KEEP_NAMES` in `[vars]`: "0" (the default) makes a deleted account's Chronicle lines say "someone";
-"1" keeps its generated name on them.
+it only if it may have leaked, and say so on the page. It also starts the day's per-place counts afresh.
+`wrangler secret delete ACCOUNT_PEPPER` turns accounts off (the valley goes on). A deleted account's Chronicle lines
+always say "someone" (the old `KEEP_NAMES` setting is gone).
 
 ## The page
 
 `demo/saga/page/shared.js` holds the server's address (`SERVER`). The page at `saga.html?valley=shared` (and the
 "Shared valley" button in the clock) connects there over `wss://`. After deploying, upload the changed page files to
-Neocities as usual (`saga.html` is unchanged; `privacy.html`, `demo/saga.js`, `demo/saga.css`, `demo/saga/tally.js`,
+Neocities as usual (`saga.html` now carries a Content-Security-Policy whose `connect-src` names the server: change it
+there too if the server moves, and keep its script hashes right with `node tools/stamp.cjs --csp saga.html` after any
+edit of its inline scripts; `privacy.html`, `demo/saga.js`, `demo/saga.css`, `demo/saga/tally.js`,
 `demo/saga/page/shared.js`, `clockpane.js`, `belt.js` are new or changed).
 
 ## Settings (wrangler.toml `[vars]`)
@@ -91,7 +111,17 @@ Neocities as usual (`saga.html` is unchanged; `privacy.html`, `demo/saga.js`, `d
 | `LIMIT_*` | see `src/proto.js` | the caps: `LIMIT_WATCHERS`, `LIMIT_PERIP`, `LIMIT_JOINSPERIP`, `LIMIT_DAYREQUESTS`, ... |
 
 `DEV` is never set in a deploy: it only exists in the tests' `.dev.vars` (git-ignored), where it allows localhost
-origins, a test address header and the test-only owner operations (`save`, `to`).
+origins, a test address header, the test-only owner operations (`save`, `to`, `a.dump`, `a.age`) and the account press
+path (`/a/press`, off until powers come; see SECURITY.md "Before powers come").
+
+## Turnstile (not added)
+
+Cloudflare Turnstile would let the front give a join ticket only to a page that passed its check, which raises the cost
+of a flood from many addresses (SECURITY.md, "Known limits"). It needs a site key and a secret made in the Cloudflare
+dashboard (Turnstile, Add widget, the site's hostname), so it is not in this deploy. To add it later: put the site key
+in `demo/saga/page/shared.js`, the secret with `wrangler secret put TURNSTILE_SECRET`, check the token in the front's
+`/v/shared/ticket` path with `https://challenges.cloudflare.com/turnstile/v0/siteverify`, and add
+`https://challenges.cloudflare.com` to `saga.html`'s CSP (`script-src` and `frame-src`).
 
 ## Checks before and after
 

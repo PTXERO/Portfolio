@@ -4,7 +4,8 @@
 // recovery code, shown here once, which is the only way back to the account on another device. This browser keeps the
 // session token the server gave (in its own storage, sent in a header, never a cookie) and the name; the server keeps
 // only keyed hashes of the code and the token. Without an account you watch just the same, and what you follow stays in
-// this browser. With one: "Download my data" (everything the server keeps for it, as a file) and "Delete my account".
+// this browser. With one: "Download my data" (everything the server keeps for it, as a file), "Sign out everywhere"
+// (every browser signed in to it), and "Delete my account" (which asks for the recovery code as well).
 //
 // Everything here is written with textContent: nothing the server says becomes markup.
 
@@ -25,20 +26,22 @@ export function createAccount(box, base) {
   let shownCode = null, busy = false, line = '', deleting = false;
 
   async function ask(op, body = {}) {
+    if (!me && !['start', 'signin'].includes(op)) return { ok: false, why: 'Not signed in.' };
     const headers = { 'content-type': 'application/json' };
     if (me && me.token) headers.authorization = `Bearer ${me.token}`;
     let r, j = null;
     try { r = await fetch(`${base}/a/${op}`, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); j = await r.json(); } catch { return { ok: false, why: 'The server cannot be reached just now.' }; }
     if (j && j.session && j.session.token && me) { me.token = j.session.token; me.expires = j.session.expires; save(KEY, me); }      // (replaced as it is used)
-    if (r.status === 401 && me) { me = null; save(KEY, null); }
+    if (r.status === 401 && me) { me = null; save(KEY, null); if (!busy) draw(); }      // (signed out elsewhere: the box offers sign-in again)
     return j && typeof j === 'object' ? j : { ok: false, why: 'The server said something unexpected.' };
   }
   const act = (fn) => async () => { if (busy) return; busy = true; line = ''; draw(); try { await fn(); } finally { busy = false; draw(); } };
 
   // what is followed: in this browser without an account; on the server with one (the browser's are taken along)
+  // (one ask for all of them)
   async function carry() {
-    const mine = load(FOLLOWS, []);
-    for (const f of mine.slice(0, 200)) { const j = await ask('follow', { kind: f.kind, ref: f.ref, on: true }); if (!j.ok) break; }
+    const mine = load(FOLLOWS, []).filter((f) => f && typeof f.kind === 'string' && typeof f.ref === 'string').slice(0, 200);
+    if (mine.length) { const j = await ask('follows', { items: mine.map((f) => [f.kind, f.ref]) }); if (!j.ok) return; }
     save(FOLLOWS, null);
   }
   async function follow(kind, ref, on) {
@@ -70,11 +73,18 @@ export function createAccount(box, base) {
     line = 'Downloaded: emberwick-account.json holds everything the server keeps for this account.';
   });
   const signout = act(async () => { await ask('signout'); me = null; save(KEY, null); line = 'Signed out on this browser. Your recovery code still opens the account.'; });
-  const erase = act(async () => {
-    if (!deleting) { deleting = true; line = 'Deleting erases the account, what it follows and what it did. It cannot be undone. Press again to delete.'; return; }
-    deleting = false;
-    const j = await ask('delete', { confirm: 'delete' });
+  const signoutAll = act(async () => {
+    const j = await ask('signoutall');
+    if (!j.ok) { line = j.why || 'Nothing happened.'; return; }
+    me = null; save(KEY, null); line = 'Signed out on every browser. Your recovery code still opens the account.';
+  });
+  // Deleting asks for the recovery code too (a session alone, if it were stolen, cannot delete the account).
+  const erase = (input) => act(async () => {
+    if (!deleting) { deleting = true; line = 'Deleting erases the account, what it follows and what it did. It cannot be undone. Type the recovery code and press again to delete.'; return; }
+    if (!input || !input.value.trim()) { line = 'Deleting needs the account\'s recovery code.'; return; }
+    const j = await ask('delete', { confirm: 'delete', code: input.value });
     if (!j.ok) { line = j.why || 'It was not deleted.'; return; }
+    deleting = false;
     me = null; save(KEY, null); shownCode = null;
     line = 'Deleted. The server keeps nothing of the account now; Chronicle lines it called say "someone".';
   });
@@ -88,9 +98,11 @@ export function createAccount(box, base) {
           el('p', { class: 'accode' }, shownCode),
           el('div', { class: 'row' }, el('button', { type: 'button', on: () => { try { navigator.clipboard.writeText(shownCode); line = 'Copied.'; } catch { line = 'Copy it by hand.'; } draw(); } }, 'Copy'), el('button', { type: 'button', on: () => { shownCode = null; line = ''; draw(); } }, 'I have saved it')));
       }
-      box.append(el('p', { class: 'muted' }, 'Powers on the shared valley are coming soon; a new account will have one a day, more as it grows older.'),
+      const code = deleting ? el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: '80', 'aria-label': 'Recovery code, to delete', placeholder: 'the recovery code', 'data-acct': 'delete-code' }) : null;
+      box.append(el('p', { class: 'muted' }, 'Powers on the shared valley are coming soon; an account will have one a day from its second week, more as it grows older.'),
         el('div', { class: 'row' }, el('button', { type: 'button', on: download, 'data-acct': 'download' }, 'Download my data'), el('button', { type: 'button', on: signout, 'data-acct': 'signout' }, 'Sign out')),
-        el('div', { class: 'row' }, el('button', { type: 'button', on: erase, 'data-acct': 'delete' }, deleting ? 'Delete for good' : 'Delete my account')));
+        el('div', { class: 'row' }, el('button', { type: 'button', on: signoutAll, 'data-acct': 'signoutall' }, 'Sign out everywhere')),
+        el('div', { class: 'row' }, code, el('button', { type: 'button', on: () => erase(code)(), 'data-acct': 'delete' }, deleting ? 'Delete for good' : 'Delete my account')));
     } else {
       const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: '80', 'aria-label': 'Recovery code', placeholder: 'four words and four digits' });
       box.append(el('p', { class: 'muted' }, 'An account is optional: without one you watch just the same, and what you follow stays in this browser. It has no email, no password and no real name. The server makes it a name and a recovery code, and keeps only a scrambled form of the code.'),

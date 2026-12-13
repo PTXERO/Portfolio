@@ -16,9 +16,16 @@ enabled = false
 name = "VALLEY"
 class_name = "Valley"
 
-[[durable_objects.bindings]]
-name = "LEDGER"        # the anonymous accounts (one object for the whole server; off unless ACCOUNT_PEPPER is set)
-class_name = "Ledger"
+# (The anonymous accounts live in the valley's own object since v3: one object to keep awake and to count, not two.)
+
+# Asks from one address (its keyed hash) the front lets through to the valley in a minute, in each Cloudflare location
+# (approximate; the valley keeps exact per-address counts of its own). namespace_id is a name chosen for this worker.
+[[ratelimits]]
+name = "DOOR"
+namespace_id = "4417"
+  [ratelimits.simple]
+  limit = 100
+  period = 60
 
 [[migrations]]
 tag = "v1"
@@ -28,13 +35,16 @@ new_sqlite_classes = ["Valley"]
 tag = "v2"
 new_sqlite_classes = ["Ledger"]
 
+[[migrations]]
+tag = "v3"
+deleted_classes = ["Ledger"]   # the accounts moved into the valley's object (the old ledger held no account when it went)
+
 [vars]
 PACE = "12"            # game seconds per real second: a game day is two hours
 LEAD_DAYS = "1095"     # a new valley is lived three game years ahead before anyone sees it
 TICK_MS = "10000"      # an alarm every ten seconds while the valley is live (8,640 a day)
 SLICE_MS = "5000"      # the most one alarm spends living the world (a catch-up goes on at the next, half a second later)
 ALLOWED_ORIGINS = ""   # more exact origins allowed besides https://ptxero.neocities.org (comma separated)
-KEEP_NAMES = "0"       # "1": a deleted account's Chronicle lines keep its generated name; "0": they say "someone"
 
 [dependencies_instrumentation]
 enabled = false

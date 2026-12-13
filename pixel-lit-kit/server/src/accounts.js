@@ -6,24 +6,28 @@
 // keyed hash of the code (HMAC with a pepper that is a Cloudflare secret), never the code. A device holds a session
 // token (random, kept in the page's storage, sent in a header, never a cookie); the server keeps its keyed hash, and
 // the token is replaced as it is used and runs out if it is not.
+import { POWERS } from './proto.js';
 
 export const ACCOUNT_LIMITS = {
-  createsPerIp: 3,            // accounts made from one (hashed) address in a UTC day
+  createsPerIp: 3,            // accounts made from one address in any 24 hours (sliding; an IPv6 address counts by its /64)
   createsPerDay: 500,         // accounts made in a UTC day, the whole server
-  guessesPerIp: 20,           // sign-in tries from one (hashed) address in an hour, right or wrong
-  failsBeforeLock: 5,         // wrong codes from one (hashed) address before it is locked out ...
+  guessesPerIp: 20,           // sign-in tries from one address in an hour (sliding), right or wrong
+  failsBeforeLock: 5,         // wrong codes from one address before it is locked out ...
   lockMs: 60000,              // ... for this long, doubled with each further wrong code (up to a day)
   failsPerDay: 2000,          // wrong codes in a UTC day, the whole server, before sign-in rests until midnight
-  callsPerAccount: 120,       // signed-in asks per account in ten minutes
+  failsPerIp: 50,             // ... of which one address may make at most this many: no one place can make sign-in rest
+  callsPerAccount: 120,       // signed-in asks per account in ten minutes (sliding)
   exportsPerDay: 10,          // "download my data" per account in a UTC day
   follows: 200,               // follows per account
-  sessions: 5,                // devices signed in at once per account (the one that runs out soonest is let go)(the oldest is let go)
+  sessions: 5,                // devices signed in at once per account (the one that runs out soonest is let go)
   sessionMs: 30 * 86400000,   // a session runs out this long after it was last renewed
   rotateMs: 86400000,         // a session used this long after it was made is replaced by a new one ...
   graceMs: 120000,            // ... and the old one still works this long (a page that asked twice at once)
   actionsKept: 1000,          // the newest actions kept per account (their counts are kept whole)
-  ledgerRequests: 20000,        // Durable Object requests the accounts may spend in a UTC day (the valley has 60,000)
+  ledgerRequests: 20000,      // of the valley's day, the most the accounts may use (then accounts rest, the valley does not)
+  acctPerIp: 1000,            // ... of which one address may use at most this many
   pressesPerDay: 300,         // presses on the shared valley in a UTC day, everyone together
+  pressesPerIp: 15,           // ... of which one address may make at most this many
 };
 
 // --- the recovery code: four made-up words and four digits ---------------------------------------------------------
@@ -92,27 +96,38 @@ export function sameHex(a, b) {
 }
 
 // --- allowances -----------------------------------------------------------------------------------------------------
-// Presses an account may make on the shared valley in a UTC day, on top of the valley's own cap for everyone: a new
-// account one, one more for each week it has been kept, five at most. A crowd of new accounts made at once gains little.
-export const allowance = (ageDays) => Math.min(5, 1 + Math.floor(Math.max(0, ageDays) / 7));
+// Presses an account may make on the shared valley in a UTC day, on top of the valley's own cap for everyone and each
+// address's share of it: none in an account's first week, then one for each week it has been kept, five at most. A crowd
+// of accounts made at once gains nothing for a week. Allowances belong to accounts only (never to the anonymous id a
+// page says hello with, which anyone can make afresh by clearing the site's data).
+export const allowance = (ageDays) => (ageDays < 7 ? 0 : Math.min(5, Math.floor(ageDays / 7)));
 
 // --- what may be asked ----------------------------------------------------------------------------------------------
 export const FOLLOW_KINDS = ['person', 'family', 'village', 'legend'];
 export const REF_RE = /^[A-Za-z0-9_.:-]{1,40}$/;
 const str = (re) => (v) => typeof v === 'string' && re.test(v);
+const coord = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 4096;
 const BODY = {
   start: {},
   signin: { code: (v) => typeof v === 'string' && v.length <= 80 },
   me: {},
   follow: { kind: (v) => FOLLOW_KINDS.includes(v), ref: str(REF_RE), on: (v) => typeof v === 'boolean' },
+  // many follows in one ask (a browser's own follows, taken along when it signs in): [[kind, ref], ...]
+  follows: { items: (v) => Array.isArray(v) && v.length >= 1 && v.length <= 200 && v.every((f) => Array.isArray(f) && f.length === 2 && FOLLOW_KINDS.includes(f[0]) && typeof f[1] === 'string' && REF_RE.test(f[1])) },
   export: {},
-  delete: { confirm: (v) => v === 'delete' },
+  // deleting asks for the recovery code as well as the session: a stolen token alone cannot delete an account
+  delete: { confirm: (v) => v === 'delete', code: (v) => typeof v === 'string' && v.length <= 80 },
   signout: {},
-  press: { power: str(/^[a-z]{2,12}$/), ms: (v) => Number.isInteger(v) && v >= 0 && v < 2 ** 52, outcome: (v) => Array.isArray(v) && v.length <= 8 && v.every((x) => Number.isInteger(x) && x >= 0 && x < 2 ** 40) },
+  signoutall: {},
+  // a press asks only which power and where, and its own number (each number once per account): what came of it, and
+  // when, is the valley's to say (DEV only in this build)
+  press: { power: (v) => POWERS.includes(v), x: coord, z: coord, n: (v) => Number.isInteger(v) && v >= 0 && v < 2 ** 31 },
 };
-const NEEDS = { signin: ['code'], follow: ['kind', 'ref', 'on'], delete: ['confirm'], press: ['power', 'ms', 'outcome'] };
+const NEEDS = { signin: ['code'], follow: ['kind', 'ref', 'on'], follows: ['items'], delete: ['confirm', 'code'], press: ['power', 'x', 'z', 'n'] };
 export const ACCOUNT_OPS = Object.keys(BODY);
-export const SIGNED_IN = ['me', 'follow', 'export', 'delete', 'signout', 'press'];
+export const SIGNED_IN = ['me', 'follow', 'follows', 'export', 'delete', 'signout', 'signoutall', 'press'];
+// The most an ask's body may be, in bytes (many follows at once are larger than the rest).
+export const bodyMax = (op) => (op === 'follows' ? 16384 : 1024);
 
 // checkBody(op, body) -> null when it is right, or why it is not. Known fields only, each of the right type.
 export function checkBody(op, body) {

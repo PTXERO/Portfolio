@@ -32,7 +32,7 @@ const HERS = (sex) => (sex === 'f' ? 'her' : sex === 'm' ? 'his' : 'their');
 const some = (n, one, more = one + 's') => (n === 1 ? `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}` : `${n} ${more}`);
 const aged = (age) => (age < 1 ? 'not yet a year old' : `aged ${Math.floor(age)}`);
 const yearsOld = (age) => (age < 1 ? 'not yet a year old' : `${Math.floor(age)} year${Math.floor(age) === 1 ? '' : 's'} old`);
-const chipLink = (ref, text) => `<a class="ln" href="#card-${ref}" data-ref="${ref}">${esc(text)}</a>`;
+const chipLink = (ref, text) => `<a class="ln" href="#card-${esc(ref)}" data-ref="${esc(ref)}">${esc(text)}</a>`;
 
 // --- dates: the day itself, whole; a cause by how long before its effect it was --------------------------------------------
 function dayOf(t0, t1 = t0) {
