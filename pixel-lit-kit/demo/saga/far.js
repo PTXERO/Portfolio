@@ -141,7 +141,9 @@ export function installFar(C) {
   // --- the scouts' plans ------------------------------------------------------------------------------------------------
   const offset = (t, p) => (t.by.indexOf(p.id) > 0 ? 1.1 : 0);
   function setOut(t) {
-    const v = village(t.v), why = t.why.map((r) => r[1]).join(', and ');
+    const v = village(t.v); t.why = reasons(v);                                        // (weighed again as they go: the reasons hold now)
+    if (!t.why.length) { t.st = 'foff'; t.end = S.t; return; }
+    const why = t.why.map((r) => r[1]).join(', and ');
     route(v, t); t.st = 'fout'; t.t0 = S.t;
     const names = t.by.map((id) => C.living(id)).filter(Boolean);
     for (const p of names) {
@@ -205,7 +207,7 @@ export function installFar(C) {
     if (mate) { const how = cause === 'wolves' ? `The wolves took ${p.name} in the night` : cause === 'cold' ? `${p.name} did not wake from the cold` : `${p.name} fell among the rocks and did not get up`; note(mate, `${how}. I must go home and tell of it.`); mate.say = `${how}. Going home to tell of it.`; const mt = mate.task; if (mt) { mt.steps.splice(mt.i + 1); mt.steps.push(...leg(t, mate, t.route.length)); } }
     return true;
   }
-  FX.farin = (p, id) => { p.far = null; p.farT = 0; if (p.carry && p.carry[0] === 'pack') p.carry = null; const t = id && tripOf(id); if (t && t.by[0] === p.id) t.walked.push([t.ex, t.ez]); };
+  FX.farin = (p, id) => { p.far = null; p.farT = 0; if (p.carry && p.carry[0] === 'pack') p.carry = null; const t = id && tripOf(id); if (t && t.by[0] === p.id) t.walked.push([t.ex, t.ez]); if (t) p.say = `Walking home to ${village(t.v)?.name ?? 'the village'} from past the rim.`; };
   FX.farhome = (p, id) => {
     const t = tripOf(id); if (!t) return; const v = village(t.v);
     if (t.st === 'fout') { t.st = 'fhome'; t.home = S.t; t.saw = sawOf(t); t.said = sawWords(t, v); }
@@ -268,7 +270,7 @@ export function installFar(C) {
   function mourn(q, t, by) {
     const l = t.lost.find((x) => x[0] === q.id), v = village(t.v), cause = l ? l[1] : '';
     const how = cause === 'wolves' ? 'killed by wolves' : cause === 'cold' ? 'of the cold' : cause === 'fall' ? 'in a fall among the rocks' : '';
-    const text = by ? `${nm(q)} died ${how} out past the rim to the ${t.side}, aged ${C.years(q)}. ${by.name} came home and told of it.` : `${nm(q)} never came back from past the rim to the ${t.side}. ${v ? v.name : 'The village'} waited ${num(Math.round((S.t - t.t0) / DAY))} days and mourned ${q.sex === 'f' ? 'her' : 'him'}.`;
+    const text = by ? `${nm(q)} ${cause === 'wolves' ? 'was' : 'died'} ${how} out past the rim to the ${t.side}, aged ${C.years(q)}. ${by.name} came home and told of it.` : `${nm(q)} never came back from past the rim to the ${t.side}. ${v ? v.name : 'The village'} waited ${num(Math.round((S.t - t.t0) / DAY))} days and mourned ${q.sex === 'f' ? 'her' : 'him'}.`;
     q.far = null; q.lost = 0; q.x = t.ex; q.z = t.ez;
     const e = C.die(q, by ? `${how} out past the rim` : 'out past the rim, nobody knows how', t.ev, { text, place: null, because: [t.ev] });
     S.bodies = S.bodies.filter((b) => b.id !== q.id);                         // (nobody brought the body home)
@@ -426,7 +428,7 @@ export function installFar(C) {
       const want = C.woodFor() + 30, have = v.stock.wood; if (have >= want * 0.7) continue;
       const w = bestWood(v); if (!w || w[0].wood < 15) continue; const [r] = w, [x, z] = centre(r);
       const spot = campSpot(r, x, z); if (!spot) continue;
-      const why = `the winter wants ${num(Math.round(want))} logs laid by and the pile at ${v.name} holds ${num(Math.floor(have))}, with no grown tree within easy reach; ${scoutName(r)} found the wood past the rim`;
+      const n0 = reach(v), why = `the winter wants ${num(Math.round(want))} logs laid by and the pile at ${v.name} holds ${num(Math.floor(have))}, with ${n0 ? `only ${num(n0)} grown ${n0 === 1 ? 'tree' : 'trees'}` : 'no grown tree'} within easy reach; ${scoutName(r)} found the wood past the rim`;
       const cm = { id: S.next++, v: v.id, k: farKey(r.cx, r.cz), x: spot[0], z: spot[1], t0: S.t, until: 0, by: [], logs: 0, lean: 0, fire: 0, why, shut: 0, ev: 0 };
       cm.ev = emit('camp', `${v.name} set up a logging camp in the wood past the rim to the ${sideOf(x, z)}: ${why}.`, { v: v.id, x: cm.x, z: cm.z, w: 2, d: { camp: cm.id } });
       F.camps.push(cm); C.treeRev++; C.postJobs(v);
