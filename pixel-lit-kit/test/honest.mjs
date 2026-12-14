@@ -3776,8 +3776,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         // (eight days, and on a day at a time, to thirty at most (sixteen until build 51, whose world lets it go round more
         // slowly), until three have fallen ill: how fast it goes round is the world's own, and what is under test is that each
         // is read as it happens. Since build 51 it is brought to the most peopled village, and if it has not gone round
-        // by the tenth day another stranger brings it again)
-        let days = 0; for (; days < 30 && (days < 8 || R['sick-cause'].events < 3 || R['sick-chain'].events < 4); days++) { if (days === 10 && R['sick-cause'].events < 3) w2.C.sickForce(vil2, 'cough'); for (let k = 0; k < 24 * 6; k++) { w2.stepMs(600000); k2.look(); } }
+        // by the tenth day another stranger brings it again; since build 59, whose world it went round to two in thirty days,
+        // again by the twentieth)
+        let days = 0; for (; days < 30 && (days < 8 || R['sick-cause'].events < 3 || R['sick-chain'].events < 4); days++) { if ((days === 10 || days === 20) && R['sick-cause'].events < 3) w2.C.sickForce(vil2, 'cough'); for (let k = 0; k < 24 * 6; k++) { w2.stepMs(600000); k2.look(); } }
         const n = R['sick-cause'].events, nc = R['sick-chain'].events, ny = R['sick-say'].events, na = R['abed-why'].events + R['abed-why'].shown, nb = ['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].reduce((t, id) => t + R[id].bad + R[id].badEvents, 0);
         ok('sick rules: a cough brought by a stranger into a lived village and let go round eight days or more is read as it goes (each first fever, each take, the guess, the sick abed), and passes', n >= 3 && nc >= 4 && ny >= 1 && na >= 10 && nb === 0, `${days} days: ${n} entries, ${nc} chain reads, ${ny} guesses, ${na} abed reads, ${nb} bad: ${JSON.stringify(['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].map((id) => R[id].ex[0]).filter(Boolean))}`);
       }

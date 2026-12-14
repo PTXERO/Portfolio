@@ -273,7 +273,8 @@ async function phone(browser) {
   await page.evaluate(async () => { const A = window.valley; await A.moments.keepPoint(); A.W.stepBy(90000); });
   await page.click('#tabs [data-v="powers"]'); await settle();
   const p1 = await page.evaluate(() => ({ on: document.querySelector('#sheet').classList.contains('on'), tiles: document.querySelectorAll('#sheet .ptile').length, step: (document.querySelector('#sheet .steps') || {}).textContent || '' }));
-  check('powers: step 1, the powers and how many are left', p1.on && p1.tiles === 9 && /Step 1 of 4/.test(p1.step), `${p1.tiles} powers`);
+  // (eleven since build 58: Hasten and A blessing)
+  check('powers: step 1, the powers and how many are left', p1.on && p1.tiles === 11 && /Step 1 of 4/.test(p1.step), `${p1.tiles} powers`);
   await look('powers'); await shot('powers-1-phone');
   // the focus stays in the dialog
   const trapped = await page.evaluate(async () => { const s = document.querySelector('#sheet'); for (let i = 0; i < 14; i++) { const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); (document.activeElement || s).dispatchEvent(e); } return s.contains(document.activeElement); });
