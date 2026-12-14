@@ -82,6 +82,45 @@ try {
   const v0 = (await srv.status());
   const village = await (async () => { const w = await watcher(srv, { ip: 'cheat-w0' }); const hi = await until(() => w.msgs.find((m) => m.t === 'hi')); await until(() => w.bins.length >= hi.snap.parts); const sim = createSim({ state: snapText(w.bins) }); w.ws.close(); const v = sim.S.villages.find((u) => u.pop > 0); return { x: v.x, z: v.z, name: v.name }; })();
 
+  // --- C17: a hand to the work (build 58; first, before a rain pressed sends the valley indoors) ----------------------------------------------------------------------------
+  {
+    const H = newDev(), o = { ip: 'cheat-c17' }; await ask('pool', { dev: H }, o);
+    for (let i = 0; i < 10; i++) await adOnce(H, o);                                      // 13 points: a hasten, and two blessings asked
+    const p0 = await pts(H, o);
+    check(COSTS.hasten === 3 && COSTS.blessing === 5, 'C17 Hasten costs 3 and A blessing 5 (the owner\'s prices)', `${COSTS.hasten}, ${COSTS.blessing}`);
+    const forged = [{ k: 'hasten', w: '7' }, { k: 'hasten', w: -1 }, { k: 'hasten', w: 0 }, { k: 'hasten', w: 1.5 }, { k: 'hasten', w: 2 ** 40 }, { k: 'hasten', w: null }, { k: 'rain', w: 5 }, { k: 'blessing', w: 5 }, { k: 'hasten', cost: 0 }, { k: 'blessing', hours: 99 }];
+    const fs = []; for (const f of forged) fs.push((await ask('press', { dev: H, x: village.x, z: village.z, n: nextN(), ...f }, o)).status);
+    check(fs.every((x) => x === 400) && (await pts(H, o)) === p0, 'C17 a forged target (not a whole person\'s number, or on any power but hasten), or a cost or a length sent: refused, nothing spent', fs.join(','));
+    // whom to aim at: who has the most work in hand in the valley as a watcher sees it now
+    const w3 = await watcher(srv, { ip: 'cheat-w3' }); const hi3 = await until(() => w3.msgs.find((m) => m.t === 'hi')); await until(() => w3.bins.length >= hi3.snap.parts);
+    const seen = createSim({ state: snapText(w3.bins) }), cands = seen.S.people.filter((q) => !q.gone && !q.asleep && seen.C.workLeft(q) > 400).sort((a, b) => seen.C.workLeft(b) - seen.C.workLeft(a)).slice(0, 6);
+    const nobody = await ask('press', { dev: H, k: 'hasten', x: 2, z: 2, n: nextN() }, o);
+    check(nobody.status === 200 && nobody.j.how === 'none' && nobody.j.cost === 0 && nobody.j.given === 3 && nobody.j.pool.points === p0, 'C17 a hasten with nobody there comes to nothing and costs nothing', `${nobody.status} ${nobody.j.how} ${nobody.j.no || nobody.j.why || ''}`);
+    const ghost = await ask('press', { dev: H, k: 'hasten', x: village.x, z: village.z, w: 2 ** 31 - 1, n: nextN() }, o);
+    check(ghost.status === 200 && ghost.j.how === 'none' && ghost.j.given === 3 && ghost.j.pool.points === p0, 'C17 a hasten aimed at nobody of that number costs nothing', `${ghost.status} ${ghost.j.how} ${ghost.j.no || ghost.j.why || ''}`);
+    // the busiest at work as a watcher saw them: the first whose task is still under way when the press lands is hastened
+    let took = null, tries = [];
+    for (const busy of cands) {
+      const a = seen.pos(busy), h1 = await ask('press', { dev: H, k: 'hasten', x: a[0], z: a[1], w: busy.id, n: nextN() }, o); tries.push(`${busy.name}: ${h1.j.how} ${h1.j.no || ''}`);
+      if (h1.status === 200 && h1.j.cost === 3 && h1.j.how === 'now') { took = { busy, a, h1 }; break; }
+      if (!(h1.status === 200 && h1.j.given === 3)) { check(false, 'C17 a hasten that does not take costs nothing', JSON.stringify(h1.j).slice(0, 200)); break; }
+    }
+    check(!!took, 'C17 a hasten on somebody at work takes, for 3', `${cands.length} at work at day ${(seen.S.ms / 864e5).toFixed(2)} (gen ${seen.S.gen}); ${tries.join('; ')}; tasks: ${seen.S.people.filter((q) => !q.gone).slice(0, 8).map((q) => `${q.name}:${q.task ? q.task.k : "-"}:${Math.round(seen.C.workLeft(q))}${q.asleep ? ':asleep' : ''}`).join(' ')}`);
+    if (took) {
+      const { busy, a, h1 } = took, g1 = await until(() => w3.msgs.find((m) => m.t === 'god' && m.seq === h1.j.seq));
+      const h2 = await ask('press', { dev: H, k: 'hasten', x: a[0], z: a[1], w: busy.id, n: nextN() }, o);
+      check(h2.status === 200 && h2.j.how === 'none' && h2.j.given === 3 && h2.j.pool.points === p0 - 3 && /hastened already/.test(h2.j.no || ''), 'C17 a task is hastened once: the same task again comes to nothing and costs nothing', `${busy.name}: ${h2.j.how} ${h2.j.no || h2.j.why || ''}`);
+      check(!!g1 && g1.k === 'hasten' && g1.w === busy.id && Array.isArray(g1.ev) && g1.ev.length === 1, 'C17 every watcher is told whom a hasten was aimed at, and its line', g1 ? JSON.stringify(g1).slice(0, 160) : 'nothing came');
+      const rp = await ask('press', { dev: H, k: 'hasten', x: a[0], z: a[1], w: busy.id, n: nN - 1 }, o);
+      check(rp.status === 409 && /already made/.test(rp.j.why), 'C17 the same press number again is refused', rp.j.why);
+    }
+    w3.ws.close();
+    const before = await pts(H, o), b1 = await ask('press', { dev: H, k: 'blessing', x: village.x, z: village.z, n: nextN() }, o);
+    const b2 = await ask('press', { dev: H, k: 'blessing', x: village.x, z: village.z, n: nextN() }, o);
+    const blessed = b1.status === 200 && b1.j.cost === 5 && b1.j.how === 'now';
+    check(blessed && b2.status === 200 && b2.j.how === 'none' && b2.j.given === 5 && b2.j.pool.points === before - 5, 'C17 A blessing costs 5; a village blessed already is not blessed again, and that costs nothing', `${b1.status} ${b1.j.how} ${b1.j.cost}; again ${b2.j.how} ${b2.j.no || b2.j.why || ''}`);
+  }
+
   // --- C2: the daily grant, replayed ----------------------------------------------------------------------------------
   const A = newDev();
   const first = await ask('pool', { dev: A });
@@ -176,45 +215,6 @@ try {
   const h0 = (await srv.status()).kept;
   const cm = await ask('press', { dev: E, k: 'calm', x: 3, z: 3, n: nextN() }, { ip: 'cheat-e' });
   check((cm.status === 200 && cm.j.how === 'none' && cm.j.cost === 0 && cm.j.given === 1 && cm.j.pool.points === wo2.j.pool.points) || (cm.status === 409 && cm.j.given === 1), 'C13 a blessing with nothing to answer (no storm to calm) costs nothing', `${cm.status} ${cm.j.how} ${cm.j.no || cm.j.why || ''}`);
-
-  // --- C17: a hand to the work (build 58) -----------------------------------------------------------------------------------
-  {
-    const H = newDev(), o = { ip: 'cheat-h' }; await ask('pool', { dev: H }, o);
-    for (let i = 0; i < 7; i++) await adOnce(H, o);                                       // 10 points
-    const p0 = await pts(H, o);
-    check(COSTS.hasten === 3 && COSTS.blessing === 5, 'C17 Hasten costs 3 and A blessing 5 (the owner\'s prices)', `${COSTS.hasten}, ${COSTS.blessing}`);
-    const forged = [{ k: 'hasten', w: '7' }, { k: 'hasten', w: -1 }, { k: 'hasten', w: 0 }, { k: 'hasten', w: 1.5 }, { k: 'hasten', w: 2 ** 40 }, { k: 'hasten', w: null }, { k: 'rain', w: 5 }, { k: 'blessing', w: 5 }, { k: 'hasten', cost: 0 }, { k: 'blessing', hours: 99 }];
-    const fs = []; for (const f of forged) fs.push((await ask('press', { dev: H, x: village.x, z: village.z, n: nextN(), ...f }, o)).status);
-    check(fs.every((x) => x === 400) && (await pts(H, o)) === p0, 'C17 a forged target (not a whole person\'s number, or on any power but hasten), or a cost or a length sent: refused, nothing spent', fs.join(','));
-    // whom to aim at: who has the most work in hand in the valley as a watcher sees it now
-    const w3 = await watcher(srv, { ip: 'cheat-w3' }); const hi3 = await until(() => w3.msgs.find((m) => m.t === 'hi')); await until(() => w3.bins.length >= hi3.snap.parts);
-    const seen = createSim({ state: snapText(w3.bins) }), cands = seen.S.people.filter((q) => !q.gone && !q.asleep && seen.C.workLeft(q) > 400).sort((a, b) => seen.C.workLeft(b) - seen.C.workLeft(a)).slice(0, 6);
-    const nobody = await ask('press', { dev: H, k: 'hasten', x: 2, z: 2, n: nextN() }, o);
-    check(nobody.status === 200 && nobody.j.how === 'none' && nobody.j.cost === 0 && nobody.j.given === 3 && nobody.j.pool.points === p0, 'C17 a hasten with nobody there comes to nothing and costs nothing', `${nobody.status} ${nobody.j.how} ${nobody.j.no || nobody.j.why || ''}`);
-    const ghost = await ask('press', { dev: H, k: 'hasten', x: village.x, z: village.z, w: 2 ** 31 - 1, n: nextN() }, o);
-    check(ghost.status === 200 && ghost.j.how === 'none' && ghost.j.given === 3 && ghost.j.pool.points === p0, 'C17 a hasten aimed at nobody of that number costs nothing', `${ghost.status} ${ghost.j.how} ${ghost.j.no || ghost.j.why || ''}`);
-    // the busiest at work as a watcher saw them: the first whose task is still under way when the press lands is hastened
-    let took = null, tries = [];
-    for (const busy of cands) {
-      const a = seen.pos(busy), h1 = await ask('press', { dev: H, k: 'hasten', x: a[0], z: a[1], w: busy.id, n: nextN() }, o); tries.push(`${busy.name}: ${h1.j.how} ${h1.j.no || ''}`);
-      if (h1.status === 200 && h1.j.cost === 3 && h1.j.how === 'now') { took = { busy, a, h1 }; break; }
-      if (!(h1.status === 200 && h1.j.given === 3)) { check(false, 'C17 a hasten that does not take costs nothing', JSON.stringify(h1.j).slice(0, 200)); break; }
-    }
-    check(!!took, 'C17 a hasten on somebody at work takes, for 3', `${cands.length} at work at day ${(seen.S.ms / 864e5).toFixed(2)} (gen ${seen.S.gen}); ${tries.join('; ')}; tasks: ${seen.S.people.filter((q) => !q.gone).slice(0, 8).map((q) => `${q.name}:${q.task ? q.task.kind || q.task.name || '?' : '-'}:${Math.round(seen.C.workLeft(q))}${q.asleep ? ':asleep' : ''}`).join(' ')}`);
-    if (took) {
-      const { busy, a, h1 } = took, g1 = await until(() => w3.msgs.find((m) => m.t === 'god' && m.seq === h1.j.seq));
-      const h2 = await ask('press', { dev: H, k: 'hasten', x: a[0], z: a[1], w: busy.id, n: nextN() }, o);
-      check(h2.status === 200 && h2.j.how === 'none' && h2.j.given === 3 && h2.j.pool.points === p0 - 3 && /hastened already/.test(h2.j.no || ''), 'C17 a task is hastened once: the same task again comes to nothing and costs nothing', `${busy.name}: ${h2.j.how} ${h2.j.no || h2.j.why || ''}`);
-      check(!!g1 && g1.k === 'hasten' && g1.w === busy.id && Array.isArray(g1.ev) && g1.ev.length === 1, 'C17 every watcher is told whom a hasten was aimed at, and its line', g1 ? JSON.stringify(g1).slice(0, 160) : 'nothing came');
-      const rp = await ask('press', { dev: H, k: 'hasten', x: a[0], z: a[1], w: busy.id, n: nN - 1 }, o);
-      check(rp.status === 409 && /already made/.test(rp.j.why), 'C17 the same press number again is refused', rp.j.why);
-    }
-    w3.ws.close();
-    const before = await pts(H, o), b1 = await ask('press', { dev: H, k: 'blessing', x: village.x, z: village.z, n: nextN() }, o);
-    const b2 = await ask('press', { dev: H, k: 'blessing', x: village.x, z: village.z, n: nextN() }, o);
-    const blessed = b1.status === 200 && b1.j.cost === 5 && b1.j.how === 'now';
-    check(blessed && b2.status === 200 && b2.j.how === 'none' && b2.j.given === 5 && b2.j.pool.points === before - 5, 'C17 A blessing costs 5; a village blessed already is not blessed again, and that costs nothing', `${b1.status} ${b1.j.how} ${b1.j.cost}; again ${b2.j.how} ${b2.j.no || b2.j.why || ''}`);
-  }
 
   // --- C14: the moment is the server's ------------------------------------------------------------------------------------
   const lands = [p1.j.landsIn, won[0] && won[0].j.landsIn, wo1.j.landsIn, cm.j.landsIn].filter((x) => Number.isFinite(x) && x > 0);
