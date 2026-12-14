@@ -104,7 +104,7 @@ export function createInfluence(A) {
     return html`<div class="ipool"><div class="ibig">${flame('px ifl')}<b id="ip-n">${p.points}</b><span>of ${p.cap}</span></div>
       <p class="iline">${p.free.n} free every day you visit, and ${ads.points} for each pretend ad, up to ${ads.max} a day.</p></div>
       <ul class="itoday">
-        <li class="${p.free.today ? 'done' : ''}">${raw(p.free.today ? '<span class="ok" aria-hidden="true">✓</span>' : '<span class="no" aria-hidden="true">·</span>')}<span>Today's ${p.free.n} free points: ${p.free.today ? 'given' : 'come when you visit'}. More ${inWords(p.nextDay - now)} (midnight in New York).</span></li>
+        <li class="${p.free.today ? 'done' : ''}">${raw(p.free.today ? '<span class="ok" aria-hidden="true">✓</span>' : '<span class="no" aria-hidden="true">·</span>')}<span>Today's ${p.free.n} free points: ${p.free.today ? 'given' : 'come when you visit'}. More ${inWords(p.nextDay - now)} (midnight Eastern).</span></li>
         <li>${raw('<span class="no" aria-hidden="true">▶</span>')}<span>Pretend ads today: ${ads.today} of ${ads.max}.</span></li>
       </ul>
       ${line ? html`<p class="err" role="alert">${line}</p>` : ''}

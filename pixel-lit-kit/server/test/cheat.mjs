@@ -104,7 +104,7 @@ try {
   // --- C4: ten ads a day -----------------------------------------------------------------------------------------------
   let paid = 0; for (let i = 0; i < 8; i++) { const r = await adOnce(A); if (r.status === 200) paid++; }
   const eleventh = await ask('ad', { dev: A, step: 'start' });
-  check(paid === 8 && (await pts(A)) === 13 && eleventh.status === 429 && /10 ads today/.test(eleventh.j.why) && /midnight in New York/.test(eleventh.j.why) && eleventh.j.retryAt === etMidnightAfter(Date.now()), 'C4 ten ads a day; the eleventh is refused, saying when more come', eleventh.j.why);
+  check(paid === 8 && (await pts(A)) === 13 && eleventh.status === 429 && /10 ads today/.test(eleventh.j.why) && /midnight Eastern/.test(eleventh.j.why) && eleventh.j.retryAt === etMidnightAfter(Date.now()), 'C4 ten ads a day; the eleventh is refused, saying when more come', eleventh.j.why);
 
   // --- C5: forged asks --------------------------------------------------------------------------------------------------
   const P = { dev: A, k: 'rain', x: village.x, z: village.z };
@@ -148,7 +148,7 @@ try {
   const poor = await ask('press', { dev: C, k: 'rain', x: village.x, z: village.z, n: nextN() }, { ip: 'cheat-c' });
   const poor2 = await ask('press', { dev: C, k: 'lightning', x: village.x, z: village.z, n: nextN() }, { ip: 'cheat-c' });
   check(poor.status === 200 && poor.j.pool.points === 1, 'C6 (a pool of three spends two)', `${poor.status} ${poor.j.why || poor.j.how}`);
-  check(poor2.status === 402 && /costs 2; you have 1/.test(poor2.j.why) && /pretend ad/.test(poor2.j.why) && /midnight in New York/.test(poor2.j.why) && poor2.j.retryAt > Date.now() && poor2.j.pool.points === 1, 'C6 too little Influence: refused, saying why and when there will be enough', poor2.j.why);
+  check(poor2.status === 402 && /costs 2; you have 1/.test(poor2.j.why) && /pretend ad/.test(poor2.j.why) && /midnight Eastern/.test(poor2.j.why) && poor2.j.retryAt > Date.now() && poor2.j.pool.points === 1, 'C6 too little Influence: refused, saying why and when there will be enough', poor2.j.why);
 
   // --- C7: racing double-spends ------------------------------------------------------------------------------------------
   const D = newDev(); await ask('pool', { dev: D }, { ip: 'cheat-d' });                // 3 points: one lightning (2) and no more

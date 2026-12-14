@@ -80,7 +80,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await srv.owner('pace', { pace: 12 });
     // refused
     const said = await phone.evaluate(() => { const st = document.getElementById('status'); const out = {}; window.saga.setRate(50); out.speed = st.textContent; window.saga.pass(24); out.skip = st.textContent; window.saga.syncClock(); out.clock = st.textContent; return out; });
-    check(/one pace for everyone/.test(said.speed) && /cannot be let pass/.test(said.skip) && /one clock/.test(said.clock), 'refused: speeds, skips and your clock say why they are for My valley');
+    check(/Eastern Time/.test(said.speed) && /cannot be let pass/.test(said.skip) && /one clock/.test(said.clock), 'refused: speeds, skips and your clock say why they are for My valley');
     const rate = await phone.evaluate(() => window.saga.state.rate); check(rate === 12, 'refused: the pace stays twelve times', String(rate));
     await phone.evaluate(() => { const r = document.querySelector('button.powers') || [...document.querySelectorAll('button')].find((b) => /Powers/.test(b.title || b.textContent)); r && r.click(); });
     await sleep(500);

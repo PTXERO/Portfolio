@@ -48,11 +48,10 @@ function timeBody(A) {
   const W = A.W, c = A.read.clock(W.sim), st = W.state;
   const top = html`<p><b class="clock big">${c.time}</b> · ${c.part} · ${c.date}</p><p class="muted small">${A.read.weather(W.sim)}</p><div class="sunline"><span>${IC.sun} Sunrise ${c.up}</span><span>Sunset ${c.down} ${IC.moon}</span></div>`;
   if (A.shared) { const n = W.sharedNow.watchers; return html`${top}
-    ${W.sharedNow.clock === 'et' ? html`${because('Real time, New York’s', 'A second here is a second there. Its hour, its date and its season are those of New York today, summer time and all. The valley keeps going when you close this page.')}
-    ${because('The Turning', 'Every Sunday at 7:00 pm in New York the valley lives one whole year in a moment, and comes back on the same date and hour, a year older. Sand added to the hourglass brings it sooner, never sooner than three days after the last.')}`
+    ${W.sharedNow.clock === 'et' ? html`${because('Real time, Eastern Time', 'A second here is a second there. The hour, the date and the season follow Eastern Time. The valley keeps going when you close this page.')}
+    ${because('The Turning', 'Every Sunday at 7:00 pm Eastern the valley lives one whole year in a moment, and comes back on the same date and hour, a year older. You can bring the Great Turning sooner by giving influence to the hourglass.')}`
     : because(W.state.rate > 1 ? `${W.state.rate} times real time` : 'Real time', W.state.rate > 1 ? `An hour here is ${Math.round(60 / W.state.rate)} minutes there. This valley began before the hourglass and keeps its old pace until its new age begins.` : 'A second here is a second there. The valley keeps going when you close this page.')}
     ${n != null ? html`<p class="pad0"><b>${many(n, 'person is', 'people are')} watching</b> this same moment now.</p>` : ''}
-    <p class="note">The shared valley can't be sped up, because everyone watches the same moment. Want to go faster? <b>My valley</b> lets you.</p>
     <div class="btnrow">${W.sharedNow.clock === 'et' ? html`<button class="btn ghost" data-act="hourglass">The hourglass</button>` : ''}<button class="btn ghost" data-act="valley" data-v="mine">Open My valley</button><button class="btn primary" data-act="closeSheet">OK</button></div>`; }
   const sp = [[0, 'Pause', ''], [1, '1×', 'real time'], [10, '10×', ''], [100, '100×', ''], [1000, '1000×', 'fastest']];
   return html`${top}<h3>How fast?</h3><div class="speed" role="group" aria-label="Speed">${sp.map(([v, l, s]) => html`<button data-act="speed" data-v="${v}" aria-pressed="${!st.skip && st.rate === v}"><span>${l}${s ? html`<small>${s}</small>` : ''}</span></button>`)}</div>
