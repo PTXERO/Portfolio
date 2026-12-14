@@ -174,8 +174,11 @@ export const followName = (sim, f) => (f.kind === 'person' ? anyone(sim, +f.ref)
 
 // --- happening now ----------------------------------------------------------------------------------------------------------
 // What is most worth watching (sim.story.watch), with the reason of whoever it is about, where the record has one.
+// (owner: on the real clock an hour is an hour: "happening now" keeps a story only while it is fresh, ten minutes at
+// real time, an hour of the valley at a quicker pace; a telling counts while it goes on)
+const fresh = (sim, rate) => { const win = (rate || 0) <= 1 ? 1 / 6 : Math.max(1, Math.min(24, rate / 60)); return (c) => c.kind === 'telling' || !(sim.S.t - c.t > win); };
 export function happening(sim, rate = 1) {
-  const hours = Math.max(1, Math.min(24, (rate || 0) / 60)), list = sim.story.watch({ hours });
+  const hours = Math.max(1, Math.min(24, (rate || 0) / 60)), list = sim.story.watch({ hours }).filter(fresh(sim, rate));
   const c = list.find((x) => x.who && alive(sim, x.who)) || list[0] || null;
   if (c) {
     const p = c.who ? alive(sim, c.who) : null, st = c.kind === 'telling' ? null : c;
@@ -220,7 +223,7 @@ export const gone = (sim) => Object.values(sim.S.dead).filter((p) => !p.left).ma
 // watching first; each with the reason of whoever it is about where the record has one.
 export function happenings(sim, rate = 1, most = 4) {
   const hours = Math.max(1, Math.min(24, (rate || 0) / 60)), out = [];
-  for (const c of sim.story.watch({ hours })) {
+  for (const c of sim.story.watch({ hours }).filter(fresh(sim, rate))) {
     const p = c.who ? alive(sim, c.who) : null, at = c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null); if (!at) continue;
     const v = village(sim, c.v);
     out.push({ key: c.key, text: `${c.text.replace(/\.$/, '')}.`, at, who: p ? row(sim, p) : null, why: p && c.kind === 'telling' && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', where: v ? v.name : '' });
