@@ -567,6 +567,7 @@ export function installWild(C) {
   C.hourly = () => {
     weatherHourly(); if (S.hand) C.handHourly(); C.skyWatch(); const c = C.sun();
     if (S.trips) C.tripHour(c);                                                   // (build 43: a trip out to new ground, its telling and the party)
+    C.farHour(c);                                                                 // (build 60: scouts past the rim, a camp there; nothing in the first land)
     for (const v of S.villages) {
       if (!v.pop) continue;
       if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - 1); if (v.fuel <= 0) { C.dirty.add(v.z * N + v.x); C.fireOut(v); } }      // (gone out: "by the fire" is no longer so, and those warming at it think again)

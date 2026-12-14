@@ -921,6 +921,7 @@ export function installTown(C) {
       a.gone = true; C.sweep = true; st.meat += y < 1 ? 15 : 40; emit('slaughter', `${v.name} killed ${y < 1 ? 'a lamb' : a.sex === 'm' ? 'a ram' : 'a ewe'} for the pot.`, { v: v.id, because: [v.cond.famine], w: 1 });
     }
     streets(v);
+    if (S.gen >= 2) C.farDaily(v);                                       // (build 60: scouts sent out past the rim)
     if (cal.day % 30 === v.id % 30) found(v, over);
     thefts(v, days);
     for (const k in v.rel) v.rel[k] += (0.12 - v.rel[k]) * 0.0015;
@@ -999,7 +1000,7 @@ export function installTown(C) {
   const freeGround = (v) => S.sites.find((s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && dist(s.x, s.z, v.x, v.z) < 75 && L.occ[s.z * N + s.x] === 0 && T.path(v.sx, v.sz, s.x + 0.5, s.z + 0.5).length > 2);
   const leader = (v, among) => best((among && among.length ? among : C.adults(v)).filter((p) => p.village === v.id && p.age >= ADULT && p.age < 42 && p.id !== v.head && p.spouse !== v.head && !p.sick && !p.gone), (p) => p.g.nerve + p.g.zest + (C.home(p)?.kind === 'hut' ? 0 : 0.6) - (p.kids.length > 2 ? 0.5 : 0));
   // (free to set out: awake, well, grown, at nothing that keeps them)
-  const KEEP = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'warned', 'eased']);
+  const KEEP = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'warned', 'eased', 'far']);
   const free = (p) => !!p && !p.gone && !p.asleep && !p.sick && p.age >= ADULT && !(p.task && KEEP.has(p.task.k)) && !(p.carry && p.carry[0] === 'body') && !(p.need.food < 0.12 && (p.seen?.food ?? 1) > 0) && p.need.thirst >= 0.12 && p.need.warm >= 0.15;      // (fed and watered first, where there is food to be had: hunger would turn them back)
   // What the scout said, seeing it: the soil, the water, the wood and the stone about the ground, as they are now.
   function look(t) {
@@ -1039,7 +1040,7 @@ export function installTown(C) {
     planW(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['fx', 'report', t.id, dur], ['do', dur, 'tell'], ['fx', 'reported', t.id]], `Going to tell of the ground ${t.where} ${v.fuel > 0 ? 'by the fire' : 'at the hearth'}.`);
     t.st = 'telling';
   }
-  const HEAR = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'eat', 'drink', 'sleep', 'warned', 'eased', 'stoke']);
+  const HEAR = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'eat', 'drink', 'sleep', 'warned', 'eased', 'stoke', 'far']);
   FX.report = (p, id, dur) => {
     const t = tripOf(id), v = village(p.village); if (!t || !v || t.st !== 'telling') return false;
     if (v.telling && v.telling.until > S.t && v.telling.by !== p.id) { C.note(p, `${C.living(v.telling.by)?.name ?? 'Somebody'} has begun a tale. Mine can wait.`); t.st = 'back'; return false; }
