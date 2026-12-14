@@ -95,7 +95,7 @@ function landLine(x, z) {
     return `${what}, past the rim of the valley. No one living has been here, or heard of it from anyone who has: the land goes on as it was born, and nobody can go there yet.`;
   }
   const n = sim.napAt ? sim.napAt(x, z) : null; if (!n) return null;
-  if (n.asleep) return `This ground sleeps: nobody has come within ${MARGIN} metres of it since ${sinceWords(n.since)}, and every footprint on it has faded. Until somebody comes, its ground is left as it is, and costs the world nothing each day; its trees and beasts live on as anywhere.`;
+  // (land asleep is the server's own saving of work, invisible on the ground: a tap says nothing of it)
   return null;
 }
 function sinceWords(t) {
