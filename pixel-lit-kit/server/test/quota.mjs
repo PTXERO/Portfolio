@@ -46,7 +46,7 @@ try {
   await srv.owner('quota', { on: true });
   const paused = await until(async () => { const s = await srv.status(); return s.writes === 'paused' ? s : null; }, 15000, 300);
   check(!!paused && paused.writesUntil > Date.now() && paused.state === 'live', 'Q1 met the quota: writes pause, status answers and says until when', paused && `${paused.writes} until ${new Date(paused.writesUntil).toISOString()}`);
-  const a = await srv.status(); await sleep(4000); const b = await srv.status();
+  const a = await srv.status(), b = await until(async () => { const s = await srv.status(); return s.ms > a.ms ? s : null; }, 15000, 500) || await srv.status();      // (no watcher: an alarm a few seconds apart)
   check(b.ms > a.ms && b.state === 'live', 'Q1 ... and the world goes on living in memory', `${a.ms} -> ${b.ms}`);
 
   // --- Q2 ---------------------------------------------------------------------------------------------------------------
