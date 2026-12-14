@@ -528,9 +528,9 @@ export class Valley extends DurableObject {
       this.broadcast(this.tick());
       if (this.cleaned !== day.d && this.safe(() => { this.sql.exec('DELETE FROM addr WHERE d < ?', day.d - 1); this.pools.tidy(); })) this.cleaned = day.d;      // (yesterday's are kept a day, for CARRY)
       this.flush();
-      // (hotfix 55) every TICK_MS while anyone watches; with nobody watching, six times as long (a minute at most): an
-      // alarm set is a row written, and nothing waits on a tick nobody hears
-      const tick = this.conf('TICK_MS', 10000), idle = this.watchers().length ? tick : Math.max(tick, Math.min(60000, tick * 6));
+      // (every TICK_MS, watched or not: an alarm set is a row written, 8,640 a day, but an object left without one for
+      // long is let go and must open its snapshot again at the next ask; IDLE_TICK_MS can stretch it when nobody watches)
+      const tick = this.conf('TICK_MS', 10000), idle = this.watchers().length ? tick : Math.max(tick, this.conf('IDLE_TICK_MS', tick));
       wait = this.v.state === 'growing' || this.v.state === 'turning' || r.behind > tick * this.pace ? 500 : idle;
       this.idleAlarm = wait > tick;
     } catch (e) {
