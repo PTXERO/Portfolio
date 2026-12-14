@@ -1,9 +1,9 @@
 {
- "about": "Golden points (F0, build 51's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
+ "about": "Golden points (F0, build 59's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
-  "build": 51
+  "build": 59
  },
  "points": {
   "G1": {
@@ -14,17 +14,17 @@
    "days": 60,
    "digests": {
     "0": "488c52d2",
-    "1": "4f6b9b84",
-    "2": "28e2b3a1",
-    "5": "9b93f2c8",
-    "10": "8dd328cf",
-    "20": "48e457a7",
-    "30": "426fcaf5",
-    "45": "5a083209",
-    "60": "7049068b"
+    "1": "cd933d4a",
+    "2": "e9c7d9ea",
+    "5": "ecd07ea4",
+    "10": "b4b8b349",
+    "20": "6321ac2e",
+    "30": "b580492d",
+    "45": "f937b371",
+    "60": "108a4273"
    },
    "end": {
-    "hash": "796cb34f",
+    "hash": "6150e63e",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -43,17 +43,17 @@
    "days": 50,
    "digests": {
     "0": "2025e4ac",
-    "1": "e669ab97",
-    "2": "4fe3f68e",
-    "5": "1c6d1d58",
-    "10": "544f5d6f",
-    "20": "cdc215ba",
-    "30": "18b6ef64",
-    "40": "afc04105",
-    "50": "89b5076a"
+    "1": "b1396636",
+    "2": "cbc81eee",
+    "5": "ccfcbc40",
+    "10": "749c97f4",
+    "20": "866c541b",
+    "30": "77b50fc3",
+    "40": "3ab32b24",
+    "50": "f9ff8781"
    },
    "end": {
-    "hash": "8ad13329",
+    "hash": "7d399bfd",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -75,22 +75,22 @@
    "days": 25,
    "digests": {
     "0": "40c7574a",
-    "1": "471648e2",
-    "2": "820d5d30",
-    "3": "0868d171",
-    "4": "dcda6aae",
-    "5": "32890467",
-    "10": "47df41a5",
-    "15": "7c5094cb",
-    "20": "77d135e9",
-    "25": "e29546c6"
+    "1": "b2b55d2c",
+    "2": "543fc056",
+    "3": "942fa64a",
+    "4": "40bd1c77",
+    "5": "e772ec20",
+    "10": "02404dc5",
+    "15": "10c7d994",
+    "20": "42e51e63",
+    "25": "6d961762"
    },
    "end": {
-    "hash": "1e1d2046",
+    "hash": "ccf4f81a",
     "births": 1,
-    "deaths": 1,
+    "deaths": 2,
     "byCause": {
-     "hunger": 1
+     "hunger": 2
     },
     "events": {},
     "years": [
