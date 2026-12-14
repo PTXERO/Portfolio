@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=49';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=49';
-import { BUILD } from './build.js?b=49';
-import { num } from './legends.js?b=49';
-import { shapeVillage, shapeBuilding } from './shape.js?b=49';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=50';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=50';
+import { BUILD } from './build.js?b=50';
+import { num } from './legends.js?b=50';
+import { shapeVillage, shapeBuilding } from './shape.js?b=50';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -393,16 +393,64 @@ export function installTown(C) {
     const war = p.village !== q.village ? warOf(p.village, q.village) : null;
     if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
     const dk = how && how[0] !== 'raid' ? C.darkOf(p) : null, rb = p.rel[q.id]?.badWhy ? [p.id, ...p.rel[q.id].badWhy] : q.rel[p.id]?.badWhy ? [q.id, ...q.rel[p.id].badWhy] : null;
-    const d = { ...(how ? { set: [how[0], dk ? dk[0] : '', dk ? dk[1] : 0, how[1] || ''] } : {}), ...(rb ? { bad: rb } : {}), ...(war ? { war: war.id } : {}) };
-    const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(how || rb || war ? { d } : {}) });
+    // (build 50: whoever held a grudge against the other as the blow fell, d.grudge = [their ids]: the grudge fed it)
+    const gr = [p, q].filter((x) => (x.rel[(x === p ? q : p).id]?.a ?? 0) < C.BAD).map((x) => x.id);
+    const d = { ...(how ? { set: [how[0], dk ? dk[0] : '', dk ? dk[1] : 0, how[1] || ''] } : {}), ...(rb ? { bad: rb } : {}), ...(gr.length ? { grudge: gr } : {}), ...(war ? { war: war.id } : {}) };
+    const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(how || rb || war || gr.length ? { d } : {}) });
     for (const f of brawlRecs) f(p, q, e);                                    // (tests listen: the line as it is written)
     C.wound(p, between(S, 0.1, 0.45), 'in a fight', e); C.wound(q, between(S, 0.1, 0.45), 'in a fight', e); like(p, q, -0.3, ['blows', e]); like(q, p, -0.35, ['blows', e]);
     p.blows = [q.id, S.t]; q.blows = [p.id, S.t];                         // (who they last came to blows with, and when: see sore in sim.js)
+    if (!p.gone && !q.gone && !war) { sides(p, q, e); sides(q, p, e); sorryDue(p, q, e); }
     if (p.court && p.court === q.court) C.courtBlows(p, q, e);              // (two walking out together who come to blows: build 34)
     if (p.village !== q.village) { const v = village(p.village), u = village(q.village); rel(v, u, -0.25); rel(u, v, -0.25); feudCheck(v, u, e); }
     return e;
   }
   Object.assign(C, { brawl: (p, q, ev, how) => brawl(p, q, ev, how), feudCheck, rel });
+
+  // --- grudges (build 50): sides taken, a word of sorry owed, ill spoken at the fire ------------------------------------
+  // (tests listen: C.grudgeActs, each act as it is done, (kind, o); nothing is drawn for them)
+  const grudgeActs = C.grudgeActs = [];
+  const act50 = (kind, o) => { for (const f of grudgeActs) f(kind, o); };
+  C.act50 = act50;
+  // After a fight, p's own who saw it (husband or wife, kin, or a close friend, regard over 0.6; grown, awake, out of doors
+  // and within sight of it, 30 m, 15 in the dark), and are not as close to q, take p's side: each thinks a little worse of q (0.05), and the reason
+  // is kept ('side', the fight, p). Four at most, the nearest first.
+  function sides(p, q, e) {
+    const o = [], far = C.sun().dark ? 225 : 900, me = C.pos(p);      // (as far as one sees another plainly: 30 m, 15 in the dark)
+    for (const x of S.people) {
+      if (x === p || x === q || x.gone || x.asleep || x.in || x.io || x.age < ADULT) continue;
+      const mine = x.spouse === p.id || C.kin(x, p) || (x.rel[p.id]?.a ?? 0) > 0.6; if (!mine) continue;
+      if (x.spouse === q.id || C.kin(x, q) || (x.rel[q.id]?.a ?? 0) > 0.6) continue;      // (torn between them: no side taken)
+      const at = C.pos(x), d = (at[0] - me[0]) ** 2 + (at[1] - me[1]) ** 2; if (d < far) o.push([d, x]);
+    }
+    o.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id);
+    for (const [, x] of o.slice(0, 4)) { like(x, q, -0.05, ['side', e, p.id]); note(x, `Saw ${p.name} and ${q.name} come to blows. I am on ${p.name}'s side.`); act50('side', { x, p, q, e }); }
+  }
+  // The gentler of the two (the warmer, warm-hearted enough, over 0.5) owes the other a word of sorry: for four days it is
+  // one of their choices when the other is in sight and at their ease (sim.js leisure, FX.sorry). p.sorry = [whom, hour, line].
+  function sorryDue(p, q, e) {
+    const [x, y] = p.g.warm >= q.g.warm ? [p, q] : [q, p]; if (x.g.warm <= 0.5 || x.village !== y.village || x.age < ADULT || y.age < ADULT) return;
+    x.sorry = [y.id, S.t, e];
+  }
+  // Speaking ill at the fire: of two at the fire who got on, the one who holds the worse grudge (regard under -0.45) against
+  // somebody not there in the talk may speak ill of them to the other (the less honest and the less warm, the likelier; not twice in two days).
+  // The listener thinks a little worse of them (not if kin or fond of them, over 0.5). If the one spoken of is close by
+  // (within 6 m, awake, out of doors), they hear it: each thinks worse of the other (0.1 and 0.05). Seen: the one who hears
+  // it is shown cross.
+  C.badMouth = (p, q) => {
+    let x = null, y = null, worst = -0.45;
+    for (const [s, l] of [[p, q], [q, p]]) for (const id in s.rel) { const a = s.rel[id].a; if (a < worst && +id !== l.id) { const o = C.living(+id); if (o && o.age >= ADULT) { worst = a; x = [s, l]; y = o; } } }
+    if (!x || S.t - (x[0].bm ?? -1e9) < 48 || !chance(S, 0.03 * (1.3 - x[0].g.honest) * (1.2 - x[0].g.warm))) return;
+    const [s, l] = x, him = y.sex === 'f' ? 'her' : 'him'; s.bm = S.t;
+    if (!C.kin(l, y) && l.spouse !== y.id && (l.rel[y.id]?.a ?? 0) <= 0.5) like(l, y, -0.04, ['badmouth', 0, s.id]);
+    const a = C.pos(y), b = C.pos(s), heard = !y.asleep && !y.in && !y.io && (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 < 36;
+    if (heard) {
+      like(y, s, -0.1, ['heard', 0, l.id]); like(s, y, -0.05, ['caught', 0, l.id]); C.flash.push({ p: y.id, icon: 'cross' });
+      note(y, `Heard ${s.name} speak ill of me to ${l.name}.`); note(s, `${y.name} heard me speak ill of ${him} to ${l.name}.`);
+    } else note(s, `Spoke ill of ${y.name} to ${l.name}.`);
+    note(l, `${s.name} spoke ill of ${y.name} to me.`);
+    act50('badmouth', { s, l, y, heard });
+  };
 
   // --- war (build 33): a run of raids between two villages, in the world's own terms ------------------------------------
   // A second raid between the same two villages, by either on the other, within thirty days of the first is a war. S.wars

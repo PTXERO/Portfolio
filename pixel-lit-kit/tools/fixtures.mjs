@@ -13,9 +13,9 @@
 //   saga-b33-war.json.gz   the war world (build 33, ST3): saga-b24-y10 with Emberwick and Millwick set at odds and Emberwick's
 //                          store emptied, lived on 120 days a day at a time by build WORLD's sim: a war begun by raids, ended
 //   saga-b34-court.json.gz the courting world (build 34, ST4): saga-b24-y10 with two pairs made free to court and fond of each
-//                          other, lived on 60 days a day at a time by build WORLD: a courtship that ends in a wedding, and one
+//                          other, lived on 60 days a day at a time by build 45: a courtship that ends in a wedding, and one
 //                          that fades when their talks go badly and one cools toward the other
-//   saga-g3-start.json.gz  where golden point G3 starts: seed 36 lived to day 362 of its first year (30-day strides)
+//   saga-g3-start.json.gz  where golden point G3 starts: seed 43 lived to day 362 of its first year (30-day strides)
 //   golden.json            the golden points: digests (stats.js) at checkpoints, the same whether stepped a minute or an hour
 //                          at a time; G1 seed 3 days 0-60; G2 the y3 world across Martinmas and the harvest; G3 the year's
 //                          turn with a birth and a death in it
@@ -36,7 +36,8 @@
 //                          set against ensemble.json: within the chaos, or which headline statistics moved; about five
 //                          minutes on four cores)
 // --dir is the sim that makes the measuring fixtures, golden.json, ensemble.json, ensemble-calib.json and rnd-stream.json
-// (default demo/saga): they record the world of build WORLD (45, the last build to remake them: keeping apart from the
+// (default demo/saga): they record the world of build WORLD (50, the last build to remake them: grudges, a fight's chance
+// rising with them, and G3 moved to seed 43, the first after 36 whose span still has a birth and a death; before it build 45: keeping apart from the
 // sick moved the young set's year and G3's span, and G3 moved to seed 36, where a death still comes in the span; before it
 // build 34: courtship before a wedding, and a village with no seed corn sowing from its grain; before it build 33: wars, a village's watch over its
 // store and offers of peace, blame held until something new is seen; and build 27: the fire's
@@ -56,7 +57,7 @@ import { pathToFileURL, fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(HERE, '..');
-export const WORLD = 45;                                                  // (the build whose world the measuring fixtures record)
+export const WORLD = 50;                                                  // (the build whose world the measuring fixtures record)
 export const FIX = path.join(ROOT, 'test/fixtures');
 const args = (argv = process.argv.slice(2)) => Object.fromEntries(argv.map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
 const DAY = 24 * 3600000;
@@ -76,8 +77,9 @@ export function stepTo(w, goal, step) { while (w.S.ms < goal) w.stepMs(Math.min(
 // The release commit of each build (13: 1debe36, whose stamp the earlier 2239d6d also carries; 21: the honesty release's
 // README commit; 22: SK0 as shipped; 24: 79edf51, the README fix after 5c0d676, the same sim).
 export const BUILDS = { 13: '1debe36', 14: '3721c06', 15: 'f6c8463', 16: 'f980003', 17: '3dbe25e', 18: '1171d0d', 19: 'd15f195', 20: '0b83228', 21: 'bd86ca0', 22: '8292bd8', 23: 'eedf476', 24: '79edf51' };
-// (builds whose world a fixture keeps, made by their own code ever after: build 33's war world)
-const PINNED = { 33: '01076a1' };
+// (builds whose world a fixture keeps, made by their own code ever after: build 33's war world, and build 45's courting
+// world, made by 1817227, the last to remake it, since build 50's grudges changed the world)
+const PINNED = { 33: '01076a1', 45: '1817227' };
 let tmpOld = null;
 function oldDir(n, A) {
   if (A.old) { const d = path.join(path.resolve(A.old), `b${n}`, 'pixel-lit-kit/demo/saga'); if (fs.existsSync(path.join(d, 'sim.js'))) return d; }
@@ -91,7 +93,7 @@ function oldDir(n, A) {
 export const POINTS = {
   G1: { about: 'seed 3, a fresh valley, from day 0 to day 60', start: { seed: 3 }, days: 60, marks: [0, 1, 2, 5, 10, 20, 30, 45, 60] },
   G2: { about: 'the year-3 world (saga-b24-y3) from day 230 of its year to day 280: Martinmas (day 236) and the harvest (day 274)', start: { fixture: 'saga-b24-y3.json.gz' }, days: 50, marks: [0, 1, 2, 5, 10, 20, 30, 40, 50], want: ['cull', 'harvest'] },
-  G3: { about: 'seed 36 from day 362 of its first year to day 22 of its second, over the year\'s turn (2.75 days in), with a birth and a death', start: { fixture: 'saga-g3-start.json.gz' }, days: 25, marks: [0, 1, 2, 3, 4, 5, 10, 15, 20, 25], births: 1, deaths: 1 },
+  G3: { about: 'seed 43 from day 362 of its first year to day 22 of its second, over the year\'s turn (2.75 days in), with a birth and a death', start: { fixture: 'saga-g3-start.json.gz' }, days: 25, marks: [0, 1, 2, 3, 4, 5, 10, 15, 20, 25], births: 1, deaths: 1 },
 };
 const MINUTE = 60000, HOUR = 3600000;
 function openPoint(M, pt) { return pt.start.fixture ? M.createSim({ state: readFixture(pt.start.fixture) }) : M.createSim({ seed: pt.start.seed }); }
@@ -220,7 +222,7 @@ RECIPES['saga-chain-b24.json.gz'] = {
   about: 'saga-b24-y3 lived 10 days, a stranger with the cough sent to its first peopled village (C.sickForce), 18 days more', after: ['saga-b24-y3.json.gz'], world: 24,
   make: async (A, M) => { const w = live(M.createSim({ state: readFixture('saga-b24-y3.json.gz') }), 10, 1), v = w.S.villages.find((u) => u.pop > 0); if (!w.C.sickForce(v, 'cough')) throw new Error('the stranger did not come'); return live(w, 18, 1).save(); },
 };
-RECIPES['saga-g3-start.json.gz'] = { about: 'seed 36 lived to day 362 (its first year, day 362) in 30-day strides (build 45: seed 12 until then, whose span lost its death to the chaos)', world: 24, make: async (A, M) => live(M.createSim({ seed: 36 }), 362).save() };
+RECIPES['saga-g3-start.json.gz'] = { about: 'seed 43 lived to day 362 (its first year, day 362) in 30-day strides (build 50: seed 36 until then, and seed 12 until build 45, each of whose spans lost its death to the chaos)', world: 24, make: async (A, M) => live(M.createSim({ seed: 43 }), 362).save() };
 RECIPES['saga-b33-war.json.gz'] = {
   about: 'saga-b24-y10 with Emberwick and Millwick set at odds (-0.7 each way) and Emberwick\'s store emptied, lived on 120 days a day at a time by build 33 (01076a1, its own code since build 34 changed the world): raids, a war begun by them, its watch, and its ending (ST3)', after: [], world: 33,
   make: async (A, M) => { const w = M.createSim({ state: readFixture('saga-b24-y10.json.gz') }), S = w.S, V = (n) => S.villages.find((v) => v.name === n), a = V('Emberwick'), b = V('Millwick');
@@ -230,10 +232,10 @@ RECIPES['saga-b33-war.json.gz'] = {
 // (the courting world, build 34, ST4: two pairs made free to court in the year-10 world, where hardly anybody is left
 // unwed: Maeric and Feric, he come to live in her village, and Perel and Halin, he come to live in hers; each pair fond
 // of the other, six fond talks counted (none of them anywhere that gives a reason), so that the next fond talk begins a
-// courtship. Lived on a day at a time by build WORLD, 60 days: Maeric and Feric walk out and are wed; Perel and Halin's
+// courtship. Lived on a day at a time by build 45 (1817227; kept as it made it since build 50), 60 days: Maeric and Feric walk out and are wed; Perel and Halin's
 // talks go badly once they have begun, and the morning round ends theirs as Halin cools toward her.)
 RECIPES['saga-b34-court.json.gz'] = {
-  about: 'saga-b24-y10 with two pairs made free to court and fond of each other (Feric gone to live in Maeric\'s village, Halin in Perel\'s), lived on 60 days a day at a time by build WORLD: a courtship that ends in a wedding and one that fades (ST4)', after: [],
+  about: 'saga-b24-y10 with two pairs made free to court and fond of each other (Feric gone to live in Maeric\'s village, Halin in Perel\'s), lived on 60 days a day at a time by build 45 (1817227; kept as build 45 made it since build 50 changed the world): a courtship that ends in a wedding and one that fades (ST4)', after: [], world: 45,
   make: async (A, M) => {
     const w = M.createSim({ state: readFixture('saga-b24-y10.json.gz') }), S = w.S, P = (n) => S.people.find((p) => p.name === n && !p.gone && p.age >= 18);
     // (the man goes to live in the woman's village, both fond of each other with six fond talks behind them)

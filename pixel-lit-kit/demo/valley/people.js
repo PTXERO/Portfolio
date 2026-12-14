@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a village's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=49';
-import * as tree from './tree.js?b=49';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=50';
+import * as tree from './tree.js?b=50';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -106,6 +106,7 @@ export function personView(A, id) {
         <section class="sect"><h2>How ${p.name} is doing</h2><div class="needs" id="pv-needs">${needs(p)}</div></section>
         <section class="sect"><h2>On ${p.name}'s mind</h2><div class="card" id="pv-mind">${mind(p)}</div></section>
         ${p.court ? html`<section class="sect"><h2>Walking out</h2><div class="card pad">${p.name} is walking out with <button class="inl" data-act="person" data-id="${p.court.with}">${p.court.name}</button>.${p.court.why ? because('Why?', html`${cap(p.court.why)}.`, `Since ${p.court.date}.`) : ''}</div></section>` : ''}
+        ${p.grudges.length ? html`<section class="sect" id="pv-bad"><h2>Bad blood</h2><div class="card">${p.grudges.slice(0, 5).map((g) => html`<div class="grudge ${g.trend}"><button class="inl" data-act="person" data-id="${g.with}">${g.name}</button><span class="gtrend">${g.trend === 'worse' ? 'Getting worse' : g.trend === 'cooling' ? 'Cooling' : 'Holding'}</span><p>${g.text[0]}</p><p class="muted small">${g.text[1]}</p></div>`)}</div>${p.grudges.length > 5 ? html`<p class="note">The five worst of ${p.grudges.length}.</p>` : ''}</section>` : ''}
         ${p.taught ? html`<section class="sect"><h2>Taught by</h2><div class="card"><button class="rowlink" data-act="person" data-id="${p.taught.id}"><span class="tx"><b>${p.taught.name}</b><span>${p.taught.text}</span></span>${IC.chev}</button></div></section>` : ''}
         ${p.hero.length ? html`<section class="sect"><h2>In the tales</h2><div class="card">${p.hero.map((t) => html`<button class="rowlink" data-act="legend" data-id="${t.id}"><span class="tx"><b>${t.title}</b><span>A tale told of ${pron(p)[1]}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
         ${family(A, p)}${lifeSoFar(p)}</div>`;

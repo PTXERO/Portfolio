@@ -72,11 +72,11 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=49';
-import { SEASONS } from './world.js?b=49';
-import { NAME } from './town.js?b=49';
-import { ILL } from './sick.js?b=49';
-import { MOTIVE, STAGE } from './legends.js?b=49';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=50';
+import { SEASONS } from './world.js?b=50';
+import { NAME } from './town.js?b=50';
+import { ILL } from './sick.js?b=50';
+import { MOTIVE, STAGE } from './legends.js?b=50';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -146,6 +146,7 @@ export function storyOf(S, o = {}) {
           break;
         case 'burial': if (c0 && c0.type === 'death') join(); break;
         case 'founding': s = `founding:${e.v}`; f = 1; break;
+        case 'mend': s = `mend:${e.id}`; f = 1; break;                       // (build 50: peace made, a sorry said, bad blood eased: each its own story)
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
@@ -1465,6 +1466,68 @@ export function storyOf(S, o = {}) {
   const NONE = { trader: 'Traders come over the hills when they will.', stranger: 'No one knows what brought them out of the wild.', scarcity: 'Every fire and every roof takes wood.' };
   const lineAt = (id) => { if (!id) return null; const ix = index(), j = ix.at(id); return j >= 0 ? ix.E[j] : null; };
   const taleName = (id) => { const t = id ? index().tales.get(id) : null; return t ? title(t) : 'a tale'; };
+  // where bad blood began, as a clause ("they had words at the fire"), from a record kept as like() kept it: [whose, hour,
+  // how, line, more], between a and b
+  function badSince(bad, a, b) {
+    const [w, , how, line, more] = bad, X = P(w) || 'one', Y = P(w === a ? b : a) || 'the other', l = lineAt(line);
+    return how === 'words' ? `they had words${AT[more] || ''}` : how === 'blows' ? 'they first came to blows' : how === 'tale' ? `they argued over how ${taleName(more)} goes`
+      : how === 'boast' ? `${Y} told ${taleName(more)} to look the better for it` : how === 'grudge' ? `${Y} told ${taleName(more)} out of a grudge`
+        : how === 'slight' ? `${Y} made little of ${X} in a telling of ${taleName(more)}` : how === 'blame' ? `word went round that ${Y} had taken food from the store`
+          : how === 'thief' ? (l && l.type === 'truth' ? `the truth came out that ${Y} had stolen from the store` : `${Y} was caught taking food from the store`)
+            : how === 'side' ? `${X} took ${P(more) || 'another'}'s side in a fight with ${Y}` : how === 'badmouth' ? `${P(more) || 'someone'} spoke ill of ${Y} to ${X}`
+              : how === 'heard' ? `${X} heard ${Y} speak ill of ${person(w)?.sex === 'f' ? 'her' : 'him'}` : how === 'caught' ? `${Y} heard ${X} speak ill of ${person(w === a ? b : a)?.sex === 'f' ? 'her' : 'him'}` : '';
+  }
+  // (build 50) grudges(id): the grudges somebody holds now (their regard for another under -0.3), the worst first:
+  //   { with, name, a (the regard), since (the hour the bad blood began, as like() kept it, or null), date, began (a clause:
+  //     "they had words at the fire"), trend ('cooling', 'worse' or 'holds'), how (what last moved it, a clause), at (its
+  //     hour), text (the sentences: "Tynna has held a grudge against Faya since Year 3, Spring 12, when they had words at the
+  //     fire." and "It is cooling: Ery made peace between them at the fire, Year 4, Summer 2.") }
+  // What moved it last is the last of the regard's own record (rel.gWhy, kept as it happened), within thirty days; with
+  // nothing since and ten days and more gone by without trouble (rel.tr) it is cooling with time; else it holds.
+  const GR = -0.3, QUIET = 10 * DAY, RECENT = 30 * DAY;
+  function moved(g, p, q) {
+    const [, how, line, sign, more] = g, P0 = p.name, Q0 = q.name, M = P(more) || 'someone', he = (x) => (x.sex === 'f' ? 'she' : 'he'), him = (x) => (x.sex === 'f' ? 'her' : 'him');
+    switch (how) {
+      case 'peace': return `${M} made peace between them at the fire`;
+      case 'sorry': return `${Q0} said sorry for their fight, and ${P0} took it`;
+      case 'forgiven': return `${P0} said sorry for their fight, and ${Q0} took it`;
+      case 'tended': return `${Q0} saw to ${P0} when ${he(p)} was ill or hurt`;
+      case 'tend': return `${P0} saw to ${Q0} when ${he(q)} was ill or hurt`;
+      case 'work': return 'they got on, working side by side';
+      case 'wolf': return 'they stood together against the wolves';
+      case 'time': return null;
+      case 'words': return sign > 0 ? `they had a good word${AT[more] || ''}` : `they had words${AT[more] || ''}`;
+      case 'blows': return 'they came to blows';
+      case 'side': return `${Q0} came to blows with ${M}, and ${P0} took ${M}'s side`;
+      case 'badmouth': return `${M} spoke ill of ${Q0} to ${P0}`;
+      case 'heard': return `${P0} heard ${Q0} speak ill of ${him(p)} to ${M}`;
+      case 'caught': return `${Q0} heard ${P0} speak ill of ${him(q)} to ${M}`;
+      case 'slight': return `${Q0} made little of ${P0} at a telling`;
+      default: { const s = badSince([p.id, 0, how, line, more], p.id, q.id); return s || (sign > 0 ? 'things went better between them' : 'there was more bad blood between them'); }
+    }
+  }
+  function grudges(id) {
+    const p = index().folk.get(id); if (!p || p.gone) return [];
+    const out = [];
+    for (const k in p.rel) {
+      const r = p.rel[k]; if (!(r.a < GR)) continue; const q = index().folk.get(+k); if (!q || q.gone) continue;
+      const b = r.badWhy, began = b ? badSince([p.id, ...b], p.id, q.id) : '', g = r.gWhy, last = g && g[g.length - 1];
+      let trend = 'holds', how = null, at = null;
+      if (last && last[1] !== 'time' && S.t - last[0] < RECENT) { trend = last[3] > 0 ? 'cooling' : 'worse'; how = moved(last, p, q); at = last[0]; }
+      else if (S.t - (r.tr ?? -1e9) >= QUIET) { trend = 'cooling'; at = r.tr ?? null; }
+      const head = b ? `${p.name} has held a grudge against ${q.name} since ${label(b[0])}${began ? `, when ${began}` : ''}.` : `${p.name} holds a grudge against ${q.name}. How it began is not on record.`;
+      const tail = trend === 'worse' ? `It is getting worse: ${how}, ${label(at)}.` : trend === 'holds' ? 'It holds.' : how ? `It is cooling: ${how}, ${label(at)}.` : at != null ? `It is cooling slowly: no trouble between them since ${label(at)}.` : 'It is cooling slowly with time.';
+      out.push({ with: q.id, name: q.name, a: r.a, since: b ? b[0] : null, date: b ? label(b[0]) : '', began, trend, how, at, text: [head, tail] });
+    }
+    return out.sort((x, y) => x.a - y.a || x.with - y.with);
+  }
+  // (build 50) bad blood eased (a 'mend' line): where the bad blood between the two began, as the line kept it (d.bad); and
+  // for a sorry, the fight it was said for, and what set that fight off
+  function mendCause(e, out) {
+    const d = e.d || {}, m = d.mend || [], pair = m[0] === 'sorry' || m[0] === 'tend' || m[0] === 'wolf' ? [e.who[0], e.who[1]] : [e.who[1], e.who[2]];
+    if (m[0] === 'sorry') { const f = lineAt(e.because[0]); if (f && f.type === 'brawl') { out.push({ text: `${P(f.who[0]) || 'One'} and ${P(f.who[1]) || 'the other'} had come to blows.`, t: f.t, date: label(f.t), id: f.id, from: 'fight' }); const more = []; fightCause(f, more); out.push(...more.slice(0, 2)); return; } }
+    if (d.bad) { const s = badSince(d.bad, pair[0], pair[1]), l = lineAt(d.bad[3]); if (s) out.push({ text: `The bad blood between ${P(pair[0]) || 'them'} and ${P(pair[1]) || 'the other'} began when ${s}.`, t: d.bad[1], date: label(d.bad[1]), id: l ? l.id : null, from: 'bad' }); }
+  }
   // a fight: what set it off (d.set), then where the bad blood between them began (d.bad), else their first fight on record
   function fightCause(e, out) {
     const d = e.d || {}, [a, b] = e.who, A = P(a) || 'One of them', B = P(b) || 'the other';
@@ -1475,13 +1538,17 @@ export function storyOf(S, o = {}) {
           : `${dk ? `${cap(dk)}. ` : ''}${A} and ${B} had words${at}, and it came to blows.`;
       out.push({ text, t: e.t, date: label(e.t), id: e.id, from: 'set' });
     }
+    // (build 50: where a grudge was held as the blow fell, d.grudge, the bad blood is told as the grudge that fed it:
+    // "Tynna had held a grudge against Faya since they had words at the fire.", dated where it began)
+    const gr = d.grudge || [];
     if (d.bad) {
-      const [w, t, how, line, more] = d.bad, X = P(w) || 'one', Y = P(w === a ? b : a) || 'the other', l = lineAt(line);
-      const s = how === 'words' ? `they had words${AT[more] || ''}` : how === 'blows' ? 'they first came to blows' : how === 'tale' ? `they argued over how ${taleName(more)} goes`
-        : how === 'boast' ? `${Y} told ${taleName(more)} to look the better for it` : how === 'grudge' ? `${Y} told ${taleName(more)} out of a grudge`
-          : how === 'slight' ? `${Y} made little of ${X} in a telling of ${taleName(more)}` : how === 'blame' ? `word went round that ${Y} had taken food from the store`
-            : how === 'thief' ? (l && l.type === 'truth' ? `the truth came out that ${Y} had stolen from the store` : `${Y} was caught taking food from the store`) : '';
-      if (s) out.push({ text: `The bad blood between them began when ${s}.`, t, date: label(t), id: l ? l.id : null, from: 'bad' });
+      const [w] = d.bad, s = badSince(d.bad, a, b), X = P(w) || 'One of them', Y = P(w === a ? b : a) || 'the other', l = lineAt(d.bad[3]);
+      const text = !s ? '' : gr.includes(w) ? (gr.length > 1 ? `They had held a grudge against each other since ${s}.` : `${X} had held a grudge against ${Y} since ${s}.`) : `The bad blood between them began when ${s}.`;
+      if (text) out.push({ text, t: d.bad[1], date: label(d.bad[1]), id: l ? l.id : null, from: 'bad' });
+    }
+    if (gr.length && !(d.bad && gr.includes(d.bad[0]))) {
+      const h = gr.length > 1 ? null : gr[0], text = h ? `${P(h) || 'One of them'} already held a grudge against ${P(h === a ? b : a) || 'the other'}.` : 'They already held a grudge against each other.';
+      out.push({ text, t: e.t, date: label(e.t), id: e.id, from: 'grudge' });
     }
     if (!d.bad) {
       const ix = index(), key = `quarrel:${Math.min(a, b)}-${Math.max(a, b)}`, all = ix.leads.get(key) || [], f = all.length ? ix.E[all[0]] : null;
@@ -1502,6 +1569,7 @@ export function storyOf(S, o = {}) {
   function cause(st) {
     const ix = index(), out = [], lead = lineAt(st.lead);
     if (lead && lead.type === 'brawl' && !(lead.d && lead.d.war)) fightCause(lead, out);
+    if (lead && lead.type === 'mend') mendCause(lead, out);
     const sickLine = lead && SICK.has(lead.type) && lead.d && lead.d.why ? lead : st.why && st.why.id ? (() => { const x = lineAt(st.why.id); return x && SICK.has(x.type) && x.d && x.d.why ? x : null; })() : null;
     if (!out.length && st.kind === 'death' && lead && lead.type === 'death') { const c = lineAt(lead.because[0]); if (c && SICK.has(c.type) && c.d && c.d.why) sickCause(c, out); }
     if (!out.length && sickLine) sickCause(sickLine, out);
@@ -1528,7 +1596,7 @@ export function storyOf(S, o = {}) {
     return { lines: out.slice(0, 4), nature, none: out.length ? '' : nature ? 'The way of nature.' : NONE[st.kind] || 'No one knows why.' };
   }
 
-  return { stories, digest, lines, gloss, ago, cause, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, annal, annals, yearFacts, yearLines, sealedTo };
+  return { stories, digest, lines, gloss, ago, cause, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
 export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null) }); }

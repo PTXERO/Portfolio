@@ -594,6 +594,9 @@ ul.plain{margin:8px 0;padding-left:20px}
 .life small{display:block;color:var(--ink2);font-size:.8125rem}
 .lifewhy{display:block;margin-top:4px;font-size:.9375rem;color:var(--ink2)}
 .lifewhy b{color:var(--ember)}
+.grudge{padding:12px 16px;border-top:1px solid var(--line)}.grudge:first-child{border-top:0}
+.grudge p{margin:4px 0 0}.gtrend{float:right;font:600 .75rem/1.6 var(--pixel);letter-spacing:.04em;text-transform:uppercase;color:var(--ink2)}
+.grudge.worse .gtrend{color:var(--ember)}.grudge.cooling .gtrend{color:var(--cool)}
 .quote{font:500 1.0625rem/1.45 var(--serif)}
 .talei .pxi{width:32px;height:32px}
 .talei{flex:none}

@@ -39,6 +39,8 @@ function lay(s) {
     blade: s.blade,
     // (build 41) in out of a storm (what was seen, when, where, the roof), and leaving with a household the lightning drove away
     shel: s.shel, away: s.away,
+    // (build 50) a word of sorry owed after a fight ([whom, hour, line]), and the hour they last spoke ill of somebody
+    sorry: s.sorry, bm: s.bm,
   };
 }
 // What somebody is doing: the plan (its kind, steps, the step it is on, the path being walked, when the step under way
@@ -103,6 +105,8 @@ function layVillage(s) {
     // (build 43) a trip out to look at new ground under way (its id), and, in a village founded on such ground, the trip it
     // came of and the line of the party's leaving
     trip: s.trip, came: s.came, went: s.went,
+    // (build 50) the hour somebody last tried to make peace at its fire
+    peaceT: s.peaceT,
   };
 }
 

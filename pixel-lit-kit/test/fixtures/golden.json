@@ -1,9 +1,9 @@
 {
- "about": "Golden points (F0, build 45's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
+ "about": "Golden points (F0, build 50's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
-  "build": 45
+  "build": 50
  },
  "points": {
   "G1": {
@@ -14,17 +14,17 @@
    "days": 60,
    "digests": {
     "0": "488c52d2",
-    "1": "d317a33c",
-    "2": "1ff5a83c",
-    "5": "07a29ab5",
-    "10": "24eaa603",
-    "20": "515665ce",
-    "30": "7d9452f0",
-    "45": "0946a6a9",
-    "60": "0703f0b8"
+    "1": "4f6b9b84",
+    "2": "28e2b3a1",
+    "5": "9b93f2c8",
+    "10": "8dd328cf",
+    "20": "48e457a7",
+    "30": "426fcaf5",
+    "45": "3eb4ec34",
+    "60": "f8f01384"
    },
    "end": {
-    "hash": "26dbda8a",
+    "hash": "5d7b903e",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -43,17 +43,17 @@
    "days": 50,
    "digests": {
     "0": "2025e4ac",
-    "1": "60eafb56",
-    "2": "595cc381",
-    "5": "d0a519e7",
-    "10": "648a5d1c",
-    "20": "ec38ee0a",
-    "30": "7c848fc6",
-    "40": "cacc6162",
-    "50": "c791582b"
+    "1": "8209b9f0",
+    "2": "9a4b8cb1",
+    "5": "1f0dc541",
+    "10": "6eb3106d",
+    "20": "ef503a87",
+    "30": "90215cfd",
+    "40": "ea9fef40",
+    "50": "0905655e"
    },
    "end": {
-    "hash": "2c5e0d2d",
+    "hash": "7e86ce2f",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -68,29 +68,29 @@
    }
   },
   "G3": {
-   "about": "seed 36 from day 362 of its first year to day 22 of its second, over the year's turn (2.75 days in), with a birth and a death",
+   "about": "seed 43 from day 362 of its first year to day 22 of its second, over the year's turn (2.75 days in), with a birth and a death",
    "start": {
     "fixture": "saga-g3-start.json.gz"
    },
    "days": 25,
    "digests": {
-    "0": "886a7c94",
-    "1": "950c38dd",
-    "2": "964fcd55",
-    "3": "01d77b5d",
-    "4": "e4cd102e",
-    "5": "20480389",
-    "10": "10ce99ef",
-    "15": "25b05ef5",
-    "20": "2260ad92",
-    "25": "e777d020"
+    "0": "40c7574a",
+    "1": "70ec1887",
+    "2": "f08c6680",
+    "3": "835d0430",
+    "4": "d24cdb2f",
+    "5": "9abf4b7d",
+    "10": "0df0c91b",
+    "15": "7205276d",
+    "20": "328ddc31",
+    "25": "1f3a8aae"
    },
    "end": {
-    "hash": "3fc2bf04",
+    "hash": "779e3859",
     "births": 1,
-    "deaths": 1,
+    "deaths": 4,
     "byCause": {
-     "the flux": 1
+     "hunger": 4
     },
     "events": {},
     "years": [

@@ -9,7 +9,9 @@
 //                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
-//     (test/fixtures/hashes-b49.json is the reference taken on build 49, whose saves keep what set a fight off, where bad
+//     (test/fixtures/hashes-b50.json is the reference taken on build 50, whose grudges change the world: talks sour
+//     between those with bad blood, a fight's chance rises with it, peace is made and grudges cool;
+//     hashes-b49.json the one taken on build 49, whose saves keep what set a fight off, where bad
 //     blood began and why the water was foul (every derived text as build 48's: no life changed);
 //     hashes-b48.json the one taken on build 48, whose worlds warmed past day 730 have sealed
 //     Year 1: its lines left the living world for S.annals, and a fight names an old fight as its cause only within a

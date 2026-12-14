@@ -1,10 +1,10 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=49';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=49';
-import { BUILD, needOf, needBy } from './build.js?b=49';
-import { NAME } from './town.js?b=49';
-import { num } from './legends.js?b=49';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=50';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=50';
+import { BUILD, needOf, needBy } from './build.js?b=50';
+import { NAME } from './town.js?b=50';
+import { num } from './legends.js?b=50';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -527,10 +527,20 @@ export function installWork(C) {
     const to = end && Math.hypot(end[0] - a[0], end[1] - a[1]) < 8 ? end : a;
     t.steps.splice(t.i + 1, 0, ['go', to[0] + 0.6, to[1] + 0.3], ['fx', 'tendee', id]);
   };
+  // (build 50) Seen to by one they hold a grudge against (regard under BAD), ill or hurt: the one seen to thinks better of
+  // them for it (0.12 more, the reason kept: 'tend'), and the one who saw to them a little better of them (0.05), once in
+  // three days for the two. Said: a line in the record and a thought in the mind of the one seen to (not of a babe).
+  const mendTend = (p, q) => {
+    const r = q.rel[p.id]; if (!r || !(r.a < C.BAD) || q.age < ADULT) return;
+    const g = r.gWhy; if (g && g.some((x) => x[1] === 'tended' && S.t - x[0] < 3 * DAY)) return;
+    const he = q.sex === 'f' ? 'she' : 'he', e = emit('mend', `${p.name} saw to ${q.name} when ${he} was ${q.sick ? 'ill' : 'hurt'}, though there was bad blood between them.`, { who: [p.id, q.id], v: p.village, x: q.x, z: q.z, because: [r.badWhy?.[2]], w: 1, d: { mend: ['tend', 1], ...(C.badRec(p, q) ? { bad: C.badRec(p, q) } : {}) } });
+    C.act50('tend', { p, q, a: r.a, e });
+    like(q, p, 0.12, ['tended', e]); like(p, q, 0.05, ['tend', e]); note(q, `${p.name} saw to me, bad blood or no. I think the better of ${p.sex === 'f' ? 'her' : 'him'} for it.`);
+  };
   FX.heal = (p, id) => {
     const q = C.living(id); if (!q) { note(p, `${C.anyone(id)?.name ?? 'They'} is dead.`); return false; }
     if (!beside(p, q)) { p.task.holds = 0; p.task.steps.splice(p.task.i + 1, 0, ['fx', 'tendee', id]); return; }      // (got up and went before it was done: after them)
-    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY); if (C.courtable(q, p)) C.courtNote(q, p, 'k');      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
+    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); mendTend(p, q); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY); if (C.courtable(q, p)) C.courtNote(q, p, 'k');      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
     // (build 45: one who knew it was catching, and saw to them all the same, says why: their own, or somebody must)
     if (C.knowsSick(p, q)) { const w = C.kinWord(p, q), she = q.sex === 'f' ? 'she' : 'he'; note(p, `Saw to ${q.name}, though ${C.sickSince(p, q)}: ${w ? `${she} is my ${w}` : `${she} needed seeing to`}.`); }
     const said = q.asleep || q.age < WALKS ? '' : `${p.name} came and saw to me.`; if (said) note(q, said); C.release(p, (x) => (x === q ? said : ''));      // (a babe in arms says nothing of it)

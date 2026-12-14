@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=49';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=49';
-import { num } from './legends.js?b=49';
-import { shapeAnimal } from './shape.js?b=49';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=50';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=50';
+import { num } from './legends.js?b=50';
+import { shapeAnimal } from './shape.js?b=50';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -270,6 +270,19 @@ export function installWild(C) {
     }
     S.packs = S.packs.filter((p) => !p.dead);
   }
+  // (build 50) Hardship shared: the wolf is dead, and whoever else of the village was fighting the pack beside them (at it,
+  // within 12 m) and held a grudge against them, or was held one by them, thinks better of the other (0.15 each, the
+  // reason kept: 'wolf'). Said: a line in the record, and in both minds.
+  function stoodTogether(p, w) {
+    for (const x of S.people) {
+      if (x === p || x.gone || x.village !== p.village || !x.task || x.task.k !== 'fight' || dist(x.x, x.z, p.x, p.z) > 12) continue;
+      const a = p.rel[x.id]?.a ?? 0, b = x.rel[p.id]?.a ?? 0; if (!(a < C.BAD || b < C.BAD)) continue;
+      const e = emit('mend', `${p.name} and ${x.name} stood together against the wolves, bad blood and all.`, { who: [p.id, x.id], v: p.village, x: p.x, z: p.z, w: 1, d: { mend: ['wolf', 1], ...(C.badRec(p, x) ? { bad: C.badRec(p, x) } : {}) } });
+      C.act50('wolf', { p, x, a, b, e });
+      like(p, x, 0.15, ['wolf', e]); like(x, p, 0.15, ['wolf', e]);
+      note(p, `${x.name} stood with me against the wolves.`); note(x, `${p.name} and I stood together against the wolves.`);
+    }
+  }
   // One exchange with a wolf; keep at it while both stand.
   FX.fight = (p, id) => {
     const w = aniById.get(id), v = village(p.village); if (!w || w.gone) return false; C.locate(w); const d = dist(w.x, w.z, p.x, p.z);
@@ -282,6 +295,7 @@ export function installWild(C) {
       const pk = S.packs.find((x) => x.id === w.pack), old = S.tales.some((t) => t.kind === 'wolfkill' && t.truth.hero === p.id && !t.lost);
       if (old) C.again('wolfkill', p.id, emit('wolfkill', `${nm(p)} killed another wolf.`, { who: [p.id], v: v.id, x: p.x, z: p.z, because: [pk?.ev], w: 3 }));
       else emit('wolfkill', `${nm(p)} stood against the pack and killed a wolf.`, { who: [p.id], v: v.id, x: p.x, z: p.z, because: [pk?.ev], w: 4, place: 'Wolf Hollow', tale: { kind: 'wolfkill', tone: 'glory', hero: p.id, n: 1 } });
+      stoodTogether(p, w);
       return;
     }
     if (chance(S, 0.3)) { const e = emit('attack', `A wolf savaged ${p.name}.`, { who: [p.id], v: v.id, x: p.x, z: p.z, because: [S.packs.find((x) => x.id === w.pack)?.ev], w: 2 }); C.wound(p, between(S, 0.25, 1), 'fighting a wolf', e); if (p.gone || p.wounds.some((x) => x.sev > 0.5)) return false; }
