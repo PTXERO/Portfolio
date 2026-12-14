@@ -11,7 +11,7 @@ export default {
   setup(api) {
     const S = api.w.S, C = api.w.C, v = api.village();
     // every grown tree in the valley is cut (the woodcutters have had them all): none stands within easy reach
-    for (const t of S.trees) if (!t.stump && t.x > 2 && t.x < S.N - 2 && t.z > 2 && t.z < S.N - 2) { t.stump = S.t; t.age = 0; t.rot = 1; }
+    for (const t of S.trees) if (!t.stump) { t.stump = S.t; t.age = 0; t.rot = 1; }
     C.treeRev++;
     for (const q of api.people()) api.needs(q, { food: 1, thirst: 1, rest: 1, warm: 1 });
     v.farAt = -1e9; C.farDaily(v);

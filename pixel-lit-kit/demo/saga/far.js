@@ -354,7 +354,10 @@ export function installFar(C) {
     const open = F.camps.find((cm) => cm.v === v.id && !cm.shut);
     if (open) { const on = S.people.filter((q) => q.camp === open.id && !q.gone).length; if (on < 3) add('camp', 0.58, v.x, v.z, 'go out to the camp past the rim', { id: open.id, n: 3 - on, adult: true, skill: 'wood', why: open.why }); return; }
     if (have >= want || reach(v) > 0) return;
-    const w = bestWood(v); if (!w) return;
+    const w = bestWood(v), lt = longTree(v), dl = lt ? dist(lt.x, lt.z, v.x, v.z) : 1e9, dw = w ? dist(...centre(w[0]), v.x, v.z) : 1e9;
+    // (a grown tree still standing in the valley, past easy reach, is nearer than the wood past the rim: the cart goes there)
+    if (lt && dl <= dw) { add('farfell', clamp(0.36 + 0.5 * (1 - have / want)), v.x, v.z, 'fetch a cartload of wood from across the valley', { n: 1 + Math.ceil(v.pop / 10), adult: true, skill: 'wood', near: 1, why: `no grown tree stands within easy reach of ${v.name}, and the nearest grown tree stands across the valley` }); return; }
+    if (!w) return;
     add('farfell', clamp(0.36 + 0.5 * (1 - have / want)), v.x, v.z, 'fetch a cartload of wood from past the rim', { n: 1 + Math.ceil(v.pop / 10), adult: true, skill: 'wood', id: farKey(w[0].cx, w[0].cz), why: `no grown tree stands within easy reach of ${v.name}, and ${scoutName(w[0])} found ${w[0].wood >= 30 ? 'a thick wood' : 'a wood'} past the rim to the ${sideOf(...centre(w[0]))}` });
     void st;
   };
@@ -366,6 +369,11 @@ export function installFar(C) {
     return [['face', tr.x, tr.z], ['do', C.quick(v, p, 'wood', big ? 1300 : 760), 'chop'], ['fx', 'farfell', k, tr.i], ['do', C.quick(v, p, 'wood', big ? 700 : 400), 'limb'], ['do', C.quick(v, p, 'wood', big ? 800 : 420), 'buck'], ['do', 120, 'lift'], ['fx', 'farload', big ? CART : 4]];
   }
   C.farJob = (p, v, job) => {
+    if (job.k === 'farfell' && job.near) {
+      const t = longTree(v, p); if (!t) return null; const big = t.age >= 30, sd = p.x <= t.x ? -0.6 : 0.6;
+      setTreeNext = `v${t.id}`; cartFrom = -1;
+      return [['fx', 'cart', sledge() ? 1 : 0], ['go', t.x + sd, t.z + 0.35], ['face', t.x, t.z], ['do', C.quick(v, p, 'wood', big ? 1300 : 760), 'chop'], ['fx', 'cartfell', t.id], ['do', C.quick(v, p, 'wood', big ? 700 : 400), 'limb'], ['do', C.quick(v, p, 'wood', big ? 800 : 420), 'buck'], ['do', 120, 'lift'], ['fx', 'farload', big ? CART : 4], ['go', ...C.yardAt(v, 0.95, 0.3)], ['do', 120, 'lift'], ['fx', 'farunload', 0]];
+    }
     if (job.k === 'farfell') {
       const w = bestWood(v); if (!w) return null; const [r, g] = w, mine = g.filter((t) => !S.people.some((q) => q.task && q.task.tree === `${r.cx},${r.cz},${t.i}`));
       const ex = rimOf(v, ...centre(r)); if (!ex || !mine.length) return null;
@@ -384,8 +392,27 @@ export function installFar(C) {
     }
     return null;
   };
-  let setTreeNext = '';
-  FX.cart = (p, sl) => { p.carry = [sl ? 'sledge' : 'cart', 0]; if (setTreeNext && p.task) { p.task.tree = setTreeNext; } setTreeNext = ''; };
+  let setTreeNext = '', cartFrom = 0;
+  FX.cart = (p, sl) => { p.carry = [sl ? 'sledge' : 'cart', 0, cartFrom]; if (setTreeNext && p.task) { p.task.tree = setTreeNext; } setTreeNext = ''; cartFrom = 0; };
+  // the nearest grown tree in the valley past easy reach of the village (none taboo, none another has gone for)
+  function longTree(v, p = null) {
+    let b = null, bd = 1e9;
+    for (const t of S.trees) {
+      if (t.stump || !(t.dead || t.age >= 10) || (Math.abs(t.x - v.x) < REACH && Math.abs(t.z - v.z) < REACH) || C.taboo(v, 'chop', t.x, t.z)) continue;
+      const d = dist(t.x, t.z, v.x, v.z); if (d >= bd) continue;
+      if (p && S.people.some((q) => q !== p && q.task && q.task.tree === `v${t.id}`)) continue;
+      b = t; bd = d;
+    }
+    return b;
+  }
+  // a tree across the valley comes down for the cart (as work.js fell, but bucked where it lies and loaded on the cart)
+  FX.cartfell = (p, id) => {
+    const t = S.trees.find((x) => x.id === id); if (!t || t.stump || !(t.dead || t.age >= 10)) { note(p, 'Somebody has had that one already.'); return false; }
+    const dir = p.x <= t.x ? 1 : -1, big = t.age >= 30;
+    t.rot = t.dead || !t.kind || chance(S, 0.15) ? 1 : 0; t.dead = 0; t.stump = S.t; t.age = 0; t.res = 0; C.treeRev++;
+    C.flash.push({ fell: t.id, x: t.x, z: t.z, dir, kind: t.kind, size: big ? 1 : 0 });
+    C.learn(p, 'wood', 'wood', big ? 0.36 : 0.2); note(p, 'Timber! Down it comes.');
+  };
   FX.farset = (p, x, z) => { p.far = [0, x, z]; };
   // the far tree comes down: the cut is kept on the piece's record (the land beyond keeps only what was done to it)
   FX.farfell = (p, k, i) => {
@@ -398,11 +425,11 @@ export function installFar(C) {
   FX.farload = (p, k) => { if (!p.carry || (p.carry[0] !== 'cart' && p.carry[0] !== 'sledge')) return false; p.carry = [p.carry[0], p.carry[1] + k]; p.say = `Hauling ${num(p.carry[1])} logs home on the ${p.carry[0]}.`; };
   FX.farunload = (p, cid) => {
     const v = village(p.village); if (!p.carry || (p.carry[0] !== 'cart' && p.carry[0] !== 'sledge')) return false;
-    const [how, k] = p.carry; p.carry = null; if (k < 1) return;
+    const [how, k, from] = p.carry; p.carry = null; if (k < 1) return;
     v.stock.wood += k; C.look(p, v, true); C.learn(p, null, 'haul', 0.4);
-    const key = cid ? 'camphaul' : 'farwood', on = how === 'sledge' ? 'a sledge' : 'a handcart';
+    const key = cid ? 'camphaul' : from === -1 ? 'longwood' : 'farwood', on = how === 'sledge' ? 'a sledge' : 'a handcart';
     if (cid) { const cm = campOf(cid); if (cm) cm.home = (cm.home || 0) + k; }
-    if (!v.firsts[key]) v.firsts[key] = emit('farwood', cid ? `${nm(p)} brought the first ${num(k)} logs home to ${v.name} from the camp past the rim, on ${on}.` : `${nm(p)} hauled the first load of ${num(k)} logs home to ${v.name} from past the rim, on ${on}: no grown tree stood within easy reach any more.`, { who: [p.id], v: v.id, x: p.x, z: p.z, w: 2 });
+    if (!v.firsts[key]) v.firsts[key] = emit('farwood', cid ? `${nm(p)} brought the first ${num(k)} logs home to ${v.name} from the camp past the rim, on ${on}.` : from === -1 ? `${nm(p)} hauled the first load of ${num(k)} logs home to ${v.name} from across the valley, on ${on}: no grown tree stood within easy reach any more.` : `${nm(p)} hauled the first load of ${num(k)} logs home to ${v.name} from past the rim, on ${on}: no grown tree stood within easy reach any more.`, { who: [p.id], v: v.id, x: p.x, z: p.z, w: 2 });
     note(p, `${cap(num(k))} logs on the pile.`);
   };
 
