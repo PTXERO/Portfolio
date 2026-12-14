@@ -190,7 +190,7 @@ export function happening(sim, rate = 1) {
   const c = list.find((x) => x.who && alive(sim, x.who)) || list[0] || null;
   if (c) {
     const p = c.who ? alive(sim, c.who) : null, st = c.kind === 'telling' ? null : c;
-    return { key: c.key, text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && c.kind === 'telling' && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
+    return { key: c.key, text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
   }
   // nothing on record this hour: somebody who is up and about, in their own words
   const up = sim.S.people.filter((p) => !p.gone && !p.asleep && !p.in && p.age >= ADULT && p.say && p.why[0]);
@@ -234,7 +234,7 @@ export function happenings(sim, rate = 1, most = 4) {
   for (const c of sim.story.watch({ hours }).filter(fresh(sim, rate))) {
     const p = c.who ? alive(sim, c.who) : null, at = c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null); if (!at) continue;
     const v = village(sim, c.v);
-    out.push({ key: c.key, text: `${c.text.replace(/\.$/, '')}.`, at, who: p ? row(sim, p) : null, why: p && c.kind === 'telling' && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', where: v ? v.name : '' });
+    out.push({ key: c.key, text: `${c.text.replace(/\.$/, '')}.`, at, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', where: v ? v.name : '' });
     if (out.length >= most) break;
   }
   return out;

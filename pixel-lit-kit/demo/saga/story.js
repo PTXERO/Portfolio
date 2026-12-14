@@ -1341,6 +1341,20 @@ export function storyOf(S, o = {}) {
       const worth = 40 + 2 * n;
       out.push({ key: `telling:${v.id}:${tg.t}`, kind: 'telling', text: `${p.name} is telling ${title(tale)}`, who: p.id, tale: tale.id, at: null, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null });
     }
+    // (build 60) out past the rim now: a scouting trip on the land, and a logging camp with its cutters
+    if (S.far) {
+      for (const t of S.trips || []) {
+        if (t.kind !== 'far' || t.st !== 'fout') continue;
+        const by = t.by.map((id) => ix.folk.get(id)).filter((q) => q && !q.gone && !q.lost && q.far), v = S.villages.find((u) => u.id === t.v); if (!by.length || !v) continue;
+        const asleep = by.every((q) => q.asleep), worth = 30;
+        out.push({ key: `farnow:${t.id}`, kind: 'scouting', text: `${list(by.map((q) => q.name))} ${by.length > 1 ? 'are' : 'is'} out past the rim to the ${t.side} of ${v.name}, ${asleep ? 'asleep by a fire' : 'looking at the land'}`, who: by[0].id, at: { x: by[0].x, z: by[0].z }, v: v.id, worth, score: worth, t: S.t, until: null, lead: null });
+      }
+      for (const cm of S.far.camps || []) {
+        if (cm.shut) continue; const v = S.villages.find((u) => u.id === cm.v); if (!v) continue;
+        const on = S.people.filter((q) => !q.gone && q.camp === cm.id && q.far), worth = 24; if (!on.length) continue;
+        out.push({ key: `campnow:${cm.id}`, kind: 'camp', text: `${list(on.map((q) => q.name))} ${on.length > 1 ? 'are' : 'is'} at the logging camp of ${v.name} past the rim, with ${Math.floor(cm.logs)} ${Math.floor(cm.logs) === 1 ? 'log' : 'logs'} stacked`, who: on[0].id, at: { x: cm.x, z: cm.z }, v: v.id, worth, score: worth, t: S.t, until: null, lead: null });
+      }
+    }
     if (from < S.t) for (const st of stories({ from, words: 'just now' }).stories) {
       const living = st.who.find((x) => { const q = ix.folk.get(x); return !!q && !q.gone && !S.dead[x]; }) ?? null;
       if (!st.at && living == null) continue;
