@@ -131,8 +131,20 @@ export function installLore(C) {
   // (18:00 to 22:00); an omen before that, once that evening is over, "that evening" ("the next evening" after 22:00); and
   // until then only that it set them arguing. Every teller tells an event's line through this (sim.said).
   const ARGUED = /^(.+) argued all evening over what the (.+) meant, and agreed on nothing\.$/;
+  // (build 50) A taboo is written as the village tells its tale: "Since Rubin died there, no one from Foxholt fells a tree
+  // at Cinder Field." A village's telling may give the death to someone better known (legends.js retell: 'fame'), and then
+  // that line is not so. Told now, it says what the village tells and who did die there: "No one from Foxholt fells a tree
+  // at Cinder Field. They tell that Rubin died there; it was Ywen." (the record keeps the line as first written).
+  const SINCE = /^Since (.+) died there, no one from (.+?) ((?:fells a tree|casts a line|hunts|breaks stone) at .+)\.$/;
+  function trulyDied(e) {
+    const t = e.d && e.d.tale != null ? S.tales.find((x) => x.id === e.d.tale) : null;
+    if (t && t.truth && t.truth.name) return t.truth.name;
+    const d = e.because && e.because.length ? S.events.find((x) => x.id === e.because[0]) : null, id = d && d.type === 'death' ? d.who[0] : null;
+    return id != null ? (S.dead[id] || S.people.find((p) => p.id === id) || {}).name || null : null;
+  }
   function said(e, now = S.t) {
     if (e.type === 'belief') return unsay(e.text);
+    if (e.type === 'custom') { const m = SINCE.exec(e.text), who = m && trulyDied(e); return m && who && who !== m[1] ? `No one from ${m[2]} ${m[3]}. They tell that ${m[1]} died there; it was ${who}.` : e.text; }
     const m = e.type === 'omen' && ARGUED.exec(e.text); if (!m) return e.text;
     const h = e.t % 24, end = e.t - h + (h >= 22 ? 24 : 0) + 22;
     if (now < end) return `The ${m[2]} set ${m[1]} arguing over what it meant.`;

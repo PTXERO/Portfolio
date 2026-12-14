@@ -260,12 +260,15 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     else if (shared && !replay) { const b = S.ms; sharedFollow(); point(b); }
     else if (replay) {
       // (a power pressed in the moment being played is pressed again at its own instant)
-      const end = S.ms + Math.round(lived * (replay.speed || 1));
+      // (build 50: lived on at the page's pace to a few seconds before the line (slowAt), then one second to the second)
+      const fast = replay.slowAt != null && S.ms < replay.slowAt;
+      replay.cur = fast ? replay.fast : replay.speed || 1;
+      const end = fast ? Math.min(replay.slowAt, S.ms + Math.round(lived * replay.fast)) : S.ms + Math.round(lived * (replay.speed || 1));
       for (const g of replay.presses) if (!g.done && g.ms <= end) { stepBy(Math.max(0, g.ms - S.ms)); sign(g.kind, g.x, g.z); sim.god(g.kind, g.x, g.z); g.done = true; }
       stepBy(Math.max(0, end - S.ms));
     }
     else if (state.rate > 0) { const b = S.ms; stepBy(Math.round(lived * state.rate)); point(b); }
-    const rate = state.skip ? 1e6 : replay ? 1 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
+    const rate = state.skip ? 1e6 : replay ? replay.cur || 1 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
     if (!covered) {
       const cal = sim.calendar(), sun = sim.sun(), W = S.weather;
       const v = hub.view; v.now = now; v.dt = dt; v.adv = adv; v.tempo = tempo; v.rate = rate; v.fast = fast; v.whole = whole; v.cal = cal; v.sun = sun; v.W = W;
@@ -444,7 +447,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   // show(world, o): the valley is put aside as it stands and `world` is on the picture, living at one second to the
   // second; back() brings the valley on again (My valley: as it was left; the shared valley: on to the server's moment).
   function show(world, o = {}) {
-    if (!replay) { if (state.skip) pass(0); tally(); replay = { speed: o.speed || 1, presses: o.presses || [], live: sim, rate: state.rate, view: { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow }, snow: snowFell }; }
+    if (!replay) { if (state.skip) pass(0); tally(); replay = { speed: o.speed || 1, slowAt: o.slowAt ?? null, fast: o.fast || 1, cur: 1, presses: o.presses || [], live: sim, rate: state.rate, view: { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow }, snow: snowFell }; }
     state.sel = 0; state.follow = false; state.fly = null; bind(world, !!o.snowLay);
     if (o.at) stage.focus.set(wx(o.at.x), 0.8, wx(o.at.z));
     wake();

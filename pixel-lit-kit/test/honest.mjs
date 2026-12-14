@@ -203,6 +203,7 @@ rule('moved-said', { kind: 'say', sev: 'false', tpl: 'Lightning has struck us N 
 rule('struck-indoors', { kind: 'event', sev: 'false', tpl: '(a bolt called down)', claim: 'nobody under a roof as the bolt falls (indoors, or through the door going in) is wounded by it; a roof it sets alight sends all under it out' });
 rule('moved-away', { kind: 'event', sev: 'false', tpl: '(chronicle) The {F} household packed up and left {V} for good by the road: lightning had struck their home N times (, {P} M times) (: K times) in D days.', claim: 'lightning called down struck that household (their home, or one of them) K times within a season (91 days), three or more, the first D days ago (whole days, counted up); each count as said' });
 rule('doors-barred', { kind: 'card', sev: 'false', tpl: '(the saying "Doors are barred when it thunders." of a village that holds it)', claim: 'an hour into any storm, everyone of that village awake and able to walk is in out of it: sent in, and under a roof or on the way, or out for a drink or a meal or to sleep; not those leaving, fighting, fleeing, burying or settling' });
+rule('taboo-named', { kind: 'event', sev: 'false', tpl: '(chronicle) Since {P} died there, no one from {V} fells a tree at {W}. / No one from {V} ... They tell that {P} died there; it was {Q}.', claim: 'build 50: the one said to have died there is the one who did (the tale\'s truth); where the village tells the death of someone else, the line says so and names who did die' });
 rule('saying-kept', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} told {V} what it meant: {creed}. They believe it.( {saying})', claim: 'a saying given with a belief is one the village keeps: never one of the three dropped in build 41 (hoarding frowned on, star-born children watched closely, strangers fed before they are asked their names)' });
 rule('storm-passed', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm passed. / The sky was quiet again. N had gone in out of it. (and the thought: The storm has passed. / The sky is quiet again.)', claim: 'said when the shelter ends: no storm now and an hour since the last bolt; "the storm" only if a storm was on while they were in; N is how many of the villages sent in were in under a roof while it lasted' });
 // (build 42) blessings: a storm calmed, a village warned, the sick eased, each said of what was there
@@ -2330,6 +2331,14 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // (build 39) the hand's rules, judged: a lightning line against what stood where it was called (all: [{ref, h, word}],
   // measured before the bolt); an omen's argument as told at `now`
   const CHRON = { name: '(chronicle)', family: '', age: 30, id: 0 };
+  // (build 50) a taboo's line as told: who it says died there, against the tale's truth
+  function tabooRes(e, told) {
+    const t = S.tales.find((x) => x.id === e.d.tale), truth = t && t.truth ? t.truth.name : null; if (!truth) return null;
+    const m = /^Since (.+) died there, /.exec(told), m2 = /They tell that (.+) died there; it was (.+)\.$/.exec(told);
+    if (m) return m[1] === truth ? null : ['not-who-died', `says ${m[1]} died there; it was ${truth}`];
+    if (m2) return m2[2] === truth && m2[1] !== truth ? null : ['not-who-died', `says it was ${m2[2]}; it was ${truth}`];
+    return ['unread', 'the line was not read'];
+  }
   function struckRes(ev, all) {
     const top = all.reduce((m, o) => Math.max(m, o.h), 0), it = all.find((o) => o.ref === ev.d.struck);
     return !ev.d.struck ? (all.length ? ['not-tallest', `the open ground, with ${all.map((o) => `${o.ref} ${o.h}`).join(', ')} there`] : !/the open ground/.test(ev.text) ? ['misnamed', 'nothing stood there'] : null)
@@ -2405,7 +2414,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
     let i0 = S.events.length; while (i0 > 0 && S.events[i0 - 1].id > beliefId) i0--;
     for (let i = i0; i < S.events.length; i++) {
-      const e = S.events[i]; beliefId = e.id; if (e.type !== 'belief') continue;
+      const e = S.events[i]; beliefId = e.id;
+      if (e.type === 'custom' && e.d && e.d.tale != null) { const told = w.said ? w.said(e) : e.text; if (/ died there/.test(told)) event('taboo-named', CHRON, told, tabooRes(e, told), null); continue; }
+      if (e.type !== 'belief') continue;
       const told = w.said ? w.said(e) : e.text, kept = !/ (?:Hoarding is frowned on|Star-born children are watched closely|Strangers are fed before they are asked their names)\.$/.test(told);
       event('saying-kept', CHRON, told, kept ? null : ['dropped-saying', 'a saying nobody does'], null);
     }
@@ -2629,6 +2640,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       strikes41.delete(-41); S.events.length = keep.nev; S.shel = keep.shel; p.shel = keep.pshel; p.away = keep.away; p.task = keep.task;
       if (w.said) { const b = { type: 'belief', text: `Ash told ${V} what it meant: wolves come for the greedy. They believe it. Hoarding is frowned on.` }; ok('saying-kept: a dropped saying is not told with its belief', !/Hoarding/.test(w.said(b)) && /They believe it\.$/.test(w.said(b)), w.said(b)); }
       if (w.customSaid) ok('saying-kept: nor with the custom; a kept one is', w.customSaid({ k: 'belief', b: 'starborn', text: 'They hold a child born under a falling star is marked. Star-born children are watched closely.' }) === 'They hold a child born under a falling star is marked.' && w.customSaid({ k: 'belief', b: 'storm-dead', text: 'X. Doors are barred when it thunders.' }) === 'X. Doors are barred when it thunders.');
+      { // (build 50) a taboo told of the wrong death is told as the village tells it, with who did die there
+        S.tales.push({ id: -50, truth: { name: 'Ywen' } }); const e = (n) => ({ id: -50, type: 'custom', t: S.t, text: `Since ${n} died there, no one from ${V} fells a tree at Cinder Field.`, because: [], d: { tale: -50 } });
+        const right = w.said ? w.said(e('Ywen')) : e('Ywen').text, wrong = w.said ? w.said(e('Rubin')) : e('Rubin').text;
+        ok('taboo-named: told of the one who died, it passes as written; told of another, it says who did die', tabooRes(e('Ywen'), right) === null && (!w.said || (wrong === `No one from ${V} fells a tree at Cinder Field. They tell that Rubin died there; it was Ywen.` && tabooRes(e('Rubin'), wrong) === null)) && tabooRes(e('Rubin'), e('Rubin').text)?.[0] === 'not-who-died', wrong);
+        S.tales.pop();
+      }
     }
     if (C.calmAt) { // (build 42) the blessings' rules on made-up lines
       const keep = { nev: S.events.length, task: p.task, sick: p.sick, qsick: q.sick, wk: S.weather.kind, pre: { ...calmPre42 } }, t = S.t, T = hm41(t), V = v.name;

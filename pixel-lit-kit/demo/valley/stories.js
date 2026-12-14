@@ -106,6 +106,7 @@ function snapshot(c, pic, busy) {
   if (!pic) return html`<div class="nostill sk" aria-busy="true"><b>&nbsp;</b><span>&nbsp;</span></div>`;
   const capn = `${c.where ? `${c.where}, ` : ''}${c.date}, ${c.time}`;
   if (pic.still) return html`<button class="still" id="sd-still" data-act="${pic.replay ? 'replay' : 'noop'}" data-key="${c.key}" aria-label="${pic.replay ? 'Replay this moment' : 'A picture of this moment'}. ${capn}.">${pic.replay ? html`<span class="playb" aria-hidden="true">${IC.play}Replay</span>` : ''}<span class="cap">${capn}</span></button>`;
+  if (pic.replay && pic.behind) return html`<div class="nostill"><b>No picture was taken, but what lay behind it was kept</b><span>${pic.behind} It can be played again from a point saved before it happened. It comes out the same every time.</span><div class="btnrow"><button class="btn primary" data-act="replay" data-key="${c.key}">${IC.play}Replay what lay behind it</button></div></div>`;
   if (pic.replay) return html`<div class="nostill"><b>No picture was taken, but the moment was kept</b><span>It can be played again from a point saved before it happened. It comes out the same every time.</span><div class="btnrow"><button class="btn primary" data-act="replay" data-key="${c.key}">${IC.play}Replay this moment</button></div></div>`;
   return html`<div class="nostill"><b>No picture of this moment was kept</b><span>${pic.why}</span></div>`;
 }
@@ -137,11 +138,11 @@ async function replay(A, c) {
   if (W.state.skip) return A.toast('The valley is skipping ahead. Stop that first.');
   A.replayBusy = true; back?.busy('From the point kept before it.');
   const say = (t, pct = null) => { bar.hidden = false; setHtml(bar, html`<div class="tx"><b><i class="dot" aria-hidden="true"></i> Replay</b><span>${t}</span>${pct != null ? html`<i class="pbar" aria-hidden="true"><b style="width:${Math.round(pct * 100)}%"></b></i>` : ''}</div><button class="btn light" data-act="stopReplay">${pct != null ? 'Back to now' : 'Stop'}</button>`); };
-  let went = false;
+  let went = false, line = c.text;
   const r = await A.moments.play(c, {
-    said: (line) => { say(line); },
-    began: () => { went = true; A.go('valley'); if (c.at) W.flyTo(c.at.x, c.at.z); say(c.text, 0); A.drawTime(); },
-    tick: (k) => { if (!went) { went = true; A.go('valley'); if (c.at) W.flyTo(c.at.x, c.at.z); } say(c.text, Math.max(0, Math.min(1, k))); },
+    said: (t) => { say(t); },
+    began: (run) => { went = true; line = run.line || c.text; A.go('valley'); say(line, 0); A.drawTime(); },
+    tick: (k) => { if (!went) { went = true; A.go('valley'); } say(line, Math.max(0, Math.min(1, k))); },
   });
   A.replayBusy = false; bar.hidden = true; A.drawTime();
   if (!r.ok) { back?.busy(''); A.toast(r.why || 'The moment could not be played again.'); if (back) back.find(); return; }
@@ -149,11 +150,14 @@ async function replay(A, c) {
 }
 
 export function install(A) {
-  A.acts.story = (el) => { const c = cards.get(el.dataset.key); if (c) openStory(A, c); };
+  // (build 50: a card drawn before the valley came on again is found again by its key; one not found says so)
+  const byKey = (key) => { try { return A.storyByKey(key); } catch { return null; } };
+  const lost = () => A.toast('That story is no longer on record here. The valley has moved on since it was drawn.');
+  A.acts.story = (el) => { const c = byKey(el.dataset.key); if (c) openStory(A, c); else lost(); };
   A.acts.sfilter = (el) => A.shownView()?.set?.({ f: el.dataset.v });
   A.acts.sreach = (el) => A.shownView()?.set?.({ reach: +el.dataset.v });
   A.acts.smore = () => A.shownView()?.set?.({ more: true });
-  A.acts.replay = (el) => { const c = cards.get(el.dataset.key); if (c) replay(A, c); };
+  A.acts.replay = (el) => { const c = byKey(el.dataset.key); if (c) replay(A, c); else lost(); };
   A.acts.stopReplay = () => { A.moments.stop(); };
   A.acts.noop = () => {};
   A.acts.annals = () => A.push('annals', annalsView(A));
