@@ -2537,7 +2537,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const t = p.task, nx = t && t.steps[t.i + 1], v = village(p.village), g = p.g;
     return { id: p.id, name: p.name, x: p.x, z: p.z, heading: p.heading, act: p.act, leg: p.leg && p.leg.slice(), io: p.io && p.io.slice(), in: p.in, asleep: p.asleep,
       carry: p.carry ? p.carry[0] : null, task: t ? { k: t.k, t0: t.t0, t1: t.t1, next: nx ? nx[0] : null } : null, lk: p.lk, sick: !!p.sick, age: p.age, sex: p.sex, kids: p.kids.slice(),
-      g: { skin: g.skin, hair: g.hair, red: g.red, style: g.style, tall: g.tall, bulk: g.bulk, eye: g.eye }, family: p.family, village: p.village, color: v ? v.color : -1, head: !!v && v.head === p.id, role: p.role, coat: p.coat, ...(p.far ? { far: 1 } : null), ...(p.lost ? { lost: 1 } : null) };
+      g: { skin: g.skin, hair: g.hair, red: g.red, style: g.style, tall: g.tall, bulk: g.bulk, eye: g.eye }, family: p.family, village: p.village, color: v ? v.color : -1, head: !!v && v.head === p.id, role: p.role, coat: p.coat, ...(p.far ? { far: 1 } : null), ...(p.lost ? { lost: 1 } : null), ...(p.carry && (p.carry[0] === 'cart' || p.carry[0] === 'sledge') && p.carry[1] > 0 ? { load: p.carry[1] } : null) };
   };
   const shotAnimal = (a) => ({ id: a.id, type: a.type, x: a.x, z: a.z, heading: a.heading, act: a.act, leg: a.leg && a.leg.slice(), born: a.born, gone: !!a.gone });
   const picture = () => ({ k: 'picture', ms: S.ms, people: S.people.map(shotPerson), animals: S.animals.map(shotAnimal) });
