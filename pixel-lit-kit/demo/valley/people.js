@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a village's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=56';
-import * as tree from './tree.js?b=56';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=58';
+import * as tree from './tree.js?b=58';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -57,10 +57,10 @@ export function listView(A) {
 // --- a person ------------------------------------------------------------------------------------------------------------------
 const pron = (p) => (p.sex === 'f' ? ['she', 'her', 'her'] : p.sex === 'm' ? ['he', 'him', 'his'] : ['they', 'them', 'their']);
 // "Right now" and "Why?": the card at the top of a person's page and of the short page
-// (build 56) who called a power, as this page knows it: you, a name the server gave, a visitor; in My valley, you
+// (build 58) who called a power, as this page knows it: you, a name the server gave, a visitor; in My valley, you
 const caller = (A, e) => { if (!A || !A.shared) return 'you'; const by = A.infl && e != null ? A.infl.calledBy(e) : null; return by || 'a viewer'; };
 const east = (A) => (A && A.shared ? ' Eastern' : '');
-// (build 56) a task sped by Hasten: said on the card, in the Why, with who called it (the record's own numbers)
+// (build 58) a task sped by Hasten: said on the card, in the Why, with who called it (the record's own numbers)
 function sped(A, p) {
   const h = p.hastened; if (!h || !A) return '';
   const by = caller(A, h.e), at = `${A.read.time12(h.t)}${east(A)}`;
@@ -117,6 +117,7 @@ export function personView(A, id) {
         <section class="sect"><h2>On ${p.name}'s mind</h2><div class="card" id="pv-mind">${mind(p)}</div></section>
         ${p.court ? html`<section class="sect"><h2>Walking out</h2><div class="card pad">${p.name} is walking out with <button class="inl" data-act="person" data-id="${p.court.with}">${p.court.name}</button>.${p.court.why ? because('Why?', html`${cap(p.court.why)}.`, `Since ${p.court.date}.`) : ''}</div></section>` : ''}
         ${p.grudges.length ? html`<section class="sect" id="pv-bad"><h2>Bad blood</h2><div class="card">${p.grudges.slice(0, 5).map((g) => html`<div class="grudge ${g.trend}"><button class="inl" data-act="person" data-id="${g.with}">${g.name}</button><span class="gtrend">${g.trend === 'worse' ? 'Getting worse' : g.trend === 'cooling' ? 'Cooling' : 'Holding'}</span><p>${g.text[0]}</p><p class="muted small">${g.text[1]}</p></div>`)}</div>${p.grudges.length > 5 ? html`<p class="note">The five worst of ${p.grudges.length}.</p>` : ''}</section>` : ''}
+        ${p.home ? html`<section class="sect" id="pv-home"><h2>Home</h2><div class="card pad"><p>${p.home.text}</p>${p.home.roof ? because('The roof', p.home.roof.why, p.home.roof.state) : ''}</div><div class="btnrow"><button class="btn ghost" data-act="showAt" data-x="${p.home.at[0]}" data-z="${p.home.at[1]}">${IC.pin}Show the home</button></div></section>` : ''}
         ${p.taught ? html`<section class="sect"><h2>Taught by</h2><div class="card"><button class="rowlink" data-act="person" data-id="${p.taught.id}"><span class="tx"><b>${p.taught.name}</b><span>${p.taught.text}</span></span>${IC.chev}</button></div></section>` : ''}
         ${p.hero.length ? html`<section class="sect"><h2>In the tales</h2><div class="card">${p.hero.map((t) => html`<button class="rowlink" data-act="legend" data-id="${t.id}"><span class="tx"><b>${t.title}</b><span>A tale told of ${pron(p)[1]}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
         ${family(A, p)}${lifeSoFar(p)}</div>`;
@@ -165,6 +166,7 @@ export function openThing(A, th, tap) {
   A.openSheet({ title: th.title, kind: 'thing', body: html`<div class="thing">${px(th.icon)}<p>${th.line}</p></div>
     ${th.gave ? because(th.gave.label, th.gave.text) : ''}
     ${th.why ? because(th.why.label, th.why.text) : ''}
+    ${th.roof ? because('The roof', th.roof.why, th.roof.state) : ''}
     ${th.home && th.home.length ? html`<h3 class="sub3">Who lives here</h3><div class="card">${th.home.map((r) => personRow(r))}</div>` : ''}
     ${who && !th.why ? html`<div class="card">${personRow(A.read.row(A.sim, who))}</div>` : ''}
     ${th.why && th.why.who ? html`<div class="btnrow"><button class="btn ghost" data-act="person" data-id="${th.why.who}">Open ${A.read.anyone(A.sim, th.why.who)?.name}'s page</button></div>` : ''}

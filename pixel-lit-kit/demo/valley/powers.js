@@ -5,9 +5,9 @@
 // The shared valley (build 52): each power costs Influence (influence.js; the server's prices). The press goes to the
 // server, which takes the cost, chooses the moment it lands (a few seconds on) and tells every page; this page shows it
 // landing, then what came of it. A refusal says why, and when there will be enough. It cannot be taken back.
-import { createSim } from '../saga/sim.js?b=56';
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=56';
-import { flame, inWords } from './influence.js?b=56';
+import { createSim } from '../saga/sim.js?b=58';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=58';
+import { flame, inWords } from './influence.js?b=58';
 
 // what each power is, in a sentence a newcomer can read (what it does to the world is the simulation's: tip, from the belt)
 const P = {
@@ -93,14 +93,14 @@ function aimBars(A) {
       <div class="row"><button class="btn glassy" data-act="aimCancel">Cancel</button><button class="btn primary" data-act="cast" ${ok ? '' : raw('disabled')}>${p.verb}${h && ok ? ` ${h.name}` : ''}${pu ? html` ${costChip(pu.cost(aim.k), 'onbtn')}` : ''}</button></div>`);
     return;
   }
-  // (build 56) a blessing is not laid twice at once (sim.js blessAt): said before the press, not after
+  // (build 58) a blessing is not laid twice at once (sim.js blessAt): said before the press, not after
   const bv = aim.k === 'blessing' && aim.near ? A.sim.S.villages.find((u) => u.id === aim.near.id) : null;
   const bl = aim.k === 'blessing' && aim.x != null ? (!aim.near || aim.near.d >= 45 ? 'No village is near enough to bless. Tap one.' : bv && bv.bless ? `${bv.name} is blessed already, until ${A.read.time12((bv.bless.until / 3600000) % 24)}${A.shared ? ' Eastern' : ''}. A blessing is not laid twice at once.` : '') : '';
   setHtml(bot, html`<div class="where">${px(p.icon, 'px aimico')}<div>${aim.x != null ? html`<b>${aim.near ? `${aim.near.at ? 'At' : 'Near'} ${aim.near.name}` : 'Out in the wild'}</b><small>${aim.near ? `${many(aim.near.pop, 'person lives', 'people live')} there · ` : ''}${left}</small>` : html`<b>Nowhere chosen yet</b><small>Tap the valley to aim${pu ? ` · ${left}` : ''}</small>`}</div></div>
     ${bl ? html`<p class="aimno">${bl}</p>` : ''}
     <div class="row"><button class="btn glassy" data-act="aimCancel">Cancel</button><button class="btn primary" data-act="cast" ${aim.x != null && !bl ? '' : raw('disabled')}>${p.verb}${pu ? html` ${costChip(pu.cost(aim.k), 'onbtn')}` : ''}</button></div>`);
 }
-// (build 56) whom a Hasten would be aimed at: the villager tapped (the picture's own pick), or the nearest within 2.5 m;
+// (build 58) whom a Hasten would be aimed at: the villager tapped (the picture's own pick), or the nearest within 2.5 m;
 // and, in the sim's own terms (sim.js hastenAt), why it could come to nothing: so the button says so before any press
 function whoAt(A, t) {
   const sim = A.sim, S = sim.S, C = sim.C, m = /^p(\d+)$/.exec(t.ref || '');

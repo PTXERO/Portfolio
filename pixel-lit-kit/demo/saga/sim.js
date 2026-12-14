@@ -4,20 +4,21 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=56';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=56';
-import { installLore } from './lore.js?b=56';
-import { installLegends, num } from './legends.js?b=56';
-import { installTown } from './town.js?b=56';
-import { installWork } from './work.js?b=56';
-import { installWild } from './wild.js?b=56';
-import { installSick, ILL } from './sick.js?b=56';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=56';
-import { installStats, profiler, within, hashText } from './stats.js?b=56';
-import { installNaps, installKnown } from './land.js?b=56';
-import { installStory } from './story.js?b=56';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=58';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=58';
+import { installLore } from './lore.js?b=58';
+import { installLegends, num } from './legends.js?b=58';
+import { installTown } from './town.js?b=58';
+import { installWork } from './work.js?b=58';
+import { installWild } from './wild.js?b=58';
+import { installSick, ILL } from './sick.js?b=58';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=58';
+import { installStats, profiler, within, hashText } from './stats.js?b=58';
+import { installNaps, installKnown } from './land.js?b=58';
+import { installStory } from './story.js?b=58';
+import { installRoofs } from './roofs.js?b=58';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=56';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=58';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -191,7 +192,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   }
   // (build 51) where the bad blood between x and y began, as like() kept it: x's record, else y's ([whose, hour, how, line,
   // more]), or null; a line that tells of a grudge keeps it as it stands (d.bad)
-  // (build 56: only a record whose regard is bad blood still, under BAD. A record is kept until the regard is back over
+  // (build 58: only a record whose regard is bad blood still, under BAD. A record is kept until the regard is back over
   // nought, so one that has cooled to -0.2 still has it; a fight's line that told "the bad blood between them began
   // when ..." of it was false, as there was no bad blood left to begin: honest fight-bad, year-long runs)
   const held = (x, y) => { const r = x.rel[y.id]; return !!r && !!r.badWhy && r.a < BAD; };
@@ -248,6 +249,10 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     return days < 12 ? `there was not a fortnight's food in the store ${w}` : days < 60 ? `the store was thinner than I like ${w}` : `there is a winter to lay in for, though the store was well stocked ${w}`;
   }
   const sayIn = new Map();                                               // (reason -> which of STORE_SAYS it holds, -1 for none: words only)
+  // The line a job is taken up with: its label, and why, once. A label that already names its place ("Daub the walls
+  // with clay: Faston's hut") is not followed by a why that begins by naming it again ("Faston's hut is ready for the next
+  // stage"): that read "...: Faston's hut: Faston's hut is ready...". The why is kept in the record (p.why) as it was.
+  const sayWhy = (label, w) => { const i = label.lastIndexOf(': '); return w && i > 0 && w.startsWith(label.slice(i + 2)) ? '' : w; };
   const whyFor = (p, v, why, seen) => {
     if (!why) return why; let i = sayIn.get(why);
     if (i === undefined) { i = STORE_SAYS.findIndex(([re]) => re.test(why)); if (sayIn.size > 2000) sayIn.clear(); sayIn.set(why, i); }
@@ -674,7 +679,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     p.failed = true; p.task = shapeTask({ k: 'idle', steps: [['do', 12 + (p.id % 9), 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }); p.act = 'idle'; p.say = said ? last[1] : ''; sat(p, was, p.village); if (p.age >= ADULT) playBy(p);
     if (deciding !== p) setWhy(p, [['stand a moment and think again', 0, said ? past(last[1].replace(/\.$/, '')) : 'what I set out to do could not be done']]);
   }
-  // (build 56) the work itself: the labour of a plan's own steps, which a task hastened and a village blessed go through
+  // (build 58) the work itself: the labour of a plan's own steps, which a task hastened and a village blessed go through
   // faster. Never a wait, a rest, a talk, a meal or a prayer, the fishing (the fish bite when they bite), a hunt, a sick
   // one's tending, a watch kept, a telling, a look about. What the work takes and gives (its fx steps) is never changed.
   const WORK = C.WORK = new Set(['lift', 'dig', 'pick', 'hammer', 'carve', 'reap', 'raise', 'limb', 'cook', 'buck', 'weave', 'thresh', 'sow', 'mine', 'chop', 'bind']);
@@ -696,7 +701,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       }
       if (kind === 'do') {
         if (task.t1) { if (S.ms >= task.t1) { task.t0 = task.t1 = 0; task.i++; continue; } wake(p, 0, task.t1); return; }
-        task.t0 = S.ms; task.t1 = S.ms + Math.max(1, Math.round(st[1] * 1000 / (WORK.has(st[2]) && blessedNow(p) ? BLESS_K : 1)));      // (build 56: a blessed village's work)
+        task.t0 = S.ms; task.t1 = S.ms + Math.max(1, Math.round(st[1] * 1000 / (WORK.has(st[2]) && blessedNow(p) ? BLESS_K : 1)));      // (build 58: a blessed village's work)
         { const nx = task.steps[task.i + 1]; if (nx && nx[0] === 'fx' && nx[1] === 'call' && nx[6] && rewait(p, task, nx)) { task.t0 = task.t1 = 0; task.i++; continue; } }      // (a wait at a friend's door, taken up again: see rewait)
         p.act = st[2] || 'work'; wake(p, 0, task.t1); if (carers.has(p.id)) playBy(p); return;      // (a carer settling beside a little one at play: "by Mother" now)
       }
@@ -925,7 +930,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
           // (about the store: what this person saw, and when; worked out only for a job that is taken or shown on the card)
           let jw = null; const jwf = () => (jw === null ? (jw = whyFor(p, v, jwhy, p.seen || seen) || '') : jw);      // (from their latest sighting: a word had as a plan was set going may have brought news)
-          add(s, job.label, () => { const steps = C.jobPlan(p, v, job); if (!steps) return false; p.last = job.k; const w = jwf(), j = job.key ?? job.id ?? 0, apart = workApart(p, v, job.k, j, steps); plan(p, job.k, steps, job.say || `${job.label.charAt(0).toUpperCase()}${job.label.slice(1)}${w ? `: ${w}` : ''}.`); if (p.task && !p.failed) { p.task.j = j; if (apart) { p.task.apart = apart.map((q) => q.id); note(p, `Working apart from ${apart[0].name}: ${C.sickSince(p, apart[0])}.`); } } }, jwf);
+          add(s, job.label, () => { const steps = C.jobPlan(p, v, job); if (!steps) return false; p.last = job.k; const w = sayWhy(job.label, jwf()), j = job.key ?? job.id ?? 0, apart = workApart(p, v, job.k, j, steps); plan(p, job.k, steps, job.say || `${job.label.charAt(0).toUpperCase()}${job.label.slice(1)}${w ? `: ${w}` : ''}.`); if (p.task && !p.failed) { p.task.j = j; if (apart) { p.task.apart = apart.map((q) => q.id); note(p, `Working apart from ${apart[0].name}: ${C.sickSince(p, apart[0])}.`); } } }, jwf);
         }
       }
     }
@@ -1485,7 +1490,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // peacemaker turns to them and talks a while; a word over each of the two. Said: a line in the record, and in the minds
   // of all three. (tests listen: C.grudgeActs 'peace')
   const PEACE_K = new Set(['idle', 'social', 'warm']);
-  // (build 56: in the middle of a talk with somebody: its talk or fight step is under way, or what it came to is still to
+  // (build 58: in the middle of a talk with somebody: its talk or fight step is under way, or what it came to is still to
   // cross their mind before they go back to what they were at. The peacemaker waits for it to end, and so do the two:
   // a peace talked over one under way cut it short for one of them only, and the other was left thinking "Had a word with
   // Mive." of a talk Mive was no longer at (honest word-seen, year-long runs: every break was this))
@@ -2379,7 +2384,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       return e;
     } };
   };
-  // --- (build 56) a hand to the work: hasten one person's task, bless a village --------------------------------------------
+  // --- (build 58) a hand to the work: hasten one person's task, bless a village --------------------------------------------
   // Hasten (aimed at a person: w, their id; else whoever stands nearest the press within 2.5 m). What is left of the work of
   // the task in hand (its WORK steps) takes half the time, an hour less at the most: each of those steps, the one under way
   // and those to come, is cut by the same share. Labour and time only: what the task takes, carries and gives (its fx
@@ -2387,7 +2392,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // (asleep, at their ease or with five minutes of work or less left, or hastened already): nothing happens, and the press
   // is not spent. Said: a line in the record, and in their mind; the card says it while the task lasts (story hastened).
   const HASTE = 0.5, HASTE_MAX = 3600, HASTE_MIN = 300;
-  // (build 56) how far somebody stands from a spot, or from somebody else. (C.pos gives [x, z, a building's id or -1], so
+  // (build 58) how far somebody stands from a spot, or from somebody else. (C.pos gives [x, z, a building's id or -1], so
   // dist(...C.pos(p), x, z) measured from (z, -1): Help the sick found nobody out of doors, and nobody saw it, since b42)
   const dP = (p, x, z) => { const a = C.pos(p); return dist(a[0], a[1], x, z); }, dPP = (p, q) => { const b = C.pos(q); return dP(p, b[0], b[1]); };
   const workLeft = (p) => { const t = p.task; let s = 0; if (!t) return 0; for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] !== 'do' || !WORK.has(st[2])) continue; s += i === t.i && t.t1 ? Math.max(0, t.t1 - S.ms) / 1000 : st[1]; } return s; };
@@ -2537,12 +2542,14 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
 
   within(C, 'town', installTown);
   within(C, 'work', installWork);
+  within(C, 'town', installRoofs);
   within(C, 'wild', installWild);
   within(C, 'sickness', installSick);
   installStats(C);
   installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
+  C.roofRecords();                                                         // (build 57, the second land) huts from before roofs were chosen
 
   // --- time -----------------------------------------------------------------------
   const setNow = (ms) => { S.ms = ms; S.t = ms / MS; };

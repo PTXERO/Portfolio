@@ -44,7 +44,7 @@ export const COSTS = {
   lightning: 2,   // strikes the tallest thing: a tree, a roof, or somebody standing in the open
   wolves: 3,      // a hungry pack called in from the edge: it hunts for days, and can kill
   stranger: 3,    // a whole household walks in: new mouths, new kin, for good
-  // (build 56, O74/O75: the owner's prices) a hand to the work, labour and time only. Nothing to answer (nobody at work
+  // (build 58, O74/O75: the owner's prices) a hand to the work, labour and time only. Nothing to answer (nobody at work
   // there, a task hastened already, a village blessed already) and it costs nothing, as a blessing of build 42 does
   hasten: 3,      // one person's task in hand: what is left of its work takes half the time, an hour less at most; once a task
   blessing: 5,    // a village's work goes 15% faster for six hours; not on a village blessed already
@@ -93,7 +93,7 @@ const BODY = {
   ad: { dev, step: (v) => v === 'start' || v === 'done', ticket: (v) => typeof v === 'string' && TICKET_RE.test(v) },
   // a press: only which power, where, and the page's own number for it (each number once per pool). No amount, no
   // moment, no outcome: the cost is the server's (COSTS), and so are when it lands and what comes of it.
-  // (build 56: w, for hasten only, whom it is aimed at: a person's number. Optional; the valley finds whether they are
+  // (build 58: w, for hasten only, whom it is aimed at: a person's number. Optional; the valley finds whether they are
   // there and at work, and a press that finds nothing to hasten costs nothing)
   press: { dev, k: (v) => typeof v === 'string' && POWERS.includes(v), x: coord, z: coord, n: (v) => Number.isInteger(v) && v >= 0 && v < 2 ** 31, w: (v) => Number.isInteger(v) && v >= 1 && v < 2 ** 31 },
   // (build 55) sand for the Turning's glass: how many grains (a point each; never more than a pool can hold), and the

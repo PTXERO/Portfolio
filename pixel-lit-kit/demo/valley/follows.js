@@ -7,6 +7,7 @@
 // cookie; server/src/accounts.js), and the same keys in this browser, so either page finds the other's session.
 const KEY = 'emberwick-account', SHARED = 'emberwick-follows', MINE = 'emberwick-follows-mine';
 const KINDS = ['person', 'family', 'village', 'legend'];
+const RESTING_WORDS = (until) => `The valley's record book is full for today; it keeps living and writes again at ${new Date(until > 0 ? until : Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;      // (hotfix 55: why 'resting', the day's writes spent)
 
 export async function createFollows({ shared, query, store, valleyKey }) {
   const key = shared ? SHARED : MINE, hears = [];
@@ -24,6 +25,7 @@ export async function createFollows({ shared, query, store, valleyKey }) {
     const headers = { 'content-type': 'application/json' }; if (me && me.token) headers.authorization = `Bearer ${me.token}`;
     let r, j = null;
     try { r = await fetch(`${base}/a/${op}`, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); j = await r.json(); } catch { return { ok: false, why: 'The server cannot be reached just now.' }; }
+    if (j && j.why === 'resting') j = { ...j, why: RESTING_WORDS(j.until) };
     if (j && j.session && j.session.token && me) { me.token = j.session.token; me.expires = j.session.expires; store.set(KEY, me); }
     if (r.status === 401 && me) { me = null; store.set(KEY, null); told(); }
     return j && typeof j === 'object' ? j : { ok: false, why: 'The server said something unexpected.' };

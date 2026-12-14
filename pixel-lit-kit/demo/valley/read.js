@@ -3,11 +3,12 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=56';
-import { NAME } from '../saga/town.js?b=56';
-import { ILL } from '../saga/sick.js?b=56';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=56';
-import { cap, many } from './dom.js?b=56';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=58';
+import { NAME } from '../saga/town.js?b=58';
+import { ILL } from '../saga/sick.js?b=58';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=58';
+import { roofLines } from '../saga/roofs.js?b=58';
+import { cap, many } from './dom.js?b=58';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -59,7 +60,14 @@ export function person(sim, id) {
     mind: (p.mind || []).slice().reverse().map(([ms, text]) => ({ at: time12((ms / MS) % 24), text })),
     needs: NEEDS.map(([k, label]) => { const x = Math.max(0, Math.min(1, p.need[k] ?? 0)); return { label, v: x, word: x < 0.25 ? 'low' : x < 0.5 ? 'so-so' : 'fine' }; }),
     body: [p.sick ? cap(ILL[p.sick.k]?.ing || 'sick') : '', p.preg ? 'Expecting a child' : '', ...(p.wounds || []).map((w) => `A wounded ${w.part}`)].filter(Boolean),
-    court: sim.story.courting(id), hastened: sim.story.hastened(id), taught: taughtBy(sim, p), grudges: sim.story.grudges ? sim.story.grudges(id) : [] };
+    court: sim.story.courting(id), hastened: sim.story.hastened(id), taught: taughtBy(sim, p), grudges: sim.story.grudges ? sim.story.grudges(id) : [], home: homeOf(sim, p) };
+}
+// (build 57) Where somebody lives, and the roof over it as its household chose it (roofs.js roofLines): what it is, why,
+// and how it is wearing.
+function homeOf(sim, p) {
+  const b = p.home && sim.S.buildings.find((x) => x.id === p.home); if (!b) return null;
+  const v = village(sim, b.v), o = b.owner ? anyone(sim, b.owner) : null, roof = roofLines(b, sim.S.t);
+  return { id: b.id, text: `${b.kind === 'tent' ? 'A tent' : 'A hut'}${o ? `, ${o.id === p.id ? `${p.name}'s own` : `${o.name}'s`}` : ''}${v ? `, in ${v.name}` : ''}.`, roof, at: [b.x + b.w / 2, b.z + b.d / 2] };
 }
 // "Taught by": whom somebody had their tales from, as their own memory of each tale has it (p.lore: who told it them).
 export function taughtBy(sim, p) {
@@ -98,10 +106,10 @@ export function thing(sim, ref) {
     const b = S.buildings.find((x) => x.id === id); if (!b) return null;
     const owner = b.owner ? anyone(sim, b.owner) : null, full = describe(b), v = village(sim, b.v);
     const mark = owner ? ` ${owner.name} chose the spot${b.why ? `: ${b.why}` : ''}.` : '';
-    // (build 56) a site given up says so, and why, as its village gave it up (work.js giveUp); a bridge has its own icon
+    // (build 58) a site given up says so, and why, as its village gave it up (work.js giveUp); a bridge has its own icon
     const gave = b.gave ? { label: 'Why was it given up?', text: `${cap(g1(sim, b.gave.e) || `${v ? v.name : 'Its village'} gave it up: ${b.gave.why}.`)}` } : null;
     return { kind: 'building', icon: b.kind === 'hearth' ? 'flame' : b.kind === 'bridge' ? 'bridge' : b.gave ? 'ruin' : 'house', gave, title: `${KIND[b.kind] || cap((NAME[b.kind] || b.kind).replace(/^an? /, ''))}${v ? ` in ${v.name}` : ''}`, line: mark ? full.replace(mark, '') : full,
-      why: owner ? { label: 'Why here?', text: b.why ? `${owner.name} chose the spot: ${b.why}.` : `${owner.name} chose the spot. No reason was recorded.`, who: owner.id } : null,
+      why: owner ? { label: 'Why here?', text: b.why ? `${owner.name} chose the spot: ${b.why}.` : `${owner.name} chose the spot. No reason was recorded.`, who: owner.id } : null, roof: roofLines(b, S.t),
       home: S.people.filter((p) => p.home === b.id && !p.gone).map((p) => row(sim, p)), village: v ? { id: v.id, name: v.name } : null, at: { x: b.x + b.w / 2, z: b.z + b.d / 2 } };
   }
   if (m[1] === 'g') { const g = S.graves.find((x) => x.id === id); return g ? { kind: 'grave', who: g.who, at: { x: g.x, z: g.z } } : null; }

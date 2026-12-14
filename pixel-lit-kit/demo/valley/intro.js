@@ -1,7 +1,7 @@
 // Emberwick, the new page: the first visit. Three short cards over the valley, shown once in this browser (the
 // address's intro=0 leaves them out; intro=1 shows them again). Skip, Escape or the browser's back ends them at any
 // card. They say what the page is and how to use it; nothing in them is about any villager.
-import { $, html, px } from './dom.js?b=56';
+import { $, html, px } from './dom.js?b=58';
 
 const KEY = 'emberwick-valley-intro';
 const CARDS = [

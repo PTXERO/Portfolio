@@ -129,7 +129,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // down
     const down = await phoneCtx.newPage(); watch(down, 'down');
     await down.goto(`${SITE}/saga.html?valley=shared&server=${encodeURIComponent('ws://127.0.0.1:9')}`);
-    const dn = await down.waitForFunction(() => { const n = document.querySelector('.svnote'); return n && !n.hidden && /cannot be reached/.test(n.textContent) && n.textContent; }, null, { timeout: 60000 }).then((h) => h.jsonValue()).catch(() => null);
+    const dn = await down.waitForFunction(() => { const n = document.querySelector('.svnote'); return n && !n.hidden && /can(not|'t) be reached/.test(n.textContent) && n.textContent; }, null, { timeout: 60000 }).then((h) => h.jsonValue()).catch(() => null);
     check(!!dn, 'down: a server that cannot be reached is said, with the way to My valley', dn || '');
     await shot(down, 'down-phone');
     // sent

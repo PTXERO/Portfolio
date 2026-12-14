@@ -28,7 +28,7 @@ export const LIMITS = {
                               // the Free plan's 13,000 GB-s (the valley's own alarms use about 250 s)
   dayRows: 80000,             // estimated rows written in a UTC day (the Free plan allows 100,000)
 };
-export const POWERS = ['lightning', 'rain', 'star', 'bounty', 'wolves', 'stranger', 'calm', 'warn', 'heal', 'hasten', 'blessing'];      // (build 56: hasten, blessing)
+export const POWERS = ['lightning', 'rain', 'star', 'bounty', 'wolves', 'stranger', 'calm', 'warn', 'heal', 'hasten', 'blessing'];      // (build 58: hasten, blessing)
 export const VALLEYS = ['shared'];                                // the valleys this server keeps (one, for now)
 
 // An anonymous id: 16 random bytes made in the visitor's browser, written as 22 characters of base64url.

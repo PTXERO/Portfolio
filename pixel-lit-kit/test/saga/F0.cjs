@@ -1,6 +1,6 @@
 // F0: the baselines every later build is measured against (build 25, on build 24's world; since build 27, each build
 // that changed the world remade them, and the golden points, the ensemble, its calibration, the dice and the bench's
-// reference are build 56's; the saved worlds stay build 24's), checked. Standalone:
+// reference are build 58's; the saved worlds stay build 24's), checked. Standalone:
 //   node test/saga/F0.cjs            (under a minute on four cores: 53 s alone, 65 s beside two other busy processes;
 //                                    SAGA_DIR=<sim folder> to test another copy)
 // 1. sim.hash(): FNV-1a over the save text; equal states hash equal (the same seed twice, a save loaded, a fork), one
@@ -31,8 +31,8 @@
 //    construction too: 'rest' is what the domains leave.)
 // 7. The dice (test/fixtures/rnd-stream.json): seeds 3 and 7 over 60 days draw as recorded, decision by decision.
 // 8. The bench seam: saga-bench --hash-only with opts.prof on every world agrees across its stride patterns, save and
-//    load and fork, and with the reference taken on build 56 (test/fixtures/hashes-b56.json: build 56's worlds, the weather true to the
-//    hour, no storm in a frost and no peace in the middle of a talk; hashes-b53.json being build 51's worlds, every
+//    load and fork, and with the reference taken on build 58 (test/fixtures/hashes-b58.json: build 58's worlds, build 57's roofs (hashes-b57.json) with the weather true
+//    to the hour, no storm in a frost and no peace in the middle of a talk; hashes-b53.json being build 51's worlds, every
 //    life the same, with the land's sleep kept in the save, S.naps; with it taken out, BENCH_STRIP=naps, they equal
 //    hashes-b51.json to the bit), hashes-b51.json being build 51's (grudges sour talks and a
 //    fight's chance rises with them, so the worlds live otherwise; hashes-b49.json is kept, build 49's world
@@ -42,7 +42,7 @@
 //    it was caught, and a Chronicle entry with its 'because'), and is made again byte for byte from its recipe by build
 //    24's own sim (79edf51, from git: it is build 24's world, and since build 27 demo/saga lives another).
 // The whole reference list (eight runs, lived worlds) is node tools/saga-bench.mjs --hash-only --roundtrip
-// --ref=test/fixtures/hashes-b56.json (about three minutes on four cores), and test/perf-hash.cjs.
+// --ref=test/fixtures/hashes-b58.json (about three minutes on four cores), and test/perf-hash.cjs.
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { performance } = require('perf_hooks');
 const H = require('./harness.cjs');
 (async () => {
@@ -54,7 +54,7 @@ const H = require('./harness.cjs');
   const jobs = [
     ...['G2', 'G3', 'G1'].flatMap((p) => [[`golden ${p} hour`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=3600000', dirArg]], [`golden ${p} minute`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=60000', dirArg]]]),
     ['chain recipe', ['tools/fixtures.mjs', '--check=saga-chain-b24', dirArg]],
-    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b56.json', dirArg]],
+    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b58.json', dirArg]],
     ['rnd 3', ['tools/fixtures.mjs', '--child=rnd', '--seed=3', dirArg]], ['rnd 7', ['tools/fixtures.mjs', '--child=rnd', '--seed=7', dirArg]],
     ['domains', ['tools/saga-bench.mjs', '--only=domains', '--cases=s7fresh', '--domainDays=4', '--reps=1', dirArg]],
     ['ensemble young 0', ['tools/fixtures.mjs', '--child=ensemble', '--set=young', '--copy=0', dirArg]],

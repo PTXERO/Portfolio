@@ -38,6 +38,12 @@ const THINGS = {
   seed: ['R', () => set(...[[0.05, 0.12, 0.1], [-0.06, 0.2, 0.16], [0.02, 0.3, 0.05], [-0.03, 0.4, 0.2], [0.08, 0.48, 0.12]].map(([x, y, z]) => at(box(0.035, 0.035, 0.035, '#f0dc8a'), x, y, z)))],
   straw: ['R', () => set(at(box(0.15, 0.36, 0.15, STRAW), 0, 0.18, 0), at(box(0.16, 0.05, 0.16, STRAW_DARK), 0, 0.18, 0))],
   chisel: ['L', () => set(shaft(0.28, 0.03, IRON, 'metal'))],
+  // (build 57) a froe: a handle up from the fist and the long blade across its foot, laid on a bolt of oak and struck with the mallet
+  froe: ['L', () => set(shaft(0.26, 0.03, PALE), at(box(0.03, 0.06, 0.38, IRON, 'metal'), 0, 0.27, 0.12))],
+  shingle: ['L', () => set(at(box(0.13, 0.3, 0.025, PALE), 0, 0.12, 0.04), at(box(0.13, 0.04, 0.03, WOOD), 0, 0.25, 0.04))],
+  tuft: ['R', () => set(at(lump(0.1, '#6f6247', 1, 1.5, 1), 0, 0.12, 0.02), at(lump(0.07, '#55503a', 1.3, 1, 1), 0.04, 0.22, 0))],
+  bolt: ['G', (d) => { const k = 0.6 + 0.4 * Math.min(1.1, d.H), h = Math.max(0.15, (0.5 * d.H - 0.27 * k) / k);
+    return at(set(at(cyl(0.15, 0.16, h, BARK), 0, h / 2, 0), at(cyl(0.135, 0.135, 0.012, CUT), 0, h + 0.004, 0), at(box(0.13, 0.025, 0.3, PALE), 0.24, 0.02, 0.05, 0, 0.4), at(box(0.13, 0.025, 0.3, PALE), 0.26, 0.05, 0.02, 0, 0.2, 0.05)), 0, 0, 0.42 * d.H); }],
   basket: ['L', () => set(at(box(0.022, 0.13, 0.022, SACK_DARK), 0.11, 0.06, 0), at(box(0.022, 0.13, 0.022, SACK_DARK), -0.11, 0.06, 0), box(0.24, 0.022, 0.022, SACK_DARK), at(cyl(0.12, 0.17, 0.18, '#a8804a'), 0, 0.2, 0), at(cyl(0.15, 0.15, 0.03, '#8a2f4a'), 0, 0.105, 0))],
   log: ['C', (d) => at(set(lying(0.09, 0.1, 0.95, BARK), at(lying(0.07, 0.07, 0.012, CUT), 0, 0, 0.478), at(lying(0.08, 0.08, 0.012, CUT), 0, 0, -0.478)), -(d.sx + 0.07), d.torsoH + 0.1, 0.04, 0.1)],
   stone: ['C', (d) => at(set(lump(0.17, STONE, 1.15, 0.85, 1)), 0, d.torsoH * 0.42, d.tr * 0.8 + 0.2)],
@@ -77,9 +83,11 @@ export const ACTS = {
   lookup: [2, 2.2, null, null],
   // (build 43) looking over new ground: stood square to it, a hand to the brow, the head turning slowly from one side to the other
   survey: [4, 3.2, null, null],
+  // (build 57) roofing: splitting shingles from a bolt with froe and mallet, nailing them on overhead, tearing old thatch down
+  split: [4, 1.3, 'mallet', 'bolt'], nail: [4, 0.8, 'hammer', null], strip: [4, 1.9, null, null],
 };
 // Heavy work and close work: the cloak comes off for it, however cold the day, and goes back on afterwards.
-const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'fight', 'dance', 'cook', 'tend']);
+const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend']);
 // How each thing a person can have in their arms is carried.
 export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body' };
 // The older plan kinds, for anything that still asks by them.
@@ -231,6 +239,20 @@ export function equip(model) {
       body(0.03, 0.2, -0.1 * u); feet(0.14, -0.1, 0.08); head.rotation.x = 0.1;
       hold('chisel', 0.1); hand(armL, [0.08, 1.02, 0.4]); point(gripL, [-0.05, -0.12, 1]);
       hold('mallet', 0.05); hand(armR, mix3([-0.1, 1.1, 0.2], [-0.28, 1.3, 0.04], u), 0.35); point(gripR, mix3([0.55, -0.3, 0.65], [0.1, 0.9, -0.3], u), [0, -1, 0.3]);
+    },
+    split() {     // stooped over a bolt of wood, the froe held upright on it, the mallet brought down on the back of the blade
+      body(0.08, 0.5, -0.08 * u); feet(0.16, -0.12, 0.12); head.rotation.x = -0.25; show('bolt');
+      hold('froe', 0.02); hand(armL, [0.08, 0.5, 0.42], 0.3); point(gripL, [0, -1, 0], [0, 0, 1]);
+      hold('mallet', 0.05); hand(armR, mix3([-0.06, 0.58, 0.4], [-0.24, 1.05, 0.2], u), 0.3); point(gripR, mix3([0.9, 0.1, 0.4], [0.1, 0.9, -0.3], u), [0, -1, 0.3]);
+    },
+    nail() {      // a shingle held up against the roof above, and a nail driven through it
+      body(0, -0.12, -0.1 * u); feet(0.12, -0.1, 0.08); head.rotation.x = -0.45;
+      hold('shingle'); hand(armL, [0.1, 1.5, 0.34], 0.4); point(gripL, [0, 0.6, 1], [0, 1, 0]);
+      hold('hammer', 0.05); hand(armR, mix3([-0.06, 1.46, 0.3], [-0.24, 1.38, 0.06], u), 0.4); point(gripR, ang(mix(1.1, -0.4, u), 0.1), [0, -1, 0.3]);
+    },
+    strip() {     // old thatch pulled down from the eaves in grey handfuls and thrown aside
+      const lo = 1 - u; body(0.03 * lo, mix(-0.1, 0.35, lo), 0.3 * lo); feet(0.14, -0.1, 0.1); head.rotation.x = mix(-0.45, 0.1, lo);
+      show('tuft'); hand(armR, mix3([-0.12, 1.5, 0.34], [-0.42, 0.78, 0.2], lo), 0.3); hand(armL, [0.14, mix(1.46, 1.0, lo), mix(0.34, 0.3, lo)], 0.4);
     },
     // --- field and food ---
     sow() {       // a hand dipped in the seed pouch and swept wide

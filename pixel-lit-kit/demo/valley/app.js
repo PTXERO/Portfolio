@@ -4,24 +4,24 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=56';
-import { createMoments } from './moments.js?b=56';
-import { createFollows } from './follows.js?b=56';
-import * as read from './read.js?b=56';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=56';
-import * as people from './people.js?b=56';
-import * as stories from './stories.js?b=56';
-import * as away from './away.js?b=56';
-import * as tree from './tree.js?b=56';
-import * as powers from './powers.js?b=56';
-import * as tales from './tales.js?b=56';
-import * as you from './you.js?b=56';
-import * as tags from './tags.js?b=56';
-import * as map from './map.js?b=56';
-import * as intro from './intro.js?b=56';
-import * as share from './share.js?b=56';
-import * as influence from './influence.js?b=56';
-import * as hourglass from './hourglass.js?b=56';
+import { startWorld } from './world.js?b=58';
+import { createMoments } from './moments.js?b=58';
+import { createFollows } from './follows.js?b=58';
+import * as read from './read.js?b=58';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=58';
+import * as people from './people.js?b=58';
+import * as stories from './stories.js?b=58';
+import * as away from './away.js?b=58';
+import * as tree from './tree.js?b=58';
+import * as powers from './powers.js?b=58';
+import * as tales from './tales.js?b=58';
+import * as you from './you.js?b=58';
+import * as tags from './tags.js?b=58';
+import * as map from './map.js?b=58';
+import * as intro from './intro.js?b=58';
+import * as share from './share.js?b=58';
+import * as influence from './influence.js?b=58';
+import * as hourglass from './hourglass.js?b=58';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };
@@ -322,7 +322,7 @@ if (W.shared) A.infl.refresh();
 show(); drawTime(); drawNow();
 function welcome() {
   const c0 = read.clock(W.sim), v0 = read.villages(W.sim)[0];
-  say(W.shared ? `Welcome. It's ${c0.part.toLowerCase()} in the shared valley. Everyone watching sees this same moment.` : `Welcome${W.kept ? ' back' : ''}. It's ${c0.part.toLowerCase()} in ${v0 ? v0.name : 'your valley'}. Tap anyone to see what they are doing, and why.`);
+  say(W.shared ? `Welcome. It's ${c0.part.toLowerCase()} in the shared valley.` : `Welcome${W.kept ? ' back' : ''}. It's ${c0.part.toLowerCase()} in ${v0 ? v0.name : 'your valley'}. Tap anyone to see what they are doing, and why.`);
 }
 welcome();
 $('#mapbtn').hidden = false; setHtml($('#mapbtn'), html`${IC.map}<span>Map</span>`);

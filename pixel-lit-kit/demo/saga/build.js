@@ -76,8 +76,21 @@ export const BUILD = {
     ['plank the deck', 10, { wood: 8 }, 'hammer'],
     ['fix the handrails', 4, { wood: 3 }, 'hammer']] },
 };
+// (build 57, worlds of the second land) A hut's roof is chosen: thatch, or split shingles. A shingled hut goes up as a
+// thatched one does but for its roofing step, which wants much more timber, split by a skilled hand, and takes longer.
+// Its frames are a thatched hut's, so a hut has as many steps either way.
+export const SHINGLE_STEP = ['split and nail the shingles', 28, { wood: 14 }, 'nail'];
+const HUT_SHINGLED = BUILD.hut.steps.map((s, i) => (i === 5 ? SHINGLE_STEP : s));
+// Roofing a standing hut again (b.re: town.js roofs): the old thatch stripped, then new thatch laid in courses or shingles
+// split and nailed on. Its own two steps, worked while the household goes on living under it.
+export const REROOF = {
+  thatch: [['strip the old thatch', 4, {}, 'strip'], ['lay new thatch in courses', 14, { thatch: 14 }, 'thatch']],
+  shingle: [['strip the old thatch', 4, {}, 'strip'], SHINGLE_STEP],
+};
+// The steps of a building (or of a roofing under way, b.re), or of a kind of building.
+export const stepsOf = (b) => (typeof b === 'string' ? BUILD[b].steps : b.kind === 'reroof' ? REROOF[b.roof] : b.kind === 'hut' && b.roof === 'shingle' ? HUT_SHINGLED : BUILD[b.kind].steps);
 // Everything a building needs in total, and the work in it.
-export const needOf = (kind) => { const out = {}; for (const [, , m] of BUILD[kind].steps) for (const k in m) out[k] = (out[k] || 0) + m[k]; return out; };
-export const hoursOf = (kind) => BUILD[kind].steps.reduce((a, s) => a + s[1], 0);
+export const needOf = (kind) => { const out = {}; for (const [, , m] of stepsOf(kind)) for (const k in m) out[k] = (out[k] || 0) + m[k]; return out; };
+export const hoursOf = (kind) => stepsOf(kind).reduce((a, s) => a + s[1], 0);
 // What must have arrived on site before step i can start: everything for steps 0..i.
-export const needBy = (kind, i) => { const out = {}; for (let s = 0; s <= i; s++) for (const k in BUILD[kind].steps[s][2]) out[k] = (out[k] || 0) + BUILD[kind].steps[s][2][k]; return out; };
+export const needBy = (kind, i) => { const st = stepsOf(kind), out = {}; for (let s = 0; s <= i; s++) for (const k in st[s][2]) out[k] = (out[k] || 0) + st[s][2][k]; return out; };

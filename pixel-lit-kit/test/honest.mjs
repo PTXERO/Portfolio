@@ -60,12 +60,13 @@ const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
 const SIMHASH = crypto.createHash('sha1').update(fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n')).digest('hex').slice(0, 10);
 const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.join(DIR, 'sim.js')).href);
 const { sunrise, sunset, YEAR: YEAR_H = 8760 } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
-const { BUILD } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
+const { BUILD, stepsOf } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
 // (sickness, build 22 on: the kinds in the villagers' words; an older sim has none, and the sickness rules then read nothing)
 const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileURL(path.join(DIR, 'sick.js')).href)).ILL : null;
 // (build 54: the second land's known pieces, and the words numbers are written in)
 const LAND = fs.existsSync(path.join(DIR, 'land.js')) ? await import(pathToFileURL(path.join(DIR, 'land.js')).href) : null;
 const { num: NUM } = await import(pathToFileURL(path.join(DIR, 'legends.js')).href);
+const ROOFS = fs.existsSync(path.join(DIR, 'roofs.js')) ? await import(pathToFileURL(path.join(DIR, 'roofs.js')).href) : null;      // (build 57: thatch or shingles)
 const RC = fs.existsSync(path.join(DIR, 'realclock.js')) ? await import(pathToFileURL(path.join(DIR, 'realclock.js')).href) : null;      // (build 55: the Turning)
 const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
 
@@ -83,6 +84,12 @@ const rule = (id, o) => { RULES[id] = { id, hard: o.sev === 'false' || o.sev ===
 // fourth field of 3 in a run (e.g. 7:0:20:3) lives a fresh world of the second generation (createSim gen 2).
 rule('bridge-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {P}, tired of wading the river, marked out a crossing for a bridge: people waded across there N times in ten days( (K of them in the cold or wet)| (every one of them in the cold or wet)) and the water is only M strides wide.', claim: 'N is how many wadings the checker itself saw at that ford in the 240 hours before; M is how many tiles of water the bridge marked spans (every one of them water or shallows, both banks dry ground); K is how many of those N came in the cold or wet as the checker counted them ("every one": all N), said whenever K is 3 or more; and the village had stood ten days (build 55)' });
 rule('bridge-done', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others finished a bridge over the river near {V}: nobody need wade across there now.', claim: 'every tile of the bridge\'s span is now its deck (walkable: L.road 3), every step of it was worked, and {P} and the N others each worked on it' });
+// (build 57) the second land's roofs: thatch or split shingles, chosen by what the household needs first.
+rule('roof-why', { kind: 'event', sev: 'false', tpl: '(a hut\'s record, the plan line, the cards) Thatched: the household slept under canvas and wanted the quickest roof, and reeds grow by the water nearby. / Shingled: wood to spare (N in the pile), {P} can split shingles, and {Q}\'s roof is shingled.', claim: 'read as the choice is made: every clause is so in the world at that moment (the stores\' days of food and the woodpile against what the fire wants laid by, as counted; {P} an adult of the village good enough with an axe or at craft (4.5 of 10); {Q}\'s hut there shingled; the head; the straw in store; reeds within reach), and nothing else is said' });
+rule('roof-needs', { kind: 'event', sev: 'false', tpl: '(the choice) shingles / thatch', claim: 'shingles only when the household already has a finished hut over its head, the stores hold the food the season wants, the woodpile holds what the fire wants laid by and fourteen more, someone can split them, and there is a neighbour\'s shingled roof or standing to want them; thatch otherwise, with the first want that stood in the way said' });
+rule('roof-card', { kind: 'event', sev: 'false', tpl: '(the building and person cards) Thatched before records were kept. / The thatch is N years old, grey and mossy; it keeps the rain out about four years. / The thatch is worn through and lets the rain in. / The thatch is new.', claim: 'the roof named is the hut\'s roof; the reasons are the ones kept when it was chosen; the age is the years since the roof was laid (or the hut finished), worn through at four, mossy at two' });
+rule('reroof-done', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others re-thatched / shingled {Q}\'s hut in {V}. / {P} shingled their own hut in {V}, with N others to help.', claim: 'the hut\'s roof is now that kind, laid that hour, both steps of the work done, and {P} and the N others each worked on it' });
+rule('star-dig', { kind: 'event', sev: 'false', tpl: '(the card) Digging the earth back from round the lump of sky-iron. / Working the sky-iron loose with a pick. / Lifting the sky-iron out of the ground. (the picture) the lump where it fell, a ring of turned earth round it', claim: 'a fallen star\'s lump is freed in steps that take their time (the ring dug, then the lump worked loose, each as long as its work: build 57), it stays where it fell, in the world and the picture, until the moment it is lifted, it is lifted only once loose, and only by a grown-up' });
 rule('turning-skip', { kind: 'event', sev: 'false', tpl: '(the Turning, and its recap) A whole year went by. It is still {date}, {time} Eastern. / Year N → Year N+1', claim: 'the year is lived, not skipped over: the valley comes back at the very moment the Turning aimed for (realclock.js turnTarget), one valley year on: the same day of the year and the same hour, the year one more, and every hour between lived (the checker counted the hours as they went by)' });
 rule('turning-recap', { kind: 'event', sev: 'false', tpl: '(the Turning\'s recap) N born · N died · N left · N weddings · N buildings put up and still standing · N villages founded; the stories of the year', claim: 'each count is what the checker itself saw in the year (people new to the world, deaths and leavings among them as they happened, wedding lines as they were written, buildings finished in it and standing at its end, villages new to it); and every story the recap can tell is of that year: its lines all came after the Turning began' });
 rule('fog-known', { kind: 'event', sev: 'false', tpl: '(picture and map) clouds over the pieces of the valley nobody living knows; clear land where somebody does', claim: 'no living person stands under cloud; every piece shown clear has a living rememberer the checker saw within 30 m of it in the last two years (or one of a party that stopped within 36 m of it, who looked the land over); and a piece a living person stood on in the last two years is clear' });
@@ -225,9 +232,9 @@ rule('warn-line', { kind: 'say', sev: 'false', tpl: 'A white heron circled over 
 rule('warn-why', { kind: 'why', sev: 'false', tpl: 'wonder at the heron / keep watch for the wolves / go and fight the fire / go in from the wolves (fire) / gather food against hunger / heed the heron / go in before the storm (out of the storm) · a white heron circled over {V} at {T}, and wolves were N m from {V} / ...', claim: 'as it is weighed: as for warn-line, with the numbers the Chronicle gives' });
 rule('heal-said', { kind: 'event', sev: 'false', tpl: '(chronicle) At {T}, by your hand, {P}\'s {illness}( and {Q}\'s {illness}) eased(. {C}( and N others) saw it).', claim: 'each named is sick with that illness and the case was eased by this blessing (kept with the case, how bad it was before and after: never worse); those who saw it are awake and under the same roof as one eased, or out of doors within 4 m; N as said' });
 rule('heal-line', { kind: 'say', sev: 'false', tpl: 'My {illness} eased at {T}.( Sitting up.) / Saw {P}\'s {illness} ease at {T}. (and the reason: sit up · my {illness} eased at {T})', claim: 'my case (or P\'s) of that illness was eased by a blessing at T; sitting up: I was lying abed and am sitting up now; who saw it was beside P as it eased' });
-// (build 56) a hand to the work: hasten one person's task, bless a village (sim.js hastenAt, blessAt)
-rule('star-sky', { kind: 'event', sev: 'false', tpl: '(chronicle) The night / morning / afternoon / evening sky tore open( near {V}).', claim: 'as the star is called: "night" only while it is dark (the sun down), and by day the part of it the hour is: morning before noon, afternoon before six, evening after (build 56: every star said "night", in daylight too)' });
-rule('weather-true', { kind: 'event', sev: 'false', tpl: '(the time sheet, every look) Raining / Snowing / A storm, {N}°', claim: 'what falls is what the air is: never rain or a storm at 0° or below, never snow over 2° (build 56: "Raining, -5°" was shown at 8 am on a December morning)' });
+// (build 58) a hand to the work: hasten one person's task, bless a village (sim.js hastenAt, blessAt)
+rule('star-sky', { kind: 'event', sev: 'false', tpl: '(chronicle) The night / morning / afternoon / evening sky tore open( near {V}).', claim: 'as the star is called: "night" only while it is dark (the sun down), and by day the part of it the hour is: morning before noon, afternoon before six, evening after (build 58: every star said "night", in daylight too)' });
+rule('weather-true', { kind: 'event', sev: 'false', tpl: '(the time sheet, every look) Raining / Snowing / A storm, {N}°', claim: 'what falls is what the air is: never rain or a storm at 0° or below, never snow over 2° (build 58: "Raining, -5°" was shown at 8 am on a December morning)' });
 rule('hasten-said', { kind: 'event', sev: 'false', tpl: '(chronicle) By your hand, {P}\'s work went faster: what was left of it will be done in half the time (in N% of the time), M minutes (an hour) of work taken off.', claim: 'as it is pressed: {P} was awake at a task with more than five minutes of its work left (its labour steps: digging, lifting, hammering ...), not hastened before; each of those steps, the one under way and those to come, now takes the share said of what it would have (half; more than half only where an hour is the most taken off), the work taken off is as said, nothing else in the task is changed, and no store, load or building changed with it' });
 rule('hasten-mind', { kind: 'mind', sev: 'false', tpl: 'My work is going faster than it should. Done in half the time (in N% of the time).', claim: 'thought only as my own task is hastened, in that moment, with the share kept' });
 rule('hasten-card', { kind: 'card', sev: 'false', tpl: '(the card, while the task lasts) A watcher\'s hand sped this work at {T}: what was left of it is done in half the time, M minutes of work taken off. Nothing it is made of was changed.', claim: 'shown exactly while the task in hand is a hastened one (its own mark), with its line naming them, and the hour, the share and the work taken off as kept' });
@@ -1023,7 +1030,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function calmRes(ev, pre, cameOut) {
     const storm = /^The storm over /.test(ev.text), V = (ev.text.match(/^The storm (?:gathering )?over (.+?) (?:broke up|faded) at/) || [])[1];
     if (storm ? !pre.storm : pre.storm || !(pre.m >= 1) || pre.calm > ev.t) return ['nothing-to-calm', storm ? 'no storm was on' : pre.storm ? 'a storm was on' : `the lightning's measure was ${pre.m.toFixed(2)}`];
-    if (storm && (ev.text.match(/only a light (rain|snow) was left\./) || [])[1] !== S.weather.kind) return ['still', `the sky is ${S.weather.kind}`];      // (build 56: a light snow in air at freezing)
+    if (storm && (ev.text.match(/only a light (rain|snow) was left\./) || [])[1] !== S.weather.kind) return ['still', `the sky is ${S.weather.kind}`];      // (build 58: a light snow in air at freezing)
     const l = w.hand ? w.hand().lightning : null; if (l && l.m > 1e-9) return ['measure', `the lightning's measure is ${l.m.toFixed(2)}`];
     if (!ev.text.includes(` at ${hm41(ev.t)}, calmed`)) return ['wrong-time', `it was ${hm41(ev.t)}`];
     const u = S.villages.filter((x) => x.pop > 0 && Math.hypot(x.x - ev.x, x.z - ev.z) < 45).sort((a, b) => Math.hypot(a.x - ev.x, a.z - ev.z) - Math.hypot(b.x - ev.x, b.z - ev.z))[0];
@@ -1756,7 +1763,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   // fight-bad: where the bad blood began, as the line keeps it, against the record of the regard as the blow falls
   function chkFightBad(p, q, e) {
-    // (build 56: the record of a regard that is bad blood still, under -0.3: one cooled over it keeps its record until it is
+    // (build 58: the record of a regard that is bad blood still, under -0.3: one cooled over it keeps its record until it is
     // back over nought, and that one is not where bad blood "began", there being none; the regard is held to it below)
     const held = (x, y) => (x.rel[y.id]?.badWhy && (x.rel[y.id].a ?? 0) < BAD49 ? x.rel[y.id].badWhy : null);
     const rp = held(p, q), rq = held(q, p), want = rp ? [p.id, ...rp] : rq ? [q.id, ...rq] : null, got = e.d && e.d.bad;
@@ -1879,7 +1886,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   // sorry-why: as it is weighed
   function chkSorryWhy(p, label0, why) {
-    // (build 56: a sorry weighed first and found could not be done, no place free beside them, keeps its reason, marked
+    // (build 58: a sorry weighed first and found could not be done, no place free beside them, keeps its reason, marked
     // "(could not)", as a walk out does (court-why): the reason, that we came to blows, is as true of it, and is held to
     // the same record; the label read without the mark named nobody, "Farel (could not)")
     const label = label0.replace(/ \(could not\)$/, '');
@@ -1887,7 +1894,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (!m || !q || q.name !== m[1] || why !== `${q.name} and I came to blows`) return ['not-owed', `${p.name} owes ${q ? q.name : 'nobody'} a sorry`];
     return f && f.type === 'brawl' && f.who.includes(p.id) && f.who.includes(q.id) && S.t - so[1] < 96 ? null : ['no-fight', 'the fight is not on record'];
   }
-  // ---- (build 56) a hand to the work ----
+  // ---- (build 58) a hand to the work ----
   const bless56 = new Map();       // (village -> [[from, until] ms] of the blessings seen begun)
   const hm56 = (ms) => clock(ms / 3600000);
   const share56 = (k) => (k <= 0.5 + 1e-9 ? 'in half the time' : `in ${Math.round(k * 100)}% of the time`);
@@ -2277,6 +2284,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     'come out': ['calmed'], 'wonder at the heron': ['wonder'], 'keep watch for the wolves': ['warned'], 'go and fight the fire': ['warned'], 'go in from the wolves': ['warned'], 'go in from the fire': ['warned'], 'gather food against hunger': ['warned'], 'heed the heron': ['warned'], 'go in before the storm': ['shelter'], 'stay in before the storm': ['shelter'], 'sit up': ['eased'],
     // (build 43) leaving has a reason
     'go and look at new ground': ['scout'], 'go and live elsewhere': ['settle'],
+    // (build 57) a roof done again
+    'see to the old thatch': ['reroof'], 'plan shingles for the roof': ['reroof'],
   };
   const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^sit apart from /.test(label) ? ['social', 'warm'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^say sorry to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
@@ -2285,6 +2294,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   if (hooks) {
     const F = C.FX, post = C.postJobs; C.postJobs = (v) => { const r = post(v); for (const j of v.jobs) jobK.set(j.label, j.k); return r; };
     for (const v of S.villages) if (v.jobs) for (const j of v.jobs) jobK.set(j.label, j.k);
+    // (build 57) each roof choice, as it is made: its clauses against the world, and the order of the needs
+    const choose57 = C.chooseRoof; if (choose57) C.chooseRoof = (p, v, h = null, ...rest) => { const r = choose57(p, v, h, ...rest), [a, b] = roofRes(p, v, h, r); event('roof-why', p, `${p.name}: ${r.roof}: ${r.why}`, a, null); event('roof-needs', p, `${p.name}: ${r.roof}: ${r.why}`, b, null); return r; };
+    const rework = C.reroofWork; if (rework) C.reroofWork = (p, b, ...rest) => { const by = new Set([...Object.keys(b.re ? b.re.by : {}), String(p.id)]), first = S.next, r = rework(p, b, ...rest); for (const e of S.events.filter((x) => x.id >= first && x.type === 'built' && x.d && x.d.roof)) event('reroof-done', p, e.text, reroofRes(e, b, by.size), null); return r; };
     const heal = F.heal; if (heal) F.heal = (p, id, ...rest) => {
       const q = S.people.find((x) => x.id === id && !x.gone); let res = null;
       if (!q) res = ['patient-gone', `${C.anyone(id)?.name ?? '#' + id} is dead or gone`];
@@ -2481,7 +2493,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const god4 = C.god; C.god = (...a) => { const o = pre(), r = god4(...a); post(o); return r; };
       const due4 = C.handDue; if (due4) C.handDue = (...a) => { if (!S.hand) return due4(...a); const o = pre(), r = due4(...a); post(o); return r; };
     }
-    // (build 56) a hand to the work: each task hastened and each blessing read against the world just before the press,
+    // (build 58) a hand to the work: each task hastened and each blessing read against the world just before the press,
     // and each blessing's end as it comes; the blessings seen begun are kept (bless56) for bless-work at the looks
     if (C.hastenAt) {
       const pre = (a) => {
@@ -2500,26 +2512,26 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const god5 = C.god; C.god = (...a) => { const o = pre(a), r = god5(...a); post(o); return r; };
       const due5 = C.handDue; if (due5) C.handDue = (...a) => { const o = pre([]), r = due5(...a); post(o); return r; };
     }
-    // (build 56) a site given up, and its falling in: each line read against the world just before, and against the
+    // (build 58) a site given up, and its falling in: each line read against the world just before, and against the
     // checker's own count of every load and every hour of work on every site (FX.deliver, FX.build), not the sim's b.last
     if (C.giveUp) {
       const touch = new Map(), seen = (b) => { if (!touch.has(b.id)) touch.set(b.id, b.last ?? S.t); };      // (a site already there when the watch began: its own b.last, which the checker cannot see behind)
       for (const b of S.buildings) if (b.prog < 1) seen(b);
       for (const k of ['deliver', 'build']) { const f = C.FX[k]; C.FX[k] = (p, id, ...a) => { const b = id ? S.buildings.find((x) => x.id === id) : null, g0 = b && JSON.stringify(b.got), w0 = b && b.work, s0 = b && b.step, r = f(p, id, ...a); if (b && (JSON.stringify(b.got) !== g0 || b.work !== w0 || b.step !== s0)) touch.set(b.id, S.t); return r; }; }
-      const need = (kind, i) => { const o = {}; for (let s = 0; s <= i; s++) for (const k in BUILD[kind].steps[s][2]) o[k] = (o[k] || 0) + BUILD[kind].steps[s][2][k]; return o; };
-      const loose = (b, r) => Math.max(0, (b.got[r] || 0) - (b.step > 0 ? need(b.kind, b.step - 1)[r] || 0 : 0));
+      const need = (b, i) => { const o = {}, st = stepsOf(b); for (let s = 0; s <= i; s++) for (const k in st[s][2]) o[k] = (o[k] || 0) + st[s][2][k]; return o; };
+      const loose = (b, r) => Math.max(0, (b.got[r] || 0) - (b.step > 0 ? need(b, b.step - 1)[r] || 0 : 0));
       const cnt = (n) => (Number.isFinite(n) ? NUM(n) : n);
       const giveUp = C.giveUp; C.giveUp = (v, b) => {
         const first = S.next, t0 = touch.get(b.id) ?? b.t, step = b.step, st = { ...v.stock }, keep = v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0, got = { ...b.got }, pop = v.pop;
         const r = giveUp(v, b), ev = S.events.find((e) => e.id >= first && e.type === 'giveup');
         if (!ev) return r;
-        const n = BUILD[b.kind].steps.length, m = ev.text.match(/^(.+?) gave up on (.+?)(?: with (\S+) of its (\S+) steps done| before it was begun): (.+)\.$/), days = Math.floor((S.t - t0) / 24);
+        const n = stepsOf(b).length, m = ev.text.match(/^(.+?) gave up on (.+?)(?: with (\S+) of its (\S+) steps done| before it was begun): (.+)\.$/), days = Math.floor((S.t - t0) / 24);
         let res = null;
         if (!m) res = ['words', ev.text];
         else if (m[1] !== v.name) res = ['village', v.name];
         else if (step ? m[3] !== cnt(step) || m[4] !== cnt(n) : m[3]) res = ['steps', `${step} of ${n} done`];
         else {
-          const why = m[5], nd = need(b.kind, step), short = Object.keys(nd).map((k) => [k, nd[k] - (got[k] || 0)]).filter((x) => x[1] > 0).sort((a, c) => c[1] - a[1] || (a[0] < c[0] ? -1 : 1));
+          const why = m[5], nd = need(b, step), short = Object.keys(nd).map((k) => [k, nd[k] - (got[k] || 0)]).filter((x) => x[1] > 0).sort((a, c) => c[1] - a[1] || (a[0] < c[0] ? -1 : 1));
           const mm = why.match(/^no (\w+) came for (\d+) days, and (.+)$/), mw = why.match(/^nobody worked on it for (\d+) days$/), said = mm ? +mm[2] : mw ? +mw[1] : null;
           if (said != null && (said < 30 || said > days)) res = ['days', `${days} days since its last load or hour of work (the checker's count)`];
           else if (!pop) res = why === `nobody was left in ${v.name} to build it` ? null : ['empty', `${v.name} had nobody`];
@@ -2533,7 +2545,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         return r;
       };
       const decay = C.siteDecay; C.siteDecay = (v, b) => {
-        const first = S.next, step = b.step, g = b.gave, next = g && g.next, n = BUILD[b.kind].steps.length;
+        const first = S.next, step = b.step, g = b.gave, next = g && g.next, n = stepsOf(b).length;
         const r = decay(v, b), ev = S.events.find((e) => e.id >= first && e.type === 'decay');
         if (!ev) return r;
         let res = null;
@@ -2543,7 +2555,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         else {
           const m = ev.text.match(/what was done of "(.+?)" fell in(?:; (\S+) of its (\S+) steps? still stands?|: nothing of it stands now)(?:\. (.+) lie loose for the taking)?\.$/);
           const lo = ['stone', 'wood', 'thatch'].map((k) => [k, Math.floor(loose(b, k))]).filter((x) => x[1] >= 1).map(([k, x]) => `${cnt(x)} ${k}`).join(' and ');
-          res = !m ? ['words', ev.text] : b.step !== step - 1 ? ['steps', `${b.step} stand`] : m[1] !== BUILD[b.kind].steps[step - 1][0] ? ['step', BUILD[b.kind].steps[step - 1][0]] : (b.step ? m[2] !== cnt(b.step) || m[3] !== cnt(n) : m[2]) ? ['stand', `${b.step} of ${n}`] : (m[4] || '') !== lo ? ['loose', lo || 'nothing'] : null;
+          res = !m ? ['words', ev.text] : b.step !== step - 1 ? ['steps', `${b.step} stand`] : m[1] !== stepsOf(b)[step - 1][0] ? ['step', stepsOf(b)[step - 1][0]] : (b.step ? m[2] !== cnt(b.step) || m[3] !== cnt(n) : m[2]) ? ['stand', `${b.step} of ${n}`] : (m[4] || '') !== lo ? ['loose', lo || 'nothing'] : null;
         }
         event('decay', CHRON, ev.text, res, null);
         return r;
@@ -2560,6 +2572,18 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     };
     // a falling star's finder, named in the chronicle when they get there (FX.star: a moment of its own, outside the day's
     // round), read at that instant against who was about when it fell
+    // (build 57) a fallen star dug out in steps: when each stage of the work began (by whom), and what it came to
+    const begun57 = new Map();
+    const sdig = F.stardig; if (sdig) F.stardig = (p, id, stage, ...rest) => { const r = sdig(p, id, stage, ...rest); if (r !== false) begun57.set(`${id}:${stage}`, [p.id, S.t]); return r; };
+    const sdug = F.stardug; if (sdug) F.stardug = (p, id, level, ...rest) => { const b = begun57.get(`${id}:${level - 1}`), need = (level === 1 ? C.STAR.dig : C.STAR.loose) / 3600, n = S.nodes.find((o) => o.id === id); let res = null;
+      if (!n) res = ['gone', 'the lump is not where it fell'];
+      else if (!b || b[0] !== p.id) res = ['not-begun', `${p.name} did not begin that stage of the digging`];
+      else if (S.t - b[1] < need * 0.9) res = ['quick', `that stage took ${(S.t - b[1]).toFixed(2)} h of the ${need.toFixed(2)} its work wants`];
+      event('star-dig', p, `${p.name}: stage ${level} of the sky-iron dug`, res, null); return sdug(p, id, level, ...rest); };
+    const slift = F.starlift; if (slift) F.starlift = (p, id, ...rest) => { const n = S.nodes.find((o) => o.id === id && o.star), dug = n ? n.dug || 0 : -1, r = slift(p, id, ...rest), still = S.nodes.some((o) => o.id === id); let res = null;
+      if (r !== false && (dug < 2 || still || p.age < ADULT || !p.carry || p.carry[0] !== 'star')) res = ['lift', `lifted with the digging at ${dug}, ${still ? 'still on the ground' : 'gone from the ground'}, by one aged ${Math.floor(p.age)}`];
+      if (r === false && n && dug >= 2) res = ['not-lifted', 'it was loose and was not lifted'];
+      event('star-dig', p, `${p.name} lifted the sky-iron`, res, null); return r; };
     const star = F.star; if (star) F.star = (p, ...rest) => { const first = S.next, r = star(p, ...rest); for (let i = S.events.length - 1; i >= 0 && S.events[i].id >= first; i--) followUp(S.events[i]); return r; };
   }
   // (who was awake, and where, just before the day's round; and one incident's witness read against it: kept apart from the
@@ -2694,6 +2718,68 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       event('saying-kept', CHRON, told, kept ? null : ['dropped-saying', 'a saying nobody does'], null);
     }
   }
+  // (build 57) a roof choice: every true thing the household could have said, written as the sim writes it; the reason
+  // given must be made of these and nothing else, and the choice must follow the needs in their order.
+  function roofRes(p, v, h, r) {
+    const st = v.stock, se = w.calendar().season, home = S.buildings.find((b) => b.id === p.home && !b.gone), roofed = !!h || (home && home.kind === 'hut' && home.prog >= 1);
+    const days = Math.floor(C.foodDays(v)), fire = Math.ceil(C.woodFor()), wood = Math.floor(st.wood), wantF = ROOFS.foodWanted(se);
+    const adults = S.people.filter((q) => !q.gone && q.village === v.id && q.age >= ADULT), mine = (b) => b.owner === p.id || (p.spouse && b.owner === p.spouse) || b.id === p.home || (h && b.id === h.id);
+    const shingled = S.buildings.filter((b) => b.v === v.id && b.kind === 'hut' && !b.gone && b.prog >= 1 && b.roof === 'shingle' && !mine(b));
+    const splitters = adults.filter((q) => Math.max(q.skill.wood, q.skill.craft) >= ROOFS.SPLITTER), sea = se === 2 ? ' before winter' : se === 3 ? ' in winter' : '';
+    const T = [];      // [clause, kind]
+    if (!roofed) T.push(home && home.kind === 'tent' ? ['the household slept under canvas and wanted the quickest roof', 'need'] : ['the household had no roof over its head and wanted the quickest roof', 'need']);
+    if (days < wantF) T.push([`${days < 1 ? 'the stores were empty' : `the stores held only ${days === 1 ? "one day's" : `${NUM(days)} days'`} food`}${sea}`, 'need']);
+    if (wood < fire) T.push([`the woodpile held ${NUM(wood)}, short of the ${NUM(fire)} the fire wants laid by`, 'need']);
+    if (wood - fire >= ROOFS.SHINGLE_WOOD) { T.push([`wood to spare (${NUM(wood)} in the pile)`, 'can']); if (v.firsts.harvest) T.push([`wood to spare after the harvest (${NUM(wood)} in the pile)`, 'can']); }
+    else T.push([`the woodpile (${NUM(wood)}) had too little to spare for shingles`, 'cannot']);
+    for (const q of splitters) T.push([`${q.name} can split shingles`, 'can']);
+    if (v.has.smithy) T.push(['the smithy can forge a froe to split them', 'can']);
+    if (!splitters.length) T.push([`nobody in ${v.name} can split shingles`, 'cannot']);
+    for (const b of shingled) { const o = S.people.find((q) => q.id === b.owner && !q.gone); T.push([o ? `${o.name}'s roof is shingled` : "a neighbour's roof is shingled", 'can']); }
+    if (shingled.length) T.push(["a neighbour's roof is shingled", 'can']);
+    if (v.head === p.id) T.push([`${p.name} is the head of ${v.name}`, 'can']);
+    if (p.renown >= ROOFS.RENOWNED) T.push([`${p.name} is well thought of`, 'can']);
+    if (!shingled.length) T.push([`nobody in ${v.name} had a shingled roof to match`, 'cannot']);
+    if (st.thatch >= ROOFS.STRAW_AT_HAND) T.push(['straw was to hand', 'from']);
+    if (S.nodes.some((n) => n.type === 'reed' && n.n >= 1 && Math.abs(n.x - v.x) < 60 && Math.abs(n.z - v.z) < 60)) T.push(['reeds grow by the water nearby', 'from']);
+    // the reason, read clause by clause
+    let rest = r.why, said = []; const byLen = T.slice().sort((a, b) => b[0].length - a[0].length);
+    while (rest) { const m = byLen.find(([c]) => rest.startsWith(c) && (rest.length === c.length || /^,( and)? /.test(rest.slice(c.length)))); if (!m) break; said.push(m); rest = rest.slice(m[0].length).replace(/^,( and)? /, ''); }
+    const a = rest ? ['untrue', `"${rest}" is not so (the woodpile ${wood}, the fire wants ${fire}, ${days} days' food)`] : null;
+    // the needs, in order: shingles only with all met, a splitter, means and a reason to want them
+    const needs = T.filter((x) => x[1] === 'need'), can = (s) => T.some((x) => x[1] === 'can' && x[0].includes(s));
+    let b = null;
+    if (r.roof === 'shingle') { if (needs.length) b = ['need-unmet', `shingles while ${needs[0][0]}`]; else if (wood - fire < ROOFS.SHINGLE_WOOD) b = ['no-spare', `the woodpile held ${wood} and the fire wants ${fire}`]; else if (!splitters.length && !v.has.smithy) b = ['no-splitter', 'nobody could split them']; else if (!shingled.length && v.head !== p.id && !(p.renown >= ROOFS.RENOWNED)) b = ['no-reason', 'no neighbour under shingles and no standing']; }
+    else if (r.roof === 'thatch') { if (!said.some((x) => x[1] === 'need' || x[1] === 'cannot')) b = ['no-want', 'thatch with nothing said that stood in the way of shingles']; else if (needs.length && said[0] && said[0][1] !== 'need') b = ['need-unsaid', `${needs[0][0]}, and the line does not say so first`]; else if (!needs.length && wood - fire >= ROOFS.SHINGLE_WOOD && (splitters.length || v.has.smithy) && (shingled.length || v.head === p.id || p.renown >= ROOFS.RENOWNED)) b = ['could-have', 'every want was met: shingles were there to be had']; }
+    else b = ['no-roof', `the roof chosen is ${r.roof}`];
+    if (!b && needs.length && said[0] && said[0][0] !== needs[0][0]) b = ['need-order', `the first need was ${needs[0][0]}`];
+    return [a, b];
+  }
+  function reroofRes(e, b, workers) {
+    if (b.roof !== e.d.roof) return ['roof', `the hut's roof is ${b.roof}`];
+    const m = e.text.match(/(?:with (\d+) others? to help|and (\d+) others? (?:re-thatched|shingled))/), said = m ? +(m[1] || m[2]) + 1 : 1;
+    if (said !== workers) return ['workers', `${workers} worked on it`];
+    if (b.re) return ['unfinished', 'the work on the roof is still under way'];
+    if (b.rt !== e.t) return ['when', 'the roof was not laid that hour'];
+    if (!b.rw || !b.rw.re) return ['record', 'the hut keeps no record of the roof done again'];
+    return null;
+  }
+  // the roof as the cards say it, read once a day for every hut of the second land
+  let day57 = -1;
+  function roofCards() {
+    for (const b of S.buildings) {
+      if (b.kind !== 'hut' || b.gone) continue; const L = ROOFS.roofLines(b, S.t); if (!L) continue; let res = null;
+      const word = b.roof === 'shingle' ? 'Shingled' : 'Thatched', age = (S.t - (b.rt ?? b.t)) / YEAR_H;
+      if (b.rw && !b.rw.old && L.why !== `${word}: ${b.rw.why}.`) res = ['why', `the record says ${b.roof}: ${b.rw.why}`];
+      else if (b.rw && b.rw.old && (b.roof !== 'thatch' || L.why !== 'Thatched before records were kept.')) res = ['old', `an old hut's roof is ${b.roof}`];
+      else if (b.prog >= 1 && !b.re && b.rw && b.roof !== 'shingle') {
+        const want = age >= 4 ? 'The thatch is worn through and lets the rain in.' : age >= 2 ? `The thatch is ${NUM(Math.floor(age))} years old, grey and mossy; it keeps the rain out about four years.` : 'The thatch is new.';
+        if (L.state !== want) res = ['age', `the thatch is ${age.toFixed(2)} years old`];
+      }
+      event('roof-card', CHRON57, `${b.id}: ${L.why} ${L.state}`, res, null);
+    }
+  }
+  const CHRON57 = { name: '(a hut)', family: '', age: 30, id: 0 };
   let moved43 = S.next - 1;
   // (build 54) the second land: bridge lines as they are written, and the known pieces against where people have been
   let ev54 = 0, hour54 = -1; const seen54 = new Map(), founders54 = new Set(S.people.map((p) => p.id));
@@ -2743,6 +2829,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
     if ((S.gen || 1) >= 2 && LAND && LAND.knownMask && S.known) look54();
+    if (ROOFS && (S.gen || 1) >= 2 && Math.floor(S.t / 24) !== day57) { day57 = Math.floor(S.t / 24); roofCards(); }
     if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); }      // (build 51: once a day)
     if (C.shelter) look41();
     // (build 43) a household the lightning drove off: each one's reason, as the line keeps it (read once, as it comes)
@@ -2787,7 +2874,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       for (const o of S.people) { if (o === q || o.gone || o.asleep) continue; const ow = lastIn.get(o.id); if (o.in === was[0] || (ow && ow[0] === was[0] && !ow[1])) seenAsleep.delete(`${o.id}_${q.id}`); }
     }
     lastIn.clear(); for (const q of S.people) if (!q.gone && q.in) lastIn.set(q.id, [q.in, !!q.asleep]);
-    { const W = S.weather, wet = W.kind === 'rain' || W.kind === 'storm';      // (build 56) weather-true
+    { const W = S.weather, wet = W.kind === 'rain' || W.kind === 'storm';      // (build 58) weather-true
       event('weather-true', CHRON, `${W.kind}, ${Math.round(W.temp)}°`, wet && W.temp <= 0 ? ['rain-in-frost', `${W.kind} at ${W.temp.toFixed(1)}°`] : W.kind === 'snow' && W.temp > 2 ? ['snow-in-thaw', `snow at ${W.temp.toFixed(1)}°`] : null, null); }
     const folk = S.people.filter((q) => !q.gone && q.age >= WALKS);
     const badNow = new Set(), hardNow = new Set();
@@ -2796,7 +2883,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     for (const p of folk) {
       run.samples++; if (!p.asleep) run.awake++;
       if (p.task) kindsSeen.add(p.task.k);
-      if (C.hastenAt && C.story && C.story.hastened) look56(p);      // (build 56)
+      if (C.hastenAt && C.story && C.story.hastened) look56(p);      // (build 58)
       const text = p.say || '';
       for (const r of SAY) { const m = text.match(r.re); if (!m) continue; shown(r.id); const res = r.f(p, m, text); if (res) { bad(r.id, p, text, res[1], res[0]); mark(p, r.id); } }
       // time words still showing, on the line and in the reasons, against the sighting each was said from
@@ -2940,7 +3027,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // (build 45) a fourth field of 2: a cough brought over the hills to every peopled village at nine on the first morning
   // (C.sickForce: a stranger already coughing), so the lines of those who keep apart from it, or tend it all the same,
   // and the record of who knows of it, are tried in a lived run (nothing else is staged)
-  // (build 56) a fifth field of 5: a hand to the work, pressed through a lived gen 2 world, so hasten and blessing (and
+  // (build 58) a fifth field of 5: a hand to the work, pressed through a lived gen 2 world, so hasten and blessing (and
   // everything the faster work touches) are read in it: each day a blessing at nine on a village in turn, and once more on
   // it a few minutes on (refused: no stacking); every half hour from six to eight at night a hasten on somebody at work
   // (in turn, by id), pressed twice (the second refused: once a task), four times a day aimed by where they stand and not
@@ -3393,7 +3480,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           ok('fight-set: grieving, kept with the death it came of, beside each other, passes; "hungry" kept instead fails; 10 m apart fails', fs1 === null && fs2?.[0] === 'not-the-darkest' && fs3?.[0] === 'not-talking', JSON.stringify([fs1, fs2, fs3]));
           a.rel[b.id] = { a: -0.6, badWhy: [S.t - 5, 'words', 0, 'f'] }; fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f']; const fb1 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 9, 'blows', 0, 0]; const fb2 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f'];
           { const rb0 = b.rel[a.id]; b.rel[a.id] = { a: 0.1 }; a.rel[b.id].a = -0.2; const fb3 = chkFightBad(a, b, fight); delete fight.d.bad; const fb4 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f']; a.rel[b.id].a = -0.6; b.rel[a.id] = rb0;
-            ok('fight-bad: the record of the regard as kept passes; another hour and reason fails; a record kept of a regard cooled to -0.2 fails (no bad blood now), and the line without it passes (build 56)', fb1 === null && fb2?.[0] === 'not-the-record' && fb3?.[0] === 'not-the-record' && fb4 === null, JSON.stringify([fb1, fb2, fb3, fb4])); }
+            ok('fight-bad: the record of the regard as kept passes; another hour and reason fails; a record kept of a regard cooled to -0.2 fails (no bad blood now), and the line without it passes (build 58)', fb1 === null && fb2?.[0] === 'not-the-record' && fb3?.[0] === 'not-the-record' && fb4 === null, JSON.stringify([fb1, fb2, fb3, fb4])); }
           const bb1 = chkBadBegan(a, b, [S.t, 'words', 0, at]); b.x += 9; const bb2 = chkBadBegan(a, b, [S.t, 'words', 0, C.talkPlace(a, b)]); b.x -= 9; const bb3 = chkBadBegan(a, b, [S.t, 'blows', 0, 0]); const bb4 = chkBadBegan(a, b, [S.t, 'blows', fight.id, 0]);
           ok('bad-began: words had side by side pass, 10 m apart fail; blows with no fight fail, with the fight of the two now pass', bb1 === null && bb2?.[0] === 'not-talking' && bb3?.[0] === 'no-fight' && bb4 === null, JSON.stringify([bb1, bb2, bb3, bb4]));
           const st = { key: `quarrel:${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}`, kind: 'quarrel', lead: fight.id, ids: [fight.id], why: null, text: fight.text }, k = C.story.cause(st);
@@ -3442,7 +3529,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           ok('mend-sorry: beside, for a fight of the two, passes; 7 m off fails; for a fight with somebody else fails', s1 === null && s2?.[0] === 'not-beside' && s3?.[0] === 'no-fight', JSON.stringify([s1, s2, s3]));
           a.sorry = [b.id, S.t, fight.id]; const w1 = chkSorryWhy(a, `say sorry to ${b.name}`, `${b.name} and I came to blows`), w2 = chkSorryWhy(a, `say sorry to ${c.name}`, `${c.name} and I came to blows`); a.sorry = [b.id, S.t, other.id]; const w3 = chkSorryWhy(a, `say sorry to ${b.name}`, `${b.name} and I came to blows`);
           a.sorry = [b.id, S.t, fight.id]; const w4 = chkSorryWhy(a, `say sorry to ${b.name} (could not)`, `${b.name} and I came to blows`), w5 = chkSorryWhy(a, `say sorry to ${c.name} (could not)`, `${c.name} and I came to blows`); a.sorry = [b.id, S.t, other.id]; const w6 = chkSorryWhy(a, `say sorry to ${b.name} (could not)`, `${b.name} and I came to blows`);
-          ok('sorry-why: owed for a fight of the two passes; owed to another fails; a fight not theirs fails; and the same of one marked "(could not)" (build 56)', w1 === null && w2?.[0] === 'not-owed' && w3?.[0] === 'no-fight' && w4 === null && w5?.[0] === 'not-owed' && w6?.[0] === 'no-fight', JSON.stringify([w1, w2, w3, w4, w5, w6]));
+          ok('sorry-why: owed for a fight of the two passes; owed to another fails; a fight not theirs fails; and the same of one marked "(could not)" (build 58)', w1 === null && w2?.[0] === 'not-owed' && w3?.[0] === 'no-fight' && w4 === null && w5?.[0] === 'not-owed' && w6?.[0] === 'no-fight', JSON.stringify([w1, w2, w3, w4, w5, w6]));
           // side-taken
           c.rel[a.id].a = 0.7; const d1 = chkSide({ x: c, p: a, q: b, e: fight.id }); c.rel[b.id].a = 0.7; const d2 = chkSide({ x: c, p: a, q: b, e: fight.id }); c.rel[b.id].a = 0.2; c.x += 40; const d3 = chkSide({ x: c, p: a, q: b, e: fight.id }); c.x -= 40; c.rel[a.id].a = 0.2;
           const d4 = C.kin(c, a) || c.spouse === a.id ? null : chkSide({ x: c, p: a, q: b, e: fight.id });
@@ -3806,28 +3893,39 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         q.sick = keep.qs; [p.x, p.z, p.task, p.spouse, p.leg, p.in] = keep.p; [r.x, r.z, r.leg, r.in, r.asleep] = keep.r; q.task = keep.q[0];
       }
     }
-    // (build 56) a hand to the work, the weather and a site given up: last, for they change the world they are tried on
+    // (build 57) a roof choice read clause by clause, and the needs in their order
+    if (ROOFS && C.chooseRoof) {
+      const a = S.people.find((x) => !x.gone && x.age >= ADULT && x.village === v.id), wood = Math.floor(v.stock.wood);
+      const real = C.chooseRoof(a, v), [r0, n0] = roofRes(a, v, null, real);
+      ok('roof-why: the sim\'s own choice passes', !r0 && !n0, String(r0 || n0) + ': ' + real.why);
+      ok('roof-why: a woodpile miscounted fails', (roofRes(a, v, null, { roof: 'thatch', why: `the woodpile (${NUM(wood + 3)}) had too little to spare for shingles` })[0] || [])[0] === 'untrue');
+      ok('roof-why: a splitter who is not there fails', (roofRes(a, v, null, { roof: 'thatch', why: 'Nobody Atall can split shingles' })[0] || [])[0] === 'untrue');
+      const home = S.buildings.find((b) => b.id === a.home), was = home && home.prog; if (home) home.prog = 0.5;
+      ok('roof-needs: shingles with no roof over their head fail', (roofRes(a, v, null, { roof: 'shingle', why: '' })[1] || [])[0] === 'need-unmet');
+      if (home) home.prog = was;
+    }
+    // (build 58) a hand to the work, the weather and a site given up: last, for they change the world they are tried on
     if (C.hastenAt) {
       const d = (k, fn) => { const r = run.rules[k], e0 = r.events, b0 = r.badEvents, x = fn(); return { n: r.events - e0, bad: r.badEvents - b0, sub: r.ex.length ? r.ex[r.ex.length - 1].sub : '', x }; };
       for (let k = 0; k < 2400 && !S.people.some((q) => !q.gone && !q.asleep && !q.in && q.task && !q.task.hx && C.workLeft(q) > 600); k++) w.stepMs(60000);
       const hp = S.people.find((q) => !q.gone && !q.asleep && !q.in && q.task && !q.task.hx && C.workLeft(q) > 600);
       if (hp) {
         const a = C.pos(hp), h1 = d('hasten-said', () => w.god('hasten', a[0], a[1], hp.id)), h2 = d('hasten-said', () => w.god('hasten', a[0], a[1], hp.id));
-        ok('hasten-said: a task hastened passes; the same task again makes no line (a task is hastened once) (build 56)', h1.n === 1 && h1.bad === 0 && h2.n === 0 && /hastened already/.test(w.hand().hasten.no), JSON.stringify([h1, h2, w.hand().hasten.no]));
+        ok('hasten-said: a task hastened passes; the same task again makes no line (a task is hastened once) (build 58)', h1.n === 1 && h1.bad === 0 && h2.n === 0 && /hastened already/.test(w.hand().hasten.no), JSON.stringify([h1, h2, w.hand().hasten.no]));
         const was = hp.task.hx[1]; hp.task.hx[1] = was + 600; const c1 = d('hasten-card', () => look56(hp)); hp.task.hx[1] = was; const c2 = d('hasten-card', () => look56(hp));
         ok('hasten-card: the card as kept passes (and a card made from a doctored mark is read from the same mark, so it passes too: the line is the check)', c1.bad === 0 && c2.n === 1 && c2.bad === 0, JSON.stringify([c1, c2]));
       } else ok('hasten-said: somebody at work to hasten', false, 'nobody');
       const v = S.villages.find((u) => u.pop > 0), b1 = d('bless-said', () => w.god('blessing', v.x + 0.5, v.z + 0.5)), b2 = d('bless-said', () => w.god('blessing', v.x + 0.5, v.z + 0.5));
-      ok('bless-said: a blessing passes; a second on a village blessed already makes no line (build 56)', b1.n === 1 && b1.bad === 0 && b2.n === 0, JSON.stringify([b1, b2]));
+      ok('bless-said: a blessing passes; a second on a village blessed already makes no line (build 58)', b1.n === 1 && b1.bad === 0 && b2.n === 0, JSON.stringify([b1, b2]));
       const W = S.weather, keepW = [W.kind, W.temp]; W.kind = 'rain'; W.temp = -5; const wt = d('weather-true', () => look()); W.kind = 'snow'; W.temp = 6; const wt2 = d('weather-true', () => look()); [W.kind, W.temp] = keepW;
-      ok('weather-true: rain at -5 fails, snow at 6 fails (build 56)', wt.bad >= 1 && wt2.bad >= 1, JSON.stringify([wt, wt2]));
+      ok('weather-true: rain at -5 fails, snow at 6 fails (build 58)', wt.bad >= 1 && wt2.bad >= 1, JSON.stringify([wt, wt2]));
       let site = S.buildings.find((b) => b.prog < 1 && !b.gave && b.kind !== 'hearth' && b.v === v.id) || S.buildings.find((b) => b.prog < 1 && !b.gave && b.kind !== 'hearth');
       if (!site && C.chooseSite) { const o = S.people.find((q) => !q.gone && q.village === v.id && q.age >= ADULT), at = o && C.chooseSite(o, v, 'pen'); if (at) site = C.raise(v, 'pen', at.x, at.z, false, { owner: o.id, why: 'for the selftest' }); }      // (none under way: one marked, as FX.mark would)
       if (site && C.giveUp) {
         const sv = S.villages.find((u) => u.id === site.v), g1 = d('abandon-why', () => C.giveUp(sv, site));
-        ok('abandon-why: a site given up the day it last had work, said to have waited 30 days or more, fails (build 56)', g1.n === 1 && g1.bad === 1 && /days|steps|spare|wants/.test(g1.sub), JSON.stringify(g1));
+        ok('abandon-why: a site given up the day it last had work, said to have waited 30 days or more, fails (build 58)', g1.n === 1 && g1.bad === 1 && /days|steps|spare|wants/.test(g1.sub), JSON.stringify(g1));
         const y1 = d('decay', () => C.siteDecay(sv, site)); site.gave.next = S.t; const y2 = d('decay', () => C.siteDecay(sv, site));
-        ok('decay: a step falling in before its week is out fails; at its week it passes (build 56)', y1.bad === 1 && y1.sub === 'too-soon' && (y2.n === 0 || y2.bad === 0), JSON.stringify([y1, y2]));
+        ok('decay: a step falling in before its week is out fails; at its week it passes (build 58)', y1.bad === 1 && y1.sub === 'too-soon' && (y2.n === 0 || y2.bad === 0), JSON.stringify([y1, y2]));
       } else ok('abandon-why: a site to try it on', false, 'none');
     }
     return out;

@@ -25,7 +25,7 @@
 //   C14 the server chooses when a press lands (a few seconds ahead, drawn at random): a page cannot choose the moment
 //   C15 every watcher is told the press (power, place, moment, number, who), applies it at that moment, and comes out the
 //       same world as the server's (the tally); a page that joins later is sent a valley that already has it
-//   C17 (build 56) a hand to the work: Hasten costs 3 and A blessing 5, the server's prices; whom a hasten is aimed at (w)
+//   C17 (build 58) a hand to the work: Hasten costs 3 and A blessing 5, the server's prices; whom a hasten is aimed at (w)
 //       is a person's number or nothing (forged, it is refused, and on any other power it is refused); a hasten with
 //       nobody there, on nobody of that number, or on a task hastened already, and a blessing on a village blessed
 //       already, come to nothing and cost nothing; every watcher is told whom a hasten was aimed at
@@ -37,9 +37,9 @@ import { pathToFileURL } from 'url';
 import { start, live, watcher, until, check, done, sleep, snapText, ORIGIN, KIT } from './lib.mjs';
 import { etDay, etMidnightAfter, COSTS, INFLUENCE } from '../src/influence.js';
 
-const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=55');
-const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=55');
-const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=55');
+const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=58');
+const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=58');
+const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=58');
 
 // --- C1, in node -------------------------------------------------------------------------------------------------------
 {
@@ -177,7 +177,7 @@ try {
   const cm = await ask('press', { dev: E, k: 'calm', x: 3, z: 3, n: nextN() }, { ip: 'cheat-e' });
   check((cm.status === 200 && cm.j.how === 'none' && cm.j.cost === 0 && cm.j.given === 1 && cm.j.pool.points === wo2.j.pool.points) || (cm.status === 409 && cm.j.given === 1), 'C13 a blessing with nothing to answer (no storm to calm) costs nothing', `${cm.status} ${cm.j.how} ${cm.j.no || cm.j.why || ''}`);
 
-  // --- C17: a hand to the work (build 56) -----------------------------------------------------------------------------------
+  // --- C17: a hand to the work (build 58) -----------------------------------------------------------------------------------
   {
     const H = newDev(), o = { ip: 'cheat-h' }; await ask('pool', { dev: H }, o);
     for (let i = 0; i < 7; i++) await adOnce(H, o);                                       // 10 points

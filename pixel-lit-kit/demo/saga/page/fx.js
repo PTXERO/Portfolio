@@ -2,13 +2,13 @@
 // the aim where a power of the weather would land. Since build 35 the strokes from the sky the simulation sends (news.js):
 // a bolt of lightning (drawn by weatherview.js), a falling star's streak and landing, and a bloom.
 import * as THREE from 'three';
-import { WALKS } from '../sim.js?b=56';
-import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=56';
-import { folk } from './folk.js?b=56';
-import { people, sky } from './news.js?b=56';
-import { strike } from './weatherview.js?b=56';
-import { unlanded, setResync } from './statics.js?b=56';
-import { FLOWERS } from './groundview.js?b=56';
+import { WALKS } from '../sim.js?b=58';
+import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=58';
+import { folk } from './folk.js?b=58';
+import { people, sky } from './news.js?b=58';
+import { strike } from './weatherview.js?b=58';
+import { unlanded, setResync } from './statics.js?b=58';
+import { FLOWERS } from './groundview.js?b=58';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;
@@ -184,7 +184,7 @@ function sparked() {
 // over four seconds, the sky lightening through them. 'heron': a white heron circling three times over the village, a
 // little cross of white texels (body and wings beating) wheeling at 5 m, six seconds. 'heal': a warm glow over the one
 // eased, gold motes rising round them, three seconds. Each in whole texels, lit by nothing but its own colour.
-// (build 56) 'hasten': gold motes spiralling down onto the one whose work was hastened, three seconds. 'bless': a wide
+// (build 58) 'hasten': gold motes spiralling down onto the one whose work was hastened, three seconds. 'bless': a wide
 // ring of warm motes coming down over the whole village, five seconds; while the blessing holds the village keeps a soft
 // warm light (strokeLight). 'unbless': the same motes rising off it and going out, four seconds, as the blessing passes.
 // 'giveup' and 'decay' (a site given up, and a step of it falling in): a puff of grey-brown dust off the site that
@@ -221,7 +221,7 @@ function strokeLight(v, add) {
   for (const s of STARS) { const t = time - s.t0 - FALL; if (t >= 0 && t < GLOW) { const k = (1 - t / GLOW) ** 2; add([s.x, 1.2, s.z, 3.6 * k, 3 * k, 1.8 * k, 12]); } }
   for (const b of BLOOMS) { const t = time - b.t0; if (t < SPREAD * 1.5) { const k = 1 - t / (SPREAD * 1.5); add([b.x, 1.5, b.z, 0.9 * k, 2.1 * k, 0.55 * k, 10]); } }
   for (const s of BLESS) if (s.what === 'heal' || s.what === 'hasten') { const k = Math.max(0, 1 - (time - s.t0) / BLESSED[s.what]); add([s.gx, 1.2, s.gz, 2.2 * k, 1.7 * k, 0.7 * k, 5]); }
-  // (build 56) a village under a blessing keeps a soft warm light over it until the blessing passes (village.bless)
+  // (build 58) a village under a blessing keeps a soft warm light over it until the blessing passes (village.bless)
   for (const u of (sim && sim.S && sim.S.villages) || []) if (u.bless && u.pop > 0) add([wx(u.x + 0.5), 3, wx(u.z + 0.5), 0.9, 0.8, 0.45, 14]);
 }
 // Another world bound (demo/saga.js bind): no stroke of the last one is drawn or held back.

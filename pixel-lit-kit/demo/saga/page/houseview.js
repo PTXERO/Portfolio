@@ -2,9 +2,8 @@
 // building has reached and its door standing open while somebody goes through, hearth and fire flames; the lights (a
 // hearth, a fire, a forge or a brazier, a lamp: hub.light) and the six that shine; and what a tap on a building says.
 import * as THREE from 'three';
-import { S, stage, time, view, wx, clamp, frame, light, LIGHT } from './hub.js?b=56';
-import { frac } from './groundview.js?b=56';
-import { statics, lampsShown } from './statics.js?b=56';
+import { S, stage, time, view, wx, clamp, frame, light, LIGHT } from './hub.js?b=58';
+import { statics, lampsShown, frameNow } from './statics.js?b=58';
 
 // Where a building's door is, in the building's own space: found from what the open-door frame takes away (the shut door).
 export function doorOf(m) {
@@ -20,7 +19,7 @@ export const doors = new Set();                                                 
 function open() {
   // buildings: the step they have reached, and a door standing open while somebody goes through it
   for (const [k, e] of statics) {
-    if (e.b) { const m = e.sprites[0].sheet.model, b = e.b; e.sprites[0].frame(b.prog >= 1 && m.openFrame >= 0 && doors.has(b.id) ? m.openFrame : m.frameOf(b.step, frac(b))); }
+    if (e.b) { const m = e.sprites[0].sheet.model, b = e.b; e.sprites[0].frame(b.prog >= 1 && !b.re && m.openFrame >= 0 && doors.has(b.id) ? m.openFrame : frameNow(b, m)); }
     else if (e.hearth) { e.sprites[0].frame(time * 10); e.sprites[0].uniforms.uGlow.value = 0.6 + 1.4 * Math.min(1, e.hearth.fuel / 3); e.sprites[2].frame(time * 5); }
     else if (k[0] === 'f') e.sprites[0].frame(time * 10 + e.sprites[0].position.x);
   }

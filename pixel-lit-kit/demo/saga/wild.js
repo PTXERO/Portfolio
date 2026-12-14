@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=56';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=56';
-import { num } from './legends.js?b=56';
-import { shapeAnimal } from './shape.js?b=56';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=58';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=58';
+import { num } from './legends.js?b=58';
+import { shapeAnimal } from './shape.js?b=58';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -19,7 +19,7 @@ export function installWild(C) {
     W.rained = !!W.wet; W.wet = false; if (W.rained) W.dry = 0; else W.dry++;
     if (!S.cond) S.cond = {};
     if (W.dry === 21 && (se === 1 || se === 2) && !S.cond.drought) { S.cond.drought = emit('drought', 'No rain for three weeks. The ground is cracking.', { w: 3 }); for (const v of S.villages) v.cond.drought = S.cond.drought; }
-    W.temp = W.base + hourTemp(S.t % DAY) - (W.kind === 'clear' ? 0 : 1.5);      // (build 56: as weatherHourly has it, the
+    W.temp = W.base + hourTemp(S.t % DAY) - (W.kind === 'clear' ? 0 : 1.5);      // (build 58: as weatherHourly has it, the
     W.kind = fallsAs(W);                                                         // cloud's chill and what falls in it, at once)
   }
   function wet() {
@@ -35,7 +35,7 @@ export function installWild(C) {
     W.temp = W.base + hourTemp(S.t % DAY) - (W.kind === 'clear' ? 0 : 1.5);
     W.kind = fallsAs(W);
   }
-  // (build 56) what falls is what the air is now: rain or a storm in air at freezing or below falls as snow, and snow in
+  // (build 58) what falls is what the air is now: rain or a storm in air at freezing or below falls as snow, and snow in
   // air over 2 degrees falls as rain. The day's mean alone chose it as it began, so a rain begun on a mild day went on
   // falling as "rain" at -5 at eight on a frosty morning (seen on the shared valley, 14 December); nothing drawn here
   function fallsAs(W) {
@@ -58,7 +58,7 @@ export function installWild(C) {
       if (!damp && S.fires.length + next.length < 90) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
         const x = f.x + dx, z = f.z + dz; if (!T.inside(x, z) || L.burnt[z * N + x] || S.fires.some((g) => g.x === x && g.z === z) || next.some((g) => g.x === x && g.z === z)) continue;
         const fuel = S.trees.some((t) => !t.stump && Math.floor(t.x) === x && Math.floor(t.z) === z) || (L.occ[z * N + x] > 0 && S.buildings.some((b) => b.id === L.occ[z * N + x] && b.kind !== 'hearth' && b.kind !== 'well' && b.kind !== 'monument' && b.kind !== 'shrine' && b.kind !== 'oven'));
-        if (fuel && chance(S, dry)) next.push({ x, z, h: 4, ev: f.ev });
+        if (fuel && chance(S, dry * C.roofCatch(L.occ[z * N + x] > 0 && S.buildings.find((b) => b.id === L.occ[z * N + x])))) next.push({ x, z, h: 4, ev: f.ev });      // (build 57: thatch catches more readily than shingles)
       }
       if (f.h <= 0) {
         const i = f.z * N + f.x; L.burnt[i] = 200; L.fert[i] = Math.min(255, L.fert[i] + 30); C.stir(i); C.dirty.add(i);
@@ -380,7 +380,7 @@ export function installWild(C) {
   // (build 42: the blessings, each answering a harm (sim.js, blessings): calm a storm, two a day, ten minutes apart; warn a
   // village, three a day, five minutes apart; help the sick, three a day, ten minutes apart. A blessing with nothing to
   // answer where it was pressed (no storm to calm, nobody sick there) does not act, and costs nothing: how 'none')
-  // (build 56: a hand to the work (sim.js hastenAt, blessAt): hasten one person's task, twelve a day; bless a village, three
+  // (build 58: a hand to the work (sim.js hastenAt, blessAt): hasten one person's task, twelve a day; bless a village, three
   // a day. Neither waits its turn: with no wait of the god's own between two, one acts at once or not at all; none left,
   // or nothing to answer (nobody at work there, a task hastened already, a village blessed already), and it does
   // nothing and is not spent: how 'none')
@@ -391,7 +391,7 @@ export function installWild(C) {
   const fill = (h, k) => { const max = HAND[k][0]; h.a = Math.min(max, h.a + (S.t - h.ta) * max / (HAND[k][3] || 24)); h.ta = S.t; h.m *= 0.5 ** (S.t - h.tm); h.tm = S.t; if (h.m < 0.05) h.m = 0; return h; };
   C.handNow = (k) => { const h = S.hand && S.hand[k]; return h ? { ...h, ...fill({ a: h.a, ta: h.ta, m: h.m, tm: h.tm }, k) } : null; };     // (a look, which changes nothing)
   // (the next act waiting its turn, if any: the heap is woken then, sim.js handAt)
-  // (build 56: and the end of a blessing, on its minute)
+  // (build 58: and the end of a blessing, on its minute)
   function due() { let at = 0; for (const k in HAND) { const h = S.hand[k]; if (h && h.q.length) { const t = Math.max(S.ms, h.last + HAND[k][1] * 1000); if (!at || t < at) at = t; } } for (const v of S.villages) if (v.bless && (!at || v.bless.until < at)) at = Math.max(S.ms, v.bless.until); if (!at) S.hand.at = 0; else if (at !== S.hand.at) C.handAt(at); }
   C.god = (kind, x, z, w = 0) => {
     if (!HAND[kind]) return 0;
@@ -414,7 +414,7 @@ export function installWild(C) {
   // lightning gathers a storm, with rain keeps the rain falling. (Nothing with no S.hand: a world nobody pressed in.)
   C.handHourly = () => {
     const W = S.weather, l = S.hand.lightning, r = S.hand.rain;
-    if (l && fill(l, 'lightning').m >= HAND.lightning[2] && W.kind !== 'storm' && W.base >= 0.5 && W.temp > 0 && !(l.calm > S.t)) {      // (build 56: no thunderstorm in air at freezing)      // (build 42: no storm gathers in the six hours a calm holds)
+    if (l && fill(l, 'lightning').m >= HAND.lightning[2] && W.kind !== 'storm' && W.base >= 0.5 && W.temp > 0 && !(l.calm > S.t)) {      // (build 58: no thunderstorm in air at freezing)      // (build 42: no storm gathers in the six hours a calm holds)
       const was = W.kind, v = best(S.villages.filter((u) => u.pop > 0 && dist(u.x, u.z, l.x, l.z) < 45), (u) => -dist(u.x, u.z, l.x, l.z));
       W.kind = 'storm'; const e = emit('storm', `A storm gathered over ${v ? v.name : 'the valley'}.`, { v: v?.id, x: l.x, z: l.z, w: 1 }); wet(); if (was === 'clear') C.rainCame();
       C.shelter('gather', l.x, l.z, e, S.villages.filter((u) => u.pop > 0).map((u) => u.id));      // (build 41: they see it gather, and go in)
@@ -436,13 +436,13 @@ export function installWild(C) {
   };
   const treeWord = (t) => { const k = t.kind ? 'oak' : 'pine'; return t.dead ? `a dead ${k}` : t.age >= 30 ? `a tall ${k}` : t.age < 10 ? `a young ${k}` : t.kind ? 'an oak' : 'a pine'; };
   // (build 42) a blessing acts only on what it answers there; with nothing, the press is kept unspent, and the belt says why
-  // (build 56: and a hand to the work, hasten and a blessing, the same way: sim.js hastenAt, blessAt)
+  // (build 58: and a hand to the work, hasten and a blessing, the same way: sim.js hastenAt, blessAt)
   function bless(kind, x, z, h, w = 0) {
     const r = kind === 'calm' ? C.calmAt(x, z) : kind === 'warn' ? C.warnAt(x, z) : kind === 'hasten' ? C.hastenAt(x, z, w) : kind === 'blessing' ? C.blessAt(x, z) : C.healAt(x, z);
     if (r.no) { h.how = 'none'; h.no = r.no; h.tn = S.t; return 0; }
     h.a -= 1; h.last = S.ms; S.gods++; h.no = ''; const e = r.go(); if (kind === 'blessing') due(); return e;
   }
-  // (build 56) the sky a star tears open, by the sun: night while it is dark, else the morning's (before noon), the
+  // (build 58) the sky a star tears open, by the sun: night while it is dark, else the morning's (before noon), the
   // afternoon's (before six) or the evening's. Every star was said to tear open "the night sky", by day too (seen on the
   // shared valley at 8:23 am, sunrise 8:05)
   const skyWord = C.skyWord = () => { const c = C.sun(); return c.dark ? 'night' : c.h < 12 ? 'morning' : c.h < 18 ? 'afternoon' : 'evening'; };

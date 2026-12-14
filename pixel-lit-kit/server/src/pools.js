@@ -31,7 +31,7 @@ export const POOL_TABLES = `
 
 export class Pools {
   // v: the valley (its sql, storage, env, day counts, per-address counts, its world for presses); ledger: the accounts
-  constructor(v, ledger) { this.v = v; this.ledger = ledger; this.sql = v.sql; this.sql.exec(POOL_TABLES); this.busy = new Set(); }
+  constructor(v, ledger) { this.v = v; this.ledger = ledger; this.sql = v.sql; try { this.sql.exec(POOL_TABLES); } catch (e) { if (!e.resting) throw e; } this.busy = new Set(); }
   limit(k) { const x = Number(this.v.env[`INFLUENCE_${k.toUpperCase()}`]); return Number.isFinite(x) && x > 0 ? x : I[k]; }
   get limits() { return Object.fromEntries(Object.keys(I).map((k) => [k, this.limit(k)])); }
   // The server's clock (the tests may move it, with DEV only: owner op `skew`). Never a page's.
@@ -56,6 +56,10 @@ export class Pools {
     if (v.resting) return no(503, 'The valley is resting until midnight (UTC), and Influence with it.', {}, v.restingHeaders());
     if (v.acctResting) return no(503, 'Influence is resting until midnight (UTC). The valley can still be watched.', {}, { 'x-accounts-resting': String(v.midnight()) });
     const bad = checkPoolBody(op, body); if (bad) return no(bad === 'unknown' ? 404 : 400, bad);
+    // (hotfix 55) while the day's writes are spent, nothing that must be kept is taken (a spend, sand, an ad's point, a pool
+    // made): the answer says so (why 'resting'); the pool can still be looked at as it was last kept
+    const writes = v.writesOk();
+    if (!writes && op !== 'pool') return v.restingAnswer();
     const share = v.counter(who, 'acct');
     if ((share.n || 0) >= this.ledger.limit('acctPerIp')) return no(429, 'Too many asks from here today.', {}, { 'retry-after': String(Math.ceil((v.midnight() - Date.now()) / 1000)), 'x-limited-until': String(v.midnight()) });
     const g = v.charge(who); if (g) return g;
@@ -78,6 +82,7 @@ export class Pools {
     if (!v.limitHit(rateKey, 'pool', this.limit('asksPerPool'), 600000)) return no(429, 'Too many asks for this pool; wait a few minutes.', {}, { 'retry-after': '600' });
     const now = this.now(), d = etDay(now);
     let p = this.row(id), made = false;
+    if (!writes) return p ? answer(200, { ok: true, pool: this.view(p, now, s), granted: 0, merged: null, made: false, writes: 'paused', until: v.restingAnswer().body.until }) : v.restingAnswer();
     if (!p) {
       if (op !== 'pool') return no(404, 'No pool here yet: open the pool first.');
       if (!s && !v.limitHit(who, 'pools', this.limit('newPoolsPerIp'), DAY, whoPrev)) return no(429, 'Enough new pools from this place today. Influence is kept per device: clearing this site\'s data starts an empty one.', {}, { 'retry-after': '86400' });
@@ -162,8 +167,9 @@ export class Pools {
     }
     if (!v.limitHit(rateKey, 'presses', this.limit('pressesPerPool'), 600000)) return no(429, 'That is enough powers for a few minutes.', { pool: this.view(p, now, s) });
     // taken now, in the same stretch as the checks
-    p.points -= cost; this.put(p);
-    this.sql.exec('INSERT INTO spends (pool, n, power, cost, ms, day) VALUES (?, ?, ?, ?, ?, ?)', p.id, n, k, cost, 0, d); v.wrote(1);
+    p.points -= cost;
+    try { v.tx(() => { this.put(p); this.sql.exec('INSERT INTO spends (pool, n, power, cost, ms, day) VALUES (?, ?, ?, ?, ?, ?)', p.id, n, k, cost, 0, d); }); }      // (all or nothing: hotfix 55)
+    catch (e) { p.points += cost; throw e; }
     this.busy.add(p.id);
     let done;
     try { done = await v.godPress(k, x, z, name, !!s, w); } catch (e) { done = { ok: false, why: 'The valley could not take that just now.' }; console.log(`press failed: ${e && e.message}`); } finally { this.busy.delete(p.id); }
@@ -171,7 +177,7 @@ export class Pools {
     if (giveBack) { q.points = Math.min(this.limit('cap'), q.points + cost); this.put(q); }
     if (!done.ok) { this.sql.exec('DELETE FROM spends WHERE pool = ? AND n = ?', p.id, n); v.wrote(1); return no(409, done.why, { pool: this.view(q, this.now(), s), retryAt: done.retryAt || null, given: cost }); }
     const spent = giveBack ? 0 : cost;
-    this.v.ctx.storage.transactionSync(() => {
+    this.v.tx(() => {
       this.sql.exec('UPDATE spends SET cost = ?, ms = ? WHERE pool = ? AND n = ?', spent, done.ms, p.id, n);
       this.sql.exec('DELETE FROM spends WHERE pool = ? AND rowid NOT IN (SELECT rowid FROM spends WHERE pool = ? ORDER BY rowid DESC LIMIT ?)', p.id, p.id, this.limit('spendsKept'));
       if (acct) {
@@ -195,9 +201,9 @@ export class Pools {
     if (p.points < cost) return no(402, `${g} grain${g === 1 ? '' : 's'} cost${g === 1 ? 's' : ''} ${cost}; you have ${p.points}. Free points come at midnight Eastern, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), short: cost - p.points, retryAt: next });
     if (!v.limitHit(rateKey, 'presses', this.limit('pressesPerPool'), 600000)) return no(429, 'That is enough for a few minutes.', { pool: this.view(p, now, s) });
     const r = v.sandIn(p.id, g);
-    if (!r.ok) return no(409, r.why, { pool: this.view(p, now, s), room: r.room ?? null });
+    if (!r.ok) return r.resting ? v.restingAnswer() : no(409, r.why, { pool: this.view(p, now, s), room: r.room ?? null });
     p.points -= cost; this.put(p);
-    this.v.ctx.storage.transactionSync(() => {
+    this.v.tx(() => {
       this.sql.exec('INSERT INTO spends (pool, n, power, cost, ms, day) VALUES (?, ?, ?, ?, ?, ?)', p.id, n, 'sand', cost, v.sim.S.ms, d);
       this.sql.exec('DELETE FROM spends WHERE pool = ? AND rowid NOT IN (SELECT rowid FROM spends WHERE pool = ? ORDER BY rowid DESC LIMIT ?)', p.id, p.id, this.limit('spendsKept'));
       if (acct) this.sql.exec('INSERT INTO counts (account, power, n) VALUES (?, ?, 1) ON CONFLICT (account, power) DO UPDATE SET n = n + 1', acct.id, 'sand');
