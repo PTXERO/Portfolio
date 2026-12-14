@@ -597,7 +597,7 @@ async function live(browser) {
     await page.screenshot({ path: path.join(OUT, 'VX-shared-live-phone.png') });
     await page.click('#timepill'); await sleep(500);
     const tm = await page.evaluate(() => ({ speeds: document.querySelectorAll('#sheet .speed button').length, text: document.querySelector('#sh-body').innerText.replace(/\s+/g, ' ') }));
-    check('live: its time control explains real time, and has no speeds', tm.speeds === 0 && /can't be sped up/.test(tm.text) && /watching/.test(tm.text), tm.text.slice(0, 140));
+    check('live: its time control explains real time, and has no speeds', tm.speeds === 0 && /Eastern Time/.test(tm.text) && /watching/.test(tm.text), tm.text.slice(0, 140));
     await page.screenshot({ path: path.join(OUT, 'VX-shared-time-phone.png') });
     await page.keyboard.press('Escape'); await sleep(400);
     await page.waitForFunction(() => !document.querySelector('#inflbtn').hidden && /\d/.test(document.querySelector('#inflbtn').textContent), null, { timeout: 30000 }).catch(() => {});

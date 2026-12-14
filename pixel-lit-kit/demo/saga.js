@@ -558,7 +558,7 @@ addEventListener('keydown', (e) => {
 let sharedLink = null, sharedMod = null, sharedRebinds = 0, sharedAccount = null;
 const acctBox = shared ? document.createElement('div') : null;     // (the clock menu's "Your account": page/account.js fills it)
 if (acctBox) acctBox.className = 'svacct';
-const SHARED_NO = { speed: 'The shared valley runs at one pace for everyone: real time, one to one with the date and the hour in New York, so that everyone sees the same moment (a valley begun before build 55 runs twelve times until its new age). Speeds are for My valley.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley cost Influence, and are sent from the new page (valley.html, Powers). Here they work in My valley.' };
+const SHARED_NO = { speed: 'The shared valley keeps real time on Eastern Time, the same moment for everyone. You can bring the Turning sooner by giving influence to the hourglass.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley cost Influence, and are sent from the new page (valley.html, Powers). Here they work in My valley.' };
 function sharedNo(what) { say(SHARED_NO[what]); panel?.update(true); }
 async function sharedStart() {
   sharedMod = await import(`./saga/page/shared.js${new URL(import.meta.url).search}`);       // (with this page's own build stamp)

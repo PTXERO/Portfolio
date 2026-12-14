@@ -87,7 +87,7 @@ export function install(A) {
 
   // --- the clock's words (app.js drawTime asks) ------------------------------------------------------------------------------
   A.hg = {
-    clockWords() { if (!W.shared || S().clock !== 'et') return null; const e = RC.etWords(nowReal()); return { date: `${e.short} · Year ${W.sim.calendar().year}`, long: `${e.date}, ${e.time} in New York, year ${W.sim.calendar().year} of the shared valley` }; },
+    clockWords() { if (!W.shared || S().clock !== 'et') return null; const e = RC.etWords(nowReal()); return { date: `${e.short} · Year ${W.sim.calendar().year}`, long: `${e.date}, ${e.time} Eastern, year ${W.sim.calendar().year} of the shared valley` }; },
     get ageOpen() { return !!ageShown; },
   };
 
@@ -105,7 +105,7 @@ export function install(A) {
       paintMini(c, turning ? 0.5 : 1 - fallen / RC.GRAINS, turning ? 0.5 : fallen / RC.GRAINS);
       const t = turning ? 'Turning' : now >= at ? 'Now' : RC.spanWords(at - now).replace(/ days? /, 'd ').replace(/ h /, 'h ').replace(/ min/, 'm').replace(/ h$/, 'h');
       if (pillText.textContent !== t) pillText.textContent = t;
-      btn.setAttribute('aria-label', turning ? 'The Turning is under way. Open the hourglass.' : `The hourglass: it turns ${RC.etWords(at).date} at ${RC.etWords(at).time} in New York, in ${RC.spanWords(at - now)}. ${fallen} of 1,000 grains down. Open it.`);
+      btn.setAttribute('aria-label', turning ? 'The Turning is under way. Open the hourglass.' : `The hourglass: it turns ${RC.etWords(at).date} at ${RC.etWords(at).time} Eastern, in ${RC.spanWords(at - now)}. ${fallen} of 1,000 grains down. Open it.`);
       void g;
     } else {
       paintMini(c, 0.6, 0.4);
@@ -118,7 +118,7 @@ export function install(A) {
   function turnsList() {
     const t = (S().turns || []).slice().reverse();
     if (!t.length) return '';
-    return html`<h3 class="sub3">Turnings so far</h3><ul class="hgturns">${t.map((r) => html`<li><b>Year ${r.year - 1} → ${r.year}</b><span>${RC.etWords(r.at).date}, ${RC.etWords(r.at).time} in New York</span><small>${RC.turnWhy(r)}</small></li>`)}</ul>`;
+    return html`<h3 class="sub3">Turnings so far</h3><ul class="hgturns">${t.map((r) => html`<li><b>Year ${r.year - 1} → ${r.year}</b><span>${RC.etWords(r.at).date}, ${RC.etWords(r.at).time} Eastern</span><small>${RC.turnWhy(r)}</small></li>`)}</ul>`;
   }
   function agesRow() {
     const ages = W.shared ? S().ages || [] : W.agesKept();
@@ -136,7 +136,7 @@ export function install(A) {
     const each = Math.round((g.due - g.last) / RC.GRAINS / 60000);
     return html`<p class="hgwhen"><b>${e.date} · ${e.time}</b><span class="muted">${SEASONS[cal.season]}, by the real calendar</span><span class="kicker">Year ${cal.year} of the shared valley</span></p>
       <div class="hgturn"><span class="kicker">The Turning</span><h3>${turning ? 'Under way now' : `${te.date}, ${te.time}`}</h3>${turning ? '' : html`<p class="in" role="timer">in ${RC.spanWords(at - now)}</p>`}
-        <p class="small">${turning ? 'The valley is living its year. It comes back on this same date and hour.' : held ? `Held until then: never sooner than three days after the last Turning (${RC.etWords(g.last).date}).` : sooner ? `Sooner than its Sunday (${RC.etWords(g.due).date}, ${RC.etWords(g.due).time}), because of the sand added.` : 'Every Sunday at 7:00 pm in New York. The sand runs by itself; nobody has to do anything.'}</p></div>
+        <p class="small">${turning ? 'The valley is living its year. It comes back on this same date and hour.' : held ? `Held until then: never sooner than three days after the last Turning (${RC.etWords(g.last).date}).` : sooner ? `Sooner than its Sunday (${RC.etWords(g.due).date}, ${RC.etWords(g.due).time}), because of the sand added.` : 'Every Sunday at 7:00 pm Eastern. The sand runs by itself; nobody has to do anything.'}</p></div>
       <div class="hgpic"><canvas id="hgcv" class="px" width="96" height="60" role="img" aria-label="An hourglass. ${fallen} of its 1,000 grains have fallen."></canvas><span class="cap l">Year ${cal.year}</span><span class="cap r">${many(fallen, 'grain')} down</span></div>
       <div class="hgprog"><p class="n">${fallen.toLocaleString('en-US')} <small>of 1,000 grains down</small></p><div class="meter" aria-hidden="true"><i style="width:${fallen / 10}%"></i></div>
         <p class="small muted">${g.sand ? html`${g.sand.toLocaleString('en-US')} of them added by ${many(S().glass.people || 0, 'person', 'people')} since the last Turning. No names are shown.` : 'No sand has been added since the last Turning.'}</p></div>
@@ -145,8 +145,8 @@ export function install(A) {
         <button class="btn primary" data-act="hgSand" ${busy || pts == null || pts < 1 ? raw('disabled') : ''}>${px('flame', 'px')}Add ${many(n, 'grain')} · ${n} influence</button></div>
         <p class="small muted">A grain costs 1 influence${pts != null ? ` (you have ${pts})` : ''} and falls at once: each brings the Turning about ${each} minutes sooner.</p>`}
       <details class="hghow" ${howOpen ? raw('open') : ''}><summary>How it works${IC.chev}</summary><ul>
-        <li><b>The valley keeps real time.</b> All week it runs one to one with the date, the hour and the season in New York.</li>
-        <li><b>The Turning.</b> Every Sunday at 7:00 pm (New York) the valley lives one full year in a moment, then is back on the same date and hour, a year older.</li>
+        <li><b>The valley keeps real time.</b> All week its date, hour and season follow Eastern Time.</li>
+        <li><b>The Turning.</b> Every Sunday at 7:00 pm Eastern the valley lives one full year in a moment, then is back on the same date and hour, a year older.</li>
         <li><b>The sand runs by itself.</b> A thousand grains fall between one Turning and the next; nobody has to do anything.</li>
         <li><b>Sand brings it sooner.</b> A grain costs 1 influence and falls at once. Never sooner than three days after the last Turning.</li>
         <li><b>Fair for everyone.</b> We show how many people added sand, never who.</li>
@@ -211,7 +211,7 @@ export function install(A) {
     busy = false;
     if (j.ok) {
       mineSeq.add(j.seq); const at = j.glass.at, te = RC.etWords(at);
-      sheetLine = `You added ${many(g, 'grain')} to the glass (${g} influence). It now turns ${te.date} at ${te.time} in New York: ${RC.spanWords(j.sooner)} sooner.`;
+      sheetLine = `You added ${many(g, 'grain')} to the glass (${g} influence). It now turns ${te.date} at ${te.time} Eastern: ${RC.spanWords(j.sooner)} sooner.`;
       Object.assign(S(), { glass: j.glass }); pour(g); A.say(sheetLine);
     } else sheetLine = j.why || 'The sand could not be added just now. Nothing was spent.';
     redraw(); drawPill();
@@ -219,7 +219,7 @@ export function install(A) {
   W.on('sand', (m) => {
     if (mineSeq.has(m.seq)) return;
     const te = RC.etWords(m.glass.at);
-    pour(m.g); A.say(`Someone added ${many(m.g, 'grain')} to the glass. It now turns ${te.day} at ${te.time} in New York.`);
+    pour(m.g); A.say(`Someone added ${many(m.g, 'grain')} to the glass. It now turns ${te.day} at ${te.time} Eastern.`);
     redraw(); drawPill();
   });
 
@@ -276,7 +276,7 @@ export function install(A) {
   W.on('turned', async (t) => {
     const e = RC.etWords(t.at);
     await veilDone(t.year, `Still ${e.date} · ${e.time}`);
-    recap({ from: t.from, ms: t.ms, title: 'A year passed in a moment', yearFrom: t.year - 1, yearTo: t.year, still: `It is still ${e.date}, ${e.time} in New York.`, why: RC.turnWhy(t), span: [(t.to - t.ms) / RC.HOUR, t.to / RC.HOUR] });
+    recap({ from: t.from, ms: t.ms, title: 'A year passed in a moment', yearFrom: t.year - 1, yearTo: t.year, still: `It is still ${e.date}, ${e.time} Eastern.`, why: RC.turnWhy(t), span: [(t.to - t.ms) / RC.HOUR, t.to / RC.HOUR] });
     drawPill();
   });
   function recap(o) {

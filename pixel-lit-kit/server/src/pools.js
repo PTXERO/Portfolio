@@ -130,7 +130,7 @@ export class Pools {
   ad(p, { step }, ticketHash, [ticket, hash], now, d, s) {
     const ads = this.adsToday(p, d), max = this.limit('adsPerDay'), next = etMidnightAfter(now);
     if (step === 'start') {
-      if (ads >= max) return no(429, `That is ${max} ads today, the most a day. More after midnight in New York, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), retryAt: next });
+      if (ads >= max) return no(429, `That is ${max} ads today, the most a day. More after midnight Eastern, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), retryAt: next });
       if (p.points >= this.limit('cap')) return no(409, `Your pool is full (${this.limit('cap')}). Spend some first.`, { pool: this.view(p, now, s) });
       p.ad_ticket = hash; p.ad_at = now; this.put(p);              // (a ticket started again replaces the last)
       return answer(200, { ok: true, ticket, ms: this.limit('adMs'), pool: this.view(p, now, s) });
@@ -139,7 +139,7 @@ export class Pools {
     const why = adProof({ started: p.ad_at, now, limits: this.limits });
     if (why) { if (now - p.ad_at > this.limit('adMaxMs')) { p.ad_ticket = null; p.ad_at = 0; this.put(p); } return no(409, why, { pool: this.view(p, now, s) }); }
     p.ad_ticket = null; p.ad_at = 0;                 // (a ticket is good once)
-    if (ads >= max) { this.put(p); return no(429, `That is ${max} ads today, the most a day. More after midnight in New York, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), retryAt: next }); }
+    if (ads >= max) { this.put(p); return no(429, `That is ${max} ads today, the most a day. More after midnight Eastern, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), retryAt: next }); }
     const before = p.points;
     p.points = Math.min(this.limit('cap'), p.points + this.limit('adPoints')); p.ads = ads + 1; p.ad_day = Math.max(p.ad_day, d);
     this.put(p);
@@ -157,7 +157,7 @@ export class Pools {
     if ((v.counter(who, 'presses').n || 0) >= this.ledger.limit('pressesPerIp')) return no(429, 'Enough powers from this place today.', { pool: this.view(p, now, s), retryAt: v.midnight() });
     if (p.points < cost) {
       const short = cost - p.points, free = this.limit('freePerDay'), adsLeft = this.limit('adsPerDay') - this.adsToday(p, d);
-      const when = adsLeft >= short ? `Watch ${short === 1 ? 'a pretend ad' : `${short} pretend ads`}, or wait for the free points at midnight in New York (in ${untilWords(next - now)}).` : `Free points come at midnight in New York, in ${untilWords(next - now)}${short > free ? ` (${free} a day)` : ''}.`;
+      const when = adsLeft >= short ? `Watch ${short === 1 ? 'a pretend ad' : `${short} pretend ads`}, or wait for the free points at midnight Eastern (in ${untilWords(next - now)}).` : `Free points come at midnight Eastern, in ${untilWords(next - now)}${short > free ? ` (${free} a day)` : ''}.`;
       return no(402, `${NAMES[k]} costs ${cost}; you have ${p.points}. ${when}`, { pool: this.view(p, now, s), short, retryAt: next });
     }
     if (!v.limitHit(rateKey, 'presses', this.limit('pressesPerPool'), 600000)) return no(429, 'That is enough powers for a few minutes.', { pool: this.view(p, now, s) });
@@ -192,7 +192,7 @@ export class Pools {
   sand(p, { g, n }, now, d, s, acct, rateKey) {
     const v = this.v, cost = g * SAND_COST, next = etMidnightAfter(now);
     if (this.sql.exec('SELECT 1 FROM spends WHERE pool = ? AND n = ?', p.id, n).toArray().length) return no(409, 'That was already added.', { pool: this.view(p, now, s) });
-    if (p.points < cost) return no(402, `${g} grain${g === 1 ? '' : 's'} cost${g === 1 ? 's' : ''} ${cost}; you have ${p.points}. Free points come at midnight in New York, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), short: cost - p.points, retryAt: next });
+    if (p.points < cost) return no(402, `${g} grain${g === 1 ? '' : 's'} cost${g === 1 ? 's' : ''} ${cost}; you have ${p.points}. Free points come at midnight Eastern, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), short: cost - p.points, retryAt: next });
     if (!v.limitHit(rateKey, 'presses', this.limit('pressesPerPool'), 600000)) return no(429, 'That is enough for a few minutes.', { pool: this.view(p, now, s) });
     const r = v.sandIn(p.id, g);
     if (!r.ok) return no(409, r.why, { pool: this.view(p, now, s), room: r.room ?? null });
@@ -209,7 +209,7 @@ export class Pools {
   // --- an account's own (ledger.js: export and delete) ----------------------------------------------------------------
   ofAccount(id) {
     const p = this.row(`a:${id}`);
-    return { pool: p ? { points: p.points, freeDay: p.free_day, adsDay: p.ad_day, ads: p.ads, madeDay: p.made_day, seenDay: p.seen_day, kept: 'New York days are counted from 1 January 1970' } : null,
+    return { pool: p ? { points: p.points, freeDay: p.free_day, adsDay: p.ad_day, ads: p.ads, madeDay: p.made_day, seenDay: p.seen_day, kept: 'Eastern Time days are counted from 1 January 1970' } : null,
       spends: this.sql.exec('SELECT n, power, cost, ms, day FROM spends WHERE pool = ? ORDER BY rowid', `a:${id}`).toArray() };
   }
   eraseAccount(id) {

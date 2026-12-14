@@ -34,7 +34,7 @@ function shortWhy(A, k) {
   const pu = purse(A); if (!pu) return null;
   const c = pu.cost(k), short = c - pu.n; if (short <= 0) return null;
   const p = pu.p, adsLeft = p.ads.max - p.ads.today, when = inWords(p.nextDay - Date.now());
-  return `${P[k].name} costs ${c}; you have ${pu.n}. ${adsLeft >= short ? `Watch ${short === 1 ? 'a pretend ad' : `${short} pretend ads`}, or wait for ${p.free.n} free points at midnight in New York (${when}).` : `${p.free.n} free points come at midnight in New York (${when}).`}`;
+  return `${P[k].name} costs ${c}; you have ${pu.n}. ${adsLeft >= short ? `Watch ${short === 1 ? 'a pretend ad' : `${short} pretend ads`}, or wait for ${p.free.n} free points at midnight Eastern (${when}).` : `${p.free.n} free points come at midnight Eastern (${when}).`}`;
 }
 
 function listBody(A) {

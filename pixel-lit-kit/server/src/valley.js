@@ -302,10 +302,10 @@ export class Valley extends DurableObject {
     if (v.state === 'turning') return { ok: false, why: 'The Turning is under way: the glass is being turned over. Nothing was spent.' };
     if (v.state !== 'live') return { ok: false, why: 'The valley is not open yet. Nothing was spent.' };
     const gl = v.glass, room = RC.room(gl, now), at = RC.turnAt(gl);
-    if (room <= 0) return { ok: false, why: `The glass is full: it turns ${RC.etWords(at).day} at ${RC.etWords(at).time} in New York. Nothing was spent.` };
+    if (room <= 0) return { ok: false, why: `The glass is full: it turns ${RC.etWords(at).day} at ${RC.etWords(at).time} Eastern. Nothing was spent.` };
     if (g > room) return { ok: false, why: `The glass can take only ${room} more grain${room === 1 ? '' : 's'} now. Nothing was spent.`, room };
     const soon = RC.sooner(gl, g);
-    if (soon <= 0) return { ok: false, why: `The glass cannot turn sooner than three days after the last Turning: ${RC.etWords(at).date} at ${RC.etWords(at).time} in New York. Sand would not bring it sooner, so nothing was spent.` };
+    if (soon <= 0) return { ok: false, why: `The glass cannot turn sooner than three days after the last Turning: ${RC.etWords(at).date} at ${RC.etWords(at).time} Eastern. Sand would not bring it sooner, so nothing was spent.` };
     gl.sand += g; v.sandSeq = (v.sandSeq || 0) + 1;
     this.sql.exec('INSERT INTO sand (pool, g) VALUES (?, ?) ON CONFLICT (pool) DO UPDATE SET g = g + excluded.g', pool, g);
     this.setMeta('valley', v);
