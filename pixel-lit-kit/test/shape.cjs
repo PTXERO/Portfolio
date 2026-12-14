@@ -1,5 +1,5 @@
 // One shape per kind of object (demo/saga/shape.js), checked: after a fresh world has lived three weeks and a build-19
-// world has been loaded and lived ten days, every person, plan, animal, village and building has exactly the fields
+// world has been loaded and lived ten days, every person, plan, animal, village and building, and what each person keeps of another (rel[id], build 51), has exactly the fields
 // of its kind in the one order, shares one hidden class with the rest of its kind, and none has fallen into V8's slow
 // dictionary mode. A field added to one of these kinds without listing it in shape.js, or a `delete` on one of them,
 // fails here instead of quietly costing speed.
@@ -16,7 +16,7 @@ const check = (ok, label, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'}
 
 function families(S) {
   const P = S.people.filter((p) => !p.gone);
-  return { person: P, plan: P.map((p) => p.task).filter(Boolean), animal: S.animals, village: S.villages, building: S.buildings };
+  return { person: P, plan: P.map((p) => p.task).filter(Boolean), regard: P.flatMap((p) => Object.values(p.rel)), animal: S.animals, village: S.villages, building: S.buildings };
 }
 function look(world, S) {
   for (const [kind, objs] of Object.entries(families(S))) {

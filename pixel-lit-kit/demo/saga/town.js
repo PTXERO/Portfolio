@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=50';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=50';
-import { BUILD } from './build.js?b=50';
-import { num } from './legends.js?b=50';
-import { shapeVillage, shapeBuilding } from './shape.js?b=50';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=51';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=51';
+import { BUILD } from './build.js?b=51';
+import { num } from './legends.js?b=51';
+import { shapeVillage, shapeBuilding } from './shape.js?b=51';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -393,7 +393,7 @@ export function installTown(C) {
     const war = p.village !== q.village ? warOf(p.village, q.village) : null;
     if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
     const dk = how && how[0] !== 'raid' ? C.darkOf(p) : null, rb = p.rel[q.id]?.badWhy ? [p.id, ...p.rel[q.id].badWhy] : q.rel[p.id]?.badWhy ? [q.id, ...q.rel[p.id].badWhy] : null;
-    // (build 50: whoever held a grudge against the other as the blow fell, d.grudge = [their ids]: the grudge fed it)
+    // (build 51: whoever held a grudge against the other as the blow fell, d.grudge = [their ids]: the grudge fed it)
     const gr = [p, q].filter((x) => (x.rel[(x === p ? q : p).id]?.a ?? 0) < C.BAD).map((x) => x.id);
     const d = { ...(how ? { set: [how[0], dk ? dk[0] : '', dk ? dk[1] : 0, how[1] || ''] } : {}), ...(rb ? { bad: rb } : {}), ...(gr.length ? { grudge: gr } : {}), ...(war ? { war: war.id } : {}) };
     const e = emit('brawl', `${p.name} and ${q.name} came to blows.`, { who: [p.id, q.id], v: p.village, x: p.x, z: p.z, because: [ev, shared?.id, p.th.find((t) => t[1] < -0.1 && t[3])?.[3]], w: 2, place: p.village !== q.village ? 'Quarrel Stone' : null, ...(how || rb || war || gr.length ? { d } : {}) });
@@ -407,7 +407,7 @@ export function installTown(C) {
   }
   Object.assign(C, { brawl: (p, q, ev, how) => brawl(p, q, ev, how), feudCheck, rel });
 
-  // --- grudges (build 50): sides taken, a word of sorry owed, ill spoken at the fire ------------------------------------
+  // --- grudges (build 51): sides taken, a word of sorry owed, ill spoken at the fire ------------------------------------
   // (tests listen: C.grudgeActs, each act as it is done, (kind, o); nothing is drawn for them)
   const grudgeActs = C.grudgeActs = [];
   const act50 = (kind, o) => { for (const f of grudgeActs) f(kind, o); };

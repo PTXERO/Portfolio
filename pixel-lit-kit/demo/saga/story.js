@@ -72,11 +72,11 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=50';
-import { SEASONS } from './world.js?b=50';
-import { NAME } from './town.js?b=50';
-import { ILL } from './sick.js?b=50';
-import { MOTIVE, STAGE } from './legends.js?b=50';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=51';
+import { SEASONS } from './world.js?b=51';
+import { NAME } from './town.js?b=51';
+import { ILL } from './sick.js?b=51';
+import { MOTIVE, STAGE } from './legends.js?b=51';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -146,7 +146,7 @@ export function storyOf(S, o = {}) {
           break;
         case 'burial': if (c0 && c0.type === 'death') join(); break;
         case 'founding': s = `founding:${e.v}`; f = 1; break;
-        case 'mend': s = `mend:${e.id}`; f = 1; break;                       // (build 50: peace made, a sorry said, bad blood eased: each its own story)
+        case 'mend': s = `mend:${e.id}`; f = 1; break;                       // (build 51: peace made, a sorry said, bad blood eased: each its own story)
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
@@ -1477,7 +1477,7 @@ export function storyOf(S, o = {}) {
             : how === 'side' ? `${X} took ${P(more) || 'another'}'s side in a fight with ${Y}` : how === 'badmouth' ? `${P(more) || 'someone'} spoke ill of ${Y} to ${X}`
               : how === 'heard' ? `${X} heard ${Y} speak ill of ${person(w)?.sex === 'f' ? 'her' : 'him'}` : how === 'caught' ? `${Y} heard ${X} speak ill of ${person(w === a ? b : a)?.sex === 'f' ? 'her' : 'him'}` : '';
   }
-  // (build 50) grudges(id): the grudges somebody holds now (their regard for another under -0.3), the worst first:
+  // (build 51) grudges(id): the grudges somebody holds now (their regard for another under -0.3), the worst first:
   //   { with, name, a (the regard), since (the hour the bad blood began, as like() kept it, or null), date, began (a clause:
   //     "they had words at the fire"), trend ('cooling', 'worse' or 'holds'), how (what last moved it, a clause), at (its
   //     hour), text (the sentences: "Tynna has held a grudge against Faya since Year 3, Spring 12, when they had words at the
@@ -1521,7 +1521,7 @@ export function storyOf(S, o = {}) {
     }
     return out.sort((x, y) => x.a - y.a || x.with - y.with);
   }
-  // (build 50) bad blood eased (a 'mend' line): where the bad blood between the two began, as the line kept it (d.bad); and
+  // (build 51) bad blood eased (a 'mend' line): where the bad blood between the two began, as the line kept it (d.bad); and
   // for a sorry, the fight it was said for, and what set that fight off
   function mendCause(e, out) {
     const d = e.d || {}, m = d.mend || [], pair = m[0] === 'sorry' || m[0] === 'tend' || m[0] === 'wolf' ? [e.who[0], e.who[1]] : [e.who[1], e.who[2]];
@@ -1538,7 +1538,7 @@ export function storyOf(S, o = {}) {
           : `${dk ? `${cap(dk)}. ` : ''}${A} and ${B} had words${at}, and it came to blows.`;
       out.push({ text, t: e.t, date: label(e.t), id: e.id, from: 'set' });
     }
-    // (build 50: where a grudge was held as the blow fell, d.grudge, the bad blood is told as the grudge that fed it:
+    // (build 51: where a grudge was held as the blow fell, d.grudge, the bad blood is told as the grudge that fed it:
     // "Tynna had held a grudge against Faya since they had words at the fire.", dated where it began)
     const gr = d.grudge || [];
     if (d.bad) {

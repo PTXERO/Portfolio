@@ -203,6 +203,7 @@ rule('moved-said', { kind: 'say', sev: 'false', tpl: 'Lightning has struck us N 
 rule('struck-indoors', { kind: 'event', sev: 'false', tpl: '(a bolt called down)', claim: 'nobody under a roof as the bolt falls (indoors, or through the door going in) is wounded by it; a roof it sets alight sends all under it out' });
 rule('moved-away', { kind: 'event', sev: 'false', tpl: '(chronicle) The {F} household packed up and left {V} for good by the road: lightning had struck their home N times (, {P} M times) (: K times) in D days.', claim: 'lightning called down struck that household (their home, or one of them) K times within a season (91 days), three or more, the first D days ago (whole days, counted up); each count as said' });
 rule('doors-barred', { kind: 'card', sev: 'false', tpl: '(the saying "Doors are barred when it thunders." of a village that holds it)', claim: 'an hour into any storm, everyone of that village awake and able to walk is in out of it: sent in, and under a roof or on the way, or out for a drink or a meal or to sleep; not those leaving, fighting, fleeing, burying or settling' });
+rule('taboo-named', { kind: 'event', sev: 'false', tpl: '(chronicle) Since {P} died there, no one from {V} fells a tree at {W}. / No one from {V} ... They tell that {P} died there; it was {Q}.', claim: 'build 50: the one said to have died there is the one who did (the tale\'s truth); where the village tells the death of someone else, the line says so and names who did die' });
 rule('saying-kept', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} told {V} what it meant: {creed}. They believe it.( {saying})', claim: 'a saying given with a belief is one the village keeps: never one of the three dropped in build 41 (hoarding frowned on, star-born children watched closely, strangers fed before they are asked their names)' });
 rule('storm-passed', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm passed. / The sky was quiet again. N had gone in out of it. (and the thought: The storm has passed. / The sky is quiet again.)', claim: 'said when the shelter ends: no storm now and an hour since the last bolt; "the storm" only if a storm was on while they were in; N is how many of the villages sent in were in under a roof while it lasted' });
 // (build 42) blessings: a storm calmed, a village warned, the sick eased, each said of what was there
@@ -247,7 +248,7 @@ rule('sick-chain', { kind: 'event', sev: 'false', tpl: '{P} sat by the fire with
 rule('fight-set', { kind: 'event', sev: 'false', tpl: '(a fight\'s line, what set it off: d.set) {P} was grieving for {D} (hungry, cold to the bone, ...). {P} and {Q} had words at the fire, and it came to blows. / {P} was sick at heart, and went for {Q}. / {P} caught {Q} taking food from {V}\'s store by night.', claim: 'as the line is written: what is kept as weighing on {P} is the darkest thing that does (a thought under -0.07 not yet past, with the line it came of; else a need under moodOf\'s mark: food 0.25, warmth 0.25, water 0.2, rest 0.2, company 0.2), and nothing is kept where nothing does; "had words": the two are awake within talking distance (4.7 m) and where they are is as kept (at the fire, at their work, at a telling); "sick at heart": {P}\'s mood is under 0.24; "caught": the line hangs on a raid of {Q}\'s on the store of {P}\'s village' });
 rule('fight-bad', { kind: 'event', sev: 'false', tpl: '(a fight\'s line, where the bad blood began: d.bad) The bad blood between them began when ...', claim: 'what the line keeps is the record of that regard as it stands when the blow falls (whose, the hour, how, the line), the regard under -0.3, kept no later than now; and none is kept where neither regard has one' });
 rule('bad-began', { kind: 'event', sev: 'false', tpl: '(where bad blood began, kept as a regard first falls under -0.3) they had words (at the fire) / they came to blows / they argued over how {T} goes / {Q} told {T} to look the better for it (out of a grudge) / {Q} made little of {P} at a telling / word went round that {Q} stole / {Q} was caught at the store', claim: 'as it is kept, this hour: words: the two are awake within 4.7 m, where as said; blows: the line is a fight of the two now; a tale: the line is a dispute of the two over that tale now; boast, grudge: a dispute now, {Q} telling it, the way told being for that reason; a slight: {Q} is telling that tale now, of {P}; blame: word going round now that {Q} took it; caught: a theft line now naming {Q} as caught, or the truth come out now that {Q} stole' });
-// (build 50) grudges: what sours, what eases, and the lines that tell of them
+// (build 51) grudges: what sours, what eases, and the lines that tell of them
 rule('fight-grudge', { kind: 'event', sev: 'false', tpl: '(a fight\'s line, whether a grudge fed it: d.grudge) {P} had held a grudge against {Q} since ...', claim: 'd.grudge names exactly those of the two whose regard for the other is under -0.3 as the blow falls' });
 rule('mend-peace', { kind: 'event', sev: 'false', tpl: '{P} made peace between {X} and {Y} at the fire. / {P} tried to make peace between {X} and {Y} at the fire, but {Z} would not hear of it. (and Made peace between {X} and {Y}. in the minds of the three)', claim: 'as it is made: {P}, {X} and {Y} are at their own village\'s fire (within 3.6 m of the hearth, awake, out of doors, {X} and {Y} sitting there); one of {X} and {Y} holds a grudge against the other (regard under -0.3); each of the two thinks no ill of {P} and has reason to heed {P} (kin, husband or wife, a friend, an elder, the head), and {P} thinks no ill of either; {Z} is the one with the deeper grudge; "made peace": both regards then rise' });
 rule('mend-sorry', { kind: 'event', sev: 'false', tpl: '{P} said sorry to {Q} for their fight, and {Q} took it (but {Q} would not hear it).', claim: 'as it is said: {Q} is beside {P} (3.4 m), awake and out of doors; the fight is a line of the two coming to blows, within four days; "took it": both regards then rise' });
@@ -1448,7 +1449,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (ILL && (label === 'bring water' || label === 'get up to fetch water')) event('water-why', p, line, chkWaterWhy(p, label, why), list);
       if (typeof why === 'string' && (label === 'keep watch over the store' || / as an offer of peace$/.test(label))) event('war-why', p, line, chkWarWhy(p, label, why), list);
       if (typeof why === 'string' && /^walk out with /.test(label)) event('court-why', p, line, chkCourtWhy(p, label, why), list);
-      if (typeof why === 'string' && /^say sorry to /.test(label)) event('sorry-why', p, line, chkSorryWhy(p, label, why), list);      // (build 50)
+      if (typeof why === 'string' && /^say sorry to /.test(label)) event('sorry-why', p, line, chkSorryWhy(p, label, why), list);      // (build 51)
       if (typeof why === 'string' && C.shelter && SHEL_LABELS.has(label)) event('shelter-why', p, line, chkShelWhy(p, label, why, list[0] && list[0][0] === label), list);      // (build 41)
       if (typeof why === 'string' && C.warnAt && WARN_LABELS.has(label)) event('warn-why', p, line, chkWarnWhy(p, label, why), list);      // (build 42)
       if (typeof why === 'string' && C.calmAt && label === 'come out') { const m2 = why.match(/^(?:the storm broke up|the storm that was gathering faded) at (\d\d:\d\d)$/); event('calm-out', p, line, m2 ? (p.task && p.task.k === 'calmed' ? chkCalm(p, m2[1]) : null) : ['unknown-form', why], list); }
@@ -1749,7 +1750,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (how === 'slight') { const tl = S.tales.find((x) => x.id === more); return b.task && b.task.k === 'tell' && !!tl && tl.truth.hero === a.id ? null : ['no-slight', `${b.name} is not telling a tale of ${a.name}'s`]; }
     if (how === 'blame') { const rm = S.rumours.find((x) => x.id === more); return rm && rm.about === b.id && Math.abs(rm.t - S.t) < 0.011 ? null : ['no-word', `no word going round now that ${b.name} took it`]; }
     if (how === 'thief') return (at(l, 'theft') && l.who[0] === b.id && l.who.length > 1) || (at(l, 'truth') && l.who[1] === b.id) ? null : ['not-caught', `${b.name} was not caught, nor shown to have stolen, now`];
-    // (build 50) spoken ill of: a listener of the speaker's (more) beside them; the one spoken of hearing it, and the
+    // (build 51) spoken ill of: a listener of the speaker's (more) beside them; the one spoken of hearing it, and the
     // speaker heard, within 6 m; kin or a close friend taking a side in a fight seen now
     if (how === 'badmouth') { const s = C.living(more); return s && !s.asleep && dist(a, s) <= TALK49 ? null : ['no-speaker', `nobody speaking ill of ${b.name} beside ${a.name}`]; }
     if (how === 'heard' || how === 'caught') { const l2 = C.living(more); return l2 && !a.asleep && !a.in && dist(a, b) < 6.5 ? null : ['not-heard', `${b.name} is ${f1(dist(a, b))} m off`]; }
@@ -1788,12 +1789,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function chkStoryCause(st, k) {
     const line = (id) => (id ? C.eventById(id) : null), lead = line(st.lead);
     for (const l of k.lines) {
-      if (l.from === 'bad' && lead && lead.type === 'mend' && !(lead.d && lead.d.mend && lead.d.mend[0] === 'sorry')) {      // (build 50: bad blood eased, where it began as the line kept it)
+      if (l.from === 'bad' && lead && lead.type === 'mend' && !(lead.d && lead.d.mend && lead.d.mend[0] === 'sorry')) {      // (build 51: bad blood eased, where it began as the line kept it)
         const bd = lead.d && lead.d.bad; if (!bd || bd[1] !== l.t) return ['not-kept', `"${l.text}": the line keeps ${JSON.stringify(bd || null)}`]; continue;
       }
       if (l.from === 'fight') { const e = line(l.id); if (!e || e.type !== 'brawl' || !lead || lead.type !== 'mend' || lead.because[0] !== e.id) return ['not-its-fight', `"${l.text}"`]; continue; }
       if (l.from === 'set' || l.from === 'bad' || l.from === 'first' || l.from === 'grudge') {
-        const fight = lead && lead.type === 'mend' ? line(lead.because[0]) : lead;      // (build 50: a sorry's "Why?" tells the fight it was said for)
+        const fight = lead && lead.type === 'mend' ? line(lead.because[0]) : lead && lead.type !== 'brawl' && st.why && line(st.why.id)?.type === 'brawl' ? line(st.why.id) : lead;      // (build 51: a sorry's "Why?" tells the fight it was said for; a story whose why is a fight, that fight's)
         const e = line(l.id && l.from !== 'bad' ? l.id : fight && fight.id), f = l.from === 'set' ? e : fight;
         if (!f || f.type !== 'brawl') return ['no-fight', `"${l.text}" rests on no fight`];
         const gr = (f.d && f.d.grudge) || [];
@@ -1821,7 +1822,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   // (a run's end: every story on record, every sentence of its "Why?")
   function causes() { grudgeLines(); if (!C.story || !C.story.cause) return; for (const st of C.story.stories('all').stories) { const k = C.story.cause(st); event('story-cause', CHRON49, `${st.text} | ${k.lines.map((l) => l.text).join(' ') || k.none}`, chkStoryCause(st, k), null); } }
-  // ---- (build 50) grudges ----
+  // ---- (build 51) grudges ----
   const reg50 = (x, y) => x.rel[y.id]?.a ?? 0, BAD50 = -0.3, SEATED50 = new Set(['sit', 'warm', 'eat', 'listen', 'talk']);
   const atFire50 = (q, v, seated) => !q.gone && !q.asleep && !q.in && !q.io && q.village === v.id && dist(q, hearth(v)) < 3.6 && (!seated || (!q.leg && SEATED50.has(q.act)));
   const heeds50 = (x, p, v) => { const r = reg50(x, p); return r >= 0 && reg50(p, x) >= 0 && (r > 0.3 || C.kin(x, p) || x.spouse === p.id || v.head === p.id || p.age > 60); };
@@ -2439,6 +2440,14 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // (build 39) the hand's rules, judged: a lightning line against what stood where it was called (all: [{ref, h, word}],
   // measured before the bolt); an omen's argument as told at `now`
   const CHRON = { name: '(chronicle)', family: '', age: 30, id: 0 };
+  // (build 50) a taboo's line as told: who it says died there, against the tale's truth
+  function tabooRes(e, told) {
+    const t = S.tales.find((x) => x.id === e.d.tale), truth = t && t.truth ? t.truth.name : null; if (!truth) return null;
+    const m = /^Since (.+) died there, /.exec(told), m2 = /They tell that (.+) died there; it was (.+)\.$/.exec(told);
+    if (m) return m[1] === truth ? null : ['not-who-died', `says ${m[1]} died there; it was ${truth}`];
+    if (m2) return m2[2] === truth && m2[1] !== truth ? null : ['not-who-died', `says it was ${m2[2]}; it was ${truth}`];
+    return ['unread', 'the line was not read'];
+  }
   function struckRes(ev, all) {
     const top = all.reduce((m, o) => Math.max(m, o.h), 0), it = all.find((o) => o.ref === ev.d.struck);
     return !ev.d.struck ? (all.length ? ['not-tallest', `the open ground, with ${all.map((o) => `${o.ref} ${o.h}`).join(', ')} there`] : !/the open ground/.test(ev.text) ? ['misnamed', 'nothing stood there'] : null)
@@ -2514,7 +2523,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
     let i0 = S.events.length; while (i0 > 0 && S.events[i0 - 1].id > beliefId) i0--;
     for (let i = i0; i < S.events.length; i++) {
-      const e = S.events[i]; beliefId = e.id; if (e.type !== 'belief') continue;
+      const e = S.events[i]; beliefId = e.id;
+      if (e.type === 'custom' && e.d && e.d.tale != null) { const told = w.said ? w.said(e) : e.text; if (/ died there/.test(told)) event('taboo-named', CHRON, told, tabooRes(e, told), null); continue; }
+      if (e.type !== 'belief') continue;
       const told = w.said ? w.said(e) : e.text, kept = !/ (?:Hoarding is frowned on|Star-born children are watched closely|Strangers are fed before they are asked their names)\.$/.test(told);
       event('saying-kept', CHRON, told, kept ? null : ['dropped-saying', 'a saying nobody does'], null);
     }
@@ -2522,7 +2533,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   let moved43 = S.next - 1;
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
-    if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); }      // (build 50: once a day)
+    if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); }      // (build 51: once a day)
     if (C.shelter) look41();
     // (build 43) a household the lightning drove off: each one's reason, as the line keeps it (read once, as it comes)
     if (C.tripHour) { for (let i = S.events.length - 1; i >= 0 && S.events[i].id > moved43; i--) { const e = S.events[i]; if (e.type === 'moved' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null); } if (S.events.length) moved43 = Math.max(moved43, S.events[S.events.length - 1].id); }
@@ -2739,6 +2750,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       strikes41.delete(-41); S.events.length = keep.nev; S.shel = keep.shel; p.shel = keep.pshel; p.away = keep.away; p.task = keep.task;
       if (w.said) { const b = { type: 'belief', text: `Ash told ${V} what it meant: wolves come for the greedy. They believe it. Hoarding is frowned on.` }; ok('saying-kept: a dropped saying is not told with its belief', !/Hoarding/.test(w.said(b)) && /They believe it\.$/.test(w.said(b)), w.said(b)); }
       if (w.customSaid) ok('saying-kept: nor with the custom; a kept one is', w.customSaid({ k: 'belief', b: 'starborn', text: 'They hold a child born under a falling star is marked. Star-born children are watched closely.' }) === 'They hold a child born under a falling star is marked.' && w.customSaid({ k: 'belief', b: 'storm-dead', text: 'X. Doors are barred when it thunders.' }) === 'X. Doors are barred when it thunders.');
+      { // (build 50) a taboo told of the wrong death is told as the village tells it, with who did die there
+        S.tales.push({ id: -50, truth: { name: 'Ywen' } }); const e = (n) => ({ id: -50, type: 'custom', t: S.t, text: `Since ${n} died there, no one from ${V} fells a tree at Cinder Field.`, because: [], d: { tale: -50 } });
+        const right = w.said ? w.said(e('Ywen')) : e('Ywen').text, wrong = w.said ? w.said(e('Rubin')) : e('Rubin').text;
+        ok('taboo-named: told of the one who died, it passes as written; told of another, it says who did die', tabooRes(e('Ywen'), right) === null && (!w.said || (wrong === `No one from ${V} fells a tree at Cinder Field. They tell that Rubin died there; it was Ywen.` && tabooRes(e('Rubin'), wrong) === null)) && tabooRes(e('Rubin'), e('Rubin').text)?.[0] === 'not-who-died', wrong);
+        S.tales.pop();
+      }
     }
     if (C.calmAt) { // (build 42) the blessings' rules on made-up lines
       const keep = { nev: S.events.length, task: p.task, sick: p.sick, qsick: q.sick, wk: S.weather.kind, pre: { ...calmPre42 } }, t = S.t, T = hm41(t), V = v.name;
@@ -3128,7 +3145,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         }
       }
     }
-    // grudges (build 50): peace made at the fire, a sorry said, sides taken, ill spoken, the Bad blood lines and a fight's
+    // grudges (build 51): peace made at the fire, a sorry said, sides taken, ill spoken, the Bad blood lines and a fight's
     // grudge in its "Why?", on three grown people of one village set down at its fire, and lines made up here (taken out after)
     if (C.grudgeActs && C.story && C.story.grudges) {
       const v0 = S.villages.find((v) => S.people.filter((x) => !x.gone && x.age >= ADULT && x.village === v.id).length >= 3);
@@ -3305,9 +3322,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (fs.existsSync(fx)) {
         const w2 = createSim({ state: zlib.gunzipSync(fs.readFileSync(fx)).toString('utf8') }), k2 = watch(w2, { seed: 1 }), R = k2.run.rules;
         const vil2 = w2.S.villages.filter((u) => u.pop > 0).sort((x, y) => y.pop - x.pop)[0]; w2.C.sickForce(vil2, 'cough');
-        // (eight days, and on a day at a time, to thirty at most (sixteen until build 50, whose world lets it go round more
+        // (eight days, and on a day at a time, to thirty at most (sixteen until build 51, whose world lets it go round more
         // slowly), until three have fallen ill: how fast it goes round is the world's own, and what is under test is that each
-        // is read as it happens. Since build 50 it is brought to the most peopled village, and if it has not gone round
+        // is read as it happens. Since build 51 it is brought to the most peopled village, and if it has not gone round
         // by the tenth day another stranger brings it again)
         let days = 0; for (; days < 30 && (days < 8 || R['sick-cause'].events < 3 || R['sick-chain'].events < 4); days++) { if (days === 10 && R['sick-cause'].events < 3) w2.C.sickForce(vil2, 'cough'); for (let k = 0; k < 24 * 6; k++) { w2.stepMs(600000); k2.look(); } }
         const n = R['sick-cause'].events, nc = R['sick-chain'].events, ny = R['sick-say'].events, na = R['abed-why'].events + R['abed-why'].shown, nb = ['sick-cause', 'sick-chain', 'sick-say', 'abed-why'].reduce((t, id) => t + R[id].bad + R[id].badEvents, 0);

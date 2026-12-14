@@ -18,35 +18,35 @@
 // 'world' (another world bound), 'away' ({ms, from}: time went by unwatched, from the line numbered `from`), 'skip'
 // (time let pass began or ended), 'shared' (how the shared valley stands), 'look' (the picture step changed), 'drawn'
 // (a frame of the picture was drawn: name tags are moved then), 'valley' (the other valley is on the picture).
-import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=50';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=50';
-import { createKeeper } from '../saga/keep.js?b=50';
-import * as hub from '../saga/page/hub.js?b=50';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=50';
-import * as P from '../saga/page/props.js?b=50';
-import { createLook } from '../saga/page/look.js?b=50';
-import * as sheetsMod from '../saga/page/sheets.js?b=50';
-import { sheet, sheetJobs } from '../saga/page/sheets.js?b=50';
-import * as groundview from '../saga/page/groundview.js?b=50';
-import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=50';
-import * as staticsMod from '../saga/page/statics.js?b=50';
-import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=50';
-import * as houseview from '../saga/page/houseview.js?b=50';
-import * as folkMod from '../saga/page/folk.js?b=50';
-import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=50';
-import * as beastsMod from '../saga/page/beasts.js?b=50';
-import { clearBeasts } from '../saga/page/beasts.js?b=50';
-import * as fx from '../saga/page/fx.js?b=50';
-import { clearStrokes, sign } from '../saga/page/fx.js?b=50';
-import * as weatherview from '../saga/page/weatherview.js?b=50';
-import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=50';
-import * as news from '../saga/page/news.js?b=50';
-import * as camera from '../saga/page/camera.js?b=50';
-import { bindWorld as tellOf } from '../saga/tell/base.js?b=50';
-import * as lines from '../saga/tell/lines.js?b=50';
-import { createAhead } from './ahead.js?b=50';
+import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=51';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=51';
+import { createKeeper } from '../saga/keep.js?b=51';
+import * as hub from '../saga/page/hub.js?b=51';
+import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=51';
+import * as P from '../saga/page/props.js?b=51';
+import { createLook } from '../saga/page/look.js?b=51';
+import * as sheetsMod from '../saga/page/sheets.js?b=51';
+import { sheet, sheetJobs } from '../saga/page/sheets.js?b=51';
+import * as groundview from '../saga/page/groundview.js?b=51';
+import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=51';
+import * as staticsMod from '../saga/page/statics.js?b=51';
+import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=51';
+import * as houseview from '../saga/page/houseview.js?b=51';
+import * as folkMod from '../saga/page/folk.js?b=51';
+import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=51';
+import * as beastsMod from '../saga/page/beasts.js?b=51';
+import { clearBeasts } from '../saga/page/beasts.js?b=51';
+import * as fx from '../saga/page/fx.js?b=51';
+import { clearStrokes, sign } from '../saga/page/fx.js?b=51';
+import * as weatherview from '../saga/page/weatherview.js?b=51';
+import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=51';
+import * as news from '../saga/page/news.js?b=51';
+import * as camera from '../saga/page/camera.js?b=51';
+import { bindWorld as tellOf } from '../saga/tell/base.js?b=51';
+import * as lines from '../saga/tell/lines.js?b=51';
+import { createAhead } from './ahead.js?b=51';
 
-const BUILD = 50, DAYMS = 24 * MS, MOST = YEAR * MS;
+const BUILD = 51, DAYMS = 24 * MS, MOST = YEAR * MS;
 // the picture's modules, in the order saga.js makes them ready (page/manifest.js, without the furniture)
 const PICTURE = [news, camera, sheetsMod, groundview, staticsMod, houseview, folkMod, beastsMod, fx, weatherview];
 // what stands still and can be tapped, asked of the teller's lines (tell/lines.js pick), in the orders hub.js lists
@@ -260,12 +260,15 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     else if (shared && !replay) { const b = S.ms; sharedFollow(); point(b); }
     else if (replay) {
       // (a power pressed in the moment being played is pressed again at its own instant)
-      const end = S.ms + Math.round(lived * (replay.speed || 1));
+      // (build 50: lived on at the page's pace to a few seconds before the line (slowAt), then one second to the second)
+      const fast = replay.slowAt != null && S.ms < replay.slowAt;
+      replay.cur = fast ? replay.fast : replay.speed || 1;
+      const end = fast ? Math.min(replay.slowAt, S.ms + Math.round(lived * replay.fast)) : S.ms + Math.round(lived * (replay.speed || 1));
       for (const g of replay.presses) if (!g.done && g.ms <= end) { stepBy(Math.max(0, g.ms - S.ms)); sign(g.kind, g.x, g.z); sim.god(g.kind, g.x, g.z); g.done = true; }
       stepBy(Math.max(0, end - S.ms));
     }
     else if (state.rate > 0) { const b = S.ms; stepBy(Math.round(lived * state.rate)); point(b); }
-    const rate = state.skip ? 1e6 : replay ? 1 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
+    const rate = state.skip ? 1e6 : replay ? replay.cur || 1 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
     if (!covered) {
       const cal = sim.calendar(), sun = sim.sun(), W = S.weather;
       const v = hub.view; v.now = now; v.dt = dt; v.adv = adv; v.tempo = tempo; v.rate = rate; v.fast = fast; v.whole = whole; v.cal = cal; v.sun = sun; v.W = W;
@@ -444,7 +447,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   // show(world, o): the valley is put aside as it stands and `world` is on the picture, living at one second to the
   // second; back() brings the valley on again (My valley: as it was left; the shared valley: on to the server's moment).
   function show(world, o = {}) {
-    if (!replay) { if (state.skip) pass(0); tally(); replay = { speed: o.speed || 1, presses: o.presses || [], live: sim, rate: state.rate, view: { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow }, snow: snowFell }; }
+    if (!replay) { if (state.skip) pass(0); tally(); replay = { speed: o.speed || 1, slowAt: o.slowAt ?? null, fast: o.fast || 1, cur: 1, presses: o.presses || [], live: sim, rate: state.rate, view: { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow }, snow: snowFell }; }
     state.sel = 0; state.follow = false; state.fly = null; bind(world, !!o.snowLay);
     if (o.at) stage.focus.set(wx(o.at.x), 0.8, wx(o.at.z));
     wake();

@@ -39,7 +39,7 @@ function lay(s) {
     blade: s.blade,
     // (build 41) in out of a storm (what was seen, when, where, the roof), and leaving with a household the lightning drove away
     shel: s.shel, away: s.away,
-    // (build 50) a word of sorry owed after a fight ([whom, hour, line]), and the hour they last spoke ill of somebody
+    // (build 51) a word of sorry owed after a fight ([whom, hour, line]), and the hour they last spoke ill of somebody
     sorry: s.sorry, bm: s.bm,
   };
 }
@@ -105,7 +105,7 @@ function layVillage(s) {
     // (build 43) a trip out to look at new ground under way (its id), and, in a village founded on such ground, the trip it
     // came of and the line of the party's leaving
     trip: s.trip, came: s.came, went: s.went,
-    // (build 50) the hour somebody last tried to make peace at its fire
+    // (build 51) the hour somebody last tried to make peace at its fire
     peaceT: s.peaceT,
   };
 }
@@ -121,7 +121,12 @@ function layBuilding(s) {
   };
 }
 
-const PERSON = new Set(Object.keys(lay({}))), TASK = new Set(Object.keys(layTask({}))), ANIMAL = new Set(Object.keys(layAnimal({})));
+// What one person keeps of another (person.rel[id]): regard (a), fond talks while courting and of what kind (c, cw),
+// where bad blood began (badWhy), its last turns (gWhy), the last fresh trouble (tr), how many slights (sl) and when
+// somebody last tried to make peace between them (pz). (build 51)
+const layRel = (s) => ({ a: s.a, c: s.c, cw: s.cw, badWhy: s.badWhy, gWhy: s.gWhy, tr: s.tr, sl: s.sl, pz: s.pz });
+
+const PERSON = new Set(Object.keys(lay({}))), REL = new Set(Object.keys(layRel({}))), TASK = new Set(Object.keys(layTask({}))), ANIMAL = new Set(Object.keys(layAnimal({})));
 const VILLAGE = new Set(Object.keys(layVillage({}))), BUILDING = new Set(Object.keys(layBuilding({})));
 // (a field this build does not know, from a save kept by another, is kept as it was, after the rest)
 const rest = (o, s, known) => { for (const k in s) if (!known.has(k)) o[k] = s[k]; return o; };
@@ -132,11 +137,12 @@ export const shapeTask = (s) => rest(layTask(s), s, TASK);
 export const shapeAnimal = (s) => rest(layAnimal(s), s, ANIMAL);
 export const shapeVillage = (s) => rest(layVillage(s), s, VILLAGE);
 export const shapeBuilding = (s) => rest(layBuilding(s), s, BUILDING);
+export const shapeRel = (s) => rest(layRel(s), s, REL);
 
 // A world read back from a save (or copied for a fork): everybody and what they are doing, every animal, village and
 // building in the one shape, before anything else holds them.
 export function shapeWorld(S) {
-  const P = S.people; for (let i = 0; i < P.length; i++) { const p = P[i] = shapePerson(P[i]); if (p.task) p.task = shapeTask(p.task); }
+  const P = S.people; for (let i = 0; i < P.length; i++) { const p = P[i] = shapePerson(P[i]); if (p.task) p.task = shapeTask(p.task); const R = p.rel; if (R) for (const k in R) R[k] = shapeRel(R[k]); }
   const A = S.animals; for (let i = 0; i < A.length; i++) A[i] = shapeAnimal(A[i]);
   const V = S.villages; for (let i = 0; i < V.length; i++) V[i] = shapeVillage(V[i]);
   const B = S.buildings; for (let i = 0; i < B.length; i++) B[i] = shapeBuilding(B[i]);

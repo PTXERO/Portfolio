@@ -2,9 +2,9 @@
 // skipped), with whom and what the viewer follows first: a death among them as a memorial card that offers somebody to
 // follow next, then every story that touches them, then a line for those nothing happened to, then the rest of the
 // valley's big things. It is offered as a banner and opened by a tap; it never moves on by itself.
-import { $, $$, html, raw, IC, px, avatar, setHtml, cap, many } from './dom.js?b=50';
-import { followBtn } from './people.js?b=50';
-import { remember } from './stories.js?b=50';
+import { $, $$, html, raw, IC, px, avatar, setHtml, cap, many } from './dom.js?b=51';
+import { followBtn } from './people.js?b=51';
+import { remember } from './stories.js?b=51';
 
 // digest(A, {ms, from}): what happened since the line numbered `from` (or over the last ms), as slides. null: nothing to tell.
 export function digest(A, a) {
@@ -57,7 +57,7 @@ function slide(A, d, i) {
       <div class="btnrow"><button class="btn glassy" data-act="recapGo" data-to="story" data-key="${s.c.key}">Open this story</button>${next}</div>`; }
   const pic = type === 'story' || type === 'mem';
   return html`<div class="frame ${type}"><div class="bg" id="rc-bg"></div>
-    <div class="bars" aria-hidden="true">${Array.from({ length: n + 1 }, (_, k) => raw(`<i class="${k < i ? 'done' : k === i ? 'cur' : ''}"><b></b></i>`))}</div>
+    <div class="bars" aria-hidden="true">${Array.from({ length: n }, (_, k) => raw(`<i class="${k < i ? 'done' : k === i ? 'cur' : ''}"><b></b></i>`))}</div>
     <div class="rhead"><span class="avatar sm">${px('flame', 'px')}</span><div class="t"><b>While you were away</b><span>${end ? 'All caught up' : `${i + 1} of ${n} · the last ${d.span}`}</span></div><button class="x" data-act="recapClose" aria-label="Close the catch-up">${IC.x}</button></div>
     ${pic ? html`<div class="shot" id="rc-shot"></div>` : ''}
     <button class="tap l" data-act="recapPrev" aria-label="Previous" ${i ? '' : raw('disabled')}></button><button class="tap r" data-act="recapNext" aria-label="Next"></button>
@@ -71,7 +71,9 @@ async function draw(A) {
   const pic = await A.moments.pictureFor(s.c); if (R0 !== me || R0.i !== i) return;
   const shot = $('#rc-shot'); if (!shot) return;
   if (pic.still) { shot.innerHTML = '<div class="still flat" role="img" aria-label="A picture of the moment"></div>'; shot.firstChild.style.backgroundImage = `url(${pic.still})`; $('#rc-bg').style.backgroundImage = `url(${pic.still})`; }
-  else shot.innerHTML = String(html`<div class="nostill flat"><b>${pic.replay ? 'No picture was taken, but the moment was kept' : 'No picture of this moment was kept'}</b><span>${pic.replay ? 'Open the story to play it again.' : pic.why}</span></div>`);
+  // (build 50) a moment that can be played again: the whole box opens the story, whose Replay plays it
+  else if (pic.replay) shot.innerHTML = String(html`<button class="nostill flat go" data-act="recapGo" data-to="story" data-key="${s.c.key}"><b>${pic.behind ? 'No picture was taken, but what lay behind it was kept' : 'No picture was taken, but the moment was kept'}</b><span>${pic.behind ? html`${pic.behind} ` : ''}Tap to open the story and play it again.</span></button>`);
+  else shot.innerHTML = String(html`<div class="nostill flat"><b>No picture of this moment was kept</b><span>${pic.why}</span></div>`);
 }
 export function open(A, d) {
   if (R0) return; R0 = { d, i: 0, back: document.activeElement };

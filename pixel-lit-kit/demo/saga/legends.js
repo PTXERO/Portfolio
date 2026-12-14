@@ -9,8 +9,8 @@
 //                      when they were last set right in front of everyone]
 //   person.fill, village.fed   how many tales a person, or a fire, has had lately. There are only so many
 //                      evenings, so tales compete for them, and the plain ones are let lie
-import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=50';
-import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=50';
+import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=51';
+import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=51';
 
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 // (in words up to a hundred, as people say them: "twenty-one others", never "21 others" beside "twenty others")
@@ -453,7 +453,7 @@ export function installLegends(C) {
       L[6] = S.t; if (yields) { L[0] = right; C.think(p, 'corrected', -0.05, 2 * DAY); } else { C.like(p, obj, -0.1, ['tale', de, tale.id]); C.like(obj, p, -0.1, ['tale', de, tale.id]); }
       if ((how === 'boast' || how === 'grudge') && tale.vers[ver].by === p.id) { for (const q of ears) C.like(q, p, -0.04, [how, de, tale.id]); if (how === 'boast') { p.renown = Math.max(0, p.renown - 0.3); C.think(p, 'shamed', -0.08, 3 * DAY); } }
     }
-    // the one it is about, the one who told it, and what the village now makes of it (build 50: each slight by the same
+    // the one it is about, the one who told it, and what the village now makes of it (build 51: each slight by the same
     // teller cuts deeper than the last, half as deep again, up to twice as deep; r.sl counts them)
     const hero = tale.truth.hero ? C.living(tale.truth.hero) : null, slight = ver && tale.vers[ver].why === 'grudge';
     if (hero && hero !== p) { hero.renown += 0.2; if (slight && ears.includes(hero)) { const n = hero.rel[p.id]?.sl || 0; C.think(hero, 'slighted', -0.08, 2 * DAY); C.like(hero, p, -0.15 * (1 + 0.5 * Math.min(2, n)), ['slight', 0, tale.id]).sl = n + 1; C.note(hero, `${p.name} made little of me in front of everyone${n ? ', and not for the first time' : ''}.`); } else if (hero.village === v.id) C.think(hero, 'honoured', 0.1, 60); }

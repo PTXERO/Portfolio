@@ -11,9 +11,11 @@
 // Kept points: every three hours of the valley's time (six when it runs fast), the newest sixteen, and a week of
 // midnights behind them; while time is let pass, only the last two days of it. They are kept in this browser
 // (IndexedDB, gzipped; in memory where that is not allowed), under the valley they belong to.
-import { createSim, MS } from '../saga/sim.js?b=50';
+import { createSim, MS } from '../saga/sim.js?b=51';
 
-const DB = 'emberwick-valley', STORE = 'moments', FINE = 16, NIGHTS = 7, DAY = 24 * MS;
+const DB = 'emberwick-valley', STORE = 'moments', FINE = 16, NIGHTS = 7, DAY = 24 * MS, LEAD = 2 * 60000;
+// lines told or settled rather than done (nothing to see at their instant): their replay is the deed behind them
+const TOLD = new Set(['custom', 'belief', 'legend', 'epithet', 'rumour', 'place', 'season', 'winter', 'head', 'truth', 'crowding', 'feud', 'war', 'peace', 'warend', 'scarcity', 'plenty', 'famine', 'drought', 'age']);
 const asked = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function gzip(text) { try { return await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); } catch { return new Blob([text]); } }
 async function gunzip(blob) { try { return await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text(); } catch { return await blob.text(); } }
@@ -105,19 +107,31 @@ export async function createMoments(W, { valley, on = {} }) {
   }
 
   // --- what picture a story has ------------------------------------------------------------------------------------------
-  const leadTime = (c) => { const e = W.sim.S.events.find((x) => x.id === c.lead); return e ? Math.round(e.t * MS) : Math.round((c.t1 ?? c.t0) * MS); };
+  // (build 50) What a replay shows must be something done, in one place, at one moment: a line that is told or settled
+  // (a custom, a belief, a name given to a place, a war declared...) has nothing to see at its own instant, so its
+  // replay is the deed behind it (the line it names as its cause: the death a taboo is kept for), or there is none.
+  const byId = (id) => (id == null ? null : W.sim.S.events.find((x) => x.id === id) || null);
+  const seen = (e) => !!e && !TOLD.has(e.type) && ((e.who && e.who.length > 0) || e.x != null);
+  function momentOf(c) {
+    const lead = byId(c.lead); if (seen(lead)) return { e: lead, behind: false };
+    const why = c.st && c.st.why && c.st.why.id != null ? byId(c.st.why.id) : lead && lead.because && lead.because.length ? byId(lead.because[0]) : null;
+    return seen(why) ? { e: why, behind: true } : null;
+  }
+  const timeOf = (e) => Math.round(e.t * MS);
   const pointFor = (ms) => { let best = null; for (const p of points) if (p.ms <= ms - 20000) best = p; else break; return best; };
-  // -> { still (a url or null), replay (whether it can be played again), why (when neither: the reason, in a sentence) }
+  // -> { still (a url or null), replay (whether it can be played again), behind (the deed behind the story is what plays:
+  // its line), why (when neither: the reason, in a sentence) }
   async function pictureFor(c) {
-    const ids = [c.lead, ...(c.ids || [])].filter(Boolean), still = await stillUrl(ids), at = leadTime(c), p = pointFor(at), replay = !!p && at - p.ms <= 8 * DAY && !W.state.skip;
+    const ids = [c.lead, ...(c.ids || [])].filter(Boolean), still = await stillUrl(ids), m = momentOf(c), at = m ? timeOf(m.e) : 0, p = m ? pointFor(at) : null, replay = !!p && at - p.ms <= 8 * DAY && !W.state.skip;
     let why = '';
     if (!still && !replay) {
-      const first = points[0];
-      why = !first ? 'This device has not kept any moments of this valley yet. They are kept from now on, while the valley is open here.'
-        : at < first.ms ? `It happened before the oldest moment kept on this device (${W.sim.calendar(first.ms / MS).label}).`
-        : 'The moments kept on this device do not reach it.';
+      const first = points[0], it = m && m.behind ? 'What lay behind it' : 'It';
+      why = !m ? 'It was settled by word, not done in one place at one moment, so there is no moment of it to play again.'
+        : !first ? 'This device has not kept any moments of this valley yet. They are kept from now on, while the valley is open here.'
+        : at < first.ms ? `${it} happened before the oldest moment kept on this device (${W.sim.calendar(first.ms / MS).label}).`
+        : `The moments kept on this device do not reach ${m.behind ? 'what lay behind it' : 'it'}.`;
     }
-    return { still, replay, why };
+    return { still, replay, behind: replay && m.behind ? W.sim.said(m.e) : '', why };
   }
 
   // --- playing a moment again --------------------------------------------------------------------------------------------
@@ -126,13 +140,14 @@ export async function createMoments(W, { valley, on = {} }) {
   // play(c, o): o.said(line) while it is found; resolves to { ok, why }. The valley comes back when it ends or is stopped.
   async function play(c, o = {}) {
     if (playing || W.replaying) return { ok: false, why: 'A moment is already being played.' };
-    const S0 = W.sim.S, lead = S0.events.find((x) => x.id === c.lead), at = leadTime(c), p = pointFor(at);
-    if (!lead || !p) return { ok: false, why: 'No moment kept on this device reaches it.' };
+    const m = momentOf(c); if (!m) return { ok: false, why: 'It was settled by word, not done in one place at one moment, so there is no moment of it to play again.' };
+    const lead = m.e, at = timeOf(lead), p = pointFor(at);
+    if (!p) return { ok: false, why: 'No moment kept on this device reaches it.' };
     const run = playing = { stop: false, c, from: 0, at, until: 0 };
     try {
       o.said?.('Finding the moment…');
       const rec = await get(p.key); if (!rec) throw new Error('lost');
-      const copy = createSim({ state: await gunzip(rec.blob) }), start = Math.max(p.ms, at - 10000), todo = presses.filter((g) => g.ms > p.ms && g.ms <= start).map((g) => ({ ...g }));
+      const copy = createSim({ state: await gunzip(rec.blob) }), start = Math.max(p.ms, at - LEAD), todo = presses.filter((g) => g.ms > p.ms && g.ms <= start).map((g) => ({ ...g }));
       const live = (to) => { for (const g of todo) if (!g.done && g.ms <= to) { copy.stepMs(g.ms - copy.ms()); copy.god(g.kind, g.x, g.z); g.done = true; } copy.stepMs(to - copy.ms()); };
       for (let t0 = performance.now(); copy.ms() < start;) {
         live(Math.min(start, copy.ms() + 600000));
@@ -144,17 +159,21 @@ export async function createMoments(W, { valley, on = {} }) {
       const same = proof.S.events.find((x) => x.id === lead.id);
       if (!same || proof.said(same) !== W.sim.said(lead)) { del(p.key); points = points.filter((q) => q !== p); return { ok: false, why: 'The moment kept before it does not lead to this line any more, so it is not shown.' }; }
       const who = (lead.who || []).map((id) => copy.S.people.find((q) => q.id === id && !q.gone)).find((q) => q && !q.in) || null;
-      const spot = lead.x != null ? { x: lead.x, z: lead.z } : c.at ? c.at : who ? { x: copy.pos(who)[0], z: copy.pos(who)[1] } : (() => { const v = copy.S.villages.find((u) => u.id === lead.v); return v ? { x: v.x, z: v.z } : null; })();
-      run.from = copy.ms(); run.until = at + 12000; run.copy = copy;
-      W.show(copy, { at: spot, presses: presses.filter((g) => g.ms > start && g.ms <= run.until).map((g) => ({ ...g })) });
-      if (who && lead.x == null && !c.at) W.watch(who.id);
+      const spot = lead.x != null ? { x: lead.x, z: lead.z } : c.at && !m.behind ? c.at : who ? { x: copy.pos(who)[0], z: copy.pos(who)[1] } : (() => { const v = copy.S.villages.find((u) => u.id === lead.v); return v ? { x: v.x, z: v.z } : null; })();
+      if (!spot) return { ok: false, why: 'Nobody it names could be found on the picture at that moment, so there is nothing to show.' };
+      // (lived on at the page's own pace to a few seconds before the line, then at one second to the second through it)
+      const slowAt = Math.max(copy.ms(), at - 6000), fast = 12;
+      run.from = copy.ms(); run.until = at + 12000; run.copy = copy; run.line = m.behind ? `What lay behind it: ${W.sim.said(lead)}` : '';
+      const real = (ms) => (Math.min(ms, slowAt) - run.from) / fast + Math.max(0, ms - slowAt);
+      W.show(copy, { at: spot, slowAt, fast, presses: presses.filter((g) => g.ms > start && g.ms <= run.until).map((g) => ({ ...g })) });
+      if (who) W.watch(who.id);                                                  // (the camera on whom the line names, out of doors: they come to the spot)
       o.began?.(run);
       let took = false;
       await new Promise((done) => {
         const t = setInterval(() => {
           const now = W.sim.ms();
           if (!took && now >= at + 1500) { took = true; takeStill(lead.id); }
-          o.tick?.((now - run.from) / (run.until - run.from));
+          o.tick?.(real(now) / real(run.until));
           if (run.stop || now >= run.until || !W.replaying) { clearInterval(t); done(); }
         }, 120);
       });

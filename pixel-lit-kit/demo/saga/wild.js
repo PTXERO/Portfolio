@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=50';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=50';
-import { num } from './legends.js?b=50';
-import { shapeAnimal } from './shape.js?b=50';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=51';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=51';
+import { num } from './legends.js?b=51';
+import { shapeAnimal } from './shape.js?b=51';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -270,7 +270,7 @@ export function installWild(C) {
     }
     S.packs = S.packs.filter((p) => !p.dead);
   }
-  // (build 50) Hardship shared: the wolf is dead, and whoever else of the village was fighting the pack beside them (at it,
+  // (build 51) Hardship shared: the wolf is dead, and whoever else of the village was fighting the pack beside them (at it,
   // within 12 m) and held a grudge against them, or was held one by them, thinks better of the other (0.15 each, the
   // reason kept: 'wolf'). Said: a line in the record, and in both minds.
   function stoodTogether(p, w) {

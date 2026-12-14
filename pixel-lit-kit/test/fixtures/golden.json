@@ -1,9 +1,9 @@
 {
- "about": "Golden points (F0, build 50's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
+ "about": "Golden points (F0, build 51's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
-  "build": 50
+  "build": 51
  },
  "points": {
   "G1": {
@@ -20,11 +20,11 @@
     "10": "8dd328cf",
     "20": "48e457a7",
     "30": "426fcaf5",
-    "45": "3eb4ec34",
-    "60": "f8f01384"
+    "45": "5a083209",
+    "60": "7049068b"
    },
    "end": {
-    "hash": "5d7b903e",
+    "hash": "796cb34f",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -43,17 +43,17 @@
    "days": 50,
    "digests": {
     "0": "2025e4ac",
-    "1": "8209b9f0",
-    "2": "9a4b8cb1",
-    "5": "1f0dc541",
-    "10": "6eb3106d",
-    "20": "ef503a87",
-    "30": "90215cfd",
-    "40": "ea9fef40",
-    "50": "0905655e"
+    "1": "e669ab97",
+    "2": "4fe3f68e",
+    "5": "1c6d1d58",
+    "10": "544f5d6f",
+    "20": "cdc215ba",
+    "30": "18b6ef64",
+    "40": "afc04105",
+    "50": "89b5076a"
    },
    "end": {
-    "hash": "7e86ce2f",
+    "hash": "8ad13329",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -75,22 +75,22 @@
    "days": 25,
    "digests": {
     "0": "40c7574a",
-    "1": "70ec1887",
-    "2": "f08c6680",
-    "3": "835d0430",
-    "4": "d24cdb2f",
-    "5": "9abf4b7d",
-    "10": "0df0c91b",
-    "15": "7205276d",
-    "20": "328ddc31",
-    "25": "1f3a8aae"
+    "1": "471648e2",
+    "2": "820d5d30",
+    "3": "0868d171",
+    "4": "dcda6aae",
+    "5": "32890467",
+    "10": "47df41a5",
+    "15": "7c5094cb",
+    "20": "77d135e9",
+    "25": "e29546c6"
    },
    "end": {
-    "hash": "779e3859",
+    "hash": "1e1d2046",
     "births": 1,
-    "deaths": 4,
+    "deaths": 1,
     "byCause": {
-     "hunger": 4
+     "hunger": 1
     },
     "events": {},
     "years": [

@@ -21,9 +21,11 @@
 //           test/page/GR.cjs looks at the grass.
 //   world   frames drawn of a world held still (240; 600 with 'all'), with somebody followed and their card open and then
 //           the view panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one)
-//           leave the world as build 24 leaves it (the save to the byte; and the chosen person's card says what build
-//           24's says: since build 26 the card is laid out anew, folded into sections, so each line of build 24's card,
-//           its headings and its scores aside, is found in build 26's card with every section open).
+//           leave the world as the same steps leave it with no page (the save to the byte; up to build 50, as build 24
+//           left it: since build 51's grudges this tree's people live that hour otherwise); and the chosen person's card
+//           on the world both hold says what build 24's says: since build 26 the card is laid out anew, folded into
+//           sections, so each line of build 24's card, its headings and its scores aside, is found in build 26's card
+//           with every section open.
 //   taps    a person, a grave, a building, an animal and a grid over the picture (over the village; with 'all' over the
 //           graves too), by mouse and by touch, the furniture of both builds out of the layout (BARE): since build 26 a
 //           tap opens a card, so where build 24 chose somebody build 26 opens their card (the same person chosen and
@@ -311,27 +313,48 @@ async function world(A, B, look) {
   await x.page.evaluate(() => window.saga.panel.show('people')); await frames(x.page, quarter, [-0.05 * 150 / quarter, 0.03 * 150 / quarter]);
   const after = await x.page.evaluate(() => (window.saga.testDoor || window.saga).sim.save());
   check(`${half + 2 * quarter} frames drawn of a world held still (followed, card open, then panned) leave its packed save as it was`, after === before, `${before.length} bytes`);
-  // lived, on both: 150 frames at 240x (an hour, across the turn of one)
-  const lived = async (s) => {
-    await show(s.page, { name: 'work', focus: look.work.focus, who: look.work.who, rate: 240 });
-    await frames(s.page, 150);
+  // the chosen person's card, on both, with the world held still where the hour begins (build 51: the card was read after
+  // the hour lived on both; since grudges, this tree's people do not live that hour as build 24's did, so the card is
+  // read on the one world both hold)
+  const card = async (s) => {
+    await show(s.page, { name: 'work', focus: look.work.focus, who: look.work.who, rate: 0 });
     return s.page.evaluate(async () => {
       const sg = window.saga; sg.panel.update(true);
       // build 24: its card's lines; build 26: the card on top with every section open (each body built as it opens)
       let card = document.querySelector('#panel .card')?.innerText || '';
       const c2 = document.querySelector('.card2');
       if (c2) { sg.furniture.second(); for (const d of c2.querySelectorAll('details')) d.open = true; await new Promise((r) => setTimeout(r, 0)); card = c2.innerText; }
-      return { save: (sg.testDoor || sg).sim.save(), label: (sg.testDoor || sg).sim.calendar().label, h: (sg.testDoor || sg).sim.S.t % 24, events: (sg.testDoor || sg).sim.S.events.length, card };
+      return { card };
     });
   };
-  const [lx, ly] = await Promise.all([lived(x), lived(y)]);
-  check(`150 frames lived at 240x (12:36 to ${lx.h.toFixed(2)} h, ${lx.label}, ${lx.events} events) leave the world as build 24 leaves it`, lx.save === ly.save, `${lx.save.length} bytes against ${ly.save.length}`);
+  const [cx, cy] = await Promise.all([card(x), card(y)]);
+  // lived, on this tree: 150 frames at 240x (an hour, across the turn of one), followed with the card open, leave the world
+  // as this tree's sim leaves it when the same steps are taken with no page at all (each step the page took, kept as it
+  // was taken, taken again on a copy of the world as it was bound). Up to build 50 this was build 24's world after the
+  // same hour, to the byte; from build 51 the people of this tree make peace, say sorry and bear grudges that build 24's
+  // never did, and the hour is theirs.
+  const lx = await (async () => {
+    await show(x.page, { name: 'work', focus: look.work.focus, who: look.work.who, rate: 0 });
+    await x.page.evaluate(() => {
+      const sim = (window.saga.testDoor || window.saga).sim, own = sim.stepMs.bind(sim); window.__r0steps = []; window.__r0from = sim.save();
+      sim.stepMs = (ms) => { window.__r0steps.push(ms); return own(ms); };
+      window.saga.setRate(240);
+    });
+    await frames(x.page, 150);
+    return x.page.evaluate(async () => {
+      const sg = window.saga, sim = (sg.testDoor || sg).sim, b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
+      const { createSim } = await import(`./demo/saga/sim.js${b}`), bare = createSim({ state: window.__r0from });
+      for (const ms of window.__r0steps) bare.stepMs(ms);
+      return { save: sim.save(), bare: bare.save(), steps: window.__r0steps.length, label: sim.calendar().label, h: sim.S.t % 24, events: sim.S.events.length };
+    });
+  })();
+  check(`150 frames lived at 240x (12:36 to ${lx.h.toFixed(2)} h, ${lx.label}, ${lx.events} events) leave the world as the same ${lx.steps} steps leave it with no page`, lx.save === lx.bare && lx.h > 13, `${lx.save.length} bytes against ${lx.bare.length}`);
   // (what build 24's card says, line by line, its headings and its scores aside, and what build 26's card says)
   const HEADS = /^(What they chose.*|Going through their mind|Weighing on them|Tales they carry|Closest|Coolest|Their life so far|A life)$/;
   // (build 24 put a 'why?' chip after an entry with causes; build 26's entry opens its event's card, where the causes are)
-  const norm = (t) => t.replace(/[“”]/g, '').replace(/why\?$/, '').replace(/\s+/g, ' ').trim(), said = norm(lx.card);
-  const lines = ly.card.split(/[\n\t]+/).map(norm).filter((l) => l && !HEADS.test(l) && !/^[+-]?\d+$/.test(l) && l !== '…'), missing = lines.filter((l) => !said.includes(l));
-  check(`and the chosen person's card says what build 24's says (${lines.length - missing.length} of its ${lines.length} lines, headings and scores aside)`, lines.length > 10 && !missing.length, missing.length ? `missing: ${missing.slice(0, 6).map((l) => `"${l.slice(0, 60)}"`).join(', ')}` : `${lx.card.length} characters: ${lx.card.slice(0, 80).replace(/\s+/g, ' ')}…`);
+  const norm = (t) => t.replace(/[“”]/g, '').replace(/why\?$/, '').replace(/\s+/g, ' ').trim(), said = norm(cx.card);
+  const lines = cy.card.split(/[\n\t]+/).map(norm).filter((l) => l && !HEADS.test(l) && !/^[+-]?\d+$/.test(l) && l !== '…'), missing = lines.filter((l) => !said.includes(l));
+  check(`the chosen person's card at 12:36 says what build 24's says (${lines.length - missing.length} of its ${lines.length} lines, headings and scores aside)`, lines.length > 10 && !missing.length, missing.length ? `missing: ${missing.slice(0, 6).map((l) => `"${l.slice(0, 60)}"`).join(', ')}` : `${cx.card.length} characters: ${cx.card.slice(0, 80).replace(/\s+/g, ' ')}…`);
   const errors = [...x.errors, ...y.errors]; if (errors.length) check('no page errors (world)', false, errors.join(' | ').slice(0, 300));
   await Promise.all([x.ctx.close(), y.ctx.close()]);
   console.log(`(world in ${secs(t)} s)`);
@@ -684,8 +707,10 @@ async function speed(A, B, look, B0) {
   console.log(`     (build 45 apart: no new file, net ${b45} bytes)`);
   // (as build 48 left them, 47d9d7e: what build 49 then changed in the same files is counted with build 49's, below)
   const at48 = (f) => { try { return execSync(`git show 47d9d7e:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
-  // (as build 49 left them, 04cef74: what build 50 then changed in the same files is counted with build 50's, below)
-  const at49 = (f) => { try { return execSync(`git show 04cef74:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
+  // (as build 50 left them, 0f7b54a: what build 51 then changed in the same files is counted with build 51's, below;
+  // build 50 itself, a fix to the valley page, changed these files only by its stamp and lore.js's taboo line, counted
+  // with build 49's)
+  const at50 = (f) => { try { return execSync(`git show 0f7b54a:${gsub}/${f}`, { cwd: gtop, stdio: ['ignore', 'pipe', 'ignore'] }).length; } catch { return size(A.dir, f); } };
   // (and since build 48 the record that lasts: no new file; what build 48 changed in the files a load asks for (lore.js's
   // seal, a year two years gone kept in S.annals and its lines let go, and blame held from a sealed year; tell.js's founding
   // from Year 1's record; town.js's look back of a year and thin harvests kept; legends.js's taboo from a sealed year; the
@@ -699,19 +724,19 @@ async function speed(A, B, look, B0) {
   // the page's stamp), each file's bytes against build 48's (47d9d7e), counted apart likewise. sim.js's and story.js's are
   // F0's, and the books' and cards' the shell's, as before)
   const b49 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga/lore.js', 'demo/saga/tell.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
-    .reduce((n, f) => n + Math.max(0, at49(f) - at48(f)), 0);
-  console.log(`     (build 49 apart: no new file, net ${b49} bytes)`);
-  // (and since build 50 grudges: no new file; what it changed in the files a load asks for (town.js's sides taken, a sorry
+    .reduce((n, f) => n + Math.max(0, at50(f) - at48(f)), 0);
+  console.log(`     (builds 49 and 50 apart: no new file, net ${b49} bytes)`);
+  // (and since build 51, grudges: no new file; what it changed in the files a load asks for (town.js's sides taken, a sorry
   // owed and ill spoken at the fire, and a fight's grudge kept; work.js's tending and wild.js's wolves that ease a grudge;
-  // legends.js's slights that cut deeper; the page's stamp), each file's bytes against build 49's (04cef74), counted apart
+  // legends.js's slights that cut deeper; the page's stamp), each file's bytes against build 50's (0f7b54a), counted apart
   // likewise. sim.js's (grudges souring talk, the chance of blows, time cooling them, peace made at the fire, a sorry said)
   // and story.js's (Bad blood, a grudge in a fight's "Why?") are F0's, and the cards' the shell's, as before)
-  const b50 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga/wild.js', 'demo/saga/lore.js', 'demo/saga/tell.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
-    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at49(f)), 0);
-  console.log(`     (build 50 apart: no new file, net ${b50} bytes)`);
-  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b44 - b45 - b48 - b49 - b50;
+  const b51 = ['demo/saga/sick.js', 'demo/saga/work.js', 'demo/saga/shape.js', 'demo/saga/legends.js', 'demo/saga/world.js', 'demo/saga/town.js', 'demo/saga/wild.js', 'demo/saga/lore.js', 'demo/saga/tell.js', 'demo/saga.js', 'demo/saga/page/manifest.js', 'demo/diagnose.js']
+    .reduce((n, f) => n + Math.max(0, size(A.dir, f) - at50(f)), 0);
+  console.log(`     (build 51 apart: no new file, net ${b51} bytes)`);
+  const own = la.jsBytes - f0 - hl - ui - war - court - b35 - b36 - b37 - b39 - b40 - b41 - b42 - b43 - b44 - b45 - b48 - b49 - b51;
   check(`a load asks for ${la.n} files (${la.js} scripts, ${(la.jsBytes / 1024).toFixed(1)} KB of JS); build 24 ${lb.n} (${lb.js}, ${(lb.jsBytes / 1024).toFixed(1)} KB): the split's own within 2%`, own <= lb.jsBytes * 1.02,
-    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), the route's and the teller's ${(b37 / 1024).toFixed(1)} KB (build 37: ${(b37new / 1024).toFixed(1)} KB of new files, the route, the page's books, the teller and its base, refs, lines and map, and ${((b37 - b37new) / 1024).toFixed(1)} KB in the files a load asked for already; the shell's files, where they now live, ${((ui - ui36) / 1024).toFixed(1)} KB against build 36's), the hand's ${(b39 / 1024).toFixed(1)} KB (build 39: the belt, ${(b39new / 1024).toFixed(1)} KB, a new file, and ${((b39 - b39new) / 1024).toFixed(1)} KB in the files a load asked for already: the world's allowance and tallest strike, the argued line's hour, the teller's belt, the sign at the press), the record's ${(b48 / 1024).toFixed(1)} KB (build 48: lore.js's seal, the rest's look back), the causes' ${(b49 / 1024).toFixed(1)} KB (build 49: what set a fight off, bad blood, foul water), the grudges' ${(b50 / 1024).toFixed(1)} KB (build 50: sides, sorry, ill spoken, tending and wolves easing a grudge), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
+    `${(own / 1024).toFixed(1)} KB but for F0's and the stories' ${(f0 / 1024).toFixed(1)} KB (stats.js, story.js, sim.hash), HL's ${(hl / 1024).toFixed(1)} KB (props.js's roofs and windows) and the shell's ${(ui / 1024).toFixed(1)} KB (UI-0 and UI-1's fifteen files, and build 31's lives.js) and the wars' ${(war / 1024).toFixed(1)} KB (build 33: town.js's war, lore.js's blame held) and the courtship's ${(court / 1024).toFixed(1)} KB (build 34: town.js's courtship, sim.js's walking out), the messages' and powers' ${(b35 / 1024).toFixed(1)} KB (build 35: news.js, fx.js's strokes from the sky, weatherview.js's bolt), the worker's ${(b36 / 1024).toFixed(1)} KB (build 36: ahead.js, and what it added to the files a load asked for already), the route's and the teller's ${(b37 / 1024).toFixed(1)} KB (build 37: ${(b37new / 1024).toFixed(1)} KB of new files, the route, the page's books, the teller and its base, refs, lines and map, and ${((b37 - b37new) / 1024).toFixed(1)} KB in the files a load asked for already; the shell's files, where they now live, ${((ui - ui36) / 1024).toFixed(1)} KB against build 36's), the hand's ${(b39 / 1024).toFixed(1)} KB (build 39: the belt, ${(b39new / 1024).toFixed(1)} KB, a new file, and ${((b39 - b39new) / 1024).toFixed(1)} KB in the files a load asked for already: the world's allowance and tallest strike, the argued line's hour, the teller's belt, the sign at the press), the record's ${(b48 / 1024).toFixed(1)} KB (build 48: lore.js's seal, the rest's look back), the causes' ${(b49 / 1024).toFixed(1)} KB (build 49: what set a fight off, bad blood, foul water; build 50's taboo line), the grudges' ${(b51 / 1024).toFixed(1)} KB (build 51: sides, sorry, ill spoken, tending and wolves easing a grudge), ${((own / lb.jsBytes - 1) * 100).toFixed(2)}% over; all bytes ${la.bytes} against ${lb.bytes}`);
   // frame ms on the busy world lived at 1x, the people walking, at a laptop's size, against build 24 as it was shipped
   // (its own grass), timed as `frame` times them (both in one browser, taking turns a frame at a time). Twice: each
   // build with its own furniture, which is what a watcher's laptop draws (the whole frame within 5%, the limit as it

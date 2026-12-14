@@ -8,13 +8,13 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, asked, village } from './base.js?b=50';
-import { ADULT, MS, WALKS } from '../sim.js?b=50';
-import { BUILD } from '../build.js?b=50';
-import { NAME } from '../town.js?b=50';
-import { MOTIVE, STAGE, num } from '../legends.js?b=50';
-import { ILL } from '../sick.js?b=50';
-import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=50';
+import { UI, sim, S, asked, village } from './base.js?b=51';
+import { ADULT, MS, WALKS } from '../sim.js?b=51';
+import { BUILD } from '../build.js?b=51';
+import { NAME } from '../town.js?b=51';
+import { MOTIVE, STAGE, num } from '../legends.js?b=51';
+import { ILL } from '../sick.js?b=51';
+import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf } from './lines.js?b=51';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -135,7 +135,7 @@ function registerPerson() {
     const k = sim.story.courting(c.rec.id), a = sim.story.ago(k.since), n = k.walks;
     return ['Walking out with ', UI.L(`p${k.with}`, k.name || 'another'), ` (begun ${a.rel}): ${k.why}. `, k.promised ? 'The two are to be wed.' : n ? `They have walked out together ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.` : 'They have not walked out together yet.'];
   } });
-  // (build 50) bad blood: the worst grudge they hold, since when and why, and whether it is cooling or getting worse, as
+  // (build 51) bad blood: the worst grudge they hold, since when and why, and whether it is cooling or getting worse, as
   // the record has it (sim.story.grudges)
   UI.section('person', 'bad', 5, { label: 'Bad blood', row: true, when: (c) => !c.rec.gone && sim.story.grudges(c.rec.id).length > 0, sum: (c) => {
     const g = sim.story.grudges(c.rec.id), k = g[0];

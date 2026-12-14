@@ -4,19 +4,19 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=50';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=50';
-import { installLore } from './lore.js?b=50';
-import { installLegends, num } from './legends.js?b=50';
-import { installTown } from './town.js?b=50';
-import { installWork } from './work.js?b=50';
-import { installWild } from './wild.js?b=50';
-import { installSick, ILL } from './sick.js?b=50';
-import { shapePerson, shapeTask, shapeWorld } from './shape.js?b=50';
-import { installStats, profiler, within, hashText } from './stats.js?b=50';
-import { installStory } from './story.js?b=50';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=51';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=51';
+import { installLore } from './lore.js?b=51';
+import { installLegends, num } from './legends.js?b=51';
+import { installTown } from './town.js?b=51';
+import { installWork } from './work.js?b=51';
+import { installWild } from './wild.js?b=51';
+import { installSick, ILL } from './sick.js?b=51';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=51';
+import { installStats, profiler, within, hashText } from './stats.js?b=51';
+import { installStory } from './story.js?b=51';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=50';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=51';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -144,7 +144,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // of it on record (0: none). It is let go once the regard is back over nought, and kept only where a reason is given, so
   // a regard that fell before build 49 has none. Nothing is drawn; tests listen in C.badRecs.)
   const badRecs = C.badRecs = [];
-  // (build 50: grudges. A regard under BAD is a grudge held. While it is held, or as it is let go, what moves it is kept with
+  // (build 51: grudges. A regard under BAD is a grudge held. While it is held, or as it is let go, what moves it is kept with
   // it, the last four, r.gWhy = [[hour, how, line, sign, more], ...]: how the reason the caller gave, sign +1 where it
   // eased and -1 where it soured, more whoever else was in it (the one who made peace, the one whose side was taken, the
   // one who spoke ill) or the tale; 'time' when it began to cool by itself (see dailyPerson). r.tr is the hour of the last
@@ -158,7 +158,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     for (const f of gRecs) f(a, b, r, how, sign);
   }
   function like(a, b, delta, why = null) {
-    const r = a.rel[b.id] || (a.rel[b.id] = { a: kin(a, b) ? 0.35 : 0 }), was = r.a; r.a = clamp(r.a + delta, -1, 1); relTouch(a);
+    const r = a.rel[b.id] || (a.rel[b.id] = shapeRel({ a: kin(a, b) ? 0.35 : 0 })), was = r.a; r.a = clamp(r.a + delta, -1, 1); relTouch(a);
     if (why && delta < 0) r.tr = Math.round(S.t * 100) / 100;
     if (r.badWhy && r.a >= 0) { r.badWhy = undefined; r.gWhy = undefined; }
     else if (why && r.a < BAD && was >= BAD && !r.badWhy) { r.badWhy = [Math.round(S.t * 100) / 100, why[0], why[1] || 0, why[0] === 'words' ? talkPlace(a, b) : why[2] || 0]; for (const f of badRecs) f(a, b, r.badWhy); }
@@ -180,7 +180,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     for (const [on, v, key] of needs) if (on && v < m) { m = v; k = [key, 0]; }
     return k;
   }
-  // (build 50) where the bad blood between x and y began, as like() kept it: x's record, else y's ([whose, hour, how, line,
+  // (build 51) where the bad blood between x and y began, as like() kept it: x's record, else y's ([whose, hour, how, line,
   // more]), or null; a line that tells of a grudge keeps it as it stands (d.bad)
   const badRec = (x, y) => (x.rel[y.id]?.badWhy ? [x.id, ...x.rel[y.id].badWhy] : y.rel[x.id]?.badWhy ? [y.id, ...y.rel[x.id].badWhy] : null);
   Object.assign(C, { think, note, gripe, like, kin, closeKin, moodOf, darkOf, gmark, BAD, badRec });
@@ -976,7 +976,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (cq && dry && S.t - ct.last >= 20 && !p.in && !p.io && inSight(cq, spot(p)) && courtFree(cq) && (dark ? v.fuel > 0 : !!C.landing(v))) {
       opt(0.6 + 0.5 * clamp(p.rel[cq.id]?.a ?? 0), `walk out with ${cq.name}`, () => { const b = besideAt(p, cq); if (!b) return false; const a = spot(cq); plan(p, 'idle', [['go', b[1], b[2]], ['face', a[0], a[1]], ['fx', 'court', cq.id]], `${np}Going over to ${cq.name}.`); }, `${cq.name} and I are walking out together`);
     }
-    // (build 50) a word of sorry owed after a fight (town.js sorryDue): the other in plain sight and at their ease, gone over
+    // (build 51) a word of sorry owed after a fight (town.js sorryDue): the other in plain sight and at their ease, gone over
     // to, within four days of it and not in the first hour (still sore)
     const so = p.sorry, sy = so && S.t - so[1] >= 1 && S.t - so[1] < 4 * DAY && C.living(so[0]);
     if (sy && dry && sy.village === p.village && !p.in && !p.io && inSight(sy, spot(p)) && courtFree(sy)) {
@@ -1452,7 +1452,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if ((kind === 'fire' || kind === 'eat') && v) keepApart(p, v);
     if (kind === 'fire' && v) peaceAt(p, v);
   };
-  // (build 50) Peace made at the fire. One who sits down at their own village's fire, grown, warm-hearted (over 0.45) and
+  // (build 51) Peace made at the fire. One who sits down at their own village's fire, grown, warm-hearted (over 0.45) and
   // well, may make peace between two sitting there of whom one or both hold a grudge (regard under BAD), where each of the
   // two has reason to heed them (kin, husband or wife, a friend (regard over 0.3), an elder, or the one the village looks
   // to), and neither they nor the peacemaker think ill of the other. The worst grudge there is the one taken up; at most
@@ -1570,7 +1570,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     // one of them they could not abide every time they called, and quarrels came a third more often than in build 19;
     // weighed among all about, as build 19 weighed a caller turned away, they come about as often as they did)
     const free = p.age >= ADULT && !p.spouse && !p.betrothed;
-    // (build 50: one held a grudge against counts twice as ill: kept away from, mostly, not always)
+    // (build 51: one held a grudge against counts twice as ill: kept away from, mostly, not always)
     const q = best(near, (x) => { const a = p.rel[x.id]?.a ?? 0; return a + (a < BAD ? a : 0) + (x.id === p.spouse ? 0.5 : 0) + (free && x.age >= ADULT && !x.spouse && x.sex !== p.sex && !kin(p, x) && Math.abs(p.age - x.age) < 16 ? 0.9 : 0) + rnd(S) * 0.8; });
     talk(p, q, canTalk(q) && gapTo(q, spot(p)) < 3.4);
   };
@@ -1752,7 +1752,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     setWhy(q, [[`walk out with ${p.name}`, 0, `${p.name} came to walk out with me`]]);
     C.flash.push({ p: p.id, icon: 'heart' }, { p: q.id, icon: 'heart' });
   };
-  // (build 50) Beside the one I came to blows with, to say sorry: if they are still there and free to stop, I say it, and
+  // (build 51) Beside the one I came to blows with, to say sorry: if they are still there and free to stop, I say it, and
   // they take it or not (the warmer they are and the better they think of me, the likelier; kin and husband or wife more
   // so). Taken, each thinks better of the other (0.3 and 0.2; the reason kept, 'sorry' and the fight). Seen: the two talk a
   // while. Said: a line in the record, and in both minds. Either way it is said once (p.sorry is let go).
@@ -1934,11 +1934,11 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     }
     cut(waited ? `Waited, but ${q.name} did not come.` : `${q.name} was not at home.`);
   };
-  // (build 50) How likely words gone wrong come to blows: no cliff, a chance that rises smoothly with how ill p thinks of q
+  // (build 51) How likely words gone wrong come to blows: no cliff, a chance that rises smoothly with how ill p thinks of q
   // and q of p (after the words), with p's mood and whatever is weighing on them (darkOf), with temper (nerve, and warmth
   // against it), with how badly the words went and any fresh slight between them (the last thing between them, within
   // three days, a sour one), and falls with others about (grown, awake, within 5 m: they hold them back) and between kin
-  // or husband and wife. Until build 50 it was 0.15 where p's regard was under -0.55 and their mood under 0.4, else none.
+  // or husband and wife. Until build 51 it was 0.15 where p's regard was under -0.55 and their mood under 0.4, else none.
   // Two who hold no grudge seldom come to blows; two who do, far more often. Nothing is drawn here.
   const SOUR = 0.015, BLOWS = 0.15, FRESH = ['blows', 'slight', 'heard', 'caught', 'side', 'boast', 'grudge', 'tale'];
   function blowsP(p, q, a, b, delta) {
@@ -1956,7 +1956,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   function chat(p, q, later = null, busy = '') {
     settle(p); settle(q); C.sickTalk(p, q); C.sickNews(p, q); if (p.slept) delete p.slept[q.id]; if (q.slept) delete q.slept[p.id];      // (awake, both: see sawIn)
     p.need.social = clamp(p.need.social + 0.35); q.need.social = clamp(q.need.social + 0.25);
-    // (build 50: a grudge sours talk. The worse either thinks of the other, the likelier it goes wrong; working side by side
+    // (build 51: a grudge sours talk. The worse either thinks of the other, the likelier it goes wrong; working side by side
     // it sours half as much: there is the work between them)
     const at = talkPlace(p, q), G = Math.max(0, -(p.rel[q.id]?.a ?? 0)) + Math.max(0, -(q.rel[p.id]?.a ?? 0));
     const fit = 1 - (Math.abs(p.g.warm - q.g.warm) + Math.abs(p.g.zest - q.g.zest) + Math.abs(p.g.honest - q.g.honest)) / 1.6, delta = ((fit - 0.32) * 0.26 + (rnd(S) - 0.38) * 0.16) * 0.5 - SOUR * G * (at === 'w' ? 0.5 : 1);
@@ -1975,11 +1975,11 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (delta > 0) for (const [x, y] of [[p, q], [q, p]]) { const k = best(Object.keys(x.gripe), (g) => x.gripe[g]); if (k && x.gripe[k] > 0.6 && (y.gripe[k] || 0) < x.gripe[k]) { gripe(y, k, 0.06); } }
     if (delta > -0.02) C.gossip(p, q);                                     // and whatever tale one of them has that the other has not heard
     // (what each thinks of it, once it is known how it ended: a talk that came to blows was words, however it began)
-    // (build 50: words that go wrong can come to blows, the likelier the worse they think of each other; see blowsP)
+    // (build 51: words that go wrong can come to blows, the likelier the worse they think of each other; see blowsP)
     const blows = delta < 0 && !q.asleep && p.age >= HELPS && q.age >= HELPS && chance(S, blowsP(p, q, a, b, delta));
     if (later) { later.push([p, ps]); if (!q.asleep) later.push([q, qs]); } else { note(p, ps); if (!q.asleep) note(q, qs); }
     if (blows) return C.brawl(p, q, 0, ['words', at]);
-    // (build 50: two at odds who got on working side by side think better of each other for it; and one with a grudge,
+    // (build 51: two at odds who got on working side by side think better of each other for it; and one with a grudge,
     // talking at the fire with somebody else, may speak ill of the one they hold it against, see badMouth)
     if (delta > 0 && at === 'w') for (const [x, y, r] of [[p, q, a], [q, p, b]]) if (r.a < BAD) { like(x, y, 0.03, ['work']); note(x, `Worked beside ${callName(x, y)}, and we got on.`); }
     if (delta > 0 && at === 'f') C.badMouth(p, q);
@@ -2064,7 +2064,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (chance(S, 0.012)) return die(m, 'in childbirth', e, { verb: 'died giving birth' });
     if (v.customs.some((c) => c.k === 'plant')) v.plantDue = (v.plantDue || 0) + born.length;
   }
-  // (build 50) Time cools ill feeling, slowly: once ten days have gone by with no trouble between them (r.tr), a regard
+  // (build 51) Time cools ill feeling, slowly: once ten days have gone by with no trouble between them (r.tr), a regard
   // under nought rises each day by 0.0025, half that again for the warm-hearted and half as much for the coldest, so a
   // grudge at -0.6 takes a season and more to fall back over -0.3. As a grudge begins to cool it is marked so ('time').
   const COOL = 0.0025, QUIET = 10 * DAY;

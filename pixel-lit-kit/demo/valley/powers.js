@@ -2,8 +2,8 @@
 // real picture, and read what came of it, in the record's own words (with a way to take it back). The powers, their
 // allowances and what a press came to are the simulation's own (sim.god, sim.hand, read through the teller's 'belt').
 // In the shared valley a press is not sent yet: the page says so, and offers My valley.
-import { createSim } from '../saga/sim.js?b=50';
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=50';
+import { createSim } from '../saga/sim.js?b=51';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=51';
 
 // what each power is, in a sentence a newcomer can read (what it does to the world is the simulation's: tip, from the belt)
 const P = {
