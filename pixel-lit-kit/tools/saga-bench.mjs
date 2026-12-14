@@ -76,12 +76,16 @@ export async function loadSim(dir = SIM_DIR) {
 }
 // A world lived `warm` days in 30-day strides from `seed`, then `plus` days more, kept on disk by source hash. Returns
 // the save text. `src` names the source whose worlds to use (M.HASH unless told otherwise).
+// (build 54: BENCH_GEN=2 in the environment makes every world from a seed a world of the second land, createSim gen 2,
+// kept apart in the cache: test/fixtures/hashes-b54-gen2.json is that reference, taken with --runs=GEN2RUNS below)
+const GEN = +(process.env.BENCH_GEN || 1), G = GEN > 1 ? { gen: GEN } : {};
+export const GEN2RUNS = '1:0:60,7:0:60,11:0:60,42:0:60,7:0:190';
 export function fixtureText(M, seed, warm, plus = 0, cache = CACHE, src = M.HASH) {
-  if (!warm && !plus) return M.createSim({ seed }).save();
-  const file = path.join(cache, `s${seed}_w${warm}${plus ? '+' + plus : ''}_${src}.save`);
+  if (!warm && !plus) return M.createSim({ seed, ...G }).save();
+  const file = path.join(cache, `s${seed}${GEN > 1 ? `g${GEN}` : ''}_w${warm}${plus ? '+' + plus : ''}_${src}.save`);
   if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
   if (src !== M.HASH) throw new Error(`no world ${file} warmed by source ${src}`);
-  const t0 = Date.now(), w = plus ? M.createSim({ state: fixtureText(M, seed, warm, 0, cache, src) }) : M.createSim({ seed }), n = plus || warm;
+  const t0 = Date.now(), w = plus ? M.createSim({ state: fixtureText(M, seed, warm, 0, cache, src) }) : M.createSim({ seed, ...G }), n = plus || warm;
   for (let d = 0; d < n; d += 30) w.stepMs(Math.min(30, n - d) * 24 * M.MS);
   fs.mkdirSync(cache, { recursive: true });
   const text = w.save(); fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file);
@@ -115,7 +119,7 @@ export function frameStrides(seed = 1) {
 export function stepFrames(sim, goal, next) { while (sim.S.ms < goal) sim.stepMs(Math.min(next(), goal - sim.S.ms)); }
 // One hash run: seed, warm days, days to run, checkpoints. Returns a row per checkpoint: {day, save, text, bytes, agree, frames?, rt?}.
 export function hashRun(M, seed, warm, nd, { frames = 2, roundtrip = false, checkpoints = [0, 1, 2, 5, 10, 20, 30, 45, 60, 90, 120, 150, 190], cache = CACHE, src, prof = false } = {}) {
-  const DAYMS = 24 * M.MS, text = warm ? fixtureText(M, seed, warm, 0, cache, src) : null, mk = () => (text ? M.createSim({ state: text, prof }) : M.createSim({ seed, prof }));
+  const DAYMS = 24 * M.MS, text = warm ? fixtureText(M, seed, warm, 0, cache, src) : null, mk = () => (text ? M.createSim({ state: text, prof }) : M.createSim({ seed, prof, ...G }));
   const marks = checkpoints.filter((c) => c <= nd); if (!marks.includes(nd)) marks.push(nd);
   const a = mk(), b = mk(), next = frameStrides(seed + warm), rows = []; let c = roundtrip ? mk() : null, day = 0;
   for (const m of marks) {

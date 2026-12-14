@@ -1,16 +1,16 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=53';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=53';
-import { BUILD, needOf, needBy } from './build.js?b=53';
-import { NAME } from './town.js?b=53';
-import { num } from './legends.js?b=53';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=54';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=54';
+import { BUILD, needOf, needBy } from './build.js?b=54';
+import { NAME } from './town.js?b=54';
+import { num } from './legends.js?b=54';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
 // Where each pile sits beside the store, and where materials are stacked beside a building site.
 export const PILE = { wood: [0.95, 0.3], stone: [1.05, -0.5], thatch: [-0.35, 0.95], food: [0, 0.15], water: [-0.9, 0.45], sheaf: [1.3, 1.0] };
-export const pileAt = (b) => [b.x + b.w + 0.42, b.z + b.d - 0.25];
+export const pileAt = (b) => (b.ends ? [b.ends[0][0] + (b.var ? 0.6 : 0), b.ends[0][1] + (b.var ? 0 : 0.6)] : [b.x + b.w + 0.42, b.z + b.d - 0.25]);      // (a bridge's: on its near bank)
 // Where one heap of the village's goods lies: PILE is laid out for a yard in front of the storehouse, the far side from
 // it being +z; a yard on another side of it (v.yr: 1 to the right, 2 behind, 3 to the left) turns the layout with it.
 // The goods yard's own frame: a runs along the storehouse wall, b runs out from it, on whichever side the yard was laid.
@@ -263,6 +263,7 @@ export function installWork(C) {
   }
   // Where a builder stands: along the front and at the sides, never behind where nobody could see the work.
   function standAt(b, p, k = 0) {
+    if (b.ends) { const e = b.ends[(p.id + k) % 2], o = ((p.id >> 1) % 3 - 1) * 0.45; return b.var ? [e[0] + o, e[1]] : [e[0], e[1] + o]; }      // (a bridge: on either bank)
     if (!BUILD[b.kind].block) return bed(b, (p.id + k * 5) % (b.w * b.d));
     const s = (p.id + k) % 5; if (s === 3) return [b.x - 0.4, b.z + b.d * 0.7]; if (s === 4) return [b.x + b.w + 0.4, b.z + b.d * 0.55];
     return [b.x + 0.2 + (b.w - 0.4) * [0.12, 0.88, 0.5][s], b.z + b.d + 0.4];
@@ -385,6 +386,11 @@ export function installWork(C) {
     for (const q of S.people) if (q.proj === b.id) q.proj = 0;
     if (b.kind === 'store') { C.settleYard(v, b); C.treeRev++; }
     if (b.kind === 'field') b.stage = 'fallow';
+    if (b.kind === 'bridge') {
+      C.bridgeDone(b); const f = C.fordOf(b.ford);
+      emit('built', `${nm(top)} ${n > 1 ? `and ${n - 1} other${n > 2 ? 's' : ''} ` : ''}finished a bridge over the river near ${v.name}: nobody need wade across there now.`, { who: [top.id], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [b.ev], w: first ? 2 : 1, d: { ford: b.ford, span: b.span, wades: f ? f.n : 0 } });
+      return C.postJobs(v);
+    }
     if (b.kind === 'hearth') { emit('built', `${nm(top)} ringed the first fire of ${v.name} with stones.`, { who: [top.id], v: v.id, x: b.x, z: b.z, because: [b.ev], w: 2 }); return C.postJobs(v); }
     let extra = ''; if (BUILD[b.kind].home) { const who = C.moveIn(v, b), sp = who && C.living(who.spouse); if (who) extra = b.kind === 'tent' ? '' : ` ${who.name}${sp ? ` and ${sp.name}` : ''} moved in.`; }
     emit('built', b.kind === 'tent' ? `${nm(top)} pitched a tent${b.why ? ` ${b.why}` : ''}.` : `${nm(top)} ${n > 1 ? `and ${n - 1} other${n > 2 ? 's' : ''} ` : ''}finished ${NAME[b.kind]} in ${v.name}.${extra}`, { who: [top.id], v: v.id, x: b.x, z: b.z, because: [b.ev], w: b.kind === 'tent' ? 1 : first || b.kind === 'monument' ? 2 : 1 });

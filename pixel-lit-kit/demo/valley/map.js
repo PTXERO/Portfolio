@@ -4,11 +4,11 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many } from './dom.js?b=53';
-import { knownPieces, CH } from '../saga/land.js?b=53';
+import { $, html, IC, setHtml, many } from './dom.js?b=54';
+import { knownPieces, knownMask, CH } from '../saga/land.js?b=54';
 
 // (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
-// piece of land round it that nobody knows, shaded plain (the clouds over it are the next build's), and widened to take
+// piece of land round it that nobody knows, shaded plain with a few clouds (build 54), and widened to take
 // in wherever the picture is, so that its frame is always on the map. The land nobody knows is not drawn: a map is what
 // its people know, and they do not know it.
 const UNKNOWN = '#3b332c';
@@ -46,6 +46,13 @@ function paint(A, cv) {
   g.fillStyle = UNKNOWN; g.fillRect(0, 0, M, M);                                 // the land nobody knows
   const [a, b, c, d] = knownPieces(A.sim.S), V = T.valley;                        // the land they know: the valley
   g.drawImage(landCanvas(A), 0, 0, V, V, (0 - T.x0) * K, (0 - T.z0) * K, V * K, V * K);
+  // (build 54) in a world of the second land, the valley's pieces nobody living remembers are as unknown as the land past
+  // its rim (land.js knownMask: the picture's clouds read the same), and every unknown piece in the map's square wears a
+  // cloud of its own
+  const known = knownMask(A.sim.S), n = Math.ceil(V / CH), puff = (cx, cz) => { for (let k = 0; k < 1; k++) { const h = Math.imul(cx * 73856093 ^ cz * 19349663 ^ (k + 1) * 83492791, 2654435761) >>> 0, x = (cx * CH + 4 + (h & 15) - T.x0) * K, z = (cz * CH + 4 + ((h >>> 4) & 15) - T.z0) * K, r = (4 + ((h >>> 8) & 3)) * K; g.fillStyle = 'rgba(216,212,207,.11)'; g.fillRect(Math.round(x - r), Math.round(z - r / 2), Math.round(2 * r), Math.round(r)); g.fillRect(Math.round(x - r / 2), Math.round(z - r), Math.round(r), Math.round(2 * r)); } };
+  g.fillStyle = UNKNOWN;
+  for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) if (!known[cz * n + cx]) g.fillRect((cx * CH - T.x0) * K, (cz * CH - T.z0) * K, CH * K, CH * K);
+  for (let cz = Math.floor(T.z0 / CH); cz * CH < T.z0 + T.N; cz++) for (let cx = Math.floor(T.x0 / CH); cx * CH < T.x0 + T.N; cx++) if (cx < 0 || cz < 0 || cx >= n || cz >= n || !known[cz * n + cx]) puff(cx, cz);
   g.strokeStyle = 'rgba(240,226,200,.35)'; g.lineWidth = Math.max(1, K / 2); g.strokeRect((a * CH - T.x0) * K, (b * CH - T.z0) * K, (c - a) * CH * K, (d - b) * CH * K);
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const d of A.read.dots(A.sim)) {

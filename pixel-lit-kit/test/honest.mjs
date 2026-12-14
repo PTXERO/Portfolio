@@ -53,7 +53,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const real = (f) => { try { return fs.realpathSync(f); } catch { return path.resolve(f); } };
 const MAIN = !!process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url));
 const arg = MAIN ? Object.fromEntries(process.argv.slice(2).map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; })) : {};
-const QUICK = '7:0:20,1:912:20,1:1010:15', FULL = '1:0:60,7:0:60,13:0:60,7:912:60,13:912:60,1:912:190,1:1010:20:1';
+const QUICK = '7:0:20,1:912:20,1:1010:15,42:0:20:3', FULL = '1:0:60,7:0:60,13:0:60,7:912:60,13:912:60,1:912:190,1:1010:20:1';
 const DIR = path.resolve(arg.dir || (!MAIN && process.env.SAGA_DIR) || path.join(HERE, '../demo/saga'));   // (imported: SAGA_DIR, see test/scenes.mjs --dir)
 const EVERY = +(arg.every ?? 3), RUNS = (arg.runs ?? (arg.full ? FULL : QUICK)).split(',').filter(Boolean).map((x) => x.split(':').map(Number));
 const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
@@ -63,6 +63,9 @@ const { sunrise, sunset, YEAR: YEAR_H = 8760 } = await import(pathToFileURL(path
 const { BUILD } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
 // (sickness, build 22 on: the kinds in the villagers' words; an older sim has none, and the sickness rules then read nothing)
 const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileURL(path.join(DIR, 'sick.js')).href)).ILL : null;
+// (build 54: the second land's known pieces, and the words numbers are written in)
+const LAND = fs.existsSync(path.join(DIR, 'land.js')) ? await import(pathToFileURL(path.join(DIR, 'land.js')).href) : null;
+const { num: NUM } = await import(pathToFileURL(path.join(DIR, 'legends.js')).href);
 const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
 
 // ---- the rules ---------------------------------------------------------------------------------------------------------
@@ -75,6 +78,11 @@ const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
 // A rule is HARD when its sev is false or unknowable: --strict fails on any breach of one.
 const RULES = {};
 const rule = (id, o) => { RULES[id] = { id, hard: o.sev === 'false' || o.sev === 'unknowable', ...o }; };
+// (build 54) the second land: bridges built where people keep wading, and the clouds over land nobody living knows. A
+// fourth field of 3 in a run (e.g. 7:0:20:3) lives a fresh world of the second generation (createSim gen 2).
+rule('bridge-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {P}, tired of wading the river, marked out a crossing for a bridge: people waded across there N times in ten days and the water is only M strides wide( and K wadings there were in the cold or wet).', claim: 'N is how many wadings the checker itself saw at that ford in the 240 hours before; M is how many tiles of water the bridge marked spans (every one of them water or shallows, both banks dry ground); K is how many of the ford\'s wadings came in the cold or wet as the checker counted them' });
+rule('bridge-done', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others finished a bridge over the river near {V}: nobody need wade across there now.', claim: 'every tile of the bridge\'s span is now its deck (walkable: L.road 3), every step of it was worked, and {P} and the N others each worked on it' });
+rule('fog-known', { kind: 'event', sev: 'false', tpl: '(picture and map) clouds over the pieces of the valley nobody living knows; clear land where somebody does', claim: 'no living person stands under cloud; every piece shown clear has a living rememberer the checker saw within 30 m of it in the last two years (or one of a party that stopped within 36 m of it, who looked the land over); and a piece a living person stood on in the last two years is clear' });
 // children's play (fix 1). A play line may name several: "Playing with A, B and C( by Mother| on the green)." Every name is checked.
 rule('play-partner', { kind: 'say', sev: 'false', tpl: 'Playing with {P}, {Q} and {R}( by Mother| on the green). / Playing by Mother.', claim: 'each {P} is within 5 m of me (or of where I am running to) and is playing too; "by X": X is within 8 m and out of doors' });
 rule('play-mutual', { kind: 'say', sev: 'false', tpl: 'Playing with {P}, ...', claim: 'each {P} is playing with me: their own play line names me among the others' });
@@ -313,7 +321,7 @@ function warmWorld(seed, warm) {
 // staged scenes use (witness, whoWasAbout and incident: an incident's entries read against who was about just before it,
 // and a falling star kept for its finder's entry, read when they get there).
 function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}) {
-  const S = w.S, C = w.C;
+  const S = w.S, C = w.C, wades54 = new Map();
   const run = { seed, warm, days, stage, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0, co: 0, coNamed: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
   const clock = (t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
   const when = () => { const t = S.t, d = Math.floor(t / 24); return `day ${d} ${clock(t)} (${SEASON[Math.floor((d % 365) / 91.25)]})`; };
@@ -2292,6 +2300,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (!p.carry) cupAt.delete(p.id); if (q && q.drank !== t0) sawDrink(q); return r;
     };
     const cooked = F.cooked; if (cooked) F.cooked = (p, ...rest) => { const v = vil(p), before = v ? v.stock.stew : 0, r = cooked(p, ...rest); if (v && v.stock.stew > before) cookedAt.set(v.id, S.t); return r; };
+    // (build 54) every wading, counted here apart from the sim's own record: by the ford whose count it raised
+    const waded = C.waded; if (waded) C.waded = (p, ...rest) => { const F0 = S.fords || [], before = F0.map((f) => f.n), r = waded(p, ...rest), F1 = S.fords || [];
+      for (let i = 0; i < F1.length; i++) if (i >= before.length || F1[i].n !== before[i]) { const k = wades54.get(F1[i].id) || []; k.push([S.t, S.weather.temp < 8 || S.weather.kind !== 'clear' ? 1 : 0, S.next]); wades54.set(F1[i].id, k); }
+      return r; };
     const give = F.give; if (give) F.give = (p, ...rest) => { if (p.carry && p.carry[0] === 'body') { shown('body-store'); bad('body-store', p, p.say || '(put down)', `${p.name} put the body of ${C.anyone(p.carry[2])?.name ?? 'someone'} down at the store`, 'put-down-at-the-store'); } return give(p, ...rest); };
     // the day's round (05:00): incidents name witnesses; who was awake, and where, just before it
     const brawl = C.brawl; if (brawl) C.brawl = (p, q, ...rest) => { blows.set(pairOf(p, q), S.ms); return brawl(p, q, ...rest); };      // (a talk that came to blows: see blows-said)
@@ -2531,8 +2543,52 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
   }
   let moved43 = S.next - 1;
+  // (build 54) the second land: bridge lines as they are written, and the known pieces against where people have been
+  let ev54 = 0, hour54 = -1; const seen54 = new Map(), founders54 = new Set(S.people.map((p) => p.id));
+  function look54() {
+    const CHRON = { name: '(chronicle)', family: '', age: 30, id: 0 }, N = S.N, L = S.land;
+    for (let i = S.events.length - 1; i >= 0 && S.events[i].id > ev54; i--) {
+      const e = S.events[i];
+      if (e.type === 'founding' && e.v != null && S.known) {      // (a party that stops looks over the ground round it: those pieces are known to it)
+        const CH = LAND.CH, n = Math.ceil(N / CH), folk = S.people.filter((q) => !q.gone && q.village === e.v);
+        for (let c = 0; c < n * n; c++) if (Math.max(Math.abs((c % n) * CH + CH / 2 - e.x), Math.abs(Math.floor(c / n) * CH + CH / 2 - e.z)) <= LAND.TOLD + CH / 2) { const m = seen54.get(c) || new Map(); seen54.set(c, m); for (const q of folk) m.set(q.id, Math.max(m.get(q.id) ?? -Infinity, e.t)); }
+      }
+      if (!e.d || e.d.ford == null) continue;
+      if (e.type === 'plan') {
+        const b = S.buildings.find((x) => x.ev === e.id), log = (wades54.get(e.d.ford) || []).filter(([t, , q]) => q <= e.id && e.t - t <= 240), n = log.length, cold = (wades54.get(e.d.ford) || []).filter(([, c, q]) => c && q <= e.id).length;
+        let res = null;
+        if (!e.text.includes(`waded across there ${NUM(n)} times in ten days`)) res = ['wades', `the checker saw ${n} wadings there in the ten days before`];
+        else if (!b) res = ['no-bridge', 'no bridge was marked for it'];
+        else { let wet = 0, ok = true; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { if (L.kind[(b.z + dz) * N + b.x + dx] <= 1) wet++; else ok = false; } if (!ok || !e.text.includes(`only ${NUM(wet)} stride`)) res = ['span', `the span marked is ${b.w * b.d} tiles, ${wet} of them water`]; }
+        if (!res && /wadings there were in the cold/.test(e.text) && !e.text.includes(`${NUM(cold)} wadings there were in the cold`)) res = ['cold', `the checker counted ${cold} wadings in the cold or wet there`];
+        event('bridge-why', CHRON, e.text, res, null);
+      } else if (e.type === 'built') {
+        const b = S.buildings.find((x) => x.kind === 'bridge' && x.ford === e.d.ford); let res = null;
+        if (!b || b.prog < 1) res = ['not-built', 'no finished bridge stands at that ford'];
+        else { for (let dz = 0; dz < b.d && !res; dz++) for (let dx = 0; dx < b.w; dx++) { const i = (b.z + dz) * N + b.x + dx; if (L.road[i] !== 3 || !C.T.open(b.x + dx + 0.5, b.z + dz + 0.5)) { res = ['deck', `tile ${b.x + dx},${b.z + dz} is not walkable deck`]; break; } }
+          const m = e.text.match(/^(\S+) (?:and (\w+) others? )?finished/), workers = Object.keys(b.by).length;
+          if (!res && m && (m[2] ? String(workers - 1) !== m[2] : workers !== 1)) res = ['workers', `${workers} worked on it`];
+          if (!res && b.step < BUILD.bridge.steps.length) res = ['steps', `only ${b.step} of its steps were done`]; }
+        event('bridge-done', CHRON, e.text, res, null);
+      }
+    }
+    if (S.events.length) ev54 = Math.max(ev54, S.events[S.events.length - 1].id);
+    // where every living person stands, kept by piece (the pieces within 30 m), and once an hour the clouds checked
+    const CH = LAND.CH, n = Math.ceil(N / CH), h = Math.floor(S.t);
+    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); for (let cz = Math.max(0, Math.floor((z - 30) / CH)); cz <= Math.min(n - 1, Math.floor((z + 30) / CH)); cz++) for (let cx = Math.max(0, Math.floor((x - 30) / CH)); cx <= Math.min(n - 1, Math.floor((x + 30) / CH)); cx++) { const k = cz * n + cx; let m = seen54.get(k); if (!m) seen54.set(k, (m = new Map())); m.set(q.id, S.t); } }
+    if (h === hour54) return; hour54 = h;
+    const mask = LAND.knownMask(S), alive = new Set(S.people.filter((q) => !q.gone).map((q) => q.id)); let res = null;
+    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); if (!mask[Math.floor(z / CH) * n + Math.floor(x / CH)]) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud`]; break; } }
+    for (let c = 0; c < n * n && !res; c++) {
+      if (!mask[c]) continue; let why = false;
+      for (let k = 0; k < LAND.KNOW && !why; k++) { const id = S.known.who[c * LAND.KNOW + k]; if (id > 0 && alive.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET) { const t = seen54.get(c)?.get(id); if ((t != null && S.t - t < LAND.FORGET) || (founders54.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET)) why = true; } }
+      if (!why) res = ['clear-unknown', `piece ${c % n},${Math.floor(c / n)} is clear with no living rememberer seen near it`];
+    }
+    event('fog-known', CHRON, '(the clouds)', res, null);
+  }
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
+    if ((S.gen || 1) >= 2 && LAND && LAND.knownMask && S.known) look54();
     if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); }      // (build 51: once a day)
     if (C.shelter) look41();
     // (build 43) a household the lightning drove off: each one's reason, as the line keeps it (read once, as it comes)
@@ -3542,9 +3598,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
 
 // One run: a world (lived first, if warm), watched for so many days, a look every few minutes.
 function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
-  const w = warmWorld(seed, warm), S = w.S;
+  const w = stage === 3 ? createSim({ seed, gen: 2 }) : warmWorld(seed, warm), S = w.S;
   const { run, look, staging, sickStaging, selftest, causes } = watch(w, { seed, days, hooks, warm, stage });
-  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 2 ? sickStaging() : stage ? staging() : [];
+  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 3 ? [] : stage === 2 ? sickStaging() : stage ? staging() : [];
   // (a staged change is made at its own instant, between two looks, and the world then lives on to the next look, so
   // that the lines it touches are worked out again as the sim does after any change made in a moment: see staging)
   for (let k = 0; k < looks; k++) {
@@ -3588,7 +3644,7 @@ async function cli() {
   // ---- the runs: each in its own process when there are several, then put together ----
   let runs = [];
   const jobs = Math.max(1, Math.min(+(arg.jobs ?? 2), RUNS.length));
-  const label = (r) => `seed ${r.seed} (${r.warm ? `day ${r.warm}+, ` : 'fresh, '}${SEASON[Math.floor(((r.warm + 0.25) % 365) / 91.25)]}${r.stage ? ', staged' : ''})`;
+  const label = (r) => `seed ${r.seed} (${r.warm ? `day ${r.warm}+, ` : 'fresh, '}${SEASON[Math.floor(((r.warm + 0.25) % 365) / 91.25)]}${r.stage === 3 ? ', the second land' : r.stage ? ', staged' : ''})`;
   const tell = (run, secs) => say(`  ${label(run)}: ${run.days} days watched, ${run.samples} person-looks, ${run.pop} alive, ${run.kids} small children, ${secs.toFixed(0)} s`);
   const T0 = Date.now();
   if (jobs === 1) for (const [seed, warm, days, stage = 0] of RUNS) { const { run } = runWorld(seed, days, true, warm, stage); runs.push(run); tell(run, run.secs); }

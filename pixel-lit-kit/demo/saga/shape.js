@@ -41,6 +41,8 @@ function lay(s) {
     shel: s.shel, away: s.away,
     // (build 51) a word of sorry owed after a fight ([whom, hour, line]), and the hour they last spoke ill of somebody
     sorry: s.sorry, bm: s.bm,
+    // (build 54) the ford they last waded (S.fords id), in a world of the second generation
+    ford: s.ford,
   };
 }
 // What somebody is doing: the plan (its kind, steps, the step it is on, the path being walked, when the step under way
@@ -118,6 +120,8 @@ function layBuilding(s) {
     ev: s.ev, t: s.t, var: s.var, hp: s.hp, by: s.by,
     stage: s.stage, sown: s.sown, grow: s.grow, health: s.health, weeds: s.weeds, reaped: s.reaped, sheaves: s.sheaves, next: s.next, blight: s.blight,
     ripe: s.ripe, offered: s.offered, gripe: s.gripe,
+    // (build 54) a bridge: the ford it spans, where its builders stand on the two banks, how many tiles of water it spans
+    ford: s.ford, ends: s.ends, span: s.span,
   };
 }
 

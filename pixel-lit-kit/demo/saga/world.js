@@ -80,7 +80,7 @@ export const bareOf = (w) => (w <= BARE[0] ? 0 : w >= BARE[1] ? 1 : (w - BARE[0]
 export const firmOf = (wear) => (wear <= 16 ? 0 : wear >= 200 ? 1 : (wear - 16) / 184);
 // How much faster than over rough grass somebody walks: up to a fifth on a beaten path (most of that is lost when it
 // is mud), a quarter on gravel, three tenths on cobbles, wet or dry.
-export const paceOn = (L, i, mud = false) => { const r = L.road[i]; return r === 2 ? 1.3 : r === 1 ? 1.25 : 1 + 0.2 * firmOf(L.wear[i]) * (mud ? 0.35 : 1); };
+export const paceOn = (L, i, mud = false) => { const r = L.road[i]; return r === 2 ? 1.3 : r === 1 || r === 3 ? 1.25 : 1 + 0.2 * firmOf(L.wear[i]) * (mud ? 0.35 : 1); };
 // How long a tree may live, settled by its number: a pine a century or so, an oak two or three. (A tree's age counts
 // growing seasons at five to three: thirty is a grown tree of eighteen years.)
 export function lifeOf(t) { const h = Math.imul(t.id, 0x85ebca6b) >>> 0, u = ((h >>> 7) & 1023) / 1023; t.span = Math.round(t.kind ? 330 + u * 200 : 170 + u * 120); return t; }
@@ -128,7 +128,8 @@ const fbm = (x, y, s) => noise(x, y, s) * 0.5 + noise(x * 2.1, y * 2.1, s + 7) *
 // functions of the seed and the tile's place, so the valley is the first stretch of a land with no edge, and land far
 // off is the same whether it is worked out now or in a year, here or on the server. `scale` is the first valley's width:
 // the river's slant and swing are measured on it (a valley made any other size is its own land, as before).
-export function landRules(seed, scale = 120) {
+export function landRules(seed, scale = 120, gen = 1) {
+  if (gen >= 2) return landRules2(seed, scale);
   const S = { rng: seed | 0 }, N = scale;
   const phase = rnd(S) * 6.28, swing = 0.12 + rnd(S) * 0.1, drift = (rnd(S) - 0.5) * 0.3;
   const riverX = (z) => N * (0.5 + drift * (z / N - 0.5)) + Math.sin(z / 19 + phase) * N * swing + (noise(z / 9, 3.3, seed) - 0.5) * 8;
@@ -159,13 +160,96 @@ export function landRules(seed, scale = 120) {
     }
     return null;
   }
-  return { seed, scale, tile, kindOf, growth };
+  return { seed, scale, gen: 1, tile, kindOf, growth };
+}
+// --- the second land (build 54): rivers that run downhill, join and end in lakes ------------------------------------------
+// A world made with generation 2 (S.gen = 2) is born of these rules instead; a world of generation 1 keeps the land above
+// to the tile. Still from position and seed alone. The land is laid out in cells RC metres square, each with one point
+// somewhere in it and a height of its own (broad noise). From each point the water runs to the lowest of its eight
+// neighbours, if any is lower; a point with none lower is a hollow and holds a lake. A point is a spring by its number;
+// a river runs from a spring, or from a point fed by one upstream, down from point to point, so rivers meet and run on
+// together (wider for every spring above them), and each ends only in a lake. Between two points
+// the river winds (a bend fixed by the upper point's number, nought at both ends, so it runs on unbroken through every
+// cell and piece). It is deep in its middle and shallow at its banks; where the shallows noise is high the whole width
+// is shallow: a ford. Small ponds lie in the lowest ground as before.
+const RC = 40;
+function landRules2(seed, scale = 120) {
+  const N = scale, height = (x, z) => fbm(x / 38, z / 38, seed), memo = new Map();
+  const key = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
+  const elev = (cx, cz) => fbm(cx / 4.3, cz / 4.3, seed + 91) + hash2(cx, cz, seed + 93) * 0.04;
+  // one cell's point: where it is, where its water goes, how many springs feed it, how wide the river is there
+  function node(cx, cz) {
+    const k = key(cx, cz); let n = memo.get(k); if (n) return n;
+    if (memo.size > 40000) memo.clear();
+    const e = elev(cx, cz); let down = null, low = e;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const f = elev(cx + dx, cz + dz); if (f < low) { low = f; down = [cx + dx, cz + dz]; } }
+    n = { cx, cz, e, down, x: (cx + 0.2 + 0.6 * hash2(cx, cz, seed + 95)) * RC, z: (cz + 0.2 + 0.6 * hash2(cx, cz, seed + 97)) * RC, spring: hash2(cx, cz, seed + 99) < 0.42, flow: -1,
+      a1: (hash2(cx, cz, seed + 101) - 0.5) * 0.34, a2: (hash2(cx, cz, seed + 103) - 0.5) * 0.18, lake: 7 + 12 * hash2(cx, cz, seed + 105) };
+    memo.set(k, n); return n;
+  }
+  // how many springs feed a point, all the way upstream (water only runs downhill, so this ends; a hollow's catchment is
+  // a few dozen cells at most), so that a river once begun runs on to its lake
+  function flowOf(n) {
+    if (n.flow >= 0) return n.flow; let f = n.spring ? 1 : 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const m = node(n.cx + dx, n.cz + dz); if (m.down && m.down[0] === n.cx && m.down[1] === n.cz) f += flowOf(m); }
+    return (n.flow = f);
+  }
+  const half = (n) => 0.7 + 0.4 * Math.min(flowOf(n), 5);
+  // How far (x, z) is from the water's edge of the nearest river (below nought: in it), and from the nearest lake (as a
+  // share of its reach: below 0.85, in it).
+  function water(x, z) {
+    const cx = Math.floor(x / RC), cz = Math.floor(z / RC); let rv = 1e9, lk = 1e9;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      const a = node(cx + dx, cz + dz);
+      if (!a.down) { if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) { const d = dist(x, z, a.x, a.z) / a.lake + (noise(x / 6, z / 6, seed + 107) - 0.5) * 0.35; if (d < lk) lk = d; } continue; }
+      if (flowOf(a) < 1) continue;
+      const b = node(a.down[0], a.down[1]), ux = b.x - a.x, uz = b.z - a.z, len = Math.sqrt(ux * ux + uz * uz), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+      if (dist(x, z, mx, mz) > len * 0.75 + 6) continue;
+      const vx = x - a.x, vz = z - a.z, t = (vx * ux + vz * uz) / (len * len), s = (vx * -uz + vz * ux) / len;
+      let d;
+      if (t <= 0) d = dist(x, z, a.x, a.z); else if (t >= 1) d = dist(x, z, b.x, b.z);
+      else { const w = Math.sin(Math.PI * t), o = len * (a.a1 * w + a.a2 * Math.sin(2 * Math.PI * t)) + w * (noise(t * len / 9, 0.5, a.cx * 31 + a.cz + seed) - 0.5) * 3; d = Math.abs(s - o); }
+      const hw = t <= 0 ? half(a) : t >= 1 ? half(b) : half(a); if (d - hw < rv) rv = d - hw;
+    }
+    return [rv, lk];
+  }
+  function tile(x, z) {
+    const h = height(x, z), [rv, lk] = water(x, z), ford = noise(x / 7, z / 7, seed + 3) > 0.7;
+    let k = GRASS;
+    if (h < 0.27) k = WATER; else if (h < 0.29) k = SHALLOW; else if (h < 0.31) k = SAND;
+    if (lk < 0.85) k = WATER; else if (lk < 0.95 && k > SHALLOW) k = SHALLOW; else if (lk < 1.04 && k === GRASS) k = SAND;
+    if (rv < 0) k = ford || k === SHALLOW ? SHALLOW : WATER; else if (rv < 0.9 && k === GRASS) k = SHALLOW; else if (rv < 1.8 && k === GRASS && hash2(x, z, seed) < 0.5) k = SAND;
+    if (k === GRASS && h > 0.6 && fbm(x / 9, z / 9, seed + 21) > 0.56) k = ROCK;
+    const near = Math.min(Math.max(rv, 0), Math.max(0, (lk - 1) * 12)), wet = clamp(1 - Math.min(near, 14) / 14) * 0.5 + clamp((0.5 - h) * 3) * 0.4;
+    return [k, k === GRASS ? Math.round(255 * clamp(0.25 + 0.5 * fbm(x / 16, z / 16, seed + 5) + wet * 0.5)) : 0];
+  }
+  const kindOf = (x, z) => tile(x, z)[0];
+  // open meadow: grass the woods leave alone, where herds graze
+  const meadow = (x, z) => fbm(x / 24, z / 24, seed + 111) > 0.58;
+  // How near water a tile is, nought to one (one at the water's edge, nought 12 m off).
+  const wetOf = (x, z) => { const [rv, lk] = water(x, z); return clamp(1 - Math.min(Math.max(rv, 0), Math.max(0, (lk - 1) * 12)) / 12); };
+  // What first grows: as the first land, but woods grow thicker near water and leave the meadows open.
+  function growth(x, z, at) {
+    const k = at(x, z), f = fbm(x / 13, z / 13, seed + 31), u = hash2(x, z, seed + 41);
+    if (k === GRASS) {
+      const m = meadow(x, z), dense = m ? 0 : clamp((f - 0.47) * 5 + wetOf(x, z) * 0.45);
+      if (u < dense * 0.42) return { x: x + 0.2 + hash2(x, z, 1) * 0.6, z: z + 0.2 + hash2(x, z, 2) * 0.6, kind: height(x, z) > 0.52 ? 0 : 1, age: 3 + hash2(x, z, 3) * 45 };
+      if ((m ? u > 0.985 : f > 0.4 && f < 0.5 && u > 0.965)) return { type: 'bush', x: x + 0.5, z: z + 0.5, n: 6, max: 8 };
+    } else if ((k === SAND || k === SHALLOW) && u > 0.72 && (at(x + 1, z) <= SHALLOW || at(x - 1, z) <= SHALLOW || at(x, z + 1) <= SHALLOW || at(x, z - 1) <= SHALLOW) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, z + b) >= SAND)) {
+      return { type: 'reed', x: x + 0.5, z: z + 0.5, n: 6, max: 6 };
+    } else if (k === ROCK) {
+      if (u > 0.9) return { type: 'rock', x: x + 0.5, z: z + 0.5, n: 30 + Math.floor(u * 400) % 20 };
+      if (u < 0.035) return { type: 'ore', x: x + 0.5, z: z + 0.5, n: 14 + Math.floor(u * 900) % 12 };
+    }
+    return null;
+  }
+  return { seed, scale, gen: 2, tile, kindOf, growth, meadow, wetOf, node, RC };
 }
 // Returns the land layers plus where the trees, bushes, rocks and herds start. (The valley's own rule at its rim: nothing
 // grows on its outermost tiles, and past them it reads water, so the valley is the very one it was before build 53.)
-export function generate(seed, N = 120) {
+export function generate(seed, N = 120, gen = 1) {
   const kind = new Uint8Array(N * N), fert = new Uint8Array(N * N), wear = new Uint8Array(N * N), occ = new Int32Array(N * N), burnt = new Uint8Array(N * N);
-  const R = landRules(seed, N);
+  const R = landRules(seed, N, gen);
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, [k, f] = R.tile(x, z); kind[i] = k; fert[i] = f; }
   const trees = [], nodes = [];
   const at = (x, z) => (x < 0 || z < 0 || x >= N || z >= N ? WATER : kind[z * N + x]);
@@ -183,7 +267,7 @@ export function generate(seed, N = 120) {
   }
   if (!sites.length) sites.push({ x: N >> 1, z: N >> 1, score: 0 });
   sites.sort((a, b) => b.score - a.score || a.x - b.x || a.z - b.z);
-  return { N, kind, fert, wear, occ, burnt, trees, nodes, sites };
+  return { N, kind, fert, wear, occ, burnt, trees, nodes, sites, R };
 }
 
 // --- tiles -----------------------------------------------------------------------
@@ -192,7 +276,8 @@ export function tiles(S) {
   const inside = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
   const idx = (x, z) => Math.floor(z) * N + Math.floor(x);
   const kindAt = (x, z) => (inside(x, z) ? L.kind[idx(x, z)] : WATER);
-  const open = (x, z) => inside(x, z) && L.kind[idx(x, z)] !== WATER && L.occ[idx(x, z)] <= 0;
+  // (build 54: a finished bridge's deck, L.road 3, is laid over water and walked like gravel: see town.js bridges)
+  const open = (x, z) => inside(x, z) && (L.kind[idx(x, z)] !== WATER || L.road[idx(x, z)] === 3) && L.occ[idx(x, z)] <= 0;
   // Some ground is simply nicer to walk on (firm, dry, level). It is fixed per patch, so routes meander around the same soft spots.
   const rough = (i) => { const h = Math.imul((((i / N) | 0) >> 2) * 131 + ((i % N) >> 2) + 7, 2246822519) >>> 0, h2 = Math.imul(i + 3, 3266489917) >>> 0; return 0.8 + ((h >>> 9) & 255) / 255 * 0.5 + ((h2 >>> 11) & 255) / 255 * 0.12; };
   // What a step on a tile costs somebody choosing a way: the time it takes, and less again where there is a path to
@@ -201,7 +286,7 @@ export function tiles(S) {
   // (Grass pressed flat by others is taken as a way too, before it is firm: people follow a line they can see. That
   // is what draws scattered walkers onto one line instead of side by side.)
   let costs = null;
-  const price = (i) => { const k = L.kind[i], r = L.road[i], w = r ? 0 : L.wear[i], f = firmOf(w), g = trodOf(w); return (k === SHALLOW ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (r === 2 ? 0.29 : r === 1 ? 0.36 : (1 - 0.2 * g - 0.3 * f) / (1 + 0.2 * f)); };
+  const price = (i) => { const k = L.kind[i], r = L.road[i], w = r ? 0 : L.wear[i], f = firmOf(w), g = trodOf(w); return (k === SHALLOW && r !== 3 ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (r === 2 ? 0.29 : r === 1 || r === 3 ? 0.36 : (1 - 0.2 * g - 0.3 * f) / (1 + 0.2 * f)); };
   const layer = () => { if (!costs) { costs = new Float32Array(N * N); for (let j = 0; j < N * N; j++) costs[j] = price(j); } return costs; };
   const cost = (i) => layer()[i];
   // What a straight walk costs: the same sum, along the line.
@@ -209,7 +294,7 @@ export function tiles(S) {
   // Is the straight line walkable (no water, no walls)?
   function clear(ax, az, bx, bz) {
     const d = dist(ax, az, bx, bz), n = Math.ceil(d * 2);
-    for (let s = 1; s < n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; if (!open(x, z) || L.kind[idx(x, z)] === SHALLOW) return false; }
+    for (let s = 1; s < n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; if (!open(x, z) || (L.kind[idx(x, z)] === SHALLOW && L.road[idx(x, z)] !== 3)) return false; }
     return true;
   }
   // A* over the tile grid. Worn paths are cheaper, so traffic gathers into roads.
@@ -234,7 +319,7 @@ export function tiles(S) {
     const gx = goal % N, gz = (goal / N) | 0; gen++; hn = 0;
     // (open() and cost() read straight from the ground's arrays as they stand, the tiles here being whole numbers: this
     // loop is most of the work of finding a way, and it asks the same questions in the same order)
-    if (!costs) cost(0); const K = L.kind, O = L.occ, CO = costs;
+    if (!costs) cost(0); const K = L.kind, O = L.occ, CO = costs, RD = L.road;
     g[start] = 0; stamp[start] = gen; from[start] = -1; push(start, 0);
     let seen = 0, hit = false;
     while (hn && seen++ < 9000) {
@@ -244,8 +329,8 @@ export function tiles(S) {
         const nz = z + dz; if (nz < 0 || nz >= N) continue;
         for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dz) continue; const nx = x + dx; if (nx < 0 || nx >= N) continue;
-          const j = nz * N + nx; if (K[j] === WATER || O[j] > 0) continue;
-          if (dx && dz) { const a = z * N + nx, b = nz * N + x; if (K[a] === WATER || O[a] > 0 || K[b] === WATER || O[b] > 0) continue; }
+          const j = nz * N + nx; if ((K[j] === WATER && RD[j] !== 3) || O[j] > 0) continue;
+          if (dx && dz) { const a = z * N + nx, b = nz * N + x; if ((K[a] === WATER && RD[a] !== 3) || O[a] > 0 || (K[b] === WATER && RD[b] !== 3) || O[b] > 0) continue; }
           const ng = gi + CO[j] * (dx && dz ? 1.414 : 1);
           if (stamp[j] === gen && ng >= g[j]) continue;
           g[j] = ng; stamp[j] = gen; from[j] = i;

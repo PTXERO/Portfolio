@@ -67,6 +67,14 @@ export const BUILD = {
     ['drag the great stone to it', 20, { stone: 8 }, 'lift'],
     ['raise it upright', 14, { wood: 2 }, 'raise'],
     ['pack the footing', 6, { stone: 4 }, 'dig']] },
+  // (build 54) A plank bridge over a river, w x d tiles of water, along x or z (b.var: 0 or 1); its builders stand on the
+  // banks (b.ends) and its timber and stone are stacked on the near bank.
+  bridge: { w: 1, d: 1, steps: [
+    ['drive stakes to mark the crossing', 2, {}, 'dig'],
+    ['set the stone piers in the riverbed', 10, { wood: 4, stone: 8 }, 'lift'],
+    ['lay the beams from bank to bank', 8, { wood: 8 }, 'raise'],
+    ['plank the deck', 10, { wood: 8 }, 'hammer'],
+    ['fix the handrails', 4, { wood: 3 }, 'hammer']] },
 };
 // Everything a building needs in total, and the work in it.
 export const needOf = (kind) => { const out = {}; for (const [, , m] of BUILD[kind].steps) for (const k in m) out[k] = (out[k] || 0) + m[k]; return out; };

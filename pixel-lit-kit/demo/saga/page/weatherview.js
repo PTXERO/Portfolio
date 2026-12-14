@@ -2,10 +2,10 @@
 // trees, the sky's light through the day and the year, rain, snow lying and falling, and lightning: a bolt from the
 // cloud to what it strikes, its flash and the afterglow on the ground (build 35).
 import * as THREE from 'three';
-import { kitWind } from '../../../src/glsl.js?b=53';
-import { YEAR, SEASON } from '../sim.js?b=53';
-import { S, stage, cycle, ground2, K, time, view, TAU, hash, frame, light, wx } from './hub.js?b=53';
-import { ground, BLADES } from './groundview.js?b=53';
+import { kitWind } from '../../../src/glsl.js?b=54';
+import { YEAR, SEASON } from '../sim.js?b=54';
+import { S, stage, cycle, ground2, K, time, view, TAU, hash, frame, light, wx } from './hub.js?b=54';
+import { ground, BLADES } from './groundview.js?b=54';
 
 // --- the wind ------------------------------------------------------------------------
 // One wind for the grass, the trees, the bushes, the reeds and the corn, as the picture shows the weather. It is read from
@@ -14,6 +14,7 @@ import { ground, BLADES } from './groundview.js?b=53';
 // storm, a stiff breeze in rain, a light one in snow, and on a clear day calm and breezy by turns, changing over hours.
 let air = null; const windDir = new THREE.Vector2(0.8, 0.6); let windAngle = Math.atan2(0.6, 0.8);           // (air: the kit's wind uniforms, kitWind's, once the stage is made)
 const breeze = (h) => { const i = Math.floor(h), f = h - i, a = hash(i * 7919 + 101), s = f * f * (3 - 2 * f); return a + (hash((i + 1) * 7919 + 101) - a) * s; };
+export const airNow = () => air;                                                   // (build 54: the wind as the picture blows it, for the clouds)
 export const windOf = (W) => (Number.isFinite(W.wind) ? 0.3 + 2.7 * W.wind : W.kind === 'storm' ? 2.6 : W.kind === 'rain' ? 1.5 : W.kind === 'snow' ? 0.9 : 0.35 + 0.9 * breeze(S.t / 5));
 export function blow(W, dt) {
   air.uWind.value += (windOf(W) - air.uWind.value) * Math.min(1, dt * 0.4);                   // a gale builds and dies away; it does not snap

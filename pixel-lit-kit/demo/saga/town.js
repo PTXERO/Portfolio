@@ -1,17 +1,17 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=53';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=53';
-import { BUILD } from './build.js?b=53';
-import { num } from './legends.js?b=53';
-import { shapeVillage, shapeBuilding } from './shape.js?b=53';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=54';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=54';
+import { BUILD } from './build.js?b=54';
+import { num } from './legends.js?b=54';
+import { shapeVillage, shapeBuilding } from './shape.js?b=54';
 
-export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone' };
+export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
 // What moves somebody to build, said in their own words and in the chronicle's.
-const MOTIVE = { tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };
-const BECAUSE = { tent: 'needing a roof for the night', roof: 'tired of sleeping under canvas', seed: 'wanting seed in the ground', sheep: 'tired of chasing strays', bread: 'sick of porridge', spoil: 'after watching good food rot', water: 'tired of the long walk for water', wolves: 'after the wolves came', cold: 'after shivering through the cold', tools: 'for want of good tools', dead: 'for the dead', glory: 'so the old deeds would not be forgotten' };
+const MOTIVE = { ford: 'I am sick of wading the river', tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };
+const BECAUSE = { ford: 'tired of wading the river', tent: 'needing a roof for the night', roof: 'tired of sleeping under canvas', seed: 'wanting seed in the ground', sheep: 'tired of chasing strays', bread: 'sick of porridge', spoil: 'after watching good food rot', water: 'tired of the long walk for water', wolves: 'after the wolves came', cold: 'after shivering through the cold', tools: 'for want of good tools', dead: 'for the dead', glory: 'so the old deeds would not be forgotten' };
 const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8 };
 // How much each thing about a piece of ground matters, for each kind of building, to this particular person.
 const WEIGH = {
@@ -65,7 +65,7 @@ export function installTown(C) {
     if (kind === 'store' || (kind === 'hearth' && !v.has.store)) markYard(yardRect(kind, x, z), b.id, true);
     T.flush(); return b;
   }
-  function razed(b) { const v = village(b.v); for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); C.buildRev++; if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id || (p.io && p.io[0] === b.id)) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }      // (in it, or in its doorway: out of doors now)
+  function razed(b) { const v = village(b.v); if (b.kind === 'bridge') { for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) if (L.road[(b.z + dz) * N + b.x + dx] === 3) L.road[(b.z + dz) * N + b.x + dx] = 0; const f = (S.fords || []).find((o) => o.bridge === b.id); if (f) f.bridge = 0; T.flush(); } for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { L.occ[(b.z + dz) * N + b.x + dx] = 0; C.dirty.add((b.z + dz) * N + b.x + dx); } if (b.kind === 'store') for (let s = 0; s < 4; s++) markYard(yardRect('store', b.x, b.z, s), b.id, false); else if (b.kind === 'hearth') markYard(yardRect('hearth', b.x, b.z), b.id, false); S.buildings.splice(S.buildings.indexOf(b), 1); C.buildRev++; if (b.prog >= 1 && v.has[b.kind]) v.has[b.kind]--; for (const p of S.people) { if (p.in === b.id || (p.io && p.io[0] === b.id)) { p.in = 0; p.io = null; } if (p.proj === b.id) p.proj = 0; } T.flush(); }      // (in it, or in its doorway: out of doors now)
   // --- the goods yard -------------------------------------------------------------
   // Where a village piles its goods: before it has a storehouse, on the ground beside the fire; after, in front of the
   // storehouse door. That ground is kept: anyone may walk over it, but nothing is built, sown, planted or grown on it.
@@ -265,10 +265,13 @@ export function installTown(C) {
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: head.id, why: 'where the party stopped' }); head.proj = hearth.id;
     for (let i = 0; i < 4; i++) C.spawn('sheep', v.px + between(S, -2, 2), v.pz + between(S, -2, 2), { v: v.id, sex: i ? 'f' : 'm' });          // three ewes and a ram
     // Deer in the woods, and one wolf pack well away from the first fire.
-    const groves = S.trees.filter((t, i) => i % 23 === 0 && dist(t.x, t.z, v.x, v.z) > 18).slice(0, 7); S.groves = groves.map((g) => [g.x, g.z]);
+    // (build 54: in the second land the herds graze the open meadows, at the edge of the woods: the meadows the land's own
+    // rules leave open, taken in an order fixed by place, so that no die is cast for it)
+    const groves = (S.gen || 1) >= 2 ? meadows(v) : S.trees.filter((t, i) => i % 23 === 0 && dist(t.x, t.z, v.x, v.z) > 18).slice(0, 7); S.groves = groves.map((g) => [g.x, g.z]);
     for (const g of groves) for (let i = 0; i < 3; i++) C.spawn('deer', g.x + between(S, -2, 2), g.z + between(S, -2, 2), { hx: g.x, hz: g.z });
     const den = best(S.trees.filter((t, i) => i % 11 === 0), (t) => Math.min(dist(t.x, t.z, v.x, v.z), 60)); if (den) C.spawnPack(den.x, den.z, 3);
     C.oldTales(folk);                                                        // what they carried over the hills in their heads
+    if (C.known.on) C.known.told(folk, v.x, v.z);                          // (build 54: the party knows the ground round where it stopped)
     v.firsts.fire = emit('founding', `${folk.length} people came over the hills with what they could carry. ${nm(head)} chose where to stop: ${why.join(', and ')}. They called the place ${v.name}.`, { who: [head.id], v: v.id, x: v.x, z: v.z, w: 5, tale: { kind: 'founding', tone: 'wonder', hero: head.id, n: folk.length, x: v.name } });
     for (const p of folk) note(p, p === head ? `This is the place: ${why[0]}.` : `${head.name} says this is the place.`);
     C.weatherDaily(); C.postJobs(v);
@@ -321,6 +324,7 @@ export function installTown(C) {
     ['tools', 'smithy', (p, v, X) => !v.has.smithy && !X.kinds.smithy && X.other < X.limit && S.nodes.some((n) => n.type === 'ore' && dist(n.x, n.z, v.x, v.z) < 60)],
     ['dead', 'shrine', (p, v, X) => !v.has.shrine && !X.kinds.shrine && v.graves > 0 && v.pop >= 6 && X.other < X.limit],
     ['glory', 'monument', (p, v, X) => (v.has.monument || 0) < 2 && !X.kinds.monument && X.other < X.limit && S.t - (v.lastStone || -1e9) > YEAR * 2 && C.glory(v)],
+    ['ford', 'bridge', (p, v, X) => (S.gen || 1) >= 2 && !X.kinds.bridge && X.other < X.limit && v.pop >= 6 && S.t - (v.firsts.plan_bridge || -1e9) > 30 * 24],      // (a month at least between one bridge marked and the next)
   ];
   // How much ground the village needs under corn: a year of meals and a margin, at what a bed gave last time.
   const fieldsWanted = (v) => Math.ceil(v.pop * 3.05 * 365 * 1.2 / (12 * (v.perBed || 130))) + Math.min(3, v.hungerYears || 0) + (C.says(v, 'store') || C.says(v, 'bread') || C.says(v, 'seed') ? 1 : 0);      // a village that says "sow more than you need" does
@@ -346,6 +350,7 @@ export function installTown(C) {
     }
   };
   function propose(p, v, kind, k) {
+    if (kind === 'bridge') return proposeBridge(p, v);
     const s = chooseSite(p, v, kind), c = BUILD[kind];
     if (!s) { p.gripe[k] *= 0.6; note(p, `There is nowhere fit for ${NAME[kind]}.`); return false; }
     plan(p, 'found', [['go', s.x + c.w / 2, s.z + c.d + 0.5], ['face', s.x + c.w / 2, s.z], ['do', kind === 'tent' ? 45 : 200, 'hammer'], ['fx', 'mark', kind, s.x, s.z, k, s.why]], `${motive(p, k)}. I looked at ${s.looked} places. The one ${s.why[0] || 'that will do'} is best.`);
@@ -360,6 +365,78 @@ export function installTown(C) {
     if (kind === 'pen') { v.px = x + 2; v.pz = z + 1.5; }
     C.postJobs(v);
   };
+  // Seven meadows for the herds of a world of the second land: open grass the land's rules keep as meadow, with trees
+  // within 12 m (the woods' edge, for cover) and none within 3, at least 18 m from the first fire.
+  function meadows(v) {
+    const R = landRules(S.seed, N, S.gen), out = [];
+    for (let z = 6; z < N - 6; z += 5) for (let x = 6; x < N - 6; x += 5) {
+      if (L.kind[z * N + x] !== GRASS || !R.meadow(x, z) || dist(x, z, v.x, v.z) < 18) continue;
+      let near = 0, close = false; for (const t of S.trees) { const d = dist(t.x, t.z, x + 0.5, z + 0.5); if (d < 3) { close = true; break; } if (d < 12) near++; }
+      if (!close && near >= 3) out.push({ x: x + 0.5, z: z + 0.5, k: (Math.imul(x * 73856093 ^ z * 19349663, S.seed | 1) >>> 0) });
+    }
+    out.sort((a, b) => a.k - b.k); return out.slice(0, 7);
+  }
+  // --- bridges (build 54, worlds of the second generation) -------------------------------------------------------------
+  // Every time somebody wades shallow water the place is noted (S.fords: where, how often, and the hours of the wadings in the last ten days), and
+  // the wader's gripe 'ford' grows, more when it is cold or wet. Once it has grown far enough they go and look at the
+  // place their village wades most, and if enough people wade it and the water there is narrow enough, they mark out a
+  // bridge across it, saying why: how often people waded there in the last ten days, how wide the water is, how many came
+  // out soaked in the cold. The bridge is built like any building (build.js: steps, each with its work, the timber and
+  // stone carried to it first, any builder taking up the next step), and once its last step is done its deck (L.road 3)
+  // is walked like gravel over the water, so the way across is shorter and dry.
+  const TEN = 240, SPAN = 9, WADE = 0.12;
+  const fordOf = (id) => (S.fords || []).find((f) => f.id === id);
+  const wadesIn = (f, hours) => f.log.reduce((n, h) => n + (S.t - h <= hours ? 1 : 0), 0);
+  C.waded = (p, x, z) => {
+    if (p.age < ADULT || !p.village) return;
+    const F = S.fords || (S.fords = []); let f = best(F.filter((o) => dist(o.x, o.z, x, z) < 7), (o) => -dist(o.x, o.z, x, z));
+    if (!f) { f = { id: S.next++, x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5, n: 0, cold: 0, log: [], bridge: 0 }; F.push(f); }
+    const cold = S.weather.temp < 8 || S.weather.kind !== 'clear';
+    f.n++; if (cold) f.cold++; f.log.push(S.t); while (S.t - f.log[0] > TEN) f.log.shift();
+    if (!f.bridge) { gripe(p, 'ford', WADE * (cold ? 1.6 : 1)); p.ford = f.id; }
+  };
+  // The water to span at (x, z): straight across along x or along z, from the last dry tile on one bank to the first on
+  // the other, whichever is shorter, if it is no more than SPAN tiles and both banks are open ground inside the valley.
+  function spanAt(x, z) {
+    const tx = Math.floor(x), tz = Math.floor(z), wet = (a, b) => T.inside(a, b) && L.kind[b * N + a] <= SHALLOW, dry = (a, b) => a >= 2 && b >= 2 && a <= N - 3 && b <= N - 3 && L.kind[b * N + a] >= SAND && L.occ[b * N + a] <= 0;
+    if (!wet(tx, tz)) return null;
+    let out = null;
+    for (const [ax, az] of [[1, 0], [0, 1]]) {
+      let lo = 0, hi = 0; while (lo < SPAN && wet(tx - ax * (lo + 1), tz - az * (lo + 1))) lo++; while (hi < SPAN && wet(tx + ax * (hi + 1), tz + az * (hi + 1))) hi++;
+      const len = lo + hi + 1, x0 = tx - ax * lo, z0 = tz - az * lo, x1 = tx + ax * hi, z1 = tz + az * hi;
+      if (len > SPAN || !dry(x0 - ax, z0 - az) || !dry(x1 + ax, z1 + az)) continue;
+      if (S.buildings.some((b) => b.kind === 'bridge' && b.x <= x1 + 2 && b.x + b.w >= x0 - 2 && b.z <= z1 + 2 && b.z + b.d >= z0 - 2)) continue;
+      if (!out || len < out.len) out = { len, dir: ax ? 0 : 1, x: Math.min(x0, x1), z: Math.min(z0, z1), w: ax ? len : 1, d: ax ? 1 : len, ends: [[x0 - ax + 0.5, z0 - az + 0.5], [x1 + ax + 0.5, z1 + az + 0.5]] };
+    }
+    return out;
+  }
+  C.spanAt = spanAt;
+  function proposeBridge(p, v) {
+    const near = (S.fords || []).filter((f) => !f.bridge && dist(f.x, f.z, v.x, v.z) < 60), f = best(near, (o) => wadesIn(o, TEN) * 10 + (o.id === p.ford ? 1 : 0)), n = f ? wadesIn(f, TEN) : 0;
+    if (!f || n < 12) { p.gripe.ford *= 0.5; note(p, 'Not enough of us wade there to need a bridge.'); return false; }
+    const s = spanAt(f.x, f.z);
+    if (!s) { p.gripe.ford *= 0.5; f.wide = (f.wide || 0) + 1; note(p, 'The water is too wide there to bridge.'); return false; }
+    const [ex, ez] = s.ends[0];
+    plan(p, 'found', [['go', ex, ez], ['face', s.ends[1][0], s.ends[1][1]], ['do', 240, 'dig'], ['fx', 'markBridge', f.id, s.x, s.z, s.w, s.d, s.dir]],
+      `${MOTIVE.ford}. People waded across there ${num(n)} times in ten days, and the water is only ${num(s.len)} ${s.len === 1 ? 'stride' : 'strides'} wide.`);
+  }
+  FX.markBridge = (p, fid, x, z, w, d, dir) => {
+    const v = village(p.village), f = fordOf(fid), s = f && spanAt(f.x, f.z);
+    if (!f || f.bridge || !s || s.x !== x || s.z !== z || s.w !== w || s.d !== d) { note(p, 'The crossing is not as I thought. It will want looking at again.'); return false; }
+    const n = wadesIn(f, TEN), cold = f.log.length ? f.cold : 0, first = !v.firsts.plan_bridge; v.firsts.plan_bridge = S.t;
+    const why = [`people waded across there ${num(n)} times in ten days`, `the water is only ${num(s.len)} ${s.len === 1 ? 'stride' : 'strides'} wide`];
+    if (cold >= 3) why.push(`${num(cold)} wadings there were in the cold or wet`);
+    const ev = emit('plan', `${nm(p)}, ${BECAUSE.ford}, marked out a crossing for ${NAME.bridge}: ${why.join(' and ')}.`, { who: [p.id], v: v.id, x: x + w / 2, z: z + d / 2, w: first ? 2 : 1, d: { ford: f.id, wades: n, span: s.len } });
+    const b = shapeBuilding({ id: S.next++, kind: 'bridge', v: v.id, x, z, w, d, prog: 0, step: 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: p.id, why: why.join(' and '), ev, t: S.t, var: dir, hp: 1, by: {} });
+    b.ford = f.id; b.ends = s.ends; b.span = s.len; b.gripe = 'ford';
+    S.buildings.push(b); C.buildRev++; f.bridge = b.id;
+    p.proj = b.id; p.gripe.ford = 0;
+    for (const q of S.people) if (q.village === v.id && q.ford === f.id) q.gripe.ford = Math.min(q.gripe.ford || 0, 0.5);      // (those who wade there know it is in hand)
+    T.flush(); C.postJobs(v);
+  };
+  // A bridge finished: its deck is laid over the water (work.js complete calls this before telling of it).
+  C.bridgeDone = (b) => { for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { const i = (b.z + dz) * N + b.x + dx; L.road[i] = 3; C.dirty.add(i); } T.flush(); };
+  C.fordOf = fordOf; C.wadesIn = wadesIn;
   // How much somebody cares about work on another person's building: kin and friends turn out for each other.
   C.cares = (p, job) => {
     if (job.owner === p.id || job.owner === p.spouse) return 1.5;
@@ -1117,6 +1194,7 @@ export function installTown(C) {
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: p.id, why: 'where the party stopped' }); p.proj = hearth.id;
     v.head = p.id; p.renown += 3;
     const said = !t ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.` : p.id === t.lead ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} to new ground and lit the first fire of ${v.name} there.` : `${nm(p)} lit the first fire of ${v.name} on new ground, and ${folk.length} people of ${from ? from.name : 'the wild'} came out to it.`;
+    if (C.known.on) C.known.told(folk, v.x, v.z);
     v.firsts.fire = emit('founding', said, { who: [p.id], v: v.id, x: v.x, z: v.z, because: t ? [v.went, v.why] : [v.why], w: 5, d: t ? { trip: t.id } : undefined, tale: { kind: 'founding', tone: 'wonder', hero: p.id, n: folk.length, x: v.name, heard: from ? [from.id] : [] } });
     if (t) t.end = S.t;
     C.postJobs(v);

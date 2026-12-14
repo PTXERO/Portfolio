@@ -2,16 +2,16 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=53';
-import { landOf, CH, pieceOf } from '../land.js?b=53';
-import { HELPS } from '../sim.js?b=53';
-import { needBy } from '../build.js?b=53';
-import { PILE, pileAt, yardSpot } from '../work.js?b=53';
-import * as P from './props.js?b=53';
-import * as G from './stages.js?b=53';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=53';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=53';
-import { snow, snowFell } from './weatherview.js?b=53';
+import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=54';
+import { landOf, CH, pieceOf } from '../land.js?b=54';
+import { HELPS } from '../sim.js?b=54';
+import { needBy } from '../build.js?b=54';
+import { PILE, pileAt, yardSpot } from '../work.js?b=54';
+import * as P from './props.js?b=54';
+import * as G from './stages.js?b=54';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=54';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=54';
+import { snow, snowFell } from './weatherview.js?b=54';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = ['#b9a27a', '#a8846a', '#8fa08a'];
 const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
@@ -111,7 +111,7 @@ function nearOf(what, box) {
 }
 // The pieces of land past the valley's rim that a box touches, worked out from position alone (land.js landOf).
 let land = null;
-export const landNow = () => (land && land.seed === S.seed && land.N === N ? land : (land = landOf(S.seed, N)));
+export const landNow = () => (land && land.seed === S.seed && land.N === N && land.gen === (S.gen || 1) ? land : (land = landOf(S.seed, N, S.gen || 1)));
 function farPieces(box) {
   const L = landNow(), out = [];
   for (let cz = pieceOf(box[1]); cz <= pieceOf(box[3]); cz++) for (let cx = pieceOf(box[0]); cx <= pieceOf(box[2]); cx++) if (!L.home(cx, cz)) out.push(farGrown(L.piece(cx, cz)));
@@ -165,7 +165,9 @@ export function syncStatics(inView, budget = Infinity) {
       continue;
     }
     const kind = b.kind, def = G.BUILDING[kind];
-    keep(`b${b.id}`, () => { const sh = sheet(sheetName(b), () => G.makeBuilding(kind, optOf(b)), 1), pose = shadowPose(sh); const s = place(sh, cx, cz, { caster: shadow(sh), casterPose: pose, glow: def.glow ?? 1.5 }); s.pose0 = pose; s.frame(sh.model.frameOf(b.step, frac(b))); return [s]; }, (s, e) => { e.b = b; e.own ||= s[0].sheet; if (LOOKS[kind]) dress(s[0], e, b, lookOf(b, night, awake, snowy), budget, t0); });
+    // (build 54) a bridge: one sprite to a tile of the water it spans, all at the same step of the work, turned to run its way
+    if (kind === 'bridge') keep(`b${b.id}`, () => Array.from({ length: b.w * b.d }, (_, i) => prop('bridge', () => G.makeBuilding('bridge'), b.x + (b.var ? 0 : i) + 0.5, b.z + (b.var ? i : 0) + 0.5, 4).row(b.var ? 1 : 0)), (s) => { const f = s[0].sheet.model.frameOf(b.step, frac(b)); for (const x of s) x.frame(f); });
+    else keep(`b${b.id}`, () => { const sh = sheet(sheetName(b), () => G.makeBuilding(kind, optOf(b)), 1), pose = shadowPose(sh); const s = place(sh, cx, cz, { caster: shadow(sh), casterPose: pose, glow: def.glow ?? 1.5 }); s.pose0 = pose; s.frame(sh.model.frameOf(b.step, frac(b))); return [s]; }, (s, e) => { e.b = b; e.own ||= s[0].sheet; if (LOOKS[kind]) dress(s[0], e, b, lookOf(b, night, awake, snowy), budget, t0); });
     if (!done) {
       // what has been carried to the site and not yet built in
       const used = b.step > 0 ? needBy(kind, b.step - 1) : {}, to = pileAt(b), left = (res) => Math.max(0, (b.got[res] || 0) - (used[res] || 0));

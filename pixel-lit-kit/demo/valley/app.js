@@ -4,23 +4,23 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=53';
-import { createMoments } from './moments.js?b=53';
-import { createFollows } from './follows.js?b=53';
-import * as read from './read.js?b=53';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=53';
-import * as people from './people.js?b=53';
-import * as stories from './stories.js?b=53';
-import * as away from './away.js?b=53';
-import * as tree from './tree.js?b=53';
-import * as powers from './powers.js?b=53';
-import * as tales from './tales.js?b=53';
-import * as you from './you.js?b=53';
-import * as tags from './tags.js?b=53';
-import * as map from './map.js?b=53';
-import * as intro from './intro.js?b=53';
-import * as share from './share.js?b=53';
-import * as influence from './influence.js?b=53';
+import { startWorld } from './world.js?b=54';
+import { createMoments } from './moments.js?b=54';
+import { createFollows } from './follows.js?b=54';
+import * as read from './read.js?b=54';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=54';
+import * as people from './people.js?b=54';
+import * as stories from './stories.js?b=54';
+import * as away from './away.js?b=54';
+import * as tree from './tree.js?b=54';
+import * as powers from './powers.js?b=54';
+import * as tales from './tales.js?b=54';
+import * as you from './you.js?b=54';
+import * as tags from './tags.js?b=54';
+import * as map from './map.js?b=54';
+import * as intro from './intro.js?b=54';
+import * as share from './share.js?b=54';
+import * as influence from './influence.js?b=54';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };

@@ -3,9 +3,9 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane } from './props.js?b=53';
-import { BUILD } from '../build.js?b=53';
-import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=53';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane } from './props.js?b=54';
+import { BUILD } from '../build.js?b=54';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=54';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#a08655', '#7d6640'], LEAF = '#5a3f2c', WETCLAY = '#85523c', CUT = '#c9a877';
@@ -404,12 +404,23 @@ function monument(S) {
   S.add(set(...[1.6, 1.85, 2.1].map((y) => at(box(0.16 - (y - 1.6) * 0.1, 0.05, 0.03, P.stoneDark), 0, y, 0.27 - (y - 1.6) * 0.045))), 4, 'whole');
 }
 
+// (build 54) One tile of a plank bridge, along x: stakes and a rope across the water where it will go, stone piers set in
+// the riverbed on either side, two beams laid over them, the deck planked across, posts and a handrail. A bridge is drawn
+// as a row of these, one to a tile of water, turned to run the way the bridge runs (statics.js).
+function bridge(S) {
+  S.add(set(at(box(0.07, 0.5, 0.07, P.timberLight), -0.45, 0.1, -0.5), at(box(0.07, 0.5, 0.07, P.timberLight), -0.45, 0.1, 0.5), at(box(0.07, 0.5, 0.07, P.timberLight), 0.45, 0.1, -0.5), at(box(0.07, 0.5, 0.07, P.timberLight), 0.45, 0.1, 0.5),
+    at(box(0.98, 0.03, 0.03, ROPE), 0, 0.3, -0.5), at(box(0.98, 0.03, 0.03, ROPE), 0, 0.3, 0.5)), 0, '', 3);
+  for (const z of [-0.42, 0.42]) S.add(set(at(blob(0.2, P.stoneDark, 3 + (z > 0 ? 1 : 0), 0, 0.3), 0, 0.02, z), at(blob(0.15, P.stone, 5, 0, 0.3), 0.08, 0.2, z), at(cyl(0.11, 0.13, 0.3, P.stone, 6), 0, 0.22, z)), 2);
+  for (const z of farFirst([[0, -0.36], [0, 0.36]]).map((q) => q[1])) S.add(at(box(1.02, 0.12, 0.12, P.timberDark), 0, 0.38, z), 3);
+  for (let i = 0; i < 5; i++) S.add(at(box(0.18, 0.05, 1.0, i % 2 ? P.timberLight : P.timber), -0.4 + i * 0.2, 0.465, 0), 4);
+  for (const z of [-0.47, 0.47]) S.add(set(at(box(0.07, 0.45, 0.07, P.timber), -0.45, 0.7, z), at(box(0.07, 0.45, 0.07, P.timber), 0.45, 0.7, z), at(box(1.0, 0.06, 0.06, P.timberLight), 0, 0.9, z)), 5);
+}
 // Sprite sizes: the cell each kind is baked in (24 pixels to the tile, one direction).
 // A baked cell reaches only an eighth of its height below the model's origin, so a cell has to be eight times the
 // number of pixel rows the near corner of the ground plan comes down the screen: that, not the width, sets these.
 export const BUILDING = {
   tent: { cell: 152 }, hearth: { cell: 80 }, hut: { cell: 144 }, store: { cell: 184 }, pen: { cell: 272 }, well: { cell: 80 }, oven: { cell: 88, glow: 1.8 },
-  smithy: { cell: 144, glow: 2 }, loom: { cell: 144 }, shrine: { cell: 120, glow: 2 }, tower: { cell: 112, glow: 2 }, monument: { cell: 112 },
+  smithy: { cell: 144, glow: 2 }, loom: { cell: 144 }, shrine: { cell: 120, glow: 2 }, tower: { cell: 112, glow: 2 }, monument: { cell: 112 }, bridge: { cell: 80 },
 };
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
@@ -429,6 +440,7 @@ export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a
     case 'shrine': shrine(S); break;
     case 'tower': tower(S); break;
     case 'monument': monument(S); break;
+    case 'bridge': bridge(S); break;
     default: marker(S, 0.45, 0.45, 0, 99);
   }
   return S.done();

@@ -4,7 +4,7 @@
 // again (a few hundred are remembered for whoever keeps looking at the same ground).
 //
 // Inside the valley each piece also sleeps (naps, below). Pure data and functions with no rendering, like world.js.
-import { landRules, regrowRect, WATER, GRASS } from './world.js?b=53';
+import { landRules, regrowRect, WATER, GRASS } from './world.js?b=54';
 
 export const CH = 20;                  // a piece of land is 20 metres (tiles) square; the valley of 120 is six by six
 export const MARGIN = 10;              // a villager this near a piece (metres from its edge) keeps it awake
@@ -15,8 +15,8 @@ export const pieceOf = (x) => Math.floor(x / CH);
 // piece's tiles (kind, fert: CH*CH, row by row) and what first grows on it (trees, nodes, in the valley's own coordinates),
 // exactly as generate() would have put them had the valley been that much larger. home(cx, cz): the piece is the valley's.
 const KEEP = 160;
-export function landOf(seed, N) {
-  const R = landRules(seed, N), cache = new Map();
+export function landOf(seed, N, gen = 1) {
+  const R = landRules(seed, N, gen), cache = new Map();
   const home = (cx, cz) => cx >= 0 && cz >= 0 && cx * CH < N && cz * CH < N;
   function piece(cx, cz) {
     const key = cx * 65536 + cz; let p = cache.get(key);
@@ -32,14 +32,62 @@ export function landOf(seed, N) {
   }
   // one tile anywhere: [kind, fert]
   const tileAt = (x, z) => R.tile(Math.floor(x), Math.floor(z));
-  return { seed, N, CH, home, piece, tileAt, cached: () => cache.size };
+  return { seed, N, gen, CH, home, piece, tileAt, cached: () => cache.size };
 }
 
 // --- the known world -----------------------------------------------------------------------------------------------------
-// What the living know of the land: today, the valley they were born in (nobody has yet gone past its rim and come back
-// to tell of it: scouts, build 50 of the plan, will widen it). As pieces: [cx0, cz0, cx1, cz1], the last exclusive.
+// What the living know of the land. In a world of the first generation that is the valley they were born in, all of it,
+// and nothing past its rim (nobody has yet gone past it and come back to tell of it). In a world of the second (build 54,
+// S.gen 2) it is kept piece by piece (S.known): each piece of the valley remembers the last few living people who walked
+// on it or within MARGIN of it (KNOW of them, with the hour each was last there). A piece is known while one of them is
+// alive and was there within FORGET hours: so the land closes again, slowly, over ground nobody living remembers. The
+// first party know the land round where they stopped: they looked it over before they chose it (TOLD metres round the
+// fire, recorded as each of them having been there that hour). The picture's clouds and the map show exactly this.
+export const KNOW = 4, FORGET = 2 * 365 * 24, TOLD = 26;
+const knownGen = (S) => (S.gen || 1) >= 2;
+// is piece c (of the valley's n x n) known now? alive(id): is that person living
+export function pieceKnown(S, c, alive) {
+  const K = S.known; if (!K) return true;
+  for (let k = 0; k < KNOW; k++) { const id = K.who[c * KNOW + k]; if (id > 0 && S.t - K.when[c * KNOW + k] < FORGET && alive(id)) return true; }
+  return false;
+}
+const aliveIn = (S) => { const m = new Map(); for (const p of S.people) if (!p.gone) m.set(p.id, 1); return (id) => m.has(id); };
+// The known pieces as a mask over [cx0, cz0, cx1, cz1] (the last exclusive), and that box: the valley's pieces.
 export function knownPieces(S) { const n = Math.ceil(S.N / CH); return [0, 0, n, n]; }
-export const knownAt = (S, x, z) => x >= 0 && z >= 0 && x < S.N && z < S.N;
+export function knownMask(S) {
+  const n = Math.ceil(S.N / CH), out = new Uint8Array(n * n);
+  if (!knownGen(S) || !S.known) { out.fill(1); return out; }
+  const alive = aliveIn(S); for (let c = 0; c < n * n; c++) out[c] = pieceKnown(S, c, alive) ? 1 : 0;
+  return out;
+}
+export function knownAt(S, x, z, mask = null) {
+  if (!(x >= 0 && z >= 0 && x < S.N && z < S.N)) return false;
+  if (!knownGen(S) || !S.known) return true;
+  const n = Math.ceil(S.N / CH), c = pieceOf(z) * n + pieceOf(x);
+  return mask ? !!mask[c] : pieceKnown(S, c, aliveIn(S));
+}
+// The record kept as the world goes (second generation only): been(p, x, z) at each end of every walk. Who first knew a
+// piece and since when is not kept; who knows it now is.
+export function installKnown(C) {
+  const S = C.S, N = S.N, n = Math.ceil(N / CH), count = n * n;
+  if (!knownGen(S)) return { been: () => {}, told: () => {}, on: false };
+  if (!S.known || !S.known.who || S.known.who.length !== count * KNOW) S.known = { who: new Int32Array(count * KNOW), when: new Int32Array(count * KNOW) };
+  const K = S.known;
+  // person id was at piece c at hour h: they take (or refresh) a place among its rememberers, pushing out the one there
+  // longest ago (a dead one first)
+  function put(c, id, h) {
+    let slot = -1, old = Infinity;
+    for (let k = 0; k < KNOW; k++) { const j = c * KNOW + k; if (K.who[j] === id) { slot = j; break; } const age = K.who[j] <= 0 || !C.living(K.who[j]) ? -Infinity : K.when[j]; if (age < old) { old = age; slot = j; } }
+    K.who[slot] = id; K.when[slot] = h;
+  }
+  const been = (p, x, z) => {
+    const h = Math.floor(S.t), a = Math.max(0, pieceOf(x - MARGIN)), b = Math.min(n - 1, pieceOf(x + MARGIN)), e = Math.max(0, pieceOf(z - MARGIN)), f = Math.min(n - 1, pieceOf(z + MARGIN));
+    for (let q = e; q <= f; q++) for (let r = a; r <= b; r++) put(q * n + r, p.id, h);
+  };
+  // the party that chose a place had looked over the land round it
+  const told = (folk, x, z) => { const h = Math.floor(S.t); for (let c = 0; c < count; c++) { const cx = (c % n) * CH + CH / 2, cz = ((c / n) | 0) * CH + CH / 2; if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= TOLD + CH / 2) for (const p of folk.slice(0, KNOW)) put(c, p.id, h); } };
+  return { been, told, on: true };
+}
 
 // --- land that sleeps ----------------------------------------------------------------------------------------------------
 // Each day the grass takes back the footprints and ash cools (wild.js). That is the land's own daily work, and in a

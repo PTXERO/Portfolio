@@ -4,20 +4,20 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=53';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=53';
-import { installLore } from './lore.js?b=53';
-import { installLegends, num } from './legends.js?b=53';
-import { installTown } from './town.js?b=53';
-import { installWork } from './work.js?b=53';
-import { installWild } from './wild.js?b=53';
-import { installSick, ILL } from './sick.js?b=53';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=53';
-import { installStats, profiler, within, hashText } from './stats.js?b=53';
-import { installNaps } from './land.js?b=53';
-import { installStory } from './story.js?b=53';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=54';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=54';
+import { installLore } from './lore.js?b=54';
+import { installLegends, num } from './legends.js?b=54';
+import { installTown } from './town.js?b=54';
+import { installWork } from './work.js?b=54';
+import { installWild } from './wild.js?b=54';
+import { installSick, ILL } from './sick.js?b=54';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=54';
+import { installStats, profiler, within, hashText } from './stats.js?b=54';
+import { installNaps, installKnown } from './land.js?b=54';
+import { installStory } from './story.js?b=54';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=53';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=54';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -55,16 +55,21 @@ function grownUp(S) {
 // opts.keepYears (build 48, for tests only): how many whole years before this one keep their lines in the living world
 // (one unless told; Infinity: no year is ever sealed, every line kept, as before build 48). The world lives the same
 // either way (test/saga/AN.cjs): only the record is moved.
-export function createSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepYears = 1 } = {}) {
+// gen (build 54): which rules a new world's land is born of. 1, the first land (every world before build 54, and still
+// the default); 2, the second (world.js landRules2: rivers that join and end in lakes, woods thick by the water, open
+// meadows), and with it the known land kept piece by piece (land.js installKnown) and bridges built where people keep
+// wading (town.js). Kept with the world as S.gen only when 2, so a world of the first generation is as it always was.
+export function createSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepYears = 1, gen = 1 } = {}) {
   const fresh = !state;
   let S;
   if (state) { S = typeof state === 'string' ? unpack(state) : state; shapeWorld(S); if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
   else {
-    const g = generate(seed, N);
+    const g = generate(seed, N, gen);
     S = { version: 3, seed, rng: (seed * 7919 + 13) | 0, ms: 6 * MS, t: 6, N, next: 1, seq: 0, hourAt: 7 * MS, fireAt: 0,
       land: { kind: g.kind, fert: g.fert, wear: g.wear, occ: g.occ, burnt: g.burnt, trail: new Uint8Array(TRAIL * TRAIL * N * N), road: new Uint8Array(N * N), paved: new Uint8Array(TRAIL * TRAIL * N * N) }, sites: g.sites.slice(0, 60),
       trees: [], nodes: [], items: [], animals: [], packs: [], lamps: [], people: [], dead: {}, bodies: [], villages: [], buildings: [], graves: [], fires: [], events: [], tales: [], places: [], rumours: [], hist: [],
       weather: { kind: 'clear', dry: 0, temp: 5, base: 5, dev: 0, cold: 0, settled: 0 }, tension: 0, lastInc: 0, gods: 0 };
+    if (gen >= 2) S.gen = gen;
     for (const t of g.trees) S.trees.push(lifeOf({ id: S.next++, ...t }));
     for (const n of g.nodes) S.nodes.push({ id: S.next++, ...n });
     grownUp(S);
@@ -75,6 +80,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const C = { S, T, inc: {}, FX: {}, dirty: new Set(), flash: [], stalls: 0, aniById, prof: prof ? profiler(S) : null, CAP: cap, KEEPY: keepYears };
   // (build 53: the land's pieces, and which of them sleep: land.js. stir(i): something touched tile i's ground)
   C.naps = installNaps(C); C.stir = C.naps.stir;
+  C.known = installKnown(C);                                               // (build 54: second generation only)
   C.living = (id) => byId.get(id) || null;
   C.anyone = (id) => byId.get(id) || S.dead[id] || null;
   C.members = (v) => S.people.filter((p) => p.village === v.id && !p.gone);
@@ -302,9 +308,10 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   function halt(o) { const g = o.leg; if (!g) return; locate(o); tread(g[0], g[1], o.x, o.z); o.leg = null; }
   function startLeg(p, x1, z1, mode) {
     const dx = x1 - p.x, dz = z1 - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < 1e-4) return false;
-    const v = speed(p, mode), n = Math.max(1, Math.ceil(d / 0.5)), mud = S.weather.kind !== 'clear' || !!S.weather.wet; let secs = 0, wade = false;
-    for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = p.x + dx * f, z = p.z + dz * f, i = T.inside(x, z) ? T.idx(x, z) : -1, kd = i < 0 ? GRASS : L.kind[i]; if (kd === SHALLOW) wade = true; secs += d / n / (v * (kd === SHALLOW ? 0.45 : kd === ROCK ? 0.8 : i < 0 ? 1 : paceOn(L, i, mud))); }
-    if (wade) C.sickSoak(p, 'river');                                     // (wading the shallows in the cold: wet for hours after)
+    const v = speed(p, mode), n = Math.max(1, Math.ceil(d / 0.5)), mud = S.weather.kind !== 'clear' || !!S.weather.wet; let secs = 0, wade = false, wx = 0, wz = 0;
+    for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = p.x + dx * f, z = p.z + dz * f, i = T.inside(x, z) ? T.idx(x, z) : -1, kd = i < 0 ? GRASS : L.kind[i] === SHALLOW && L.road[i] === 3 ? SAND : L.kind[i]; if (kd === SHALLOW && !wade) { wade = true; wx = x; wz = z; } secs += d / n / (v * (kd === SHALLOW ? 0.45 : kd === ROCK ? 0.8 : i < 0 ? 1 : paceOn(L, i, mud))); }
+    if (wade) { C.sickSoak(p, 'river'); if (C.known.on) C.waded(p, wx, wz); }      // (wading the shallows in the cold: wet for hours after; build 54: and a ford noted)
+    if (C.known.on) { C.known.been(p, p.x, p.z); C.known.been(p, x1, z1); }        // (build 54: the land a walker has seen)
     p.heading = Math.atan2(dx, dz); p.leg = [p.x, p.z, S.ms, x1, z1, S.ms + Math.max(1, Math.round(secs * 1000))]; p.act = mode === 'run' ? 'run' : mode === 'sneak' ? 'sneak' : 'walk'; wake(p, 0, p.leg[5]);
     if (waiting.size) watchFor(p);                                       // (anyone waiting at their door sees them come into sight)
     { const t = p.task; if (t && t.game && !t.here) gamesStirred.add(t.game); }      // (one walking over to a game: those there waiting for them look again; see playLine)

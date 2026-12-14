@@ -153,6 +153,10 @@ async function phone(browser) {
   await page.touchscreen.tap(past[0], past[1]); await settle(700);
   const said = await page.evaluate(() => document.body.innerText.match(/[^\n]*past the rim of the valley[^\n]*/)?.[0] || '');
   check('no edge: the picture goes past the valley\'s rim, and a tap there says it is land nobody living knows', rim.x < -20 && Math.abs(rim.z - 50) < 3 && /No one living has been here/.test(said), `at ${rim.x.toFixed(1)}, ${rim.z.toFixed(1)}: "${said.slice(0, 90)}"`);
+  // (build 54) clouds over the land nobody living knows: drawn past the rim, and where the picture clouds the land is
+  // exactly where the world's record says nobody knows it (every piece round the valley and in it)
+  const fog = await page.evaluate(() => { const W = window.valley.W, S = window.valley.sim.S, N = S.N; let bad = 0, n = 0; for (let z = -30; z < N + 30; z += 10) for (let x = -30; x < N + 30; x += 10) { n++; const inV = x >= 0 && z >= 0 && x < N && z < N; if (W.fogAt(x, z) !== !inV) bad++; } return { shown: W.cloudsShown(), bad, n, said: '' }; });
+  check('clouds: land past the rim lies under drifting clouds, and the clouds lie exactly over the land nobody living knows (a world of the first land: all of the valley is known)', fog.shown && fog.bad === 0, `shown ${fog.shown}, ${fog.bad} of ${fog.n} places wrong`);
   await look('beyond'); await shot('beyond-phone');
   await page.evaluate(() => { const A = window.valley, v = A.sim.S.villages[0]; A.W.focusOn(v.x, v.z); }); await settle(300);
 
