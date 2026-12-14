@@ -936,3 +936,11 @@ body[data-age] #picture{filter:sepia(.45) saturate(.8)}
 /* (a long line under a picture: it scrolls in its own box from its top, not out over the picture) */
 #recap .txt{align-content:safe end}
 #recap .frame.story .txt h2,#recap .frame.mem .txt h2{font-size:clamp(1.25rem,5.4vw,1.75rem)}
+/* (build 56) Hasten and a blessing: the hastened tag on a card gleams in once; a blessed village's card glows softly */
+.spedtag{display:inline-flex;align-items:center;gap:4px;color:var(--ember);font-weight:600}
+.spedtag .px{width:14px;height:14px}
+.doing.sped .spedtag{background:linear-gradient(90deg,transparent 0,rgba(242,183,5,.45) 50%,transparent 100%) no-repeat;background-size:200% 100%;animation:shim 1.4s ease-out 1}
+.card.blessed{border:1px solid rgba(242,183,5,.55);box-shadow:0 0 0 0 rgba(242,183,5,.35);animation:blessglow 3s ease-in-out infinite}
+.card.blessed .px{width:18px;height:18px;vertical-align:-3px}
+@keyframes blessglow{50%{box-shadow:0 0 14px 2px rgba(242,183,5,.35)}}
+.aim-bottom .aimno{margin:6px 0 0;font-size:.8125rem;color:var(--ink2)}

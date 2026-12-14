@@ -3,11 +3,11 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=55';
-import { NAME } from '../saga/town.js?b=55';
-import { ILL } from '../saga/sick.js?b=55';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=55';
-import { cap, many } from './dom.js?b=55';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=56';
+import { NAME } from '../saga/town.js?b=56';
+import { ILL } from '../saga/sick.js?b=56';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=56';
+import { cap, many } from './dom.js?b=56';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -59,7 +59,7 @@ export function person(sim, id) {
     mind: (p.mind || []).slice().reverse().map(([ms, text]) => ({ at: time12((ms / MS) % 24), text })),
     needs: NEEDS.map(([k, label]) => { const x = Math.max(0, Math.min(1, p.need[k] ?? 0)); return { label, v: x, word: x < 0.25 ? 'low' : x < 0.5 ? 'so-so' : 'fine' }; }),
     body: [p.sick ? cap(ILL[p.sick.k]?.ing || 'sick') : '', p.preg ? 'Expecting a child' : '', ...(p.wounds || []).map((w) => `A wounded ${w.part}`)].filter(Boolean),
-    court: sim.story.courting(id), taught: taughtBy(sim, p), grudges: sim.story.grudges ? sim.story.grudges(id) : [] };
+    court: sim.story.courting(id), hastened: sim.story.hastened(id), taught: taughtBy(sim, p), grudges: sim.story.grudges ? sim.story.grudges(id) : [] };
 }
 // "Taught by": whom somebody had their tales from, as their own memory of each tale has it (p.lore: who told it them).
 export function taughtBy(sim, p) {
@@ -85,11 +85,12 @@ export function villagePage(sim, id) {
   ];
   return { id, name: v.name, pop: v.pop, x: v.x, z: v.z, head: head ? row(sim, head) : null, facts, hist,
     founded: hist && hist.founded ? hist.founded : null, people: S.people.filter((p) => p.village === id && !p.gone).map((p) => row(sim, p)).sort((a, b) => (a.name < b.name ? -1 : 1)),
-    ways: sim.story.customs().filter((c) => c.keep.some((k) => k.v === id)) };
+    ways: sim.story.customs().filter((c) => c.keep.some((k) => k.v === id)), blessing: sim.story.blessing(id) };
 }
 
 // --- what a tap on the picture finds (the refs hub.pick gives) -----------------------------------------------------------
 const KIND = { hearth: 'The fire', hut: 'Home', tent: 'Tent', field: 'Field', store: 'Storehouse', pen: 'Sheep pen', well: 'Well', oven: 'Bread oven', smithy: 'Smithy', loom: 'Weaving shed', shrine: 'Shrine', tower: 'Watchtower', monument: 'Standing stone' };
+const g1 = (sim, id) => { const e = id && sim.S.events.find((x) => x.id === id); return e ? sim.said(e) : ''; };
 export function thing(sim, ref) {
   const S = sim.S, m = /^([a-z]+)(\d+)$/.exec(ref || ''); if (!m) return null;
   const id = +m[2];
@@ -97,7 +98,9 @@ export function thing(sim, ref) {
     const b = S.buildings.find((x) => x.id === id); if (!b) return null;
     const owner = b.owner ? anyone(sim, b.owner) : null, full = describe(b), v = village(sim, b.v);
     const mark = owner ? ` ${owner.name} chose the spot${b.why ? `: ${b.why}` : ''}.` : '';
-    return { kind: 'building', icon: b.kind === 'hearth' ? 'flame' : 'house', title: `${KIND[b.kind] || cap((NAME[b.kind] || b.kind).replace(/^an? /, ''))}${v ? ` in ${v.name}` : ''}`, line: mark ? full.replace(mark, '') : full,
+    // (build 56) a site given up says so, and why, as its village gave it up (work.js giveUp); a bridge has its own icon
+    const gave = b.gave ? { label: 'Why was it given up?', text: `${cap(g1(sim, b.gave.e) || `${v ? v.name : 'Its village'} gave it up: ${b.gave.why}.`)}` } : null;
+    return { kind: 'building', icon: b.kind === 'hearth' ? 'flame' : b.kind === 'bridge' ? 'bridge' : b.gave ? 'ruin' : 'house', gave, title: `${KIND[b.kind] || cap((NAME[b.kind] || b.kind).replace(/^an? /, ''))}${v ? ` in ${v.name}` : ''}`, line: mark ? full.replace(mark, '') : full,
       why: owner ? { label: 'Why here?', text: b.why ? `${owner.name} chose the spot: ${b.why}.` : `${owner.name} chose the spot. No reason was recorded.`, who: owner.id } : null,
       home: S.people.filter((p) => p.home === b.id && !p.gone).map((p) => row(sim, p)), village: v ? { id: v.id, name: v.name } : null, at: { x: b.x + b.w / 2, z: b.z + b.d / 2 } };
   }
@@ -111,7 +114,7 @@ export function thing(sim, ref) {
 }
 
 // --- stories -------------------------------------------------------------------------------------------------------------
-const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new village', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out' };
+const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new village', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up' };
 export const BIG = (st) => st.w >= 3 || st.worth >= 18 || st.deaths > 0;
 // A story as a card shows it: the record's own sentence, when and where, who, its cause, the tale it became.
 export function storyCard(sim, st) {

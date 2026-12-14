@@ -16,9 +16,9 @@
 //                 in this browser when a new age began there), opened as they were kept: nothing in them moves
 // My valley has a glass of its own: its year turns when you say (time let pass, a year), and a new age begins there only
 // when you ask, the valley you had put aside first.
-import { $, html, raw, setHtml, many, IC, px } from './dom.js?b=55';
-import * as RC from '../saga/realclock.js?b=55';
-import * as away from './away.js?b=55';
+import { $, html, raw, setHtml, many, IC, px } from './dom.js?b=56';
+import * as RC from '../saga/realclock.js?b=56';
+import * as away from './away.js?b=56';
 
 const SAND = ['#7d5a2c', '#b08040', '#d9a955', '#f3d68a'], WOOD = ['#4a2b16', '#7a4a26', '#a06a38'], BRASS = ['#7a531a', '#c8922e', '#e9bd55', '#fbe59a'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

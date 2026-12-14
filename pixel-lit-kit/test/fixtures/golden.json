@@ -1,9 +1,9 @@
 {
- "about": "Golden points (F0, build 51's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
+ "about": "Golden points (F0, build 56's world): stats.js digest at each checkpoint, days from the start; the same stepped an hour or a minute at a time. end.hash is sim.hash() at the end, for reference only: the digest is the golden.",
  "made": {
   "by": "tools/fixtures.mjs",
   "sim": "demo/saga",
-  "build": 51
+  "build": 56
  },
  "points": {
   "G1": {
@@ -13,18 +13,18 @@
    },
    "days": 60,
    "digests": {
-    "0": "488c52d2",
-    "1": "4f6b9b84",
-    "2": "28e2b3a1",
-    "5": "9b93f2c8",
-    "10": "8dd328cf",
-    "20": "48e457a7",
-    "30": "426fcaf5",
-    "45": "5a083209",
-    "60": "7049068b"
+    "0": "9ba7b6f0",
+    "1": "27cdd309",
+    "2": "2164179e",
+    "5": "295ce151",
+    "10": "c00c97da",
+    "20": "c920def7",
+    "30": "0f54d5f2",
+    "45": "7265d847",
+    "60": "60238a35"
    },
    "end": {
-    "hash": "796cb34f",
+    "hash": "71ec623c",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -47,13 +47,13 @@
     "2": "4fe3f68e",
     "5": "1c6d1d58",
     "10": "544f5d6f",
-    "20": "cdc215ba",
-    "30": "18b6ef64",
-    "40": "afc04105",
-    "50": "89b5076a"
+    "20": "f3942c20",
+    "30": "082d3c5e",
+    "40": "3dc8f50a",
+    "50": "9dd492c0"
    },
    "end": {
-    "hash": "8ad13329",
+    "hash": "af3ef685",
     "births": 0,
     "deaths": 0,
     "byCause": {},
@@ -81,12 +81,12 @@
     "4": "dcda6aae",
     "5": "32890467",
     "10": "47df41a5",
-    "15": "7c5094cb",
-    "20": "77d135e9",
-    "25": "e29546c6"
+    "15": "099e7df0",
+    "20": "1160d8ed",
+    "25": "62e0f057"
    },
    "end": {
-    "hash": "1e1d2046",
+    "hash": "95b54329",
     "births": 1,
     "deaths": 1,
     "byCause": {

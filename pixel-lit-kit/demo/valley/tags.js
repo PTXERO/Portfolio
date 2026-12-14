@@ -4,8 +4,8 @@
 // person: only a transform is written, and only when it changed; nothing of the page's layout is read. With the tags
 // off, nothing here runs. At most sixteen show, those followed first and then the nearest the middle, and a name that
 // would lie over another is left out.
-import { $ } from './dom.js?b=55';
-import { peek } from './people.js?b=55';
+import { $ } from './dom.js?b=56';
+import { peek } from './people.js?b=56';
 
 const MOST = 16;
 export function install(A) {

@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=55';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=55';
-import { BUILD } from './build.js?b=55';
-import { num } from './legends.js?b=55';
-import { shapeVillage, shapeBuilding } from './shape.js?b=55';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=56';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=56';
+import { BUILD } from './build.js?b=56';
+import { num } from './legends.js?b=56';
+import { shapeVillage, shapeBuilding } from './shape.js?b=56';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -54,7 +54,7 @@ export function installTown(C) {
   }
   // Put a building, or the marked ground for one, on the map.
   function raise(v, kind, x, z, done = true, o = {}) {
-    const c = BUILD[kind], b = shapeBuilding({ id: S.next++, kind, v: v.id, x, z, w: c.w, d: c.d, prog: done ? 1 : 0, step: done ? c.steps.length : 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: o.owner || 0, why: o.why || '', ev: o.ev || 0, t: S.t, var: Math.floor(rnd(S) * 3), hp: 1, by: {} });
+    const c = BUILD[kind], b = shapeBuilding({ id: S.next++, kind, v: v.id, x, z, w: c.w, d: c.d, prog: done ? 1 : 0, step: done ? c.steps.length : 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: o.owner || 0, why: o.why || '', ev: o.ev || 0, t: S.t, var: Math.floor(rnd(S) * 3), hp: 1, by: {}, ...(done ? {} : { last: S.t }) });
     if (kind === 'field') Object.assign(b, { stage: 'turf', sown: 0, grow: 0, health: 1, weeds: 0, reaped: 0, sheaves: 0, next: 0 });
     for (let dz = 0; dz < c.d; dz++) for (let dx = 0; dx < c.w; dx++) { const i = (z + dz) * N + x + dx; L.occ[i] = c.block ? b.id : -b.id; C.dirty.add(i); }
     const inFoot = (o2) => o2.x >= x && o2.x < x + c.w && o2.z >= z && o2.z < z + c.d;
@@ -136,7 +136,7 @@ export function installTown(C) {
   // --- choosing ground ------------------------------------------------------------
   // One person looks over every place the thing could stand and weighs each by what they care about.
   // Returns the spot and, in words, what set it apart from the rest.
-  const homes = (v, all = false) => S.buildings.filter((b) => b.v === v.id && BUILD[b.kind].home && (all || b.prog >= 1));
+  const homes = (v, all = false) => S.buildings.filter((b) => b.v === v.id && BUILD[b.kind].home && (all ? !b.gave : b.prog >= 1));
   function chooseSite(p, v, kind) {
     const c = BUILD[kind], W = WEIGH[kind](p), keys = Object.keys(W), maxR = Math.round(Math.min(28, RANGE[kind] + Math.sqrt(v.pop) * 1.6)), minR = kind === 'field' ? 4 : 2;
     const hx = v.x + 0.5, hz = v.z + 0.5, hs = homes(v, true), own = C.home(p), liked = [], foes = [];
@@ -340,11 +340,11 @@ export function installTown(C) {
   const motive = (p, k) => (k === 'roof' ? roofWish(p)[0] : MOTIVE[k]), because = (p, k) => (k === 'roof' ? roofWish(p)[1] : BECAUSE[k]);
   const lower = (s) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));      // (a reason begins in lower case, but "I" stays "I")
   C.projects = (p, v, add, c) => {
-    const mine = p.proj && building(p.proj); if (mine && mine.prog < 1) return; p.proj = 0;
+    const mine = p.proj && building(p.proj); if (mine && mine.prog < 1 && !mine.gave) return; p.proj = 0;
     let X = null;
     for (const [k, kind, ok] of WANT) {
       const gr = p.gripe[k] || 0; if (gr < 1) continue;
-      if (!X) { X = { doy: c.doy, kinds: {}, homes: 0, other: 0, fields: 0, fieldSites: 0, sheep: S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0), homeLimit: Math.max(2, Math.ceil(v.pop / 4)), limit: 1 + Math.floor(v.pop / 9) }; for (const b of S.buildings) { if (b.v !== v.id) continue; if (b.kind === 'field') { X.fields++; if (b.prog < 1) X.fieldSites++; } else if (b.prog < 1) { X.kinds[b.kind] = 1; if (b.kind === 'hut') X.homes++; else if (b.kind !== 'tent' && b.kind !== 'hearth') X.other++; } } }
+      if (!X) { X = { doy: c.doy, kinds: {}, homes: 0, other: 0, fields: 0, fieldSites: 0, sheep: S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0), homeLimit: Math.max(2, Math.ceil(v.pop / 4)), limit: 1 + Math.floor(v.pop / 9) }; for (const b of S.buildings) { if (b.v !== v.id || b.gave) continue; if (b.kind === 'field') { X.fields++; if (b.prog < 1) X.fieldSites++; } else if (b.prog < 1) { X.kinds[b.kind] = 1; if (b.kind === 'hut') X.homes++; else if (b.kind !== 'tent' && b.kind !== 'hearth') X.other++; } } }
       if (!ok(p, v, X)) continue;
       add(0.55 + 0.25 * gr, `mark out ground for ${NAME[kind]}`, () => propose(p, v, kind, k), lower(motive(p, k)));
     }
@@ -430,7 +430,7 @@ export function installTown(C) {
     const wet = cold >= 3 ? (cold >= n ? ' (every one of them in the cold or wet)' : ` (${num(cold)} of them in the cold or wet)`) : '';
     const why = [`people waded across there ${num(n)} times in ten days${wet}`, `the water is only ${num(s.len)} ${s.len === 1 ? 'stride' : 'strides'} wide`];
     const ev = emit('plan', `${nm(p)}, ${BECAUSE.ford}, marked out a crossing for ${NAME.bridge}: ${why.join(' and ')}.`, { who: [p.id], v: v.id, x: x + w / 2, z: z + d / 2, w: first ? 2 : 1, d: { ford: f.id, wades: n, span: s.len } });
-    const b = shapeBuilding({ id: S.next++, kind: 'bridge', v: v.id, x, z, w, d, prog: 0, step: 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: p.id, why: why.join(' and '), ev, t: S.t, var: dir, hp: 1, by: {} });
+    const b = shapeBuilding({ id: S.next++, kind: 'bridge', v: v.id, x, z, w, d, prog: 0, step: 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: p.id, why: why.join(' and '), ev, t: S.t, var: dir, hp: 1, by: {}, last: S.t });
     b.ford = f.id; b.ends = s.ends; b.span = s.len; b.gripe = 'ford';
     S.buildings.push(b); C.buildRev++; f.bridge = b.id;
     p.proj = b.id; p.gripe.ford = 0;
@@ -472,7 +472,7 @@ export function installTown(C) {
     let shared = null; for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (S.t - e.t > YEAR) break; if (e.who.includes(p.id) && e.who.includes(q.id)) { shared = e; break; } }
     const war = p.village !== q.village ? warOf(p.village, q.village) : null;
     if (war) war.last = S.t;                                                 // (a blow between their people is harm done in it)
-    const dk = how && how[0] !== 'raid' ? C.darkOf(p) : null, rb = p.rel[q.id]?.badWhy ? [p.id, ...p.rel[q.id].badWhy] : q.rel[p.id]?.badWhy ? [q.id, ...q.rel[p.id].badWhy] : null;
+    const dk = how && how[0] !== 'raid' ? C.darkOf(p) : null, rb = C.badRec(p, q);      // (build 56: bad blood that is still bad blood)
     // (build 51: whoever held a grudge against the other as the blow fell, d.grudge = [their ids]: the grudge fed it)
     const gr = [p, q].filter((x) => (x.rel[(x === p ? q : p).id]?.a ?? 0) < C.BAD).map((x) => x.id);
     const d = { ...(how ? { set: [how[0], dk ? dk[0] : '', dk ? dk[1] : 0, how[1] || ''] } : {}), ...(rb ? { bad: rb } : {}), ...(gr.length ? { grudge: gr } : {}), ...(war ? { war: war.id } : {}) };
@@ -871,7 +871,7 @@ export function installTown(C) {
     const k = vs.indexOf(v); v.treesNear = woods.near[k]; v.woods = woods.all[k];
   }
   function townDaily(v) {
-    v.pop = C.members(v).length; if (!v.pop) return;
+    v.pop = C.members(v).length; C.sitesDaily(v); if (!v.pop) return;
     const st = v.stock, cal = calendar(), days = foodDays(v), se = cal.season, W = S.weather;
     woodsAbout(v);
     // conditions, each remembered as the event that began it

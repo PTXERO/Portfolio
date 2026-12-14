@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a village's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=55';
-import * as tree from './tree.js?b=55';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=56';
+import * as tree from './tree.js?b=56';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -57,11 +57,21 @@ export function listView(A) {
 // --- a person ------------------------------------------------------------------------------------------------------------------
 const pron = (p) => (p.sex === 'f' ? ['she', 'her', 'her'] : p.sex === 'm' ? ['he', 'him', 'his'] : ['they', 'them', 'their']);
 // "Right now" and "Why?": the card at the top of a person's page and of the short page
-function doing(p, open) {
-  const w = p.why;
-  return html`<div class="doing"><span class="kicker"><i class="dot" aria-hidden="true"></i> Right now${p.indoors ? ' · indoors' : ''}</span>
+// (build 56) who called a power, as this page knows it: you, a name the server gave, a visitor; in My valley, you
+const caller = (A, e) => { if (!A || !A.shared) return 'you'; const by = A.infl && e != null ? A.infl.calledBy(e) : null; return by || 'a viewer'; };
+const east = (A) => (A && A.shared ? ' Eastern' : '');
+// (build 56) a task sped by Hasten: said on the card, in the Why, with who called it (the record's own numbers)
+function sped(A, p) {
+  const h = p.hastened; if (!h || !A) return '';
+  const by = caller(A, h.e), at = `${A.read.time12(h.t)}${east(A)}`;
+  return because('Why so quick?', `${by === 'you' ? 'Your' : `A viewer's (${by})`} hand sped this work at ${at}: what was left of it is done ${h.share}, ${h.took} of work taken off. Only the time and labour changed; nothing it is made of did.`, `Hasten, called by ${by}.`);
+}
+function doing(p, open, A = null) {
+  const w = p.why, h = A && p.hastened;
+  return html`<div class="doing${h ? ' sped' : ''}"><span class="kicker"><i class="dot" aria-hidden="true"></i> Right now${p.indoors ? ' · indoors' : ''}${h ? html` · <span class="spedtag">${px('hasten')}Hastened</span>` : ''}</span>
     <p class="line">${p.now}</p>
     ${w ? because('Why?', w.because ? html`“${cap(w.because)}.”` : html`${p.name} chose to ${w.what}. No reason was recorded.`, w.at ? `Chose to ${w.what} ${w.day === 'today' ? '' : `${w.day} `}at ${w.at}.` : '') : because('Why?', 'Nothing chosen yet.')}
+    ${sped(A, p)}
     </div>
     ${p.also.length ? html`<details class="why" ${open ? raw('open') : ''}><summary><span class="q" aria-hidden="true">?</span>What else ${p.name} thought about${IC.down}</summary><ul class="also">${p.also.map((a) => html`<li><span><b>${cap(a.what)}</b>${a.because ? html`: ${a.because}` : ''}</span></li>`)}</ul></details>` : ''}`;
 }
@@ -99,7 +109,7 @@ export function personView(A, id) {
           ${family(A, p)}${lifeSoFar(p)}</div>`;
       }
       return html`<div class="view">${head}${hero}
-        <div class="card" id="pv-doing">${doing(p, open)}</div>
+        <div class="card" id="pv-doing">${doing(p, open, A)}</div>
         <div class="btnrow">${followBtn(A, 'person', p.id)}<button class="btn ghost" data-act="watch" data-id="${p.id}">${IC.eye}Watch</button></div>
         <p class="muted small center">Follow ${p.name} and ${pron(p)[2]} news comes first when you return.</p>
         <div class="btnrow"><button class="btn ghost" data-act="share" data-kind="person" data-ref="${p.id}">${IC.share}Share ${p.name}</button></div>
@@ -112,7 +122,7 @@ export function personView(A, id) {
         ${family(A, p)}${lifeSoFar(p)}</div>`;
     },
     after: (root) => { root.addEventListener('toggle', (e) => { if (e.target.matches?.('#pv-doing details')) open = e.target.open; }, true); },
-    tick: (root) => { const p = get(); if (!p) return; if (p.dead) { if ($('#pv-doing', root)) A.redraw(); return; } if (!$('#pv-doing', root)) return A.redraw(); setHtml($('#pv-doing', root), doing(p, open)); setHtml($('#pv-needs', root), needs(p)); setHtml($('#pv-mind', root), mind(p)); },
+    tick: (root) => { const p = get(); if (!p) return; if (p.dead) { if ($('#pv-doing', root)) A.redraw(); return; } if (!$('#pv-doing', root)) return A.redraw(); setHtml($('#pv-doing', root), doing(p, open, A)); setHtml($('#pv-needs', root), needs(p)); setHtml($('#pv-mind', root), mind(p)); },
   };
 }
 // The short page: what a tap on somebody in the picture opens.
@@ -121,7 +131,7 @@ export function peek(A, id) {
   if (p0.dead) return A.push(`person:${id}`, personView(A, id));
   let open = false;
   const body = () => { const p = A.read.person(A.sim, id); if (!p || p.dead) return html`<p class="note">${p0.name} is gone.</p><div class="btnrow"><button class="btn primary" data-act="person" data-id="${id}">Open ${p0.name}'s page</button></div>`;
-    return html`<div class="peekhead">${avatar(p.colors)}<p class="sub">${p.sub}</p></div><div class="card" id="pk-doing">${doing(p, open)}</div>
+    return html`<div class="peekhead">${avatar(p.colors)}<p class="sub">${p.sub}</p></div><div class="card" id="pk-doing">${doing(p, open, A)}</div>
     <div class="btnrow">${followBtn(A, 'person', id)}<button class="btn ghost" data-act="watch" data-id="${id}">${IC.eye}Watch</button></div>
     <div class="btnrow"><button class="btn ghost" data-act="person" data-id="${id}">Open ${p.name}'s page${IC.chev}</button></div>`; };
   A.openSheet({ title: p0.full, kind: 'peek', body: body(), tick: (root) => setHtml(root, body()), after: (root) => root.addEventListener('toggle', (e) => { if (e.target.matches?.('details')) open = e.target.open; }, true) });
@@ -136,6 +146,7 @@ export function villageView(A, id) {
       return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">Village</span><h1 tabindex="-1">${v.name}</h1></div></header>
         <p class="sub lead">${v.pop ? many(v.pop, 'person', 'people') : 'Nobody lives here any more'}${v.head ? html` · looks to <button class="inl" data-act="person" data-id="${v.head.id}">${v.head.name}</button>` : ''}</p>
         <div class="btnrow">${followBtn(A, 'village', id)}<button class="btn ghost" data-act="showAt" data-x="${v.x}" data-z="${v.z}">${IC.pin}Show on the valley</button></div>
+        ${v.blessing ? html`<div class="card pad blessed"><p><b>${px('blessing')} ${v.name} is blessed</b></p><p>Until ${A.read.time12((v.blessing.until / 3600000) % 24)}${east(A)} the work of ${v.name}'s people goes 15% faster.</p>${because('Why?', `A blessing was laid on ${v.name} at ${A.read.time12((v.blessing.from / 3600000) % 24)}${east(A)} by ${caller(A, v.blessing.e) === 'you' ? 'your hand' : `a viewer's hand (${caller(A, v.blessing.e)})`}: a power. It lasts six hours and cannot be laid twice at once.`)}</div>` : ''}
         ${v.facts.length ? html`<section class="sect"><h2>How ${v.name} is doing</h2><div class="card health" id="vv-facts">${v.facts.map((x) => html`<div>${px(x.icon)}<span><b>${x.head}</b><span>${x.text}</span></span></div>`)}</div></section>` : ''}
         ${f ? html`<section class="sect"><h2>How it began</h2><div class="card pad"><p>${f.text}</p><p class="muted small">${f.date}</p>${f.why && f.why.text ? because('Why?', f.why.text, f.why.date || '') : f.led ? because('Why?', f.led.text) : ''}</div></section>` : ''}
         ${v.ways.length ? html`<section class="sect"><h2>Village ways</h2><div class="card">${v.ways.map((c) => html`<button class="rowlink" data-act="custom" data-key="${c.key}"><span class="tx"><b>${c.name || cap(c.what)}</b><span>${c.text}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
@@ -152,6 +163,7 @@ export function openThing(A, th, tap) {
   if (th.kind === 'grave') return A.push(`person:${th.who}`, personView(A, th.who));
   const who = th.who ? A.read.anyone(A.sim, th.who) : null;
   A.openSheet({ title: th.title, kind: 'thing', body: html`<div class="thing">${px(th.icon)}<p>${th.line}</p></div>
+    ${th.gave ? because(th.gave.label, th.gave.text) : ''}
     ${th.why ? because(th.why.label, th.why.text) : ''}
     ${th.home && th.home.length ? html`<h3 class="sub3">Who lives here</h3><div class="card">${th.home.map((r) => personRow(r))}</div>` : ''}
     ${who && !th.why ? html`<div class="card">${personRow(A.read.row(A.sim, who))}</div>` : ''}

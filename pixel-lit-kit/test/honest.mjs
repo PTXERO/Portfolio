@@ -218,13 +218,25 @@ rule('taboo-named', { kind: 'event', sev: 'false', tpl: '(chronicle) Since {P} d
 rule('saying-kept', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} told {V} what it meant: {creed}. They believe it.( {saying})', claim: 'a saying given with a belief is one the village keeps: never one of the three dropped in build 41 (hoarding frowned on, star-born children watched closely, strangers fed before they are asked their names)' });
 rule('storm-passed', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm passed. / The sky was quiet again. N had gone in out of it. (and the thought: The storm has passed. / The sky is quiet again.)', claim: 'said when the shelter ends: no storm now and an hour since the last bolt; "the storm" only if a storm was on while they were in; N is how many of the villages sent in were in under a roof while it lasted' });
 // (build 42) blessings: a storm calmed, a village warned, the sick eased, each said of what was there
-rule('calm-said', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm over {V} broke up at {T}, calmed by your hand, and only a light rain was left. / The storm gathering over {V} faded at {T}, calmed by your hand. ( N came out from under their roofs.)', claim: '"broke up": a storm was on as it was pressed, and it is rain now; "faded": no storm, but the lightning\'s measure stood at one or more; either way the measure is nothing now; T the hour; V the village within 45 m of the press nearest it (else the valley); N those sent in, awake and in out of it (or on the way), who are now coming out' });
+rule('calm-said', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm over {V} broke up at {T}, calmed by your hand, and only a light rain (snow, in air at freezing) was left. / The storm gathering over {V} faded at {T}, calmed by your hand. ( N came out from under their roofs.)', claim: '"broke up": a storm was on as it was pressed, and it is rain now; "faded": no storm, but the lightning\'s measure stood at one or more; either way the measure is nothing now; T the hour; V the village within 45 m of the press nearest it (else the valley); N those sent in, awake and in out of it (or on the way), who are now coming out' });
 rule('calm-out', { kind: 'say', sev: 'false', tpl: 'The storm broke up at {T}. Coming out. / The storm that was gathering faded at {T}. Coming out. (and the reason: come out · the storm broke up at {T})', claim: 'a storm was calmed at T (or one gathering faded), and I was sent in out of it and am coming out' });
 rule('warn-said', { kind: 'event', sev: 'false', tpl: '(chronicle) A white heron circled three times over {V} at {T}, sent by your hand. {V} took it as a warning: a fire was burning N m from the village / wolves were N m from the village / the storm was on them / a storm was gathering / the store held N days\' food. / {V} could find no harm coming, and wondered what it meant.', claim: 'the harm named is the first, as the world stood as it was pressed, of: a fire within 40 m of V\'s fire, wolves within 40 m, a storm on, the lightning\'s measure at one or more, the store under 14 days; N as said; "no harm" only when none of these was so' });
 rule('warn-line', { kind: 'say', sev: 'false', tpl: 'A white heron circled over {V} at {T}. Nobody can say what it meant. / A white heron circled over {V} at {T}: wolves were near (a fire was burning near, the storm was on us, a storm was gathering, the store was low).( Keeping watch. / Going to fight it. / Going in. / Going in under the nearest roof. / Nowhere to get in. / Gathering what there is. / Nothing left to gather near.)', claim: 'the heron was sent over my village V at T, and I saw it (awake and out of doors, within 60 m); the harm is the one the Chronicle names for it, or none; what I do is what I said (watch: grown, toward the wolves; fight it: grown, at the fire; in: home, or another roof of ours; gathering: at a bush)' });
 rule('warn-why', { kind: 'why', sev: 'false', tpl: 'wonder at the heron / keep watch for the wolves / go and fight the fire / go in from the wolves (fire) / gather food against hunger / heed the heron / go in before the storm (out of the storm) · a white heron circled over {V} at {T}, and wolves were N m from {V} / ...', claim: 'as it is weighed: as for warn-line, with the numbers the Chronicle gives' });
 rule('heal-said', { kind: 'event', sev: 'false', tpl: '(chronicle) At {T}, by your hand, {P}\'s {illness}( and {Q}\'s {illness}) eased(. {C}( and N others) saw it).', claim: 'each named is sick with that illness and the case was eased by this blessing (kept with the case, how bad it was before and after: never worse); those who saw it are awake and under the same roof as one eased, or out of doors within 4 m; N as said' });
 rule('heal-line', { kind: 'say', sev: 'false', tpl: 'My {illness} eased at {T}.( Sitting up.) / Saw {P}\'s {illness} ease at {T}. (and the reason: sit up · my {illness} eased at {T})', claim: 'my case (or P\'s) of that illness was eased by a blessing at T; sitting up: I was lying abed and am sitting up now; who saw it was beside P as it eased' });
+// (build 56) a hand to the work: hasten one person's task, bless a village (sim.js hastenAt, blessAt)
+rule('star-sky', { kind: 'event', sev: 'false', tpl: '(chronicle) The night / morning / afternoon / evening sky tore open( near {V}).', claim: 'as the star is called: "night" only while it is dark (the sun down), and by day the part of it the hour is: morning before noon, afternoon before six, evening after (build 56: every star said "night", in daylight too)' });
+rule('weather-true', { kind: 'event', sev: 'false', tpl: '(the time sheet, every look) Raining / Snowing / A storm, {N}°', claim: 'what falls is what the air is: never rain or a storm at 0° or below, never snow over 2° (build 56: "Raining, -5°" was shown at 8 am on a December morning)' });
+rule('hasten-said', { kind: 'event', sev: 'false', tpl: '(chronicle) By your hand, {P}\'s work went faster: what was left of it will be done in half the time (in N% of the time), M minutes (an hour) of work taken off.', claim: 'as it is pressed: {P} was awake at a task with more than five minutes of its work left (its labour steps: digging, lifting, hammering ...), not hastened before; each of those steps, the one under way and those to come, now takes the share said of what it would have (half; more than half only where an hour is the most taken off), the work taken off is as said, nothing else in the task is changed, and no store, load or building changed with it' });
+rule('hasten-mind', { kind: 'mind', sev: 'false', tpl: 'My work is going faster than it should. Done in half the time (in N% of the time).', claim: 'thought only as my own task is hastened, in that moment, with the share kept' });
+rule('hasten-card', { kind: 'card', sev: 'false', tpl: '(the card, while the task lasts) A watcher\'s hand sped this work at {T}: what was left of it is done in half the time, M minutes of work taken off. Nothing it is made of was changed.', claim: 'shown exactly while the task in hand is a hastened one (its own mark), with its line naming them, and the hour, the share and the work taken off as kept' });
+rule('bless-said', { kind: 'event', sev: 'false', tpl: '(chronicle) By your hand, a blessing came down on {V} at {T}: until {U} the work there goes 15% faster.', claim: 'as it is pressed: {V} is the village with people nearest the press, within 45 m, and was not blessed then; the blessing kept runs from this moment (T) for six hours (U)' });
+rule('bless-mind', { kind: 'mind', sev: 'false', tpl: 'A blessing came down on {V}. Our work goes faster until {U}.', claim: 'thought as the blessing comes down, by one of {V} who saw it: awake, within 30 m of its fire; U as kept' });
+rule('bless-ended', { kind: 'event', sev: 'false', tpl: '(chronicle) The blessing on {V} passed at {T}: its work goes at its own pace again.', claim: 'said at the very moment the blessing kept ran out, of that blessing (its line the cause), and the village is not blessed after it' });
+rule('bless-work', { kind: 'event', sev: 'false', tpl: '(every look) a step of work under way', claim: 'what a blessing\'s line says, done: every step of work (lifting, digging, hammering ...) over 8 s and under way, begun while the worker\'s village was blessed, takes its time / 1.15 (15% faster); one begun while it was not takes its own full time (a hastened task is read by hasten-said)' });
+rule('abandon-why', { kind: 'event', sev: 'false', tpl: '{V} gave up on {SITE} with {K} of its {N} steps done: no {R} came for {D} days, and {V} had none to spare.', claim: 'the site really had no load and no hour of work for D days (the checker\'s own count of every load and every hour, from when it was marked or first seen), D is 30 or more, K steps were done, R is what the step waits on most, and what the village had to spare of it (its stock, less what the fire keeps) is as said' });
+rule('decay', { kind: 'event', sev: 'false', tpl: 'At {SITE}, given up by {V}, what was done of "{STEP}" fell in; {K} of its {N} steps still stand. {LOOSE} lie loose for the taking.', claim: 'only a site given up decays, a step a week at the soonest; the step named is the one that fell, K is what stands after, what lies loose is so; and a site said gone is gone from the map' });
 // (build 45) keeping apart from the sick: who knows somebody is sick, how they came to know, and the lines of those who keep apart (or do not)
 rule('knew-sick', { kind: 'event', sev: 'unknowable', tpl: '(the record that p knows of q\'s sickness: saw / told by r)', claim: 'q is sick with something catching that has shown; "saw": p is awake and under the same roof as q (not in the doorway), or both are out of doors, q awake, within 10 m; "told": r knew of it already and is beside p, awake, talking (within 4.6 m); never one who knew already' });
 rule('apart-said', { kind: 'mind', sev: 'false', tpl: 'Sitting apart from {Q}: she has been coughing since yesterday. / Moving away from {Q}: ... / Working apart from {Q}: ...', claim: 'Q is sick with that illness (catching, shown) and I know it (saw it or was told), since the time the words say (when I first knew, as the calendar puts it); "she" or "he" as Q is; Q is not my own; sitting apart: Q sits or has a place at the fire and my place is 3 m or more from theirs; moving away: Q sits within 3.6 m of me and the place I go to is 3 m or more from them; working apart: Q is at the same job as I am' });
@@ -1011,7 +1023,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function calmRes(ev, pre, cameOut) {
     const storm = /^The storm over /.test(ev.text), V = (ev.text.match(/^The storm (?:gathering )?over (.+?) (?:broke up|faded) at/) || [])[1];
     if (storm ? !pre.storm : pre.storm || !(pre.m >= 1) || pre.calm > ev.t) return ['nothing-to-calm', storm ? 'no storm was on' : pre.storm ? 'a storm was on' : `the lightning's measure was ${pre.m.toFixed(2)}`];
-    if (storm && S.weather.kind !== 'rain') return ['still', `the sky is ${S.weather.kind}`];
+    if (storm && (ev.text.match(/only a light (rain|snow) was left\./) || [])[1] !== S.weather.kind) return ['still', `the sky is ${S.weather.kind}`];      // (build 56: a light snow in air at freezing)
     const l = w.hand ? w.hand().lightning : null; if (l && l.m > 1e-9) return ['measure', `the lightning's measure is ${l.m.toFixed(2)}`];
     if (!ev.text.includes(` at ${hm41(ev.t)}, calmed`)) return ['wrong-time', `it was ${hm41(ev.t)}`];
     const u = S.villages.filter((x) => x.pop > 0 && Math.hypot(x.x - ev.x, x.z - ev.z) < 45).sort((a, b) => Math.hypot(a.x - ev.x, a.z - ev.z) - Math.hypot(b.x - ev.x, b.z - ev.z))[0];
@@ -1272,6 +1284,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (C.calmAt && (m = text.match(RE_CALM))) event('calm-out', p, text, !calmPre42.shel.has(p.id) ? ['not-sent', `${p.name} was not in out of it`] : (/^The storm broke up/.test(text) !== calmPre42.storm) ? ['storm-or-not', calmPre42.storm ? 'a storm was on' : 'no storm was on'] : hm41(S.t) !== m[1] ? ['wrong-time', `it is ${hm41(S.t)}`] : null, e);      // (build 42)
     if (C.warnAt && (m = text.match(RE_WARN))) event('warn-line', p, text, chkWarn(p, m, true), e);
     if (C.healAt && (m = text.match(RE_EASED))) event('heal-line', p, text, chkEased(p, m, true), e);
+    if (C.hastenAt && (m = text.match(/^My work is going faster than it should\. Done (in half the time|in \d+% of the time)\.$/))) { const hx = p.task && p.task.hx, ev = hx && C.eventById(hx[0]); event('hasten-mind', p, text, !hx || !ev || ev.type !== 'hastened' || ev.who[0] !== p.id ? ['not-hastened', `${p.name}'s task is not hastened`] : Math.abs(ev.t - S.t) > 1e-9 ? ['not-now', `hastened at ${clock(ev.t)}`] : m[1] !== share56(hx[2]) ? ['share', share56(hx[2])] : null, e); }
+    if (C.blessAt && (m = text.match(/^A blessing came down on (.+)\. Our work goes faster until (\d\d:\d\d)\.$/))) { const v = vil(p), b = v && v.bless; event('bless-mind', p, text, !v || v.name !== m[1] ? ['not-theirs', `${p.name} is of ${v ? v.name : 'no village'}`] : !b || b.from !== S.ms ? ['no-blessing', `no blessing came down on ${v.name} now`] : p.asleep || dist(p, hearth(v)) >= 30 ? ['not-seen', `${p.name} was ${p.asleep ? 'asleep' : `${Math.round(dist(p, hearth(v)))} m from its fire`}`] : m[2] !== hm56(b.until) ? ['until', hm56(b.until)] : null, e); }
     if (C.tripHour && (m = text.match(/^Staying in (.+?): (.+)\.$/))) event('stay-said', p, text, chkStay43(p, m), e);      // (build 43)
     if (C.knowsSick && (m = text.match(RE_APART45))) event('apart-said', p, text, chkApart45(p, m), e);      // (build 45)
     if (C.knowsSick && (m = text.match(RE_KINBY45))) event('kin-by-sick', p, text, chkKinBy45(p, m), e);
@@ -1742,7 +1756,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   // fight-bad: where the bad blood began, as the line keeps it, against the record of the regard as the blow falls
   function chkFightBad(p, q, e) {
-    const rp = p.rel[q.id]?.badWhy, rq = q.rel[p.id]?.badWhy, want = rp ? [p.id, ...rp] : rq ? [q.id, ...rq] : null, got = e.d && e.d.bad;
+    // (build 56: the record of a regard that is bad blood still, under -0.3: one cooled over it keeps its record until it is
+    // back over nought, and that one is not where bad blood "began", there being none; the regard is held to it below)
+    const held = (x, y) => (x.rel[y.id]?.badWhy && (x.rel[y.id].a ?? 0) < BAD49 ? x.rel[y.id].badWhy : null);
+    const rp = held(p, q), rq = held(q, p), want = rp ? [p.id, ...rp] : rq ? [q.id, ...rq] : null, got = e.d && e.d.bad;
     if (JSON.stringify(want) !== JSON.stringify(got || null)) return ['not-the-record', `the record has ${JSON.stringify(want)}, the line ${JSON.stringify(got || null)}`];
     if (!got) return null;
     const [whose, t] = got, x = whose === p.id ? p : q, y = x === p ? q : p, a = x.rel[y.id]?.a ?? 0;
@@ -1861,10 +1878,74 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return l && l.text === want ? null : ['words', `"${l && l.text}"`];
   }
   // sorry-why: as it is weighed
-  function chkSorryWhy(p, label, why) {
+  function chkSorryWhy(p, label0, why) {
+    // (build 56: a sorry weighed first and found could not be done, no place free beside them, keeps its reason, marked
+    // "(could not)", as a walk out does (court-why): the reason, that we came to blows, is as true of it, and is held to
+    // the same record; the label read without the mark named nobody, "Farel (could not)")
+    const label = label0.replace(/ \(could not\)$/, '');
     const m = label.match(/^say sorry to (.+)$/), so = p.sorry, q = so && C.living(so[0]), f = so && C.eventById(so[2]);
     if (!m || !q || q.name !== m[1] || why !== `${q.name} and I came to blows`) return ['not-owed', `${p.name} owes ${q ? q.name : 'nobody'} a sorry`];
     return f && f.type === 'brawl' && f.who.includes(p.id) && f.who.includes(q.id) && S.t - so[1] < 96 ? null : ['no-fight', 'the fight is not on record'];
+  }
+  // ---- (build 56) a hand to the work ----
+  const bless56 = new Map();       // (village -> [[from, until] ms] of the blessings seen begun)
+  const hm56 = (ms) => clock(ms / 3600000);
+  const share56 = (k) => (k <= 0.5 + 1e-9 ? 'in half the time' : `in ${Math.round(k * 100)}% of the time`);
+  const mins56 = (s, words) => { const m = Math.max(1, Math.round(s / 60)); return m >= 55 ? 'an hour' : m === 1 ? 'a minute' : `${words ? NUM(m) : m} minutes`; };
+  // hasten-said: the task as it was just before the press (o.tasks), against what it is now
+  function hastenRes56(ev, o) {
+    const p = C.living(ev.who[0]), b = p && o.tasks.get(p.id);
+    if (!p || !b) return ['no-task', `${p ? p.name : `#${ev.who[0]}`} had no task as it was pressed`];
+    if (b.asleep) return ['asleep', `${p.name} was asleep`];
+    if (b.hx) return ['twice', `${p.name}'s task was hastened already`];
+    if (!(b.left > 300)) return ['too-little', `${p.name} had ${Math.round(b.left)} s of work left`];
+    const t = p.task; if (t !== b.task) return ['other-task', `${p.name} is at another task now`];
+    const saved = Math.min(b.left * 0.5, 3600), k = 1 - saved / b.left, W = C.WORK;
+    if (!t.hx || t.hx[0] !== ev.id || t.hx[1] !== Math.round(saved) || Math.abs(t.hx[2] - Math.round(k * 1000) / 1000) > 1e-9) return ['mark', `the task keeps ${JSON.stringify(t.hx)}`];
+    if (t.steps.length !== b.steps.length || t.i !== b.i) return ['steps', 'steps were added to the task or taken from it'];
+    for (let i = 0; i < t.steps.length; i++) {
+      const was = b.steps[i], now = t.steps[i], work = i >= b.i && was[0] === 'do' && W.has(was[2]);
+      if (!work || (i === b.i && b.t1)) { if (JSON.stringify(was) !== JSON.stringify(now)) return ['changed', `step ${i}: ${JSON.stringify(was)} became ${JSON.stringify(now)}`]; }
+      if (!work) continue;
+      if (i === b.i && b.t1) { const want = b.t1 > o.ms ? o.ms + Math.max(1, Math.round((b.t1 - o.ms) * k)) : b.t1; if (t.t1 !== want) return ['not-the-share', `the step under way ends at ${t.t1 - o.ms} ms on, not ${want - o.ms}`]; continue; }
+      if (now[0] !== 'do' || now[2] !== was[2] || Math.abs(now[1] - was[1] * k) > 1e-6 || JSON.stringify(now.slice(3)) !== JSON.stringify(was.slice(3))) return ['not-the-share', `step ${i}: ${JSON.stringify(was)} became ${JSON.stringify(now)}`];
+    }
+    if (JSON.stringify(S.villages.map((v) => v.stock)) !== o.stock || JSON.stringify(p.carry ?? null) !== b.carry || JSON.stringify(S.buildings.map((x) => [x.id, x.work, x.step, x.prog, x.got])) !== o.builds) return ['materials', 'a store, a load or a building changed with it'];
+    const want = `By your hand, ${p.name}'s work went faster: what was left of it will be done ${share56(k)}, ${mins56(saved, true)} of work taken off.`;
+    return ev.text === want ? null : ['words', `"${want}"`];
+  }
+  function blessRes56(ev, o) {
+    const x = Math.min(Math.max(o.x, 2), S.N - 3), z = Math.min(Math.max(o.z, 2), S.N - 3);
+    let near = null, nd = 45; for (const u of S.villages) { const d = Math.hypot(u.x - x, u.z - z); if (u.pop > 0 && d < nd) { nd = d; near = u; } }
+    const v = S.villages.find((u) => u.id === ev.v), was = v && o.bless.get(v.id);
+    if (!v || v !== near) return ['not-nearest', `${near ? near.name : 'no village'} is the nearest with people within 45 m of the press`];
+    if (was && o.ms < was.until) return ['stacked', `${v.name} was blessed already, until ${hm56(was.until)}`];
+    const b = v.bless; if (!b || b.e !== ev.id || b.from !== o.ms || b.until !== o.ms + 6 * 3600000) return ['kept', `the village keeps ${JSON.stringify(b || null)}`];
+    const want = `By your hand, a blessing came down on ${v.name} at ${hm56(o.ms)}: until ${hm56(b.until)} the work there goes 15% faster.`;
+    return ev.text === want ? null : ['words', `"${want}"`];
+  }
+  function blessEndRes56(ev, o) {
+    const v = S.villages.find((u) => u.id === ev.v), was = v && o.bless.get(v.id);
+    if (!v || !was) return ['none-kept', 'no blessing was on that village'];
+    if (was.until !== S.ms) return ['not-its-end', `the blessing ran to ${hm56(was.until)}, it is ${hm56(S.ms)}`];
+    if (ev.because[0] !== was.e) return ['not-its-line', `the line's cause is #${ev.because[0]}, the blessing's line #${was.e}`];
+    if (v.bless) return ['still-on', `${v.name} is blessed still`];
+    const want = `The blessing on ${v.name} passed at ${hm56(S.ms)}: its work goes at its own pace again.`;
+    return ev.text === want ? null : ['words', `"${want}"`];
+  }
+  // hasten-card and bless-work, at every look
+  function look56(p) {
+    const t = p.task, card = C.story.hastened(p.id);
+    if (card || (t && t.hx)) {
+      const hx = t && t.hx, e = hx && C.eventById(hx[0]);
+      const want = hx && e ? `A watcher's hand sped this work at ${clock(e.t)}: what was left of it is done ${share56(hx[2])}, ${mins56(hx[1], false)} of work taken off. Nothing it is made of was changed.` : null;
+      event('hasten-card', p, card ? card.text : '(nothing shown)', !hx ? ['not-hastened', `${p.name}'s task is not a hastened one`] : !e || e.type !== 'hastened' || e.who[0] !== p.id ? ['no-line', `no line of it naming ${p.name}`] : !card ? ['not-shown', 'the task is hastened and the card does not say so'] : card.text !== want ? ['words', `"${want}"`] : null, null);
+    }
+    const st = t && t.steps[t.i];
+    if (!st || st[0] !== 'do' || !C.WORK.has(st[2]) || !(st[1] > 8) || !(t.t1 > S.ms) || !t.t0 || t.hx) return;
+    const L = bless56.get(p.village), on = !!L && L.some(([a, b]) => t.t0 >= a && t.t0 < b), want = Math.max(1, Math.round(st[1] * 1000 / (on ? 1.15 : 1)));
+    if (!on && !L) return;                                  // (a village never blessed in the run: its steps are as they always were)
+    event('bless-work', p, `${st[2]} for ${st[1]} s${on ? ', blessed' : ''}`, t.t1 - t.t0 === want ? null : [on ? 'not-faster' : 'faster-unblessed', `the step lasts ${t.t1 - t.t0} ms, not ${want}`], null);
   }
   // side-taken: as it is thought
   function chkSide(o) {
@@ -2316,7 +2397,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const TALL = { hut: 3.2, store: 2.4, pen: 1.1, oven: 1.6, well: 1.4, shrine: 2.6, monument: 3.4, loom: 2.6, tower: 6, tent: 1.9 };
       const tallAt = (x, z) => { const all = []; for (const t of S.trees) if (!t.stump && !t.gone && Math.hypot(t.x - x, t.z - z) < 3) all.push({ ref: `t${t.id}`, h: (t.age < 10 ? 0.9 : t.age < 30 ? 2.2 : 4.2) * (t.dead ? 0.85 : 1), word: t.kind ? 'oak' : 'pine' }); for (const b of S.buildings) { const h = TALL[b.kind]; if (!h) continue; const dx = x - Math.max(b.x, Math.min(b.x + b.w, x)), dz = z - Math.max(b.z, Math.min(b.z + b.d, z)); if (Math.hypot(dx, dz) < 3) all.push({ ref: `b${b.id}`, h: h * (0.4 + 0.6 * Math.min(1, b.prog)), word: b.kind === 'monument' ? 'a standing stone' : b.kind === 'tent' ? 'a tent' : 'the roof of' }); } for (const q of S.people) if (!q.in && !q.gone && !(q.io && q.io[1] > 0) && dist(at(q), [x, z]) < 1.5) all.push({ ref: `p${q.id}`, h: q.age < 12 ? 1.2 : 1.7, word: q.name }); return all; };
       const struck = (first, all) => { for (const ev of S.events.filter((e) => e.id >= first && e.type === 'omen' && e.d && 'struck' in e.d)) event('god-tallest', CHRON, ev.text, struckRes(ev, all), null); };
-      const god = C.god; C.god = (kind, x, z) => { const first = S.next, all = kind === 'lightning' ? tallAt(Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))) : null, r = god(kind, x, z); if (all) struck(first, all); return r; };
+      const god = C.god; C.god = (kind, x, z, ...more) => { const first = S.next, all = kind === 'lightning' ? tallAt(Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))) : null, r = god(kind, x, z, ...more); if (all) struck(first, all); return r; };
       const due = C.handDue; C.handDue = (...a) => { const q = S.hand?.lightning?.q?.[0], first = S.next, all = q ? tallAt(q[0], q[1]) : null, r = due(...a); if (all) struck(first, all); return r; };
       const hourly = C.handHourly; C.handHourly = (...a) => { const m = C.handNow('lightning')?.m ?? 0, calm = C.handNow('lightning')?.calm, was = S.weather.kind, first = S.next, r = hourly(...a);
         for (const ev of S.events.filter((e) => e.id >= first && e.type === 'storm' && /^A storm gathered over /.test(e.text))) event('storm-gathered', { name: '(chronicle)', family: '', age: 30, id: 0 }, ev.text, m < C.HAND.lightning[2] ? ['too-little', `the measure was ${m.toFixed(2)}`] : was === 'storm' ? ['storm-already', 'the sky was a storm already'] : calm > S.t ? ['calmed', `the sky was calmed until ${hm41(calm)}`] : null, null);
@@ -2328,7 +2409,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         if ((ev.type === 'stranger' || ev.type === 'refused') && ev.d && ev.d.asked != null) event('household-store', CHRON, ev.text, householdRes(ev, before, hv), null);
         else if (ev.type === 'plenty') event('bounty-fed', CHRON, ev.text, plentyRes(ev, before, spot, C.foodDays(S.villages.find((v) => v.id === ev.v))), null); } };
       if (C.harvestIn) {
-        const god2 = C.god; C.god = (kind, x, z) => { const first = S.next, b = vills(), hv = C.harvestIn(), r = god2(kind, x, z); gifts(first, b, hv, [Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))]); return r; };
+        const god2 = C.god; C.god = (kind, x, z, ...more) => { const first = S.next, b = vills(), hv = C.harvestIn(), r = god2(kind, x, z, ...more); gifts(first, b, hv, [Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))]); return r; };
         const due2 = C.handDue; C.handDue = (...a) => { const q = S.hand?.bounty?.q?.[0], first = S.next, b = vills(), hv = C.harvestIn(), r = due2(...a); gifts(first, b, hv, q || [0, 0]); return r; };
         // a called pack's lines, at the hour's round, against the packs and the deer as the round began
         const hr = C.hourly; C.hourly = (...a) => {
@@ -2399,6 +2480,74 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       };
       const god4 = C.god; C.god = (...a) => { const o = pre(), r = god4(...a); post(o); return r; };
       const due4 = C.handDue; if (due4) C.handDue = (...a) => { if (!S.hand) return due4(...a); const o = pre(), r = due4(...a); post(o); return r; };
+    }
+    // (build 56) a hand to the work: each task hastened and each blessing read against the world just before the press,
+    // and each blessing's end as it comes; the blessings seen begun are kept (bless56) for bless-work at the looks
+    if (C.hastenAt) {
+      const pre = (a) => {
+        const o = { first: S.next, ms: S.ms, k: a[0], x: a[1], z: a[2], tasks: new Map(), stock: JSON.stringify(S.villages.map((v) => v.stock)), builds: JSON.stringify(S.buildings.map((b) => [b.id, b.work, b.step, b.prog, b.got])), bless: new Map(S.villages.map((v) => [v.id, v.bless ? { ...v.bless } : null])) };
+        if (a[0] === 'hasten') for (const p of S.people) if (!p.gone && p.task) o.tasks.set(p.id, { task: p.task, i: p.task.i, t1: p.task.t1, steps: p.task.steps.map((x) => x.slice()), hx: p.task.hx, left: C.workLeft(p), asleep: p.asleep, carry: JSON.stringify(p.carry ?? null) });
+        return o;
+      };
+      const post = (o) => {
+        for (const ev of S.events.filter((e) => e.id >= o.first)) {
+          if (ev.type === 'hastened') event('hasten-said', CHRON, ev.text, hastenRes56(ev, o), null);
+          if (ev.type === 'blessed') { event('bless-said', CHRON, ev.text, blessRes56(ev, o), null); const v = S.villages.find((u) => u.id === ev.v); if (v && v.bless) { const L = bless56.get(v.id) || []; L.push([v.bless.from, v.bless.until]); bless56.set(v.id, L); } }
+          if (ev.type === 'blessend') event('bless-ended', CHRON, ev.text, blessEndRes56(ev, o), null);
+          if (ev.type === 'omen' && / sky tore open/.test(ev.text)) { const c = w.sun(), want = c.dark ? 'night' : c.h < 12 ? 'morning' : c.h < 18 ? 'afternoon' : 'evening', got = (ev.text.match(/^The (\S+) sky tore open/) || [])[1]; event('star-sky', CHRON, ev.text, got === want ? null : ['not-the-hour', `at ${clock(S.t)} (sunrise ${clock(c.up)}, sunset ${clock(c.down)}) it is the ${want} sky`], null); }
+        }
+      };
+      const god5 = C.god; C.god = (...a) => { const o = pre(a), r = god5(...a); post(o); return r; };
+      const due5 = C.handDue; if (due5) C.handDue = (...a) => { const o = pre([]), r = due5(...a); post(o); return r; };
+    }
+    // (build 56) a site given up, and its falling in: each line read against the world just before, and against the
+    // checker's own count of every load and every hour of work on every site (FX.deliver, FX.build), not the sim's b.last
+    if (C.giveUp) {
+      const touch = new Map(), seen = (b) => { if (!touch.has(b.id)) touch.set(b.id, b.last ?? S.t); };      // (a site already there when the watch began: its own b.last, which the checker cannot see behind)
+      for (const b of S.buildings) if (b.prog < 1) seen(b);
+      for (const k of ['deliver', 'build']) { const f = C.FX[k]; C.FX[k] = (p, id, ...a) => { const b = id ? S.buildings.find((x) => x.id === id) : null, g0 = b && JSON.stringify(b.got), w0 = b && b.work, s0 = b && b.step, r = f(p, id, ...a); if (b && (JSON.stringify(b.got) !== g0 || b.work !== w0 || b.step !== s0)) touch.set(b.id, S.t); return r; }; }
+      const need = (kind, i) => { const o = {}; for (let s = 0; s <= i; s++) for (const k in BUILD[kind].steps[s][2]) o[k] = (o[k] || 0) + BUILD[kind].steps[s][2][k]; return o; };
+      const loose = (b, r) => Math.max(0, (b.got[r] || 0) - (b.step > 0 ? need(b.kind, b.step - 1)[r] || 0 : 0));
+      const cnt = (n) => (Number.isFinite(n) ? NUM(n) : n);
+      const giveUp = C.giveUp; C.giveUp = (v, b) => {
+        const first = S.next, t0 = touch.get(b.id) ?? b.t, step = b.step, st = { ...v.stock }, keep = v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0, got = { ...b.got }, pop = v.pop;
+        const r = giveUp(v, b), ev = S.events.find((e) => e.id >= first && e.type === 'giveup');
+        if (!ev) return r;
+        const n = BUILD[b.kind].steps.length, m = ev.text.match(/^(.+?) gave up on (.+?)(?: with (\S+) of its (\S+) steps done| before it was begun): (.+)\.$/), days = Math.floor((S.t - t0) / 24);
+        let res = null;
+        if (!m) res = ['words', ev.text];
+        else if (m[1] !== v.name) res = ['village', v.name];
+        else if (step ? m[3] !== cnt(step) || m[4] !== cnt(n) : m[3]) res = ['steps', `${step} of ${n} done`];
+        else {
+          const why = m[5], nd = need(b.kind, step), short = Object.keys(nd).map((k) => [k, nd[k] - (got[k] || 0)]).filter((x) => x[1] > 0).sort((a, c) => c[1] - a[1] || (a[0] < c[0] ? -1 : 1));
+          const mm = why.match(/^no (\w+) came for (\d+) days, and (.+)$/), mw = why.match(/^nobody worked on it for (\d+) days$/), said = mm ? +mm[2] : mw ? +mw[1] : null;
+          if (said != null && (said < 30 || said > days)) res = ['days', `${days} days since its last load or hour of work (the checker's count)`];
+          else if (!pop) res = why === `nobody was left in ${v.name} to build it` ? null : ['empty', `${v.name} had nobody`];
+          else if (short.length) {
+            const [rk, want] = short[0], spare = Math.max(0, Math.floor((st[rk] || 0) - (rk === 'wood' ? keep : 0)));
+            const tail = spare < 1 ? `${v.name} had none to spare` : spare < want ? `${v.name} had only ${cnt(spare)} to spare of the ${cnt(want)} it wanted` : `nobody carried the ${cnt(want)} it wanted, though ${v.name} had ${cnt(spare)} to spare`;
+            res = !mm ? ['form', why] : mm[1] !== rk ? ['wants', `it waits most on ${rk} (${want})`] : mm[3] !== tail ? ['spare', tail] : null;
+          } else res = mw ? null : ['wants', 'it waited on nothing: only on work'];
+        }
+        event('abandon-why', CHRON, ev.text, res, null);
+        return r;
+      };
+      const decay = C.siteDecay; C.siteDecay = (v, b) => {
+        const first = S.next, step = b.step, g = b.gave, next = g && g.next, n = BUILD[b.kind].steps.length;
+        const r = decay(v, b), ev = S.events.find((e) => e.id >= first && e.type === 'decay');
+        if (!ev) return r;
+        let res = null;
+        if (!g) res = ['not-given-up', 'the site was never given up'];
+        else if (next != null && S.t < next - 1e-6) res = ['too-soon', `not due until day ${Math.floor(next / 24)}`];
+        else if (step === 0) res = !/is gone; the ground is bare again/.test(ev.text) ? ['words', ev.text] : S.buildings.includes(b) ? ['still-there', 'the site is still on the map'] : null;
+        else {
+          const m = ev.text.match(/what was done of "(.+?)" fell in(?:; (\S+) of its (\S+) steps? still stands?|: nothing of it stands now)(?:\. (.+) lie loose for the taking)?\.$/);
+          const lo = ['stone', 'wood', 'thatch'].map((k) => [k, Math.floor(loose(b, k))]).filter((x) => x[1] >= 1).map(([k, x]) => `${cnt(x)} ${k}`).join(' and ');
+          res = !m ? ['words', ev.text] : b.step !== step - 1 ? ['steps', `${b.step} stand`] : m[1] !== BUILD[b.kind].steps[step - 1][0] ? ['step', BUILD[b.kind].steps[step - 1][0]] : (b.step ? m[2] !== cnt(b.step) || m[3] !== cnt(n) : m[2]) ? ['stand', `${b.step} of ${n}`] : (m[4] || '') !== lo ? ['loose', lo || 'nothing'] : null;
+        }
+        event('decay', CHRON, ev.text, res, null);
+        return r;
+      };
     }
     // a year sealed (build 48): its record read against its lines as it is made, before they leave
     if (C.story && C.story.annal) { const annal = C.story.annal; C.story.annal = (y, before, ...rest) => { const r = annal(y, before, ...rest); annalLines(r, yearOf47(y), before || []); return r; }; }
@@ -2638,6 +2787,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       for (const o of S.people) { if (o === q || o.gone || o.asleep) continue; const ow = lastIn.get(o.id); if (o.in === was[0] || (ow && ow[0] === was[0] && !ow[1])) seenAsleep.delete(`${o.id}_${q.id}`); }
     }
     lastIn.clear(); for (const q of S.people) if (!q.gone && q.in) lastIn.set(q.id, [q.in, !!q.asleep]);
+    { const W = S.weather, wet = W.kind === 'rain' || W.kind === 'storm';      // (build 56) weather-true
+      event('weather-true', CHRON, `${W.kind}, ${Math.round(W.temp)}°`, wet && W.temp <= 0 ? ['rain-in-frost', `${W.kind} at ${W.temp.toFixed(1)}°`] : W.kind === 'snow' && W.temp > 2 ? ['snow-in-thaw', `snow at ${W.temp.toFixed(1)}°`] : null, null); }
     const folk = S.people.filter((q) => !q.gone && q.age >= WALKS);
     const badNow = new Set(), hardNow = new Set();
     const kindNow = { say: new Set(), why: new Set(), mind: new Set(), card: new Set(), scene: new Set(), event: new Set() };
@@ -2645,6 +2796,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     for (const p of folk) {
       run.samples++; if (!p.asleep) run.awake++;
       if (p.task) kindsSeen.add(p.task.k);
+      if (C.hastenAt && C.story && C.story.hastened) look56(p);      // (build 56)
       const text = p.say || '';
       for (const r of SAY) { const m = text.match(r.re); if (!m) continue; shown(r.id); const res = r.f(p, m, text); if (res) { bad(r.id, p, text, res[1], res[0]); mark(p, r.id); } }
       // time words still showing, on the line and in the reasons, against the sighting each was said from
@@ -2746,7 +2898,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return { from, to, said, mine };
   }
 
-  return { w, run, look, hook, onNote, staging, sickStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning };
+  return { w, run, look, hook, onNote, staging, sickStaging, handStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
   // The same in a hooked and an unhooked run (nothing here reads the checker's hooks or draws a random number; --verify
@@ -2788,6 +2940,27 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // (build 45) a fourth field of 2: a cough brought over the hills to every peopled village at nine on the first morning
   // (C.sickForce: a stranger already coughing), so the lines of those who keep apart from it, or tend it all the same,
   // and the record of who knows of it, are tried in a lived run (nothing else is staged)
+  // (build 56) a fifth field of 5: a hand to the work, pressed through a lived gen 2 world, so hasten and blessing (and
+  // everything the faster work touches) are read in it: each day a blessing at nine on a village in turn, and once more on
+  // it a few minutes on (refused: no stacking); every half hour from six to eight at night a hasten on somebody at work
+  // (in turn, by id), pressed twice (the second refused: once a task), four times a day aimed by where they stand and not
+  // by name, and one on somebody asleep at eleven at night (refused). Chosen from the world as it stands: nothing drawn.
+  function handStaging() {
+    // (from the first morning itself, not the first midnight: the first days of a fresh land are its busiest at work)
+    const d0 = Math.floor(S.t / 24), out = [], when = (d, h, fn) => { const t = (d0 + d) * 24 + h; if (t > S.t) out.push([t, fn]); };
+    for (let d = 0; d < Math.ceil(days) + 1; d++) {
+      when(d, 9, () => { const vs = S.villages.filter((v) => v.pop > 0); if (!vs.length) return; const v = vs[d % vs.length]; w.god('blessing', v.x + 0.5, v.z + 0.5); });
+      when(d, 9.1, () => { const vs = S.villages.filter((v) => v.pop > 0); if (!vs.length) return; const v = vs[d % vs.length]; w.god('blessing', v.x + 1, v.z + 1); });
+      for (let k = 0; k <= 28; k++) when(d, 6 + k * 0.5, () => {
+        const ws = S.people.filter((p) => !p.gone && !p.asleep && !p.in && p.task && !p.task.hx && C.workLeft(p) > 300).sort((a, b) => a.id - b.id); if (!ws.length) return;
+        const p = ws[(d * 29 + k) % ws.length], a = at(p);
+        if (k % 7 === 3) w.god('hasten', a[0], a[1]); else { w.god('hasten', a[0], a[1], p.id); w.god('hasten', a[0], a[1], p.id); }
+      });
+      for (const h of [d % 2 ? 7.5 : 15, 22]) when(d, h, () => { const v = S.villages.find((u) => u.pop > 0); if (v) w.god('star', v.x + 6, v.z + 6); });   // (star-sky: an omen by day and by night)
+      when(d, 23, () => { const p = S.people.filter((q) => !q.gone && q.asleep).sort((a, b) => a.id - b.id)[0]; if (p) { const a = at(p); w.god('hasten', a[0], a[1], p.id); } });
+    }
+    return out.sort((a, b) => a[0] - b[0]);
+  }
   function sickStaging() {
     const d0 = Math.floor(S.t / 24) + 1;
     return [[d0 * 24 + 9, () => { for (const v of S.villages) if (v.pop > 0) C.sickForce(v, 'cough', { now: true }); }]];
@@ -3219,7 +3392,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           const fs1 = chkFightSet(a, b, fight); fight.d.set[1] = 'hungry'; const fs2 = chkFightSet(a, b, fight); fight.d.set[1] = 'grief'; b.x += 9; const fs3 = chkFightSet(a, b, fight); b.x -= 9;
           ok('fight-set: grieving, kept with the death it came of, beside each other, passes; "hungry" kept instead fails; 10 m apart fails', fs1 === null && fs2?.[0] === 'not-the-darkest' && fs3?.[0] === 'not-talking', JSON.stringify([fs1, fs2, fs3]));
           a.rel[b.id] = { a: -0.6, badWhy: [S.t - 5, 'words', 0, 'f'] }; fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f']; const fb1 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 9, 'blows', 0, 0]; const fb2 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f'];
-          ok('fight-bad: the record of the regard as kept passes; another hour and reason fails', fb1 === null && fb2?.[0] === 'not-the-record', JSON.stringify([fb1, fb2]));
+          { const rb0 = b.rel[a.id]; b.rel[a.id] = { a: 0.1 }; a.rel[b.id].a = -0.2; const fb3 = chkFightBad(a, b, fight); delete fight.d.bad; const fb4 = chkFightBad(a, b, fight); fight.d.bad = [a.id, S.t - 5, 'words', 0, 'f']; a.rel[b.id].a = -0.6; b.rel[a.id] = rb0;
+            ok('fight-bad: the record of the regard as kept passes; another hour and reason fails; a record kept of a regard cooled to -0.2 fails (no bad blood now), and the line without it passes (build 56)', fb1 === null && fb2?.[0] === 'not-the-record' && fb3?.[0] === 'not-the-record' && fb4 === null, JSON.stringify([fb1, fb2, fb3, fb4])); }
           const bb1 = chkBadBegan(a, b, [S.t, 'words', 0, at]); b.x += 9; const bb2 = chkBadBegan(a, b, [S.t, 'words', 0, C.talkPlace(a, b)]); b.x -= 9; const bb3 = chkBadBegan(a, b, [S.t, 'blows', 0, 0]); const bb4 = chkBadBegan(a, b, [S.t, 'blows', fight.id, 0]);
           ok('bad-began: words had side by side pass, 10 m apart fail; blows with no fight fail, with the fight of the two now pass', bb1 === null && bb2?.[0] === 'not-talking' && bb3?.[0] === 'no-fight' && bb4 === null, JSON.stringify([bb1, bb2, bb3, bb4]));
           const st = { key: `quarrel:${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}`, kind: 'quarrel', lead: fight.id, ids: [fight.id], why: null, text: fight.text }, k = C.story.cause(st);
@@ -3267,7 +3441,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           const so = { p: a, y: b, took: true, ay: 0.1, f: fight.id, e: sl.id }, s1 = chkSorry(so); b.x += 6; const s2 = chkSorry(so); b.x -= 6; const other = mk('brawl', { who: [a.id, c.id], text: '' }), s3 = chkSorry({ ...so, f: other.id });
           ok('mend-sorry: beside, for a fight of the two, passes; 7 m off fails; for a fight with somebody else fails', s1 === null && s2?.[0] === 'not-beside' && s3?.[0] === 'no-fight', JSON.stringify([s1, s2, s3]));
           a.sorry = [b.id, S.t, fight.id]; const w1 = chkSorryWhy(a, `say sorry to ${b.name}`, `${b.name} and I came to blows`), w2 = chkSorryWhy(a, `say sorry to ${c.name}`, `${c.name} and I came to blows`); a.sorry = [b.id, S.t, other.id]; const w3 = chkSorryWhy(a, `say sorry to ${b.name}`, `${b.name} and I came to blows`);
-          ok('sorry-why: owed for a fight of the two passes; owed to another fails; a fight not theirs fails', w1 === null && w2?.[0] === 'not-owed' && w3?.[0] === 'no-fight', JSON.stringify([w1, w2, w3]));
+          a.sorry = [b.id, S.t, fight.id]; const w4 = chkSorryWhy(a, `say sorry to ${b.name} (could not)`, `${b.name} and I came to blows`), w5 = chkSorryWhy(a, `say sorry to ${c.name} (could not)`, `${c.name} and I came to blows`); a.sorry = [b.id, S.t, other.id]; const w6 = chkSorryWhy(a, `say sorry to ${b.name} (could not)`, `${b.name} and I came to blows`);
+          ok('sorry-why: owed for a fight of the two passes; owed to another fails; a fight not theirs fails; and the same of one marked "(could not)" (build 56)', w1 === null && w2?.[0] === 'not-owed' && w3?.[0] === 'no-fight' && w4 === null && w5?.[0] === 'not-owed' && w6?.[0] === 'no-fight', JSON.stringify([w1, w2, w3, w4, w5, w6]));
           // side-taken
           c.rel[a.id].a = 0.7; const d1 = chkSide({ x: c, p: a, q: b, e: fight.id }); c.rel[b.id].a = 0.7; const d2 = chkSide({ x: c, p: a, q: b, e: fight.id }); c.rel[b.id].a = 0.2; c.x += 40; const d3 = chkSide({ x: c, p: a, q: b, e: fight.id }); c.x -= 40; c.rel[a.id].a = 0.2;
           const d4 = C.kin(c, a) || c.spouse === a.id ? null : chkSide({ x: c, p: a, q: b, e: fight.id });
@@ -3631,15 +3806,39 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         q.sick = keep.qs; [p.x, p.z, p.task, p.spouse, p.leg, p.in] = keep.p; [r.x, r.z, r.leg, r.in, r.asleep] = keep.r; q.task = keep.q[0];
       }
     }
+    // (build 56) a hand to the work, the weather and a site given up: last, for they change the world they are tried on
+    if (C.hastenAt) {
+      const d = (k, fn) => { const r = run.rules[k], e0 = r.events, b0 = r.badEvents, x = fn(); return { n: r.events - e0, bad: r.badEvents - b0, sub: r.ex.length ? r.ex[r.ex.length - 1].sub : '', x }; };
+      for (let k = 0; k < 2400 && !S.people.some((q) => !q.gone && !q.asleep && !q.in && q.task && !q.task.hx && C.workLeft(q) > 600); k++) w.stepMs(60000);
+      const hp = S.people.find((q) => !q.gone && !q.asleep && !q.in && q.task && !q.task.hx && C.workLeft(q) > 600);
+      if (hp) {
+        const a = C.pos(hp), h1 = d('hasten-said', () => w.god('hasten', a[0], a[1], hp.id)), h2 = d('hasten-said', () => w.god('hasten', a[0], a[1], hp.id));
+        ok('hasten-said: a task hastened passes; the same task again makes no line (a task is hastened once) (build 56)', h1.n === 1 && h1.bad === 0 && h2.n === 0 && /hastened already/.test(w.hand().hasten.no), JSON.stringify([h1, h2, w.hand().hasten.no]));
+        const was = hp.task.hx[1]; hp.task.hx[1] = was + 600; const c1 = d('hasten-card', () => look56(hp)); hp.task.hx[1] = was; const c2 = d('hasten-card', () => look56(hp));
+        ok('hasten-card: the card as kept passes (and a card made from a doctored mark is read from the same mark, so it passes too: the line is the check)', c1.bad === 0 && c2.n === 1 && c2.bad === 0, JSON.stringify([c1, c2]));
+      } else ok('hasten-said: somebody at work to hasten', false, 'nobody');
+      const v = S.villages.find((u) => u.pop > 0), b1 = d('bless-said', () => w.god('blessing', v.x + 0.5, v.z + 0.5)), b2 = d('bless-said', () => w.god('blessing', v.x + 0.5, v.z + 0.5));
+      ok('bless-said: a blessing passes; a second on a village blessed already makes no line (build 56)', b1.n === 1 && b1.bad === 0 && b2.n === 0, JSON.stringify([b1, b2]));
+      const W = S.weather, keepW = [W.kind, W.temp]; W.kind = 'rain'; W.temp = -5; const wt = d('weather-true', () => look()); W.kind = 'snow'; W.temp = 6; const wt2 = d('weather-true', () => look()); [W.kind, W.temp] = keepW;
+      ok('weather-true: rain at -5 fails, snow at 6 fails (build 56)', wt.bad >= 1 && wt2.bad >= 1, JSON.stringify([wt, wt2]));
+      let site = S.buildings.find((b) => b.prog < 1 && !b.gave && b.kind !== 'hearth' && b.v === v.id) || S.buildings.find((b) => b.prog < 1 && !b.gave && b.kind !== 'hearth');
+      if (!site && C.chooseSite) { const o = S.people.find((q) => !q.gone && q.village === v.id && q.age >= ADULT), at = o && C.chooseSite(o, v, 'pen'); if (at) site = C.raise(v, 'pen', at.x, at.z, false, { owner: o.id, why: 'for the selftest' }); }      // (none under way: one marked, as FX.mark would)
+      if (site && C.giveUp) {
+        const sv = S.villages.find((u) => u.id === site.v), g1 = d('abandon-why', () => C.giveUp(sv, site));
+        ok('abandon-why: a site given up the day it last had work, said to have waited 30 days or more, fails (build 56)', g1.n === 1 && g1.bad === 1 && /days|steps|spare|wants/.test(g1.sub), JSON.stringify(g1));
+        const y1 = d('decay', () => C.siteDecay(sv, site)); site.gave.next = S.t; const y2 = d('decay', () => C.siteDecay(sv, site));
+        ok('decay: a step falling in before its week is out fails; at its week it passes (build 56)', y1.bad === 1 && y1.sub === 'too-soon' && (y2.n === 0 || y2.bad === 0), JSON.stringify([y1, y2]));
+      } else ok('abandon-why: a site to try it on', false, 'none');
+    }
     return out;
   }
 }
 
 // One run: a world (lived first, if warm), watched for so many days, a look every few minutes.
 function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
-  const w = stage === 3 || stage === 4 ? createSim({ seed, gen: 2 }) : warmWorld(seed, warm), S = w.S;
-  const { run, look, staging, sickStaging, selftest, causes, turning } = watch(w, { seed, days, hooks, warm, stage });
-  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 3 || stage === 4 ? [] : stage === 2 ? sickStaging() : stage ? staging() : [];
+  const w = stage === 3 || stage === 4 || stage === 5 ? createSim({ seed, gen: 2 }) : warmWorld(seed, warm), S = w.S;
+  const { run, look, staging, sickStaging, handStaging, selftest, causes, turning } = watch(w, { seed, days, hooks, warm, stage });
+  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 3 || stage === 4 ? [] : stage === 5 ? handStaging() : stage === 2 ? sickStaging() : stage ? staging() : [];
   // (build 55: a fourth field of 4, a gen 2 world that turns its year halfway through the days watched, at the real moment
   // whose date and hour are the valley's then: realclock.js turnTarget, as the server does it)
   const turnAt = stage === 4 && RC ? Math.floor(looks / 2) : -1;
@@ -3687,7 +3886,7 @@ async function cli() {
   // ---- the runs: each in its own process when there are several, then put together ----
   let runs = [];
   const jobs = Math.max(1, Math.min(+(arg.jobs ?? 2), RUNS.length));
-  const label = (r) => `seed ${r.seed} (${r.warm ? `day ${r.warm}+, ` : 'fresh, '}${SEASON[Math.floor(((r.warm + 0.25) % 365) / 91.25)]}${r.stage === 3 ? ', the second land' : r.stage ? ', staged' : ''})`;
+  const label = (r) => `seed ${r.seed} (${r.warm ? `day ${r.warm}+, ` : 'fresh, '}${SEASON[Math.floor(((r.warm + 0.25) % 365) / 91.25)]}${r.stage === 3 ? ', the second land' : r.stage === 5 ? ', the second land, hastened and blessed' : r.stage ? ', staged' : ''})`;
   const tell = (run, secs) => say(`  ${label(run)}: ${run.days} days watched, ${run.samples} person-looks, ${run.pop} alive, ${run.kids} small children, ${secs.toFixed(0)} s`);
   const T0 = Date.now();
   if (jobs === 1) for (const [seed, warm, days, stage = 0] of RUNS) { const { run } = runWorld(seed, days, true, warm, stage); runs.push(run); tell(run, run.secs); }

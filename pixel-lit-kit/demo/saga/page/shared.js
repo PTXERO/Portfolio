@@ -29,7 +29,7 @@
 // The world the server sends is checked before it is opened: no more than the size it was announced at (and never more
 // than 16 MB unzipped), its hash the one the server kept with it, and no markup (no < or >, and no \u escapes, which
 // could hide them) in its text.
-import { tally, nextHour, HOUR } from '../tally.js?b=55';
+import { tally, nextHour, HOUR } from '../tally.js?b=56';
 
 // The server's address. (Set at deploy: server/DEPLOY.md.) ?server= may name another only on this machine, for the tests.
 export const SERVER = 'wss://emberwick-valley.ptxero.workers.dev';
@@ -100,7 +100,7 @@ export function connect(url, on) {
     nextGod() { return gods[0] || null; },
     takeGod(sim, g) {
       gods.shift(); if (g.seq <= applied) return;
-      const n0 = sim.S.next; sim.god(g.k, g.x, g.z); applied = g.seq;
+      const n0 = sim.S.next; sim.god(g.k, g.x, g.z, g.w || 0); applied = g.seq;
       const ev = sim.S.events.filter((e) => e.id >= n0).map((e) => e.id);
       for (const id of ev) callers.set(id, g.by); trimCallers();
       on.god?.(g, ev);
@@ -164,7 +164,7 @@ export function connect(url, on) {
       } else if (m.t === 'god') {
         // (only what a press can be: a known shape, else it is not applied)
         if (Number.isInteger(m.seq) && m.seq > applied && Number.isInteger(m.ms) && typeof m.k === 'string' && /^[a-z]{2,12}$/.test(m.k) && Number.isFinite(m.x) && Number.isFinite(m.z) && !gods.some((g) => g.seq === m.seq)) {
-          gods.push({ seq: m.seq, ms: m.ms, k: m.k, x: m.x, z: m.z, by: typeof m.by === 'string' ? m.by.slice(0, 40) : '' }); gods.sort((a, b) => a.seq - b.seq);
+          gods.push({ seq: m.seq, ms: m.ms, k: m.k, x: m.x, z: m.z, by: typeof m.by === 'string' ? m.by.slice(0, 40) : '', ...(Number.isInteger(m.w) && m.w > 0 ? { w: m.w } : {}) }); gods.sort((a, b) => a.seq - b.seq);
           on.told?.(gods[gods.length - 1]);
         }
       } else if (m.t === 'no') on.no?.(m);

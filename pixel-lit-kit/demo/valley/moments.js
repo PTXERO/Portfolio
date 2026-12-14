@@ -11,7 +11,7 @@
 // Kept points: every three hours of the valley's time (six when it runs fast), the newest sixteen, and a week of
 // midnights behind them; while time is let pass, only the last two days of it. They are kept in this browser
 // (IndexedDB, gzipped; in memory where that is not allowed), under the valley they belong to.
-import { createSim, MS } from '../saga/sim.js?b=55';
+import { createSim, MS } from '../saga/sim.js?b=56';
 
 const DB = 'emberwick-valley', STORE = 'moments', FINE = 16, NIGHTS = 7, DAY = 24 * MS, LEAD = 2 * 60000;
 // lines told or settled rather than done (nothing to see at their instant): their replay is the deed behind them
@@ -75,7 +75,7 @@ export async function createMoments(W, { valley, on = {} }) {
   }
   offs.push(W.on('point', () => { keepPoint(); }));
   // a power pressed: made again when a moment after it is played (and a point is kept straight after it)
-  function pressed(kind, x, z) { presses.push({ ms: W.sim.ms(), kind, x, z }); presses = presses.slice(-200); put(`${pre}g|0`, presses); keepPoint(true); }
+  function pressed(kind, x, z, w = 0) { presses.push({ ms: W.sim.ms(), kind, x, z, ...(w ? { w } : {}) }); presses = presses.slice(-200); put(`${pre}g|0`, presses); keepPoint(true); }
 
   // --- stills, taken as lines are written ------------------------------------------------------------------------------
   let seenEv = W.lastEv(), stillAt = 0;
@@ -148,13 +148,13 @@ export async function createMoments(W, { valley, on = {} }) {
       o.said?.('Finding the moment…');
       const rec = await get(p.key); if (!rec) throw new Error('lost');
       const copy = createSim({ state: await gunzip(rec.blob) }), start = Math.max(p.ms, at - LEAD), todo = presses.filter((g) => g.ms > p.ms && g.ms <= start).map((g) => ({ ...g }));
-      const live = (to) => { for (const g of todo) if (!g.done && g.ms <= to) { copy.stepMs(g.ms - copy.ms()); copy.god(g.kind, g.x, g.z); g.done = true; } copy.stepMs(to - copy.ms()); };
+      const live = (to) => { for (const g of todo) if (!g.done && g.ms <= to) { copy.stepMs(g.ms - copy.ms()); copy.god(g.kind, g.x, g.z, g.w || 0); g.done = true; } copy.stepMs(to - copy.ms()); };
       for (let t0 = performance.now(); copy.ms() < start;) {
         live(Math.min(start, copy.ms() + 600000));
         if (performance.now() - t0 > 24) { o.said?.(`Finding the moment… ${Math.round(100 * (copy.ms() - p.ms) / Math.max(1, start - p.ms))}%`); await sleep(); t0 = performance.now(); if (run.stop) return { ok: false, why: 'Stopped.' }; }
       }
       // the copy must come to the very line: lived on unseen to the line's instant first, and only then shown from before it
-      const proof = copy.fork(); for (const g of presses) if (g.ms > start && g.ms <= at) { proof.stepMs(g.ms - proof.ms()); proof.god(g.kind, g.x, g.z); }
+      const proof = copy.fork(); for (const g of presses) if (g.ms > start && g.ms <= at) { proof.stepMs(g.ms - proof.ms()); proof.god(g.kind, g.x, g.z, g.w || 0); }
       proof.stepMs(at + 1000 - proof.ms());
       const same = proof.S.events.find((x) => x.id === lead.id);
       if (!same || proof.said(same) !== W.sim.said(lead)) { del(p.key); points = points.filter((q) => q !== p); return { ok: false, why: 'The moment kept before it does not lead to this line any more, so it is not shown.' }; }

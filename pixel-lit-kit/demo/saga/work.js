@@ -1,10 +1,10 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=55';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=55';
-import { BUILD, needOf, needBy } from './build.js?b=55';
-import { NAME } from './town.js?b=55';
-import { num } from './legends.js?b=55';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=56';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=56';
+import { BUILD, needOf, needBy } from './build.js?b=56';
+import { NAME } from './town.js?b=56';
+import { num } from './legends.js?b=56';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -40,6 +40,7 @@ export function installWork(C) {
     const lack = { wood: 0, stone: 0, thatch: 0 }, keep = fireKeep(v), spareOf = (res) => st[res] - (res === 'wood' ? keep : 0); let fields = 0;
     for (const b of S.buildings) {
       if (b.v !== v.id) continue; if (b.kind === 'field') fields++; if (b.prog >= 1) continue;
+      if (b.gave) { for (const res of ['stone', 'wood', 'thatch']) { const n = Math.floor(loose(b, res)); if (n >= 1) add('salvage', 0.42, b.x, b.z, `carry ${res} back from the ${b.kind} given up`, { id: b.id, key: b.id + 's' + res, res, n: Math.min(2, Math.ceil(n / CAP[res])), light: res === 'thatch', why: `${num(n)} ${res} ${n === 1 ? 'lies' : 'lie'} at the ${b.kind} ${v.name} gave up on` }); } continue; }
       const def = BUILD[b.kind], step = def.steps[b.step], now = needBy(b.kind, b.step), all = needOf(b.kind), name = whose(b); let short = false;
       for (const res in all) {
         const want = all[res] - (b.got[res] || 0); if (want <= 0) continue;
@@ -131,6 +132,68 @@ export function installWork(C) {
     v.jobs = J; v.jobsAt = S.ms;
   }
   C.postJobs = postJobs;
+
+  // --- (build 56) a site given up ------------------------------------------------------------------------------------------
+  // The owner's rule: if people stop sending resources for a long time, a building fails and decays. b.last is when the
+  // site last had anything (a load delivered, an hour of work); a site with nothing for GIVE_UP is given up by its
+  // village, with the reason as it stands that morning (what the step waits on, and what the village had to spare of
+  // it), said in a line. Thirty days: in four lived years of four worlds (two of each land) no site that was finished
+  // ever went longer than a day without a load or an hour's work, so thirty is far past any honest wait, a whole
+  // winter month included, and still short of a season. A site from before build 56 has no b.last: its count begins
+  // the first morning it is seen, so no wait it had before is claimed.
+  // Then it decays, a step every DECAY: the last step done falls in (the wood and thatch in it rot; its stone lies loose),
+  // loose wood and thatch weather away by half, and when nothing is left standing the ground is bare again (razed: a
+  // later plan may mark it). Until then anyone may carry the loose stuff home (salvage). b.gave = { t, e, why, step:
+  // steps done when given up, fell: steps fallen since, rot: { wood, thatch } weathered away, took: { res: n } salvaged,
+  // next: when the next step falls }.
+  const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const GIVE_UP = 30 * DAY, DECAY = 7 * DAY, DECAYS = new Set(['wood', 'thatch']);
+  const used = (b, res) => (b.step > 0 ? needBy(b.kind, b.step - 1)[res] || 0 : 0);
+  const loose = (b, res) => Math.max(0, (b.got[res] || 0) - used(b, res));
+  C.siteLoose = loose;
+  C.sitesDaily = (v) => {
+    for (const b of S.buildings.slice()) {
+      if (b.v !== v.id || b.prog >= 1 || b.kind === 'hearth') continue;
+      if (b.last == null) { b.last = S.t; continue; }
+      if (!b.gave) { if (S.t - b.last >= GIVE_UP) C.giveUp(v, b); }
+      else if (S.t >= b.gave.next) C.siteDecay(v, b);
+    }
+  };
+  C.giveUp = (v, b) => {
+    const def = BUILD[b.kind], need = needBy(b.kind, b.step), days = Math.floor((S.t - b.last) / DAY), st = v.stock;
+    const short = Object.keys(need).filter((r) => (b.got[r] || 0) < need[r]).sort((x, y) => (need[y] - (b.got[y] || 0)) - (need[x] - (b.got[x] || 0)) || (x < y ? -1 : 1));
+    let why, res = '', want = 0, spare = 0;
+    if (!v.pop) why = `nobody was left in ${v.name} to build it`;
+    else if (short.length) {
+      res = short[0]; want = need[res] - (b.got[res] || 0); spare = Math.max(0, Math.floor((st[res] || 0) - (res === 'wood' ? fireKeep(v) : 0)));
+      why = `no ${res} came for ${days} days, and ${spare < 1 ? `${v.name} had none to spare` : spare < want ? `${v.name} had only ${num(spare)} to spare of the ${num(want)} it wanted` : `nobody carried the ${num(want)} it wanted, though ${v.name} had ${num(spare)} to spare`}`;
+    } else why = `nobody worked on it for ${days} days`;
+    const o = C.living(b.owner), was = C.anyone(b.owner), cx = b.x + b.w / 2, cz = b.z + b.d / 2, name = was ? `${was.name}'s ${b.kind}` : `the ${b.kind}`;
+    const e = emit('giveup', `${v.name} gave up on ${name}${b.step ? ` with ${num(b.step)} of its ${num(def.steps.length)} steps done` : ' before it was begun'}: ${why}.`, { who: o ? [o.id] : [], v: v.id, x: cx, z: cz, because: [b.ev], w: 1, d: { b: b.id, days, res, want, spare, step: b.step } });
+    b.gave = { t: S.t, e: e.id ?? e, why, step: b.step, fell: 0, rot: { wood: 0, thatch: 0 }, took: {}, next: S.t + DECAY };
+    b.work = 0; b.prog = b.step / def.steps.length;
+    for (const p of S.people) if (p.proj === b.id) { p.proj = 0; if (!p.gone && p.village === v.id) note(p, `We gave up on ${o === p ? `my ${b.kind}` : name}: ${why}.`); }
+    C.sky('giveup', cx, cz); C.buildRev++; C.treeRev++;
+    if (v.pop) C.postJobs(v);
+    return e;
+  };
+  C.siteDecay = (v, b) => {
+    const def = BUILD[b.kind], g = b.gave, cx = b.x + b.w / 2, cz = b.z + b.d / 2, rot = {}, o = C.anyone(b.owner), name = o ? `${o.name}'s ${b.kind}` : `the ${b.kind}`;
+    for (const r of DECAYS) { const n = Math.ceil(loose(b, r) / 2); if (n > 0) { b.got[r] -= n; g.rot[r] += n; rot[r] = n; } }
+    if (b.step > 0) {
+      b.step--; g.fell++; const m = def.steps[b.step][2];
+      for (const r in m) if (DECAYS.has(r)) { b.got[r] = Math.max(0, (b.got[r] || 0) - m[r]); g.rot[r] += m[r]; rot[r] = (rot[r] || 0) + m[r]; }
+      b.prog = b.step / def.steps.length; g.next = S.t + DECAY; C.buildRev++; C.treeRev++;
+      for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add((b.z + dz) * N + b.x + dx);
+      const left = ['stone', 'wood', 'thatch'].map((r) => [r, Math.floor(loose(b, r))]).filter((x) => x[1] >= 1).map(([r, n]) => `${num(n)} ${r}`);
+      const e = emit('decay', `At ${name}, given up by ${v.name}, what was done of "${def.steps[b.step][0]}" fell in${b.step ? `; ${num(b.step)} of its ${num(def.steps.length)} steps still ${b.step === 1 ? 'stands' : 'stand'}` : ': nothing of it stands now'}${left.length ? `. ${left.join(' and ')} lie loose for the taking` : ''}.`, { v: v.id, x: cx, z: cz, because: [g.e], w: 0, d: { b: b.id, step: b.step, rot } });
+      C.sky('decay', cx, cz); return e;
+    }
+    const left = ['stone', 'wood', 'thatch'].map((r) => [r, Math.floor(loose(b, r))]).filter((x) => x[1] >= 1);
+    const e = emit('decay', `${cap1(name)}, given up by ${v.name}, is gone; the ground is bare again${left.length ? `, and the ${left.map(([r, n]) => `${num(n)} ${r}`).join(' and ')} left lying there went with it` : ''}.`, { v: v.id, x: cx, z: cz, because: [g.e], w: 0, d: { b: b.id, step: -1, gone: true } });
+    C.sky('decay', cx, cz); C.razed(b); return e;
+  };
+  FX.salvage = (p, id, res) => { const b = building(id); if (!b || !b.gave) return false; const k = Math.min(CAP[res] || 1, Math.floor(loose(b, res))); if (k < 1) return false; b.got[res] -= k; b.gave.took[res] = (b.gave.took[res] || 0) + k; p.carry = [res, k]; C.treeRev++; learn(p, null, 'haul', 0.1); };
   // --- food for a starving neighbour ---------------------------------------------------------
   // A village's hunger is over once its store holds more than ten days' food when it is looked at, at the morning round
   // (05:00, see townDaily). What a starving village still wants is that: ten days' food at the next round, and what its
@@ -274,9 +337,10 @@ export function installWork(C) {
     const go = (x, z, m) => (m ? ['go', x, z, m] : ['go', x, z]), at = (res) => go(...spot(v, res)), lift = ['do', 4, 'lift'];
     const nearest = (list, r, ok = () => true) => best(list.filter((o) => Math.abs(o.x - v.x) < r && Math.abs(o.z - v.z) < r && !(o.res > S.t) && ok(o)), (o) => -dist(o.x, o.z, p.x, p.z) - dist(o.x, o.z, v.x, v.z) * 0.5);
     switch (job.k) {
-      case 'supply': { const b = building(job.id); if (!b || b.prog >= 1) return null; const want = (needOf(b.kind)[job.res] || 0) - (b.got[job.res] || 0); if (want <= 0) return null; const wood = job.res === 'wood'; if (wood && v.stock.wood - fireKeep(v) < 1) return null; const to = pileAt(b); return [at(job.res), lift, ['fx', 'take', job.res, Math.min(CAP[job.res], want), ...(wood ? [1] : [])], go(to[0], to[1] + 0.3), ['do', 3, 'lift'], ['fx', 'deliver', b.id]]; }
+      case 'salvage': { const b = building(job.id); if (!b || !b.gave || loose(b, job.res) < 1) return null; const to = pileAt(b); return [go(to[0], to[1] + 0.3), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', 3, 'lift'], ['fx', 'salvage', b.id, job.res], at(job.res), ['do', 3, 'lift'], ['fx', 'deliver', 0]]; }
+      case 'supply': { const b = building(job.id); if (!b || b.prog >= 1 || b.gave) return null; const want = (needOf(b.kind)[job.res] || 0) - (b.got[job.res] || 0); if (want <= 0) return null; const wood = job.res === 'wood'; if (wood && v.stock.wood - fireKeep(v) < 1) return null; const to = pileAt(b); return [at(job.res), lift, ['fx', 'take', job.res, Math.min(CAP[job.res], want), ...(wood ? [1] : [])], go(to[0], to[1] + 0.3), ['do', 3, 'lift'], ['fx', 'deliver', b.id]]; }
       case 'build': {
-        const b = building(job.id); if (!b || b.prog >= 1) return null; const def = BUILD[b.kind], step = def.steps[b.step], sk = b.kind === 'field' ? 'farm' : 'build', rate = pace(v, p, sk), left = Math.max(0.01, step[1] - b.work);
+        const b = building(job.id); if (!b || b.prog >= 1 || b.gave) return null; const def = BUILD[b.kind], step = def.steps[b.step], sk = b.kind === 'field' ? 'farm' : 'build', rate = pace(v, p, sk), left = Math.max(0.01, step[1] - b.work);
         const secs = Math.max(20, Math.min(1500, Math.round(left / rate * 3600) + 2)), s = standAt(b, p, b.step);
         return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', secs, step[3]], ['fx', 'build', b.id, secs / 3600 * rate, secs / 3600]];
       }
@@ -352,7 +416,7 @@ export function installWork(C) {
   // goes to the store first while it holds less than the fire's keep (fireKeep): the fire is not left cold for a wall.
   function bring(p) {
     if (!p.carry) return; const v = village(p.village), res = p.carry[0], task = p.task;
-    const b = (res === 'wood' || res === 'stone' || res === 'thatch') && (res !== 'wood' || v.stock.wood >= fireKeep(v)) && best(S.buildings.filter((x) => x.v === v.id && x.prog < 1 && (needOf(x.kind)[res] || 0) > (x.got[res] || 0)), (x) => ((needBy(x.kind, x.step)[res] || 0) > (x.got[res] || 0) ? 30 : 0) - dist(x.x, x.z, p.x, p.z));
+    const b = (res === 'wood' || res === 'stone' || res === 'thatch') && (res !== 'wood' || v.stock.wood >= fireKeep(v)) && best(S.buildings.filter((x) => x.v === v.id && x.prog < 1 && !x.gave && (needOf(x.kind)[res] || 0) > (x.got[res] || 0)), (x) => ((needBy(x.kind, x.step)[res] || 0) > (x.got[res] || 0) ? 30 : 0) - dist(x.x, x.z, p.x, p.z));
     if (b) { const to = pileAt(b); task.steps.push(['go', to[0], to[1] + 0.3], ['do', 3, 'lift'], ['fx', 'deliver', b.id]); p.say = `Taking this straight to ${whose(b)}.`; }
     else { const to = spot(v, FOODISH[res] ? 'food' : res); task.steps.push(['go', to[0], to[1]], ['do', 3, 'lift'], ['fx', 'give']); }
   }
@@ -368,10 +432,10 @@ export function installWork(C) {
   // (what the one sent finds at the store is that the village sends no more: what the hungry village has, and what others
   // carry to it, are not seen from here, and the note says only what is so at home)
   FX.takeFood = (p, n) => { const v = village(p.village); if (p.task && p.task.k === 'gift') { const u = village(p.task.j); if (!C.giftOpen(v, u, p)) { note(p, `We are sending no more food to ${u ? u.name : 'them'} just now.`); return false; } } let got = 0; for (const f of ['grain', 'bread', 'fish', 'meat', 'berries']) { const k = Math.min(n - got, Math.floor(v.stock[f])); v.stock[f] -= k; got += k; } if (!got) return false; p.carry = ['bread', got]; };
-  FX.deliver = (p, id) => { const b = building(id), v = village(p.village); if (!p.carry) return; const [res, n] = p.carry; p.carry = null; C.treeRev++; if (!b || b.prog >= 1) { v.stock[res] = (v.stock[res] || 0) + n; return; } const need = (needOf(b.kind)[res] || 0) - (b.got[res] || 0), k = Math.min(n, Math.max(0, need)); b.got[res] = (b.got[res] || 0) + k; v.stock[res] += n - k; learn(p, null, 'haul', 0.1); };
+  FX.deliver = (p, id) => { const b = building(id), v = village(p.village); if (!p.carry) return; const [res, n] = p.carry; p.carry = null; C.treeRev++; if (!b || b.prog >= 1 || b.gave) { v.stock[res] = (v.stock[res] || 0) + n; return; } const need = (needOf(b.kind)[res] || 0) - (b.got[res] || 0), k = Math.min(n, Math.max(0, need)); b.got[res] = (b.got[res] || 0) + k; if (k > 0) b.last = S.t; v.stock[res] += n - k; learn(p, null, 'haul', 0.1); };
   FX.build = (p, id, eff, hours) => {
-    const b = building(id), v = village(p.village); if (!b || b.prog >= 1) return;
-    const def = BUILD[b.kind], sk = b.kind === 'field' ? 'farm' : 'build'; b.work += eff; b.by[p.id] = (b.by[p.id] || 0) + hours; learn(p, sk, sk, hours);
+    const b = building(id), v = village(p.village); if (!b || b.prog >= 1 || b.gave) return;
+    const def = BUILD[b.kind], sk = b.kind === 'field' ? 'farm' : 'build'; b.work += eff; b.last = S.t; b.by[p.id] = (b.by[p.id] || 0) + hours; learn(p, sk, sk, hours);
     while (b.step < def.steps.length && b.work >= def.steps[b.step][1] - 1e-6) {
       const done = def.steps[b.step]; b.work -= done[1]; b.step++; C.treeRev++; C.flash.push({ b: b.id, step: b.step });
       note(p, b.step < def.steps.length ? `Done: ${done[0]}. Next, ${def.steps[b.step][0]}.` : `Done: ${done[0]}.`);

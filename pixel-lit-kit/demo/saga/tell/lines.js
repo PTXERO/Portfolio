@@ -9,11 +9,11 @@
 //   list(kind) a pickable kind's instances, as refs ('Pick from what is in view')
 //   colorsOf(p) the colours of somebody's face and clothes, for the small face on their card
 //   belt()     the weather's powers: each with its allowance left and what the last press came to
-import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=55';
-import { BUILD, needBy } from '../build.js?b=55';
-import { NAME } from '../town.js?b=55';
-import { GRASS } from '../world.js?b=55';
-import { sim, S, village, years } from './base.js?b=55';
+import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=56';
+import { BUILD, needBy } from '../build.js?b=56';
+import { NAME } from '../town.js?b=56';
+import { GRASS } from '../world.js?b=56';
+import { sim, S, village, years } from './base.js?b=56';
 
 const at = [0, 0, -1];
 // --- animals ----------------------------------------------------------------------------------------------------------
@@ -73,7 +73,11 @@ const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / BUILD[b.kind].steps[
 export function describe(b) {
   const v = village(b.v), def = BUILD[b.kind], n = def.steps.length, owner = b.owner ? sim.person(b.owner) : null, home = S.people.filter((p) => p.home === b.id), name = NAME[b.kind] || `a ${b.kind}`;
   let t;
-  if (b.prog < 1) {
+  if (b.gave) {
+    // (build 56) a site given up: when and why, as the record has it (work.js giveUp), what still stands, what lies loose
+    const g = b.gave, loose = ['stone', 'wood', 'thatch'].map((r) => [r, Math.floor(sim.C.siteLoose(b, r))]).filter((x) => x[1] >= 1).map(([r, n]) => `${n} ${r}`);
+    t = `${cap(name)}, given up. ${v ? v.name : 'Its village'} gave it up on ${sim.calendar(g.t).label}: ${g.why}. ${b.step ? `${b.step} of its ${n} steps still stand${b.step === 1 ? 's' : ''}; it is falling in, a step a week.` : 'Nothing of it stands; the ground will be bare within the week.'}${loose.length ? ` ${loose.join(' and ')} lie loose for the taking.` : ''}`;
+  } else if (b.prog < 1) {
     const need = needBy(b.kind, b.step), short = Object.keys(need).filter((k) => (b.got[k] || 0) < need[k]).map((k) => `${need[k] - (b.got[k] || 0)} ${k}`);
     t = `${cap(name)} in the making. Step ${b.step + 1} of ${n}: ${def.steps[b.step][0]}, ${Math.round(frac(b) * 100)}% done${short.length ? `, waiting for ${short.join(' and ')}` : ''}.`;
   } else if (b.kind === 'field') {
@@ -162,7 +166,10 @@ export function colorsOf(p) {
 // turn behind the god's own wait; 'spent' none was left, and it went only to what is gathering, which fades by the hour.
 const POWERS = [['rain', 'Rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Bolt', 'Strikes the tallest thing near where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'Pack', 'A hungry pack comes in from the wild toward where you point. It hunts what is there, and goes back to the hills when nothing is left.'], ['stranger', 'Stranger', 'Guest', 'A household comes up the road, a week at the most. A village that cannot feed them to the harvest sends them on.'], ['bounty', 'Bounty', 'Bloom', 'Feeds the hungry, in any season: the land about a village short of food bears. Elsewhere, rich soil and heavy bushes.'], ['star', 'Falling star', 'Star', 'Sky-iron lands where you point. Whoever finds it carries it to a smith.'],
   // (build 42) the blessings: each answers a harm, and with none where it is pressed it does nothing, and is not spent
-  ['calm', 'Calm the storm', 'Calm', 'Breaks up the storm, or one gathering from your lightning. Those sheltering come out. Two a day.'], ['warn', 'Warn a village', 'Omen', 'A white heron circles over the village nearest you. They act on the harm truly coming (fire, wolves, a storm, hunger), or wonder at it if none is. Three a day.'], ['heal', 'Help the sick', 'Heal', 'Eases the sick one nearest where you press, or all the sick under a roof you press on. Three a day.']];
+  ['calm', 'Calm the storm', 'Calm', 'Breaks up the storm, or one gathering from your lightning. Those sheltering come out. Two a day.'], ['warn', 'Warn a village', 'Omen', 'A white heron circles over the village nearest you. They act on the harm truly coming (fire, wolves, a storm, hunger), or wonder at it if none is. Three a day.'], ['heal', 'Help the sick', 'Heal', 'Eases the sick one nearest where you press, or all the sick under a roof you press on. Three a day.'],
+  // (build 56) a hand to the work: neither waits its turn, and with nothing to answer it does nothing and is not spent
+  ['hasten', 'Hasten', 'Hasten', 'Whoever you press on works faster at the task in hand: what is left of its work takes half the time, an hour less at the most. Only the labour: nothing it is made of changes. Once a task. Twelve a day.'],
+  ['blessing', 'A blessing', 'Bless', 'The village nearest where you press works 15% faster for six hours. Not on a village blessed already. Three a day.']];
 const hm = (t) => { const m = Math.floor(((t % 24) + 24) % 24 * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const secs = (ms) => { const s = Math.max(1, Math.ceil(ms / 1000)); return s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`; };
 export function belt() {
