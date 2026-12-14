@@ -191,6 +191,30 @@ try {
   check(neg.ok && neg.rows.length === 1 && lots.ok && lots.rows.length <= 500, 'L7 the owner\'s stream is clamped (n = -1 is not "all of it")', `${neg.rows.length}, ${lots.rows.length}`);
   // P1 nothing about a visitor in storage or in the log
   const seen = [IP, '198.51.100.9', w4.id, w1.id];
+  // (build 58) T1 who is who to whom: the whole valley, a village, one person; pages only; villagers only; never written
+  {
+    const ask = (q, ip = 'ties-1', origin = ORIGIN) => fetch(`${srv.url}/v/shared/ties${q}`, { headers: { ...(origin ? { origin } : {}), 'x-test-ip': ip } });
+    const rows0 = (await srv.owner('day')).rowsBy || {};
+    const noOrigin = await ask('', 'ties-0', ''), odd = await ask('?x=1'), all = await ask(''), w = await all.json();
+    check(noOrigin.status === 403 && odd.status === 400, 'T1 ties: only from the site\'s pages, and only ?p=<n> or ?v=<n>', `${noOrigin.status} ${odd.status}`);
+    const keys = Object.keys(w).sort().join(','), node = w.nodes && w.nodes[0];
+    check(all.status === 200 && w.v === 2 && keys === 'edges,fams,nodes,others,scope,t,tales,v,villages,why' && w.nodes.length > 0 && node.length === 9 && typeof node[1] === 'string' && w.edges.every((e) => e.length >= 3 && e.length <= 13) && all.headers.get('cache-control') === 'no-store',
+      'T1 ties: the whole valley as one compact message (nodes [id, name, family, village, age, female, skin, hair, cloth], edges), kept by no cache (no-store, as everything the server sends)', `${all.status} ${keys} ${w.nodes && w.nodes.length} people, ${w.edges && w.edges.length} ties, ${JSON.stringify(w).length} bytes`);
+    const vis = JSON.stringify(w), stray = seen.filter((x) => vis.includes(x));
+    check(stray.length === 0 && !/"(ip|who|account|anon|follow)/.test(vis), 'T1 ties: nothing about a visitor in it (no id, address, account or follow)', stray.join(','));
+    const me = w.nodes.find((n) => w.edges.some((e) => e[0] === n[0] || e[1] === n[0])) || w.nodes[0], one = await ask(`?p=${me[0]}`), o = await one.json();
+    const ids = new Set(o.nodes.map((n) => n[0])), tied = new Set([me[0]]); for (const e of w.edges) { if (e[0] === me[0] && (e[2] <= 2 || Math.abs(e[3]) > 30)) tied.add(e[1]); if (e[1] === me[0] && (e[2] <= 2 || Math.abs(e[4] ?? 0) > 30 || e[2] >= 3)) tied.add(e[0]); }
+    check(one.status === 200 && o.scope[0] === 'person' && o.scope[1] === me[0] && ids.has(me[0]) && [...tied].every((id) => ids.has(id)) && o.edges.every((e) => ids.has(e[0]) && ids.has(e[1])) && JSON.stringify(o).length <= vis.length,
+      'T1 ties: one person\'s ties hold them, everyone tied to them, and only ties among those', `${o.nodes.length} people, ${o.edges.length} ties, ${JSON.stringify(o).length} bytes`);
+    const v0 = w.villages[0][0], vil = await (await ask(`?v=${v0}`)).json(), none = await ask('?p=987654321');
+    check(vil.scope[0] === 'village' && vil.nodes.every((n) => vil.villages[n[3]][0] === v0) && none.status === 404, 'T1 ties: a village\'s, everyone in it; a person nobody is, 404', `${vil.nodes.length} in ${vil.villages[0][1]}`);
+    let lim = 0; for (let i = 0; i < LIMITS.tiesPerIp + 2; i++) { const r = await ask('', 'ties-2'); if (r.status === 429) lim++; }
+    check(lim >= 1 && (await ask('', 'ties-3')).status === 200, `T1 ties: ${LIMITS.tiesPerIp} asks from one address in ten minutes, then refused; another address is apart`, `${lim} refused`);
+    for (let i = 0; i < 40; i++) await ask('', `ties-w${i}`);
+    await sleep(21000); await ask('', 'ties-4');
+    const addrRows = (r) => Object.entries(r).filter(([k]) => k.endsWith(' addr')).reduce((a, [, n]) => a + n, 0), rows1 = (await srv.owner('day')).rowsBy || {};
+    check(addrRows(rows1) - addrRows(rows0) < 10, 'T1 ties: asking writes nothing (asks from 40 new addresses add no per-address rows: their counts are kept in memory)', `addr rows ${addrRows(rows0)} -> ${addrRows(rows1)}`);
+  }
   await srv.owner('keep');
   const blobs = []; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else blobs.push(fs.readFileSync(p)); } }; walk(persist);
   const leaked = seen.filter((s) => blobs.some((b) => b.includes(Buffer.from(s))));

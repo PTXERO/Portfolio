@@ -546,7 +546,7 @@ export function installWork(C) {
   FX.heal = (p, id) => {
     const q = C.living(id); if (!q) { note(p, `${C.anyone(id)?.name ?? 'They'} is dead.`); return false; }
     if (!beside(p, q)) { p.task.holds = 0; p.task.steps.splice(p.task.i + 1, 0, ['fx', 'tendee', id]); return; }      // (got up and went before it was done: after them)
-    const s = 0.06 + 0.02 * p.skill.heal; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); mendTend(p, q); like(q, p, 0.12); think(q, 'tended', 0.06, 3 * DAY); if (C.courtable(q, p)) C.courtNote(q, p, 'k');      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
+    const s = 0.06 + 0.02 * p.skill.heal, ill = q.sick ? 1 : 2; C.sickTend(p, q); C.sawAwake(p, q); if (q.sick) C.sickHeal(q, s); for (const w of q.wounds) w.sev -= s; learn(p, 'heal', 'heal', 0.35); mendTend(p, q); like(q, p, 0.12, null, ['nursed', 0, ill]); think(q, 'tended', 0.06, 3 * DAY); if (C.courtable(q, p)) C.courtNote(q, p, 'k');      // (C.sawAwake: tended awake, so seen awake; see sim.js sawIn)
     // (build 45: one who knew it was catching, and saw to them all the same, says why: their own, or somebody must)
     if (C.knowsSick(p, q)) { const w = C.kinWord(p, q), she = q.sex === 'f' ? 'she' : 'he'; note(p, `Saw to ${q.name}, though ${C.sickSince(p, q)}: ${w ? `${she} is my ${w}` : `${she} needed seeing to`}.`); }
     const said = q.asleep || q.age < WALKS ? '' : `${p.name} came and saw to me.`; if (said) note(q, said); C.release(p, (x) => (x === q ? said : ''));      // (a babe in arms says nothing of it)

@@ -8,6 +8,9 @@
 //   GET  /v/shared/ws?t=<ticket>  a watcher's WebSocket (Origin must be the site's, and the ticket this address's)
 //   GET  /v/shared/status         how the valley stands (JSON)
 //   GET  /v/shared/ages           the ages before (build 55): each kept valley's number, seed, years, size (JSON)
+//   GET  /v/shared/ties[?p=<id>|?v=<id>]   who is who to whom (build 58): one person's ties, a village's, or the whole
+//                                 valley's, made from the world in memory (demo/saga/ties.js); villagers only, nothing
+//                                 about a visitor; written nowhere
 //   GET  /v/shared/age?e=<n>      one age before as it was kept: its last snapshot, gzipped (read-only; nothing in it is
 //                                 about a visitor)
 //   POST /a/{start,signin,me,follow,follows,export,delete,signout,signoutall}   anonymous accounts (off unless the
@@ -76,7 +79,7 @@ async function askValley(valley, { infl, acct, ws, door, body, token, who, sockW
   }
   const headers = new Headers({ 'x-who': sockWho || who });
   if (ws) headers.set('upgrade', 'websocket');
-  const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}${door === 'age' ? url.search : ''}`, { method: 'GET', headers }));
+  const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}${door === 'age' || door === 'ties' ? url.search : ''}`, { method: 'GET', headers }));
   remember((k) => res.headers.get(k), sockWho || who);
   if (ws && res.status !== 101) return closedSocket(Number(res.headers.get('x-close-code')) || 1011, res.headers.get('x-close-why') || 'Not now.');
   return withHeaders(res, cors);
@@ -111,7 +114,7 @@ export default {
 
     const acct = parts[0] === 'a' && parts.length === 2 && ACCOUNT_OPS.includes(parts[1]) ? parts[1] : null;
     const infl = parts[0] === 'i' && parts.length === 2 && POOL_OPS.includes(parts[1]) ? parts[1] : null;
-    const door = parts[0] === 'v' && parts.length === 3 && VALLEYS.includes(parts[1]) && ['ws', 'status', 'ticket', 'ages', 'age'].includes(parts[2]) ? parts[2] : null;
+    const door = parts[0] === 'v' && parts.length === 3 && VALLEYS.includes(parts[1]) && ['ws', 'status', 'ticket', 'ages', 'age', 'ties'].includes(parts[2]) ? parts[2] : null;
     if (!acct && !door && !infl) return withHeaders(text('Not here.', 404), null);
     const cors = allowed ? origin : null;
     // Accounts, tickets and sockets only from the site's pages (a browser always sends its Origin with these).
@@ -121,6 +124,7 @@ export default {
     if ((acct || infl || door === 'ticket') ? method !== 'POST' : method !== 'GET') return withHeaders(text(acct || infl ? 'POST only.' : 'Not this way.', 405), cors);
     if (acct || infl ? url.search : url.search.length > 96) return withHeaders(text(acct || infl ? 'No query here.' : 'Too long.', 414), cors);
     if (door === 'age' ? !/^\?e=\d{1,6}$/.test(url.search) : door === 'ages' && url.search) return withHeaders(text('Not this way.', 400), cors);
+    if (door === 'ties' && url.search && !/^\?[pv]=\d{1,9}$/.test(url.search)) return withHeaders(text('Not this way.', 400), cors);
     // An account ask: its body (read no further than its cap, whatever the headers say), its shape, and its token's shape,
     // all before anything is woken.
     let body = null, token = null;

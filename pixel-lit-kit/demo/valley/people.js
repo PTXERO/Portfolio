@@ -101,6 +101,7 @@ export function personView(A, id) {
       return html`<div class="view">${head}${hero}
         <div class="card" id="pv-doing">${doing(p, open)}</div>
         <div class="btnrow">${followBtn(A, 'person', p.id)}<button class="btn ghost" data-act="watch" data-id="${p.id}">${IC.eye}Watch</button></div>
+        <div class="btnrow"><button class="btn ghost" data-act="ties" data-id="${p.id}">${IC.people}Their ties</button></div>
         <p class="muted small center">Follow ${p.name} and ${pron(p)[2]} news comes first when you return.</p>
         <div class="btnrow"><button class="btn ghost" data-act="share" data-kind="person" data-ref="${p.id}">${IC.share}Share ${p.name}</button></div>
         <section class="sect"><h2>How ${p.name} is doing</h2><div class="needs" id="pv-needs">${needs(p)}</div></section>
@@ -123,7 +124,7 @@ export function peek(A, id) {
   const body = () => { const p = A.read.person(A.sim, id); if (!p || p.dead) return html`<p class="note">${p0.name} is gone.</p><div class="btnrow"><button class="btn primary" data-act="person" data-id="${id}">Open ${p0.name}'s page</button></div>`;
     return html`<div class="peekhead">${avatar(p.colors)}<p class="sub">${p.sub}</p></div><div class="card" id="pk-doing">${doing(p, open)}</div>
     <div class="btnrow">${followBtn(A, 'person', id)}<button class="btn ghost" data-act="watch" data-id="${id}">${IC.eye}Watch</button></div>
-    <div class="btnrow"><button class="btn ghost" data-act="person" data-id="${id}">Open ${p.name}'s page${IC.chev}</button></div>`; };
+    <div class="btnrow"><button class="btn ghost" data-act="ties" data-id="${id}">${IC.people}Their ties</button><button class="btn ghost" data-act="person" data-id="${id}">Open ${p.name}'s page${IC.chev}</button></div>`; };
   A.openSheet({ title: p0.full, kind: 'peek', body: body(), tick: (root) => setHtml(root, body()), after: (root) => root.addEventListener('toggle', (e) => { if (e.target.matches?.('details')) open = e.target.open; }, true) });
 }
 

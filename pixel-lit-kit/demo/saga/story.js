@@ -77,6 +77,7 @@ import { SEASONS } from './world.js?b=55';
 import { NAME } from './town.js?b=55';
 import { ILL } from './sick.js?b=55';
 import { MOTIVE, STAGE } from './legends.js?b=55';
+import { warmWords } from './ties.js?b=55';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -1516,10 +1517,29 @@ export function storyOf(S, o = {}) {
       if (last && last[1] !== 'time' && S.t - last[0] < RECENT) { trend = last[3] > 0 ? 'cooling' : 'worse'; how = moved(last, p, q); at = last[0]; }
       else if (S.t - (r.tr ?? -1e9) >= QUIET) { trend = 'cooling'; at = r.tr ?? null; }
       const head = b ? `${p.name} has held a grudge against ${q.name} since ${label(b[0])}${began ? `, when ${began}` : ''}.` : `${p.name} holds a grudge against ${q.name}. How it began is not on record.`;
-      const tail = trend === 'worse' ? `It is getting worse: ${how}, ${label(at)}.` : trend === 'holds' ? 'It holds.' : how ? `It is cooling: ${how}, ${label(at)}.` : at != null ? `It is cooling slowly: no trouble between them since ${label(at)}.` : 'It is cooling slowly with time.';
+      const tail = trend === 'worse' ? `It is getting worse: ${how}, ${label(at)}.` : trend === 'holds' ? 'It holds.' : how ? `It is cooling: ${how}, ${label(at)}.` : at != null ? `It is cooling slowly: nothing worse than words between them since ${label(at)}.` : 'It is cooling slowly with time.';
       out.push({ with: q.id, name: q.name, a: r.a, since: b ? b[0] : null, date: b ? label(b[0]) : '', began, trend, how, at, text: [head, tail] });
     }
     return out.sort((x, y) => x.a - y.a || x.with - y.with);
+  }
+  // (build 58) friends(id): the friendships somebody holds now (their regard for another over 0.3), the warmest first:
+  //   { with, name, a, kin (the two are family: they began fond), since (the hour it became a friendship, as like() kept
+  //     it, or null), date, began (a clause: "they had a good talk at the fire"), old (made before records were kept),
+  //     recent: [{ how (a clause), at, n }] (what has warmed it since, the latest last), text (the sentences) }
+  const warmed = (how, more, p, q, n = 1) => warmWords(how, more, p.name, q.name, n, P);
+  function friends(id) {
+    const p = index().folk.get(id); if (!p || p.gone) return [];
+    const out = [];
+    for (const k in p.rel) {
+      const r = p.rel[k]; if (!(r.a > 0.3)) continue; const q = index().folk.get(+k); if (!q || q.gone) continue;
+      const b = r.goodWhy, old = !!b && b[1] === 'old', began = b && !old ? warmed(b[1], b[3], p, q) : null;
+      const recent = (r.fWhy || []).map((f) => ({ how: warmed(f[1], f[2], p, q, f[3]), at: f[0], n: f[3] })).filter((f) => f.how);
+      const fam = !!o.kin && o.kin(p, q);
+      const head = began ? `${p.name} and ${q.name} have been friends since ${label(b[0])}, when ${began}.` : old ? `${p.name} and ${q.name} were friends before records were kept.` : fam ? `${p.name} is fond of ${q.name}: they are family.` : `${p.name} is fond of ${q.name}. How it began is not on record.`;
+      const last = recent[recent.length - 1], tail = last ? `Lately ${last.how}, ${last.n > 1 ? 'the last ' : ''}${label(last.at)}.` : '';
+      out.push({ with: q.id, name: q.name, a: r.a, kin: fam, since: b && !old ? b[0] : null, date: b && !old ? label(b[0]) : '', began, old, recent, text: tail ? [head, tail] : [head] });
+    }
+    return out.sort((x, y) => y.a - x.a || x.with - y.with);
   }
   // (build 51) bad blood eased (a 'mend' line): where the bad blood between the two began, as the line kept it (d.bad); and
   // for a sorry, the fight it was said for, and what set that fight off
@@ -1596,7 +1616,7 @@ export function storyOf(S, o = {}) {
     return { lines: out.slice(0, 4), nature, none: out.length ? '' : nature ? 'The way of nature.' : NONE[st.kind] || 'No one knows why.' };
   }
 
-  return { stories, digest, lines, gloss, ago, cause, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, annal, annals, yearFacts, yearLines, sealedTo };
+  return { stories, digest, lines, gloss, ago, cause, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) }); }

@@ -17,6 +17,7 @@ export const LIMITS = {
   perIp: 8,                   // connections open at once from one address (an IPv4 address, or an IPv6 /64)
   joinsPerIp: 40,             // new connections from one address in ten minutes (sliding)
   statusPerIp: 60,            // status asks from one address in ten minutes (sliding)
+  tiesPerIp: 30,              // (build 58) ties asks from one address in ten minutes (sliding; kept in memory only)
   lifeMs: 2 * 3600000,        // a connection is let go after two hours whatever it does (the page joins again by itself)
   idleMs: 180000,             // ... and after three minutes without a message or a keep-alive (a page pings only while seen)
   ticketMs: 120000,           // a join ticket (made by the front, bound to the address) lasts two minutes

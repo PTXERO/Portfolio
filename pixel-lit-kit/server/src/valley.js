@@ -39,6 +39,7 @@ import { tally, nextHour } from '../../demo/saga/tally.js?b=55';
 import { hashText } from '../../demo/saga/stats.js?b=55';
 import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=55';
 import * as RC from '../../demo/saga/realclock.js?b=55';
+import { ties } from '../../demo/saga/ties.js?b=55';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
 import { Pools } from './pools.js';
@@ -55,7 +56,7 @@ const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), 
 const WORDS = { lightning: 'lightning', rain: 'rain', star: 'falling stars', bounty: 'bounty', wolves: 'wolves', stranger: 'new households', calm: 'calming of storms', warn: 'warnings', heal: 'help for the sick' };
 const yield0 = () => new Promise((r) => setTimeout(r, 0));          // (lets the clock move on: in workerd time stands still between I/O)
 const HOUR = 3600000;
-const EPHEMERAL = new Set(['status', 'join', 'age']);
+const EPHEMERAL = new Set(['status', 'join', 'age', 'ties']);
 
 // (hotfix 55) Cloudflare's Free plan allows 100,000 rows written a day, account-wide (index rows count too), and past it
 // every write throws "Exceeded allowed rows written in Durable Objects free tier." until 00:00 UTC. Every SQL statement
@@ -614,8 +615,38 @@ export class Valley extends DurableObject {
         const bytes = this.ageBytes(Number(url.searchParams.get('e')));
         return bytes ? new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=86400, immutable' } }) : json({ why: 'No such age.' }, 404);
       }
+      // (build 58) who is who to whom: one person's ties (?p=<id>), a village's (?v=<id>), or the whole valley's
+      if (url.pathname.endsWith('/ties')) {
+        if (this.resting) return json({ resting: true, why: 'The valley is resting until midnight (UTC): it has had as many visitors today as it can take for free.' }, 503, this.restingHeaders());
+        if (!this.limitHit(who, 'ties', this.limit('tiesPerIp'), 600000)) return json({ why: 'Too many asks from here; try again in a few minutes.' }, 429);
+        const g = this.chargeQuiet(who); if (g) return json(g.body, g.status, g.headers);
+        await this.ensure();
+        if (this.v.state !== 'live' && this.v.state !== 'paused') return json({ why: this.v.state === 'turning' ? 'The year is turning; ask again when it has turned.' : 'The valley is still growing.' }, 503, { 'retry-after': '60' });
+        const body = this.tiesBody(url.searchParams);
+        return body ? new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8' } }) : json({ why: 'Nobody of that number lives in the valley.' }, 404);
+      }
       return json({ why: 'not here' }, 404);
     } finally { this.spent(t0, 5); this.flush(); }
+  }
+  // (build 58) The ties message (demo/saga/ties.js), made from the world in memory when asked and never written anywhere:
+  // the last few made are kept until the world moves on, so asks in the same moment cost one making. Nothing in it is
+  // about a visitor.
+  tiesBody(q) {
+    const ms = this.sim.S.ms, p = q.get('p'), v = q.get('v'), key = p != null ? `p${+p}` : v != null ? `v${+v}` : 'all';
+    if (!this.tiesMemo || this.tiesMemo.ms !== ms || this.tiesMemo.sim !== this.sim) this.tiesMemo = { ms, sim: this.sim, m: new Map() };
+    const m = this.tiesMemo.m; if (m.has(key)) return m.get(key);
+    const w = ties(this.sim, p != null ? { person: +p } : v != null ? { village: +v } : {}), body = w ? JSON.stringify(w) : null;
+    if (m.size >= 16) m.clear(); m.set(key, body); return body;
+  }
+  // (build 58) the day's share for an ask that writes nothing: held to this address's share and counted to the day in
+  // memory, without marking its row to be written (a row already due to be written takes the count along)
+  chargeQuiet(who, w = 1) {
+    const day = this.today();
+    if (this.resting) return { status: 503, body: { ok: false, resting: true, why: 'The valley is resting until midnight (UTC): it has had as many visitors today as it can take for free.' }, headers: this.restingHeaders() };
+    const s = this.counter(who, 'day');
+    if ((s.n || 0) + w > this.limit('dayPerPrefix')) return { status: 429, body: { ok: false, why: 'Too many asks from here today; try again tomorrow.' }, headers: { 'x-limited-until': String(this.midnight()), 'retry-after': String(Math.ceil((this.midnight() - Date.now()) / 1000)) } };
+    s.n = (s.n || 0) + w; day.a += w;
+    return null;
   }
   // An Influence ask, from the front (src/pools.js does it).
   async influence(ask) {

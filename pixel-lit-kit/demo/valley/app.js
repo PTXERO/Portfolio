@@ -13,6 +13,7 @@ import * as people from './people.js?b=55';
 import * as stories from './stories.js?b=55';
 import * as away from './away.js?b=55';
 import * as tree from './tree.js?b=55';
+import * as ties from './ties.js?b=55';
 import * as powers from './powers.js?b=55';
 import * as tales from './tales.js?b=55';
 import * as you from './you.js?b=55';
@@ -115,7 +116,7 @@ function show() {
     if (v) $('h1', panel)?.focus?.({ preventScroll: true });
   }
   pendingScroll = null;
-  if (A.W) A.W.cover(!A.wide && panelUp || recapOn() || (!A.wide && !$('#tree').hidden));
+  if (A.W) A.W.cover(!A.wide && panelUp || recapOn() || (!A.wide && (!$('#tree').hidden || !$('#ties').hidden)));
   A.relayout?.();
 }
 // open a detail page over the tab's own: view = {render(), after?(root), tick?(root), leave?()}
@@ -317,7 +318,7 @@ W.on('second', () => {
 W.on('skip', () => { drawTime(); });
 W.on('world', () => { nowC = null; if (shown && !W.replaying) A.redraw(); });
 
-for (const m of [influence, people, stories, away, tree, powers, tales, you, tags, map, intro, share, hourglass]) m.install?.(A);
+for (const m of [influence, people, stories, away, tree, ties, powers, tales, you, tags, map, intro, share, hourglass]) m.install?.(A);
 if (W.shared) A.infl.refresh();
 show(); drawTime(); drawNow();
 function welcome() {

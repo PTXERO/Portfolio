@@ -33,6 +33,7 @@ const SAY = { fire: 'close to the fire', water: 'near the water', dry: 'on dry g
 
 export function installTown(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe, building } = C, L = S.land, N = S.N;
+  const WED = ['wed'];                                                  // (build 58: a wedding, as a friendship's reason)
   C.treeRev = 0; C.buildRev = 0;                                          // (buildRev: a building raised, finished or razed; see sick.js's drinking places)
   const built = (v, kind) => S.buildings.filter((b) => b.v === v.id && b.kind === kind && b.prog >= 1);
   const foodOf = (v) => { let n = 0; for (const f of FOOD) n += v.stock[f] || 0; return n; };
@@ -243,12 +244,12 @@ export function installTown(C) {
     const mk = (o) => { const p = C.newPerson({ village: 0, ...o }); folk.push(p); return p; };
     for (let i = 0; i < 3; i++) {
       const a = mk({ sex: 'f', age: between(S, 19, 33), family: houses[i] }), b = mk({ sex: 'm', age: between(S, 20, 36), family: houses[i] });
-      a.spouse = b.id; b.spouse = a.id; like(a, b, 0.7); like(b, a, 0.7); a.hh = b.hh = b.id; heads.push(b);
+      a.spouse = b.id; b.spouse = a.id; a.hh = b.hh = b.id; like(a, b, 0.7, null, ['house']); like(b, a, 0.7, null, ['house']); heads.push(b);
       if (i < 2) { const c = mk({ age: i ? between(S, 0.3, 0.9) : between(S, 5, 12), family: houses[i], mother: a.id, father: b.id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = b.id; }
       else a.preg = { father: b.id, due: S.t + between(S, 25, 70) * DAY, told: true };
     }
     const w = mk({ sex: 'f', age: between(S, 17, 24), family: houses[3] }), m = mk({ sex: 'm', age: between(S, 17, 26), family: houseName(S) }), e = mk({ age: between(S, 56, 63), family: houses[3] });
-    e.skill.lore = 7; w.hh = e.hh = w.id; m.hh = m.id; heads.push(w, m); like(w, e, 0.5); like(e, w, 0.5);
+    e.skill.lore = 7; w.hh = e.hh = w.id; m.hh = m.id; heads.push(w, m); like(w, e, 0.5, null, ['house']); like(e, w, 0.5, null, ['house']);
     for (const p of folk) for (const q of folk) if (p !== q && !p.rel[q.id]) like(p, q, 0.15);
     // Whoever the others follow chooses where to stop, by what that person knows how to value.
     const head = best(folk.filter((p) => p.age >= ADULT), (p) => p.renown + p.age * 0.03 + p.g.wit), sites = S.sites.slice(0, 10), mean = { soil: 0, water: 0, wood: 0, stone: 0 };
@@ -622,7 +623,7 @@ export function installTown(C) {
   };
   function marry(v) {
     const g = v.gather, p = C.living(g.a), q = C.living(g.b); if (!p || !q) return;
-    p.spouse = q.id; q.spouse = p.id; p.betrothed = q.betrothed = 0; like(p, q, 0.3); like(q, p, 0.3); think(p, 'wed', 0.25, 40 * DAY); think(q, 'wed', 0.25, 40 * DAY);
+    p.spouse = q.id; q.spouse = p.id; p.betrothed = q.betrothed = 0; like(p, q, 0.3, null, WED); like(q, p, 0.3, null, WED); think(p, 'wed', 0.25, 40 * DAY); think(q, 'wed', 0.25, 40 * DAY);
     const cross = p.village !== q.village;
     if (cross) { const u = village(q.village), mover = rehouse(v) <= rehouse(u) ? q : p, to = village(mover === q ? p.village : q.village), from = village(mover.village); mover.village = to.id; mover.home = 0; mover.joined = S.t; from.pop = C.members(from).length; to.pop = C.members(to).length; rel(v, u, 0.25); rel(u, v, 0.25); feudCheck(v, u); }
     const hp = C.home(p), hq = C.home(q); if (hp && dwellers(hp) < BUILD[hp.kind].cap) q.home = hp.id; else if (hq && dwellers(hq) < BUILD[hq.kind].cap) p.home = hq.id;
@@ -705,7 +706,7 @@ export function installTown(C) {
   // a walk out together, sat out to its end (FX.walked, sim.js): counted, and both fonder; after enough of them, promised
   C.courtWalk = (p, q) => {
     const c = courtFor(p, q); if (!c) return null;
-    c.walks++; c.last = S.t; like(p, q, 0.04); like(q, p, 0.04);
+    c.walks++; c.last = S.t; like(p, q, 0.04, null, ['walk', c.ev || 0]); like(q, p, 0.04, null, ['walk', c.ev || 0]);
     think(p, 'court', 0.08, 4 * DAY, c.ev); think(q, 'court', 0.08, 4 * DAY, c.ev);
     const a = p.rel[q.id].a, b = q.rel[p.id].a;
     if (c.walks >= COURT_WALKS && S.t - c.t >= COURT_DAYS * DAY && a > 0.42 && b > 0.38 && !village(p.village)?.gather) C.betroth(p, q);

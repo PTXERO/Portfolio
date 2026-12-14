@@ -315,7 +315,7 @@ export function installWild(C) {
       return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(days)} days.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2 });
     }
     const fam = houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, x: clamp(x + between(S, -1, 1), 0.05, N - 0.05), z: clamp(z + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
-    const a = one({ age: between(S, 18, 38) }); a.hh = a.id; if (count > 1) { const b = one({ age: between(S, 18, 38), sex: a.sex === 'f' ? 'm' : 'f' }); a.spouse = b.id; b.spouse = a.id; b.hh = a.id; like(a, b, 0.7); like(b, a, 0.7); if (count > 2) { const c = one({ age: between(S, 4, 12), mother: (a.sex === 'f' ? a : b).id, father: (a.sex === 'f' ? b : a).id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; } }
+    const a = one({ age: between(S, 18, 38) }); a.hh = a.id; if (count > 1) { const b = one({ age: between(S, 18, 38), sex: a.sex === 'f' ? 'm' : 'f' }); a.spouse = b.id; b.spouse = a.id; b.hh = a.id; like(a, b, 0.7, null, ['house']); like(b, a, 0.7, null, ['house']); if (count > 2) { const c = one({ age: between(S, 4, 12), mother: (a.sex === 'f' ? a : b).id, father: (a.sex === 'f' ? b : a).id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; } }
     for (const p of folk) plan(p, 'settle', [['go', ...C.yardAt(v, between(S, -1, 1), 1)], ['fx', 'join', v.id]], 'Looking for a fire to sit at.');
     if (chance(S, 0.5)) C.farTale(a);                                        // and, as often as not, a tale from wherever they came from
     v.pop = C.members(v).length;
@@ -488,7 +488,7 @@ export function installWild(C) {
     }
     const [sx, sz] = edge(v), folk = [];
     const one = (o) => { const p = C.newPerson({ village: to.id, x: clamp(sx + between(S, -1, 1), 0.05, N - 0.05), z: clamp(sz + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.5, thirst: 0.45, rest: 0.5 }); folk.push(p); return p; };
-    const a = one({ age: between(S, 20, 40) }), b = one({ age: between(S, 20, 40), sex: a.sex === 'f' ? 'm' : 'f' }); a.hh = b.hh = a.id; a.spouse = b.id; b.spouse = a.id; like(a, b, 0.7); like(b, a, 0.7);
+    const a = one({ age: between(S, 20, 40) }), b = one({ age: between(S, 20, 40), sex: a.sex === 'f' ? 'm' : 'f' }); a.hh = b.hh = a.id; a.spouse = b.id; b.spouse = a.id; like(a, b, 0.7, null, ['house']); like(b, a, 0.7, null, ['house']);
     const mum = a.sex === 'f' ? a : b, dad = a.sex === 'f' ? b : a;
     for (let i = 2; i < n; i++) { const c = one({ age: between(S, 3, 14), mother: mum.id, father: dad.id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; }
     a.carry = ['grain', Math.ceil(corn / 2)]; b.carry = ['grain', corn - Math.ceil(corn / 2)];

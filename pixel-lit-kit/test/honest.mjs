@@ -62,6 +62,7 @@ const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.j
 const { sunrise, sunset, YEAR: YEAR_H = 8760 } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
 const { BUILD } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
 // (sickness, build 22 on: the kinds in the villagers' words; an older sim has none, and the sickness rules then read nothing)
+const TIES = fs.existsSync(path.join(DIR, 'ties.js')) ? (await import(pathToFileURL(path.join(DIR, 'ties.js')).href)).ties : null;
 const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileURL(path.join(DIR, 'sick.js')).href)).ILL : null;
 // (build 54: the second land's known pieces, and the words numbers are written in)
 const LAND = fs.existsSync(path.join(DIR, 'land.js')) ? await import(pathToFileURL(path.join(DIR, 'land.js')).href) : null;
@@ -268,7 +269,12 @@ rule('side-taken', { kind: 'event', sev: 'false', tpl: 'Saw {P} and {Q} come to 
 rule('bad-mouth', { kind: 'event', sev: 'false', tpl: 'Spoke ill of {Y} to {L}. / Heard {S} speak ill of me to {L}. / {Y} heard me speak ill of him to {L}. / {S} spoke ill of {Y} to me.', claim: 'as it is said: {S} and {L} are talking at their fire, within talking distance; {S} holds a grudge against {Y} (regard under -0.45); "heard": {Y} is awake, out of doors and within 6 m of {S}; not heard: {Y} is not' });
 rule('mend-tend', { kind: 'event', sev: 'false', tpl: '{P} saw to {Q} when she was ill (hurt), though there was bad blood between them.', claim: 'as it is said: {Q} holds a grudge against {P} (regard under -0.3), {P} is beside {Q}, and {Q} is ill ("ill") or wounded and not ill ("hurt")' });
 rule('mend-wolf', { kind: 'event', sev: 'false', tpl: '{P} and {X} stood together against the wolves, bad blood and all.', claim: 'as it is said: both are fighting the wolves, within 12 m of each other, and one holds a grudge against the other' });
-rule('grudge-line', { kind: 'event', sev: 'false', tpl: '(a person page\'s Bad blood, sim.story.grudges) {P} has held a grudge against {Q} since {date}, when ... It is cooling: ... / It is getting worse: ... / It is cooling slowly: no trouble between them since {date}. / It holds.', claim: 'each row is a regard of theirs under -0.3, and every such regard has a row; "since" is the hour its bad blood began as kept (none where none was kept); the trend is the last thing that moved it (rel.gWhy) if within thirty days, else cooling where ten days have gone by without trouble (rel.tr), else it holds; what moved it names who did it' });
+rule('grudge-line', { kind: 'event', sev: 'false', tpl: '(a person page\'s Bad blood, sim.story.grudges) {P} has held a grudge against {Q} since {date}, when ... It is cooling: ... / It is getting worse: ... / It is cooling slowly: nothing worse than words between them since {date}. / It holds.', claim: 'each row is a regard of theirs under -0.3, and every such regard has a row; "since" is the hour its bad blood began as kept (none where none was kept); the trend is the last thing that moved it (rel.gWhy) if within thirty days, else cooling where ten days have gone by with nothing worse than words (rel.tr), else it holds; what moved it names who did it' });
+// (build 58) friendships: what made one and what has warmed it, as they are kept; the lines that tell of them; the valley's web
+rule('friend-began', { kind: 'event', sev: 'false', tpl: '(what made a friendship, or warmed it again, kept as a regard rises over 0.3) they had a good talk (at the fire, at a telling) / they got on at their work / they played together / they had a friendly word in passing / {Q} saw to {P} when {P} was ill (hurt) / {P} saw to {Q} when {Q} was ill or hurt / they stood together against the wolves / {X} made peace between them at the fire / {Q} said sorry for their fight, and {P} took it / they walked out together / they were wed / the truth came out that {Q} had not stolen from the store / they came to the valley as one household', claim: 'as it is kept, this very hour: the regard is over 0.3; a talk: the two are within talking distance and where it was had is where they are (the fire, their work, a telling; play: both at their play; in passing and elsewhere: none of those); nursed: {Q} is beside {P}, and {P} is ill (or, for hurt, wounded); saw to, the wolves, peace, sorry: the line of it is this hour and names both (peace: made by {X}); walked out: the courtship line names both; wed: they are husband and wife; household: they share one; the truth: the line is this hour and clears {Q}' });
+rule('friend-line', { kind: 'event', sev: 'false', tpl: '(a person page\'s and the web\'s Friends, sim.story.friends) {P} and {Q} have been friends since {date}, when ... / ... were friends before records were kept. / {P} is fond of {Q}: they are family. / ... How it began is not on record. (Lately ..., {date}.)', claim: 'each row is a regard of theirs over 0.3, and every such regard has a row; "since" is the hour it became a friendship as kept, and "when" says what was kept; "family" only for kin; "Lately" is the latest thing kept that warmed it, and no hour is after now' });
+rule('ties-wire', { kind: 'event', sev: 'false', tpl: '(the valley\'s web of ties: demo/saga/ties.js, sent by the server and drawn by the valley page) each friend and grudge, its regard, its reason and since when, its trend', claim: 'every regard over 0.3 between two not kin nor married, and every regard under -0.3, is a tie, and only those; the regard is the kept one, to the hundredth; the reason and its hour are the kept goodWhy or badWhy; a grudge\'s trend is the one its Bad blood line reads' });
+rule('words-floor', { kind: 'event', sev: 'false', tpl: '(no words: a rule of the sim\'s) sour words alone take a regard no lower than -0.5', claim: 'each time words move a regard, it ends no lower than -0.5, or than it was before' });
 rule('sick-foul', { kind: 'event', sev: 'false', tpl: '(why the water was foul, kept as a case took: d.fw) The well stands among N houses of {V} / What {V} throws out seeps down into the well( and the rain was washing it in)(, the warm days made it worse).', claim: 'as it took: N homes of that village stand within 30 m of where the water was drawn; for a drink at the water itself, the ground is wet with rain (or not) and the warmth as kept, in whole degrees; from the jar, no weather is kept' });
 rule('story-cause', { kind: 'event', sev: 'false', tpl: '(a story\'s "Why?", sim.story.cause) a few short sentences, the nearest first, or "The way of nature." / "No one knows why."', claim: 'every sentence rests on what was kept: what set a fight off and where its bad blood began are the very fight\'s own (d.set, d.bad), naming the two and those kept (the dead grieved for); "goes back to their first fight" is the pair\'s first fight on record, before it; a sickness\'s lines are its true chain as each case kept it, and why the water was foul is of that water; "No one knew" only where the village does not say the river is bad; a wedding is of the two parents, before the birth; a cause of another kind is the story\'s own, and the next one back a cause on record of it; "The way of nature." only of the weather, the seasons, the land and its beasts, a birth with no wedding on record, or a death of old age' });
 rule('sick-say', { kind: 'event', sev: 'false', tpl: '... They say {Q} brought it over the hills. / They say the trader brought it. / They say it came off {D} when {P} buried them. / They say the river is bad below the graves. / They say it was the meat. / They say {Q} has the evil eye. / They say nobody knows where it came from.', claim: 'the village\'s guess is said as theirs ("They say") and what it rests on is so as it is said: {Q} came out of the wild at that village (or a trader stopped there) in the last 21 days; {P} buried {D} in the last 14 days; a grave of the village lies by the water and it has no well; meat that lay too long is in its store; {Q} lives there; "right" (by accident, or "they could see it") only when the guess is the true source, and "they could see it" only of one plainly sick with it as it was said' });
@@ -1921,6 +1927,71 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   const CHRON49 = { name: '(chronicle)', family: '', age: 30, id: 0 };
   if (hooks && C.brawlRecs) C.brawlRecs.push((p, q, id) => { const e = C.eventById(id); if (!e) return; event('fight-set', p, e.text, chkFightSet(p, q, e), null); event('fight-bad', p, e.text, chkFightBad(p, q, e), null); if (C.grudgeActs) event('fight-grudge', p, e.text, chkFightGrudge(p, q, e), null); });
   if (hooks && C.badRecs) C.badRecs.push((a, b, r) => event('bad-began', a, `${a.name} toward ${b.name}: ${r[1]}`, chkBadBegan(a, b, r), null));
+  // (build 58) friend-began: what made a friendship, or warmed one again, as like() keeps it, this very hour
+  const FR58 = 0.3, nowL58 = (e, type) => !!e && e.type === type && Math.abs(e.t - S.t) < 0.011;
+  function chkFriendBegan(a, b, rec, first) {
+    const [how, line, more] = rec, l = line ? C.eventById(line) : null, r = a.rel[b.id], both = (e) => !!e && e.who.includes(a.id) && e.who.includes(b.id);
+    if (!r || !(r.a > FR58)) return ['not-friend', `${a.name}'s regard for ${b.name} is ${f1(r ? r.a : 0)}`];
+    if (first && !(r.goodWhy && Math.abs(r.goodWhy[0] - S.t) < 0.011)) return ['not-now', `kept for hour ${r.goodWhy && r.goodWhy[0]}, it is ${f1(S.t)}`];
+    if (how === 'talk') {
+      if (!(a.in && a.in === b.in) && dist(a, b) > TALK49) return ['not-talking', `${b.name} is ${f1(dist(a, b))} m off`];
+      const at = C.talkPlace ? C.talkPlace(a, b) : more;
+      if (more === 'f' || more === 'w' || more === 't') return more === at ? null : ['not-there', `kept "${more}", they are at "${at}"`];
+      if (at) return ['not-there', `kept "${more}", they are at "${at}"`];
+      return more === 'p' && !(a.task?.k === 'play' && b.task?.k === 'play') ? ['not-playing', `${doingOf(a)}; ${doingOf(b)}`] : null;
+    }
+    if (how === 'nursed') {
+      if (!(a.in && a.in === b.in) && dist(a, b) > 2.5) return ['apart', `${f1(dist(a, b))} m apart`];
+      return (more === 1 && a.sick) || (more === 2 && a.wounds.length > 0) ? null : ['ill-or-hurt', `kept ${more === 1 ? 'ill' : 'hurt'}: sick ${!!a.sick}, wounds ${a.wounds.length}`];
+    }
+    if (how === 'nurse') return nowL58(l, 'mend') && l.d?.mend?.[0] === 'tend' && l.who[0] === a.id && l.who[1] === b.id ? null : ['no-line', `no line of ${a.name} seeing to ${b.name} now`];
+    if (how === 'wolf') return nowL58(l, 'mend') && l.d?.mend?.[0] === 'wolf' && both(l) ? null : ['no-line', 'no line of the two against the wolves now'];
+    if (how === 'peace') return nowL58(l, 'mend') && l.d?.mend?.[0] === 'peace' && both(l) && l.who[0] === more ? null : ['no-line', 'no peace made between the two now'];
+    if (how === 'sorry' || how === 'forgiven') return nowL58(l, 'mend') && l.d?.mend?.[0] === 'sorry' && both(l) && l.who[0] === (how === 'sorry' ? b.id : a.id) ? null : ['no-line', 'no sorry said between the two now'];
+    if (how === 'walk') return both(l) ? null : ['no-court', `the line ${line} is not a courtship of the two`];
+    if (how === 'wed') return a.spouse === b.id ? null : ['not-wed', `${a.name} is not wed to ${b.name}`];
+    if (how === 'house') return a.hh && a.hh === b.hh ? null : ['not-household', `${a.hh} / ${b.hh}`];
+    if (how === 'truth') return nowL58(l, 'truth') && l.who[0] === b.id ? null : ['no-line', `no truth come out now that ${b.name} did not steal`];
+    return ['unknown-how', String(how)];
+  }
+  if (hooks && C.frRecs) C.frRecs.push((a, b, rec, first) => event('friend-began', a, `${a.name} toward ${b.name}: ${rec[0]}${rec[2] ? ` (${rec[2]})` : ''}${first ? '' : ', again'}`, chkFriendBegan(a, b, rec, first), null));
+  // words-floor: words alone never take a regard under -0.5 (or lower than it stood)
+  const chkWords58 = (was, now) => (now < Math.min(was, -0.5) - 1e-9 ? ['under', `${f1(was)} -> ${now}`] : null);
+  if (hooks && C.wordRecs) C.wordRecs.push((a, b, was, now) => { if (now < -0.45) event('words-floor', a, `${a.name} toward ${b.name}: ${Math.round(was * 100) / 100} -> ${Math.round(now * 100) / 100}`, chkWords58(was, now), null); });
+  // friend-line: every row of a person's Friends against their regards as they stand
+  function chkFriends(p) {
+    const rows = C.story.friends(p.id), want = Object.keys(p.rel).filter((k) => p.rel[k].a > FR58 && S.people.some((q) => q.id === +k && !q.gone)).map(Number).sort((x, y) => x - y);
+    const got = rows.map((r) => r.with).sort((x, y) => x - y); if (JSON.stringify(want) !== JSON.stringify(got)) return ['rows', `fond of ${JSON.stringify(want)}, rows ${JSON.stringify(got)}`];
+    for (const r of rows) {
+      const q = C.living(r.with), g = p.rel[r.with], b = g.goodWhy, old = !!b && b[1] === 'old', fam = !!C.kin(p, q);
+      if ((b && !old ? b[0] : null) !== r.since) return ['since', `${q.name}: since ${r.since}, kept ${b && b[0]}`];
+      if (b && b[0] > S.t + 0.005) return ['after', `${q.name}: kept for hour ${b[0]}`];
+      const head = r.text[0];
+      if (b && !old ? !head.startsWith(`${p.name} and ${q.name} have been friends since `) : old ? head !== `${p.name} and ${q.name} were friends before records were kept.` : fam ? head !== `${p.name} is fond of ${q.name}: they are family.` : !/How it began is not on record\.$/.test(head)) return ['words', head];
+      const L = g.fWhy || [], last = L[L.length - 1];
+      if (L.some((f) => f[0] > S.t + 0.005)) return ['after', `${q.name}: ${JSON.stringify(L)}`];
+      if (!!last !== (r.text.length > 1) || (last && !r.text[1].startsWith('Lately '))) return ['lately', `${q.name}: ${r.text.join(' ')}`];
+    }
+    return null;
+  }
+  // ties-wire: the web's message against the regards as they stand (once a day, with the lines)
+  function chkTies(w = TIES({ S, C }, {})) {
+    const seen = new Set(), TR = { cooling: 1, worse: 2, holds: 0 };
+    for (const e of w.edges) {
+      const [a, b, kind, ab] = e; if (kind < 3) continue; const p = C.living(a), q = C.living(b), r = p && p.rel[b]; seen.add(`${a}:${b}`);
+      if (!r) return ['no-regard', `${a} -> ${b}`];
+      if (Math.round(r.a * 100) !== ab || (kind === 3 ? !(r.a > FR58) || C.kin(p, q) || p.spouse === b : !(r.a < -0.3))) return ['regard', `${p.name} -> ${q.name}: kind ${kind}, ${ab}, kept ${r.a}`];
+      const k = kind === 3 ? r.goodWhy : r.badWhy;
+      if ((k ? w.why[e[5] ?? 0] : 'none') !== (k ? k[1] : 'none') || (k ? Math.round(k[0] * 100) / 100 : 0) !== (e[6] ?? 0)) return ['why', `${p.name} -> ${q.name}: ${w.why[e[5] ?? 0]} ${e[6]}, kept ${JSON.stringify(k)}`];
+      if (kind === 4 && C.story && C.story.grudges) { const row = C.story.grudges(a).find((x) => x.with === b); if (!row || TR[row.trend] !== (e[8] ?? 0)) return ['trend', `${p.name} -> ${q.name}: ${e[8] ?? 0}, the line reads ${row && row.trend}`]; }
+    }
+    for (const p of S.people) if (!p.gone) for (const k in p.rel) { const q = C.living(+k), r = p.rel[k]; if (!q) continue; const tie = r.a < -0.3 || (r.a > FR58 && !C.kin(p, q) && p.spouse !== q.id); if (tie !== seen.has(`${p.id}:${q.id}`)) return ['missing', `${p.name} -> ${q.name} (${f1(r.a)})`]; }
+    return null;
+  }
+  function friendLines() {
+    if (C.story && C.story.friends) for (const p of S.people) if (!p.gone) { const rows = C.story.friends(p.id); event('friend-line', p, rows.map((r) => r.text.join(' ')).join(' | ') || '(none)', chkFriends(p), null); }
+    if (TIES) event('ties-wire', CHRON49, '(the whole valley)', chkTies(), null);
+  }
   // read as they happen: each credit (counted), each take and each first fever (the sim calls these; nothing is changed)
   const sickRec = (k, o) => {
     if (k === 'credit') { const key = `${o.q.id}:${o.s.id}`; if (PRE.has(key)) return; let m = SEEN.get(key); if (!m) SEEN.set(key, (m = new Map())); const sk = srcKey(o.src, o.how); let d = m.get(sk); if (!d) m.set(sk, (d = { days: new Set(), n: 0 })); d.days.add(dayKey(o.how)); d.n++; return; }
@@ -2594,7 +2665,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
     if ((S.gen || 1) >= 2 && LAND && LAND.knownMask && S.known) look54();
-    if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); }      // (build 51: once a day)
+    if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); if (C.frRecs) friendLines(); }      // (build 51: once a day)
     if (C.shelter) look41();
     // (build 43) a household the lightning drove off: each one's reason, as the line keeps it (read once, as it comes)
     if (C.tripHour) { for (let i = S.events.length - 1; i >= 0 && S.events[i].id > moved43; i--) { const e = S.events[i]; if (e.type === 'moved' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null); } if (S.events.length) moved43 = Math.max(moved43, S.events[S.events.length - 1].id); }
@@ -3282,8 +3353,31 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           C.story.grudges = (id) => sg(id).map((r) => ({ ...r, trend: 'worse' })); const l2 = chkGrudges(a); C.story.grudges = () => []; const l3 = chkGrudges(a); C.story.grudges = sg;
           a.rel[b.id].gWhy = [[S.t - 5, 'blows', fight.id, -1, 0]]; a.rel[b.id].tr = S.t - 5; const r2 = sg(a.id); a.rel[b.id].gWhy = []; a.rel[b.id].tr = S.t - 300; const r3 = sg(a.id);
           ok('grudge-line: the row as kept passes ("since they had words at the fire", cooling: c made peace); a trend not kept, or no row, fails; blows five hours ago read "getting worse"; nothing for 300 hours reads "cooling slowly"',
-            l1 === null && rows.length === 1 && /since .*, when they had words at the fire\.$/.test(rows[0].text[0]) && rows[0].text[1].startsWith(`It is cooling: ${c.name} made peace between them at the fire`) && l2?.[0] === 'trend' && l3?.[0] === 'rows' && r2[0].trend === 'worse' && /^It is getting worse: they came to blows/.test(r2[0].text[1]) && r3[0].trend === 'cooling' && /^It is cooling slowly: no trouble between them since /.test(r3[0].text[1]),
+            l1 === null && rows.length === 1 && /since .*, when they had words at the fire\.$/.test(rows[0].text[0]) && rows[0].text[1].startsWith(`It is cooling: ${c.name} made peace between them at the fire`) && l2?.[0] === 'trend' && l3?.[0] === 'rows' && r2[0].trend === 'worse' && /^It is getting worse: they came to blows/.test(r2[0].text[1]) && r3[0].trend === 'cooling' && /^It is cooling slowly: nothing worse than words between them since /.test(r3[0].text[1]),
             JSON.stringify([rows.map((r) => r.text), l1, l2, l3, r2[0]?.text, r3[0]?.text]));
+          // (build 58) friend-began, words-floor, friend-line, ties-wire
+          if (C.frRecs) {
+            const at = C.talkPlace(a, b); a.rel[b.id] = { a: 0.4, goodWhy: [S.t, 'talk', 0, at] };
+            const fb1 = chkFriendBegan(a, b, ['talk', 0, at], 1), fb2 = chkFriendBegan(a, b, ['talk', 0, at === 'f' ? 'w' : 'f'], 1); b.x += 9; const fb3 = chkFriendBegan(a, b, ['talk', 0, at], 1); b.x -= 9;
+            const fb4 = a.spouse === b.id ? ['not-wed'] : chkFriendBegan(a, b, ['wed', 0, 0], 0); a.rel[b.id].a = 0.1; const fb5 = chkFriendBegan(a, b, ['talk', 0, at], 1); a.rel[b.id].a = 0.4;
+            ok('friend-began: a good talk kept where they are passes; kept at another place, 9 m apart, "wed" when they are not, or a regard of 0.1 fails',
+              fb1 === null && fb2?.[0] === 'not-there' && fb3?.[0] === 'not-talking' && fb4?.[0] === 'not-wed' && fb5?.[0] === 'not-friend', JSON.stringify([fb1, fb2, fb3, fb4, fb5]));
+            ok('words-floor: words from -0.4 to -0.5 pass, to -0.6 fail; one already at -0.7 left there passes', chkWords58(-0.4, -0.5) === null && chkWords58(-0.4, -0.6)?.[0] === 'under' && chkWords58(-0.7, -0.7) === null);
+            for (const k in a.rel) if (+k !== b.id && a.rel[k].a > 0.3) a.rel[k].a = 0;
+            a.rel[b.id] = { a: 0.5, goodWhy: [S.t - 30, 'talk', 0, 'f'], fWhy: [[S.t - 2, 'wolf', 0, 1]] };
+            const fs1 = C.story.friends, frows = fs1(a.id), fl1 = chkFriends(a); C.story.friends = () => []; const fl2 = chkFriends(a);
+            C.story.friends = (id) => fs1(id).map((r) => ({ ...r, since: null })); const fl3 = chkFriends(a); C.story.friends = fs1;
+            a.rel[b.id].goodWhy = [S.t - 30, 'old', 0, 0]; const fold = fs1(a.id), fl4 = chkFriends(a); a.rel[b.id].goodWhy = [S.t - 30, 'talk', 0, 'f'];
+            ok('friend-line: the row as kept passes ("friends since ..., when they had a good talk at the fire. Lately they stood together against the wolves"); no row, or a since not kept, fails; one from before records reads so and passes',
+              fl1 === null && frows.length === 1 && /have been friends since .*, when they had a good talk at the fire\.$/.test(frows[0].text[0]) && /^Lately they stood together against the wolves, /.test(frows[0].text[1] || '') && fl2?.[0] === 'rows' && fl3?.[0] === 'since' && fl4 === null && fold[0].old && fold[0].text[0] === `${a.name} and ${b.name} were friends before records were kept.`,
+              JSON.stringify([frows.map((r) => r.text), fl1, fl2, fl3, fl4]));
+            if (TIES) {
+              const y = S.people.find((q) => !q.gone && q !== a && !C.kin(a, q) && a.spouse !== q.id) || b; a.rel[y.id] = { a: 0.5, goodWhy: [S.t - 30, 'talk', 0, 'f'] };
+              const w = TIES({ S, C }, {}), tw1 = chkTies(w), e = w.edges.find((x) => x[0] === a.id && x[1] === y.id && x[2] === 3), ok1 = !!e && w.why[e[5]] === 'talk' && e[6] === Math.round((S.t - 30) * 100) / 100 && e[3] === 50;
+              if (e) e[3] = 70; const tw2 = chkTies(w); if (e) { e[3] = 50; e[5] = w.why.indexOf('wolf'); } const tw3 = chkTies(w); w.edges = w.edges.filter((x) => x !== e); const tw4 = chkTies(w);
+              ok('ties-wire: the web as made passes, a\'s friendship of one not kin in it with its reason and hour; a regard, a reason not kept, or a tie left out fails', tw1 === null && ok1 && tw2?.[0] === 'regard' && tw3?.[0] === 'why' && tw4?.[0] === 'missing', JSON.stringify([tw1, e, tw2, tw3, tw4]));
+            }
+          }
           // story-cause: a fight a grudge fed, and peace made
           const at = C.talkPlace(a, b), gf = mk('brawl', { who: [a.id, b.id], text: `${a.name} and ${b.name} came to blows.`, d: { set: ['words', C.darkOf(a)?.[0] || '', C.darkOf(a)?.[1] || 0, at], bad: [a.id, S.t - 50, 'words', 0, 'f'], grudge: [a.id] } });
           const st = { key: `quarrel:${Math.min(a.id, b.id)}-${Math.max(a.id, b.id)}`, kind: 'quarrel', lead: gf.id, ids: [gf.id], why: null, text: gf.text }, k = C.story.cause(st), c1 = chkStoryCause(st, k);
