@@ -48,7 +48,7 @@ function timeBody(A) {
   const W = A.W, c = A.read.clock(W.sim), st = W.state;
   const top = html`<p><b class="clock big">${c.time}</b> · ${c.part} · ${c.date}</p><p class="muted small">${A.read.weather(W.sim)}</p><div class="sunline"><span>${IC.sun} Sunrise ${c.up}</span><span>Sunset ${c.down} ${IC.moon}</span></div>`;
   if (A.shared) { const n = W.sharedNow.watchers; return html`${top}
-    ${W.sharedNow.clock === 'et' ? html`${because('Real time, Eastern Time', 'A second here is a second there. The hour, the date and the season follow Eastern Time. The valley keeps going when you close this page.')}
+    ${W.sharedNow.clock === 'et' ? html`${because('Real time, Eastern Time', 'A second here is a second there. The hour, the date and the season follow Eastern Time.')}
     ${because('The Turning', 'Every Sunday at 7:00 pm Eastern the valley lives one whole year in a moment, and comes back on the same date and hour, a year older. You can bring the Great Turning sooner by giving influence to the hourglass.')}`
     : because(W.state.rate > 1 ? `${W.state.rate} times real time` : 'Real time', W.state.rate > 1 ? `An hour here is ${Math.round(60 / W.state.rate)} minutes there. This valley began before the hourglass and keeps its old pace until its new age begins.` : 'A second here is a second there. The valley keeps going when you close this page.')}
     ${n != null ? html`<p class="pad0"><b>${many(n, 'person is', 'people are')} watching</b> this same moment now.</p>` : ''}
