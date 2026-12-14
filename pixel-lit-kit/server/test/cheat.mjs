@@ -52,8 +52,7 @@ const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.
 
 const pepper = crypto.randomBytes(32).toString('hex');
 const AD_MS = 600;
-// (LEAD_DAYS 10.17: the valley opens at about 10 am of its eleventh day. A valley's first days are mostly foraging, with
-// nobody at a worker's task to hasten; by day 10 two to six of a dozen are, between 10 am and noon, on every seed tried)
+// (LEAD_DAYS 10.17: the valley opens at about 10 am of its eleventh day; it is begun again on seed 77 below, for C17)
 const srv = await start({ vars: { ACCOUNT_PEPPER: pepper, LEAD_DAYS: '10.17', TICK_MS: '1000', PRESS_LEAD_MS: '2000', INFLUENCE_ADMS: String(AD_MS), INFLUENCE_PRESSESPERPOOL: '200', INFLUENCE_ASKSPERPOOL: '2000', LIMIT_PRESSESPERIP: '400', LIMIT_PRESSESPERDAY: '400' } });
 const newDev = () => crypto.randomBytes(32).toString('base64url');
 // a page's ask, as a page would make it (its Origin; a place, by the test header; a device secret; maybe a session)
@@ -76,6 +75,9 @@ const adOnce = async (dev, o = {}) => { const s = await ask('ad', { dev, step: '
 let nN = 1; const nextN = () => nN++;
 
 try {
+  // (a valley of a known seed, so C17 has people at work that morning: seed 77 at day 10, 10 am, has three to six; a
+  // random one may be all indoors in its first winter)
+  await live(srv); await srv.owner('restart', { seed: 77, leadDays: 10.17 });
   const st = await live(srv);
   check(st.state === 'live', 'the valley was lived ahead and opened', `${st.people} people`);
   const S0 = await srv.owner('hash');
