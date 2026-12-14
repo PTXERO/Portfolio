@@ -737,6 +737,7 @@ body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
 .mapwrap .mk{position:absolute;transform:translate(-50%,-50%);min-width:44px;min-height:44px;display:grid;place-items:center}
 .mapwrap .mk.v span{background:var(--glass);color:var(--glass-ink);border:1px solid var(--glass-line);border-radius:999px;padding:3px 9px;font:700 .8125rem/1.2 var(--sans);white-space:nowrap;margin-top:34px}
 .mapwrap .mk.v i{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mapwrap .mk.v{z-index:2}.mapwrap .mk.h{z-index:1}
 .mapwrap .mk.h i{width:16px;height:16px;border-radius:50%;background:#FF5A3C;border:2px solid #fff;box-shadow:0 0 0 0 rgba(255,90,60,.7);animation:pulse 1.8s infinite}
 .mapwrap .here{position:absolute;border:2px solid #fff;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.6);pointer-events:none;transition:left .3s,top .3s}
 .mapwrap .fly{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:3px solid #fff;pointer-events:none;animation:flyring .6s ease-out forwards}
