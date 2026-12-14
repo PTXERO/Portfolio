@@ -148,6 +148,13 @@ export function storyOf(S, o = {}) {
         case 'burial': if (c0 && c0.type === 'death') join(); break;
         case 'founding': s = `founding:${e.v}`; f = 1; break;
         case 'mend': s = `mend:${e.id}`; f = 1; break;                       // (build 51: peace made, a sorry said, bad blood eased: each its own story)
+        // (build 58: a task hastened, each its own story; a blessing and the line of its passing, one)
+        case 'hastened': s = `hastened:${e.id}`; f = 1; break;
+        case 'blessed': s = `blessing:${e.id}`; f = 1; break;
+        case 'blessend': if (c0 && c0.type === 'blessed') join(); break;
+        // (build 58: a building site given up, and its falling in step by step: one story)
+        case 'giveup': s = `giveup:${e.id}`; f = 1; break;
+        case 'decay': if (c0 && c0.type === 'giveup') join(); break;
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
@@ -1471,7 +1478,8 @@ export function storyOf(S, o = {}) {
     cold: (n) => `${n} was cold to the bone`, thirsty: (n) => `${n} was parched`, tired: (n) => `${n} was worn out`, lonely: (n) => `${n} had had nobody to talk to`,
   };
   const AT = { f: ' at the fire', w: ' at their work', t: ' at a telling' };
-  const NONE = { trader: 'Traders come over the hills when they will.', stranger: 'No one knows what brought them out of the wild.', scarcity: 'Every fire and every roof takes wood.' };
+  const NONE = { trader: 'Traders come over the hills when they will.', stranger: 'No one knows what brought them out of the wild.', scarcity: 'Every fire and every roof takes wood.',
+    hastened: 'A hand from outside the valley sped it: a power, called by one of those watching.', blessed: 'A hand from outside the valley laid it on them: a power, called by one of those watching.' };      // (build 58)
   const lineAt = (id) => { if (!id) return null; const ix = index(), j = ix.at(id); return j >= 0 ? ix.E[j] : null; };
   const taleName = (id) => { const t = id ? index().tales.get(id) : null; return t ? title(t) : 'a tale'; };
   // where bad blood began, as a clause ("they had words at the fire"), from a record kept as like() kept it: [whose, hour,
@@ -1623,7 +1631,24 @@ export function storyOf(S, o = {}) {
     return { lines: out.slice(0, 4), nature, none: out.length ? '' : nature ? 'The way of nature.' : NONE[st.kind] || 'No one knows why.' };
   }
 
-  return { stories, digest, lines, gloss, ago, cause, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
+  // (build 58) what a person's card and a village's page say of a god's hand on the work, while it holds: a task hastened
+  // (the task's own mark, t.hx, and its line) -> { text, e, t, date } or null; a blessing on a village (v.bless) -> { text,
+  // e, from, until } or null. Said only from the mark and the line: the share and the work taken off as they were kept.
+  const hm = (ms) => { const m = Math.floor((((ms / 3600000) % 24) + 24) % 24 * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  const minsW = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 55 ? 'an hour' : m === 1 ? 'a minute' : `${m} minutes`; };
+  function hastened(id) {
+    const p = index().folk.get(id), hx = p && !p.gone && p.task && p.task.hx; if (!hx) return null;
+    const e = lineAt(hx[0]); if (!e || e.type !== 'hastened' || e.who[0] !== id) return null;
+    const share = hx[2] <= 0.5 + 1e-9 ? 'in half the time' : `in ${Math.round(hx[2] * 100)}% of the time`;
+    return { text: `A watcher's hand sped this work at ${hm(e.t * 3600000)}: what was left of it is done ${share}, ${minsW(hx[1])} of work taken off. Nothing it is made of was changed.`, e: e.id, t: e.t, date: label(e.t), share, took: minsW(hx[1]) };
+  }
+  function blessing(vid) {
+    const v = S.villages.find((u) => u.id === vid), b = v && v.bless; if (!b || S.ms >= b.until) return null;
+    const e = lineAt(b.e);
+    return { text: `Blessed by a watcher's hand from ${hm(b.from)} until ${hm(b.until)}: the work of ${v.name}'s people goes 15% faster.`, e: e ? e.id : null, from: b.from, until: b.until, name: v.name };
+  }
+
+  return { stories, digest, lines, gloss, ago, cause, hastened, blessing, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
 export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) }); }

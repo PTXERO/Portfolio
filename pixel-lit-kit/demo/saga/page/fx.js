@@ -2,13 +2,13 @@
 // the aim where a power of the weather would land. Since build 35 the strokes from the sky the simulation sends (news.js):
 // a bolt of lightning (drawn by weatherview.js), a falling star's streak and landing, and a bloom.
 import * as THREE from 'three';
-import { WALKS } from '../sim.js?b=59';
-import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=59';
-import { folk } from './folk.js?b=59';
-import { people, sky } from './news.js?b=59';
-import { strike } from './weatherview.js?b=59';
-import { unlanded, setResync } from './statics.js?b=59';
-import { FLOWERS } from './groundview.js?b=59';
+import { WALKS } from '../sim.js?b=58';
+import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=58';
+import { folk } from './folk.js?b=58';
+import { people, sky } from './news.js?b=58';
+import { strike } from './weatherview.js?b=58';
+import { unlanded, setResync } from './statics.js?b=58';
+import { FLOWERS } from './groundview.js?b=58';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;
@@ -115,7 +115,7 @@ function blooms() {
 // high up (a falling star), motes rising off the ground (bounty), a second ring, like a call (wolves, a stranger). It
 // changes nothing and lights nothing; it is gone in a second and a half.
 const SIGNS = [], SIGN = 1.5;
-const TINT = { rain: [0.5, 0.9, 1.6], lightning: [1.3, 1.3, 1.9], wolves: [1, 1, 1.1], stranger: [1.5, 1.2, 0.7], bounty: [0.9, 1.7, 0.5], star: [2, 1.8, 1.2], calm: [1.5, 1.7, 2], warn: [2, 2, 1.8], heal: [2, 1.6, 0.8] };
+const TINT = { rain: [0.5, 0.9, 1.6], lightning: [1.3, 1.3, 1.9], wolves: [1, 1, 1.1], stranger: [1.5, 1.2, 0.7], bounty: [0.9, 1.7, 0.5], star: [2, 1.8, 1.2], calm: [1.5, 1.7, 2], warn: [2, 2, 1.8], heal: [2, 1.6, 0.8], hasten: [2.2, 1.7, 0.5], blessing: [2.1, 1.9, 1.1] };
 export function sign(kind, x, z) {
   const gx = wx(x), gz = wx(z), c = TINT[kind] || [1, 1, 1], sky = kind === 'lightning' || kind === 'rain' || kind === 'star' || kind === 'calm' || kind === 'warn', n = kind === 'star' ? 1 : 16;
   const rings = [0, 1].map(() => { const m = new THREE.LineLoop(circle(0, 20), additive(...c)); m.position.set(gx, 0.03, gz); m.visible = false; return m; });
@@ -139,7 +139,7 @@ function signs() {
   }
 }
 function skyStep() {
-  if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); else if (m.what === 'howl') sign('wolves', m.x, m.z); else if (m.what === 'road') sign('stranger', m.x, m.z); else if (m.what === 'forge') sparks(m.x, m.z); else if (m.what === 'calm' || m.what === 'heron' || m.what === 'heal') blessing(m.what, m.x, m.z); sky.length = 0; }
+  if (sky.length) { for (const m of sky) if (m.what === 'bolt') strike(m.x, m.z); else if (m.what === 'star') fall(m.x, m.z); else if (m.what === 'bloom') bloom(m.x, m.z); else if (m.what === 'howl') sign('wolves', m.x, m.z); else if (m.what === 'road') sign('stranger', m.x, m.z); else if (m.what === 'forge') sparks(m.x, m.z); else if (m.what === 'calm' || m.what === 'heron' || m.what === 'heal' || m.what === 'hasten' || m.what === 'bless' || m.what === 'unbless' || m.what === 'giveup' || m.what === 'decay') blessing(m.what, m.x, m.z); sky.length = 0; }
   if (held.size) { const d = sim.dirty; for (const [i, when] of held) { if (time >= when) { held.delete(i); d.add(i); } else d.delete(i); } }
 }
 function strokes() { if (STARS.length) stars(); if (BLOOMS.length) blooms(); if (SIGNS.length) signs(); if (SPARKS.length) sparked(); if (BLESS.length) blessed(); }
@@ -184,11 +184,16 @@ function sparked() {
 // over four seconds, the sky lightening through them. 'heron': a white heron circling three times over the village, a
 // little cross of white texels (body and wings beating) wheeling at 5 m, six seconds. 'heal': a warm glow over the one
 // eased, gold motes rising round them, three seconds. Each in whole texels, lit by nothing but its own colour.
-const BLESS = [], BLESSED = { calm: 4, heron: 6, heal: 3 };
+// (build 58) 'hasten': gold motes spiralling down onto the one whose work was hastened, three seconds. 'bless': a wide
+// ring of warm motes coming down over the whole village, five seconds; while the blessing holds the village keeps a soft
+// warm light (strokeLight). 'unbless': the same motes rising off it and going out, four seconds, as the blessing passes.
+// 'giveup' and 'decay' (a site given up, and a step of it falling in): a puff of grey-brown dust off the site that
+// settles, three seconds and two and a half.
+const BLESS = [], BLESSED = { calm: 4, heron: 6, heal: 3, hasten: 3, bless: 5, unbless: 4, giveup: 3, decay: 2.5 };
 function blessing(what, x, z) {
-  const gx = wx(x), gz = wx(z), n = what === 'calm' ? 48 : what === 'heron' ? 5 : 32, pos = new Float32Array(n * 3), base = [];
-  for (let i = 0; i < n; i++) { const k = Math.floor(x * 7) * 7919 + Math.floor(z * 7) * 104729 + i * 31, u = hash(k), w = hash(k + 17), a = u * TAU; base.push(what === 'calm' ? [Math.cos(a) * w * 3, 5.6 + hash(k + 5) * 1.2, Math.sin(a) * w * 2] : what === 'heal' ? [Math.cos(a) * 0.5 * w, 0.2 + w * 0.6, Math.sin(a) * 0.4 * w] : [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.12], [0, -0.12]][i].concat(0)); }
-  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), c = what === 'calm' ? [0.35, 0.38, 0.45] : what === 'heron' ? [2.2, 2.2, 2.1] : [1.9, 1.25, 0.3];
+  const gx = wx(x), gz = wx(z), n = what === 'calm' ? 48 : what === 'heron' ? 5 : what === 'bless' || what === 'unbless' ? 64 : 32, pos = new Float32Array(n * 3), base = [];
+  for (let i = 0; i < n; i++) { const k = Math.floor(x * 7) * 7919 + Math.floor(z * 7) * 104729 + i * 31, u = hash(k), w = hash(k + 17), a = u * TAU; base.push(what === 'giveup' || what === 'decay' ? [Math.cos(a) * w * 1.6, 0.2 + hash(k + 5) * 0.5, Math.sin(a) * w * 1.2] : what === 'hasten' ? [a, 0.3 + w * 0.4, i / n] : what === 'bless' || what === 'unbless' ? [Math.cos(a) * (2 + w * 5), hash(k + 5), Math.sin(a) * (2 + w * 5)] : what === 'calm' ? [Math.cos(a) * w * 3, 5.6 + hash(k + 5) * 1.2, Math.sin(a) * w * 2] : what === 'heal' ? [Math.cos(a) * 0.5 * w, 0.2 + w * 0.6, Math.sin(a) * 0.4 * w] : [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.12], [0, -0.12]][i].concat(0)); }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), c = what === 'giveup' ? [0.62, 0.56, 0.48] : what === 'decay' ? [0.55, 0.45, 0.33] : what === 'calm' ? [0.35, 0.38, 0.45] : what === 'heron' ? [2.2, 2.2, 2.1] : what === 'bless' ? [2.1, 1.9, 1.1] : what === 'unbless' ? [1.5, 1.45, 1.2] : what === 'hasten' ? [2.2, 1.7, 0.45] : [1.9, 1.25, 0.3];
   const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: what === 'calm' ? 5 : 3, sizeAttenuation: false, color: new THREE.Color(...c), transparent: true, depthTest: false, depthWrite: false }));
   pts.name = what === 'heron' ? 'heron' : what; pts.frustumCulled = false; pts.renderOrder = 997; stage.scene.add(pts);
   BLESS.push({ what, gx, gz, base, pts, c, t0: time });
@@ -199,6 +204,10 @@ function blessed() {
     s.base.forEach((b, j) => {
       if (s.what === 'calm') at2.set(s.gx + b[0] * (1 + t * 0.9), b[1] + t * 0.3, s.gz + b[2] * (1 + t * 0.9));
       else if (s.what === 'heal') at2.set(s.gx + b[0], b[1] + t * (0.5 + (j % 5) * 0.2), s.gz + b[2]);
+      else if (s.what === 'giveup' || s.what === 'decay') { const u = t / T; at2.set(s.gx + b[0] * (1 + u * 0.8), b[1] + Math.sin(Math.min(1, u * 1.6) * Math.PI) * 1.4 * (0.5 + (j % 3) * 0.25), s.gz + b[2] * (1 + u * 0.8)); }
+      else if (s.what === 'hasten') { const u = Math.min(1, t / T + b[2] * 0.4), a = b[0] + u * 3 * TAU, r = b[1] * (1 - u) + 0.15; at2.set(s.gx + Math.cos(a) * r, 3.2 * (1 - u) + 0.4, s.gz + Math.sin(a) * r); }
+      else if (s.what === 'bless') { const u = Math.min(1, t / (T * 0.8) + b[1] * 0.2); at2.set(s.gx + b[0], 7 * (1 - u) + 0.3, s.gz + b[2]); }
+      else if (s.what === 'unbless') at2.set(s.gx + b[0] * (1 + t * 0.15), 0.3 + t * (0.8 + b[1]), s.gz + b[2] * (1 + t * 0.15));
       else { const a = t / T * 3 * TAU, r = 3, flap = j > 2 ? 0 : Math.sin(t * 14) * 0.08; at2.set(s.gx + Math.cos(a) * r + b[0] * Math.sin(a), 5 + flap * (j ? 1 : 0) + b[1], s.gz + Math.sin(a) * r * 0.7 - b[0] * Math.cos(a)); }
       snap(at2); pos.setXYZ(j, at2.x, at2.y, at2.z);
     });
@@ -211,7 +220,9 @@ function blessed() {
 function strokeLight(v, add) {
   for (const s of STARS) { const t = time - s.t0 - FALL; if (t >= 0 && t < GLOW) { const k = (1 - t / GLOW) ** 2; add([s.x, 1.2, s.z, 3.6 * k, 3 * k, 1.8 * k, 12]); } }
   for (const b of BLOOMS) { const t = time - b.t0; if (t < SPREAD * 1.5) { const k = 1 - t / (SPREAD * 1.5); add([b.x, 1.5, b.z, 0.9 * k, 2.1 * k, 0.55 * k, 10]); } }
-  for (const s of BLESS) if (s.what === 'heal') { const k = Math.max(0, 1 - (time - s.t0) / BLESSED.heal); add([s.gx, 1.2, s.gz, 2.2 * k, 1.7 * k, 0.7 * k, 5]); }
+  for (const s of BLESS) if (s.what === 'heal' || s.what === 'hasten') { const k = Math.max(0, 1 - (time - s.t0) / BLESSED[s.what]); add([s.gx, 1.2, s.gz, 2.2 * k, 1.7 * k, 0.7 * k, 5]); }
+  // (build 58) a village under a blessing keeps a soft warm light over it until the blessing passes (village.bless)
+  for (const u of (sim && sim.S && sim.S.villages) || []) if (u.bless && u.pop > 0) add([wx(u.x + 0.5), 3, wx(u.z + 0.5), 0.9, 0.8, 0.45, 14]);
 }
 // Another world bound (demo/saga.js bind): no stroke of the last one is drawn or held back.
 export function clearStrokes() {

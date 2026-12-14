@@ -66,6 +66,8 @@ function layTask(s) {
     water: s.water,
     // (build 45) those this one keeps apart from, at the fire or at the work (their ids), and why
     apart: s.apart,
+    // (build 58) hastened by a god's hand: its line, the seconds of work taken off, the share left
+    hx: s.hx,
   };
 }
 
@@ -111,6 +113,8 @@ function layVillage(s) {
     trip: s.trip, came: s.came, went: s.went,
     // (build 51) the hour somebody last tried to make peace at its fire
     peaceT: s.peaceT,
+    // (build 58) a blessing on it: its line, from and until (ms)
+    bless: s.bless,
   };
 }
 
@@ -124,6 +128,8 @@ function layBuilding(s) {
     ripe: s.ripe, offered: s.offered, gripe: s.gripe,
     // (build 54) a bridge: the ford it spans, where its builders stand on the two banks, how many tiles of water it spans
     ford: s.ford, ends: s.ends, span: s.span,
+    // (build 58) a site: when it last had a load or an hour's work; and, given up, how and since when (work.js giveUp)
+    last: s.last, gave: s.gave,
     // (build 57) a hut's roof: thatch or shingle, the record of why it was chosen, when it was last laid, and a roofing
     // again under way (roofs.js)
     roof: s.roof, rw: s.rw, rt: s.rt, re: s.re,

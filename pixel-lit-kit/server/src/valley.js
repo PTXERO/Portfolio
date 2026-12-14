@@ -53,7 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const gzip = async (text) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 const gunzip = async (bytes) => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
-const WORDS = { lightning: 'lightning', rain: 'rain', star: 'falling stars', bounty: 'bounty', wolves: 'wolves', stranger: 'new households', calm: 'calming of storms', warn: 'warnings', heal: 'help for the sick' };
+const WORDS = { lightning: 'lightning', rain: 'rain', star: 'falling stars', bounty: 'bounty', wolves: 'wolves', stranger: 'new households', calm: 'calming of storms', warn: 'warnings', heal: 'help for the sick', hasten: 'hastening', blessing: 'blessings' };
 const yield0 = () => new Promise((r) => setTimeout(r, 0));          // (lets the clock move on: in workerd time stands still between I/O)
 const HOUR = 3600000;
 const EPHEMERAL = new Set(['status', 'join', 'age', 'ties']);
@@ -781,7 +781,7 @@ export class Valley extends DurableObject {
   // it, keeps the world (so a server brought back has it, and a page sent the valley has it), and tells every watcher the
   // press: which power, where, at which moment, its number in this valley, and who called it. Each page applies it to its
   // own copy at that moment, as the server did. The moment and the events are the valley's: nothing of them is the page's.
-  async godPress(power, x, z, name, account = null) {
+  async godPress(power, x, z, name, account = null, w = 0) {
     while (this.busy) await sleep(20);
     this.busy = true;
     try {
@@ -801,14 +801,14 @@ export class Valley extends DurableObject {
         return { ok: false, why: `The valley has had all the ${WORDS[power] || power} it can take for now. It comes back with time; nothing was spent.`, retryAt: pace ? now + Math.ceil(gameMs / pace) : null };
       }
       const n0 = S.next;
-      this.sim.god(power, x, z);
+      this.sim.god(power, x, z, w);
       const after = this.sim.hand()[power], events = S.events.filter((e) => e.id >= n0).map((e) => e.id);
       this.v.gods = (this.v.gods || 0) + 1;
-      const g = { t: 'god', seq: this.v.gods, ms: S.ms, k: power, x, z, by: name || '', ev: events };
+      const g = { t: 'god', seq: this.v.gods, ms: S.ms, k: power, x, z, ...(w ? { w } : {}), by: name || '', ev: events };      // (build 58: w, whom a hasten is aimed at)
       // (the press has acted on the world: what is written of it now cannot undo that, so a write the quota stops waits
       // for the snapshot kept when writes resume)
       this.safe(() => this.tx(() => {
-        this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, `god${g.seq}`, this.v.epoch, JSON.stringify({ seq: g.seq, k: power, x, z, how: after.how, ev: events, account: !!account }));
+        this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, `god${g.seq}`, this.v.epoch, JSON.stringify({ seq: g.seq, k: power, x, z, ...(w ? { w } : {}), how: after.how, ev: events, account: !!account }));
         for (const ev of events) this.sql.exec('INSERT OR REPLACE INTO callers (event, account, name) VALUES (?, ?, ?)', ev, account, name || '');
       }));
       await this.keep(false, true);

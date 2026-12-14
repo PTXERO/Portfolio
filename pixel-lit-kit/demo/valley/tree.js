@@ -2,7 +2,7 @@
 // and spouse are, when they were born and died). It starts at the first of the line on record, who carry a mark of where
 // they came from; only the branch that leads to the person asked for is open, and every other branch opens in place at
 // a tap. A slider takes the tree back through the years. "Taught by" draws who had their tales from whom.
-import { $, $$, html, raw, IC, px, face, avatar, because, setHtml, cap, many } from './dom.js?b=59';
+import { $, $$, html, raw, IC, px, face, avatar, because, setHtml, cap, many } from './dom.js?b=58';
 
 const TX = (c) => 80 + c * 104, TY = (r) => 76 + r * 172;
 let T = null;                                                                   // the open tree

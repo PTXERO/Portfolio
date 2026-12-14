@@ -11,7 +11,8 @@
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
 //     (test/fixtures/hashes-b59.json is the reference taken on build 59, whose grudges over words are held in bounds
 //     (words alone take a regard no lower than -0.5, and do not hold back a grudge's cooling) and whose friendships
-//     keep their reasons in the save, so the worlds live otherwise; hashes-b53.json is the one taken on build 53: build 51's worlds with the land's sleep kept
+//     keep their reasons in the save, so the worlds live otherwise; hashes-b58.json is build 58's (build 57's roofs, the weather
+//     true to the hour); hashes-b53.json is the one taken on build 53: build 51's worlds with the land's sleep kept
 //     in each save (S.naps); BENCH_STRIP=naps against hashes-b51.json shows every life the same;
 //     hashes-b51.json is the reference taken on build 51, whose grudges change the world: talks sour
 //     between those with bad blood, a fight's chance rises with it, peace is made and grudges cool;
@@ -83,8 +84,8 @@ export async function loadSim(dir = SIM_DIR) {
 // made it again, as its bridges wait ten days and its fords keep their cold wadings, hashes-b54-gen2.json stays as build 54's;
 // build 57 again, as a household of the second land now chooses thatch or shingles and keeps why (roofs.js: the hut's
 // roof and its record are in the save, and a worn roof is done again), hashes-b55-gen2.json stays as build 55's;
-// build 59 again, as grudges over words are held in bounds and friendships keep their reasons, hashes-b57-gen2.json
-// stays as build 57's)
+// build 59 again, as grudges over words are held in bounds and friendships keep their reasons, hashes-b58-gen2.json
+// stays as build 58's and hashes-b57-gen2.json as build 57's)
 const GEN = +(process.env.BENCH_GEN || 1), G = GEN > 1 ? { gen: GEN } : {};
 export const GEN2RUNS = '1:0:60,7:0:60,11:0:60,42:0:60,7:0:190';
 export function fixtureText(M, seed, warm, plus = 0, cache = CACHE, src = M.HASH) {

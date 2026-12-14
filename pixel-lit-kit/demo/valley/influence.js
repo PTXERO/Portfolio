@@ -12,12 +12,12 @@
 //   the pool      how many, where they come from (one line), today's free points and ads, a pretend ad, what powers cost
 //   presses       powers.js asks press(k, x, z): the server takes the cost, chooses the moment and applies it
 // Every gain and every spend is animated on the counter (a chip rises or falls, the number rolls), and said in words.
-import { $, html, raw, px, because, setHtml, many } from './dom.js?b=59';
-import * as ad from './ad.js?b=59';
+import { $, html, raw, px, because, setHtml, many } from './dom.js?b=58';
+import * as ad from './ad.js?b=58';
 
 const DEV = 'emberwick-pool-device', ACCT = 'emberwick-account';
-const NAME = { lightning: 'Lightning', wolves: 'Wolves', star: 'Falling star', rain: 'Rain', bounty: 'Bounty', stranger: 'A new household', calm: 'Calm a storm', warn: 'Warn a village', heal: 'Help the sick' };
-const ORDER = ['calm', 'warn', 'rain', 'heal', 'bounty', 'star', 'lightning', 'wolves', 'stranger'];
+const NAME = { lightning: 'Lightning', wolves: 'Wolves', star: 'Falling star', rain: 'Rain', bounty: 'Bounty', stranger: 'A new household', calm: 'Calm a storm', warn: 'Warn a village', heal: 'Help the sick', hasten: 'Hasten', blessing: 'A blessing' };
+const ORDER = ['hasten', 'blessing', 'calm', 'warn', 'rain', 'heal', 'bounty', 'star', 'lightning', 'wolves', 'stranger'];
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 function deviceSecret() {
   const make = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -130,9 +130,9 @@ export function createInfluence(A) {
   }
 
   // --- presses (powers.js) ----------------------------------------------------------------------------------------------
-  async function press(k, x, z) {
+  async function press(k, x, z, w = 0) {
     const n = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-    const j = await ask('press', { k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, n });
+    const j = await ask('press', { k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, n, ...(w ? { w } : {}) });
     if (j.ok) { for (const e of j.events || []) mine.add(e); if (j.cost) animate(-j.cost); if (j.given) A.toast(`Nothing to answer there, so your ${j.given} Influence ${j.given === 1 ? 'was' : 'were'} given back.`); }
     draw();
     return j;
