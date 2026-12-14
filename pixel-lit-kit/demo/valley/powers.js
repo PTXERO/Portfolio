@@ -5,9 +5,9 @@
 // The shared valley (build 52): each power costs Influence (influence.js; the server's prices). The press goes to the
 // server, which takes the cost, chooses the moment it lands (a few seconds on) and tells every page; this page shows it
 // landing, then what came of it. A refusal says why, and when there will be enough. It cannot be taken back.
-import { createSim } from '../saga/sim.js?b=57';
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=57';
-import { flame, inWords } from './influence.js?b=57';
+import { createSim } from '../saga/sim.js?b=59';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=59';
+import { flame, inWords } from './influence.js?b=59';
 
 // what each power is, in a sentence a newcomer can read (what it does to the world is the simulation's: tip, from the belt)
 const P = {
