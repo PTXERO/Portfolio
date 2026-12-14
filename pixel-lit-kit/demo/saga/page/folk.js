@@ -46,7 +46,7 @@ const BASE = [['walk', 4], ['run', 4], ['idle', 2], ['talk', 2], ['cheer', 2]], 
 { let c = 0; for (const [name, n] of BASE) { BASE_AT[name] = [c, n]; c += n; } }
 const basePose = (kit) => { const fns = BASE.map(([name]) => kit.pose(name)); return (object, t) => { let col = Math.round(t * BASE_COLS) % BASE_COLS; for (let i = 0; i < BASE.length; i++) { const n = BASE[i][1]; if (col < n) return fns[i](object, (col + 0.25) / n); col -= n; } }; };
 const actPose = (kit, name) => { const n = ACTS[name][0], f = kit.pose(name); return (object, t) => f(object, ((Math.round(t * n) % n) + 0.25) / n); };
-const CARRIED = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', star: 'carry_stone', grain: 'carry_sack', thatch: 'carry_bundle', sheaf: 'carry_bundle', water: 'carry_bucket', pot: 'carry_bucket', body: 'carry_body' };
+const CARRIED = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', star: 'carry_stone', grain: 'carry_sack', thatch: 'carry_bundle', sheaf: 'carry_bundle', water: 'carry_bucket', pot: 'carry_bucket', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack' };
 export const folk = new Map(), queue = [], wanted = [], CAP = wide ? 64 : 28, ACT_MAX = wide ? 96 : 36; let actTotal = 0;
 // How high somebody leaves the ground when they jump for joy, as a share of a grown body's leap: all of it from about
 // fifteen, less and less below that, and for a toddler a hop of a few fingers (rig.hop, src/character.js).
@@ -237,7 +237,7 @@ function people() {
         door = k; gone = clamp((k - 0.74) / 0.24); turn = Math.atan2(far < a ? x1 - x0 : 0, far < a ? z1 - z0 : -1) + (p.io[1] > 0 ? 0 : Math.PI);
       } else { if (b) { at[0] = b.x + b.w / 2; at[1] = b.z + b.d + 0.45 - 0.3 * Math.min(1, k / 0.5); } gone = clamp(k / 0.5); }
     }
-    const shown = p.age >= WALKS && !p.in && inRect(wx(at[0]), wx(at[1]), 3);
+    const shown = p.age >= WALKS && !p.in && !p.lost && inRect(wx(at[0]), wx(at[1]), 3);      // (build 60: one lost out past the rim is not seen)
     if (shown && (!e || e.lk !== p.lk || e.cold !== coldDay) && !queue.includes(p.id)) queue.push(p.id);
     if (shown && ahead.size) ahead.delete(p.id);
     // Whoever's new sheet is being drawn a few tiles a frame keeps time meanwhile as if it were whole (their clock while in

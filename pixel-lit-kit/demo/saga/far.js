@@ -462,6 +462,8 @@ export function installFar(C) {
   FX.campstack = (p, id, k) => { const cm = campOf(id); if (!cm) return false; cm.logs += k; C.treeRev++; p.say = `${cap(num(Math.floor(cm.logs)))} logs stacked at the camp.`; };
   FX.campload = (p, id) => { const cm = campOf(id); if (!cm || !p.carry) return false; const k = Math.min(CART, Math.floor(cm.logs)); if (k < 1) { note(p, 'Nothing stacked at the camp.'); return false; } cm.logs -= k; p.carry = [p.carry[0], k]; C.treeRev++; p.say = `Hauling ${num(k)} logs home from the camp on the ${p.carry[0]}.`; };
 
+  // the far wood a village knows nearest a place within r m of it (the pieces' edges), for weighing new ground (town.js)
+  C.farWoodNear = (v, x, z, r) => best(known(v).filter((q) => q.wood >= 12 && Math.max(Math.abs(x - (q.cx * CH + CH / 2)), Math.abs(z - (q.cz * CH + CH / 2))) - CH / 2 <= r), (q) => q.wood) || null;
   // (for the page and the tests: what is known past the rim, the camps, the trips' lines)
   C.farSides = sideOf; C.farPast = past;
 }

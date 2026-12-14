@@ -875,6 +875,8 @@ body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
 
 /* build 53: the known world. The map shows land nobody knows as a plain shade. */
 .maplegend i.u{border-radius:2px;background:#3b332c;border-color:var(--ink2)}
+.maplegend i.s{border-radius:0;height:0;width:14px;border:0;border-top:2px dashed #f1d58a;background:none}
+.maplegend i.c{border-radius:1px;background:#e0b84a;border-color:#20140c}
 
 /* --- build 55: the hourglass, the Turning, the ages before ------------------------------------------------------------ */
 .hgbtn{gap:7px;padding:0 12px 0 10px}
