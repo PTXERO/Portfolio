@@ -118,7 +118,6 @@ void main(){
         float rip=kitNoise(g*vec2(1.1,2.3)+vec2(uTime*.22,uTime*.31))*.6+kitNoise(g*3.7-vec2(uTime*.4,0.0))*.4;
         soil=tn.rgb*(.8+.4*floor(rip*4.0)/4.0);
         if(rip>.78&&rnd.y>.6)soil+=uSunColor*.35+uSkyColor*.25;
-        soil=mix(soil,vec3(.74,.8,.86),uSnow*.55*step(.45,kitNoise(g*.9)));
       }else soil=mix(soil,vec3(.8,.84,.9),uSnow*step(.3-uSnow*.25,kitNoise(g*1.9)*.6+rnd.x*.4));
     }
     gl_FragDepth=gl_FragCoord.z;

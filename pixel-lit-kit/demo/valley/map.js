@@ -52,7 +52,7 @@ function paint(A, cv) {
   const known = knownMask(A.sim.S), n = Math.ceil(V / CH), puff = (cx, cz) => { for (let k = 0; k < 1; k++) { const h = Math.imul(cx * 73856093 ^ cz * 19349663 ^ (k + 1) * 83492791, 2654435761) >>> 0, x = (cx * CH + 4 + (h & 15) - T.x0) * K, z = (cz * CH + 4 + ((h >>> 4) & 15) - T.z0) * K, r = (4 + ((h >>> 8) & 3)) * K; g.fillStyle = 'rgba(216,212,207,.11)'; g.fillRect(Math.round(x - r), Math.round(z - r / 2), Math.round(2 * r), Math.round(r)); g.fillRect(Math.round(x - r / 2), Math.round(z - r), Math.round(r), Math.round(2 * r)); } };
   g.fillStyle = UNKNOWN;
   for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) if (!known[cz * n + cx]) g.fillRect((cx * CH - T.x0) * K, (cz * CH - T.z0) * K, CH * K, CH * K);
-  for (let cz = Math.floor(T.z0 / CH); cz * CH < T.z0 + T.N; cz++) for (let cx = Math.floor(T.x0 / CH); cx * CH < T.x0 + T.N; cx++) if (cx < 0 || cz < 0 || cx >= n || cz >= n || !known[cz * n + cx]) puff(cx, cz);
+  // (owner: the land nobody knows stays plain grey, with no specks of cloud on it)
   g.strokeStyle = 'rgba(240,226,200,.35)'; g.lineWidth = Math.max(1, K / 2); g.strokeRect((a * CH - T.x0) * K, (b * CH - T.z0) * K, (c - a) * CH * K, (d - b) * CH * K);
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const d of A.read.dots(A.sim)) {
@@ -79,7 +79,7 @@ export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
   A.openSheet({ title: 'The known world', kind: 'map',
     body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'village')}, ${many(n, 'person', 'people')}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
-      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>What the picture shows</span><span><i class="u"></i>Land nobody knows</span></div>
+      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span></div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);
