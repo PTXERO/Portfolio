@@ -530,7 +530,7 @@ function stamps() {
     // (and the redesign's new page: valley.html, its code in demo/valley/, and its three fonts; and build 53's land in
     // pieces: world.js's rules from position alone and land.js, and the capacity probe; and build 54's bridges, build.js;
     // and build 55's real clock and the Turning, realclock.js, which the server, the new page and the tests share; and
-    // build 57's roofs, roofs.js: thatch or shingles, chosen in a world of the second land; and build 58's web of
+    // build 57's roofs, roofs.js: thatch or shingles, chosen in a world of the second land; and build 59's web of
     // ties, ties.js, which the server and the new page both make their message with)
     || f === 'valley.html' || f.startsWith('demo/valley/') || /^vendor\/fonts\/(dm-sans\.woff2|fraunces\.woff2|pixelify-sans\.woff2|VALLEY-FONTS-LICENSE)$/.test(f)
     || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock|roofs|ties)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
@@ -604,7 +604,7 @@ async function speed(A, B, look, B0) {
   // (what F0 and HL add on purpose, counted apart: the sim's digest and sim.hash, and props.js's roofs and windows)
   const size = (d, f) => (fs.existsSync(path.join(d, f)) ? fs.statSync(path.join(d, f)).size : 0), propsJs = fs.readFileSync(path.join(A.dir, 'demo/saga/page/props.js'), 'utf8');
   // (and since build 29 the stories: story.js, which sim.js loads beside stats.js, is counted with the baselines' bytes)
-  // (and since build 58 ties.js, whose words for a friendship story.js reads: counted with it)
+  // (and since build 59 ties.js, whose words for a friendship story.js reads: counted with it)
   const f0 = size(A.dir, 'demo/saga/stats.js') + size(A.dir, 'demo/saga/story.js') + size(A.dir, 'demo/saga/ties.js') + size(A.dir, 'demo/saga/sim.js') - size(B.dir, 'demo/saga/sim.js'), hl = (propsJs.match(/\/\/ --- roofs and windows \(build 25\)[\s\S]*?(?=\/\/ --- homes and workshops)/) || [''])[0].length;
   // (and since build 26 the shell, UI-0 and UI-1, new files the page loads on purpose: its core, the cards and the furniture)
   // (UI-1's second half retired panel.js into the books, the clock pane and the map: its bytes leave the split's own)

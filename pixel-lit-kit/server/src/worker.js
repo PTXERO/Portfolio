@@ -8,7 +8,7 @@
 //   GET  /v/shared/ws?t=<ticket>  a watcher's WebSocket (Origin must be the site's, and the ticket this address's)
 //   GET  /v/shared/status         how the valley stands (JSON)
 //   GET  /v/shared/ages           the ages before (build 55): each kept valley's number, seed, years, size (JSON)
-//   GET  /v/shared/ties[?p=<id>|?v=<id>]   who is who to whom (build 58): one person's ties, a village's, or the whole
+//   GET  /v/shared/ties[?p=<id>|?v=<id>]   who is who to whom (build 59): one person's ties, a village's, or the whole
 //                                 valley's, made from the world in memory (demo/saga/ties.js); villagers only, nothing
 //                                 about a visitor; written nowhere
 //   GET  /v/shared/age?e=<n>      one age before as it was kept: its last snapshot, gzipped (read-only; nothing in it is

@@ -615,7 +615,7 @@ export class Valley extends DurableObject {
         const bytes = this.ageBytes(Number(url.searchParams.get('e')));
         return bytes ? new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=86400, immutable' } }) : json({ why: 'No such age.' }, 404);
       }
-      // (build 58) who is who to whom: one person's ties (?p=<id>), a village's (?v=<id>), or the whole valley's
+      // (build 59) who is who to whom: one person's ties (?p=<id>), a village's (?v=<id>), or the whole valley's
       if (url.pathname.endsWith('/ties')) {
         if (this.resting) return json({ resting: true, why: 'The valley is resting until midnight (UTC): it has had as many visitors today as it can take for free.' }, 503, this.restingHeaders());
         if (!this.limitHit(who, 'ties', this.limit('tiesPerIp'), 600000)) return json({ why: 'Too many asks from here; try again in a few minutes.' }, 429);
@@ -628,7 +628,7 @@ export class Valley extends DurableObject {
       return json({ why: 'not here' }, 404);
     } finally { this.spent(t0, 5); this.flush(); }
   }
-  // (build 58) The ties message (demo/saga/ties.js), made from the world in memory when asked and never written anywhere:
+  // (build 59) The ties message (demo/saga/ties.js), made from the world in memory when asked and never written anywhere:
   // the last few made are kept until the world moves on, so asks in the same moment cost one making. Nothing in it is
   // about a visitor.
   tiesBody(q) {
@@ -638,7 +638,7 @@ export class Valley extends DurableObject {
     const w = ties(this.sim, p != null ? { person: +p } : v != null ? { village: +v } : {}), body = w ? JSON.stringify(w) : null;
     if (m.size >= 16) m.clear(); m.set(key, body); return body;
   }
-  // (build 58) the day's share for an ask that writes nothing: held to this address's share and counted to the day in
+  // (build 59) the day's share for an ask that writes nothing: held to this address's share and counted to the day in
   // memory, without marking its row to be written (a row already due to be written takes the count along)
   chargeQuiet(who, w = 1) {
     const day = this.today();

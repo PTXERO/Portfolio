@@ -1,4 +1,4 @@
-// Emberwick, the new page: Their ties (build 58). Who a person is to whom, opened from their page ("Their ties") and
+// Emberwick, the new page: Their ties (build 59). Who a person is to whom, opened from their page ("Their ties") and
 // focused on them: their family, friends and grudges drawn round them, and the same as a list in a sheet that pulls up
 // from the foot. "Whole valley" zooms out to everyone, each village its own region with its name over it and each family a
 // knot inside it. The message is the one the shared valley's server sends (demo/saga/ties.js), made here from the world

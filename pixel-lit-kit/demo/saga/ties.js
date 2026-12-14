@@ -1,4 +1,4 @@
-// Emberwick: who is who to whom, as one compact message (build 58). Read from the world as it stands and from what each
+// Emberwick: who is who to whom, as one compact message (build 59). Read from the world as it stands and from what each
 // person keeps of another (p.rel[id]: the regard, where bad blood began and what has moved it since, what made a
 // friendship and what has warmed it since: sim.js like); nothing is written. The shared valley's server sends it
 // (server/src/valley.js, GET /v/shared/ties), and the valley page makes the same message from its own world

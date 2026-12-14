@@ -48,7 +48,7 @@ function grownUp(S) {
   for (const t of S.trees) if (t.span == null) lifeOf(t);
   // (build 33: the hour the truth came out about a naming, read from its line, so that blame held since is known to rest on it)
   for (const r of S.rumours || []) if (!r.open && r.out == null && r.about !== r.truth) { const e = S.events.find((x) => x.type === 'truth' && x.because[0] === r.say); r.out = e ? e.t : r.t; }
-  // (build 58: a friendship already made when a world kept by an older build is opened is marked as begun before records
+  // (build 59: a friendship already made when a world kept by an older build is opened is marked as begun before records
   // were kept, 'old', at the hour it was opened; kin, who begin fond, are left as they are)
   if (!S.frRec) { S.frRec = 1; const P = new Map(); for (const p of S.people) P.set(p.id, p);
     for (const p of S.people) { if (p.gone) continue; for (const k in p.rel) { const r = p.rel[k], q = P.get(+k); if (r.a > 0.3 && !r.goodWhy && q && !kinOf(p, q)) r.goodWhy = [Math.round(S.t * 100) / 100, 'old', 0, 0]; } } }
@@ -150,7 +150,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   function gripe(p, k, amount, ev = 0) { p.gripe[k] = Math.min(3, (p.gripe[k] || 0) + amount); if (ev) (p.gev || (p.gev = {}))[k] = ev; }
   // (relRev: how many times somebody's liking for others has changed, kept outside the world: see companyLine's ranks)
   const BAD = -0.3, WORDS = ['words'], WFLOOR = -0.5, GCAP = 4;
-  const wordRecs = C.wordRecs = [];      // (build 58: tests listen in: each regard sour words moved, before and after)
+  const wordRecs = C.wordRecs = [];      // (build 59: tests listen in: each regard sour words moved, before and after)
   const relRev = new WeakMap(), relTouch = (a) => relRev.set(a, (relRev.get(a) || 0) + 1);
   // (build 49: where the bad blood began. The moment a's regard for b first falls under BAD, what did it is kept with the
   // regard, r.badWhy = [hour, how, line, more]: how is the reason the caller gives ('words': they had words, more being where
@@ -173,7 +173,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     else { g.push([t, how, line, sign, more]); if (g.length > 4) g.shift(); }
     for (const f of gRecs) f(a, b, r, how, sign);
   }
-  // (build 58: words alone make a dislike, not an enemy. Sour words take a regard down to WFLOOR and no lower; only a real
+  // (build 59: words alone make a dislike, not an enemy. Sour words take a regard down to WFLOOR and no lower; only a real
   // offence (blows, theft, being spoken ill of, a slight, a side taken) takes it past that. One who already holds GCAP
   // grudges or more takes up another over words at half the pace. And words are not trouble that holds back a grudge's
   // cooling (r.tr): only a real offence is.)
@@ -191,7 +191,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     else if (r.goodWhy && r.a < FRLO) { r.goodWhy = undefined; r.fWhy = undefined; }
     return r;
   }
-  // (build 58: what made a friendship and what has kept it. The moment a's regard for b rises over FR (0.3), what did it is
+  // (build 59: what made a friendship and what has kept it. The moment a's regard for b rises over FR (0.3), what did it is
   // kept, r.goodWhy = [hour, how, line, more]; and while it stays a friendship, each thing that warms it again, the last
   // two, r.fWhy = [[hour, how, more, n], ...] (the same again, n times in a row, is one entry, its hour the latest). It is let go once the
   // regard falls under FRLO (0.2). how is one of: 'talk' (a good talk; more where: 'f' at the fire, 'w' at their work, 't'
@@ -2011,7 +2011,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     // it sours half as much: there is the work between them)
     const at = talkPlace(p, q), G = Math.max(0, -(p.rel[q.id]?.a ?? 0)) + Math.max(0, -(q.rel[p.id]?.a ?? 0));
     const fit = 1 - (Math.abs(p.g.warm - q.g.warm) + Math.abs(p.g.zest - q.g.zest) + Math.abs(p.g.honest - q.g.honest)) / 1.6, delta = ((fit - 0.32) * 0.26 + (rnd(S) - 0.38) * 0.16) * 0.5 - SOUR * G * (at === 'w' ? 0.5 : 1);
-    // (build 58: a good talk, as a friendship's reason: where it was had; two children both at their play played together)
+    // (build 59: a good talk, as a friendship's reason: where it was had; two children both at their play played together)
     const fr = delta > 0 ? ['talk', 0, at || (p.task?.k === 'play' && q.task?.k === 'play' ? 'p' : busy === 'walk' ? 'x' : '')] : null;
     const a = like(p, q, delta, WORDS, fr), b = like(q, p, delta * 0.9, WORDS, fr);
     const he = q.sex === 'f' ? 'she' : 'he', how = !busy || busy === 'near' ? '' : busy === 'walk' ? ' in passing' : busy === 'tell' ? ` as ${he} told a tale` : busy === 'listen' ? ` as ${he} listened to a tale` : ` at ${q.sex === 'f' ? 'her' : 'his'} work`;
@@ -2128,7 +2128,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const r = rel[id]; if (!(r.a < -0.05) || S.t - (r.tr ?? -1e9) < QUIET) continue;
       const was = r.a; r.a = Math.min(0, r.a + k); n++;
       if (r.a >= 0) { r.badWhy = undefined; r.gWhy = undefined; continue; }
-      // (marked once as it begins to cool: since build 58 words do not stop it, so words had since are not a new beginning)
+      // (marked once as it begins to cool: since build 59 words do not stop it, so words had since are not a new beginning)
       if (was < BAD) { const g = r.gWhy; let on = false; if (g) for (let i = g.length - 1; i >= 0; i--) if (g[i][1] === 'time') { on = g[i][0] >= (r.tr ?? -1e9); break; } else if (g[i][1] !== 'words') break; if (!on) { const q = C.living(+id); if (q) gmark(p, q, r, 'time', 0, 1); } }
     }
     if (n) relTouch(p);

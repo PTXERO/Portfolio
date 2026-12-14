@@ -1,4 +1,4 @@
-// TI on the page (build 58): "Their ties", the web of who is who to whom, on valley.html, on a phone (375x812 touch 2x).
+// TI on the page (build 59): "Their ties", the web of who is who to whom, on valley.html, on a phone (375x812 touch 2x).
 // A world of ten years (test/fixtures/saga-b24-y10, kept before friendships kept their reasons) is lived on here for
 // twenty days, so that friendships made in them have their reasons on record, and bound in My valley, held still.
 //   card     a person's page has a "Their ties" button; it opens the web focused on them (never the whole valley first)

@@ -1529,7 +1529,7 @@ export function storyOf(S, o = {}) {
     }
     return out.sort((x, y) => x.a - y.a || x.with - y.with);
   }
-  // (build 58) friends(id): the friendships somebody holds now (their regard for another over 0.3), the warmest first:
+  // (build 59) friends(id): the friendships somebody holds now (their regard for another over 0.3), the warmest first:
   //   { with, name, a, kin (the two are family: they began fond), since (the hour it became a friendship, as like() kept
   //     it, or null), date, began (a clause: "they had a good talk at the fire"), old (made before records were kept),
   //     recent: [{ how (a clause), at, n }] (what has warmed it since, the latest last), text (the sentences) }

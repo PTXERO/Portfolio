@@ -191,7 +191,7 @@ try {
   check(neg.ok && neg.rows.length === 1 && lots.ok && lots.rows.length <= 500, 'L7 the owner\'s stream is clamped (n = -1 is not "all of it")', `${neg.rows.length}, ${lots.rows.length}`);
   // P1 nothing about a visitor in storage or in the log
   const seen = [IP, '198.51.100.9', w4.id, w1.id];
-  // (build 58) T1 who is who to whom: the whole valley, a village, one person; pages only; villagers only; never written
+  // (build 59) T1 who is who to whom: the whole valley, a village, one person; pages only; villagers only; never written
   {
     const ask = (q, ip = 'ties-1', origin = ORIGIN) => fetch(`${srv.url}/v/shared/ties${q}`, { headers: { ...(origin ? { origin } : {}), 'x-test-ip': ip } });
     const rows0 = (await srv.owner('day')).rowsBy || {};

@@ -936,7 +936,7 @@ body[data-age] #picture{filter:sepia(.45) saturate(.8)}
 /* (a long line under a picture: it scrolls in its own box from its top, not out over the picture) */
 #recap .txt{align-content:safe end}
 #recap .frame.story .txt h2,#recap .frame.mem .txt h2{font-size:clamp(1.25rem,5.4vw,1.75rem)}
-/* ================= build 58: Their ties (ties.js) ================= */
+/* ================= build 59: Their ties (ties.js) ================= */
 #ties{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;color:var(--ink);overflow:hidden;
   --xbg:#FBF6EE;--xvil:rgba(185,60,10,.06);--xfam:#8C7A68;--xpartner:#C2410C;--xfriend:#2E8B57;--xgrudge:#C62828}
 :root[data-theme="dark"] #ties{--xbg:#1B1310;--xvil:rgba(255,168,104,.06);--xfam:#CDB9A6;--xpartner:#FFB15E;--xfriend:#8FD9A8;--xgrudge:#FF7A6B}

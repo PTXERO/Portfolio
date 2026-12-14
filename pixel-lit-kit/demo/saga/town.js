@@ -33,7 +33,7 @@ const SAY = { fire: 'close to the fire', water: 'near the water', dry: 'on dry g
 
 export function installTown(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe, building } = C, L = S.land, N = S.N;
-  const WED = ['wed'];                                                  // (build 58: a wedding, as a friendship's reason)
+  const WED = ['wed'];                                                  // (build 59: a wedding, as a friendship's reason)
   C.treeRev = 0; C.buildRev = 0;                                          // (buildRev: a building raised, finished or razed; see sick.js's drinking places)
   const built = (v, kind) => S.buildings.filter((b) => b.v === v.id && b.kind === kind && b.prog >= 1);
   const foodOf = (v) => { let n = 0; for (const f of FOOD) n += v.stock[f] || 0; return n; };

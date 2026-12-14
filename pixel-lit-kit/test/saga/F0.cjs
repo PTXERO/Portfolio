@@ -31,7 +31,8 @@
 //    construction too: 'rest' is what the domains leave.)
 // 7. The dice (test/fixtures/rnd-stream.json): seeds 3 and 7 over 60 days draw as recorded, decision by decision.
 // 8. The bench seam: saga-bench --hash-only with opts.prof on every world agrees across its stride patterns, save and
-//    load and fork, and with the reference taken on build 53 (test/fixtures/hashes-b53.json: build 51's worlds, every
+//    load and fork, and with the reference taken on build 59 (test/fixtures/hashes-b59.json: grudges over words held
+//    in bounds, so the worlds live otherwise; before it hashes-b53.json: build 51's worlds, every
 //    life the same, with the land's sleep kept in the save, S.naps; with it taken out, BENCH_STRIP=naps, they equal
 //    hashes-b51.json to the bit), hashes-b51.json being build 51's (grudges sour talks and a
 //    fight's chance rises with them, so the worlds live otherwise; hashes-b49.json is kept, build 49's world
@@ -41,7 +42,7 @@
 //    it was caught, and a Chronicle entry with its 'because'), and is made again byte for byte from its recipe by build
 //    24's own sim (79edf51, from git: it is build 24's world, and since build 27 demo/saga lives another).
 // The whole reference list (eight runs, lived worlds) is node tools/saga-bench.mjs --hash-only --roundtrip
-// --ref=test/fixtures/hashes-b53.json (about three minutes on four cores), and test/perf-hash.cjs.
+// --ref=test/fixtures/hashes-b59.json (about three minutes on four cores), and test/perf-hash.cjs.
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { performance } = require('perf_hooks');
 const H = require('./harness.cjs');
 (async () => {
@@ -53,7 +54,7 @@ const H = require('./harness.cjs');
   const jobs = [
     ...['G2', 'G3', 'G1'].flatMap((p) => [[`golden ${p} hour`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=3600000', dirArg]], [`golden ${p} minute`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=60000', dirArg]]]),
     ['chain recipe', ['tools/fixtures.mjs', '--check=saga-chain-b24', dirArg]],
-    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b53.json', dirArg]],
+    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b59.json', dirArg]],
     ['rnd 3', ['tools/fixtures.mjs', '--child=rnd', '--seed=3', dirArg]], ['rnd 7', ['tools/fixtures.mjs', '--child=rnd', '--seed=7', dirArg]],
     ['domains', ['tools/saga-bench.mjs', '--only=domains', '--cases=s7fresh', '--domainDays=4', '--reps=1', dirArg]],
     ['ensemble young 0', ['tools/fixtures.mjs', '--child=ensemble', '--set=young', '--copy=0', dirArg]],
