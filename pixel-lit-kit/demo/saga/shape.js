@@ -58,6 +58,8 @@ function layTask(s) {
     with: s.with, host: s.host, coming: s.coming, friend: s.friend, met: s.met, talk: s.talk,
     // kept by another's plan (a pupil, a listener, a patient), keeping others, being seen to, at a lesson
     held: s.held, holds: s.holds, tender: s.tender, lesson: s.lesson,
+    // (build 57) the fallen star whose lump they are digging out
+    star: s.star,
     // a bowl from the pot, and a gift's tries and waits
     bowl: s.bowl, tries: s.tries, waits: s.waits,
     // water being brought to one who lies sick (their id)
@@ -122,6 +124,9 @@ function layBuilding(s) {
     ripe: s.ripe, offered: s.offered, gripe: s.gripe,
     // (build 54) a bridge: the ford it spans, where its builders stand on the two banks, how many tiles of water it spans
     ford: s.ford, ends: s.ends, span: s.span,
+    // (build 57) a hut's roof: thatch or shingle, the record of why it was chosen, when it was last laid, and a roofing
+    // again under way (roofs.js)
+    roof: s.roof, rw: s.rw, rt: s.rt, re: s.re,
   };
 }
 

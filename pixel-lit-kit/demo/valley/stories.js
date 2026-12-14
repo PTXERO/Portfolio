@@ -1,7 +1,7 @@
 // Emberwick, the new page: Stories. The chronicle read as a feed of stories (sim.story), each with the one "Why?" block;
 // a story's own page with the snapshot of its moment: a real still where one was kept, the moment played again from a
 // kept point where one reaches it, and otherwise the plain line that no picture of it was kept (moments.js).
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=55';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=57';
 
 const whoChip = (r) => html`<button class="who-chip" data-act="person" data-id="${r.id}">${avatar(r.colors, r.dead ? 'sm gone' : 'sm')}${r.name}</button>`;
 const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;

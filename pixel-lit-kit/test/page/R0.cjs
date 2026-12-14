@@ -12,12 +12,14 @@
 //           same to the pixel, with the same person chosen (test/page/UI-1.cjs looks at the furniture). With 'all' (or --noise=0), build 24 is first set against itself on Full at each size: what differs
 //           between two of its own loads is its noise (always 0 so far), and the split may not exceed it; otherwise the
 //           split is held to 0. (Since the house looks, HL, the buildings with roofs, a hut, the store, the smithy, the
-//           loom, the well and the tower, are left out of both pictures, and their shadows with them: the rest is to the
+//           loom, the well and the tower, and since build 57's dark look the tents and the ovens, are left out of both pictures, and their shadows with them: the rest is to the
 //           pixel as build 24 draws it. test/page/HL.cjs looks at the houses.) Since build 28 the grass is drawn anew
 //           (thicker, a gap under thick grass the grass's own shade, a softer tone field), so build 24 is served with
 //           build 28's grass laid over it, on its side alone and for every part (this tree's src/grass.js, and build 24's
 //           demo/saga.js with groundview.js's three changes to the mask and the ground made the same way:
 //           test/page/R0-grass.cjs; nothing is written into R0_REF): the rest is to the pixel as build 24 draws it.
+//           Since build 57 the dark timber look is the only look, so build 24 is served with build 57's colours laid
+//           over its palette too (test/page/R0-dark.cjs), and the tents and the ovens are left out with the roofed buildings.
 //           test/page/GR.cjs looks at the grass.
 //   world   frames drawn of a world held still (240; 600 with 'all'), with somebody followed and their card open and then
 //           the view panned, leave the packed save as it was; 150 frames lived at 240x (an hour, across the turn of one)
@@ -95,7 +97,7 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const { execFileSync, execSync } = require('child_process'), { pathToFileURL } = require('url');
-const { grassOver } = require('./R0-grass.cjs');
+const { grassOver } = require('./R0-grass.cjs'), { darkOver } = require('./R0-dark.cjs');
 
 const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.join(__dirname, 'out');
 const REV = process.env.R0_REV || '79edf51', REF = path.resolve(process.env.R0_REF || path.join(os.tmpdir(), 'r0-build24'));
@@ -214,7 +216,9 @@ async function open(b, vp, query, { freeze = true, lane = 0, bare = false } = {}
 }
 // In the page: bind a world with the page's own sim (the stamp it loaded its modules with), held still, looking where
 // asked or following whoever is chosen, and draw `frames` frames.
-const ROOFED = ['hut', 'store', 'smithy', 'loom', 'well', 'tower'];
+// (build 57: the dark timber look is the only look now, and it dyes the tents' canvas and an oven's wet clay too; they
+// are left out with the roofed buildings: they no longer draw as build 24 drew them, on purpose)
+const ROOFED = ['hut', 'store', 'smithy', 'loom', 'well', 'tower', 'tent', 'oven'];
 async function show(page, { name, focus, who = 0, frames = 8, rate = 0, houses = true }) {
   return page.evaluate(async ({ name, focus, who, frames, rate, houses, ROOFED }) => {
     const sg = window.saga, b = ([...document.scripts].map((s) => s.src || s.textContent).join(' ').match(/demo\/saga\.js(\?b=\d+)/) || ['', ''])[1];
@@ -526,9 +530,10 @@ function stamps() {
     // (and the redesign's new page: valley.html, its code in demo/valley/, and its three fonts; and build 53's land in
     // pieces: world.js's rules from position alone and land.js, and the capacity probe; and build 54's bridges, build.js;
     // and build 55's real clock and the Turning, realclock.js, which the server, the new page and the tests share; and
-    // build 58's web of ties, ties.js, which the server and the new page both make their message with)
+    // build 57's roofs, roofs.js: thatch or shingles, chosen in a world of the second land; and build 58's web of
+    // ties, ties.js, which the server and the new page both make their message with)
     || f === 'valley.html' || f.startsWith('demo/valley/') || /^vendor\/fonts\/(dm-sans\.woff2|fraunces\.woff2|pixelify-sans\.woff2|VALLEY-FONTS-LICENSE)$/.test(f)
-    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock|ties)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock|roofs|ties)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
@@ -836,7 +841,7 @@ async function speed(A, B, look, B0) {
   unpack();
   const need = new Set([...(want('pixels') ? MARKS : []), ...(want('world') ? ['card', 'work'] : []), ...(want('taps') ? ['card', 'camp', 'graves'] : []), ...(want('speed') || want('frame') ? ['work'] : [])]);
   const look = await makeWorlds(need);
-  const A = await serve(root, '25'), B = await serve(REF, '24', grassOver(root, REF)), B0 = await serve(REF, '24 as shipped'), GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+  const A = await serve(root, '25'), B = await serve(REF, '24', { ...grassOver(root, REF), ...darkOver(root, REF) }), B0 = await serve(REF, '24 as shipped'), GL = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
   lanes = await Promise.all([chromium.launch(GL), chromium.launch(GL), chromium.launch(GL)]);
   cmpPage = await (await lanes[2].newContext()).newPage();
   if (want('stamps')) stamps();

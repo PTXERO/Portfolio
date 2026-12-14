@@ -85,7 +85,7 @@ else (async () => {
   const shapes = [3, 7, 11].map((seed) => apart(['--wear', String(seed)], seed)), quiet = apart(['--quiet', '11', '1', '3'], 11);
   const at = (file) => pathToFileURL(path.join(__dirname, '../demo/saga', file));
   const { createSim, SPEEDS, MS, DAY, YEAR, ADULT, WALKS } = await import(at('sim.js'));
-  const { BUILD, hoursOf } = await import(at('build.js'));
+  const { BUILD, REROOF, SHINGLE_STEP, hoursOf } = await import(at('build.js'));
   const { MOTIVE, STAGE } = await import(at('legends.js'));
   const { tiles, retrail, trodden, firmOf, paceOn, TRAIL } = await import(at('world.js'));
   // The names of the actions that have an animation, read from the source (the module itself needs three and a browser).
@@ -144,7 +144,7 @@ else (async () => {
   const huts = S.buildings.filter((x) => x.kind === 'hut' && x.prog >= 1);
   check('they build', huts.length >= 2 && S.buildings.some((x) => x.kind === 'field' && x.prog >= 1), `${huts.length} huts, ${S.buildings.filter((x) => x.kind === 'field').length} fields in thirty days`);
   { const known = new Set([...ACTS, 'idle', 'walk', 'run', 'talk', 'cheer', 'sneak', 'work']), strange = [...seenAct].filter((x) => !known.has(x)); check('every action the people perform has an animation', ACTS.length > 30 && strange.length === 0, strange.length ? `no animation for: ${strange.join(', ')}` : `${seenAct.size} different actions seen, ${ACTS.length} drawn`); }
-  { const acts = new Set(); for (const k in BUILD) for (const st of BUILD[k].steps) acts.add(st[3]); const none = [...acts].filter((x) => !ACTS.includes(x)); check('every step of every building has its own work animation', none.length === 0, none.join(', ') || `${Object.keys(BUILD).length} kinds of building, ${Object.values(BUILD).reduce((n, x) => n + x.steps.length, 0)} steps`); }
+  { const acts = new Set(); for (const k in BUILD) for (const st of BUILD[k].steps) acts.add(st[3]); for (const k in REROOF) for (const st of REROOF[k]) acts.add(st[3]); acts.add(SHINGLE_STEP[3]); acts.add('split'); const none = [...acts].filter((x) => !ACTS.includes(x)); check('every step of every building has its own work animation', none.length === 0, none.join(', ') || `${Object.keys(BUILD).length} kinds of building, ${Object.values(BUILD).reduce((n, x) => n + x.steps.length, 0)} steps`); }
 
   // --- everything is decided by somebody, for a reason ------------------------------------------
   const adults = S.people.filter((p) => p.age >= ADULT);

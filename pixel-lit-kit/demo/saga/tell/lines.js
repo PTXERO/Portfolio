@@ -9,11 +9,12 @@
 //   list(kind) a pickable kind's instances, as refs ('Pick from what is in view')
 //   colorsOf(p) the colours of somebody's face and clothes, for the small face on their card
 //   belt()     the weather's powers: each with its allowance left and what the last press came to
-import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=55';
-import { BUILD, needBy } from '../build.js?b=55';
-import { NAME } from '../town.js?b=55';
-import { GRASS } from '../world.js?b=55';
-import { sim, S, village, years } from './base.js?b=55';
+import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=57';
+import { BUILD, needBy, stepsOf } from '../build.js?b=57';
+import { roofLines } from '../roofs.js?b=57';
+import { NAME } from '../town.js?b=57';
+import { GRASS } from '../world.js?b=57';
+import { sim, S, village, years } from './base.js?b=57';
 
 const at = [0, 0, -1];
 // --- animals ----------------------------------------------------------------------------------------------------------
@@ -68,14 +69,14 @@ export function bushLine(n) { const y = (S.t - n.born) / YEAR; return y < 2 ? `A
 
 // --- buildings --------------------------------------------------------------------------------------------------------
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / BUILD[b.kind].steps[b.step][1]));
+const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / stepsOf(b)[b.step][1]));
 // What a building is, who decided it should stand there and why, and how far along it is.
 export function describe(b) {
   const v = village(b.v), def = BUILD[b.kind], n = def.steps.length, owner = b.owner ? sim.person(b.owner) : null, home = S.people.filter((p) => p.home === b.id), name = NAME[b.kind] || `a ${b.kind}`;
   let t;
   if (b.prog < 1) {
-    const need = needBy(b.kind, b.step), short = Object.keys(need).filter((k) => (b.got[k] || 0) < need[k]).map((k) => `${need[k] - (b.got[k] || 0)} ${k}`);
-    t = `${cap(name)} in the making. Step ${b.step + 1} of ${n}: ${def.steps[b.step][0]}, ${Math.round(frac(b) * 100)}% done${short.length ? `, waiting for ${short.join(' and ')}` : ''}.`;
+    const need = needBy(b, b.step), short = Object.keys(need).filter((k) => (b.got[k] || 0) < need[k]).map((k) => `${need[k] - (b.got[k] || 0)} ${k}`);
+    t = `${cap(name)} in the making. Step ${b.step + 1} of ${n}: ${stepsOf(b)[b.step][0]}, ${Math.round(frac(b) * 100)}% done${short.length ? `, waiting for ${short.join(' and ')}` : ''}.`;
   } else if (b.kind === 'field') {
     const beds = b.w * b.d;
     t = `A field of ${v?.name}: ${b.stage === 'grow' ? `the corn is ${Math.round((b.grow || 0) * 100)}% grown` : b.stage === 'ripe' ? `ripe, ${b.reaped || 0} of ${beds} beds reaped` : b.stage === 'stubble' ? 'in stubble after the harvest' : b.sown ? `${b.sown} of ${beds} beds sown` : 'tilled and waiting for seed'}.`;
@@ -84,6 +85,8 @@ export function describe(b) {
   if (home.length) t += ` Home to ${home.map((p) => p.name).join(', ')}.`;
   return t;
 }
+// (build 57) A hut's roof, and why it is thatch or shingles (roofs.js roofLines): [why, how it is wearing], or null.
+export const roofOf = (b) => roofLines(b, S.t);
 
 // --- the path underfoot -----------------------------------------------------------------------------------------------
 function pathLine(x, z) {

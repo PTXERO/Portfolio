@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=55';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=55';
-import { BUILD } from './build.js?b=55';
-import { num } from './legends.js?b=55';
-import { shapeVillage, shapeBuilding } from './shape.js?b=55';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=57';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=57';
+import { BUILD } from './build.js?b=57';
+import { num } from './legends.js?b=57';
+import { shapeVillage, shapeBuilding } from './shape.js?b=57';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -325,6 +325,9 @@ export function installTown(C) {
     ['tools', 'smithy', (p, v, X) => !v.has.smithy && !X.kinds.smithy && X.other < X.limit && S.nodes.some((n) => n.type === 'ore' && dist(n.x, n.z, v.x, v.z) < 60)],
     ['dead', 'shrine', (p, v, X) => !v.has.shrine && !X.kinds.shrine && v.graves > 0 && v.pop >= 6 && X.other < X.limit],
     ['glory', 'monument', (p, v, X) => (v.has.monument || 0) < 2 && !X.kinds.monument && X.other < X.limit && S.t - (v.lastStone || -1e9) > YEAR * 2 && C.glory(v)],
+    // (build 57, the second land) a hut's old thatch letting the rain in, and the wish for shingles once the needs are met
+    ['leak', 'reroof', (p, v, X) => C.roofDue(p, v, 'leak')],
+    ['shingle', 'reroof', (p, v, X) => X.other < X.limit && C.roofDue(p, v, 'shingle')],
     ['ford', 'bridge', (p, v, X) => (S.gen || 1) >= 2 && !X.kinds.bridge && X.other < X.limit && v.pop >= 6 && S.t - v.founded >= 10 * 24 && S.t - (v.firsts.plan_bridge || -1e9) > 30 * 24],      // (a month at least between one bridge marked and the next; build 55: and the village has stood ten days, so its own people's wadings are what is counted)
   ];
   // How much ground the village needs under corn: a year of meals and a margin, at what a bed gave last time.
@@ -341,12 +344,13 @@ export function installTown(C) {
   const motive = (p, k) => (k === 'roof' ? roofWish(p)[0] : MOTIVE[k]), because = (p, k) => (k === 'roof' ? roofWish(p)[1] : BECAUSE[k]);
   const lower = (s) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));      // (a reason begins in lower case, but "I" stays "I")
   C.projects = (p, v, add, c) => {
-    const mine = p.proj && building(p.proj); if (mine && mine.prog < 1) return; p.proj = 0;
+    const mine = p.proj && building(p.proj); if (mine && (mine.prog < 1 || mine.re)) return; p.proj = 0;
     let X = null;
     for (const [k, kind, ok] of WANT) {
       const gr = p.gripe[k] || 0; if (gr < 1) continue;
       if (!X) { X = { doy: c.doy, kinds: {}, homes: 0, other: 0, fields: 0, fieldSites: 0, sheep: S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0), homeLimit: Math.max(2, Math.ceil(v.pop / 4)), limit: 1 + Math.floor(v.pop / 9) }; for (const b of S.buildings) { if (b.v !== v.id) continue; if (b.kind === 'field') { X.fields++; if (b.prog < 1) X.fieldSites++; } else if (b.prog < 1) { X.kinds[b.kind] = 1; if (b.kind === 'hut') X.homes++; else if (b.kind !== 'tent' && b.kind !== 'hearth') X.other++; } } }
       if (!ok(p, v, X)) continue;
+      if (kind === 'reroof') { add(0.5 + 0.25 * gr, C.roofLabel(k), () => C.proposeRoof(p, v, k), k === 'leak' ? 'the old thatch lets the rain in' : 'we could have shingles now'); continue; }
       add(0.55 + 0.25 * gr, `mark out ground for ${NAME[kind]}`, () => propose(p, v, kind, k), lower(motive(p, k)));
     }
   };
@@ -360,7 +364,7 @@ export function installTown(C) {
     const v = village(p.village); if (!fits(kind, x, z)) { note(p, 'Someone has taken the ground I wanted.'); return false; }
     const first = !v.firsts['plan_' + kind]; v.firsts['plan_' + kind] = 1;
     const ev = emit('plan', `${nm(p)}, ${because(p, k)}, marked out ground for ${NAME[kind]}${why.length ? `: ${why.join(' and ')}` : ''}.`, { who: [p.id], v: v.id, x, z, because: [p.gev?.[k], k === 'roof' ? v.cond.crowd : 0], w: first && kind !== 'tent' ? 2 : 1 });
-    const b = raise(v, kind, x, z, false, { owner: p.id, why: why.join(' and '), ev }); b.gripe = k;
+    const b = raise(v, kind, x, z, false, { owner: p.id, why: why.join(' and '), ev }); b.gripe = k; C.roofPlanned(p, v, b);
     p.proj = b.id; p.gripe[k] = 0; if (BUILD[kind].home) for (const q of household(p)) { q.gripe[k] = 0; if (q.age >= ADULT) q.proj = b.id; }
     if (kind === 'monument') v.lastStone = S.t;
     if (kind === 'pen') { v.px = x + 2; v.pz = z + 1.5; }
@@ -896,6 +900,7 @@ export function installTown(C) {
       if (v.spoiled > 2 && !v.has.store && p.seen && S.t - p.seen.t < 30) gripe(p, 'spoil', 0.07 + Math.min(0.1, v.spoiled / 200));
       if (p.coat <= 0 && W.base < 8) gripe(p, 'cold', 0.08);
     }
+    C.roofDaily(v);
     if (cal.doy >= 330 || cal.doy <= 95) { const fields = S.buildings.filter((b) => b.v === v.id && b.kind === 'field').length; if (fields < fieldsWanted(v)) for (const p of farmers) { gripe(p, 'seed', 0.5); if (p.gripe.seed >= 1) note(p, `${fields} fields will not feed ${v.pop} of us. We need ${fieldsWanted(v)}.`); } }
     // feast days
     const fest = C.festivalToday(v);
@@ -1211,13 +1216,61 @@ export function installTown(C) {
     p.renown += 2; if (x == null) return; const v = village(p.village);
     note(p, 'A lump of iron out of the sky, still warm.'); p.say = 'Looking at the lump of iron that fell out of the sky.';      // (what they stand looking at a while: the line that sent them running is over)
     const e = emit('starfall', `${nm(p)} was first to reach the star that fell${v ? ` near ${v.name}` : ''}: a lump of sky-iron, still warm.`, { who: [p.id], v: v?.id, x, z, because: [ev], w: 4, tale: { kind: 'starfall', tone: 'wonder', hero: p.id, all: true } });
-    // (build 40) a star a god sent: its lump is lifted and carried to whoever can work it, at the smithy, or at the village
-    // fire where there is none (C.forge); the village's best hands work it there (work.js, 'starwork')
+    // (build 40) a star a god sent: its lump is dug out and carried to whoever can work it, at the smithy, or at the village
+    // fire where there is none (C.forge); the village's best hands work it there (work.js, 'starwork'). (build 57) It lies
+    // half buried, and comes out in steps: the earth dug back round it, the lump worked loose, then lifted. It stays where
+    // it fell, in the world and in the picture, until it is lifted; how far the digging has got is kept on it (o.dug: 1 the
+    // ring dug, 2 loose), so that if the one digging is called away, or dies, another can take it up (work.js 'stardig').
     const n = S.nodes.find((o) => o.hand && o.star && Math.abs(o.x - x - 0.5) < 0.6 && Math.abs(o.z - z - 0.5) < 0.6);
-    if (n && v && p.age >= ADULT) {
-      S.nodes.splice(S.nodes.indexOf(n), 1); C.treeRev++; p.carry = ['star', 1]; v.stock.star = v.stock.star || 0; const f = C.forge(v);
-      plan(p, 'haul', [['do', 240, 'lift'], ['go', f.x, f.z], ['face', f.fx, f.fz], ['fx', 'starin', v.id, e]], `Carrying the sky-iron to ${f.smithy ? 'the smithy' : 'the fire'} at ${v.name}. It wants a smith's hands.`);
+    if (n && v) {
+      if (n.v == null) n.v = v.id;
+      if (p.age < ADULT) { note(p, 'It is too heavy for me to lift. The grown-ups will have to dig it out.'); C.postJobs(v); return; }
+      const q = starDigger(n);
+      if (q && q !== p) { note(p, `${q.name} is digging it out already.`); return; }
+      plan(p, 'haul', C.starSteps(p, v, n, e), (n.dug || 0) >= 2 ? 'The sky-iron is loose. Lifting it out.' : 'The sky-iron lies half buried. Digging it out of the ground.');
+      n.by = p.id;
     }
+  };
+  // (build 57) the steps of freeing a fallen star's lump, from as far as the digging has got, and of carrying it in
+  const STAR_DIG = 2400, STAR_LOOSE = 1800, STAR_LIFT = 240;
+  C.STAR = { dig: STAR_DIG, loose: STAR_LOOSE, lift: STAR_LIFT };
+  C.starSteps = (p, v, n, ev = 0) => {
+    const f = C.forge(v), d = n.dug || 0, st = [['go', n.x, n.z + 1.1], ['face', n.x, n.z]];
+    if (d < 1) st.push(['fx', 'stardig', n.id, 0], ['do', STAR_DIG, 'dig'], ['fx', 'stardug', n.id, 1]);
+    if (d < 2) st.push(['fx', 'stardig', n.id, 1], ['do', STAR_LOOSE, 'mine'], ['fx', 'stardug', n.id, 2]);
+    st.push(['fx', 'stardig', n.id, 2], ['do', STAR_LIFT, 'lift'], ['fx', 'starlift', n.id, v.id, ev], ['go', f.x, f.z], ['face', f.fx, f.fz], ['fx', 'starin', v.id, ev]);
+    return st;
+  };
+  // Who is at the lump now: the one who last dug at it, while they live and their plan still has it to do.
+  const starDigger = (n) => { const q = n.by && C.living(n.by); return q && q.task && q.task.steps.some((s, i) => i >= q.task.i && s[0] === 'fx' && (s[1] === 'stardig' || s[1] === 'starlift') && s[2] === n.id) ? q : null; };
+  C.starDigger = starDigger;
+  const STAR_SAY = ['Digging the earth back from round the lump of sky-iron.', 'Working the sky-iron loose with a pick.', 'Lifting the sky-iron out of the ground.'];
+  // A step begun at the lump: gone already, or somebody else at it, the plan ends; a step already done by somebody else
+  // is passed over, and they say whose work it was.
+  FX.stardig = (p, id, stage) => {
+    const n = S.nodes.find((o) => o.id === id && o.star);
+    if (!n) { note(p, 'The sky-iron is gone from where it fell. Someone has lifted it already.'); return false; }
+    const q = starDigger(n);
+    if (q && q !== p) { note(p, `${q.name} is digging it out already.`); return false; }
+    if (n.by && n.by !== p.id && (n.dug || 0) > 0 && !p.task.star) { const o = C.anyone(n.by); note(p, `${o ? o.name : 'Someone'} had begun digging it out. I will finish it.`); }
+    p.task.star = n.id; n.by = p.id;
+    const d = n.dug || 0;
+    if (stage < d) { const i = p.task.i, s = p.task.steps; if (s[i + 1] && s[i + 1][0] === 'do' && s[i + 2] && s[i + 2][0] === 'fx' && s[i + 2][1] === 'stardug') s.splice(i + 1, 2); return; }
+    p.say = STAR_SAY[stage];
+  };
+  FX.stardug = (p, id, level) => {
+    const n = S.nodes.find((o) => o.id === id && o.star); if (!n) return false;
+    if ((n.dug || 0) < level) { n.dug = level; C.treeRev++; C.dirty.add(Math.floor(n.z) * N + Math.floor(n.x)); }
+    note(p, level === 1 ? 'The earth is dug back all round it.' : 'It has come loose of the ground.');
+  };
+  // Lifted at last: only now is it gone from where it fell, and in their arms.
+  FX.starlift = (p, id, vid) => {
+    const n = S.nodes.find((o) => o.id === id && o.star), v = village(vid);
+    if (!n) { note(p, 'The sky-iron is gone from where it fell. Someone has lifted it already.'); return false; }
+    if ((n.dug || 0) < 2 || !v) { note(p, 'It will not come up yet.'); return false; }
+    S.nodes.splice(S.nodes.indexOf(n), 1); C.treeRev++; C.dirty.add(Math.floor(n.z) * N + Math.floor(n.x));
+    p.carry = ['star', 1]; v.stock.star = v.stock.star || 0; const f = C.forge(v);
+    p.say = `Carrying the sky-iron to ${f.smithy ? 'the smithy' : 'the fire'} at ${v.name}. It wants a smith's hands.`; note(p, p.say);
   };
   // Where sky-iron is worked: the smithy, at its door, or with none the village fire (build 40)
   C.forge = (v) => { const b = built(v, 'smithy')[0]; return b ? { x: b.x + b.w / 2, z: b.z + b.d + 0.45, fx: b.x + b.w / 2, fz: b.z + b.d / 2, smithy: b.id } : { x: v.x + 0.5, z: v.z + 1.7, fx: v.x + 0.5, fz: v.z + 0.5, smithy: 0 }; };

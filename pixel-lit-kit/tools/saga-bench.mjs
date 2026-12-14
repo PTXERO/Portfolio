@@ -77,8 +77,10 @@ export async function loadSim(dir = SIM_DIR) {
 // A world lived `warm` days in 30-day strides from `seed`, then `plus` days more, kept on disk by source hash. Returns
 // the save text. `src` names the source whose worlds to use (M.HASH unless told otherwise).
 // (build 54: BENCH_GEN=2 in the environment makes every world from a seed a world of the second land, createSim gen 2,
-// kept apart in the cache: test/fixtures/hashes-b55-gen2.json is that reference, taken with --runs=GEN2RUNS below; build 55
-// made it again, as its bridges wait ten days and its fords keep their cold wadings, hashes-b54-gen2.json stays as build 54's)
+// kept apart in the cache: test/fixtures/hashes-b57-gen2.json is that reference, taken with --runs=GEN2RUNS below; build 55
+// made it again, as its bridges wait ten days and its fords keep their cold wadings, hashes-b54-gen2.json stays as build 54's;
+// build 57 again, as a household of the second land now chooses thatch or shingles and keeps why (roofs.js: the hut's
+// roof and its record are in the save, and a worn roof is done again), hashes-b55-gen2.json stays as build 55's)
 const GEN = +(process.env.BENCH_GEN || 1), G = GEN > 1 ? { gen: GEN } : {};
 export const GEN2RUNS = '1:0:60,7:0:60,11:0:60,42:0:60,7:0:190';
 export function fixtureText(M, seed, warm, plus = 0, cache = CACHE, src = M.HASH) {
