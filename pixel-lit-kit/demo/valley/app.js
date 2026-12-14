@@ -322,7 +322,7 @@ if (W.shared) A.infl.refresh();
 show(); drawTime(); drawNow();
 function welcome() {
   const c0 = read.clock(W.sim), v0 = read.villages(W.sim)[0];
-  say(W.shared ? `Welcome. It's ${c0.part.toLowerCase()} in the shared valley. Everyone watching sees this same moment.` : `Welcome${W.kept ? ' back' : ''}. It's ${c0.part.toLowerCase()} in ${v0 ? v0.name : 'your valley'}. Tap anyone to see what they are doing, and why.`);
+  say(W.shared ? `Welcome. It's ${c0.part.toLowerCase()} in the shared valley.` : `Welcome${W.kept ? ' back' : ''}. It's ${c0.part.toLowerCase()} in ${v0 ? v0.name : 'your valley'}. Tap anyone to see what they are doing, and why.`);
 }
 welcome();
 $('#mapbtn').hidden = false; setHtml($('#mapbtn'), html`${IC.map}<span>Map</span>`);
