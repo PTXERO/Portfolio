@@ -21,6 +21,16 @@ export const PALETTE = {
   blossom: '#f2c2d2', grain: '#dcb548', grainDark: '#b8923a', sprout: '#7fb85a', furrow: '#3a2a22', furrowLight: '#4c382c',
   iron: '#8a94a6', rust: '#b8623a', azure: '#5fa0d8', star: '#9fe8ff', scorch: '#1c1a1e',
 };
+// (art: the dark timber look, ?art=dark, the smithy's language carried to every building: weathered timber a step
+// darker, smoke-dulled clay and straw in place of cream and gold, every roof's lips and eaves deeper. Off by default; the
+// page reads it once, so a sheet is only ever baked in one look.)
+export const ART = (() => { try { return new URLSearchParams(globalThis.location?.search || '').get('art') || ''; } catch { return ''; } })();
+export const DARK = ART === 'dark';
+export const SMITHY_ROOF = '#4a3628';              // the smithy's shingles, the look the rest follows (kept whatever timberDark is)
+if (DARK) Object.assign(PALETTE, {
+  timber: '#56402f', timberDark: '#3b2c22', timberLight: '#6c5641', wattle: '#7a6549', daub: '#968266', thatch: '#7c6845', thatchDark: '#52422a',
+  clay: '#7c4c38', door: '#1d1713',
+});
 const P = PALETTE, TAU = Math.PI * 2;
 
 const part = (geometry, color, kind = 'matte') => { const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color })); m.userData.kind = kind; return m; };
@@ -163,6 +173,7 @@ export function snowCover(heap, e0, e1, t0, t1, { from = 0.12, to = 1, t = 0.05,
 // a slab to a slope, the eaves and the gable ends, for the lights to see in its place (stages.js thatched).
 export const roofTones = (color, shingle = false) => shingle
   ? { color, lip: mixHue(color, '#1c140e', 0.45), eave: mixHue(color, '#1c140e', 0.6), cap: P.timber, ligger: null, band: mixHue(color, '#c9a877', 0.18) }
+  : DARK ? { color, lip: mixHue(color, '#241a10', 0.55), eave: mixHue(color, '#1c140e', 0.7), cap: mixHue(color, '#2a2016', 0.45), ligger: '#8f7a50', band: null }
   : { color, lip: mixHue(color, '#4a3720', 0.5), eave: mixHue(color, '#3a2a18', 0.62), cap: P.thatchDark, ligger: LIGGER, band: null };
 export function gableRoof(heap, { cz = 0, xv, ze, ye, yr, t = 0.12, pitch = 0.26, tones, infill = null, half = false, snow = false, shingle = 0, plain = false }) {
   const { color, lip, eave: eaveColor, cap: capColor, ligger, band } = tones, F = cz + ze, B = cz - ze;

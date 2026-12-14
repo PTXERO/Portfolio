@@ -13,7 +13,10 @@ import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making }
 import { frac, bedsCut, bedsTilled } from './groundview.js?b=55';
 import { snow, snowFell } from './weatherview.js?b=55';
 
-export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = ['#b9a27a', '#a8846a', '#8fa08a'];
+export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = P.DARK ? ['#7c6845', '#726042', '#84714e', '#6b6547', '#776345', '#806d4a'] : ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = P.DARK ? ['#8c7a5a', '#836656', '#6c7766'] : ['#b9a27a', '#a8846a', '#8fa08a'];
+// (art=dark: each household's hut in one of three looks of its own as well as its village's roof colour, so that a
+// village is not one house over and over: stages.js HOUSE. Three hut sheets to a shape and village in place of one.)
+const houseOf = (b) => (P.DARK && b.kind === 'hut' ? b.id % 3 : -1);
 const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
 const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
 // How a finished building looks tonight (build 25): a hut's windows and doorway lit while somebody of its household old
@@ -32,8 +35,8 @@ const awake = new Set(), dressed = new Set();                                   
 // the look's frame, shut or open, poses the building's caster as the building's own sheet would.
 export const lookPose = (sh) => sh.lookPose || (sh.lookPose = ((pose, m, n) => pose && ((o, t) => pose(o, (Math.round(t * 2) % 2 && m.openFrame >= 0 ? m.openFrame : 2 * m.steps) / n)))(shadowPose(sh), sh.model, sh.frames));
 // The building's own sheet's name, and its look's sheet (made now, whole, if it is not there: for test/page/HL.cjs).
-export const sheetName = (b) => { const v = village(b.v), col = v ? v.color : 0; return `B${b.kind}${b.kind === 'hut' ? `${b.var}:${col}` : b.kind === 'tent' ? b.var : ''}`; };
-const optOf = (b) => { const v = village(b.v), col = v ? v.color : 0; return b.kind === 'hut' ? { variant: b.var, roof: ROOF[col] } : b.kind === 'tent' ? { color: CANVAS[b.var] } : {}; };
+export const sheetName = (b) => { const v = village(b.v), col = v ? v.color : 0; return `B${b.kind}${b.kind === 'hut' ? `${b.var}:${col}${houseOf(b) >= 0 ? `h${houseOf(b)}` : ''}` : b.kind === 'tent' ? b.var : ''}`; };
+const optOf = (b) => { const v = village(b.v), col = v ? v.color : 0; return b.kind === 'hut' ? { variant: b.var, roof: ROOF[col], house: Math.max(0, houseOf(b)) } : b.kind === 'tent' ? { color: CANVAS[b.var] } : {}; };
 const makeLook = (b, want) => () => G.houseLook(G.makeBuilding(b.kind, { ...optOf(b), lit: want.startsWith('lit'), snow: want.endsWith('snow') }));
 export const lookSheet = (b, want) => sheet(`${sheetName(b)}|${want}`, makeLook(b, want), 1);
 // The look is a sheet of the building alone in it (stages.js houseLook: two frames, shut and open, to a hut's sixteen),
