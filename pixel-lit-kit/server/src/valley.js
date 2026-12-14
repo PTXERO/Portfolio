@@ -54,33 +54,126 @@ const gunzip = async (bytes) => new Response(new Blob([bytes]).stream().pipeThro
 const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
 const WORDS = { lightning: 'lightning', rain: 'rain', star: 'falling stars', bounty: 'bounty', wolves: 'wolves', stranger: 'new households', calm: 'calming of storms', warn: 'warnings', heal: 'help for the sick' };
 const yield0 = () => new Promise((r) => setTimeout(r, 0));          // (lets the clock move on: in workerd time stands still between I/O)
+const HOUR = 3600000;
+const EPHEMERAL = new Set(['status', 'join', 'age']);
+
+// (hotfix 55) Cloudflare's Free plan allows 100,000 rows written a day, account-wide (index rows count too), and past it
+// every write throws "Exceeded allowed rows written in Durable Objects free tier." until 00:00 UTC. Every SQL statement
+// this object runs goes through counted() below: a write is counted by its cursor's own rowsWritten (what Cloudflare
+// bills, indexes included), and a write that meets the quota error, or any write while writes are paused, throws a
+// Resting error instead, which every write path catches: the valley goes on living in memory, and only what must be
+// durable (an Influence spend, an account made, sand) is refused with 503 { why: 'resting' }.
+const QUOTA = /Exceeded allowed rows written/i;
+const WRITES = /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/i;
+export class Resting extends Error { constructor(until) { super('writes paused until ' + new Date(until).toISOString()); this.name = 'Resting'; this.resting = true; this.until = until; } }
+const tableOf = (q) => { const m = /\b(?:INTO|FROM|UPDATE|TABLE(?: IF NOT EXISTS)?|INDEX(?: IF NOT EXISTS)?)\s+(\w+)/i.exec(q); return `${q.trim().split(/\s/)[0].toUpperCase()} ${m ? m[1] : '?'}`; };
 
 export class Valley extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.sql = ctx.storage.sql;
-    this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS snap (part INTEGER PRIMARY KEY, data BLOB NOT NULL)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS stream (ms INTEGER NOT NULL, kind TEXT NOT NULL, epoch INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (epoch, ms, kind))');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS addr (who TEXT NOT NULL, k TEXT NOT NULL, d INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (who, k))');
+    this.raw = ctx.storage.sql; this.sql = this.counted(this.raw);
+    this.paused = null; this.rowsBy = {}; this.fakeQuota = false;
+    // (a table is made only when it is missing: a statement that makes nothing is not asked of storage at all, so an object
+    // woken while the day's writes are spent still starts)
+    this.made = new Set(this.raw.exec("SELECT name FROM sqlite_master WHERE type = 'table'").toArray().map((r) => r.name));
+    const table = (name, q) => { if (!this.made.has(name)) this.safe(() => this.sql.exec(q)); };
+    table('meta', 'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    table('snap', 'CREATE TABLE IF NOT EXISTS snap (part INTEGER PRIMARY KEY, data BLOB NOT NULL)');
+    table('stream', 'CREATE TABLE IF NOT EXISTS stream (ms INTEGER NOT NULL, kind TEXT NOT NULL, epoch INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (epoch, ms, kind))');
+    table('addr', 'CREATE TABLE IF NOT EXISTS addr (who TEXT NOT NULL, k TEXT NOT NULL, d INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (who, k))');
     // (build 55) the ages before, read-only: each one's last snapshot in parts and its stream; and the sand added since the
     // last Turning, per pool (a pool's keyed id, as in src/pools.js, and its grains: to count how many added sand, never who)
-    this.sql.exec('CREATE TABLE IF NOT EXISTS ages (epoch INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (epoch, part))');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS agestream (epoch INTEGER NOT NULL, ms INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (epoch, ms, kind))');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS sand (pool TEXT PRIMARY KEY, g INTEGER NOT NULL)');
+    table('ages', 'CREATE TABLE IF NOT EXISTS ages (epoch INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (epoch, part))');
+    table('agestream', 'CREATE TABLE IF NOT EXISTS agestream (epoch INTEGER NOT NULL, ms INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (epoch, ms, kind))');
+    // (hotfix 55) an age's stream is kept as a few gzipped parts (its rows as JSON), not row by row
+    table('agez', 'CREATE TABLE IF NOT EXISTS agez (epoch INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (epoch, part))');
+    table('sand', 'CREATE TABLE IF NOT EXISTS sand (pool TEXT PRIMARY KEY, g INTEGER NOT NULL)');
     this.ledger = new Ledger(this);
     this.pools = new Pools(this, this.ledger); this.ledger.pools = this.pools;
     this.skew = 0;                          // (DEV only: the tests move the pools' clock, owner op `skew`)
     // (DEV only: the tests set the real clock's "now": CLOCK_AT, a moment the server's start stands for, and owner op `clock`)
     this.cskew = env.DEV === '1' && Number(env.CLOCK_AT) > 0 ? Number(env.CLOCK_AT) - Date.now() : 0;
+    this.keeps = 0;
     this.sim = null; this.v = null; this.snapMeta = null; this.snapParts = null; this.busy = false; this.restored = null;
     this.addr = new Map(); this.dirty = new Set(); this.flushedAt = 0;      // per-address counts: read through, written behind
     this.cost = [];                         // the last alarms: how long each took and how much world it lived (for the status)
     this.lastTally = null;
-    this.day = this.freshDay(this.meta('day'));
+    this.day = this.freshDay(this.made.has('meta') ? this.meta('day') : null);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));     // (a page's keep-alive: answered without waking, and not charged)
-    ctx.blockConcurrencyWhile(async () => { if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 1000); });
+    ctx.blockConcurrencyWhile(async () => { try { if (!(await ctx.storage.getAlarm())) await this.alarmIn(1000); } catch (e) { console.log(`no alarm set: ${e && e.message}`); } });
   }
+
+  // --- writing: counted, and paused when the day's rows are spent (hotfix 55) -----------------------------------------------
+  counted(raw) {
+    const self = this;
+    const run = (q, a) => {
+      const w = WRITES.test(q);
+      if (w && self.paused && !self.probing) throw new Resting(self.paused.until);
+      let c, rows;
+      try {
+        if (w && self.fakeQuota) throw new Error('Exceeded allowed rows written in Durable Objects free tier.');      // (DEV: the tests' quota)
+        c = raw.exec(q, ...a); if (!w) return c;
+        rows = c.toArray();
+      } catch (e) { if (QUOTA.test(String(e && e.message))) { self.pause('quota'); throw new Resting(self.paused.until); } throw e; }
+      self.count(tableOf(q), c.rowsWritten || 0);
+      return { toArray: () => rows, one: () => { if (rows.length !== 1) throw new Error('expected one row'); return rows[0]; }, [Symbol.iterator]: () => rows[Symbol.iterator](), rowsWritten: c.rowsWritten, rowsRead: c.rowsRead, columnNames: c.columnNames };
+    };
+    return { exec: (q, ...a) => run(q, a), get databaseSize() { return raw.databaseSize; } };
+  }
+  // Writes paused: on the quota's error (until 00:00 UTC, tried again every hour in between, by one small write), or by the
+  // valley's own count of the day's rows (dayRows, a little under the plan's 100,000: until 00:00 UTC).
+  pause(why) {
+    if (this.paused) return;
+    const now = Date.now(), mid = this.midnight();
+    this.paused = { why, since: now, until: mid, probe: why === 'quota' ? Math.min(mid + 60000, now + HOUR) : mid + 60000, tries: 0 };
+    console.log(`writes paused (${why}) until ${new Date(mid).toISOString()}: the valley lives on in memory`);
+  }
+  // May the valley write now? Paused: once the time to try again has come, one small write is tried (a probe); if it goes
+  // through, writing resumes (and the next alarm keeps the world as it stands in memory).
+  writesOk() {
+    const now = Date.now();
+    if (!this.paused) { if (this.today().rows >= this.limit('dayRows')) this.pause('budget'); return !this.paused; }
+    if (now < this.paused.probe) return false;
+    this.probing = true;
+    try {
+      this.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', 'probe', JSON.stringify(now));
+      console.log(`writes resume (paused ${Math.round((now - this.paused.since) / 60000)} min, ${this.paused.why})`);
+      this.paused = null; this.resumed = now;
+      return true;
+    } catch (e) {
+      if (!e.resting) throw e;
+      this.paused.tries++; this.paused.until = Math.max(this.paused.until, this.midnight()); this.paused.probe = Math.min(this.midnight() + 60000, now + HOUR);
+      return false;
+    } finally { this.probing = false; }
+  }
+  // A write that may be put off: false if writes are paused (or the quota is met now). Never throws for the quota.
+  safe(fn) { if (this.paused && !this.writesOk()) return false; try { fn(); return true; } catch (e) { if (e && e.resting) return false; throw e; } }
+  // A transaction (all or nothing), through the quota's error too (a commit that meets it is a Resting error).
+  tx(fn) {
+    if (this.paused) throw new Resting(this.paused.until);
+    try { return this.ctx.storage.transactionSync(fn); } catch (e) { if (!e.resting && QUOTA.test(String(e && e.message))) { this.pause('quota'); throw new Resting(this.paused.until); } throw e; }
+  }
+  // Over the soft budget (DAY_SOFT_ROWS, 70,000): what can wait (the tallies, a snapshot that is not owed) waits for 00:00 UTC.
+  get frugal() { return this.today().rows >= this.conf('DAY_SOFT_ROWS', 70000); }
+  // The answer to an ask that must be kept while writes are paused (no x-resting: the front must not close every path).
+  restingAnswer() {
+    const until = this.paused ? Math.max(this.paused.until, this.midnight()) : this.midnight();
+    return { status: 503, body: { ok: false, why: 'resting', resting: 'writes', until, say: `The valley's record book is full for today; it keeps living and writes again at ${new Date(until).toISOString().slice(11, 16)} UTC.` }, headers: { 'retry-after': String(Math.max(60, Math.ceil((until - Date.now()) / 1000))) } };
+  }
+  // The alarm set, counted as a row written; one that cannot be set (the quota) is set again by the next ask.
+  async alarmIn(ms) {
+    try { if (this.fakeQuota === 'all') throw new Error('Exceeded allowed rows written in Durable Objects free tier.'); await this.ctx.storage.setAlarm(Date.now() + ms); this.count('setAlarm', 1); this.alarmLost = false; }
+    catch (e) { this.alarmLost = true; if (QUOTA.test(String(e && e.message))) this.pause('quota'); else throw e; }
+  }
+  // (a lost alarm, set again by whoever comes; the world is lived up to now first, as an alarm would)
+  async heal() {
+    if (!this.alarmLost || this.busy) return;
+    await this.alarmIn(500);
+    if (!this.alarmLost || !this.sim || Date.now() - (this.healedAt || 0) < 5000) return;
+    this.healedAt = Date.now(); this.busy = true;      // (still no alarm: whoever asks has the world lived up to now, as an alarm would)
+    try { if (this.v.state !== 'paused') await this.live(this.conf('SLICE_MS', 5000)); this.broadcast(this.tick()); } finally { this.busy = false; }
+  }
+  count(k, n) { if (!n) return; const key = `${this.v ? this.v.state : '-'} ${k}`; this.rowsBy[key] = (this.rowsBy[key] || 0) + n; if (this.day) this.today().rows += n; }
 
   // --- settings --------------------------------------------------------------------------------------------------------
   get pace() { return this.v ? this.v.pace : 12; }
@@ -91,6 +184,7 @@ export class Valley extends DurableObject {
   limit(k) { return this.conf(`LIMIT_${k.toUpperCase()}`, LIMITS[k]); }
   meta(k) { const r = this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : null; }
   setMeta(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', k, JSON.stringify(v)); }
+  keepMeta(k, v) { return this.safe(() => this.setMeta(k, v)); }      // (one that can wait: the next snapshot writes the valley's meta again)
 
   // --- the day's counts -------------------------------------------------------------------------------------------------
   // n: every request that reached this object (refused ones too; a WebSocket message is a twentieth, as the Free plan
@@ -105,11 +199,11 @@ export class Valley extends DurableObject {
   midnight() { return (utcDay(Date.now()) + 1) * 86400000; }
   get resting() {
     const d = this.today();
-    return d.a >= this.limit('dayRequests') || d.n >= this.limit('dayAll') || d.act / 1000 >= this.limit('dayActiveS') || d.rows >= this.limit('dayRows');
+    return d.a >= this.limit('dayRequests') || d.n >= this.limit('dayAll') || d.act / 1000 >= this.limit('dayActiveS');      // (rows: writes pause, the valley stays open)
   }
   get acctResting() { return this.resting || this.today().acct >= this.ledger.limit('ledgerRequests'); }
   restingHeaders() { return { 'x-resting': String(this.midnight()) }; }
-  wrote(n) { this.today().rows += n; }
+  wrote() { /* (hotfix 55: rows are counted where they are written, in counted(), by what SQLite reports) */ }
   // Time busy, as Cloudflare bills it (wall time while handling something; nothing while idle between alarms, since the
   // object can always hibernate: no timers, no standard WebSockets). workerd's clock stands still without I/O, so each
   // kind of work is counted at least a floor.
@@ -143,7 +237,9 @@ export class Valley extends DurableObject {
     this.addr.set(key, st);
     return st;
   }
-  touch(who, k) { this.dirty.add(`${who}|${k}`); }
+  // (hotfix 55) the ten-minute windows of asks (status, joins, ages) are kept in memory only: a restart forgets them,
+  // which lets a place ask a few more times, never more than the day's share; every other kind is written behind
+  touch(who, k) { if (!EPHEMERAL.has(k)) this.dirty.add(`${who}|${k}`); }
   limitHit(who, k, max, span, whoPrev = null) {
     const st = this.counter(who, k, whoPrev), r = hit(st, Date.now(), max, span);
     for (const x of Object.keys(st)) delete st[x];
@@ -153,13 +249,17 @@ export class Valley extends DurableObject {
   flush(force = false) {
     const now = Date.now();
     if (!this.dirty.size && !this.dayDirty) return;
-    if (!force && now - this.flushedAt < 2000) return;
-    const d = this.today().d, keys = [...this.dirty];
-    this.dirty.clear(); this.dayDirty = false; this.flushedAt = now; this.wrote(keys.length + 1);
-    this.ctx.storage.transactionSync(() => {
-      for (const key of keys) { const st = this.addr.get(key); if (!st) continue; const i = key.lastIndexOf('|'); this.sql.exec('INSERT OR REPLACE INTO addr (who, k, d, v) VALUES (?, ?, ?, ?)', key.slice(0, i), key.slice(i + 1), d, JSON.stringify(st)); }
-      this.setMeta('day', this.day);
-    });
+    if (!force && now - this.flushedAt < (this.frugal ? 120000 : 20000)) return;      // (written behind: a place's counts at most every 20 s)
+    if (this.paused && !this.writesOk()) return;
+    const d = this.today().d, keys = [...this.dirty], dayToo = this.dayDirty || now - (this.dayAt || 0) >= 300000;
+    this.dirty.clear(); this.dayDirty = false; this.flushedAt = now;
+    try {
+      this.tx(() => {
+        for (const key of keys) { const st = this.addr.get(key); if (!st) continue; const i = key.lastIndexOf('|'); this.sql.exec('INSERT OR REPLACE INTO addr (who, k, d, v) VALUES (?, ?, ?, ?)', key.slice(0, i), key.slice(i + 1), d, JSON.stringify(st)); }
+        if (dayToo) this.setMeta('day', this.day);      // (the day's counts: every five minutes at most, and with every snapshot)
+      });
+      if (dayToo) this.dayAt = now;
+    } catch (e) { if (!e.resting) throw e; for (const k of keys) this.dirty.add(k); this.dayDirty = true; }
   }
 
   // --- the world -------------------------------------------------------------------------------------------------------
@@ -170,7 +270,12 @@ export class Valley extends DurableObject {
     this.v = this.meta('valley');
     if (!this.v) return this.begin({});
     const sm = this.meta('snap');
-    if (!sm) return this.begin({ seed: this.v.seed, leadDays: this.v.leadDays ?? (this.v.lead - 6 * MS) / DAYMS, gen: this.v.gen || 1 });      // (begun, but stopped before it was first kept)
+    // (begun, but stopped before it was first kept; or its first snapshot could not be written, so the one there is the
+    // valley before it or another seed's: hotfix 55): grown again from its own seed, the same valley (number, seed, land)
+    if (!sm || sm.epoch !== this.v.epoch || (sm.seed != null && sm.seed !== this.v.seed)) {
+      console.log(`valley ${this.v.epoch}: no snapshot of its own (${sm ? `one of valley ${sm.epoch}` : 'none'}); grown again from seed ${this.v.seed}`);
+      return this.begin({ seed: this.v.seed, leadDays: this.v.leadDays ?? (this.v.lead - 6 * MS) / DAYMS, gen: this.v.gen || 1, again: true });
+    }
     const parts = this.sql.exec('SELECT data FROM snap ORDER BY part').toArray().map((r) => new Uint8Array(r.data));
     const text = await gunzip(new Blob(parts));
     this.sim = createSim({ state: text }); this.sim.listen(false);
@@ -183,7 +288,7 @@ export class Valley extends DurableObject {
   // (build 55) Of the second land (gen 2) unless asked otherwise, and on the real clock unless CLOCK is "pace": then it is
   // lived ahead to the same date and hour as now in New York, as many years on as the lead (the year it opens in), and
   // opens on it.
-  async begin({ seed = 0, leadDays = 0, pace = 0, tried = null, gen = 0 }) {
+  async begin({ seed = 0, leadDays = 0, pace = 0, tried = null, gen = 0, again = false }) {
     const was = this.v || this.meta('valley');
     seed = seed || 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483646);
     leadDays = leadDays || this.conf('LEAD_DAYS', 3 * 365);
@@ -191,10 +296,11 @@ export class Valley extends DurableObject {
     const lead = Math.round(leadDays * DAYMS), real = (this.env.CLOCK || 'et') !== 'pace';
     this.sim = createSim({ seed, gen }); this.sim.listen(false);
     const opens = 1 + Math.round(leadDays / 365);
-    this.v = { epoch: (was ? was.epoch : 0) + (tried && was ? 0 : 1), seed, gen, state: 'growing', lead: real ? Math.max(this.sim.S.ms + MS, RC.aligned(this.now(), opens)) : this.sim.S.ms + lead, leadDays, pace: real ? 1 : pace || (was && !was.clock ? was.pace : this.conf('PACE', 12)), anchorMs: 0, anchorAt: 0, began: tried && was ? was.began : Date.now(), tried: tried || [],
+    const same = !!was && (!!tried || again);      // (another seed tried, or the same valley grown again: its number kept)
+    this.v = { epoch: (was ? was.epoch : 0) + (same ? 0 : 1), seed, gen, state: 'growing', lead: real ? Math.max(this.sim.S.ms + MS, RC.aligned(this.now(), opens)) : this.sim.S.ms + lead, leadDays, pace: real ? 1 : pace || (was && !was.clock ? was.pace : this.conf('PACE', 12)), anchorMs: 0, anchorAt: 0, began: same ? was.began : Date.now(), tried: tried || (again && was.tried) || [],
       ...(real ? { clock: 'et', opens, anchor: null, glass: null, turning: null, turns: [] } : {}) };
-    this.sql.exec('DELETE FROM sand');
-    this.setMeta('valley', this.v);
+    if (!again) this.safe(() => this.sql.exec('DELETE FROM sand'));
+    this.keepMeta('valley', this.v);
     this.snapMeta = null; this.snapParts = null; this.lastTally = null;
     await this.keep(true);
     console.log(`valley ${this.v.epoch} begun: growing ${Math.round(lead / DAYMS)} days ahead`);
@@ -222,9 +328,9 @@ export class Valley extends DurableObject {
       if (S.ms % MS === 0) {                                     // the turn of an hour: its tally, and now and then the world kept
         hours++;
         const t = tally(S); this.lastTally = [S.ms, t];
-        this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, 'tally', this.v.epoch, t); this.wrote(1);
-        const every = this.v.state === 'growing' || this.v.state === 'turning' ? 60000 : 300000;
-        if (!this.snapMeta || Date.now() - this.snapMeta.at >= every) { await this.keep(); kept = true; }
+        this.tallyRow(S.ms, t);
+        const every = this.v.state === 'growing' || this.v.state === 'turning' ? 60000 : this.conf('KEEP_MS', 600000);
+        if ((!this.snapMeta || Date.now() - this.snapMeta.at >= every) && Date.now() - (this.keptTry || 0) >= Math.min(every, 60000)) { this.keptTry = Date.now(); if (await this.keep()) kept = true; }
         if (this.v.state === 'growing' && S.ms >= this.v.lead) break;
       }
       await yield0();
@@ -243,17 +349,27 @@ export class Valley extends DurableObject {
       return { lived: 0, hours, kept: true, took: Date.now() - t0, behind: this.goal() - this.sim.S.ms };
     }
     if (this.v.state === 'growing' && S.ms >= this.v.lead && this.real && S.ms < RC.aligned(this.now(), this.v.opens) - MS) {      // (the date moved on while it grew: on to it)
-      this.v.lead = RC.aligned(this.now(), this.v.opens); this.setMeta('valley', this.v);
+      this.v.lead = RC.aligned(this.now(), this.v.opens); this.keepMeta('valley', this.v);
     } else if (this.v.state === 'growing' && S.ms >= this.v.lead) {
       this.v.state = 'live'; this.v.anchorMs = S.ms; this.v.anchorAt = Date.now();
       if (this.real) { const now = this.now(); this.v.anchor = { ms: S.ms, w: RC.wall(now) - (RC.aligned(now, this.v.opens) - S.ms) }; this.v.glass = RC.freshGlass(now); }
-      this.setMeta('valley', this.v);
-      await this.keep(); kept = true;
-      console.log(`valley ${this.v.epoch} opened at ${S.ms}`);
+      this.keepMeta('valley', this.v);
+      kept = await this.keep(false, true);
+      console.log(`valley ${this.v.epoch} opened at ${S.ms}${kept ? '' : ' (not kept yet: writes are paused)'}`);
       for (const ws of this.watchers()) { const at = ws.deserializeAttachment(); if (at && at.id) this.sendWorld(ws, 'hi'); }      // (those who waited while it grew)
     }
-    if (this.v.state === 'turning') { this.v.turning.busy = (this.v.turning.busy || 0) + (Date.now() - t0); this.v.turning.alarms = (this.v.turning.alarms || 0) + 1; this.setMeta('valley', this.v); }
+    if (this.v.state === 'turning') { this.v.turning.busy = (this.v.turning.busy || 0) + (Date.now() - t0); this.v.turning.alarms = (this.v.turning.alarms || 0) + 1; }      // (in memory: kept with the valley at its snapshots, not at every alarm)
     return { lived: S.ms - m0, hours, kept, took: Date.now() - t0, behind: this.goal() - S.ms };
+  }
+
+  // An hour's tally into the stream (hotfix 55: what the rows allow). Growing and turning, the last three days before
+  // the valley opens (or the Turning ends) are written hour by hour and before them one hour a week, not 8,760 a year;
+  // over the day's soft budget none (the stream is a record, not the world: the world is in the snapshot).
+  tallyRow(ms, t) {
+    const v = this.v;
+    if (v.state === 'growing' || v.state === 'turning') { const end = v.state === 'growing' ? v.lead : v.turning.to; if (ms < end - 3 * DAYMS && ms % (7 * DAYMS) !== 0) return; }
+    if (this.frugal) return;
+    this.safe(() => this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', ms, 'tally', v.epoch, t));
   }
 
   // --- the Turning (build 55) -----------------------------------------------------------------------------------------
@@ -269,9 +385,9 @@ export class Valley extends DurableObject {
     const to = RC.turnTarget(now, from);
     this.v.state = 'turning';
     this.v.turning = { from, to, at: now, next: S.next, year: calendarOf(to / MS).year, why, sand: g.sand, people: this.sandPeople(), n: g.n + 1, busy: 0, alarms: 0 };
-    this.setMeta('valley', this.v);
-    this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', from, 'turn', this.v.epoch, JSON.stringify({ n: g.n + 1, from, to, at: now, why, sand: g.sand })); this.wrote(1);
-    await this.keep();
+    this.keepMeta('valley', this.v);
+    this.safe(() => this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', from, 'turn', this.v.epoch, JSON.stringify({ n: g.n + 1, from, to, at: now, why, sand: g.sand })));
+    await this.keep(false, true);
     console.log(`valley ${this.v.epoch}: the Turning ${g.n + 1} begins (${why}): ${from} to ${to}`);
     this.broadcast({ t: 'turning', ...this.clockHead().turning, why });
     return true;
@@ -286,10 +402,10 @@ export class Valley extends DurableObject {
     const rec = { n: t.n, at: t.at, done: this.now(), from: t.from, to: t.to, year: t.year, next: t.next, why: t.why, sand: t.sand, people: t.people, busy: t.busy, alarms: t.alarms };
     v.turns = [...(v.turns || []), rec].slice(-10);
     v.glass = RC.freshGlass(t.at, t.n); v.turning = null;
-    this.sql.exec('DELETE FROM sand');
-    this.setMeta('valley', v);
-    this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', t.to, 'turned', v.epoch, JSON.stringify(rec)); this.wrote(2);
-    await this.keep();
+    if (!this.safe(() => this.sql.exec('DELETE FROM sand'))) this.sandStale = true;      // (cleared when writes resume)
+    this.keepMeta('valley', v);
+    this.safe(() => this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', t.to, 'turned', v.epoch, JSON.stringify(rec)));
+    await this.keep(false, true);
     console.log(`valley ${v.epoch}: the Turning ${t.n} done, ${t.alarms} alarms, ${t.busy} ms busy`);
     this.broadcast({ t: 'turned', ...rec });
     for (const ws of this.watchers()) { const at = ws.deserializeAttachment(); if (at && at.id) this.sendWorld(ws, 'hi'); }
@@ -301,15 +417,20 @@ export class Valley extends DurableObject {
     if (!this.real || !v.glass) return { ok: false, why: 'This valley has no hourglass yet: it keeps its old pace until the new age begins. Nothing was spent.' };
     if (v.state === 'turning') return { ok: false, why: 'The Turning is under way: the glass is being turned over. Nothing was spent.' };
     if (v.state !== 'live') return { ok: false, why: 'The valley is not open yet. Nothing was spent.' };
+    if (!this.writesOk()) return { ok: false, resting: true, why: 'resting' };
     const gl = v.glass, room = RC.room(gl, now), at = RC.turnAt(gl);
     if (room <= 0) return { ok: false, why: `The glass is full: it turns ${RC.etWords(at).day} at ${RC.etWords(at).time} in New York. Nothing was spent.` };
     if (g > room) return { ok: false, why: `The glass can take only ${room} more grain${room === 1 ? '' : 's'} now. Nothing was spent.`, room };
     const soon = RC.sooner(gl, g);
     if (soon <= 0) return { ok: false, why: `The glass cannot turn sooner than three days after the last Turning: ${RC.etWords(at).date} at ${RC.etWords(at).time} in New York. Sand would not bring it sooner, so nothing was spent.` };
     gl.sand += g; v.sandSeq = (v.sandSeq || 0) + 1;
-    this.sql.exec('INSERT INTO sand (pool, g) VALUES (?, ?) ON CONFLICT (pool) DO UPDATE SET g = g + excluded.g', pool, g);
-    this.setMeta('valley', v);
-    this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', this.sim.S.ms, `sand${v.sandSeq}`, v.epoch, JSON.stringify({ g, sand: gl.sand, at: RC.turnAt(gl), sooner: soon })); this.wrote(3);
+    try {
+      this.tx(() => {
+        this.sql.exec('INSERT INTO sand (pool, g) VALUES (?, ?) ON CONFLICT (pool) DO UPDATE SET g = g + excluded.g', pool, g);
+        this.setMeta('valley', v);
+        this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', this.sim.S.ms, `sand${v.sandSeq}`, v.epoch, JSON.stringify({ g, sand: gl.sand, at: RC.turnAt(gl), sooner: soon }));
+      });
+    } catch (e) { if (!e.resting) throw e; gl.sand -= g; v.sandSeq--; return { ok: false, resting: true, why: 'resting' }; }
     const m = { t: 'sand', seq: v.sandSeq, g, sooner: soon, glass: this.clockHead().glass };
     this.broadcast(m);
     return { ok: true, ...m };
@@ -327,18 +448,24 @@ export class Valley extends DurableObject {
     if (v.state === 'growing') return { ok: false, why: 'the valley is still growing: there is no age to keep yet' };
     if (v.state === 'turning') return { ok: false, why: 'a Turning is under way: ask again when it is done' };
     if (this.agesList().some((a) => a.epoch === v.epoch)) return { ok: false, why: 'that age is kept already' };
+    if (!this.writesOk()) return { ok: false, why: 'resting', until: this.restingAnswer().body.until };
     if (v.state === 'live') await this.live(this.conf('SLICE_MS', 5000));
-    await this.keep();
+    if (!(await this.keep(false, true))) return { ok: false, why: 'resting', until: this.restingAnswer().body.until };
     const S = this.sim.S, sm = this.snapMeta, cal = calendarOf(S.ms / MS), t = tally(S);
     const age = { epoch: v.epoch, seed: v.seed, gen: v.gen || 1, clock: v.clock || 'pace', began: v.began, ended: Date.now(), ms: S.ms, year: cal.year, day: cal.day,
       hash: sm.hash, size: sm.size, gz: sm.gz, parts: sm.parts, tally: t, alive: S.people.filter((p) => !p.gone).length, villages: S.villages.filter((x) => x.pop > 0).map((x) => x.name).slice(0, 8), gods: v.gods || 0, turns: (v.turns || []).length };
+    // (hotfix 55) its stream as a few gzipped parts (rows of [ms, kind, data], JSON), not a row written for each row
+    const rows = this.sql.exec('SELECT ms, kind, data FROM stream WHERE epoch = ? ORDER BY ms, kind', v.epoch).toArray().map((r) => [r.ms, r.kind, r.data]);
+    const z = await gzip(JSON.stringify(rows)), zp = []; for (let i = 0; i < z.length; i += PART) zp.push(z.slice(i, i + PART));
+    age.stream = { rows: rows.length, gz: z.length, parts: zp.length };
     const list = [...this.agesList(), age];
-    this.ctx.storage.transactionSync(() => {
-      this.snapParts.forEach((p, i) => this.sql.exec('INSERT OR REPLACE INTO ages (epoch, part, data) VALUES (?, ?, ?)', v.epoch, i, p));
-      this.sql.exec('INSERT OR REPLACE INTO agestream (epoch, ms, kind, data) SELECT epoch, ms, kind, data FROM stream WHERE epoch = ?', v.epoch);
-      this.setMeta('ages', list);
-    });
-    this.wrote(this.snapParts.length + 2 + Math.min(KEEP_STREAM, this.sql.exec('SELECT COUNT(*) AS n FROM agestream WHERE epoch = ?', v.epoch).one().n));
+    try {
+      this.tx(() => {
+        this.snapParts.forEach((p, i) => this.sql.exec('INSERT OR REPLACE INTO ages (epoch, part, data) VALUES (?, ?, ?)', v.epoch, i, p));
+        zp.forEach((p, i) => this.sql.exec('INSERT OR REPLACE INTO agez (epoch, part, data) VALUES (?, ?, ?)', v.epoch, i, p));
+        this.setMeta('ages', list);
+      });
+    } catch (e) { if (!e.resting) throw e; return { ok: false, why: 'resting', until: this.restingAnswer().body.until }; }
     console.log(`valley ${v.epoch} kept as an age before (${age.size} bytes, year ${age.year}); a new age begins`);
     await this.begin({ seed, leadDays, gen: 2 });
     for (const ws of this.watchers()) try { ws.close(4010, 'A new age is beginning. The age before is kept and can still be opened.'); } catch { /* gone */ }
@@ -353,47 +480,75 @@ export class Valley extends DurableObject {
   }
 
   // Keep the world: the snapshot replaced whole, with its hash, in one transaction.
-  async keep(first = false) {
+  // -> true if kept. Not while writes are paused (then false, and nothing is thrown); over the day's soft budget only one
+  // that is owed (`must`: the valley opening, a press, a Turning, writes resuming) or the first in two hours.
+  // (hotfix 55) The valley's meta is written with it, so what only memory had (a Turning's count of alarms, the valley
+  // opened while writes were paused) is kept with the world it goes with.
+  async keep(first = false, must = false) {
+    if (this.paused && !this.writesOk()) return false;
+    if (!first && !must && this.frugal && this.snapMeta && Date.now() - this.snapMeta.at < 2 * HOUR) return false;
     const S = this.sim.S, text = this.sim.save(), bytes = await gzip(text), h = hashText(text);
     const parts = []; for (let i = 0; i < bytes.length; i += PART) parts.push(bytes.slice(i, i + PART));
-    const sm = { epoch: this.v.epoch, ms: S.ms, hash: h, tally: tally(S), parts: parts.length, size: text.length, gz: bytes.length, at: Date.now(), gods: this.v.gods || 0 };
-    this.ctx.storage.transactionSync(() => {
-      if (first) this.sql.exec('DELETE FROM stream WHERE epoch <= ?', this.v.epoch);      // (a new valley, or another seed tried: its stream begins empty)
-      this.sql.exec('DELETE FROM snap');
-      parts.forEach((p, i) => this.sql.exec('INSERT INTO snap (part, data) VALUES (?, ?)', i, p));
-      this.setMeta('snap', sm); this.setMeta('day', this.day);
-      this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, 'kept', this.v.epoch, h);
-    });
-    this.snapMeta = sm; this.snapParts = parts; this.wrote(parts.length + 3);
-    const n = this.sql.exec('SELECT COUNT(*) AS n FROM stream').one().n;
-    if (n > KEEP_STREAM + 200) this.sql.exec('DELETE FROM stream WHERE rowid IN (SELECT rowid FROM stream ORDER BY epoch, ms LIMIT ?)', n - KEEP_STREAM);
+    const sm = { epoch: this.v.epoch, seed: this.v.seed, ms: S.ms, hash: h, tally: tally(S), parts: parts.length, size: text.length, gz: bytes.length, at: Date.now(), gods: this.v.gods || 0, state: this.v.state };
+    try {
+      this.tx(() => {
+        if (first) this.sql.exec('DELETE FROM stream WHERE epoch <= ?', this.v.epoch);      // (a new valley, or another seed tried: its stream begins empty)
+        const had = this.snapParts ? this.snapParts.length : -1;
+        // (parts written in place: a part that is already there is replaced, one more is added, one fewer deleted; no
+        // part's row is deleted and written again when its number stays)
+        parts.forEach((p, i) => this.sql.exec('INSERT INTO snap (part, data) VALUES (?, ?) ON CONFLICT (part) DO UPDATE SET data = excluded.data', i, p));
+        if (had < 0 || had > parts.length) this.sql.exec('DELETE FROM snap WHERE part >= ?', parts.length);
+        this.setMeta('snap', sm); this.setMeta('day', this.day); this.setMeta('valley', this.v);
+        this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, 'kept', this.v.epoch, h);
+      });
+    } catch (e) { if (e && e.resting) return false; throw e; }
+    this.snapMeta = sm; this.snapParts = parts; this.dayAt = Date.now();
+    // the stream trimmed now and then (a row deleted is a row written, an index row too: a hundred at a time, not one)
+    if (++this.keeps % 10 === 0 || first) {
+      const n = this.sql.exec('SELECT COUNT(*) AS n FROM stream').one().n;
+      if (n > KEEP_STREAM + 100) this.safe(() => this.sql.exec('DELETE FROM stream WHERE rowid IN (SELECT rowid FROM stream ORDER BY epoch, ms LIMIT ?)', n - KEEP_STREAM));
+    }
+    return true;
   }
 
   // --- the alarm: the world lives on ---------------------------------------------------------------------------------
   async alarm() {
-    const t0 = Date.now(), day = this.today(); day.n++; day.a++; this.wrote(1);
-    if (this.busy) { await this.ctx.storage.setAlarm(Date.now() + 1000); return; }
-    this.busy = true;
+    const t0 = Date.now(), day = this.today(); day.n++; day.a++;
+    if (this.busy) { await this.alarmIn(1000); return; }
+    this.busy = true; let wait = 30000;
     try {
       await this.ensure();
+      if (this.paused) this.writesOk();                                 // (time to try writing again?)
+      if (this.resumed) { this.resumed = 0; await this.afterPause(); }
       const slice = this.conf('SLICE_MS', 5000);
       if (this.real && this.v.state === 'live' && this.v.glass && this.now() >= RC.turnAt(this.v.glass)) await this.turn('glass');      // (build 55: the Turning comes)
       const r = this.v.state === 'paused' ? { lived: 0, hours: 0, took: 0, behind: 0 } : await this.live(slice);
       this.cost.push({ at: Date.now(), took: r.took, lived: r.lived, hours: r.hours, kept: !!r.kept, people: this.sim.S.people.length }); if (this.cost.length > 30) this.cost.shift();
       this.closeSilent();
       this.broadcast(this.tick());
-      if (this.cleaned !== day.d) { this.cleaned = day.d; this.sql.exec('DELETE FROM addr WHERE d < ?', day.d - 1); this.pools.tidy(); }      // (yesterday's are kept a day, for CARRY)
-      this.flush(true);
-      const tick = this.conf('TICK_MS', 10000), wait = this.v.state === 'growing' || this.v.state === 'turning' || r.behind > tick * this.pace ? 500 : tick;
-      await this.ctx.storage.setAlarm(Date.now() + wait);
+      if (this.cleaned !== day.d && this.safe(() => { this.sql.exec('DELETE FROM addr WHERE d < ?', day.d - 1); this.pools.tidy(); })) this.cleaned = day.d;      // (yesterday's are kept a day, for CARRY)
+      this.flush();
+      // (hotfix 55) every TICK_MS while anyone watches; with nobody watching, six times as long (a minute at most): an
+      // alarm set is a row written, and nothing waits on a tick nobody hears
+      const tick = this.conf('TICK_MS', 10000), idle = this.watchers().length ? tick : Math.max(tick, Math.min(60000, tick * 6));
+      wait = this.v.state === 'growing' || this.v.state === 'turning' || r.behind > tick * this.pace ? 500 : idle;
+      this.idleAlarm = wait > tick;
     } catch (e) {
       console.log(`alarm failed: ${e && e.message}`);
-      await this.ctx.storage.setAlarm(Date.now() + 30000);
     } finally { this.busy = false; this.spent(t0, 30); }
+    await this.alarmIn(wait);
   }
+  // Writes have resumed (hotfix 55): the valley as it stands in memory is kept at once (its meta with it), the sand of a
+  // Turning done while paused is cleared, and the day's counts written.
+  async afterPause() {
+    if (this.sandStale && this.safe(() => this.sql.exec('DELETE FROM sand'))) this.sandStale = false;
+    await this.keep(false, true);
+    this.dayDirty = true; this.flush(true);
+  }
+  writesHead() { return this.paused ? { writes: 'paused', writesUntil: Math.max(this.paused.until, this.midnight()) } : {}; }
   tick() {
     const v = this.v, S = this.sim.S;
-    return { t: 'tick', st: v.state, ms: this.shownMs(), at: Date.now(), pace: this.livePace(), h: this.lastTally, w: this.watchers().length, ...(v.state === 'growing' ? { lead: v.lead } : {}), ...this.clockHead() };
+    return { t: 'tick', st: v.state, ms: this.shownMs(), at: Date.now(), pace: this.livePace(), h: this.lastTally, w: this.watchers().length, ...(v.state === 'growing' ? { lead: v.lead } : {}), ...this.clockHead(), ...this.writesHead() };
   }
   // The pace the pages follow now: the valley's; on the real clock one, but none while the clocks have gone back an hour
   // in November and the valley waits for them (its goal behind where it is).
@@ -409,7 +564,7 @@ export class Valley extends DurableObject {
       turning: v.state === 'turning' ? { from: v.turning.from, to: v.turning.to, at: v.turning.at, ms: this.sim.S.ms, next: v.turning.next, year: v.turning.year } : null,
       turns: (v.turns || []).slice(-3) };
   }
-  sandPeople() { return this.sql.exec('SELECT COUNT(*) AS n FROM sand').one().n; }
+  sandPeople() { return this.sandStale ? 0 : this.sql.exec('SELECT COUNT(*) AS n FROM sand').one().n; }      // (a Turning done while writes were paused: none yet)
   // The moment the watchers are told the world is at: never past where it should be by now (a press lives the server's
   // world a few seconds ahead, to the moment it lands; the pages are not hurried there with it).
   shownMs() { const S = this.sim.S; if (this.v.state === 'turning') return this.v.turning.from; return this.v.state === 'live' ? Math.min(S.ms, Math.max(this.goal(), this.v.anchorMs)) : S.ms; }
@@ -440,6 +595,7 @@ export class Valley extends DurableObject {
     const t0 = Date.now(); this.today().n++;
     const url = new URL(request.url), who = (request.headers.get('x-who') || '-').slice(0, 64);
     try {
+      await this.heal(); this.writesOk();      // (over the day's own cap of rows: paused; paused and its time come: tried again)
       if (url.pathname.endsWith('/status')) {
         if (this.resting) return json({ resting: true, why: 'The valley is resting until midnight (UTC): it has had as many visitors today as it can take for free.' }, 503, this.restingHeaders());
         if (!this.limitHit(who, 'status', this.limit('statusPerIp'), 600000)) return json({ why: 'Too many asks from here; try again in a few minutes.' }, 429);
@@ -464,19 +620,20 @@ export class Valley extends DurableObject {
   // An Influence ask, from the front (src/pools.js does it).
   async influence(ask) {
     const t0 = Date.now();
-    try { return await this.pools.handle(ask); } finally { this.spent(t0, 5); this.flush(); }
+    try { await this.heal(); return await this.pools.handle(ask); } catch (e) { if (e && e.resting) return this.restingAnswer(); throw e; } finally { this.spent(t0, 5); this.flush(); }
   }
   // An account ask, from the front (src/ledger.js does it).
   async account(ask) {
     const t0 = Date.now();
-    try { return await this.ledger.handle(ask); } finally { this.spent(t0, 5); this.flush(); }
+    try { await this.heal(); return await this.ledger.handle(ask); } catch (e) { if (e && e.resting) return this.restingAnswer(); throw e; } finally { this.spent(t0, 5); this.flush(); }
   }
   status() {
     const v = this.v, S = this.sim.S, sm = this.snapMeta;
     return { valley: v.epoch, state: v.state, ms: S.ms, goal: this.goal(), pace: v.pace, people: S.people.length, villages: S.villages.filter((x) => x.pop > 0).length,
       lead: v.state === 'growing' ? { ms: v.lead, done: S.ms / v.lead } : null, watchers: this.watchers().length,
       kept: sm ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, size: sm.size, gz: sm.gz, parts: sm.parts } : null, tally: this.lastTally, restored: this.restored, seedsTried: v.tried || [],
-      cost: this.cost.slice(-10), gen: v.gen || 1, ...this.clockHead(), ages: this.agesList().map((a) => ({ epoch: a.epoch, year: a.year, ended: a.ended })) };
+      cost: this.cost.slice(-10), gen: v.gen || 1, ...this.clockHead(), ages: this.agesList().map((a) => ({ epoch: a.epoch, year: a.year, ended: a.ended })),
+      writes: this.paused ? 'paused' : 'ok', ...(this.paused ? { writesUntil: Math.max(this.paused.until, this.midnight()) } : {}) };
   }
   // A refused WebSocket is not taken here at all (no socket held by this object, so nothing keeps it awake): the answer
   // names the close code and its reason, and the front answers the page with a socket closed with them.
@@ -515,7 +672,7 @@ export class Valley extends DurableObject {
   // --- what a watcher says -------------------------------------------------------------------------------------------
   async webSocketMessage(ws, raw) {
     const t0 = Date.now(); this.today().n += 1 / 20;
-    try { return await this.message(ws, raw); } finally { this.spent(t0, 2); this.flush(); }
+    try { await this.heal(); return await this.message(ws, raw); } finally { this.spent(t0, 2); this.flush(); }
   }
   async message(ws, raw) {
     const a = ws.deserializeAttachment() || { at: Date.now(), n: 0, w: Date.now(), bad: 0, snapAt: 0 }, now = Date.now();
@@ -536,6 +693,7 @@ export class Valley extends DurableObject {
       if (a.id) { ws.serializeAttachment(a); return; }
       a.id = m.id; a.snapAt = now; ws.serializeAttachment(a);
       await this.ensure();
+      if (this.idleAlarm && !this.busy) { this.idleAlarm = false; await this.alarmIn(this.conf('TICK_MS', 10000)); }      // (someone watches now: ticks again every TICK_MS)
       return this.sendWorld(ws, 'hi');
     }
     if (!a.id) { a.bad++; ws.serializeAttachment(a); return ws.close(1008, 'Say hello first.'); }
@@ -554,7 +712,7 @@ export class Valley extends DurableObject {
   sendWorld(ws, kind) {
     const v = this.v, S = this.sim.S, sm = this.snapMeta;
     const head = { t: kind, valley: v.epoch, st: v.state, ms: this.shownMs(), at: Date.now(), by: this.callersRecent(), pace: this.livePace(), h: this.lastTally, w: this.watchers().length,
-      ...(v.state === 'growing' ? { lead: v.lead, began: v.began } : {}), ...this.clockHead(), ages: this.agesList().map((a) => a.epoch),
+      ...(v.state === 'growing' ? { lead: v.lead, began: v.began } : {}), ...this.clockHead(), ...this.writesHead(), ages: this.agesList().map((a) => a.epoch),
       snap: sm && v.state !== 'growing' && v.state !== 'turning' ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, parts: sm.parts, gz: sm.gz, size: sm.size, gods: sm.gods || 0 } : null };
     try {
       ws.send(JSON.stringify(head));
@@ -569,11 +727,18 @@ export class Valley extends DurableObject {
     const t0 = Date.now(), day = this.today(); day.n++; day.a++;
     if (op.startsWith('a.')) { try { return this.ledger.owner(op.slice(2), args); } finally { this.spent(t0, 5); this.flush(true); } }
     if (op === 'p.stats') return { ok: true, ...this.pools.stats() };
+    if (op === 'quota' && this.env.DEV === '1') {               // (the tests: the Free plan's quota met, and met no more)
+      if (args.on === true || args.on === false || args.on === 'all') this.fakeQuota = args.on === true ? 'sql' : args.on;      // ('all': setAlarm too)
+      if (args.probe && this.paused) this.paused.probe = 0;      // (as if 00:00 UTC had come)
+      if (Number.isInteger(args.rows)) this.today().rows = args.rows;
+      if (this.fakeQuota) this.keepMeta('probe', Date.now());      // (the next write meets it: here, now)
+      return { ok: true, fake: this.fakeQuota, paused: this.paused, rows: this.today().rows };
+    }
     if (op === 'skew' && this.env.DEV === '1') {                // (the tests: the pools' clock moved, as a clock trick would)
       const ms = args.ms; if (!(Number.isInteger(ms) && Math.abs(ms) <= 400 * 86400000)) return { ok: false, why: 'ms within 400 days' };
       this.skew = ms; return { ok: true, skew: ms };
     }
-    if (op === 'day') return { ok: true, today: { ...day, act: Math.round(day.act), activeS: Math.round(day.act / 1000), gbs: Math.round(day.act / 1000 * 0.128 * 10) / 10 }, caps: { dayRequests: this.limit('dayRequests'), dayAll: this.limit('dayAll'), dayPerPrefix: this.limit('dayPerPrefix'), dayActiveS: this.limit('dayActiveS'), dayRows: this.limit('dayRows') }, resting: this.resting, acctResting: this.acctResting };
+    if (op === 'day') return { ok: true, rowsBy: this.rowsBy, writes: this.paused ? 'paused' : 'ok', paused: this.paused, today: { ...day, act: Math.round(day.act), activeS: Math.round(day.act / 1000), gbs: Math.round(day.act / 1000 * 0.128 * 10) / 10 }, caps: { dayRequests: this.limit('dayRequests'), dayAll: this.limit('dayAll'), dayPerPrefix: this.limit('dayPerPrefix'), dayActiveS: this.limit('dayActiveS'), dayRows: this.limit('dayRows') }, resting: this.resting, acctResting: this.acctResting };
     while (this.busy) await sleep(20);          // (never while an alarm is living the world)
     this.busy = true;
     try { await this.ensure(); return await this.ownerDo(op, args); } finally { this.busy = false; this.spent(t0, 5); this.flush(true); }
@@ -592,6 +757,7 @@ export class Valley extends DurableObject {
       await this.ensure();
       if (this.v.state === 'growing') return { ok: false, why: 'The valley is not open yet.' };
       if (this.v.state === 'turning') return { ok: false, why: 'The Turning is under way: the valley is living its year. Nothing was spent.' };
+      if (!this.writesOk()) return { ok: false, resting: true, why: 'resting' };
       if (this.v.state === 'live') await this.live(this.conf('SLICE_MS', 5000));          // (up to now first)
       const S = this.sim.S, now = Date.now(), goal = this.goal(now), pace = this.v.state === 'live' ? this.v.pace : 0;
       const lead = this.conf('PRESS_LEAD_MS', 6000), r = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -606,12 +772,15 @@ export class Valley extends DurableObject {
       const n0 = S.next;
       this.sim.god(power, x, z);
       const after = this.sim.hand()[power], events = S.events.filter((e) => e.id >= n0).map((e) => e.id);
-      this.v.gods = (this.v.gods || 0) + 1; this.setMeta('valley', this.v);
+      this.v.gods = (this.v.gods || 0) + 1;
       const g = { t: 'god', seq: this.v.gods, ms: S.ms, k: power, x, z, by: name || '', ev: events };
-      this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, `god${g.seq}`, this.v.epoch, JSON.stringify({ seq: g.seq, k: power, x, z, how: after.how, ev: events, account: !!account }));
-      for (const ev of events) this.sql.exec('INSERT OR REPLACE INTO callers (event, account, name) VALUES (?, ?, ?)', ev, account, name || '');
-      this.wrote(1 + events.length);
-      await this.keep();
+      // (the press has acted on the world: what is written of it now cannot undo that, so a write the quota stops waits
+      // for the snapshot kept when writes resume)
+      this.safe(() => this.tx(() => {
+        this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, `god${g.seq}`, this.v.epoch, JSON.stringify({ seq: g.seq, k: power, x, z, how: after.how, ev: events, account: !!account }));
+        for (const ev of events) this.sql.exec('INSERT OR REPLACE INTO callers (event, account, name) VALUES (?, ?, ?)', ev, account, name || '');
+      }));
+      await this.keep(false, true);
       this.broadcast(g);
       return { ok: true, ms: S.ms, seq: g.seq, events, how: after.how, no: after.no || '', landsIn: pace ? Math.round((S.ms - goal) / pace) : 0 };
     } finally { this.busy = false; }
@@ -621,7 +790,7 @@ export class Valley extends DurableObject {
     while (this.sim.S.ms < ms) {
       this.sim.stepMs(Math.min(ms, nextHour(this.sim.S.ms)) - this.sim.S.ms);
       const S = this.sim.S;
-      if (S.ms % MS === 0) { const t = tally(S); this.lastTally = [S.ms, t]; this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, 'tally', this.v.epoch, t); this.wrote(1); }
+      if (S.ms % MS === 0) { const t = tally(S); this.lastTally = [S.ms, t]; this.tallyRow(S.ms, t); }
     }
   }
   // who called the latest presses (event id, name; '' for a device without an account), for a page sent the valley
@@ -637,17 +806,17 @@ export class Valley extends DurableObject {
       const pace = args.pace; if (pace !== 0 && pace !== 1) return { ok: false, why: 'on the real clock, pace is 0 (paused) or 1' };
       if (this.v.state === 'growing' || this.v.state === 'turning') return { ok: false, why: `the valley is ${this.v.state}` };
       if (pace === 0) { await this.live(this.conf('SLICE_MS', 5000)); this.v.state = 'paused'; this.v.anchorMs = this.sim.S.ms; } else if (this.v.state === 'paused') this.v.state = 'live';
-      this.setMeta('valley', this.v); await this.keep(); this.broadcast(this.tick());
+      await this.keep(false, true); this.broadcast(this.tick());
       return { ok: true, pace, ms: this.sim.S.ms };
     }
     if (op === 'pace') {
       const pace = args.pace;
       if (!(Number.isFinite(pace) && pace >= 0 && pace <= 120)) return { ok: false, why: 'pace is 0 (paused) to 120' };
-      if (this.v.state === 'growing') { this.v.pace = pace || this.v.pace; this.setMeta('valley', this.v); return { ok: true, pace: this.v.pace }; }
+      if (this.v.state === 'growing') { this.v.pace = pace || this.v.pace; this.keepMeta('valley', this.v); return { ok: true, pace: this.v.pace }; }
       const r = await this.live(this.conf('SLICE_MS', 5000));          // up to now at the old pace first
       if (pace === 0) { this.v.state = 'paused'; this.v.anchorMs = this.sim.S.ms; }
       else { if (this.v.state === 'paused') this.v.state = 'live'; this.v.pace = pace; this.v.anchorMs = this.sim.S.ms; this.v.anchorAt = Date.now(); }
-      this.setMeta('valley', this.v); await this.keep();
+      await this.keep(false, true);
       this.broadcast(this.tick());
       return { ok: true, pace, ms: this.sim.S.ms, behind: r.behind };
     }
@@ -658,13 +827,13 @@ export class Valley extends DurableObject {
       for (const ws of this.watchers()) try { ws.close(4010, 'A new valley is beginning.'); } catch { /* gone */ }
       return { ok: true, valley: this.v.epoch, seed: this.v.seed };
     }
-    if (op === 'keep') { await this.keep(); return { ok: true, ms: this.sim.S.ms, hash: this.snapMeta.hash }; }
+    if (op === 'keep') { if (!(await this.keep(false, true))) return { ok: false, why: 'resting' }; return { ok: true, ms: this.sim.S.ms, hash: this.snapMeta.hash }; }
     if (op === 'hash') return { ok: true, seed: this.v.seed, gen: this.v.gen || 1, valley: this.v.epoch, ms: this.sim.S.ms, hash: this.sim.hash(), tally: tally(this.sim.S), state: this.v.state };
     if (op === 'to' && this.env.DEV === '1') {                  // (the tests: paused, and lived exactly to a moment)
       const ms = args.ms; if (!(Number.isInteger(ms) && ms >= this.sim.S.ms && ms - this.sim.S.ms <= 30 * DAYMS)) return { ok: false, why: 'a later moment, within 30 days' };
-      this.v.state = 'paused'; this.v.anchorMs = ms; this.setMeta('valley', this.v);
+      this.v.state = 'paused'; this.v.anchorMs = ms;
       while (this.sim.S.ms < ms) { this.sim.stepMs(Math.min(ms, nextHour(this.sim.S.ms)) - this.sim.S.ms); if (this.sim.S.ms % MS === 0) this.lastTally = [this.sim.S.ms, tally(this.sim.S)]; }
-      await this.keep();
+      await this.keep(false, true);
       return { ok: true, ms: this.sim.S.ms, hash: this.sim.hash(), tally: tally(this.sim.S) };
     }
     if (op === 'save' && this.env.DEV === '1') return { ok: true, ms: this.sim.S.ms, text: this.sim.save() };

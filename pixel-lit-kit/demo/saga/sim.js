@@ -244,6 +244,10 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     return days < 12 ? `there was not a fortnight's food in the store ${w}` : days < 60 ? `the store was thinner than I like ${w}` : `there is a winter to lay in for, though the store was well stocked ${w}`;
   }
   const sayIn = new Map();                                               // (reason -> which of STORE_SAYS it holds, -1 for none: words only)
+  // The line a job is taken up with: its label, and why, once. A label that already names its place ("Daub the walls
+  // with clay: Faston's hut") is not followed by a why that begins by naming it again ("Faston's hut is ready for the next
+  // stage"): that read "...: Faston's hut: Faston's hut is ready...". The why is kept in the record (p.why) as it was.
+  const sayWhy = (label, w) => { const i = label.lastIndexOf(': '); return w && i > 0 && w.startsWith(label.slice(i + 2)) ? '' : w; };
   const whyFor = (p, v, why, seen) => {
     if (!why) return why; let i = sayIn.get(why);
     if (i === undefined) { i = STORE_SAYS.findIndex(([re]) => re.test(why)); if (sayIn.size > 2000) sayIn.clear(); sayIn.set(why, i); }
@@ -914,7 +918,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
           // (about the store: what this person saw, and when; worked out only for a job that is taken or shown on the card)
           let jw = null; const jwf = () => (jw === null ? (jw = whyFor(p, v, jwhy, p.seen || seen) || '') : jw);      // (from their latest sighting: a word had as a plan was set going may have brought news)
-          add(s, job.label, () => { const steps = C.jobPlan(p, v, job); if (!steps) return false; p.last = job.k; const w = jwf(), j = job.key ?? job.id ?? 0, apart = workApart(p, v, job.k, j, steps); plan(p, job.k, steps, job.say || `${job.label.charAt(0).toUpperCase()}${job.label.slice(1)}${w ? `: ${w}` : ''}.`); if (p.task && !p.failed) { p.task.j = j; if (apart) { p.task.apart = apart.map((q) => q.id); note(p, `Working apart from ${apart[0].name}: ${C.sickSince(p, apart[0])}.`); } } }, jwf);
+          add(s, job.label, () => { const steps = C.jobPlan(p, v, job); if (!steps) return false; p.last = job.k; const w = sayWhy(job.label, jwf()), j = job.key ?? job.id ?? 0, apart = workApart(p, v, job.k, j, steps); plan(p, job.k, steps, job.say || `${job.label.charAt(0).toUpperCase()}${job.label.slice(1)}${w ? `: ${w}` : ''}.`); if (p.task && !p.failed) { p.task.j = j; if (apart) { p.task.apart = apart.map((q) => q.id); note(p, `Working apart from ${apart[0].name}: ${C.sickSince(p, apart[0])}.`); } } }, jwf);
         }
       }
     }

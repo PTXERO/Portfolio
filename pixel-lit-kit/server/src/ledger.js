@@ -37,7 +37,7 @@ export const LEDGER_TABLES = `
 
 export class Ledger {
   // v: the valley (its sql, storage, env, day counts, per-address counts, and its world for presses)
-  constructor(v) { this.v = v; this.sql = v.sql; this.sql.exec(LEDGER_TABLES); }
+  constructor(v) { this.v = v; this.sql = v.sql; try { this.sql.exec(LEDGER_TABLES); } catch (e) { if (!e.resting) throw e; } }      // (hotfix 55: made when it can be)
   limit(k) { const x = Number(this.v.env[`LIMIT_${k.toUpperCase()}`]); return Number.isFinite(x) && x > 0 ? x : L[k]; }
   get pepper() { const p = this.v.env.ACCOUNT_PEPPER; return typeof p === 'string' && p.length >= 32 ? p : null; }
   wrote(n) { this.v.wrote(n); }
@@ -52,6 +52,9 @@ export class Ledger {
     if (v.resting) return no(503, 'The valley is resting until midnight (UTC), and accounts with it.', v.restingHeaders());
     if (v.acctResting) return no(503, 'Accounts are resting until midnight (UTC). The valley can still be watched.', { 'x-accounts-resting': String(v.midnight()) });
     const bad = checkBody(op, body); if (bad) return no(bad === 'unknown' ? 404 : 400, bad);
+    // (hotfix 55) while the day's writes are spent, only what writes nothing is answered (who you are); the rest, an
+    // account made or signed in to among them, is refused with why 'resting' until writes resume
+    if (op !== 'me' && !v.writesOk()) return v.restingAnswer();
     // this address's share of the accounts' day, checked before the day is charged
     const share = v.counter(who, 'acct');
     if ((share.n || 0) >= this.limit('acctPerIp')) return no(429, 'Too many asks from here today.', { 'retry-after': String(Math.ceil((v.midnight() - now) / 1000)), 'x-limited-until': String(v.midnight()) });
@@ -67,7 +70,7 @@ export class Ledger {
     const out = await this[`op_${op}`](s, body, who, whoPrev);
     // A session a day old is replaced, but only once the ask has done what it was for (a refused ask leaves the device
     // signed in as it was), and never on signing out or deleting.
-    if (out.status < 300 && !['delete', 'signout', 'signoutall'].includes(op) && this.dueRotate(s, now)) out.body.session = await this.rotate(s, now);
+    if (out.status < 300 && !['delete', 'signout', 'signoutall'].includes(op) && !v.paused && this.dueRotate(s, now)) out.body.session = await this.rotate(s, now);
     return out;
   }
 
@@ -79,7 +82,7 @@ export class Ledger {
     const id = makeId(), name = makeName(), code = makeCode(), token = makeToken();
     const codeHash = await keyed(this.pepper, 'code', code), tokenHash = await keyed(this.pepper, 'session', token);
     const expires = now + this.limit('sessionMs');
-    v.ctx.storage.transactionSync(() => {
+    v.tx(() => {
       this.sql.exec('INSERT INTO accounts (id, name, made_day) VALUES (?, ?, ?)', id, name, utcDay(now));
       this.sql.exec('INSERT INTO credentials (id, account, kind, secret, made_day) VALUES (?, ?, ?, ?, ?)', makeId(), id, 'code', codeHash, utcDay(now));
       this.sql.exec('INSERT INTO sessions (hash, account, made, expires) VALUES (?, ?, ?, ?)', tokenHash, id, now, expires);
@@ -183,7 +186,7 @@ export class Ledger {
   async op_follows(s, { items }) {
     let n = this.sql.exec('SELECT COUNT(*) AS n FROM follows WHERE account = ?', s.account).one().n, took = 0, left = 0;
     const d = utcDay(Date.now());
-    this.v.ctx.storage.transactionSync(() => {
+    this.v.tx(() => {
       for (const [kind, ref] of items) {
         const has = this.sql.exec('SELECT 1 FROM follows WHERE account = ? AND kind = ? AND ref = ?', s.account, kind, ref).toArray().length;
         if (has) continue;
@@ -222,7 +225,7 @@ export class Ledger {
     const account = await this.byCode(code);
     if (account !== s.account) return no(403, 'That is not this account\'s recovery code. Deleting needs it.', this.failed(who, whoPrev, now));
     const id = s.account, erased = {};
-    this.v.ctx.storage.transactionSync(() => {
+    this.v.tx(() => {
       const count = (t, col = 'account') => this.sql.exec(`SELECT COUNT(*) AS n FROM ${t} WHERE ${col} = ?`, id).one().n;
       for (const t of ['follows', 'actions', 'counts', 'sessions', 'credentials']) { erased[t] = count(t); this.sql.exec(`DELETE FROM ${t} WHERE account = ?`, id); }
       erased.chronicleLines = count('callers');

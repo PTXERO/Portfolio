@@ -27,6 +27,7 @@ function deviceSecret() {
 export function inWords(ms) { const m = Math.max(1, Math.ceil(ms / 60000)); if (m < 60) return `in ${many(m, 'minute')}`; return `in ${many(Math.ceil(m / 60), 'hour')}`; }
 export const flame = (cls = 'pxi') => px('flame', cls);
 
+const RESTING_WORDS = (until) => `The valley's record book is full for today; it keeps living and writes again at ${new Date(until > 0 ? until : Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;      // (hotfix 55: why 'resting', the day's writes spent)
 export function createInfluence(A) {
   let base = null, dev = null, pool = null, st = 'off', adOn = false, line = '', shownN = null, checkAt = 0;
   const mine = new Set();                                         // event ids that came of this viewer's own presses
@@ -40,6 +41,7 @@ export function createInfluence(A) {
     let r, j = null;
     try { r = await fetch(`${base}/i/${op}`, { method: 'POST', headers, body: JSON.stringify({ dev, ...body }), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); j = await r.json(); } catch { return { ok: false, why: 'The server cannot be reached just now. Try again in a moment.', status: 0 }; }
     if (!j || typeof j !== 'object') j = { ok: false, why: 'The server said something unexpected.' };
+    if (j.why === 'resting') j = { ...j, why: RESTING_WORDS(j.until) };
     if (j.pool && typeof j.pool.points === 'number') { const was = pool ? pool.points : null; pool = j.pool; if (was != null && pool.points !== was && op === 'pool') animate(pool.points - was); }
     if (r.status === 404 && /not open/.test(j.why || '')) st = 'closed';
     return { ...j, status: r.status };
