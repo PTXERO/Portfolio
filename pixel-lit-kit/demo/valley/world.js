@@ -74,8 +74,9 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   // --- the stage's size (saga.js): a texel of the world on a whole number of device pixels ---------------------------
   const ratio = () => devicePixelRatio || 1, wide = matchMedia('(min-width:900px)').matches;
   const k0 = Math.max(1, Math.round(wide ? Math.max(innerWidth, screen.width || 0) * ratio() / 520 : Math.min(innerWidth, innerHeight) * ratio() / 290)), kMax = k0 + 5;
-  const kLow = wide ? Math.max(1, Math.min(k0 - 1, Math.ceil(k0 / 2))) : Math.max(1, k0 - 2, Math.ceil(k0 / 2));
-  const kMin = () => { let k = kLow; while (k < k0 && innerWidth * innerHeight * ratio() ** 2 / (k * k) > 9e5) k++; return Math.min(kMax, k + zoomUp); };
+  // (owner: "allow zooming out further": down to one device pixel a texel, as long as the frame stays under 3.7M pixels)
+  const kLow = 1;
+  const kMin = () => { let k = kLow; while (k < k0 && innerWidth * innerHeight * ratio() ** 2 / (k * k) > 3.7e6) k++; return Math.min(kMax, k + zoomUp); };
   let zoom = wide ? Math.max(kMin(), k0 - 1) : k0, css = zoom / ratio(), bufW = 0, bufH = 0, tidy = 0, settling = null, wiped = false;
   let own = null, steering = false, covered = false;
   const even = (v) => Math.ceil(v / 2) * 2, box = { x: 0, y: 0, w: 1, h: 1 };
