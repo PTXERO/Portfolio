@@ -47,7 +47,7 @@ export function installWild(C) {
       if (!damp && S.fires.length + next.length < 90) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
         const x = f.x + dx, z = f.z + dz; if (!T.inside(x, z) || L.burnt[z * N + x] || S.fires.some((g) => g.x === x && g.z === z) || next.some((g) => g.x === x && g.z === z)) continue;
         const fuel = S.trees.some((t) => !t.stump && Math.floor(t.x) === x && Math.floor(t.z) === z) || (L.occ[z * N + x] > 0 && S.buildings.some((b) => b.id === L.occ[z * N + x] && b.kind !== 'hearth' && b.kind !== 'well' && b.kind !== 'monument' && b.kind !== 'shrine' && b.kind !== 'oven'));
-        if (fuel && chance(S, dry)) next.push({ x, z, h: 4, ev: f.ev });
+        if (fuel && chance(S, dry * C.roofCatch(L.occ[z * N + x] > 0 && S.buildings.find((b) => b.id === L.occ[z * N + x])))) next.push({ x, z, h: 4, ev: f.ev });      // (build 57: thatch catches more readily than shingles)
       }
       if (f.h <= 0) {
         const i = f.z * N + f.x; L.burnt[i] = 200; L.fert[i] = Math.min(255, L.fert[i] + 30); C.stir(i); C.dirty.add(i);

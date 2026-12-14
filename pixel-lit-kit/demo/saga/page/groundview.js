@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createGround, softener } from '../../../src/index.js?b=55';
 import { TROD, BARE, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from '../world.js?b=55';
-import { BUILD } from '../build.js?b=55';
+import { stepsOf } from '../build.js?b=55';
 import { sim, S, L, N, stage, look, time, view, clamp, hash, sx, frame } from './hub.js?b=55';
 
 // --- ground: grass density, flowers and water in one map; soil colours in another ------
@@ -29,7 +29,7 @@ function makeMaps() {
 }
 // How many beds of a field have had their turf lifted, and how many are tilled: the ground shows the work as it is done.
 const fieldById = new Map();
-export const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / BUILD[b.kind].steps[b.step][1]));
+export const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / stepsOf(b)[b.step][1]));
 export const bedsCut = (b) => (b.prog >= 1 || b.step >= 1 ? b.w * b.d : Math.floor(frac(b) * b.w * b.d));
 export const bedsTilled = (b) => (b.prog >= 1 ? b.w * b.d : b.step >= 1 ? Math.floor(frac(b) * b.w * b.d) : 0);
 function soilAt(i, x, z) { const b = fieldById.get(-L.occ[i]); if (!b) return false; return (z - b.z) * b.w + (x - b.x) < bedsCut(b); }

@@ -21,13 +21,10 @@ export const PALETTE = {
   blossom: '#f2c2d2', grain: '#dcb548', grainDark: '#b8923a', sprout: '#7fb85a', furrow: '#3a2a22', furrowLight: '#4c382c',
   iron: '#8a94a6', rust: '#b8623a', azure: '#5fa0d8', star: '#9fe8ff', scorch: '#1c1a1e',
 };
-// (art: the dark timber look, ?art=dark, the smithy's language carried to every building: weathered timber a step
-// darker, smoke-dulled clay and straw in place of cream and gold, every roof's lips and eaves deeper. Off by default; the
-// page reads it once, so a sheet is only ever baked in one look.)
-export const ART = (() => { try { return new URLSearchParams(globalThis.location?.search || '').get('art') || ''; } catch { return ''; } })();
-export const DARK = ART === 'dark';
+// (build 57: the dark timber look, once ?art=dark, is the only look: the smithy's language carried to every building,
+// weathered timber a step darker, smoke-dulled clay and straw in place of cream and gold, every roof's lips and eaves deeper)
 export const SMITHY_ROOF = '#4a3628';              // the smithy's shingles, the look the rest follows (kept whatever timberDark is)
-if (DARK) Object.assign(PALETTE, {
+Object.assign(PALETTE, {
   timber: '#56402f', timberDark: '#3b2c22', timberLight: '#6c5641', wattle: '#7a6549', daub: '#968266', thatch: '#7c6845', thatchDark: '#52422a',
   clay: '#7c4c38', door: '#1d1713',
 });
@@ -99,7 +96,10 @@ const outOf = (e0, e1, t0) => { const n = V3().subVectors(e1, e0).cross(V3().sub
 //   side: [na, nb], the ways out at the e0-t0 and e1-t1 edges where those are shared with other facets at an angle (a cone's)
 //   ends: whether its ends show (a gable's verges), or are under a cap or meet the next facet (a hip's, a cone's)
 //   plain: the slab alone, for the lights (stages.js thatched)
-export function courses(heap, e0, e1, t0, t1, { n, t = 0.12, color, lip, from = 0, to = n, lipW = 0.055, shingle = 0, band = null, side = null, ends = !side, plain = false } = {}) {
+// (build 57) straw: the tones of thatch that reads as thatch (strawTones), on a slope that is seen: each course's straw
+//   striated down the slope, light and dark, every so often a course weathered darker, and on old thatch moss
+//   (straw.moss) in the lower courses and under the ridge; seed: which strokes, bands and patches (a slope of its own)
+export function courses(heap, e0, e1, t0, t1, { n, t = 0.12, color, lip, from = 0, to = n, lipW = 0.055, shingle = 0, band = null, side = null, ends = !side, plain = false, straw = null, seed = 1 } = {}) {
   const N = outOf(e0, e1, t0), [nA, nB] = side || [N, N], len = e0.distanceTo(t0), P = (s) => lerp3(e0, t0, s), Q = (s) => lerp3(e1, t1, s), s0 = from / n, s1 = to / n, ds = lipW / len;
   const below = V3().addVectors(e0, t1).multiplyScalar(0.5).addScaledVector(N, -1), lift = (p, k) => p.addScaledVector(N, k);
   plate(heap, P(s0).addScaledVector(nA, -t), Q(s0).addScaledVector(nB, -t), Q(s1).addScaledVector(nB, -t), P(s1).addScaledVector(nA, -t), nA, t, color, nB, TOP | AB | (ends ? ENDS : 0));      // (its underside, and the top edge under the ridge, are never seen)
@@ -118,7 +118,46 @@ export function courses(heap, e0, e1, t0, t1, { n, t = 0.12, color, lip, from = 
         quad(heap, lift(lerp3(P(s + ds), Q(s + ds), u - jw / 2), 0.006), lift(lerp3(P(s + ds), Q(s + ds), u + jw / 2), 0.006), lift(lerp3(P(s2), Q(s2), u + jw / 2), 0.006), lift(lerp3(P(s2), Q(s2), u - jw / 2), 0.006), lip, below);
       }
     }
+    if (straw && !shingle) strawCourse(heap, P, Q, lift, below, i, n, s + (i > 0 ? ds : 0), Math.min(s1, (i + 1) / n), straw, seed);
   }
+  return heap;
+}
+// A hash in [0, 1) of three small whole numbers: which strokes, bands and patches a course has, the same at every bake.
+const h3 = (a, b, c) => { let x = Math.imul(a + 0x9e37, 0x85ebca6b) ^ Math.imul(b + 0x7f4a, 0xc2b2ae35) ^ Math.imul(c + 0x1656, 0x27d4eb2f); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; return (x >>> 0) / 4294967296; };
+// One course of thatch made to read as straw: across it (u) strokes running down the slope from under the next course's
+// butts toward its own, a darker one and a paler one by turns, a hand's breadth apart; one course in three or so weathered
+// darker over part of its width; on old thatch, patches of moss low down and near the top.
+function strawCourse(heap, P, Q, lift, below, i, n, a, b, straw, seed) {
+  if (b - a < 1e-3) return;
+  const wide = P(a).distanceTo(Q(a)), k = Math.max(3, Math.round(wide / 0.1)), at = (s, u, h) => lift(lerp3(P(s), Q(s), u), h);
+  const patch = (s0, s1, u0, u1, c, h) => quad(heap, at(s0, u0, h), at(s0, u1, h), at(s1, u1, h), at(s1, u0, h), c, below);
+  if (h3(i, seed, 7) < 0.38) { const u0 = 0.04 + 0.5 * h3(i, seed, 8), u1 = Math.min(0.97, u0 + 0.25 + 0.45 * h3(i, seed, 9)); patch(a + (b - a) * 0.3, b, u0, u1, straw.weather, 0.007); }
+  if (straw.moss && (i <= 1 || i === n - 1)) for (let m = 0; m < 2; m++) { if (h3(i, seed, 20 + m) < 0.35) continue; const u0 = 0.05 + 0.75 * h3(i, seed, 30 + m), w = 0.06 + 0.12 * h3(i, seed, 40 + m); patch(a, a + (b - a) * (0.35 + 0.5 * h3(i, seed, 50 + m)), u0, Math.min(0.97, u0 + w), m ? straw.mossDark : straw.moss, 0.008); }
+  for (let j = 0; j < k; j++) {
+    const u = (j + 0.25 + 0.5 * h3(i, j, seed)) / k, w = 0.022 / Math.max(0.05, wide); if (u - w <= 0.01 || u + w >= 0.99) continue;
+    const len = 0.45 + 0.5 * h3(j, i, seed + 3);
+    patch(a, a + (b - a) * len, u - w / 2, u + w / 2, (i + j) % 2 ? straw.hi : straw.streak, 0.009);
+  }
+}
+// The tones of a thatch of colour c (roofTones): its strokes dark and pale, its weathered bands, moss when it is old.
+export const strawTones = (c, moss = false) => ({ streak: mixHue(c, '#1e160e', 0.38), hi: mixHue(c, '#c4ab78', moss ? 0.12 : 0.24), weather: mixHue(c, '#2e2a22', 0.32), moss: moss ? mixHue(c, '#4f6a34', 0.55) : null, mossDark: moss ? mixHue(c, '#33452a', 0.6) : null, tuft: mixHue(c, '#1c140e', 0.42) });
+// The eave of a thatch: the straw's cut ends, not one straight band but bundle by bundle, each hanging its own way below
+// the eave a-b (out: the way its face looks; outB, at b, where that turns), the ends darker and paler by turns.
+const HANG = [1, 0.62, 1.3, 0.85, 1.15, 0.7, 1.4, 0.9, 0.55, 1.2];
+export function dripEdge(heap, a, b, { out, outB = out, drop = 0.08, depth = 0.08, color, tuft, seed = 1, ends = true }) {
+  const len = a.distanceTo(b), k = Math.max(2, Math.round(len / 0.1)), o = V3();
+  for (let j = 0; j < k; j++) {
+    const u0 = j / k, u1 = (j + 1) / k, d = drop * HANG[(j + seed * 3) % HANG.length], A = lerp3(a, b, u0), B = lerp3(a, b, u1), oa = o.copy(out).lerp(outB, u0).clone(), ob = o.copy(out).lerp(outB, u1).clone();
+    A.addScaledVector(oa, 0.014 + 0.012 * (j % 2)); B.addScaledVector(ob, 0.014 + 0.012 * (j % 2));
+    plate(heap, A, B, B.clone().setY(B.y - d), A.clone().setY(A.y - d), oa.clone().negate(), depth, (j + seed) % 3 ? color : tuft, ob.clone().negate(), FOOT | (ends || (j > 0 && j < k - 1) ? ENDS : 0));
+  }
+  return heap;
+}
+// A bound roll of straw along a ridge from a to b (its top at the line a-b, lifted r): the roll, and a binding every so often.
+export function ridgeRoll(heap, a, b, { r = 0.07, color, bind }) {
+  const A = a.clone().setY(a.y + r * 0.7), B = b.clone().setY(b.y + r * 0.7), len = A.distanceTo(B), k = Math.max(1, Math.round(len / 0.32));
+  const M = lerp3(A, B, 0.5); heap.limb(M, A, r, r, color, 6); heap.limb(M, B, r, r, color, 6);      // (from the middle out, so both ends are closed)
+  for (let j = 0; j < k; j++) { const m = (j + 0.5) / k; heap.limb(lerp3(A, B, m - 0.025 / len), lerp3(A, B, m + 0.025 / len), r + 0.012, r + 0.012, bind, 6); }
   return heap;
 }
 // The eave: a band hanging `drop` below the eave edge a-b, its face `out` (level, away from the wall).
@@ -171,20 +210,22 @@ export function snowCover(heap, e0, e1, t0, t1, { from = 0.12, to = 1, t = 0.05,
 // { half: true } lays the far slope and the lower courses of the near one, a roof half thatched; { snow: true } lays
 // snow on it; { shingle: width } lays shingles in rows, their joints `width` apart; { plain: true } lays its shell alone,
 // a slab to a slope, the eaves and the gable ends, for the lights to see in its place (stages.js thatched).
-export const roofTones = (color, shingle = false) => shingle
+export const roofTones = (color, shingle = false, moss = false) => shingle
   ? { color, lip: mixHue(color, '#1c140e', 0.45), eave: mixHue(color, '#1c140e', 0.6), cap: P.timber, ligger: null, band: mixHue(color, '#c9a877', 0.18) }
-  : DARK ? { color, lip: mixHue(color, '#241a10', 0.55), eave: mixHue(color, '#1c140e', 0.7), cap: mixHue(color, '#2a2016', 0.45), ligger: '#8f7a50', band: null }
-  : { color, lip: mixHue(color, '#4a3720', 0.5), eave: mixHue(color, '#3a2a18', 0.62), cap: P.thatchDark, ligger: LIGGER, band: null };
+  : { color, lip: mixHue(color, '#241a10', 0.55), eave: mixHue(color, '#1c140e', 0.7), cap: mixHue(color, '#2a2016', 0.45), ligger: '#8f7a50', band: null, straw: strawTones(color, moss) };
 export function gableRoof(heap, { cz = 0, xv, ze, ye, yr, t = 0.12, pitch = 0.26, tones, infill = null, half = false, snow = false, shingle = 0, plain = false }) {
-  const { color, lip, eave: eaveColor, cap: capColor, ligger, band } = tones, F = cz + ze, B = cz - ze;
+  const { color, lip, eave: eaveColor, cap: capColor, ligger, band, straw = null } = tones, F = cz + ze, B = cz - ze, thatch = !shingle && straw && !plain;
   const front = [V3(-xv, ye, F), V3(xv, ye, F), V3(-xv, yr, cz), V3(xv, yr, cz)], back = [V3(xv, ye, B), V3(-xv, ye, B), V3(xv, yr, cz), V3(-xv, yr, cz)];
-  const len = front[0].distanceTo(front[2]), n = Math.max(2, Math.round(len / pitch)), o = { n, t, color, lip, shingle, band, plain };
-  courses(heap, ...back, o); courses(heap, ...front, half ? { ...o, to: Math.ceil(n / 2) } : o);
-  if (half) return heap;
+  const len = front[0].distanceTo(front[2]), n = Math.max(2, Math.round(len / pitch)), o = { n, t, color, lip, shingle, band, plain }, oF = thatch ? { ...o, straw, seed: 3 } : o;
+  courses(heap, ...back, o); courses(heap, ...front, half ? { ...oF, to: Math.ceil(n / 2) } : oF);
+  // (build 57) thatch: the eave course first, its ends ragged, the drip of it standing out over the wall
+  const frontEave = () => (thatch ? dripEdge(heap, front[0], front[1], { out: V3(0, 0, 1), drop: 0.09, color: eaveColor, tuft: straw.tuft, seed: 2 }) : eave(heap, front[0], front[1], { out: V3(0, 0, 1), drop: shingle ? 0.05 : 0.07, color: eaveColor }));
+  if (half) { if (thatch) frontEave(); return heap; }
   const nF = outOf(front[0], front[1], front[2]), nB = outOf(back[0], back[1], back[2]), capT = shingle ? 0.035 : 0.05;
-  eave(heap, front[0], front[1], { out: V3(0, 0, 1), drop: shingle ? 0.05 : 0.07, color: eaveColor }); eave(heap, back[1], back[0], { out: V3(0, 0, -1), drop: shingle ? 0.05 : 0.07, color: eaveColor });
+  frontEave(); eave(heap, back[1], back[0], { out: V3(0, 0, -1), drop: shingle ? 0.05 : 0.07, color: eaveColor });
   if (!plain) {
     ridge(heap, front[2], front[3], nF, nB, front[0], back[0], { color: capColor, ligger, w: shingle ? 0.09 : 0.13, t: capT });
+    if (thatch) ridgeRoll(heap, V3(-xv - 0.02, yr + capT, cz), V3(xv + 0.02, yr + capT, cz), { r: 0.07, color: capColor, bind: straw.tuft });
     // the verges: the cut edge of the thatch down each gable end, darker
     for (const s of [-1, 1]) for (const [e, r, nn] of [[front[s < 0 ? 0 : 1], front[2], nF], [back[s < 0 ? 1 : 0], back[2], nB]]) {
       const x = s * (xv + 0.004), a = V3(x, e.y, e.z), b = V3(x, r.y, r.z);
@@ -200,38 +241,50 @@ export function gableRoof(heap, { cz = 0, xv, ze, ye, yr, t = 0.12, pitch = 0.26
     }
     for (const s of [-1, 1]) if (under(cz + s * z) > y + 0.01) { const zz = cz + s * (z - 0.035); block(heap, 0, (y + under(cz + s * z)) / 2 + 0.01, zz, 2 * x - 0.01, under(cz + s * z) - y + 0.04, 0.07, c); }
   }
-  if (snow && !plain) { for (const sl of [front, back]) snowCover(heap, ...sl, { from: 0.14, lift: 0.02 + (shingle ? 0 : 0.018) }); block(heap, 0, yr + capT + 0.06, cz, 2 * xv - 0.06, 0.05, 0.16, P.snow); }
+  if (snow && !plain) { for (const sl of [front, back]) snowCover(heap, ...sl, { from: 0.14, lift: 0.02 + (shingle ? 0 : 0.018) }); block(heap, 0, yr + capT + (thatch ? 0.16 : 0.06), cz, 2 * xv - 0.06, 0.05, thatch ? 0.13 : 0.16, P.snow); }
   return heap;
 }
-export function hipRoof(heap, { cz = 0, x0, zb, zf, ye, rx, yr, t = 0.12, pitch = 0.26, tones, snow = false, half = false, plain = false }) {
-  const { color, lip, eave: eaveColor, cap: capColor, ligger } = tones;
+export function hipRoof(heap, { cz = 0, x0, zb, zf, ye, rx, yr, t = 0.12, pitch = 0.26, tones, snow = false, half = false, plain = false, shingle = 0 }) {
+  const { color, lip, eave: eaveColor, cap: capColor, ligger, band, straw = null } = tones, thatch = !shingle && straw && !plain;
   const A = V3(-x0, ye, zf), B = V3(x0, ye, zf), C = V3(x0, ye, zb), D = V3(-x0, ye, zb), R0 = V3(-rx, yr, cz), R1 = V3(rx, yr, cz);
   const planes = [[A, B, R0, R1], [B, C, R1, R1], [C, D, R1, R0], [D, A, R0, R0]], n = Math.max(2, Math.round(A.distanceTo(R0) / pitch));
-  planes.forEach((pl, i) => courses(heap, ...pl, { n, t, color, lip, ends: false, plain, to: half && i !== 2 ? Math.ceil(n / 2) : n }));
-  if (half) return heap;
+  // (build 57: the front and the two ends, the slopes that are seen, in straw that reads as straw; or shingles, in rows)
+  planes.forEach((pl, i) => courses(heap, ...pl, { n, t, color, lip, ends: false, plain, shingle, band, to: half && i !== 2 ? Math.ceil(n / 2) : n, ...(thatch && i !== 2 ? { straw, seed: 5 + i } : {}) }));
+  const EAVES = [[A, B, 0, 1], [B, C, 1, 0], [C, D, 0, -1], [D, A, -1, 0]], seenEave = ([a, b, ox, oz], k) => dripEdge(heap, a, b, { out: V3(ox, 0, oz), drop: 0.08, color: eaveColor, tuft: straw.tuft, seed: k, ends: false });
+  if (half) { if (thatch) EAVES.forEach((e, k) => k !== 2 && seenEave(e, k)); return heap; }
   const ns = planes.map((pl) => outOf(pl[0], pl[1], pl[2])), on = (pl) => V3().add(pl[0]).add(pl[1]).add(pl[2]).add(pl[3]).multiplyScalar(0.25);
-  for (const [a, b, ox, oz] of [[A, B, 0, 1], [B, C, 1, 0], [C, D, 0, -1], [D, A, -1, 0]]) eave(heap, a, b, { out: V3(ox, 0, oz), drop: 0.06, color: eaveColor });
+  EAVES.forEach((e, k) => { if (thatch && k !== 2) seenEave(e, k); else eave(heap, e[0], e[1], { out: V3(e[2], 0, e[3]), drop: shingle ? 0.05 : 0.06, color: eaveColor }); });
   if (plain) return heap;
-  // the four hips, and the ridge over them
-  for (const [a, b, i, j] of [[A, R0, 3, 0], [B, R1, 0, 1], [C, R1, 1, 2], [D, R0, 2, 3]]) hip(heap, a, b, ns[i], ns[j], on(planes[i]), on(planes[j]), { color: capColor, ligger, w: 0.085, t: 0.04 });
-  ridge(heap, R0, R1, ns[0], ns[2], on(planes[0]), on(planes[2]), { color: capColor, ligger, w: 0.12, t: 0.05 });
-  if (snow) { for (const pl of planes) snowCover(heap, ...pl, { from: 0.16, lift: 0.04 }); block(heap, 0, yr + 0.12, cz, 2 * rx + 0.12, 0.05, 0.15, P.snow); }
+  // the four hips, and the ridge over them (on thatch, a bound roll along it)
+  const cw = shingle ? 0.07 : 0.085, ct = shingle ? 0.03 : 0.04, cap2 = shingle ? P.timber : capColor, lg = shingle ? null : ligger;
+  for (const [a, b, i, j] of [[A, R0, 3, 0], [B, R1, 0, 1], [C, R1, 1, 2], [D, R0, 2, 3]]) hip(heap, a, b, ns[i], ns[j], on(planes[i]), on(planes[j]), { color: cap2, ligger: lg, w: cw, t: ct });
+  ridge(heap, R0, R1, ns[0], ns[2], on(planes[0]), on(planes[2]), { color: cap2, ligger: lg, w: shingle ? 0.09 : 0.12, t: shingle ? 0.035 : 0.05 });
+  if (thatch) ridgeRoll(heap, V3(-rx - 0.06, yr + 0.05, cz), V3(rx + 0.06, yr + 0.05, cz), { r: 0.065, color: capColor, bind: straw.tuft });
+  if (snow) { for (const pl of planes) snowCover(heap, ...pl, { from: 0.16, lift: 0.04 }); block(heap, 0, yr + (thatch ? 0.2 : 0.12), cz, 2 * rx + 0.12, 0.05, thatch ? 0.12 : 0.15, P.snow); }
   return heap;
 }
-export function coneRoof(heap, { r0, ye, yr, sides = 10, turn = 0, t = 0.12, pitch = 0.26, tones, capY = null, snow = false, half = false, plain = false }) {
-  const { color, lip, eave: eaveColor, cap: capColor, ligger } = tones, apex = V3(0, yr, 0), ring = (i, r = r0, y = ye) => { const a = turn + i / sides * TAU; return V3(Math.sin(a) * r, y, Math.cos(a) * r); };
+export function coneRoof(heap, { r0, ye, yr, sides = 10, turn = 0, t = 0.12, pitch = 0.26, tones, capY = null, snow = false, half = false, plain = false, shingle = 0 }) {
+  const { color, lip, eave: eaveColor, cap: capColor, ligger, band, straw = null } = tones, apex = V3(0, yr, 0), ring = (i, r = r0, y = ye) => { const a = turn + i / sides * TAU; return V3(Math.sin(a) * r, y, Math.cos(a) * r); };
+  const thatch = !shingle && straw && !plain;
   const n = Math.max(2, Math.round(Math.hypot(r0, yr - ye) / pitch)), top = capY == null ? n : Math.min(n, Math.ceil(n * (capY - ye) / (yr - ye)));
   // the ways out of each facet, and along the line between two of them (as far out as stands t off each facet)
   const face = (i, r = r0, y = ye, at = apex) => outOf(ring(i, r, y), ring(i + 1, r, y), at), miter = (a, b) => { const m = V3().addVectors(a, b).normalize(); return m.divideScalar(m.dot(b)); };
   const level = (i) => V3(Math.sin(turn + (i + 0.5) / sides * TAU), 0, Math.cos(turn + (i + 0.5) / sides * TAU)), edge = (f, i) => [miter(f(i - 1), f(i)), miter(f(i + 1), f(i))];
   for (let i = 0; i < sides; i++) {
     const e0 = ring(i), e1 = ring(i + 1), side = edge(face, i);
-    courses(heap, e0, e1, apex, apex, { n, t, color, lip, side, plain, to: half && e0.z + e1.z > 0 ? Math.ceil(top / 2) : plain && !half ? n : top });          // half thatched: the far side whole, the near side's lower courses
-    if (half) continue;
-    const [oA, oB] = edge(level, i); eave(heap, e0, e1, { out: oA, outB: oB, drop: 0.06, color: eaveColor, ends: false });
+    const seen = e0.z + e1.z > -0.5;                                                     // (build 57: the facets in sight, their straw striated)
+    courses(heap, e0, e1, apex, apex, { n, t, color, lip, side, plain, shingle, band, to: half && e0.z + e1.z > 0 ? Math.ceil(top / 2) : plain && !half ? n : shingle && !plain ? n : top, ...(thatch && seen ? { straw, seed: 11 + i } : {}) });          // half thatched: the far side whole, the near side's lower courses
+    const [oA, oB] = edge(level, i);
+    if (half) { if (thatch && seen) dripEdge(heap, e0, e1, { out: oA, outB: oB, drop: 0.08, color: eaveColor, tuft: straw.tuft, seed: i, ends: false }); continue; }
+    if (thatch && seen) dripEdge(heap, e0, e1, { out: oA, outB: oB, drop: 0.08, color: eaveColor, tuft: straw.tuft, seed: i, ends: false });
+    else eave(heap, e0, e1, { out: oA, outB: oB, drop: shingle ? 0.05 : 0.06, color: eaveColor, ends: false });
     if (snow && !plain) snowCover(heap, e0, e1, apex, apex, { from: 0.16, lift: 0.035, side });
   }
-  if (capY != null && !half && !plain) {
+  if (shingle && !half && !plain) {
+    // (build 57) shingles to the point, and a turned timber finial over it
+    heap.limb(V3(0, yr - 0.08, 0), V3(0, yr + 0.22, 0), 0.07, 0.035, P.timber, 6); heap.limb(V3(0, yr + 0.02, 0), V3(0, yr + 0.07, 0), 0.085, 0.085, P.timberDark, 6);
+    if (snow) block(heap, 0, yr + 0.06, 0, 0.18, 0.05, 0.18, P.snow);
+  } else if (capY != null && !half && !plain) {
     // the cap: a cone of the darker straw from capY to the point, bound at its foot
     const rc = r0 * (1 - (capY - ye) / (yr - ye)) + 0.06, peak = V3(0, yr + 0.05, 0), capFace = (i) => face(i, rc, capY, peak);
     for (let i = 0; i < sides; i++) {
@@ -239,6 +292,8 @@ export function coneRoof(heap, { r0, ye, yr, sides = 10, turn = 0, t = 0.12, pit
       courses(heap, a, b, peak, peak, { n: 1, t: 0.025, color: snow ? P.snow : capColor, lip: capColor, side: [sA, sB] });
       if (ligger) quad(heap, ring(i, rc, capY).addScaledVector(sA, 0.006), ring(i + 1, rc, capY).addScaledVector(sB, 0.006), lerp3(ring(i + 1, rc, capY), peak, 0.14).addScaledVector(sB, 0.006), lerp3(ring(i, rc, capY), peak, 0.14).addScaledVector(sA, 0.006), ligger, V3(0, capY - 1, 0));
     }
+    // (build 57) the topknot: the last of the straw gathered at the point, bound, and its ends standing up out of the binding
+    if (thatch) { heap.limb(V3(0, yr - 0.02, 0), V3(0, yr + 0.2, 0), 0.1, 0.06, snow ? P.snow : capColor, 6); heap.limb(V3(0, yr + 0.06, 0), V3(0, yr + 0.11, 0), 0.095, 0.09, straw.tuft, 6); heap.limb(V3(0, yr + 0.19, 0), V3(0, yr + 0.3, 0), 0.05, 0.085, snow ? P.snow : straw.hi, 6); }
   }
   return heap;
 }

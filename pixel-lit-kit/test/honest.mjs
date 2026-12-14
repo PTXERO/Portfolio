@@ -66,6 +66,7 @@ const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileU
 // (build 54: the second land's known pieces, and the words numbers are written in)
 const LAND = fs.existsSync(path.join(DIR, 'land.js')) ? await import(pathToFileURL(path.join(DIR, 'land.js')).href) : null;
 const { num: NUM } = await import(pathToFileURL(path.join(DIR, 'legends.js')).href);
+const ROOFS = fs.existsSync(path.join(DIR, 'roofs.js')) ? await import(pathToFileURL(path.join(DIR, 'roofs.js')).href) : null;      // (build 57: thatch or shingles)
 const RC = fs.existsSync(path.join(DIR, 'realclock.js')) ? await import(pathToFileURL(path.join(DIR, 'realclock.js')).href) : null;      // (build 55: the Turning)
 const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
 
@@ -83,6 +84,11 @@ const rule = (id, o) => { RULES[id] = { id, hard: o.sev === 'false' || o.sev ===
 // fourth field of 3 in a run (e.g. 7:0:20:3) lives a fresh world of the second generation (createSim gen 2).
 rule('bridge-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {P}, tired of wading the river, marked out a crossing for a bridge: people waded across there N times in ten days( (K of them in the cold or wet)| (every one of them in the cold or wet)) and the water is only M strides wide.', claim: 'N is how many wadings the checker itself saw at that ford in the 240 hours before; M is how many tiles of water the bridge marked spans (every one of them water or shallows, both banks dry ground); K is how many of those N came in the cold or wet as the checker counted them ("every one": all N), said whenever K is 3 or more; and the village had stood ten days (build 55)' });
 rule('bridge-done', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others finished a bridge over the river near {V}: nobody need wade across there now.', claim: 'every tile of the bridge\'s span is now its deck (walkable: L.road 3), every step of it was worked, and {P} and the N others each worked on it' });
+// (build 57) the second land's roofs: thatch or split shingles, chosen by what the household needs first.
+rule('roof-why', { kind: 'event', sev: 'false', tpl: '(a hut\'s record, the plan line, the cards) Thatched: the household slept under canvas and wanted the quickest roof, and reeds grow by the water nearby. / Shingled: wood to spare (N in the pile), {P} can split shingles, and {Q}\'s roof is shingled.', claim: 'read as the choice is made: every clause is so in the world at that moment (the stores\' days of food and the woodpile against what the fire wants laid by, as counted; {P} an adult of the village good enough with an axe or at craft (4.5 of 10); {Q}\'s hut there shingled; the head; the straw in store; reeds within reach), and nothing else is said' });
+rule('roof-needs', { kind: 'event', sev: 'false', tpl: '(the choice) shingles / thatch', claim: 'shingles only when the household already has a finished hut over its head, the stores hold the food the season wants, the woodpile holds what the fire wants laid by and fourteen more, someone can split them, and there is a neighbour\'s shingled roof or standing to want them; thatch otherwise, with the first want that stood in the way said' });
+rule('roof-card', { kind: 'event', sev: 'false', tpl: '(the building and person cards) Thatched before records were kept. / The thatch is N years old, grey and mossy; it keeps the rain out about four years. / The thatch is worn through and lets the rain in. / The thatch is new.', claim: 'the roof named is the hut\'s roof; the reasons are the ones kept when it was chosen; the age is the years since the roof was laid (or the hut finished), worn through at four, mossy at two' });
+rule('reroof-done', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others re-thatched / shingled {Q}\'s hut in {V}. / {P} shingled their own hut in {V}, with N others to help.', claim: 'the hut\'s roof is now that kind, laid that hour, both steps of the work done, and {P} and the N others each worked on it' });
 rule('turning-skip', { kind: 'event', sev: 'false', tpl: '(the Turning, and its recap) A whole year went by. It is still {date}, {time} Eastern. / Year N → Year N+1', claim: 'the year is lived, not skipped over: the valley comes back at the very moment the Turning aimed for (realclock.js turnTarget), one valley year on: the same day of the year and the same hour, the year one more, and every hour between lived (the checker counted the hours as they went by)' });
 rule('turning-recap', { kind: 'event', sev: 'false', tpl: '(the Turning\'s recap) N born · N died · N left · N weddings · N buildings put up and still standing · N villages founded; the stories of the year', claim: 'each count is what the checker itself saw in the year (people new to the world, deaths and leavings among them as they happened, wedding lines as they were written, buildings finished in it and standing at its end, villages new to it); and every story the recap can tell is of that year: its lines all came after the Turning began' });
 rule('fog-known', { kind: 'event', sev: 'false', tpl: '(picture and map) clouds over the pieces of the valley nobody living knows; clear land where somebody does', claim: 'no living person stands under cloud; every piece shown clear has a living rememberer the checker saw within 30 m of it in the last two years (or one of a party that stopped within 36 m of it, who looked the land over); and a piece a living person stood on in the last two years is clear' });
@@ -2196,6 +2202,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     'come out': ['calmed'], 'wonder at the heron': ['wonder'], 'keep watch for the wolves': ['warned'], 'go and fight the fire': ['warned'], 'go in from the wolves': ['warned'], 'go in from the fire': ['warned'], 'gather food against hunger': ['warned'], 'heed the heron': ['warned'], 'go in before the storm': ['shelter'], 'stay in before the storm': ['shelter'], 'sit up': ['eased'],
     // (build 43) leaving has a reason
     'go and look at new ground': ['scout'], 'go and live elsewhere': ['settle'],
+    // (build 57) a roof done again
+    'see to the old thatch': ['reroof'], 'plan shingles for the roof': ['reroof'],
   };
   const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^sit apart from /.test(label) ? ['social', 'warm'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^say sorry to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
@@ -2204,6 +2212,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   if (hooks) {
     const F = C.FX, post = C.postJobs; C.postJobs = (v) => { const r = post(v); for (const j of v.jobs) jobK.set(j.label, j.k); return r; };
     for (const v of S.villages) if (v.jobs) for (const j of v.jobs) jobK.set(j.label, j.k);
+    // (build 57) each roof choice, as it is made: its clauses against the world, and the order of the needs
+    const choose57 = C.chooseRoof; if (choose57) C.chooseRoof = (p, v, h = null, ...rest) => { const r = choose57(p, v, h, ...rest), [a, b] = roofRes(p, v, h, r); event('roof-why', p, `${p.name}: ${r.roof}: ${r.why}`, a, null); event('roof-needs', p, `${p.name}: ${r.roof}: ${r.why}`, b, null); return r; };
+    const rework = C.reroofWork; if (rework) C.reroofWork = (p, b, ...rest) => { const by = new Set([...Object.keys(b.re ? b.re.by : {}), String(p.id)]), first = S.next, r = rework(p, b, ...rest); for (const e of S.events.filter((x) => x.id >= first && x.type === 'built' && x.d && x.d.roof)) event('reroof-done', p, e.text, reroofRes(e, b, by.size), null); return r; };
     const heal = F.heal; if (heal) F.heal = (p, id, ...rest) => {
       const q = S.people.find((x) => x.id === id && !x.gone); let res = null;
       if (!q) res = ['patient-gone', `${C.anyone(id)?.name ?? '#' + id} is dead or gone`];
@@ -2545,6 +2556,68 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       event('saying-kept', CHRON, told, kept ? null : ['dropped-saying', 'a saying nobody does'], null);
     }
   }
+  // (build 57) a roof choice: every true thing the household could have said, written as the sim writes it; the reason
+  // given must be made of these and nothing else, and the choice must follow the needs in their order.
+  function roofRes(p, v, h, r) {
+    const st = v.stock, se = w.calendar().season, home = S.buildings.find((b) => b.id === p.home && !b.gone), roofed = !!h || (home && home.kind === 'hut' && home.prog >= 1);
+    const days = Math.floor(C.foodDays(v)), fire = Math.ceil(C.woodFor()), wood = Math.floor(st.wood), wantF = ROOFS.foodWanted(se);
+    const adults = S.people.filter((q) => !q.gone && q.village === v.id && q.age >= ADULT), mine = (b) => b.owner === p.id || (p.spouse && b.owner === p.spouse) || b.id === p.home || (h && b.id === h.id);
+    const shingled = S.buildings.filter((b) => b.v === v.id && b.kind === 'hut' && !b.gone && b.prog >= 1 && b.roof === 'shingle' && !mine(b));
+    const splitters = adults.filter((q) => Math.max(q.skill.wood, q.skill.craft) >= ROOFS.SPLITTER), sea = se === 2 ? ' before winter' : se === 3 ? ' in winter' : '';
+    const T = [];      // [clause, kind]
+    if (!roofed) T.push(home && home.kind === 'tent' ? ['the household slept under canvas and wanted the quickest roof', 'need'] : ['the household had no roof over its head and wanted the quickest roof', 'need']);
+    if (days < wantF) T.push([`${days < 1 ? 'the stores were empty' : `the stores held only ${days === 1 ? "one day's" : `${NUM(days)} days'`} food`}${sea}`, 'need']);
+    if (wood < fire) T.push([`the woodpile held ${NUM(wood)}, short of the ${NUM(fire)} the fire wants laid by`, 'need']);
+    if (wood - fire >= ROOFS.SHINGLE_WOOD) { T.push([`wood to spare (${NUM(wood)} in the pile)`, 'can']); if (v.firsts.harvest) T.push([`wood to spare after the harvest (${NUM(wood)} in the pile)`, 'can']); }
+    else T.push([`the woodpile (${NUM(wood)}) had too little to spare for shingles`, 'cannot']);
+    for (const q of splitters) T.push([`${q.name} can split shingles`, 'can']);
+    if (v.has.smithy) T.push(['the smithy can forge a froe to split them', 'can']);
+    if (!splitters.length) T.push([`nobody in ${v.name} can split shingles`, 'cannot']);
+    for (const b of shingled) { const o = S.people.find((q) => q.id === b.owner && !q.gone); T.push([o ? `${o.name}'s roof is shingled` : "a neighbour's roof is shingled", 'can']); }
+    if (shingled.length) T.push(["a neighbour's roof is shingled", 'can']);
+    if (v.head === p.id) T.push([`${p.name} is the head of ${v.name}`, 'can']);
+    if (p.renown >= ROOFS.RENOWNED) T.push([`${p.name} is well thought of`, 'can']);
+    if (!shingled.length) T.push([`nobody in ${v.name} had a shingled roof to match`, 'cannot']);
+    if (st.thatch >= ROOFS.STRAW_AT_HAND) T.push(['straw was to hand', 'from']);
+    if (S.nodes.some((n) => n.type === 'reed' && n.n >= 1 && Math.abs(n.x - v.x) < 60 && Math.abs(n.z - v.z) < 60)) T.push(['reeds grow by the water nearby', 'from']);
+    // the reason, read clause by clause
+    let rest = r.why, said = []; const byLen = T.slice().sort((a, b) => b[0].length - a[0].length);
+    while (rest) { const m = byLen.find(([c]) => rest.startsWith(c) && (rest.length === c.length || /^,( and)? /.test(rest.slice(c.length)))); if (!m) break; said.push(m); rest = rest.slice(m[0].length).replace(/^,( and)? /, ''); }
+    const a = rest ? ['untrue', `"${rest}" is not so (the woodpile ${wood}, the fire wants ${fire}, ${days} days' food)`] : null;
+    // the needs, in order: shingles only with all met, a splitter, means and a reason to want them
+    const needs = T.filter((x) => x[1] === 'need'), can = (s) => T.some((x) => x[1] === 'can' && x[0].includes(s));
+    let b = null;
+    if (r.roof === 'shingle') { if (needs.length) b = ['need-unmet', `shingles while ${needs[0][0]}`]; else if (wood - fire < ROOFS.SHINGLE_WOOD) b = ['no-spare', `the woodpile held ${wood} and the fire wants ${fire}`]; else if (!splitters.length && !v.has.smithy) b = ['no-splitter', 'nobody could split them']; else if (!shingled.length && v.head !== p.id && !(p.renown >= ROOFS.RENOWNED)) b = ['no-reason', 'no neighbour under shingles and no standing']; }
+    else if (r.roof === 'thatch') { if (!said.some((x) => x[1] === 'need' || x[1] === 'cannot')) b = ['no-want', 'thatch with nothing said that stood in the way of shingles']; else if (needs.length && said[0] && said[0][1] !== 'need') b = ['need-unsaid', `${needs[0][0]}, and the line does not say so first`]; else if (!needs.length && wood - fire >= ROOFS.SHINGLE_WOOD && (splitters.length || v.has.smithy) && (shingled.length || v.head === p.id || p.renown >= ROOFS.RENOWNED)) b = ['could-have', 'every want was met: shingles were there to be had']; }
+    else b = ['no-roof', `the roof chosen is ${r.roof}`];
+    if (!b && needs.length && said[0] && said[0][0] !== needs[0][0]) b = ['need-order', `the first need was ${needs[0][0]}`];
+    return [a, b];
+  }
+  function reroofRes(e, b, workers) {
+    if (b.roof !== e.d.roof) return ['roof', `the hut's roof is ${b.roof}`];
+    const m = e.text.match(/(?:with (\d+) others? to help|and (\d+) others? (?:re-thatched|shingled))/), said = m ? +(m[1] || m[2]) + 1 : 1;
+    if (said !== workers) return ['workers', `${workers} worked on it`];
+    if (b.re) return ['unfinished', 'the work on the roof is still under way'];
+    if (b.rt !== e.t) return ['when', 'the roof was not laid that hour'];
+    if (!b.rw || !b.rw.re) return ['record', 'the hut keeps no record of the roof done again'];
+    return null;
+  }
+  // the roof as the cards say it, read once a day for every hut of the second land
+  let day57 = -1;
+  function roofCards() {
+    for (const b of S.buildings) {
+      if (b.kind !== 'hut' || b.gone) continue; const L = ROOFS.roofLines(b, S.t); if (!L) continue; let res = null;
+      const word = b.roof === 'shingle' ? 'Shingled' : 'Thatched', age = (S.t - (b.rt ?? b.t)) / YEAR_H;
+      if (b.rw && !b.rw.old && L.why !== `${word}: ${b.rw.why}.`) res = ['why', `the record says ${b.roof}: ${b.rw.why}`];
+      else if (b.rw && b.rw.old && (b.roof !== 'thatch' || L.why !== 'Thatched before records were kept.')) res = ['old', `an old hut's roof is ${b.roof}`];
+      else if (b.prog >= 1 && !b.re && b.rw && b.roof !== 'shingle') {
+        const want = age >= 4 ? 'The thatch is worn through and lets the rain in.' : age >= 2 ? `The thatch is ${NUM(Math.floor(age))} years old, grey and mossy; it keeps the rain out about four years.` : 'The thatch is new.';
+        if (L.state !== want) res = ['age', `the thatch is ${age.toFixed(2)} years old`];
+      }
+      event('roof-card', CHRON57, `${b.id}: ${L.why} ${L.state}`, res, null);
+    }
+  }
+  const CHRON57 = { name: '(a hut)', family: '', age: 30, id: 0 };
   let moved43 = S.next - 1;
   // (build 54) the second land: bridge lines as they are written, and the known pieces against where people have been
   let ev54 = 0, hour54 = -1; const seen54 = new Map(), founders54 = new Set(S.people.map((p) => p.id));
@@ -2594,6 +2667,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
     if ((S.gen || 1) >= 2 && LAND && LAND.knownMask && S.known) look54();
+    if (ROOFS && (S.gen || 1) >= 2 && Math.floor(S.t / 24) !== day57) { day57 = Math.floor(S.t / 24); roofCards(); }
     if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); }      // (build 51: once a day)
     if (C.shelter) look41();
     // (build 43) a household the lightning drove off: each one's reason, as the line keeps it (read once, as it comes)
@@ -3630,6 +3704,17 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       } finally {
         q.sick = keep.qs; [p.x, p.z, p.task, p.spouse, p.leg, p.in] = keep.p; [r.x, r.z, r.leg, r.in, r.asleep] = keep.r; q.task = keep.q[0];
       }
+    }
+    // (build 57) a roof choice read clause by clause, and the needs in their order
+    if (ROOFS && C.chooseRoof) {
+      const a = S.people.find((x) => !x.gone && x.age >= ADULT && x.village === v.id), wood = Math.floor(v.stock.wood);
+      const real = C.chooseRoof(a, v), [r0, n0] = roofRes(a, v, null, real);
+      ok('roof-why: the sim\'s own choice passes', !r0 && !n0, String(r0 || n0) + ': ' + real.why);
+      ok('roof-why: a woodpile miscounted fails', (roofRes(a, v, null, { roof: 'thatch', why: `the woodpile (${NUM(wood + 3)}) had too little to spare for shingles` })[0] || [])[0] === 'untrue');
+      ok('roof-why: a splitter who is not there fails', (roofRes(a, v, null, { roof: 'thatch', why: 'Nobody Atall can split shingles' })[0] || [])[0] === 'untrue');
+      const home = S.buildings.find((b) => b.id === a.home), was = home && home.prog; if (home) home.prog = 0.5;
+      ok('roof-needs: shingles with no roof over their head fail', (roofRes(a, v, null, { roof: 'shingle', why: '' })[1] || [])[0] === 'need-unmet');
+      if (home) home.prog = was;
     }
     return out;
   }

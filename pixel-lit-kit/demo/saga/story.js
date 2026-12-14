@@ -181,7 +181,7 @@ export function storyOf(S, o = {}) {
       oc[i] = far;
       if ((e.type === 'founding' || e.type === 'head') && e.v != null && e.who.length) { let a = heads.get(e.v); if (!a) heads.set(e.v, a = []); a.push([e.t, e.who[0], e.id]); }
     }
-    const plans = new Map(); for (const b of S.buildings) if (b.ev) plans.set(b.ev, b);
+    const plans = new Map(); for (const b of S.buildings) { if (b.ev) plans.set(b.ev, b); if (b.re && b.re.ev) plans.set(b.re.ev, b); }      // (build 57: a roof being done again, by its own plan line)
     const tales = new Map(); for (const t of S.tales) tales.set(t.id, t);
     const wars = new Map(); for (const w of S.wars || []) wars.set(w.id, w);
     const courts = new Map(); for (const c of S.courts || []) courts.set(c.id, c);
@@ -368,6 +368,13 @@ export function storyOf(S, o = {}) {
       }
       case 'building': {
         const plan = of(L, 'plan')[0], built = of(L, 'built')[0], rec = plan && ix.plans.get(plan.id), open = !!plan && !built && !ix.builtOf.has(plan.id) && !!rec && rec.prog < 1;
+        // (build 57) a hut's roof done again: thatch laid anew, or shingles; open while the work on it goes on
+        if (plan && plan.d && plan.d.roof) {
+          const how = plan.d.roof === 'shingle' ? 'shingle' : 're-thatch';
+          if (!built) return { ...own(L[0]), open: !!rec && !!rec.re && rec.re.ev === plan.id };
+          const d = Math.round((built.t - plan.t) / DAY);
+          return done(`${P(plan.who[0]) || 'They'} set out to ${how} a hut in ${V(plan.v)}, and it was done ${d < 1 ? 'the same day' : d === 1 ? 'the next day' : `${t.days(plan, built)} days later`}`, false, built.id);
+        }
         if (!plan || !built) return { ...own(L[0]), open };
         const what = rec ? NAME[rec.kind] : (/marked out ground for ([^:.]+)[:.]/.exec(plan.text) || [])[1] || 'a building', d = Math.round((built.t - plan.t) / DAY);
         return done(`${P(plan.who[0]) || 'They'} marked out ground for ${what} in ${V(plan.v)}, and it was finished ${d < 1 ? 'the same day' : d === 1 ? 'the next day' : `${t.days(plan, built)} days later`}`, false, built.id);

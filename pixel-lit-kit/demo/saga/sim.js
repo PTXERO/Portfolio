@@ -16,6 +16,7 @@ import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=55';
 import { installStats, profiler, within, hashText } from './stats.js?b=55';
 import { installNaps, installKnown } from './land.js?b=55';
 import { installStory } from './story.js?b=55';
+import { installRoofs } from './roofs.js?b=55';
 
 export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=55';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
@@ -2453,12 +2454,14 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
 
   within(C, 'town', installTown);
   within(C, 'work', installWork);
+  within(C, 'town', installRoofs);
   within(C, 'wild', installWild);
   within(C, 'sickness', installSick);
   installStats(C);
   installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
+  C.roofRecords();                                                         // (build 57, the second land) huts from before roofs were chosen
 
   // --- time -----------------------------------------------------------------------
   const setNow = (ms) => { S.ms = ms; S.t = ms / MS; };

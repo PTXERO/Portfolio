@@ -324,6 +324,9 @@ export function installTown(C) {
     ['tools', 'smithy', (p, v, X) => !v.has.smithy && !X.kinds.smithy && X.other < X.limit && S.nodes.some((n) => n.type === 'ore' && dist(n.x, n.z, v.x, v.z) < 60)],
     ['dead', 'shrine', (p, v, X) => !v.has.shrine && !X.kinds.shrine && v.graves > 0 && v.pop >= 6 && X.other < X.limit],
     ['glory', 'monument', (p, v, X) => (v.has.monument || 0) < 2 && !X.kinds.monument && X.other < X.limit && S.t - (v.lastStone || -1e9) > YEAR * 2 && C.glory(v)],
+    // (build 57, the second land) a hut's old thatch letting the rain in, and the wish for shingles once the needs are met
+    ['leak', 'reroof', (p, v, X) => C.roofDue(p, v, 'leak')],
+    ['shingle', 'reroof', (p, v, X) => X.other < X.limit && C.roofDue(p, v, 'shingle')],
     ['ford', 'bridge', (p, v, X) => (S.gen || 1) >= 2 && !X.kinds.bridge && X.other < X.limit && v.pop >= 6 && S.t - v.founded >= 10 * 24 && S.t - (v.firsts.plan_bridge || -1e9) > 30 * 24],      // (a month at least between one bridge marked and the next; build 55: and the village has stood ten days, so its own people's wadings are what is counted)
   ];
   // How much ground the village needs under corn: a year of meals and a margin, at what a bed gave last time.
@@ -340,12 +343,13 @@ export function installTown(C) {
   const motive = (p, k) => (k === 'roof' ? roofWish(p)[0] : MOTIVE[k]), because = (p, k) => (k === 'roof' ? roofWish(p)[1] : BECAUSE[k]);
   const lower = (s) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));      // (a reason begins in lower case, but "I" stays "I")
   C.projects = (p, v, add, c) => {
-    const mine = p.proj && building(p.proj); if (mine && mine.prog < 1) return; p.proj = 0;
+    const mine = p.proj && building(p.proj); if (mine && (mine.prog < 1 || mine.re)) return; p.proj = 0;
     let X = null;
     for (const [k, kind, ok] of WANT) {
       const gr = p.gripe[k] || 0; if (gr < 1) continue;
       if (!X) { X = { doy: c.doy, kinds: {}, homes: 0, other: 0, fields: 0, fieldSites: 0, sheep: S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0), homeLimit: Math.max(2, Math.ceil(v.pop / 4)), limit: 1 + Math.floor(v.pop / 9) }; for (const b of S.buildings) { if (b.v !== v.id) continue; if (b.kind === 'field') { X.fields++; if (b.prog < 1) X.fieldSites++; } else if (b.prog < 1) { X.kinds[b.kind] = 1; if (b.kind === 'hut') X.homes++; else if (b.kind !== 'tent' && b.kind !== 'hearth') X.other++; } } }
       if (!ok(p, v, X)) continue;
+      if (kind === 'reroof') { add(0.5 + 0.25 * gr, C.roofLabel(k), () => C.proposeRoof(p, v, k), k === 'leak' ? 'the old thatch lets the rain in' : 'we could have shingles now'); continue; }
       add(0.55 + 0.25 * gr, `mark out ground for ${NAME[kind]}`, () => propose(p, v, kind, k), lower(motive(p, k)));
     }
   };
@@ -359,7 +363,7 @@ export function installTown(C) {
     const v = village(p.village); if (!fits(kind, x, z)) { note(p, 'Someone has taken the ground I wanted.'); return false; }
     const first = !v.firsts['plan_' + kind]; v.firsts['plan_' + kind] = 1;
     const ev = emit('plan', `${nm(p)}, ${because(p, k)}, marked out ground for ${NAME[kind]}${why.length ? `: ${why.join(' and ')}` : ''}.`, { who: [p.id], v: v.id, x, z, because: [p.gev?.[k], k === 'roof' ? v.cond.crowd : 0], w: first && kind !== 'tent' ? 2 : 1 });
-    const b = raise(v, kind, x, z, false, { owner: p.id, why: why.join(' and '), ev }); b.gripe = k;
+    const b = raise(v, kind, x, z, false, { owner: p.id, why: why.join(' and '), ev }); b.gripe = k; C.roofPlanned(p, v, b);
     p.proj = b.id; p.gripe[k] = 0; if (BUILD[kind].home) for (const q of household(p)) { q.gripe[k] = 0; if (q.age >= ADULT) q.proj = b.id; }
     if (kind === 'monument') v.lastStone = S.t;
     if (kind === 'pen') { v.px = x + 2; v.pz = z + 1.5; }
@@ -895,6 +899,7 @@ export function installTown(C) {
       if (v.spoiled > 2 && !v.has.store && p.seen && S.t - p.seen.t < 30) gripe(p, 'spoil', 0.07 + Math.min(0.1, v.spoiled / 200));
       if (p.coat <= 0 && W.base < 8) gripe(p, 'cold', 0.08);
     }
+    C.roofDaily(v);
     if (cal.doy >= 330 || cal.doy <= 95) { const fields = S.buildings.filter((b) => b.v === v.id && b.kind === 'field').length; if (fields < fieldsWanted(v)) for (const p of farmers) { gripe(p, 'seed', 0.5); if (p.gripe.seed >= 1) note(p, `${fields} fields will not feed ${v.pop} of us. We need ${fieldsWanted(v)}.`); } }
     // feast days
     const fest = C.festivalToday(v);
