@@ -3,12 +3,13 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane } from './props.js?b=55';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, DARK, SMITHY_ROOF } from './props.js?b=55';
+import { seenOnly } from '../../../src/bake.js?b=55';
 import { BUILD } from '../build.js?b=55';
 import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=55';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
-const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#a08655', '#7d6640'], LEAF = '#5a3f2c', WETCLAY = '#85523c', CUT = '#c9a877';
+const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = DARK ? ['#7c6747', '#574631'] : ['#a08655', '#7d6640'], LEAF = DARK ? '#4a3426' : '#5a3f2c', WETCLAY = DARK ? '#6e4434' : '#85523c', CUT = '#c9a877';
 const STRAW = '#c4a352', STRAW_DARK = '#8f7238', LINEN = '#ded5bd', SACK = '#b9a27a', SACK_DARK = '#8f7a56', MEAT = '#9a3f38', BONE = '#e6dcc0';
 
 const part = (geometry, color, kind = 'matte') => { const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color })); m.userData.kind = kind; return m; };
@@ -147,18 +148,66 @@ function roofing(S, stage, spec) {
 }
 // The house's own looks (build 25): a window, dark or lit from within; the dark of the doorway, warm when lit.
 const INSIDE_LIT = '#8a5428';
-const windowAt = (S, stage, w, h, x, y, z, turn = 0) => S.add(at(pane(w, h, S.look.lit), x, y, z, 0, turn, 0), stage, 'whole');
-const leaf = (dw, dh) => set(box(dw, dh, 0.05, LEAF), at(box(dw, 0.05, 0.064, P.timberDark), 0, dh * 0.24, 0), at(box(dw, 0.05, 0.064, P.timberDark), 0, -dh * 0.24, 0));
+const windowAt = (S, stage, w, h, x, y, z, turn = 0) => {
+  const g = pane(w, h, S.look.lit);
+  if (DARK) { const sh = createHeap(), c = HOUSE[S.look.house ?? 0].shutter; for (const s of [-1, 1]) block(sh, s * (w * 0.75 + 0.05), 0, 0.02, w * 0.5, h + 0.06, 0.03, c); g.add(sh.seen()); }       // the shutters, folded back
+  return S.add(at(g, x, y, z, 0, turn, 0), stage, 'whole');
+};
+const leaf = (dw, dh, c = LEAF) => set(box(dw, dh, 0.05, c), at(box(dw, 0.05, 0.064, P.timberDark), 0, dh * 0.24, 0), at(box(dw, 0.05, 0.064, P.timberDark), 0, -dh * 0.24, 0));
 // A doorway in a wall whose outer face is at z: dark within once the roof is on, a plank door when it is hung, and the same door swung outward.
 //   lean: [x, z, turn] where the door stands leaning while it waits to be hung.
 function doorway(S, roofStage, doorStage, [dx, dw, dh], z, { t = 0.07, y0 = 0, lean = null } = {}) {
   S.add(at(S.look.lit ? box(dw + 0.12, dh, 0.02, INSIDE_LIT, 'glow') : box(dw + 0.12, dh, 0.02, P.door), dx, y0 + dh / 2, z - t + 0.012), roofStage, 'whole');
-  S.add(at(leaf(dw, dh), dx, y0 + dh / 2, z + 0.02), doorStage, 'whole shut');
+  const c = DARK && S.look.house != null ? HOUSE[S.look.house].door : LEAF;
+  S.add(at(leaf(dw, dh, c), dx, y0 + dh / 2, z + 0.02), doorStage, 'whole shut');
   const a = -1.75, hx = dx - dw / 2, hz = z + 0.03;
-  S.add(at(leaf(dw, dh), hx + 0.5 * dw * Math.cos(a), y0 + dh / 2, hz - 0.5 * dw * Math.sin(a), 0, a, 0), doorStage, 'open');
+  S.add(at(leaf(dw, dh, c), hx + 0.5 * dw * Math.cos(a), y0 + dh / 2, hz - 0.5 * dw * Math.sin(a), 0, a, 0), doorStage, 'open');
   if (lean) S.add(at(set(at(leaf(dw, dh), 0, y0 + dh / 2 - 0.01, 0.1, -0.2, 0, 0)), lean[0], 0, lean[1], 0, lean[2] || 0, 0), doorStage, 'half');
 }
 const doorstep = (x, z, w = 0.54) => at(box(w, 0.05, 0.22, P.stoneDark), x, 0.025, z);
+
+// --- the dark timber look (art=dark, props.js DARK) -----------------------------------------------------------------
+// What makes the smithy read: stone at its foot, dark timber standing out of the wall, a roof whose courses and eaves
+// throw hard dark lines, a stack of stone above the roof, and warm light in a deep doorway. The homes and workshops take
+// the same: a course of stones round the foot of every daubed wall, dark braces in the near walls, smoke-dulled straw
+// or split shingles, and a stone chimney. All but the chimneys are for the eye only (seenOnly): they add nothing to what
+// a building's shadow costs. And each household's hut has one of three looks (statics.js houseOf): its roof, its
+// door's paint and the shutters beside its windows.
+const SHINGLE = '#4f3b2c';
+const HOUSE = [
+  { door: '#4a3426', shutter: '#3b2c22' },                       // the village's straw, a plank door
+  { door: '#36424a', shutter: '#2c373e' },                       // straw smoked and mossed, a door painted blue-grey
+  { door: '#5a2e26', shutter: '#47241e' },                       // split shingles (straw a shade darker on a round or long hut), an oxblood door
+];
+// The roof a household's hut wears: thatch in the village's colour, the same smoked dark and gone green with moss, or (on
+// a gabled hut) shingles as the smithy's.
+function roofLook(S, roof, canShingle = false) {
+  if (!DARK) return { tones: roofTones(roof) };
+  const h = S.look.house || 0;
+  if (h === 2 && canShingle) return { t: 0.07, pitch: 0.12, shingle: 0.22, tones: roofTones(SHINGLE, true) };
+  return { tones: roofTones(h === 1 ? mixHue(roof, '#3a4a2e', 0.55) : h === 2 ? mixHue(roof, '#2a2016', 0.22) : roof) };
+}
+// A course of stones round the foot of the walls whose outer faces are x = +-hw and z = cz +- hd, the doorway [dx, dw] left
+// open in the front wall: stones of two greys, not all the same height.
+function plinth(hw, hd, cz, [dx, dw], h = 0.2) {
+  const heap = createHeap(), t = 0.1;
+  let k = 0;
+  const run = (len, put) => { const n = Math.max(1, Math.round(len / 0.3)); for (let i = 0; i < n; i++) { const a = -len / 2 + (i + 0.5) * len / n; put(a, len / n - 0.012, h * (k % 3 === 1 ? 0.8 : k % 3 === 2 ? 1.12 : 1), k++ % 2 ? P.stone : P.stoneDark); } };
+  run(2 * hw, (a, l, hh, c) => block(heap, a, hh / 2, cz - hd + t / 2 - 0.03, l, hh, t, c));
+  run(2 * hd, (a, l, hh, c) => block(heap, -hw + t / 2 - 0.03, hh / 2, cz + a, t, hh, l, c));
+  run(2 * hd, (a, l, hh, c) => block(heap, hw - t / 2 + 0.03, hh / 2, cz + a, t, hh, l, c));
+  run(2 * hw, (a, l, hh, c) => { if (Math.abs(a - dx) < dw / 2 + l / 2 - 0.02) return; block(heap, a, hh / 2, cz + hd - t / 2 + 0.03, l, hh, t, c); });
+  return heap.seen();
+}
+// A stone chimney stack from y0 to y1 at x, z: dressed stone, a darker course every so often, a cap.
+function chimney(x, z, y0, y1, w = 0.28) {
+  const g = set(at(box(w, y1 - y0, w, P.stone), x, (y0 + y1) / 2, z), at(box(w + 0.07, 0.08, w + 0.07, P.stoneDark), x, y1 + 0.02, z)), bands = createHeap();
+  for (let y = y1 - 0.2; y > y0 + 0.15; y -= 0.22) block(bands, x, y, z, w + 0.012, 0.035, w + 0.012, P.stoneDark);
+  g.add(bands.seen());
+  return g;
+}
+// Dark timbers on the face of a wall: beams [x0, y0, z0, x1, y1, z1], for the eye only.
+const braces = (list, t = 0.055) => seenOnly(set(...list.map(([x0, y0, z0, x1, y1, z1]) => beam(x0, y0, z0, x1, y1, z1, t, P.timberDark))));
 
 // --- homes --------------------------------------------------------------------------------
 function hutGabled(S, roof) {
@@ -170,11 +219,14 @@ function hutGabled(S, roof) {
   S.add(set(at(box(0.35, 0.08, 0.06, P.timber), -0.685, 0.5, 0.76), at(box(0.95, 0.08, 0.06, P.timber), 0.385, 0.5, 0.76)), 2);
   walls(S, 3, weave, 0.04, 0.85, 0.75, 1.0, 0, D, { until: 4, inset: 0.015, far: 'leaves' });
   walls(S, 4, solid(P.daub), 0.07, 0.85, 0.75, 1.0, 0, D);
+  if (DARK) { S.add(plinth(0.85, 0.75, 0, D), 2); S.add(braces([[0.87, 0.2, 0.68, 0.87, 0.95, 0.1], [0.87, 0.42, -0.7, 0.87, 0.42, 0.7], [0.4, 0.22, 0.77, 0.8, 0.95, 0.77]]), 4, 'whole'); }
   roofFrame(S, 5, [-0.9, -0.3, 0.3, 0.9], 1.96, 1.9, 1.15, 1.0, 0);
   // the thatch overhangs the walls 0.28 at the eaves and 0.19 at the verges, its eaves high enough to leave the door and window in sight
-  roofing(S, 6, { xv: 1.04, ze: 1.03, ye: 1.1, yr: 2.18, tones: roofTones(roof), infill: { x: 0.85, z: 0.75, y: 1.0, color: P.daub, post: P.timber } });
-  S.add(at(box(0.16, 0.5, 0.16, P.stoneDark), 0.55, 1.95, -0.3), 7); S.add(doorstep(-0.3, 0.9), 7);
-  if (S.look.snow) S.add(at(box(0.2, 0.05, 0.2, P.snow), 0.55, 2.22, -0.3), 7, 'whole');
+  roofing(S, 6, { xv: 1.04, ze: 1.03, ye: 1.1, yr: 2.18, ...roofLook(S, roof, true), infill: { x: 0.85, z: 0.75, y: 1.0, color: P.daub, post: P.timber } });
+  if (DARK) { S.add(chimney(0.55, -0.32, 1.45, 2.5), 6, 'whole'); if (S.look.snow) S.add(at(box(0.37, 0.05, 0.37, P.snow), 0.55, 2.585, -0.32), 6, 'whole'); }
+  else S.add(at(box(0.16, 0.5, 0.16, P.stoneDark), 0.55, 1.95, -0.3), 7);
+  S.add(doorstep(-0.3, 0.9), 7);
+  if (S.look.snow && !DARK) S.add(at(box(0.2, 0.05, 0.2, P.snow), 0.55, 2.22, -0.3), 7, 'whole');
   windowAt(S, 7, 0.28, 0.24, 0.42, 0.62, 0.765); windowAt(S, 7, 0.26, 0.22, 0.86, 0.62, -0.35, PI / 2);
   doorway(S, 6, 7, D, 0.75, { lean: [0.3, 0.8] });
 }
@@ -187,11 +239,17 @@ function hutRound(S, roof) {
   const hurdle = (from, to) => { const g = new THREE.Group(), n = 8, h = 1.02; for (let i = 0; i < n; i++) g.add(ringWall(0.89 - 0.04 * (i + 1) / n, 0.89 - 0.04 * i / n, h * i / n, h * (i + 1) / n, from, to, WITHY[i % 2])); return g; };
   S.add(hurdle(...FAR), 3, 'leaves', 4); S.add(set(...NEAR.map((arc) => hurdle(...arc))), 3, '', 4);
   S.add(ringWall(0.88, 0.92, 0, 1.05, ...FAR, P.wattle), 4); S.add(set(...NEAR.map((arc) => ringWall(0.88, 0.92, 0, 1.05, ...arc, P.wattle))), 4);
+  if (DARK) {
+    // a ring of stones round its foot (none in the doorway), and two dark bands of the wall's withies showing through the daub
+    const stones = []; for (let i = 0; i < 10; i++) { const a0 = i / 10 * TAU, a1 = (i + 1) / 10 * TAU; if (a1 > TAU - G || a0 < G) { if (a0 < G && a1 > G) stones.push(ringWall(0.95, 0.96, 0, 0.19, G, a1, P.stoneDark)); else if (a0 < TAU - G && a1 > TAU - G) stones.push(ringWall(0.95, 0.96, 0, 0.17, a0, TAU - G, P.stone)); continue; } stones.push(ringWall(0.95, 0.96, 0, i % 3 === 1 ? 0.15 : 0.19, a0, a1, i % 2 ? P.stone : P.stoneDark)); }
+    S.add(seenOnly(set(...stones)), 2);
+    S.add(seenOnly(set(...[0.55, 0.85].flatMap((y) => [FAR, ...NEAR].map((arc) => ringWall(0.925, 0.925, y, y + 0.05, ...arc, P.timberDark))))), 4, 'whole');
+  }
   // roof poles from the wall head to a point, round a prop that stays inside
   S.add(at(cyl(0.05, 0.05, 1.1, P.timber, 6), 0, 1.6, 0), 5);
   const feet = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.31; feet.push([Math.cos(a) * 0.94, Math.sin(a) * 0.94]); }
   for (const [x, z] of farFirst(feet)) S.add(pole(x, 1.05, z, 0, 2.12, 0, 0.03, P.timberLight), 5);
-  const thatch = { r0: 1.22, ye: 1.03, yr: 2.33, sides: 10, capY: 1.87, tones: roofTones(roof) };
+  const thatch = { r0: 1.22, ye: 1.03, yr: 2.33, sides: 10, capY: 1.87, ...roofLook(S, roof) };
   thatched(S, 6, 'half', coneRoof, { ...thatch, half: true });
   thatched(S, 6, 'whole', coneRoof, { ...thatch, snow: S.look.snow });
   S.add(doorstep(0, 1.04), 7);
@@ -205,6 +263,7 @@ function hutLong(S, roof) {
   for (const x of [-0.9, -0.6, -0.1, 0.3, 0.9]) S.add(at(box(0.08, 0.92, 0.08, P.timber), x, 0.46, 0.5), 2);         // the front posts stand proud of the wall
   walls(S, 3, weave, 0.04, 0.9, 0.65, 0.9, cz, D, { until: 4, inset: 0.015, far: 'leaves' });
   walls(S, 4, solid(P.daub), 0.07, 0.9, 0.65, 0.9, cz, D);
+  if (DARK) { S.add(plinth(0.9, 0.65, cz, D), 2); S.add(braces([[0.92, 0.15, 0.42, 0.92, 0.85, -0.2], [0.92, 0.15, -0.72, 0.92, 0.85, -0.3]]), 4, 'whole'); }
   // The roof is a four-sided cone turned an eighth and squeezed front to back, so its corners are these (near, right, far, left) and its rafters must follow them.
   const C = [[0.783, 0.783], [1.004, -1.004], [-0.783, -0.783], [-1.004, 1.004]], mid = (i, j) => [(C[i][0] + C[j][0]) / 2, (C[i][1] + C[j][1]) / 2];
   const rafter = ([x, z]) => beam(x * 0.8, 0.93, cz + z * 0.8, 0, 1.9, cz, 0.07, P.timberLight);
@@ -213,7 +272,7 @@ function hutLong(S, roof) {
   S.add(set(at(box(0.06, 0.7, 0.06, P.timberDark), 0.2, 0.35, 0.92), at(box(0.06, 0.7, 0.06, P.timberDark), 0.8, 0.35, 0.92)), 5);
   // a hipped roof proper: a short ridge, four hips capped, the same pitch on every side; its eaves stand out 0.2 over
   // the walls and a band of daub fills up to the thatch above their heads; and a lean-to over the bench by the door
-  const tones = roofTones(roof), thatch = { cz, x0: 1.1, zb: cz - 0.85, zf: cz + 0.85, ye: 1.0, rx: 0.25, yr: 2.08, tones };
+  const { tones } = roofLook(S, roof), thatch = { cz, x0: 1.1, zb: cz - 0.85, zf: cz + 0.85, ye: 1.0, rx: 0.25, yr: 2.08, tones };
   thatched(S, 6, 'half', hipRoof, { ...thatch, half: true });
   const top = hipRoof(createHeap(), { ...thatch, snow: S.look.snow }), shell = hipRoof(createHeap(), { ...thatch, plain: true });
   const lean = [new THREE.Vector3(0.15, 0.68, 1.0), new THREE.Vector3(0.85, 0.68, 1.0), new THREE.Vector3(0.15, 0.86, 0.55), new THREE.Vector3(0.85, 0.86, 0.55)];
@@ -225,6 +284,7 @@ function hutLong(S, roof) {
   eave(top, lean[0], lean[1], { out: new THREE.Vector3(0, 0, 1), drop: 0.05, color: tones.eave });
   if (S.look.snow) snowCover(top, ...lean, { from: 0.2, lift: 0.02 });
   S.add(top.seen(), 6, 'whole'); S.add(shell.cast(), 6, 'whole');
+  if (DARK) { S.add(chimney(-0.5, cz - 0.35, 1.4, 2.32), 6, 'whole'); if (S.look.snow) S.add(at(box(0.37, 0.05, 0.37, P.snow), -0.5, 2.405, cz - 0.35), 6, 'whole'); }
   S.add(doorstep(-0.35, 0.65), 7);
   windowAt(S, 7, 0.2, 0.2, -0.74, 0.58, 0.505); windowAt(S, 7, 0.24, 0.2, 0.905, 0.56, -0.3, PI / 2);
   doorway(S, 6, 7, D, 0.5, { lean: [0.2, 0.56] });
@@ -262,7 +322,14 @@ function store(S) {
   walls(S, 4, solid(P.timberLight), 0.1, 1.3, 0.8, 1.05, cz, D, { y0: Y });
   S.add(at(box(0.8, 0.07, 0.08, P.timberDark), 0, 1.13, 0.78), 4, 'whole');
   roofFrame(S, 5, [-1.38, -0.69, 0, 0.69, 1.38], 2.9, 2.0, 1.1, 1.2, cz);
-  roofing(S, 6, { cz, xv: 1.45, ze: 1.0, ye: 1.2, yr: 2.3, tones: roofTones(P.thatch), infill: { x: 1.3, z: 0.8, y: 1.2, color: P.timberLight, post: P.timber } });
+  roofing(S, 6, { cz, xv: 1.45, ze: 1.0, ye: 1.2, yr: 2.3, ...(DARK ? { t: 0.07, pitch: 0.12, shingle: 0.24, tones: roofTones(SHINGLE, true) } : { tones: roofTones(P.thatch) }), infill: { x: 1.3, z: 0.8, y: 1.2, color: P.timberLight, post: P.timber } });
+  if (DARK) {
+    // the joints between the boards, and a dark sill along the footings
+    const j = createHeap(), H = 1.05; for (let x = -1.2; x < 1.25; x += 0.2) if (Math.abs(x) > 0.42) block(j, x, Y + H / 2, cz + 0.805, 0.022, H, 0.012, P.timberDark);
+    for (let z = cz - 0.68; z < cz + 0.75; z += 0.2) block(j, 1.305, Y + H / 2, z, 0.012, H, 0.022, P.timberDark);
+    block(j, 0, Y + 0.03, cz + 0.81, 2.6, 0.06, 0.03, P.timberDark); block(j, 1.31, Y + 0.03, cz, 0.03, 0.06, 1.6, P.timberDark);
+    S.add(j.seen(), 4, 'whole');
+  }
   doorway(S, 6, 4, D, 0.75, { t: 0.1, y0: Y });
   const goods = new THREE.Group();
   for (const [x, z, c] of [[0.75, 1.0, '#c9b48a'], [1.0, 0.95, '#b59a6e'], [0.88, 1.0, '#d9c8a0']]) goods.add(scaled(at(blob(0.2, c, x * 9, 1, 0.2), x, c === '#d9c8a0' ? 0.42 : 0.17, z), 1, 0.85, 0.8));
@@ -296,7 +363,8 @@ function well(S) {
   for (const x of [-0.42, 0.42]) S.add(at(box(0.07, 1.25, 0.07, P.timber), x, 0.62, 0), 4);
   S.add(at(cyl(0.04, 0.04, 0.9, P.timberDark, 6), 0, 1.02, 0, 0, 0, PI / 2), 4);
   S.add(set(at(box(0.02, 0.4, 0.02, ROPE), 0.1, 0.82, 0), at(cyl(0.09, 0.07, 0.14, P.timberLight, 7), 0.1, 0.6, 0)), 4);
-  S.add(at(gable(1.1, 0.8, 0.34, P.thatch), 0, 1.22, 0), 4, 'whole');
+  S.add(at(gable(1.1, 0.8, 0.34, DARK ? SHINGLE : P.thatch), 0, 1.22, 0), 4, 'whole');
+  if (DARK) S.add(seenOnly(set(at(box(1.14, 0.05, 0.1, P.timberDark), 0, 1.565, 0), at(box(1.13, 0.03, 0.05, P.timberDark), 0, 1.39, 0.205, -0.7, 0, 0))), 4, 'whole');
   if (S.look.snow) S.add(at(gable(1.06, 0.66, 0.28, P.snow), 0, 1.3, 0), 4, 'whole');
 }
 function oven(S) {
@@ -322,8 +390,8 @@ function smithy(S) {
   const side = (s) => set(...[-0.9, 0, 0.9].map((x) => beam(x, 1.02, -0.3 + s * 0.6, x, 1.46, -0.3, 0.06, P.timberLight)));
   S.add(set(at(box(0.07, 0.44, 0.07, P.timber), -0.9, 1.22, -0.3), at(box(0.07, 0.44, 0.07, P.timber), 0.9, 1.22, -0.3), at(box(1.86, 0.07, 0.07, P.timber), 0, 1.44, -0.3)), 3); S.add(side(-1), 3); S.add(side(1), 3);
   S.add(set(at(box(0.08, 1.0, 0.08, P.timber), -0.82, 0.5, 0.82), at(box(0.08, 1.0, 0.08, P.timber), 0.82, 0.5, 0.82)), 3); S.add(at(box(1.72, 0.06, 0.06, P.timber), 0, 0.92, 0.82), 3);
-  roofing(S, 4, { cz: -0.3, xv: 0.95, ze: 0.75, ye: 1.0, yr: 1.6, t: 0.07, pitch: 0.12, shingle: 0.22, tones: roofTones(P.timberDark, true), infill: { x: 0.85, z: 0.6, y: 1.0, color: P.timber } });
-  S.add(at(box(1.8, 0.06, 0.7, P.timberDark), 0, 1.02, 0.6, 0.16, 0, 0), 4, 'whole');
+  roofing(S, 4, { cz: -0.3, xv: 0.95, ze: 0.75, ye: 1.0, yr: 1.6, t: 0.07, pitch: 0.12, shingle: 0.22, tones: roofTones(SMITHY_ROOF, true), infill: { x: 0.85, z: 0.6, y: 1.0, color: P.timber } });
+  S.add(at(box(1.8, 0.06, 0.7, DARK ? SMITHY_ROOF : P.timberDark), 0, 1.02, 0.6, 0.16, 0, 0), 4, 'whole');
   if (S.look.snow) S.add(at(box(1.72, 0.04, 0.6, P.snow), 0, 1.07, 0.62, 0.16, 0, 0), 4, 'whole');
   S.add(set(at(cyl(0.16, 0.18, 0.36, P.timber, 8), 0.45, 0.18, 0.72), at(box(0.36, 0.12, 0.16, P.iron, 'metal'), 0.45, 0.42, 0.72), at(box(0.14, 0.08, 0.12, P.iron, 'metal'), 0.68, 0.43, 0.72)), 5);
   S.add(set(at(cyl(0.15, 0.13, 0.3, P.timberDark, 8), -0.72, 0.15, 0.78), at(cyl(0.13, 0.13, 0.02, '#3f6b9e', 8), -0.72, 0.3, 0.78)), 5);
@@ -378,7 +446,7 @@ function tower(S) {
   S.add(at(box(0.06, 0.34, 1.3, P.timber), 0.62, 2.94, 0), 4); S.add(at(box(1.3, 0.34, 0.06, P.timber), 0, 2.94, 0.62), 4);
   S.add(set(...[[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].map(([x, z]) => at(box(0.07, 0.85, 0.07, P.timber), x, 3.17, z))), 5, 'early');
   S.add(at(cyl(0.16, 0.1, 0.16, P.iron, 7, 'metal'), 0, 2.9, 0), 5, 'early');
-  S.add(at(cone(1.05, 0.45, P.thatch, 4), 0, 3.8, 0, 0, PI / 4, 0), 5, 'whole');
+  S.add(at(cone(1.05, 0.45, DARK ? SHINGLE : P.thatch, 4), 0, 3.8, 0, 0, PI / 4, 0), 5, 'whole');
   if (S.look.snow) S.add(at(cone(0.86, 0.37, P.snow, 4), 0, 3.865, 0, 0, PI / 4, 0), 5, 'whole');
   S.add(set(at(cone(0.13, 0.32, P.ember, 6, 'glow'), 0, 3.1, 0), at(cone(0.07, 0.2, P.flame, 5, 'glow'), 0, 3.06, 0)), 5, 'whole');
 }
@@ -425,8 +493,8 @@ export const BUILDING = {
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
 //   lit: the windows and the doorway glow (somebody awake inside after dark); snow: snow lies on the roof (build 25).
-export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a27a', lit = false, snow = false } = {}) {
-  const S = staged(BUILD[kind].steps.length, !!DOORS[kind]); S.look = { lit, snow };
+export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a27a', lit = false, snow = false, house = 0 } = {}) {
+  const S = staged(BUILD[kind].steps.length, !!DOORS[kind]); S.look = { lit, snow, house: kind === 'hut' ? house % 3 : null };
   switch (kind) {
     case 'hut': (variant === 1 ? hutRound : variant === 2 ? hutLong : hutGabled)(S, roof); break;
     case 'tent': tent(S, color); break;
