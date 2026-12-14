@@ -1,0 +1,363 @@
+{
+ "src": "09efc03ca2",
+ "dir": "/home/user/wt/b55/pixel-lit-kit/demo/saga",
+ "at": "2026-12-14T10:35:05.792Z",
+ "frames": 2,
+ "roundtrip": true,
+ "runs": {
+  "7:0:60": [
+   {
+    "day": 0,
+    "save": "31eedc760e98",
+    "text": "e6e88cfea288",
+    "bytes": 222482,
+    "agree": true
+   },
+   {
+    "day": 1,
+    "save": "6fa28ea3d6aa",
+    "text": "313f131c7959",
+    "bytes": 257007,
+    "agree": true
+   },
+   {
+    "day": 2,
+    "save": "f7c78a91e829",
+    "text": "98c9c27c890c",
+    "bytes": 260862,
+    "agree": true
+   },
+   {
+    "day": 5,
+    "save": "3d6dfd27cbb7",
+    "text": "13ada842995c",
+    "bytes": 269905,
+    "agree": true
+   },
+   {
+    "day": 10,
+    "save": "d85fff64161d",
+    "text": "8511515dda77",
+    "bytes": 282026,
+    "agree": true
+   },
+   {
+    "day": 20,
+    "save": "3df847ced842",
+    "text": "3a24aad995af",
+    "bytes": 304399,
+    "agree": true
+   },
+   {
+    "day": 30,
+    "save": "99eb03ef1f05",
+    "text": "db7e01425b3a",
+    "bytes": 304787,
+    "agree": true
+   },
+   {
+    "day": 45,
+    "save": "2046897f4432",
+    "text": "f2f03402a736",
+    "bytes": 312592,
+    "agree": true
+   },
+   {
+    "day": 60,
+    "save": "99bcbd30b4b1",
+    "text": "43665788afee",
+    "bytes": 324008,
+    "agree": true
+   }
+  ],
+  "1:0:60": [
+   {
+    "day": 0,
+    "save": "a70de431c04a",
+    "text": "c6420fc82e30",
+    "bytes": 226038,
+    "agree": true
+   },
+   {
+    "day": 1,
+    "save": "d172f02e4ed1",
+    "text": "a9546936e5cd",
+    "bytes": 262979,
+    "agree": true
+   },
+   {
+    "day": 2,
+    "save": "f3ece8a4c4bd",
+    "text": "d4c83b22d2d1",
+    "bytes": 277858,
+    "agree": true
+   },
+   {
+    "day": 5,
+    "save": "45edd6040620",
+    "text": "c3bd8657f436",
+    "bytes": 294037,
+    "agree": true
+   },
+   {
+    "day": 10,
+    "save": "15b90319609b",
+    "text": "507913cadc31",
+    "bytes": 319246,
+    "agree": true
+   },
+   {
+    "day": 20,
+    "save": "01ad8001c3bd",
+    "text": "599e6f2c5190",
+    "bytes": 332624,
+    "agree": true
+   },
+   {
+    "day": 30,
+    "save": "4f62a0205369",
+    "text": "83ac783b6f7a",
+    "bytes": 326909,
+    "agree": true
+   },
+   {
+    "day": 45,
+    "save": "e1e9b7d45eec",
+    "text": "5b01cc6b04fe",
+    "bytes": 326194,
+    "agree": true
+   },
+   {
+    "day": 60,
+    "save": "fdf2c3ab23f3",
+    "text": "dd69ee092110",
+    "bytes": 332548,
+    "agree": true
+   }
+  ],
+  "11:0:60": [
+   {
+    "day": 0,
+    "save": "1603a9e91d6a",
+    "text": "1145339ec895",
+    "bytes": 261760,
+    "agree": true
+   },
+   {
+    "day": 1,
+    "save": "e109a45b85e0",
+    "text": "eb4cfcebdadc",
+    "bytes": 298461,
+    "agree": true
+   },
+   {
+    "day": 2,
+    "save": "7960fe3fe3a2",
+    "text": "3a82622122b4",
+    "bytes": 307959,
+    "agree": true
+   },
+   {
+    "day": 5,
+    "save": "dcc6016d6e58",
+    "text": "1ca1ca9df4b7",
+    "bytes": 323135,
+    "agree": true
+   },
+   {
+    "day": 10,
+    "save": "414c8b98c007",
+    "text": "7084dd24b888",
+    "bytes": 349730,
+    "agree": true
+   },
+   {
+    "day": 20,
+    "save": "873ff49d3568",
+    "text": "aa311bd8d422",
+    "bytes": 371851,
+    "agree": true
+   },
+   {
+    "day": 30,
+    "save": "a860d26bf6c4",
+    "text": "6a1125038739",
+    "bytes": 377770,
+    "agree": true
+   },
+   {
+    "day": 45,
+    "save": "4d1c74a62169",
+    "text": "a1cd343ac025",
+    "bytes": 374704,
+    "agree": true
+   },
+   {
+    "day": 60,
+    "save": "12f69731dd77",
+    "text": "a1bf9af76361",
+    "bytes": 379072,
+    "agree": true
+   }
+  ],
+  "42:0:60": [
+   {
+    "day": 0,
+    "save": "a277ee5000b6",
+    "text": "8fac1f5a107f",
+    "bytes": 251683,
+    "agree": true
+   },
+   {
+    "day": 1,
+    "save": "262a66a29745",
+    "text": "d68bb7212638",
+    "bytes": 288049,
+    "agree": true
+   },
+   {
+    "day": 2,
+    "save": "ab5b44704c00",
+    "text": "8a2637863527",
+    "bytes": 304097,
+    "agree": true
+   },
+   {
+    "day": 5,
+    "save": "a055ca747a05",
+    "text": "db731c1836a8",
+    "bytes": 325550,
+    "agree": true
+   },
+   {
+    "day": 10,
+    "save": "ca819ec7033b",
+    "text": "84b853959ad1",
+    "bytes": 348297,
+    "agree": true
+   },
+   {
+    "day": 20,
+    "save": "7ce21715e48e",
+    "text": "9be6c13dfe9b",
+    "bytes": 373298,
+    "agree": true
+   },
+   {
+    "day": 30,
+    "save": "43e314c82f36",
+    "text": "bcc3e6fb5b92",
+    "bytes": 370368,
+    "agree": true
+   },
+   {
+    "day": 45,
+    "save": "c26928c04d67",
+    "text": "50b5c06f2fed",
+    "bytes": 366763,
+    "agree": true
+   },
+   {
+    "day": 60,
+    "save": "a16fa71e177c",
+    "text": "81836e4ea341",
+    "bytes": 351849,
+    "agree": true
+   }
+  ],
+  "7:0:190": [
+   {
+    "day": 0,
+    "save": "31eedc760e98",
+    "text": "e6e88cfea288",
+    "bytes": 222482,
+    "agree": true
+   },
+   {
+    "day": 1,
+    "save": "6fa28ea3d6aa",
+    "text": "313f131c7959",
+    "bytes": 257007,
+    "agree": true
+   },
+   {
+    "day": 2,
+    "save": "f7c78a91e829",
+    "text": "98c9c27c890c",
+    "bytes": 260862,
+    "agree": true
+   },
+   {
+    "day": 5,
+    "save": "3d6dfd27cbb7",
+    "text": "13ada842995c",
+    "bytes": 269905,
+    "agree": true
+   },
+   {
+    "day": 10,
+    "save": "d85fff64161d",
+    "text": "8511515dda77",
+    "bytes": 282026,
+    "agree": true
+   },
+   {
+    "day": 20,
+    "save": "3df847ced842",
+    "text": "3a24aad995af",
+    "bytes": 304399,
+    "agree": true
+   },
+   {
+    "day": 30,
+    "save": "99eb03ef1f05",
+    "text": "db7e01425b3a",
+    "bytes": 304787,
+    "agree": true
+   },
+   {
+    "day": 45,
+    "save": "2046897f4432",
+    "text": "f2f03402a736",
+    "bytes": 312592,
+    "agree": true
+   },
+   {
+    "day": 60,
+    "save": "99bcbd30b4b1",
+    "text": "43665788afee",
+    "bytes": 324008,
+    "agree": true
+   },
+   {
+    "day": 90,
+    "save": "14116b3cc716",
+    "text": "6820e2d01edf",
+    "bytes": 337761,
+    "agree": true
+   },
+   {
+    "day": 120,
+    "save": "f04cc5fd286b",
+    "text": "ae1171bc00d8",
+    "bytes": 341594,
+    "agree": true
+   },
+   {
+    "day": 150,
+    "save": "8e1caf5a5c99",
+    "text": "1ee7326db31d",
+    "bytes": 338343,
+    "agree": true
+   },
+   {
+    "day": 190,
+    "save": "09c21c1af74f",
+    "text": "0366f3a94d7a",
+    "bytes": 356137,
+    "agree": true
+   }
+  ]
+ },
+ "secs": 60.615
+}

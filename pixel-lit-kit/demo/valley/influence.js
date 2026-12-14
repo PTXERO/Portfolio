@@ -12,8 +12,8 @@
 //   the pool      how many, where they come from (one line), today's free points and ads, a pretend ad, what powers cost
 //   presses       powers.js asks press(k, x, z): the server takes the cost, chooses the moment and applies it
 // Every gain and every spend is animated on the counter (a chip rises or falls, the number rolls), and said in words.
-import { $, html, raw, px, because, setHtml, many } from './dom.js?b=54';
-import * as ad from './ad.js?b=54';
+import { $, html, raw, px, because, setHtml, many } from './dom.js?b=55';
+import * as ad from './ad.js?b=55';
 
 const DEV = 'emberwick-pool-device', ACCT = 'emberwick-account';
 const NAME = { lightning: 'Lightning', wolves: 'Wolves', star: 'Falling star', rain: 'Rain', bounty: 'Bounty', stranger: 'A new household', calm: 'Calm a storm', warn: 'Warn a village', heal: 'Help the sick' };
@@ -135,6 +135,14 @@ export function createInfluence(A) {
     draw();
     return j;
   }
+  // --- sand for the hourglass (hourglass.js, build 55): a grain a point, taken by the server only once it has fallen ------
+  async function sand(g) {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
+    const j = await ask('sand', { g, n });
+    if (j.ok && j.cost) animate(-j.cost);
+    draw();
+    return j;
+  }
   // who called an event's power, as the Chronicle says it: 'you', a generated name, 'a visitor' (a device without an
   // account), or null (not a press, or not known to this page)
   function calledBy(id) {
@@ -146,7 +154,7 @@ export function createInfluence(A) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.shared && pool && Date.now() >= pool.nextDay) refresh(); });
   setInterval(() => { if (!document.hidden && A.shared && pool && Date.now() >= pool.nextDay) refresh(); }, 60000);
   const I = {
-    refresh, press, calledBy, openPool, watchAd, animate, on: (fn) => hears.push(fn),
+    refresh, press, sand, calledBy, openPool, watchAd, animate, on: (fn) => hears.push(fn),
     get pool() { return pool; }, get st() { return st; }, get mine() { return mine; },
     cost: (k) => (pool && pool.costs ? pool.costs[k] : null),
     leave() { st = 'off'; draw(); },

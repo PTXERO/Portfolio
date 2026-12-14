@@ -4,23 +4,24 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=54';
-import { createMoments } from './moments.js?b=54';
-import { createFollows } from './follows.js?b=54';
-import * as read from './read.js?b=54';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=54';
-import * as people from './people.js?b=54';
-import * as stories from './stories.js?b=54';
-import * as away from './away.js?b=54';
-import * as tree from './tree.js?b=54';
-import * as powers from './powers.js?b=54';
-import * as tales from './tales.js?b=54';
-import * as you from './you.js?b=54';
-import * as tags from './tags.js?b=54';
-import * as map from './map.js?b=54';
-import * as intro from './intro.js?b=54';
-import * as share from './share.js?b=54';
-import * as influence from './influence.js?b=54';
+import { startWorld } from './world.js?b=55';
+import { createMoments } from './moments.js?b=55';
+import { createFollows } from './follows.js?b=55';
+import * as read from './read.js?b=55';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=55';
+import * as people from './people.js?b=55';
+import * as stories from './stories.js?b=55';
+import * as away from './away.js?b=55';
+import * as tree from './tree.js?b=55';
+import * as powers from './powers.js?b=55';
+import * as tales from './tales.js?b=55';
+import * as you from './you.js?b=55';
+import * as tags from './tags.js?b=55';
+import * as map from './map.js?b=55';
+import * as intro from './intro.js?b=55';
+import * as share from './share.js?b=55';
+import * as influence from './influence.js?b=55';
+import * as hourglass from './hourglass.js?b=55';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };
@@ -238,6 +239,7 @@ async function enterValley() {
   if (A.infl) { if (W.shared) A.infl.refresh(); else A.infl.leave(); }
 }
 async function leaveValley() { A.moments?.close?.(); }
+A.enterValley = async () => { await leaveValley(); await enterValley(); welcome(); drawTime(); nowAt = 0; drawNow(); A.relayout(); };
 let nowKey = '', nowAt = 0, nowC = null;
 await enterValley();
 markValley(); prefs.valley = W.shared ? 'shared' : 'mine';
@@ -252,10 +254,12 @@ const setAttr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k,
 function drawTime() {
   const c = read.clock(W.sim), st = W.state, k = st.skip;
   const shared = W.shared, speed = shared ? '' : W.replaying ? '' : k ? '' : st.rate === 0 ? ' · Paused' : st.rate === 1 ? '' : ` · ${st.rate}×`;
-  setHtml($('#timepill'), html`${c.dark ? IC.moon : IC.sun}<span><b class="clock">${c.time}</b> · ${c.part}${speed}</span>`);
-  setAttr($('#timepill'), 'aria-label', `Time: ${c.time}, ${c.part}, ${c.date}${speed}. Open the time control.`);
+  // (build 55) the shared valley on the real clock: its date is New York's, and its year the valley's own
+  const rc = A.hg && !W.replaying ? A.hg.clockWords() : null;
+  setHtml($('#timepill'), html`${c.dark ? IC.moon : IC.sun}<span><b class="clock">${c.time}</b> · ${rc ? rc.date : c.part}${speed}</span>`);
+  setAttr($('#timepill'), 'aria-label', rc ? `Time: ${rc.long}. Open the time control.` : `Time: ${c.time}, ${c.part}, ${c.date}${speed}. Open the time control.`);
   const live = $('#livepill');
-  if (shared) { const n = W.sharedNow.watchers, ok = W.sharedNow.st === 'live'; hide(live, false); setHtml(live, html`${ok ? raw('<i class="dot" aria-hidden="true"></i>') : ''}<span><b>${ok ? 'Live' : cap(W.sharedNow.st)}</b>${ok && n != null ? ` · ${n} watching` : ''}</span>`); } else hide(live, true);
+  if (shared && !(A.hg && A.hg.ageOpen)) { const n = W.sharedNow.watchers, ok = W.sharedNow.st === 'live'; hide(live, false); setHtml(live, html`${ok ? raw('<i class="dot" aria-hidden="true"></i>') : ''}<span><b>${ok ? 'Live' : cap(W.sharedNow.st)}</b>${ok && n != null ? ` · ${n} watching` : ''}</span>`); } else hide(live, true);
   // time let pass, or caught up: how far it has got, and a way to stop
   const bar = $('#replaybar');
   if (k && !W.replaying) { hide(bar, false); const done = Math.max(0, Math.min(100, Math.round(100 * (W.skipAt() - k.from) / Math.max(1, k.until - k.from)))); setHtml(bar, html`<div class="tx"><b>${k.away ? 'Catching up on the time you were away' : 'Skipping ahead'}</b><span>${c.date} · ${done}%</span></div><button class="btn light" data-act="stopSkip">Stop here</button>`); }
@@ -313,7 +317,7 @@ W.on('second', () => {
 W.on('skip', () => { drawTime(); });
 W.on('world', () => { nowC = null; if (shown && !W.replaying) A.redraw(); });
 
-for (const m of [influence, people, stories, away, tree, powers, tales, you, tags, map, intro, share]) m.install?.(A);
+for (const m of [influence, people, stories, away, tree, powers, tales, you, tags, map, intro, share, hourglass]) m.install?.(A);
 if (W.shared) A.infl.refresh();
 show(); drawTime(); drawNow();
 function welcome() {

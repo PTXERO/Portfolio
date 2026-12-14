@@ -20,10 +20,16 @@
 // copies stay the server's world. A snapshot says how many presses it holds (snap.gods): those are not applied again.
 // A press told too late to apply (the page's copy already past its moment) asks for the valley again.
 //
+// The real clock and the Turning (build 55): a valley on the real clock says so in every head and tick (clock 'et', its
+// glass, a Turning under way, the last Turnings; demo/saga/realclock.js). While it is turning the page's copy stands
+// still where the Turning began ({t:'turning'}); when it is done ({t:'turned'}) the server sends the valley a year on,
+// which the page opens in place of its copy. Sand added to the glass by anyone is told as {t:'sand', g, glass}: so many
+// grains, never who.
+//
 // The world the server sends is checked before it is opened: no more than the size it was announced at (and never more
 // than 16 MB unzipped), its hash the one the server kept with it, and no markup (no < or >, and no \u escapes, which
 // could hide them) in its text.
-import { tally, nextHour, HOUR } from '../tally.js?b=54';
+import { tally, nextHour, HOUR } from '../tally.js?b=55';
 
 // The server's address. (Set at deploy: server/DEPLOY.md.) ?server= may name another only on this machine, for the tests.
 export const SERVER = 'wss://emberwick-valley.ptxero.workers.dev';
@@ -151,7 +157,7 @@ export function connect(url, on) {
         if (!m.snap) { tick = { ms: m.ms, pace: 0, recv: performance.now(), st: m.st }; on.state?.(m); }
       } else if (m.t === 'tick') {
         if (head && head.snap && m.st === 'live') tick = { ms: m.ms, pace: m.pace, recv: performance.now(), st: m.st };
-        else if (m.st === 'paused' && tick) tick = { ms: m.ms, pace: 0, recv: performance.now(), st: m.st };
+        else if ((m.st === 'paused' || m.st === 'turning') && tick) tick = { ms: m.ms, pace: 0, recv: performance.now(), st: m.st };
         if (m.h) { theirs.set(m.h[0], m.h[1]); trim(theirs); compare(m.h[0]); }
         if (!head || !head.snap) on.state?.(m);
         on.tick?.(m);
@@ -162,6 +168,10 @@ export function connect(url, on) {
           on.told?.(gods[gods.length - 1]);
         }
       } else if (m.t === 'no') on.no?.(m);
+      // (build 55) the Turning begins (the copy stands where it began), is done (the valley a year on follows), sand
+      else if (m.t === 'turning' && Number.isInteger(m.from) && Number.isInteger(m.to)) { if (tick) tick = { ms: Math.min(tick.ms, m.from), pace: 0, recv: performance.now(), st: 'turning' }; on.turning?.(m); }
+      else if (m.t === 'turned' && Number.isInteger(m.from) && Number.isInteger(m.to)) on.turned?.(m);
+      else if (m.t === 'sand' && Number.isInteger(m.g) && m.glass && typeof m.glass === 'object') on.sand?.(m);
     };
     ws.onclose = (e) => {
       clearInterval(pinger);
@@ -218,7 +228,8 @@ export function stateLine(m) {
   }
   if (m.st === 'resting') return `${m.why || 'The valley is resting.'} My valley is here meanwhile.`;
   if (m.st === 'busy') return 'Too many pages are open to the shared valley from here. Close one and this page tries again.';
-  if (m.st === 'new') return 'A new shared valley is beginning.';
+  if (m.st === 'new') return 'A new age is beginning in the shared valley. The age before is kept, and can still be opened.';
+  if (m.st === 'turning') return 'The Turning: the shared valley is living a year in a moment.';
   if (m.st === 'bad') return m.why;
   if (m.st === 'down') return 'The shared valley cannot be reached just now. This page keeps trying; My valley is here meanwhile.';
   return '';

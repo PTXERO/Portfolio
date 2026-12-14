@@ -5,9 +5,9 @@
 // The shared valley (build 52): each power costs Influence (influence.js; the server's prices). The press goes to the
 // server, which takes the cost, chooses the moment it lands (a few seconds on) and tells every page; this page shows it
 // landing, then what came of it. A refusal says why, and when there will be enough. It cannot be taken back.
-import { createSim } from '../saga/sim.js?b=54';
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=54';
-import { flame, inWords } from './influence.js?b=54';
+import { createSim } from '../saga/sim.js?b=55';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=55';
+import { flame, inWords } from './influence.js?b=55';
 
 // what each power is, in a sentence a newcomer can read (what it does to the world is the simulation's: tip, from the belt)
 const P = {
@@ -60,6 +60,7 @@ function closedBody(A) {
     <div class="btnrow"><button class="btn ghost" data-act="closeSheet">Not now</button><button class="btn primary" data-act="valley" data-v="mine">Open My valley</button></div>`;
 }
 export function open(A) {
+  if (A.hg && A.hg.ageOpen) return A.toast('This is an age before, kept as it was: nothing can be done in it. Go back to the valley first.');
   if (A.W.replaying) return A.toast('A moment is being played again. Go back to now first.');
   if (A.shared && A.infl && !A.infl.pool && A.infl.st !== 'loading') A.infl.refresh(true).then(() => { if (A.sheetKind() === 'powers' && !aim && !landing) A.sheetBody(A.infl.pool ? listBody(A) : closedBody(A)); });
   A.openSheet({ title: 'Your powers', kind: 'powers', body: A.shared && A.infl && (A.infl.st === 'closed' || (A.infl.st === 'down' && !A.infl.pool)) ? closedBody(A) : listBody(A), closed: () => A.show() });

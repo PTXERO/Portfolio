@@ -16,7 +16,7 @@
 // Every check and every change of a pool happens in one synchronous stretch after the last await (the keyed hashes and
 // the session are worked out first): two asks at once for the same pool cannot both see the same balance. A press takes
 // its cost before the valley applies it, and gives it back if the valley does not act on it.
-import { INFLUENCE as I, COSTS, NAMES, etDay, etMidnightAfter, untilWords, checkPoolBody, adProof } from './influence.js';
+import { INFLUENCE as I, COSTS, NAMES, SAND_COST, etDay, etMidnightAfter, untilWords, checkPoolBody, adProof } from './influence.js';
 import { keyed, makeId } from './accounts.js';
 
 const answer = (status, body, headers = {}) => ({ status, body, headers });
@@ -73,7 +73,7 @@ export class Pools {
     const rateKey = `pool:${(await keyed(pepper, 'calls', id)).slice(0, 32)}`;
     const ticketHash = op === 'ad' && body.ticket ? await keyed(pepper, 'ad', body.ticket) : null;
     const newTicket = op === 'ad' && body.step === 'start' ? makeId() : null, newHash = newTicket ? await keyed(pepper, 'ad', newTicket) : null;
-    if (op === 'press') await v.ensure();                  // (the world in memory, before the synchronous stretch)
+    if (op === 'press' || op === 'sand') await v.ensure();      // (the world in memory, before the synchronous stretch)
     // --- from here to the press's own wait, nothing is awaited: the pool is read, checked and written in one go ---------
     if (!v.limitHit(rateKey, 'pool', this.limit('asksPerPool'), 600000)) return no(429, 'Too many asks for this pool; wait a few minutes.', {}, { 'retry-after': '600' });
     const now = this.now(), d = etDay(now);
@@ -91,6 +91,7 @@ export class Pools {
     const name = acct ? acct.name : '';
     if (op === 'pool') return answer(200, { ok: true, pool: this.view(p, now, s), granted, merged, made });
     if (op === 'ad') return this.ad(p, body, ticketHash, [newTicket, newHash], now, d, s);
+    if (op === 'sand') return this.sand(p, body, now, d, s, acct, rateKey);
     return this.press(p, body, now, d, s, acct, name, who, rateKey);
   }
 
@@ -185,6 +186,26 @@ export class Pools {
     return answer(200, { ok: true, k, cost: spent, given: giveBack ? cost : 0, how: done.how, no: done.no || '', ms: done.ms, seq: done.seq, events: done.events, landsIn: done.landsIn, pool: this.view(q, this.now(), s) });
   }
 
+  // Sand for the Turning's glass (build 55): a point a grain. Everything in one synchronous stretch: the pool checked, the
+  // valley asked whether its glass takes the sand (it says no, and why, when it is full, turning, or held by the three
+  // days, or when the grains would not bring the Turning sooner), and only then the cost taken and the spend kept.
+  sand(p, { g, n }, now, d, s, acct, rateKey) {
+    const v = this.v, cost = g * SAND_COST, next = etMidnightAfter(now);
+    if (this.sql.exec('SELECT 1 FROM spends WHERE pool = ? AND n = ?', p.id, n).toArray().length) return no(409, 'That was already added.', { pool: this.view(p, now, s) });
+    if (p.points < cost) return no(402, `${g} grain${g === 1 ? '' : 's'} cost${g === 1 ? 's' : ''} ${cost}; you have ${p.points}. Free points come at midnight in New York, in ${untilWords(next - now)}.`, { pool: this.view(p, now, s), short: cost - p.points, retryAt: next });
+    if (!v.limitHit(rateKey, 'presses', this.limit('pressesPerPool'), 600000)) return no(429, 'That is enough for a few minutes.', { pool: this.view(p, now, s) });
+    const r = v.sandIn(p.id, g);
+    if (!r.ok) return no(409, r.why, { pool: this.view(p, now, s), room: r.room ?? null });
+    p.points -= cost; this.put(p);
+    this.v.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT INTO spends (pool, n, power, cost, ms, day) VALUES (?, ?, ?, ?, ?, ?)', p.id, n, 'sand', cost, v.sim.S.ms, d);
+      this.sql.exec('DELETE FROM spends WHERE pool = ? AND rowid NOT IN (SELECT rowid FROM spends WHERE pool = ? ORDER BY rowid DESC LIMIT ?)', p.id, p.id, this.limit('spendsKept'));
+      if (acct) this.sql.exec('INSERT INTO counts (account, power, n) VALUES (?, ?, 1) ON CONFLICT (account, power) DO UPDATE SET n = n + 1', acct.id, 'sand');
+    });
+    v.wrote(acct ? 3 : 2);
+    return answer(200, { ok: true, g, cost, seq: r.seq, sooner: r.sooner, glass: r.glass, pool: this.view(p, now, s) });
+  }
+
   // --- an account's own (ledger.js: export and delete) ----------------------------------------------------------------
   ofAccount(id) {
     const p = this.row(`a:${id}`);
@@ -193,7 +214,7 @@ export class Pools {
   }
   eraseAccount(id) {
     const n = this.sql.exec('SELECT COUNT(*) AS n FROM spends WHERE pool = ?', `a:${id}`).one().n + this.sql.exec('SELECT COUNT(*) AS n FROM pools WHERE id = ?', `a:${id}`).one().n;
-    this.sql.exec('DELETE FROM spends WHERE pool = ?', `a:${id}`); this.sql.exec('DELETE FROM pools WHERE id = ?', `a:${id}`);
+    this.sql.exec('DELETE FROM spends WHERE pool = ?', `a:${id}`); this.sql.exec('DELETE FROM pools WHERE id = ?', `a:${id}`); this.sql.exec('DELETE FROM sand WHERE pool = ?', `a:${id}`);      // (build 55: its share of the glass's count of people, too)
     return n;
   }
   // device pools not seen for keepDays (the valley's first alarm of a UTC day)

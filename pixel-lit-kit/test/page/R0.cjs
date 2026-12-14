@@ -524,9 +524,10 @@ function stamps() {
   // how long a return to the ten-year valley takes on a phone)
   const ours = (f) => f.startsWith('prev/') || f === 'saga.html' || f === 'src/grass.js' || f === 'demo/saga.js' || f === 'demo/saga.css' || f.startsWith('demo/saga/page/') || f === 'demo/saga/tell.js' || f.startsWith('demo/saga/tell/') || /^demo\/saga\/(acts|props|stages|panel)\.js$/.test(f) || f === 'demo/diagnose.js' || f.startsWith('test/') || f === 'demo/saga/tally.js' || f === 'privacy.html' || f === 'tools/stamp.cjs' || f.startsWith('server/')
     // (and the redesign's new page: valley.html, its code in demo/valley/, and its three fonts; and build 53's land in
-    // pieces: world.js's rules from position alone and land.js, and the capacity probe; and build 54's bridges, build.js)
+    // pieces: world.js's rules from position alone and land.js, and the capacity probe; and build 54's bridges, build.js;
+    // and build 55's real clock and the Turning, realclock.js, which the server, the new page and the tests share)
     || f === 'valley.html' || f.startsWith('demo/valley/') || /^vendor\/fonts\/(dm-sans\.woff2|fraunces\.woff2|pixelify-sans\.woff2|VALLEY-FONTS-LICENSE)$/.test(f)
-    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {

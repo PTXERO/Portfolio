@@ -12,6 +12,14 @@
 // it. Brought back after a stop, the snapshot is opened and its hash checked against the one kept with it; then it is
 // lived on from there, and comes out the same world (test/restore.mjs).
 //
+// Build 55, the restart: a valley begun now is of the second land (createSim gen 2: rivers, lakes, bridges, the known
+// world) and keeps the real clock (CLOCK "et", demo/saga/realclock.js): its hour and day are New York's, one to one,
+// and every Sunday at 7 pm there (or sooner, by the sand watchers add: src/pools.js sand) it lives one valley year in a
+// moment, the Turning, lived in slices like its growing so that no alarm holds the object for long, and comes back on the
+// same date and hour a year older. A valley begun before build 55 keeps its pace (twelve) and its first land until the
+// owner begins a new age (owner op `newage`): the valley as it stands is archived read-only first (its last snapshot and
+// its stream, in the ages tables), and stays openable by anyone (GET /v/shared/ages, /v/shared/age?e=<epoch>).
+//
 // What it keeps: the world, its snapshot, the stream (the tallies and hashes of the hours, and later the presses), its
 // own counts for the day, the anonymous accounts (src/ledger.js: they live in this same object, so that there is only one
 // object to wake, to keep in memory and to count), and per-address counts for the day. It keeps no address: the front
@@ -25,10 +33,12 @@
 // of the day's caps the valley rests (fails closed) until 00:00 UTC, and says so with an `x-resting` header the front
 // remembers on every path.
 import { DurableObject } from 'cloudflare:workers';
-import { createSim } from '../../demo/saga/sim.js?b=42';
-import { MS } from '../../demo/saga/clock.js?b=42';
-import { tally, nextHour } from '../../demo/saga/tally.js?b=42';
-import { hashText } from '../../demo/saga/stats.js?b=42';
+import { createSim } from '../../demo/saga/sim.js?b=55';
+import { MS } from '../../demo/saga/clock.js?b=55';
+import { tally, nextHour } from '../../demo/saga/tally.js?b=55';
+import { hashText } from '../../demo/saga/stats.js?b=55';
+import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=55';
+import * as RC from '../../demo/saga/realclock.js?b=55';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
 import { Pools } from './pools.js';
@@ -53,9 +63,16 @@ export class Valley extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS snap (part INTEGER PRIMARY KEY, data BLOB NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS stream (ms INTEGER NOT NULL, kind TEXT NOT NULL, epoch INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (epoch, ms, kind))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS addr (who TEXT NOT NULL, k TEXT NOT NULL, d INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (who, k))');
+    // (build 55) the ages before, read-only: each one's last snapshot in parts and its stream; and the sand added since the
+    // last Turning, per pool (a pool's keyed id, as in src/pools.js, and its grains: to count how many added sand, never who)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS ages (epoch INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (epoch, part))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS agestream (epoch INTEGER NOT NULL, ms INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (epoch, ms, kind))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS sand (pool TEXT PRIMARY KEY, g INTEGER NOT NULL)');
     this.ledger = new Ledger(this);
     this.pools = new Pools(this, this.ledger); this.ledger.pools = this.pools;
     this.skew = 0;                          // (DEV only: the tests move the pools' clock, owner op `skew`)
+    // (DEV only: the tests set the real clock's "now": CLOCK_AT, a moment the server's start stands for, and owner op `clock`)
+    this.cskew = env.DEV === '1' && Number(env.CLOCK_AT) > 0 ? Number(env.CLOCK_AT) - Date.now() : 0;
     this.sim = null; this.v = null; this.snapMeta = null; this.snapParts = null; this.busy = false; this.restored = null;
     this.addr = new Map(); this.dirty = new Set(); this.flushedAt = 0;      // per-address counts: read through, written behind
     this.cost = [];                         // the last alarms: how long each took and how much world it lived (for the status)
@@ -67,6 +84,9 @@ export class Valley extends DurableObject {
 
   // --- settings --------------------------------------------------------------------------------------------------------
   get pace() { return this.v ? this.v.pace : 12; }
+  // (build 55) the real clock: the server's own clock, never a page's (the tests may move it, with DEV only)
+  now() { return Date.now() + (this.env.DEV === '1' ? this.cskew : 0); }
+  get real() { return !!this.v && this.v.clock === 'et'; }
   conf(k, d) { const v = Number(this.env[k]); return Number.isFinite(v) && v > 0 ? v : d; }
   limit(k) { return this.conf(`LIMIT_${k.toUpperCase()}`, LIMITS[k]); }
   meta(k) { const r = this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : null; }
@@ -150,7 +170,7 @@ export class Valley extends DurableObject {
     this.v = this.meta('valley');
     if (!this.v) return this.begin({});
     const sm = this.meta('snap');
-    if (!sm) return this.begin({ seed: this.v.seed, leadDays: (this.v.lead - 6 * MS) / DAYMS });      // (begun, but stopped before it was first kept)
+    if (!sm) return this.begin({ seed: this.v.seed, leadDays: this.v.leadDays ?? (this.v.lead - 6 * MS) / DAYMS, gen: this.v.gen || 1 });      // (begun, but stopped before it was first kept)
     const parts = this.sql.exec('SELECT data FROM snap ORDER BY part').toArray().map((r) => new Uint8Array(r.data));
     const text = await gunzip(new Blob(parts));
     this.sim = createSim({ state: text }); this.sim.listen(false);
@@ -160,12 +180,20 @@ export class Valley extends DurableObject {
     console.log(`valley ${this.v.epoch} brought back at ${this.sim.S.ms}: ${this.restored.ok ? 'the same world' : 'NOT the same world'}`);
   }
   // A new valley from a fresh seed (or the one given), lived ahead to its lead before anybody sees it.
-  async begin({ seed = 0, leadDays = 0, pace = 0, tried = null }) {
+  // (build 55) Of the second land (gen 2) unless asked otherwise, and on the real clock unless CLOCK is "pace": then it is
+  // lived ahead to the same date and hour as now in New York, as many years on as the lead (the year it opens in), and
+  // opens on it.
+  async begin({ seed = 0, leadDays = 0, pace = 0, tried = null, gen = 0 }) {
     const was = this.v || this.meta('valley');
     seed = seed || 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 2147483646);
-    const lead = Math.round((leadDays || this.conf('LEAD_DAYS', 3 * 365)) * DAYMS);
-    this.sim = createSim({ seed }); this.sim.listen(false);
-    this.v = { epoch: (was ? was.epoch : 0) + (tried && was ? 0 : 1), seed, state: 'growing', lead: this.sim.S.ms + lead, pace: pace || (was ? was.pace : this.conf('PACE', 12)), anchorMs: 0, anchorAt: 0, began: tried && was ? was.began : Date.now(), tried: tried || [] };
+    leadDays = leadDays || this.conf('LEAD_DAYS', 3 * 365);
+    gen = gen || Math.round(this.conf('GEN', 2));
+    const lead = Math.round(leadDays * DAYMS), real = (this.env.CLOCK || 'et') !== 'pace';
+    this.sim = createSim({ seed, gen }); this.sim.listen(false);
+    const opens = 1 + Math.round(leadDays / 365);
+    this.v = { epoch: (was ? was.epoch : 0) + (tried && was ? 0 : 1), seed, gen, state: 'growing', lead: real ? Math.max(this.sim.S.ms + MS, RC.aligned(this.now(), opens)) : this.sim.S.ms + lead, leadDays, pace: real ? 1 : pace || (was && !was.clock ? was.pace : this.conf('PACE', 12)), anchorMs: 0, anchorAt: 0, began: tried && was ? was.began : Date.now(), tried: tried || [],
+      ...(real ? { clock: 'et', opens, anchor: null, glass: null, turning: null, turns: [] } : {}) };
+    this.sql.exec('DELETE FROM sand');
     this.setMeta('valley', this.v);
     this.snapMeta = null; this.snapParts = null; this.lastTally = null;
     await this.keep(true);
@@ -174,12 +202,19 @@ export class Valley extends DurableObject {
   // The moment the world should be at now.
   goal(now = Date.now()) {
     const v = this.v;
+    if (v.clock === 'et') {
+      if (v.state === 'growing') return v.lead;
+      if (v.state === 'turning') return v.turning.to;
+      if (v.state === 'paused' || !v.anchor) return v.anchorMs;
+      return RC.goalOf(v.anchor, this.now());
+    }
     return v.state === 'growing' ? v.lead : v.state === 'paused' ? v.anchorMs : v.anchorMs + Math.max(0, Math.floor((now - v.anchorAt) * v.pace));
   }
   // Live the world toward its goal for at most `budget` ms of this machine's time, an hour of the world at most a stride
   // (each turn of the hour lands exactly on the hour, for the tally). Returns what it did.
   async live(budget) {
     const S = this.sim.S, t0 = Date.now(), m0 = S.ms; let hours = 0, kept = false;
+    if (this.real && this.v.state === 'growing') this.v.lead = Math.max(this.v.lead, RC.aligned(this.now(), this.v.opens));      // (the date it opens on moves on while it grows)
     let goal = this.goal(t0);
     while (S.ms < goal) {
       const to = Math.min(goal, nextHour(S.ms));
@@ -188,7 +223,7 @@ export class Valley extends DurableObject {
         hours++;
         const t = tally(S); this.lastTally = [S.ms, t];
         this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, 'tally', this.v.epoch, t); this.wrote(1);
-        const every = this.v.state === 'growing' ? 60000 : 300000;
+        const every = this.v.state === 'growing' || this.v.state === 'turning' ? 60000 : 300000;
         if (!this.snapMeta || Date.now() - this.snapMeta.at >= every) { await this.keep(); kept = true; }
         if (this.v.state === 'growing' && S.ms >= this.v.lead) break;
       }
@@ -196,24 +231,127 @@ export class Valley extends DurableObject {
       if (Date.now() - t0 >= budget) break;
       if (this.v.state === 'live') goal = this.goal();
     }
+    if (this.v.state === 'turning' && S.ms >= this.v.turning.to) { await this.turned(); kept = true; }
     // A valley that has emptied, or opens with too few to watch (a fresh seed can die out), is not opened: another seed
     // is tried in its place, up to five times, and the reason is kept with the valley (v.tried).
     const few = this.conf('OPEN_PEOPLE', 10);
     if (this.v.state === 'growing' && (S.people.length === 0 || (S.ms >= this.v.lead && S.people.length < few)) && (this.v.tried || []).length < 5) {
       const why = { seed: this.v.seed, day: Math.floor((S.ms - 6 * MS) / DAYMS), people: S.people.length, why: S.people.length ? `only ${S.people.length} alive when it was to open (fewer than ${few})` : 'everyone had died' };
       console.log(`valley ${this.v.epoch}: seed ${why.seed} not opened: ${why.why} on day ${why.day}; another seed is tried`);
-      const tried = [...(this.v.tried || []), why], lead = (this.v.lead - 6 * MS) / DAYMS;
-      await this.begin({ leadDays: lead, tried });
+      const tried = [...(this.v.tried || []), why], lead = this.v.leadDays ?? (this.v.lead - 6 * MS) / DAYMS;
+      await this.begin({ leadDays: lead, tried, gen: this.v.gen || 1 });
       return { lived: 0, hours, kept: true, took: Date.now() - t0, behind: this.goal() - this.sim.S.ms };
     }
-    if (this.v.state === 'growing' && S.ms >= this.v.lead) {
-      this.v.state = 'live'; this.v.anchorMs = S.ms; this.v.anchorAt = Date.now(); this.setMeta('valley', this.v);
+    if (this.v.state === 'growing' && S.ms >= this.v.lead && this.real && S.ms < RC.aligned(this.now(), this.v.opens) - MS) {      // (the date moved on while it grew: on to it)
+      this.v.lead = RC.aligned(this.now(), this.v.opens); this.setMeta('valley', this.v);
+    } else if (this.v.state === 'growing' && S.ms >= this.v.lead) {
+      this.v.state = 'live'; this.v.anchorMs = S.ms; this.v.anchorAt = Date.now();
+      if (this.real) { const now = this.now(); this.v.anchor = { ms: S.ms, w: RC.wall(now) - (RC.aligned(now, this.v.opens) - S.ms) }; this.v.glass = RC.freshGlass(now); }
+      this.setMeta('valley', this.v);
       await this.keep(); kept = true;
       console.log(`valley ${this.v.epoch} opened at ${S.ms}`);
       for (const ws of this.watchers()) { const at = ws.deserializeAttachment(); if (at && at.id) this.sendWorld(ws, 'hi'); }      // (those who waited while it grew)
     }
+    if (this.v.state === 'turning') { this.v.turning.busy = (this.v.turning.busy || 0) + (Date.now() - t0); this.v.turning.alarms = (this.v.turning.alarms || 0) + 1; this.setMeta('valley', this.v); }
     return { lived: S.ms - m0, hours, kept, took: Date.now() - t0, behind: this.goal() - S.ms };
   }
+
+  // --- the Turning (build 55) -----------------------------------------------------------------------------------------
+  // It begins: the valley is lived up to now first; then it is to live on one valley year, to the same date and hour in
+  // New York a year on (realclock.js nearest), in slices at each alarm as it grew at first (an alarm lives at most
+  // SLICE_MS of it, half a second apart, so no one request holds the object long), and no page is sent it until it is done:
+  // they are told it is under way. The world as it stood is kept first, so a server stopped in the middle goes on from it.
+  async turn(why) {
+    if (!this.real || this.v.state !== 'live') return false;
+    await this.live(this.conf('SLICE_MS', 5000));                        // (up to now first)
+    if (this.v.state !== 'live') return false;
+    const now = this.now(), S = this.sim.S, from = S.ms, g = this.v.glass || RC.freshGlass(now);
+    const to = RC.turnTarget(now, from);
+    this.v.state = 'turning';
+    this.v.turning = { from, to, at: now, next: S.next, year: calendarOf(to / MS).year, why, sand: g.sand, people: this.sandPeople(), n: g.n + 1, busy: 0, alarms: 0 };
+    this.setMeta('valley', this.v);
+    this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', from, 'turn', this.v.epoch, JSON.stringify({ n: g.n + 1, from, to, at: now, why, sand: g.sand })); this.wrote(1);
+    await this.keep();
+    console.log(`valley ${this.v.epoch}: the Turning ${g.n + 1} begins (${why}): ${from} to ${to}`);
+    this.broadcast({ t: 'turning', ...this.clockHead().turning, why });
+    return true;
+  }
+  // It is done: the year lived stands for the moment the Turning began, so the valley lives on from there to now (the
+  // minutes the Turning took, caught up at once); the glass starts again from that moment, empty; every page is sent the
+  // valley a year on.
+  async turned() {
+    const v = this.v, t = v.turning;
+    v.anchor = { ms: t.to, w: RC.wall(t.at) - (RC.nearest(t.at, t.to) - t.to) };
+    v.state = 'live';
+    const rec = { n: t.n, at: t.at, done: this.now(), from: t.from, to: t.to, year: t.year, next: t.next, why: t.why, sand: t.sand, people: t.people, busy: t.busy, alarms: t.alarms };
+    v.turns = [...(v.turns || []), rec].slice(-10);
+    v.glass = RC.freshGlass(t.at, t.n); v.turning = null;
+    this.sql.exec('DELETE FROM sand');
+    this.setMeta('valley', v);
+    this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', t.to, 'turned', v.epoch, JSON.stringify(rec)); this.wrote(2);
+    await this.keep();
+    console.log(`valley ${v.epoch}: the Turning ${t.n} done, ${t.alarms} alarms, ${t.busy} ms busy`);
+    this.broadcast({ t: 'turned', ...rec });
+    for (const ws of this.watchers()) { const at = ws.deserializeAttachment(); if (at && at.id) this.sendWorld(ws, 'hi'); }
+  }
+  // Sand for the glass, from a pool (src/pools.js has checked the pool, and takes its cost only if this says yes). All
+  // in one synchronous stretch. -> { ok, seq, g, glass, sooner } or { ok: false, why }
+  sandIn(pool, g) {
+    const v = this.v, now = this.now();
+    if (!this.real || !v.glass) return { ok: false, why: 'This valley has no hourglass yet: it keeps its old pace until the new age begins. Nothing was spent.' };
+    if (v.state === 'turning') return { ok: false, why: 'The Turning is under way: the glass is being turned over. Nothing was spent.' };
+    if (v.state !== 'live') return { ok: false, why: 'The valley is not open yet. Nothing was spent.' };
+    const gl = v.glass, room = RC.room(gl, now), at = RC.turnAt(gl);
+    if (room <= 0) return { ok: false, why: `The glass is full: it turns ${RC.etWords(at).day} at ${RC.etWords(at).time} in New York. Nothing was spent.` };
+    if (g > room) return { ok: false, why: `The glass can take only ${room} more grain${room === 1 ? '' : 's'} now. Nothing was spent.`, room };
+    const soon = RC.sooner(gl, g);
+    if (soon <= 0) return { ok: false, why: `The glass cannot turn sooner than three days after the last Turning: ${RC.etWords(at).date} at ${RC.etWords(at).time} in New York. Sand would not bring it sooner, so nothing was spent.` };
+    gl.sand += g; v.sandSeq = (v.sandSeq || 0) + 1;
+    this.sql.exec('INSERT INTO sand (pool, g) VALUES (?, ?) ON CONFLICT (pool) DO UPDATE SET g = g + excluded.g', pool, g);
+    this.setMeta('valley', v);
+    this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', this.sim.S.ms, `sand${v.sandSeq}`, v.epoch, JSON.stringify({ g, sand: gl.sand, at: RC.turnAt(gl), sooner: soon })); this.wrote(3);
+    const m = { t: 'sand', seq: v.sandSeq, g, sooner: soon, glass: this.clockHead().glass };
+    this.broadcast(m);
+    return { ok: true, ...m };
+  }
+
+  // --- the ages before (build 55) ---------------------------------------------------------------------------------------
+  // A new age: the valley as it stands is kept first (a snapshot now), then copied, parts and stream, into the ages, read-
+  // only and for good; then a new valley is begun (of the second land, on the real clock). One-shot: the owner names the
+  // valley it ends (its number), so the same ask made twice does nothing the second time.
+  agesList() { return this.meta('ages') || []; }
+  async newAge({ confirm, seed = 0, leadDays = 0 }) {
+    const v = this.v;
+    if (confirm !== v.epoch) return { ok: false, why: `confirm must be the number of the valley this ends (${v.epoch})` };
+    if (!(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 31) || !(Number.isFinite(leadDays) && leadDays >= 0 && leadDays <= 20 * 365)) return { ok: false, why: 'seed is a whole number, leadDays 0 to 7300' };
+    if (v.state === 'growing') return { ok: false, why: 'the valley is still growing: there is no age to keep yet' };
+    if (v.state === 'turning') return { ok: false, why: 'a Turning is under way: ask again when it is done' };
+    if (this.agesList().some((a) => a.epoch === v.epoch)) return { ok: false, why: 'that age is kept already' };
+    if (v.state === 'live') await this.live(this.conf('SLICE_MS', 5000));
+    await this.keep();
+    const S = this.sim.S, sm = this.snapMeta, cal = calendarOf(S.ms / MS), t = tally(S);
+    const age = { epoch: v.epoch, seed: v.seed, gen: v.gen || 1, clock: v.clock || 'pace', began: v.began, ended: Date.now(), ms: S.ms, year: cal.year, day: cal.day,
+      hash: sm.hash, size: sm.size, gz: sm.gz, parts: sm.parts, tally: t, alive: S.people.filter((p) => !p.gone).length, villages: S.villages.filter((x) => x.pop > 0).map((x) => x.name).slice(0, 8), gods: v.gods || 0, turns: (v.turns || []).length };
+    const list = [...this.agesList(), age];
+    this.ctx.storage.transactionSync(() => {
+      this.snapParts.forEach((p, i) => this.sql.exec('INSERT OR REPLACE INTO ages (epoch, part, data) VALUES (?, ?, ?)', v.epoch, i, p));
+      this.sql.exec('INSERT OR REPLACE INTO agestream (epoch, ms, kind, data) SELECT epoch, ms, kind, data FROM stream WHERE epoch = ?', v.epoch);
+      this.setMeta('ages', list);
+    });
+    this.wrote(this.snapParts.length + 2 + Math.min(KEEP_STREAM, this.sql.exec('SELECT COUNT(*) AS n FROM agestream WHERE epoch = ?', v.epoch).one().n));
+    console.log(`valley ${v.epoch} kept as an age before (${age.size} bytes, year ${age.year}); a new age begins`);
+    await this.begin({ seed, leadDays, gen: 2 });
+    for (const ws of this.watchers()) try { ws.close(4010, 'A new age is beginning. The age before is kept and can still be opened.'); } catch { /* gone */ }
+    return { ok: true, kept: age, valley: this.v.epoch, seed: this.v.seed, gen: this.v.gen, clock: this.v.clock || 'pace', lead: this.v.lead };
+  }
+  // An age before, as kept: its parts, joined (gzipped save text, as a snapshot is sent).
+  ageBytes(epoch) {
+    const a = this.agesList().find((x) => x.epoch === epoch); if (!a) return null;
+    const parts = this.sql.exec('SELECT data FROM ages WHERE epoch = ? ORDER BY part', epoch).toArray().map((r) => new Uint8Array(r.data));
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out.length === a.gz ? out : null;
+  }
+
   // Keep the world: the snapshot replaced whole, with its hash, in one transaction.
   async keep(first = false) {
     const S = this.sim.S, text = this.sim.save(), bytes = await gzip(text), h = hashText(text);
@@ -239,13 +377,14 @@ export class Valley extends DurableObject {
     try {
       await this.ensure();
       const slice = this.conf('SLICE_MS', 5000);
+      if (this.real && this.v.state === 'live' && this.v.glass && this.now() >= RC.turnAt(this.v.glass)) await this.turn('glass');      // (build 55: the Turning comes)
       const r = this.v.state === 'paused' ? { lived: 0, hours: 0, took: 0, behind: 0 } : await this.live(slice);
       this.cost.push({ at: Date.now(), took: r.took, lived: r.lived, hours: r.hours, kept: !!r.kept, people: this.sim.S.people.length }); if (this.cost.length > 30) this.cost.shift();
       this.closeSilent();
       this.broadcast(this.tick());
       if (this.cleaned !== day.d) { this.cleaned = day.d; this.sql.exec('DELETE FROM addr WHERE d < ?', day.d - 1); this.pools.tidy(); }      // (yesterday's are kept a day, for CARRY)
       this.flush(true);
-      const tick = this.conf('TICK_MS', 10000), wait = this.v.state === 'growing' || r.behind > tick * this.pace ? 500 : tick;
+      const tick = this.conf('TICK_MS', 10000), wait = this.v.state === 'growing' || this.v.state === 'turning' || r.behind > tick * this.pace ? 500 : tick;
       await this.ctx.storage.setAlarm(Date.now() + wait);
     } catch (e) {
       console.log(`alarm failed: ${e && e.message}`);
@@ -254,11 +393,26 @@ export class Valley extends DurableObject {
   }
   tick() {
     const v = this.v, S = this.sim.S;
-    return { t: 'tick', st: v.state, ms: this.shownMs(), at: Date.now(), pace: v.state === 'live' ? v.pace : 0, h: this.lastTally, w: this.watchers().length, ...(v.state === 'growing' ? { lead: v.lead } : {}) };
+    return { t: 'tick', st: v.state, ms: this.shownMs(), at: Date.now(), pace: this.livePace(), h: this.lastTally, w: this.watchers().length, ...(v.state === 'growing' ? { lead: v.lead } : {}), ...this.clockHead() };
   }
+  // The pace the pages follow now: the valley's; on the real clock one, but none while the clocks have gone back an hour
+  // in November and the valley waits for them (its goal behind where it is).
+  livePace() { const v = this.v; if (v.state !== 'live') return 0; if (!this.real) return v.pace; return this.goal() >= this.sim.S.ms - 2000 ? 1 : 0; }
+  // (build 55) what the pages are told of the real clock and the glass: the clock, the year, the glass (when it last
+  // turned, its Sunday, the sand added, how many added it, when it turns as it stands), a Turning under way, and the
+  // Turnings so far (the last few). Nothing about anybody.
+  clockHead() {
+    const v = this.v; if (!this.real) return {};
+    const g = v.glass, now = this.now();
+    return { clock: 'et', now, year: calendarOf(this.sim.S.ms / MS).year, gen: v.gen || 1,
+      glass: g ? { last: g.last, due: g.due, sand: g.sand, n: g.n, fallen: RC.fallen(g, now), at: RC.turnAt(g), people: this.sandPeople() } : null,
+      turning: v.state === 'turning' ? { from: v.turning.from, to: v.turning.to, at: v.turning.at, ms: this.sim.S.ms, next: v.turning.next, year: v.turning.year } : null,
+      turns: (v.turns || []).slice(-3) };
+  }
+  sandPeople() { return this.sql.exec('SELECT COUNT(*) AS n FROM sand').one().n; }
   // The moment the watchers are told the world is at: never past where it should be by now (a press lives the server's
   // world a few seconds ahead, to the moment it lands; the pages are not hurried there with it).
-  shownMs() { const S = this.sim.S; return this.v.state === 'live' ? Math.min(S.ms, Math.max(this.goal(), this.v.anchorMs)) : S.ms; }
+  shownMs() { const S = this.sim.S; if (this.v.state === 'turning') return this.v.turning.from; return this.v.state === 'live' ? Math.min(S.ms, Math.max(this.goal(), this.v.anchorMs)) : S.ms; }
   watchers() { return this.ctx.getWebSockets('w'); }
   broadcast(m) { const s = JSON.stringify(m); for (const ws of this.watchers()) { const a = ws.deserializeAttachment(); if (a && a.id) try { ws.send(s); } catch { /* gone */ } } }
   // Connections are let go: one that never said hello (after 15 s); any after two hours (the page joins again at once);
@@ -294,6 +448,16 @@ export class Valley extends DurableObject {
         return json(this.status());
       }
       if (url.pathname.endsWith('/ws')) return this.join(request, who);
+      // (build 55) the ages before: a list, and one age's last snapshot (gzipped, as the snapshot of the valley is sent)
+      if (url.pathname.endsWith('/ages') || url.pathname.endsWith('/age')) {
+        if (this.resting) return json({ resting: true, why: 'The valley is resting until midnight (UTC): it has had as many visitors today as it can take for free.' }, 503, this.restingHeaders());
+        const one = url.pathname.endsWith('/age');
+        if (!this.limitHit(who, one ? 'age' : 'status', one ? 6 : this.limit('statusPerIp'), 600000)) return json({ why: 'Too many asks from here; try again in a few minutes.' }, 429);
+        const g = this.charge(who); if (g) return json(g.body, g.status, g.headers);
+        if (!one) return json({ ages: this.agesList() });
+        const bytes = this.ageBytes(Number(url.searchParams.get('e')));
+        return bytes ? new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=86400, immutable' } }) : json({ why: 'No such age.' }, 404);
+      }
       return json({ why: 'not here' }, 404);
     } finally { this.spent(t0, 5); this.flush(); }
   }
@@ -312,7 +476,7 @@ export class Valley extends DurableObject {
     return { valley: v.epoch, state: v.state, ms: S.ms, goal: this.goal(), pace: v.pace, people: S.people.length, villages: S.villages.filter((x) => x.pop > 0).length,
       lead: v.state === 'growing' ? { ms: v.lead, done: S.ms / v.lead } : null, watchers: this.watchers().length,
       kept: sm ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, size: sm.size, gz: sm.gz, parts: sm.parts } : null, tally: this.lastTally, restored: this.restored, seedsTried: v.tried || [],
-      cost: this.cost.slice(-10) };
+      cost: this.cost.slice(-10), gen: v.gen || 1, ...this.clockHead(), ages: this.agesList().map((a) => ({ epoch: a.epoch, year: a.year, ended: a.ended })) };
   }
   // A refused WebSocket is not taken here at all (no socket held by this object, so nothing keeps it awake): the answer
   // names the close code and its reason, and the front answers the page with a socket closed with them.
@@ -389,8 +553,9 @@ export class Valley extends DurableObject {
   // The valley as it is: how it stands now, then the kept snapshot in parts (binary), which the page lives on to now.
   sendWorld(ws, kind) {
     const v = this.v, S = this.sim.S, sm = this.snapMeta;
-    const head = { t: kind, valley: v.epoch, st: v.state, ms: this.shownMs(), at: Date.now(), by: this.callersRecent(), pace: v.state === 'live' ? v.pace : 0, h: this.lastTally, w: this.watchers().length,
-      ...(v.state === 'growing' ? { lead: v.lead, began: v.began } : {}), snap: sm && v.state !== 'growing' ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, parts: sm.parts, gz: sm.gz, size: sm.size, gods: sm.gods || 0 } : null };
+    const head = { t: kind, valley: v.epoch, st: v.state, ms: this.shownMs(), at: Date.now(), by: this.callersRecent(), pace: this.livePace(), h: this.lastTally, w: this.watchers().length,
+      ...(v.state === 'growing' ? { lead: v.lead, began: v.began } : {}), ...this.clockHead(), ages: this.agesList().map((a) => a.epoch),
+      snap: sm && v.state !== 'growing' && v.state !== 'turning' ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, parts: sm.parts, gz: sm.gz, size: sm.size, gods: sm.gods || 0 } : null };
     try {
       ws.send(JSON.stringify(head));
       if (head.snap) for (const p of this.snapParts) ws.send(p);
@@ -426,6 +591,7 @@ export class Valley extends DurableObject {
     try {
       await this.ensure();
       if (this.v.state === 'growing') return { ok: false, why: 'The valley is not open yet.' };
+      if (this.v.state === 'turning') return { ok: false, why: 'The Turning is under way: the valley is living its year. Nothing was spent.' };
       if (this.v.state === 'live') await this.live(this.conf('SLICE_MS', 5000));          // (up to now first)
       const S = this.sim.S, now = Date.now(), goal = this.goal(now), pace = this.v.state === 'live' ? this.v.pace : 0;
       const lead = this.conf('PRESS_LEAD_MS', 6000), r = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -461,6 +627,19 @@ export class Valley extends DurableObject {
   // who called the latest presses (event id, name; '' for a device without an account), for a page sent the valley
   callersRecent() { return this.sql.exec('SELECT event, name FROM callers ORDER BY event DESC LIMIT 60').toArray().map((r) => [r.event, r.name]); }
   async ownerDo(op, args) {
+    if (op === 'newage') return this.newAge(args);                     // (build 55: the valley kept as an age before, and a new one begun)
+    if (op === 'turn') { const ok = await this.turn('owner'); return ok ? { ok: true, turning: this.clockHead().turning } : { ok: false, why: this.real ? `the valley is ${this.v.state}` : 'this valley keeps the old pace: it has no Turning' }; }
+    if (op === 'clock' && this.env.DEV === '1') {                // (the tests: the real clock moved to a moment)
+      const ms = args.ms; if (!Number.isInteger(ms)) return { ok: false, why: 'ms' };
+      this.cskew = ms - Date.now(); return { ok: true, now: this.now() };
+    }
+    if (op === 'pace' && this.real) {                              // (on the real clock: 0 stops it, 1 lets it go on, catching up to the date)
+      const pace = args.pace; if (pace !== 0 && pace !== 1) return { ok: false, why: 'on the real clock, pace is 0 (paused) or 1' };
+      if (this.v.state === 'growing' || this.v.state === 'turning') return { ok: false, why: `the valley is ${this.v.state}` };
+      if (pace === 0) { await this.live(this.conf('SLICE_MS', 5000)); this.v.state = 'paused'; this.v.anchorMs = this.sim.S.ms; } else if (this.v.state === 'paused') this.v.state = 'live';
+      this.setMeta('valley', this.v); await this.keep(); this.broadcast(this.tick());
+      return { ok: true, pace, ms: this.sim.S.ms };
+    }
     if (op === 'pace') {
       const pace = args.pace;
       if (!(Number.isFinite(pace) && pace >= 0 && pace <= 120)) return { ok: false, why: 'pace is 0 (paused) to 120' };
@@ -480,7 +659,7 @@ export class Valley extends DurableObject {
       return { ok: true, valley: this.v.epoch, seed: this.v.seed };
     }
     if (op === 'keep') { await this.keep(); return { ok: true, ms: this.sim.S.ms, hash: this.snapMeta.hash }; }
-    if (op === 'hash') return { ok: true, seed: this.v.seed, valley: this.v.epoch, ms: this.sim.S.ms, hash: this.sim.hash(), tally: tally(this.sim.S), state: this.v.state };
+    if (op === 'hash') return { ok: true, seed: this.v.seed, gen: this.v.gen || 1, valley: this.v.epoch, ms: this.sim.S.ms, hash: this.sim.hash(), tally: tally(this.sim.S), state: this.v.state };
     if (op === 'to' && this.env.DEV === '1') {                  // (the tests: paused, and lived exactly to a moment)
       const ms = args.ms; if (!(Number.isInteger(ms) && ms >= this.sim.S.ms && ms - this.sim.S.ms <= 30 * DAYMS)) return { ok: false, why: 'a later moment, within 30 days' };
       this.v.state = 'paused'; this.v.anchorMs = ms; this.setMeta('valley', this.v);

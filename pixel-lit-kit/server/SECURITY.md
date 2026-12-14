@@ -4,7 +4,7 @@ What is defended: the world (that it is the server's and nobody else's to change
 daily allowance it runs on, the visitors' privacy, and the pages that show it. Each mitigation names the check that
 proves it: `test/security.mjs` (S*, P*, and H*, M*, L* for the findings of the attack review of 2026-12-13),
 `test/restore.mjs`, `test/same.mjs`, `test/watchers.mjs`, the page test `../test/page/SV.cjs`, the accounts'
-`test/accounts.mjs` (A*) and page test `../test/page/AC.cjs`, Influence's cheat checker `test/cheat.mjs` (C*), the stamp check `../test/page/R0.cjs`, and the repository
+`test/accounts.mjs` (A*) and page test `../test/page/AC.cjs`, Influence's cheat checker `test/cheat.mjs` (C*), the real clock's and the Turning's `test/turning.mjs` (T*), the stamp check `../test/page/R0.cjs`, and the repository
 check `../test/secrets.cjs`. All of them run in the release gate.
 
 ## What the server holds
@@ -30,6 +30,15 @@ Everything lives in one SQLite-backed Durable Object per valley (`src/valley.js`
   merges, the days it was made and last seen. Table `spends`: pool, the page's press number, power, cost, world moment,
   day; the newest 100 per pool. A device pool not seen for 60 days is deleted. Nothing links a device pool to an
   account, and no address is kept.
+- (build 55) The hourglass (table `sand`): one row per pool that added sand since the last Turning, with the grains it
+  added, so the glass can say how many people added sand (never who). All its rows are deleted at every Turning and when
+  a new age begins; an account's row goes with the account. The glass itself (when it last turned, when it is due, the
+  grains added, how many people) and the Turnings so far (when, why, the grains and the count of people, never who)
+  are in the valley's own record. Spending a grain is an Influence spend like a press (`spends`, power `sand`).
+- (build 55) The ages before (tables `ages`, `agestream`, and the `ages` list in `meta`): when the owner begins a new
+  age (`/owner/newage`), the valley that was is kept as it last stood, its snapshot and its stream, read-only. They
+  hold the world only, as the snapshot does: nothing about visitors. Anyone can read them (`GET /v/shared/ages`,
+  `/v/shared/age?e=`), as anyone can watch the valley.
 - Callers (`callers`): for each event a press made, the account and its generated name if one was signed in, else
   nothing (the Chronicle says "a visitor").
 - On an open connection, as its WebSocket tag and attachment: the same keyed hash, the anonymous id it said hello with,
@@ -122,6 +131,20 @@ doubled that ceiling past the plan's 13,000, which is why there is now one.
   A page that knows the world cannot choose the moment, so it cannot choose the outcome. (C14)
 - The page sends only the device secret, which power, where and its number; the outcome it shows is the one the
   server sends to every watcher. (C5, C15)
+
+## The hourglass and a new age (build 55)
+
+- Sand is spent as a press is (`/i/sand`, the same door, origin check, pool, rate limit and spend number): the page
+  sends only the device secret (or the account's session), how many grains and its number. The server takes the
+  points only after the glass has taken the grains, and refuses (nothing taken) when the valley is not on the real
+  clock, is turning or resting, the glass is full, the grains would not bring the Turning sooner (the three days), or
+  the pool cannot pay; a repeated number is refused (409). What a watcher is told of sand is how many grains and the
+  glass as it now is, never whose. (`test/turning.mjs` T4)
+- The Turning is the server's: it begins when the glass says (or the owner), lives the year in alarm slices of at most
+  `SLICE_MS` (a year of a lived-in valley is some 100 to 130 s of CPU in node, so twenty to thirty slices, never one
+  long request), and no page can make it begin or end. Presses and sand are refused while it runs. (T5)
+- A new age is owner-only (`/owner/newage`, behind the owner's key like every owner path), one-shot (it must name the
+  valley number it ends), and keeps the valley before read-only instead of deleting it. (T6, T7)
 
 ## Known limits
 

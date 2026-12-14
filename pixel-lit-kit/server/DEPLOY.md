@@ -35,7 +35,9 @@ ledger now lives inside the valley, one object, see SECURITY.md "H3") and serves
 `https://emberwick-valley.<your-subdomain>.workers.dev` (for this account: `https://emberwick-valley.ptxero.workers.dev`).
 The first request wakes the valley: it picks a fresh seed and lives it three game years ahead (a minute or two of
 alarms) before anyone can watch it. A redeploy keeps the valley: its storage stays, and the next alarm goes on from the
-last snapshot.
+last snapshot. (Build 55: a valley keeps the clock and the land it began with, so a valley begun before it goes on at
+`PACE` on the first land after the deploy; the new clock and land come with the next valley, from `/owner/newage`.
+On the real clock a new valley is lived to the real date in its fourth year: some minutes of alarms.)
 
 `v3` deletes the old `Ledger` class and its storage. Before the first deploy with `v3`, check that it holds nothing you
 want (`curl -s -X POST -H "x-owner-key: $K" $U/owner/a.stats` on the old deploy: `accounts` 0); accounts made after it
@@ -47,7 +49,7 @@ missing the front goes on without it.
 
 ## The owner's key
 
-The owner's paths (`POST /owner/pace`, `/owner/restart`, `/owner/keep`, `/owner/hash`, `/owner/stream`, `/owner/day`,
+The owner's paths (`POST /owner/pace`, `/owner/restart`, `/owner/newage`, `/owner/turn`, `/owner/keep`, `/owner/hash`, `/owner/stream`, `/owner/day`,
 `/owner/a.stats`) are off until the secret is set. Any refusal (no key, a wrong key, a GET, a request with an Origin)
 is a plain 404, the same as when they are off. Make a long random key on your own machine and give it to Cloudflare as a secret:
 
@@ -67,6 +69,27 @@ curl -s -X POST -H "x-owner-key: $K" $U/owner/day     # today's counts and caps,
 ```
 
 The public status no longer shows the day's counts; `/owner/day` does.
+
+### A new age (build 55)
+
+`/owner/restart` throws the valley away. To begin again and keep the valley that was, use `/owner/newage`: it keeps
+the valley's last snapshot and its stream (the chronicle and the annals are inside the snapshot) read-only in the
+`ages` and `agestream` tables, then begins a fresh valley (a new seed, the second land, real time) under a new valley
+number. It is one-shot: `confirm` must be the valley number it ends (`.valley` in the public status), so a repeated or
+stale call does nothing. It is refused while the valley is growing or turning.
+
+```sh
+V=$(curl -s $U/v/shared/status | sed -E 's/.*"valley":([0-9]+).*/\1/')
+curl -s -X POST -H "x-owner-key: $K" -H 'content-type: application/json' -d "{\"confirm\":$V}" $U/owner/newage   # optional "seed", "leadDays"
+curl -s $U/v/shared/ages -H 'origin: https://ptxero.neocities.org'                         # the ages kept (newest last)
+```
+
+Anyone can open an age before from the page ("The age before", in the hourglass sheet): `GET /v/shared/ages` lists
+them, `GET /v/shared/age?e=<valley number>` sends one's snapshot (gzip, checked by its hash on the page; six asks in ten
+minutes per address). Nothing in an age changes or is lived on.
+
+Other owner operations on the real clock: `/owner/turn` turns the year now (as the glass would), and `/owner/pace`
+takes 0 (stopped) or 1 (on, catching up to the date).
 
 To change the key, `wrangler secret put OWNER_KEY` again; to turn the owner's paths off, `wrangler secret delete OWNER_KEY`.
 
@@ -106,7 +129,9 @@ edit of its inline scripts; `privacy.html`, `demo/saga.js`, `demo/saga.css`, `de
 
 | Var | Default | What |
 |---|---|---|
-| `PACE` | 12 | game seconds per real second |
+| `CLOCK` | et | `et`: a new valley keeps real time (New York's date, hour and season) with a Turning every Sunday at 7 pm; `pace`: it keeps `PACE`. A valley keeps the clock it began with |
+| `GEN` | 2 | the land a new valley is made of (1 the first land, 2 rivers, lakes and bridges); a valley keeps its own |
+| `PACE` | 12 | game seconds per real second, on the `pace` clock only |
 | `LEAD_DAYS` | 1095 | how far a new valley is lived before it opens |
 | `TICK_MS` | 10000 | the alarm's cadence while live |
 | `SLICE_MS` | 5000 | the most one alarm spends living the world |
@@ -115,7 +140,7 @@ edit of its inline scripts; `privacy.html`, `demo/saga.js`, `demo/saga.css`, `de
 
 `DEV` is never set in a deploy: it only exists in the tests' `.dev.vars` (git-ignored), where it allows localhost
 origins, a test address header and the test-only owner operations (`save`, `to`, `a.dump`, `a.age`, `skew`, the last
-moving Influence's clock for its cheat checker).
+moving Influence's clock for its cheat checker; `clock`, the real clock's now, with `CLOCK_AT`, build 55).
 
 ## Turnstile (not added)
 

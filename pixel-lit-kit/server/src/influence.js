@@ -29,6 +29,8 @@ export const INFLUENCE = {
   spendsKept: 100,            // the newest spends kept per pool (to refuse a press number used twice, and for the export)
 };
 
+// A grain of sand for the Turning's glass costs one point (build 55, O75: the mockup's numbers).
+export const SAND_COST = 1;
 // What each power costs, and why (README, build 52). Chosen from what one press can do to the valley: a blessing that
 // only answers a harm, and costs nothing when there is none to answer, is 1; a gift or a stroke that changes a place or
 // a person is 2; what brings new mouths or a hunting pack, and so changes a village for years, is 3.
@@ -88,8 +90,12 @@ const BODY = {
   // a press: only which power, where, and the page's own number for it (each number once per pool). No amount, no
   // moment, no outcome: the cost is the server's (COSTS), and so are when it lands and what comes of it.
   press: { dev, k: (v) => typeof v === 'string' && POWERS.includes(v), x: coord, z: coord, n: (v) => Number.isInteger(v) && v >= 0 && v < 2 ** 31 },
+  // (build 55) sand for the Turning's glass: how many grains (a point each; never more than a pool can hold), and the
+  // page's own number for it (each number once per pool, shared with the presses). The glass and when it turns are the
+  // server's.
+  sand: { dev, g: (v) => Number.isInteger(v) && v >= 1 && v <= INFLUENCE.cap, n: (v) => Number.isInteger(v) && v >= 0 && v < 2 ** 31 },
 };
-const NEEDS = { pool: ['dev'], ad: ['dev', 'step'], press: ['dev', 'k', 'x', 'z', 'n'] };
+const NEEDS = { pool: ['dev'], ad: ['dev', 'step'], press: ['dev', 'k', 'x', 'z', 'n'], sand: ['dev', 'g', 'n'] };
 export const POOL_OPS = Object.keys(BODY);
 export const poolBodyMax = 512;
 export function checkPoolBody(op, body) {

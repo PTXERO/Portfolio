@@ -7,13 +7,18 @@
 //   POST /v/shared/ticket         a join ticket for this address (two minutes; made here, no Durable Object woken)
 //   GET  /v/shared/ws?t=<ticket>  a watcher's WebSocket (Origin must be the site's, and the ticket this address's)
 //   GET  /v/shared/status         how the valley stands (JSON)
+//   GET  /v/shared/ages           the ages before (build 55): each kept valley's number, seed, years, size (JSON)
+//   GET  /v/shared/age?e=<n>      one age before as it was kept: its last snapshot, gzipped (read-only; nothing in it is
+//                                 about a visitor)
 //   POST /a/{start,signin,me,follow,follows,export,delete,signout,signoutall}   anonymous accounts (off unless the
 //                                 ACCOUNT_PEPPER secret is set). The device's session token comes in the Authorization
 //                                 header, never a cookie.
-//   POST /i/{pool,ad,press}       Influence (off unless ACCOUNT_PEPPER is set): a pool's points, a pretend ad, a press on
+//   POST /i/{pool,ad,press,sand}  Influence (off unless ACCOUNT_PEPPER is set): a pool's points, a pretend ad, a press on
 //                                 the shared valley (src/influence.js, src/pools.js). The device's secret comes in the
 //                                 body; an account's session token, if signed in, in the Authorization header.
-//   POST /owner/{pace,restart,keep,hash,stream,day,a.stats,p.stats}   the owner's (header x-owner-key; off unless OWNER_KEY is set)
+//   POST /owner/{pace,restart,newage,turn,keep,hash,stream,day,a.stats,p.stats}   the owner's (header x-owner-key; off unless
+//                                 OWNER_KEY is set). newage {confirm: <the valley's number>}: the valley kept as an age
+//                                 before, read-only, and a new one begun (build 55).
 //
 // Before the valley is woken, in this order: the path, the Origin, the method, the size and shape of the body, the
 // token's shape (an ask that needs a session and has none is refused here); then what this front remembers (the valley
@@ -84,7 +89,7 @@ export default {
 
     const acct = parts[0] === 'a' && parts.length === 2 && ACCOUNT_OPS.includes(parts[1]) ? parts[1] : null;
     const infl = parts[0] === 'i' && parts.length === 2 && POOL_OPS.includes(parts[1]) ? parts[1] : null;
-    const door = parts[0] === 'v' && parts.length === 3 && VALLEYS.includes(parts[1]) && ['ws', 'status', 'ticket'].includes(parts[2]) ? parts[2] : null;
+    const door = parts[0] === 'v' && parts.length === 3 && VALLEYS.includes(parts[1]) && ['ws', 'status', 'ticket', 'ages', 'age'].includes(parts[2]) ? parts[2] : null;
     if (!acct && !door && !infl) return withHeaders(text('Not here.', 404), null);
     const cors = allowed ? origin : null;
     // Accounts, tickets and sockets only from the site's pages (a browser always sends its Origin with these).
@@ -93,6 +98,7 @@ export default {
     if (ws && request.headers.get('upgrade') !== 'websocket') return withHeaders(text('A WebSocket is expected.', 426), cors);
     if ((acct || infl || door === 'ticket') ? method !== 'POST' : method !== 'GET') return withHeaders(text(acct || infl ? 'POST only.' : 'Not this way.', 405), cors);
     if (acct || infl ? url.search : url.search.length > 96) return withHeaders(text(acct || infl ? 'No query here.' : 'Too long.', 414), cors);
+    if (door === 'age' ? !/^\?e=\d{1,6}$/.test(url.search) : door === 'ages' && url.search) return withHeaders(text('Not this way.', 400), cors);
     // An account ask: its body (read no further than its cap, whatever the headers say), its shape, and its token's shape,
     // all before anything is woken.
     let body = null, token = null;
@@ -149,7 +155,7 @@ export default {
     }
     const headers = new Headers({ 'x-who': sockWho || who });
     if (ws) headers.set('upgrade', 'websocket');
-    const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}`, { method: 'GET', headers }));
+    const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}${door === 'age' ? url.search : ''}`, { method: 'GET', headers }));
     remember((k) => res.headers.get(k), sockWho || who);
     if (ws && res.status !== 101) return closedSocket(Number(res.headers.get('x-close-code')) || 1011, res.headers.get('x-close-why') || 'Not now.');
     return withHeaders(res, cors);

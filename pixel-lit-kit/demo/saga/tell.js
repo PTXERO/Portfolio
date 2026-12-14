@@ -37,17 +37,17 @@
 //   belt                      the weather's powers (build 39): each with its allowance left and what the last press came to
 // A question may carry views (the viewer's own: what is unfolded, tell/base.js keepView), taken first; an answer that
 // changed them hands them back (views).
-import { UI, bindWorld, asked, views, elOf, sim, S } from './tell/base.js?b=54';
-import * as cards from './tell/cards.js?b=54';
-import * as lives from './tell/lives.js?b=54';
-import * as village from './tell/book_village.js?b=54';
-import * as people from './tell/book_people.js?b=54';
-import * as chronicle from './tell/book_chronicle.js?b=54';
-import * as lore from './tell/book_lore.js?b=54';
-import * as lines from './tell/lines.js?b=54';
-import * as map from './tell/map.js?b=54';
-import { isLink } from './page/links.js?b=54';
-import { MS } from './sim.js?b=54';
+import { UI, bindWorld, asked, views, elOf, sim, S } from './tell/base.js?b=55';
+import * as cards from './tell/cards.js?b=55';
+import * as lives from './tell/lives.js?b=55';
+import * as village from './tell/book_village.js?b=55';
+import * as people from './tell/book_people.js?b=55';
+import * as chronicle from './tell/book_chronicle.js?b=55';
+import * as lore from './tell/book_lore.js?b=55';
+import * as lines from './tell/lines.js?b=55';
+import * as map from './tell/map.js?b=55';
+import { isLink } from './page/links.js?b=55';
+import { MS } from './sim.js?b=55';
 
 let made = false;
 export function createTeller() {

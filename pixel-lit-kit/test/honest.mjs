@@ -66,6 +66,7 @@ const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileU
 // (build 54: the second land's known pieces, and the words numbers are written in)
 const LAND = fs.existsSync(path.join(DIR, 'land.js')) ? await import(pathToFileURL(path.join(DIR, 'land.js')).href) : null;
 const { num: NUM } = await import(pathToFileURL(path.join(DIR, 'legends.js')).href);
+const RC = fs.existsSync(path.join(DIR, 'realclock.js')) ? await import(pathToFileURL(path.join(DIR, 'realclock.js')).href) : null;      // (build 55: the Turning)
 const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
 
 // ---- the rules ---------------------------------------------------------------------------------------------------------
@@ -80,8 +81,10 @@ const RULES = {};
 const rule = (id, o) => { RULES[id] = { id, hard: o.sev === 'false' || o.sev === 'unknowable', ...o }; };
 // (build 54) the second land: bridges built where people keep wading, and the clouds over land nobody living knows. A
 // fourth field of 3 in a run (e.g. 7:0:20:3) lives a fresh world of the second generation (createSim gen 2).
-rule('bridge-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {P}, tired of wading the river, marked out a crossing for a bridge: people waded across there N times in ten days and the water is only M strides wide( and K wadings there were in the cold or wet).', claim: 'N is how many wadings the checker itself saw at that ford in the 240 hours before; M is how many tiles of water the bridge marked spans (every one of them water or shallows, both banks dry ground); K is how many of the ford\'s wadings came in the cold or wet as the checker counted them' });
+rule('bridge-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {P}, tired of wading the river, marked out a crossing for a bridge: people waded across there N times in ten days( (K of them in the cold or wet)| (every one of them in the cold or wet)) and the water is only M strides wide.', claim: 'N is how many wadings the checker itself saw at that ford in the 240 hours before; M is how many tiles of water the bridge marked spans (every one of them water or shallows, both banks dry ground); K is how many of those N came in the cold or wet as the checker counted them ("every one": all N), said whenever K is 3 or more; and the village had stood ten days (build 55)' });
 rule('bridge-done', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others finished a bridge over the river near {V}: nobody need wade across there now.', claim: 'every tile of the bridge\'s span is now its deck (walkable: L.road 3), every step of it was worked, and {P} and the N others each worked on it' });
+rule('turning-skip', { kind: 'event', sev: 'false', tpl: '(the Turning, and its recap) A whole year went by. It is still {date}, {time} in New York. / Year N → Year N+1', claim: 'the year is lived, not skipped over: the valley comes back at the very moment the Turning aimed for (realclock.js turnTarget), one valley year on: the same day of the year and the same hour, the year one more, and every hour between lived (the checker counted the hours as they went by)' });
+rule('turning-recap', { kind: 'event', sev: 'false', tpl: '(the Turning\'s recap) N born · N died · N left · N weddings · N buildings put up and still standing · N villages founded; the stories of the year', claim: 'each count is what the checker itself saw in the year (people new to the world, deaths and leavings among them as they happened, wedding lines as they were written, buildings finished in it and standing at its end, villages new to it); and every story the recap can tell is of that year: its lines all came after the Turning began' });
 rule('fog-known', { kind: 'event', sev: 'false', tpl: '(picture and map) clouds over the pieces of the valley nobody living knows; clear land where somebody does', claim: 'no living person stands under cloud; every piece shown clear has a living rememberer the checker saw within 30 m of it in the last two years (or one of a party that stopped within 36 m of it, who looked the land over); and a piece a living person stood on in the last two years is clear' });
 // children's play (fix 1). A play line may name several: "Playing with A, B and C( by Mother| on the green)." Every name is checked.
 rule('play-partner', { kind: 'say', sev: 'false', tpl: 'Playing with {P}, {Q} and {R}( by Mother| on the green). / Playing by Mother.', claim: 'each {P} is within 5 m of me (or of where I am running to) and is playing too; "by X": X is within 8 m and out of doors' });
@@ -2555,12 +2558,14 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       }
       if (!e.d || e.d.ford == null) continue;
       if (e.type === 'plan') {
-        const b = S.buildings.find((x) => x.ev === e.id), log = (wades54.get(e.d.ford) || []).filter(([t, , q]) => q <= e.id && e.t - t <= 240), n = log.length, cold = (wades54.get(e.d.ford) || []).filter(([, c, q]) => c && q <= e.id).length;
+        const b = S.buildings.find((x) => x.ev === e.id), log = (wades54.get(e.d.ford) || []).filter(([t, , q]) => q <= e.id && e.t - t <= 240), n = log.length, cold = log.filter(([, c]) => c).length;      // (build 55: the cold ones of the same ten days)
         let res = null;
         if (!e.text.includes(`waded across there ${NUM(n)} times in ten days`)) res = ['wades', `the checker saw ${n} wadings there in the ten days before`];
         else if (!b) res = ['no-bridge', 'no bridge was marked for it'];
         else { let wet = 0, ok = true; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { if (L.kind[(b.z + dz) * N + b.x + dx] <= 1) wet++; else ok = false; } if (!ok || !e.text.includes(`only ${NUM(wet)} stride`)) res = ['span', `the span marked is ${b.w * b.d} tiles, ${wet} of them water`]; }
-        if (!res && /wadings there were in the cold/.test(e.text) && !e.text.includes(`${NUM(cold)} wadings there were in the cold`)) res = ['cold', `the checker counted ${cold} wadings in the cold or wet there`];
+        if (!res && /in the cold or wet/.test(e.text) && !(e.text.includes(` (${NUM(cold)} of them in the cold or wet)`) || (cold === n && e.text.includes(' (every one of them in the cold or wet)')))) res = ['cold', `the checker counted ${cold} of the ${n} wadings in the cold or wet there`];
+        if (!res && !/in the cold or wet/.test(e.text) && cold >= 3) res = ['cold-unsaid', `${cold} of the wadings were in the cold or wet and the line does not say so`];
+        if (!res) { const v = S.villages.find((u) => u.id === e.v); if (v && e.t - v.founded < 240) res = ['too-soon', `${v.name} had stood ${((e.t - v.founded) / 24).toFixed(1)} days, fewer than ten`]; }
         event('bridge-why', CHRON, e.text, res, null);
       } else if (e.type === 'built') {
         const b = S.buildings.find((x) => x.kind === 'bridge' && x.ford === e.d.ford); let res = null;
@@ -2707,7 +2712,41 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
 
   // ---- live ----
   if (hooks) { for (const q of S.people) hook(q); }
-  return { w, run, look, hook, onNote, staging, sickStaging, selftest, witness, whoWasAbout, incident, causes, annalRes };
+  // ---- (build 55) the Turning: a year lived in a moment, then told. turning(now) lives it as the server does (to the
+  // moment realclock.js turnTarget gives for the real moment `now`) and checks where it came back to and what its recap says.
+  function turning(now) {
+    const CHRON = { name: '(the Turning)', family: '', age: 30, id: 0 }, from = S.ms, c0 = w.calendar(), next = S.next, to = RC.turnTarget(now, from);
+    const people0 = new Set([...S.people.map((p) => p.id), ...Object.keys(S.dead).map(Number)]), dead0 = new Set(Object.keys(S.dead).map(Number));
+    const done0 = new Set(S.buildings.filter((b) => b.prog >= 1).map((b) => b.id)), vill0 = new Set(S.villages.map((v) => v.id));
+    const mine = { born: 0, died: 0, left: 0, weddings: 0, built: 0, founded: 0 }; let seenEv = next - 1, hours = 0, lastH = Math.floor(S.t);
+    const scan = () => { for (const e of S.events) if (e.id > seenEv) { if (e.type === 'wedding') mine.weddings++; seenEv = e.id; } };
+    // (nobody watches the year on the page, but the checker looks at it every few minutes all the same, as at a watched run:
+    // the year lived in a moment is held to every rule a watched year is)
+    while (S.ms < to) { w.stepMs(Math.min(to - S.ms, EVERY * 60000)); if (hooks) look(); const h = Math.floor(S.t); if (h !== lastH) { hours += h - lastH; lastH = h; if (hours % 24 === 0) scan(); } }
+    scan();
+    // (people new to the world in the year: those born in it, not those who came into the valley grown, strangers and the like)
+    for (const p of S.people) if (!people0.has(p.id) && p.born >= from / MS) mine.born++;
+    for (const [id, d] of Object.entries(S.dead)) { if (!people0.has(+id) && d.born >= from / MS) mine.born++; if (!dead0.has(+id)) { if (d.left) mine.left++; else mine.died++; } }
+    for (const b of S.buildings) if (b.prog >= 1 && !done0.has(b.id) && !['tent', 'hearth', 'field'].includes(b.kind)) mine.built++;
+    for (const v of S.villages) if (!vill0.has(v.id)) mine.founded++;
+    const c1 = w.calendar(), text = `Year ${c0.year} → Year ${c1.year}`;
+    let res = null;
+    if (S.ms !== to) res = ['where', `the valley came back at ${S.ms}, not ${to}`];
+    else if (to - from !== RC.YEARMS && Math.abs(to - from - RC.YEARMS) > RC.DAY) res = ['how-far', `${((to - from) / RC.DAY).toFixed(2)} days, not a year`];
+    else if (c1.year !== c0.year + 1 || c1.doy !== c0.doy || c1.hour !== c0.hour) res = ['date', `from year ${c0.year} day ${c0.doy} hour ${c0.hour} to year ${c1.year} day ${c1.doy} hour ${c1.hour}`];
+    else if (hours !== Math.round((to - from) / 3600000)) res = ['lived', `${hours} hours lived of ${Math.round((to - from) / 3600000)}`];
+    event('turning-skip', CHRON, text, res, null);
+    const said = RC.yearCounts(S, from / MS, to / MS), words = RC.yearWords(said);
+    res = null;
+    for (const k of Object.keys(mine)) if (said[k] !== mine[k]) { res = [k, `the recap says ${said[k]} ${k}; the checker saw ${mine[k]}`]; break; }
+    if (!res && words !== RC.yearWords(mine)) res = ['words', words];
+    // the stories the recap tells come from the line the Turning began at (world.js: S.next at its start, less one)
+    if (!res) { const st = w.story.stories({ since: next - 1 }).stories, early = st.find((x) => x.t0 < from / MS - 1e-9); if (early) res = ['before', `the story "${early.text}" began before the Turning`]; else if (!st.length) res = ['none', 'the recap has no story of the year to tell']; }
+    event('turning-recap', CHRON, words, res, null);
+    return { from, to, said, mine };
+  }
+
+  return { w, run, look, hook, onNote, staging, sickStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
   // The same in a hooked and an unhooked run (nothing here reads the checker's hooks or draws a random number; --verify
@@ -3598,12 +3637,16 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
 
 // One run: a world (lived first, if warm), watched for so many days, a look every few minutes.
 function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
-  const w = stage === 3 ? createSim({ seed, gen: 2 }) : warmWorld(seed, warm), S = w.S;
-  const { run, look, staging, sickStaging, selftest, causes } = watch(w, { seed, days, hooks, warm, stage });
-  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 3 ? [] : stage === 2 ? sickStaging() : stage ? staging() : [];
+  const w = stage === 3 || stage === 4 ? createSim({ seed, gen: 2 }) : warmWorld(seed, warm), S = w.S;
+  const { run, look, staging, sickStaging, selftest, causes, turning } = watch(w, { seed, days, hooks, warm, stage });
+  const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 3 || stage === 4 ? [] : stage === 2 ? sickStaging() : stage ? staging() : [];
+  // (build 55: a fourth field of 4, a gen 2 world that turns its year halfway through the days watched, at the real moment
+  // whose date and hour are the valley's then: realclock.js turnTarget, as the server does it)
+  const turnAt = stage === 4 && RC ? Math.floor(looks / 2) : -1;
   // (a staged change is made at its own instant, between two looks, and the world then lives on to the next look, so
   // that the lines it touches are worked out again as the sim does after any change made in a moment: see staging)
   for (let k = 0; k < looks; k++) {
+    if (k === turnAt) { const now = RC.fromWall(Date.UTC(2027, 2, 20) + (S.ms % RC.YEARMS)); run.turning = turning(now); run.turning.secs = (Date.now() - t0) / 1000; }
     const end = S.ms + EVERY * 60000;
     while (acts.length && Math.round(acts[0][0] * 3600000) < end) { w.stepMs(Math.max(0, Math.round(acts[0][0] * 3600000) - S.ms)); acts.shift()[1](); }
     w.stepMs(end - S.ms);

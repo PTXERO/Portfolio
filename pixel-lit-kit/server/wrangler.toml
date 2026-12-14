@@ -40,8 +40,10 @@ tag = "v3"
 deleted_classes = ["Ledger"]   # the accounts moved into the valley's object (the old ledger held no account when it went)
 
 [vars]
-PACE = "12"            # game seconds per real second: a game day is two hours
-LEAD_DAYS = "1095"     # a new valley is lived three game years ahead before anyone sees it
+CLOCK = "et"           # (build 55) a new valley keeps real time, New York's, with a Turning every Sunday 7 pm; "pace" keeps PACE
+GEN = "2"              # (build 55) the land a new valley is made of: 2, rivers, lakes and bridges; 1, the first land
+PACE = "12"            # on CLOCK "pace" only (and a valley begun before build 55): game seconds per real second
+LEAD_DAYS = "1095"     # a new valley is lived three game years ahead before anyone sees it (real clock: to the date, in year 4)
 TICK_MS = "10000"      # an alarm every ten seconds while the valley is live (8,640 a day)
 SLICE_MS = "5000"      # the most one alarm spends living the world (a catch-up goes on at the next, half a second later)
 ALLOWED_ORIGINS = ""   # more exact origins allowed besides https://ptxero.neocities.org (comma separated)

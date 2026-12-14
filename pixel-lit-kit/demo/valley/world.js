@@ -18,37 +18,37 @@
 // 'world' (another world bound), 'away' ({ms, from}: time went by unwatched, from the line numbered `from`), 'skip'
 // (time let pass began or ended), 'shared' (how the shared valley stands), 'god' (a press on the shared valley, applied), 'look' (the picture step changed), 'drawn'
 // (a frame of the picture was drawn: name tags are moved then), 'valley' (the other valley is on the picture).
-import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=54';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=54';
-import { createKeeper } from '../saga/keep.js?b=54';
-import * as hub from '../saga/page/hub.js?b=54';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=54';
-import * as P from '../saga/page/props.js?b=54';
-import { createLook } from '../saga/page/look.js?b=54';
-import * as sheetsMod from '../saga/page/sheets.js?b=54';
-import { sheet, sheetJobs } from '../saga/page/sheets.js?b=54';
-import * as groundview from '../saga/page/groundview.js?b=54';
-import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=54';
-import * as staticsMod from '../saga/page/statics.js?b=54';
-import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=54';
-import * as houseview from '../saga/page/houseview.js?b=54';
-import * as folkMod from '../saga/page/folk.js?b=54';
-import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=54';
-import * as beastsMod from '../saga/page/beasts.js?b=54';
-import { clearBeasts } from '../saga/page/beasts.js?b=54';
-import * as fx from '../saga/page/fx.js?b=54';
-import { clearStrokes, sign } from '../saga/page/fx.js?b=54';
-import * as weatherview from '../saga/page/weatherview.js?b=54';
-import * as beyond from '../saga/page/beyond.js?b=54';
-import * as clouds from '../saga/page/clouds.js?b=54';
-import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=54';
-import * as news from '../saga/page/news.js?b=54';
-import * as camera from '../saga/page/camera.js?b=54';
-import { bindWorld as tellOf } from '../saga/tell/base.js?b=54';
-import * as lines from '../saga/tell/lines.js?b=54';
-import { createAhead } from './ahead.js?b=54';
+import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=55';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=55';
+import { createKeeper } from '../saga/keep.js?b=55';
+import * as hub from '../saga/page/hub.js?b=55';
+import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=55';
+import * as P from '../saga/page/props.js?b=55';
+import { createLook } from '../saga/page/look.js?b=55';
+import * as sheetsMod from '../saga/page/sheets.js?b=55';
+import { sheet, sheetJobs } from '../saga/page/sheets.js?b=55';
+import * as groundview from '../saga/page/groundview.js?b=55';
+import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=55';
+import * as staticsMod from '../saga/page/statics.js?b=55';
+import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=55';
+import * as houseview from '../saga/page/houseview.js?b=55';
+import * as folkMod from '../saga/page/folk.js?b=55';
+import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=55';
+import * as beastsMod from '../saga/page/beasts.js?b=55';
+import { clearBeasts } from '../saga/page/beasts.js?b=55';
+import * as fx from '../saga/page/fx.js?b=55';
+import { clearStrokes, sign } from '../saga/page/fx.js?b=55';
+import * as weatherview from '../saga/page/weatherview.js?b=55';
+import * as beyond from '../saga/page/beyond.js?b=55';
+import * as clouds from '../saga/page/clouds.js?b=55';
+import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=55';
+import * as news from '../saga/page/news.js?b=55';
+import * as camera from '../saga/page/camera.js?b=55';
+import { bindWorld as tellOf } from '../saga/tell/base.js?b=55';
+import * as lines from '../saga/tell/lines.js?b=55';
+import { createAhead } from './ahead.js?b=55';
 
-const BUILD = 54, DAYMS = 24 * MS, MOST = YEAR * MS;
+const BUILD = 55, DAYMS = 24 * MS, MOST = YEAR * MS;
 // the picture's modules, in the order saga.js makes them ready (page/manifest.js, without the furniture)
 const PICTURE = [news, camera, sheetsMod, groundview, staticsMod, houseview, folkMod, beastsMod, fx, weatherview, beyond, clouds];
 // what stands still and can be tapped, asked of the teller's lines (tell/lines.js pick), in the orders hub.js lists
@@ -260,6 +260,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     else if (state.skip && away1(state.skip)) ahead.want();                              // (lived in the worker: the page draws the moment it was last handed)
     else if (state.skip) leap(Math.min(250, Math.max(22, 0.6 * lastWork)), !covered);
     else if (shared && !replay) { const b = S.ms; sharedFollow(); point(b); }
+    else if (replay && replay.still) { /* (an age before, shown as it was kept: nothing in it is lived on) */ }
     else if (replay) {
       // (a power pressed in the moment being played is pressed again at its own instant)
       // (build 50: lived on at the page's pace to a few seconds before the line (slowAt), then one second to the second)
@@ -270,7 +271,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
       stepBy(Math.max(0, end - S.ms));
     }
     else if (state.rate > 0) { const b = S.ms; stepBy(Math.round(lived * state.rate)); point(b); }
-    const rate = state.skip ? 1e6 : replay ? replay.cur || 1 : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
+    const rate = state.skip ? 1e6 : replay ? (replay.still ? 0 : replay.cur || 1) : state.rate, tempo = rate <= 0 ? 0 : rate <= 1 ? 1 : Math.min(2.5, 1 + Math.log2(rate) * 0.3), adv = dt * tempo, fast = rate > 100;
     if (!covered) {
       const cal = sim.calendar(), sun = sim.sun(), W = S.weather;
       const v = hub.view; v.now = now; v.dt = dt; v.adv = adv; v.tempo = tempo; v.rate = rate; v.fast = fast; v.whole = whole; v.cal = cal; v.sun = sun; v.W = W;
@@ -392,7 +393,19 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   let link = null, sharedMod = null, leaveShared = null, leaving = false, linkNo = 0; const LEFT = new Error('left');
   const dropLink = () => { linkNo++; try { link?.close(); } catch { /* closed */ } link = null; };
   const leave = () => { leaving = true; leaveShared?.(); };
-  const sharedNow = { st: 'finding', line: 'Finding the shared valley…', watchers: null, valley: null };
+  const sharedNow = { st: 'finding', line: 'Finding the shared valley…', watchers: null, valley: null, clock: null, glass: null, turning: null, turns: [], ages: [], now: 0, at: 0 };
+  // (build 55) the real clock and the glass, as the server last told them (a head, a tick, sand, the Turning): `now` is the
+  // server's clock then and `at` this page's, so the glass can be drawn running down between ticks
+  function clockFrom(m) {
+    if (m.clock !== 'et') { if (m.t === 'hi' || m.t === 'snap') Object.assign(sharedNow, { clock: null, glass: null, turning: null, turns: [] }); if (Array.isArray(m.ages)) sharedNow.ages = m.ages.filter(Number.isInteger); return; }
+    sharedNow.clock = 'et'; if (Number.isFinite(m.now)) { sharedNow.now = m.now; sharedNow.at = Date.now(); }
+    if (m.glass && typeof m.glass === 'object') sharedNow.glass = m.glass;
+    if ('turning' in m) sharedNow.turning = m.turning || null;
+    if (Array.isArray(m.turns)) sharedNow.turns = m.turns;
+    if (Array.isArray(m.ages)) sharedNow.ages = m.ages.filter(Number.isInteger);
+    tell('glass', sharedNow);
+  }
+  let turnedNow = null;                                          // (a Turning told done, until its valley a year on is here)
   function sharedSeen() {
     const hd = link?.head; if (!hd || replay) return;
     store.set('emberwick-valley-seen', JSON.stringify({ v: hd.valley, ms: sim.ms(), ev: lastEv() }));
@@ -411,14 +424,18 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
       world: (text, head) => {
         if (no !== linkNo) return;
         let w; try { w = createSim({ state: text }); } catch (e) { console.warn('The shared valley sent could not be opened.', e); sharedNow.st = 'bad'; sharedNow.line = 'The shared valley sent could not be opened. This page asks again soon.'; return tell('shared', sharedNow); }
-        sharedNow.st = 'live'; sharedNow.line = ''; sharedNow.valley = head.valley;
+        sharedNow.st = 'live'; sharedNow.line = ''; sharedNow.valley = head.valley; clockFrom(head);
         if (first) { const f = first; first = null; f([w, head]); } else sharedRebind(w, head);
         tell('shared', sharedNow);
       },
-      state: (m) => { if (no !== linkNo) return; sharedNow.st = m.st || sharedNow.st; sharedNow.line = sharedMod.stateLine(m) || ''; tell('shared', sharedNow); },
+      state: (m) => { if (no !== linkNo) return; sharedNow.st = m.st || sharedNow.st; sharedNow.line = sharedMod.stateLine(m) || ''; clockFrom(m); tell('shared', sharedNow); },
+      // (build 55) sand added to the glass by somebody; the Turning begun; the Turning done (its valley follows as 'hi')
+      sand: (m) => { if (no !== linkNo) return; clockFrom({ clock: 'et', glass: m.glass }); tell('sand', m); },
+      turning: (m) => { if (no !== linkNo) return; sharedNow.st = 'turning'; clockFrom({ clock: 'et', turning: m }); tell('turning', { on: true, m }); },
+      turned: (m) => { if (no !== linkNo) return; turnedNow = m; sharedNow.turns = [...sharedNow.turns, m].slice(-3); sharedNow.turning = null; tell('turning', { on: false, m }); },
       // (build 52) a press the server applied, now applied to this copy at its moment (shared.js follow): its sign is drawn
       god: (g, ev) => { if (no !== linkNo) return; sign(g.k, g.x, g.z); noisy = true; tell('god', { ...g, ev }); },
-      tick: (m) => { if (no !== linkNo) return; if (Number.isFinite(m.w) && m.w !== sharedNow.watchers) { sharedNow.watchers = m.w; } if (m.st && m.st !== sharedNow.st && link.head && link.head.snap) { sharedNow.st = m.st; tell('shared', sharedNow); } },
+      tick: (m) => { if (no !== linkNo) return; clockFrom(m); if (Number.isFinite(m.w) && m.w !== sharedNow.watchers) { sharedNow.watchers = m.w; } if (m.st && m.st !== sharedNow.st && link.head && link.head.snap) { sharedNow.st = m.st; tell('shared', sharedNow); } },
     });
     const [w, head] = await ready; leaveShared = null;
     bind(w); sharedMod.follow(sim, link, live, 1e9);
@@ -437,7 +454,9 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     bind(w); sharedMod.follow(sim, link, live, 1e9);
     stage.focus.set(v.x, 0.8, v.z); if (v.sel && sim.person(v.sel)) { state.sel = v.sel; state.follow = v.follow; }
     state.rate = state.was = head.pace || 12;
-    if (sim.ms() - was.ms >= MS / 2) tell('away', { ms: sim.ms() - was.ms, from: was.ev });
+    // (build 55) the valley a year on, after a Turning: its year told as the Turning's own recap, from the line it began at
+    if (turnedNow && head.snap && head.snap.ms >= turnedNow.to) { const t = turnedNow; turnedNow = null; tell('turned', { ...t, from: t.next - 1, ms: t.to - t.from }); }
+    else if (sim.ms() - was.ms >= MS / 2) tell('away', { ms: sim.ms() - was.ms, from: was.ev });
     sharedSeen();
   }
   function sharedFollow() {
@@ -451,7 +470,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
   // show(world, o): the valley is put aside as it stands and `world` is on the picture, living at one second to the
   // second; back() brings the valley on again (My valley: as it was left; the shared valley: on to the server's moment).
   function show(world, o = {}) {
-    if (!replay) { if (state.skip) pass(0); tally(); replay = { speed: o.speed || 1, slowAt: o.slowAt ?? null, fast: o.fast || 1, cur: 1, presses: o.presses || [], live: sim, rate: state.rate, view: { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow }, snow: snowFell }; }
+    if (!replay) { if (state.skip) pass(0); tally(); replay = { still: !!o.still, speed: o.speed || 1, slowAt: o.slowAt ?? null, fast: o.fast || 1, cur: 1, presses: o.presses || [], live: sim, rate: state.rate, view: { x: stage.focus.x, z: stage.focus.z, sel: state.sel, follow: state.follow }, snow: snowFell }; }
     state.sel = 0; state.follow = false; state.fly = null; bind(world, !!o.snowLay);
     if (o.at) stage.focus.set(wx(o.at.x), 0.8, wx(o.at.z));
     wake();
@@ -510,7 +529,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     said(kept ? 'Finding your valley as you left it…' : 'Raising the land…'); await next();
     if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The valley that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; heldWhy = 'unopened'; await keeper.aside(); }
     if (kept) keeper.carry();
-    else bind(createSim({ seed: +(query.get('seed') ?? 7), gen: query.get('gen') === '2' ? 2 : 1 }));      // (build 54: ?gen=2, a world of the second land)
+    else bind(createSim({ seed: +(query.get('seed') ?? 7), gen: query.get('gen') === '2' || (!query.has('seed') && query.get('gen') !== '1') ? 2 : 1 }));      // (build 55: a new valley is of the second land; an address naming a seed keeps the first unless it asks ?gen=2)
     lineage = kept && keeper ? keeper.same || kept.of || null : null;
     home(); state.rate = rate0(); state.was = state.rate || 1; state.away = true; owed = 0; paid = 0;
     if (kept) {
@@ -617,6 +636,23 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     cover(v) { v = !!v; if (v === covered) return; covered = v; if (!v) { news.catchUp(); setResync(true); noisy = true; layout(); } wake(); },
     // a power pressed (My valley): its sign where it was pointed, then the world's hand takes it (sim.god)
     press(kind, x, z) { if (shared || replay || switching) return null; if (state.skip) pass(0); sign(kind, x, z); const ev = sim.god(kind, x, z); unkept = true; lineage = null; noisy = true; wake(); return ev; },
+    // (build 55) a new age in My valley: the valley now is kept first (written, then put aside as a copy, 'new': it stays
+    // in this browser and can be opened again to be looked at), then a new valley of the second land begins from a fresh
+    // seed. Nothing is replaced unless it was put aside: -> { ok, seed } or { ok: false, why }
+    async newAge(seed = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999999)) {
+      if (shared || replay || switching) return { ok: false, why: 'A new age begins in My valley only.' };
+      if (!keeper || keeper.held) return { ok: false, why: 'This browser is not keeping My valley just now, so the valley you have could not be put aside first. Nothing was changed.' };
+      if (state.skip) pass(0);
+      await keep();
+      if (!keeper.room) return { ok: false, why: 'Three valleys you put aside are kept already. Let one go (in the old page, under Kept valleys) before a new age begins. Nothing was changed.' };
+      if (!await keeper.copy('new')) return { ok: false, why: 'The valley you have could not be put aside just now. Nothing was changed.' };
+      const w = createSim({ seed, gen: 2 }); bind(w); home(); lineage = null; state.sel = 0; state.follow = false;
+      unkept = true; await keep();
+      return { ok: true, seed };
+    },
+    // the ages kept in this browser (the copies put aside when a new age began, or a new valley), newest first
+    agesKept() { return keeper ? keeper.copies.filter((m) => m.why === 'new').slice().reverse() : []; },
+    async peekAge(key) { const r = keeper ? await keeper.peek(key) : null; return r && r.state ? createSim({ state: r.state }) : null; },
     // time gone by unwatched, as on coming back to the page (the tests' door, and ?away=1)
     awayFor(ms) { seenAt -= ms / Math.max(1, state.rate); wake(); },
     setPointDue(fn) { pointDue = fn; },

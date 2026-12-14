@@ -7,9 +7,9 @@ import { start, live, watcher, until, check, done, snapText, sleep, KIT } from '
 import { pathToFileURL } from 'url';
 import path from 'path';
 
-const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=42');
-const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=42');
-const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=42');
+const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=55');
+const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=55');
+const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=55');
 
 const srv = await start({ vars: { LEAD_DAYS: '3', TICK_MS: '1000' } });
 try {
@@ -23,7 +23,8 @@ try {
   check(hashText(text) === hi.snap.hash, 'the snapshot sent is the one kept (its hash)', `${hi.snap.gz} bytes gzipped, ${hi.snap.parts} part(s)`);
   check(!/[<>]/.test(text), 'the world\'s text holds no < or > (nothing in it could be taken for markup)');
   const o = await srv.owner('hash');
-  const fresh = createSim({ seed: o.seed }); fresh.listen(false);
+  const fresh = createSim({ seed: o.seed, gen: o.gen }); fresh.listen(false);
+  check(o.gen === 2, 'a valley begun now is of the second land (gen 2)', `gen ${o.gen}`);
   const rows = (await srv.owner('stream', { n: 500 })).rows.filter((r) => r.kind === 'tally' && r.ms <= hi.snap.ms).sort((a, b) => a.ms - b.ms);
   let same = 0, other = 0;
   for (const r of rows) { fresh.stepMs(r.ms - fresh.S.ms); if (tally(fresh.S) === r.data) same++; else other++; }
@@ -49,7 +50,7 @@ try {
   const ticks = w.msgs.filter((m) => m.t === 'tick');
   check(ticks.length >= 10 && ticks.every((m, i) => !i || m.ms >= ticks[i - 1].ms), 'ticks come and the moment only goes forward', `${ticks.length} ticks`);
   const now = await srv.owner('hash');
-  const c2 = createSim({ seed: o.seed }); c2.listen(false); c2.stepMs(now.ms - c2.S.ms);
+  const c2 = createSim({ seed: o.seed, gen: o.gen }); c2.listen(false); c2.stepMs(now.ms - c2.S.ms);
   check(tally(c2.S) === now.tally, 'and node lived from nothing to the server\'s moment now gets its tally too', `${now.ms}`);
   w.ws.close();
 } finally { await srv.stop(); }

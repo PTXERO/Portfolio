@@ -874,3 +874,64 @@ body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
 
 /* build 53: the known world. The map shows land nobody knows as a plain shade. */
 .maplegend i.u{border-radius:2px;background:#3b332c;border-color:var(--ink2)}
+
+/* --- build 55: the hourglass, the Turning, the ages before ------------------------------------------------------------ */
+.hgbtn{gap:7px;padding:0 12px 0 10px}
+.hgbtn .hgmini{width:15px;height:24px;flex:none}
+.hgbtn span{font-variant-numeric:tabular-nums}
+.hgbtn.pour{animation:hgpour .6s ease}
+@keyframes hgpour{30%{transform:scale(1.1);box-shadow:0 0 0 6px rgba(233,189,85,.35)}}
+.hgwhen{display:grid;gap:3px;margin:0 0 12px}
+.hgwhen b{font:650 1.25rem/1.2 var(--serif)}
+.hgturn{background:var(--surface2);border-radius:var(--r);padding:12px 14px;display:grid;gap:4px}
+.hgturn h3{margin:0;font:650 1.125rem/1.25 var(--serif)}
+.hgturn .in{margin:0;font:700 .9375rem/1.2 var(--sans);color:var(--ember);font-variant-numeric:tabular-nums}
+.hgturn p.small{margin:0;color:var(--ink2)}
+.hgpic{position:relative;margin:12px 0 0;border-radius:var(--r);overflow:hidden;background:#16100c}
+.hgpic canvas{width:100%;height:auto;aspect-ratio:96/60}
+.hgpic .cap{position:absolute;bottom:8px;font:600 .75rem/1 var(--pixel);letter-spacing:.06em;text-transform:uppercase;color:#f3d68a;text-shadow:0 1px 2px #000}
+.hgpic .cap.l{left:10px}.hgpic .cap.r{right:10px}
+.hgprog{margin-top:12px}
+.hgprog .n{margin:0;font:700 1.5rem/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.hgprog .n small{font:500 .875rem/1 var(--sans);color:var(--ink2)}
+.hgprog .meter{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden;margin:8px 0 6px}
+.hgprog .meter i{display:block;height:100%;background:linear-gradient(90deg,#b08040,#e9bd55);transition:width .6s ease}
+.hgsaid{margin:12px 0 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--ember-soft);color:var(--ink);font-size:.9375rem;animation:whyin .4s ease}
+.hgadd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.hgadd .step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.hgadd .step button{width:44px;height:44px;font:600 1.25rem/1 var(--sans);color:var(--ink)}
+.hgadd .step button:disabled{opacity:.35}
+.hgadd .step span{min-width:76px;text-align:center;font-variant-numeric:tabular-nums}
+.hgadd .btn{flex:1;min-width:180px}
+.hghow{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.hghow summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px;min-height:44px;list-style:none}
+.hghow summary svg{width:16px;height:16px;transition:transform .2s}
+.hghow[open] summary svg{transform:rotate(90deg)}
+.hghow ul{margin:4px 0 0;padding-left:18px;display:grid;gap:8px;font-size:.9375rem}
+.hgturns{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hgturns li{display:grid;gap:2px;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface2)}
+.hgturns span{font-size:.875rem;color:var(--ink2)}
+.hgturns small{font-size:.875rem}
+.agebar{border-radius:var(--r);padding:10px 12px;display:flex;gap:10px;align-items:center;margin-top:8px;max-width:560px}
+.agebar .tx{flex:1;min-width:0;display:grid;gap:3px}
+.agebar b{font:600 .75rem/1 var(--pixel);letter-spacing:.08em;text-transform:uppercase;color:var(--glow)}
+.agebar small{font-size:.8125rem;line-height:1.3}
+body[data-age] #picture{filter:sepia(.45) saturate(.8)}
+.turnveil{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;text-align:center;color:var(--glass-ink);background:radial-gradient(circle at 50% 42%,rgba(60,40,20,.55),rgba(14,9,6,.88));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:veilin .5s ease}
+.turnveil[hidden]{display:none}
+.turnveil .kicker{color:var(--glow)}
+.turnveil .tvglass canvas{width:132px;height:144px}
+.turnveil .yr{margin:4px 0 0;font:700 2rem/1 var(--serif);color:#fff}
+.turnveil .yr.pop{animation:yrpop .8s cubic-bezier(.2,1.6,.4,1)}
+@keyframes yrpop{from{transform:scale(.6);opacity:0}}
+.turnveil .mo{margin:0;font:600 .875rem/1 var(--pixel);letter-spacing:.08em;text-transform:uppercase;color:var(--glass-ink2);min-height:1em}
+.turnveil .tvbar{width:220px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}
+.turnveil .tvbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b08040,#f3d68a)}
+.turnveil p.small{max-width:300px;margin:0;color:var(--glass-ink2)}
+#recap .tcounts{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#recap .tcounts li{padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.14);font:600 .875rem/1.2 var(--sans)}
+#recap .frame.turn{background:radial-gradient(circle at 50% 30%,#4a3220,#1b1310 70%)}
+#recap .frame.turn .bg{display:none}
+/* (a long line under a picture: it scrolls in its own box from its top, not out over the picture) */
+#recap .txt{align-content:safe end}
+#recap .frame.story .txt h2,#recap .frame.mem .txt h2{font-size:clamp(1.25rem,5.4vw,1.75rem)}

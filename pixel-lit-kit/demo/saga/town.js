@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=54';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=54';
-import { BUILD } from './build.js?b=54';
-import { num } from './legends.js?b=54';
-import { shapeVillage, shapeBuilding } from './shape.js?b=54';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=55';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=55';
+import { BUILD } from './build.js?b=55';
+import { num } from './legends.js?b=55';
+import { shapeVillage, shapeBuilding } from './shape.js?b=55';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -324,7 +324,7 @@ export function installTown(C) {
     ['tools', 'smithy', (p, v, X) => !v.has.smithy && !X.kinds.smithy && X.other < X.limit && S.nodes.some((n) => n.type === 'ore' && dist(n.x, n.z, v.x, v.z) < 60)],
     ['dead', 'shrine', (p, v, X) => !v.has.shrine && !X.kinds.shrine && v.graves > 0 && v.pop >= 6 && X.other < X.limit],
     ['glory', 'monument', (p, v, X) => (v.has.monument || 0) < 2 && !X.kinds.monument && X.other < X.limit && S.t - (v.lastStone || -1e9) > YEAR * 2 && C.glory(v)],
-    ['ford', 'bridge', (p, v, X) => (S.gen || 1) >= 2 && !X.kinds.bridge && X.other < X.limit && v.pop >= 6 && S.t - (v.firsts.plan_bridge || -1e9) > 30 * 24],      // (a month at least between one bridge marked and the next)
+    ['ford', 'bridge', (p, v, X) => (S.gen || 1) >= 2 && !X.kinds.bridge && X.other < X.limit && v.pop >= 6 && S.t - v.founded >= 10 * 24 && S.t - (v.firsts.plan_bridge || -1e9) > 30 * 24],      // (a month at least between one bridge marked and the next; build 55: and the village has stood ten days, so its own people's wadings are what is counted)
   ];
   // How much ground the village needs under corn: a year of meals and a margin, at what a bed gave last time.
   const fieldsWanted = (v) => Math.ceil(v.pop * 3.05 * 365 * 1.2 / (12 * (v.perBed || 130))) + Math.min(3, v.hungerYears || 0) + (C.says(v, 'store') || C.says(v, 'bread') || C.says(v, 'seed') ? 1 : 0);      // a village that says "sow more than you need" does
@@ -387,12 +387,14 @@ export function installTown(C) {
   const TEN = 240, SPAN = 9, WADE = 0.12;
   const fordOf = (id) => (S.fords || []).find((f) => f.id === id);
   const wadesIn = (f, hours) => f.log.reduce((n, h) => n + (S.t - h <= hours ? 1 : 0), 0);
+  // (build 55) of those, the ones in the cold or wet (f.wet runs beside f.log; a ford kept before build 55 has none)
+  const wetIn = (f, hours) => { const w = f.wet || [], o = f.log.length - w.length; return f.log.reduce((n, h, i) => n + (S.t - h <= hours && i >= o && w[i - o] ? 1 : 0), 0); };
   C.waded = (p, x, z) => {
     if (p.age < ADULT || !p.village) return;
     const F = S.fords || (S.fords = []); let f = best(F.filter((o) => dist(o.x, o.z, x, z) < 7), (o) => -dist(o.x, o.z, x, z));
     if (!f) { f = { id: S.next++, x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5, n: 0, cold: 0, log: [], bridge: 0 }; F.push(f); }
     const cold = S.weather.temp < 8 || S.weather.kind !== 'clear';
-    f.n++; if (cold) f.cold++; f.log.push(S.t); while (S.t - f.log[0] > TEN) f.log.shift();
+    f.n++; if (cold) f.cold++; f.log.push(S.t); (f.wet ||= []).push(cold ? 1 : 0); while (S.t - f.log[0] > TEN) f.log.shift(); while (f.wet.length > f.log.length) f.wet.shift();      // (f.wet: the last wadings' cold or not, aligned to the end of f.log)
     if (!f.bridge) { gripe(p, 'ford', WADE * (cold ? 1.6 : 1)); p.ford = f.id; }
   };
   // The water to span at (x, z): straight across along x or along z, from the last dry tile on one bank to the first on
@@ -423,9 +425,10 @@ export function installTown(C) {
   FX.markBridge = (p, fid, x, z, w, d, dir) => {
     const v = village(p.village), f = fordOf(fid), s = f && spanAt(f.x, f.z);
     if (!f || f.bridge || !s || s.x !== x || s.z !== z || s.w !== w || s.d !== d) { note(p, 'The crossing is not as I thought. It will want looking at again.'); return false; }
-    const n = wadesIn(f, TEN), cold = f.log.length ? f.cold : 0, first = !v.firsts.plan_bridge; v.firsts.plan_bridge = S.t;
-    const why = [`people waded across there ${num(n)} times in ten days`, `the water is only ${num(s.len)} ${s.len === 1 ? 'stride' : 'strides'} wide`];
-    if (cold >= 3) why.push(`${num(cold)} wadings there were in the cold or wet`);
+    const n = wadesIn(f, TEN), cold = wetIn(f, TEN), first = !v.firsts.plan_bridge; v.firsts.plan_bridge = S.t;
+    // (build 55) the cold ones are counted in the same ten days, and said with the count they belong to
+    const wet = cold >= 3 ? (cold >= n ? ' (every one of them in the cold or wet)' : ` (${num(cold)} of them in the cold or wet)`) : '';
+    const why = [`people waded across there ${num(n)} times in ten days${wet}`, `the water is only ${num(s.len)} ${s.len === 1 ? 'stride' : 'strides'} wide`];
     const ev = emit('plan', `${nm(p)}, ${BECAUSE.ford}, marked out a crossing for ${NAME.bridge}: ${why.join(' and ')}.`, { who: [p.id], v: v.id, x: x + w / 2, z: z + d / 2, w: first ? 2 : 1, d: { ford: f.id, wades: n, span: s.len } });
     const b = shapeBuilding({ id: S.next++, kind: 'bridge', v: v.id, x, z, w, d, prog: 0, step: 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: p.id, why: why.join(' and '), ev, t: S.t, var: dir, hp: 1, by: {} });
     b.ford = f.id; b.ends = s.ends; b.span = s.len; b.gripe = 'ford';

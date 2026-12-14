@@ -16,11 +16,11 @@
 // Since build 37 it asks for the figures it shows (page/route.js askNow, of the world the picture shows: tell.js clock),
 // for a save, and for the loom's vision run on a copy beside the simulation (tell.js loom); a world made or loaded is the
 // host's (ctx.bind, ctx.createSim: demo/saga.js).
-import { UI, state } from './hub.js?b=54';
-import { DAY, SEASON, YEAR, SPEEDS } from '../sim.js?b=54';
-import { calendarOf } from '../clock.js?b=54';
-import { SEASONS } from '../world.js?b=54';
-import { askNow } from './route.js?b=54';
+import { UI, state } from './hub.js?b=55';
+import { DAY, SEASON, YEAR, SPEEDS } from '../sim.js?b=55';
+import { calendarOf } from '../clock.js?b=55';
+import { SEASONS } from '../world.js?b=55';
+import { askNow } from './route.js?b=55';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const when = (t) => { const c = calendarOf(t); return `Year ${c.year}, ${SEASONS[c.season]} ${c.dos}`; };
@@ -136,7 +136,7 @@ export function createClockPane(ctx) {
   // The two valleys, side by side (build: the shared valley): this browser's own, and the one the server lives for everyone.
   const valleys = () => h('div', { class: 'row valleys', role: 'group', 'aria-label': 'Which valley' }, h('a', { class: 'vbtn', href: './saga.html', 'aria-current': ctx.shared ? null : 'page' }, 'My valley'), h('a', { class: 'vbtn', href: './saga.html?valley=shared', 'aria-current': ctx.shared ? 'page' : null }, 'Shared valley'));
   if (!UI.clockItems().length && ctx.shared) {
-    item(5, 'speed', 'valleys', 'Valleys', () => [valleys(), h('p', { class: 'muted' }, 'This is the shared valley: one world, lived by the server, the same moment for everyone who watches it, on a phone or a computer. It runs at twelve times (a day is two hours) and goes on while nobody watches; come back tomorrow and the card tells you what happened. Speeds, skips, looking ahead and new worlds are for My valley, which stays in this browser as it was. Powers here cost Influence and are sent from the new page (valley.html); what others send shows here too.'), h('p', null, h('a', { href: './privacy.html' }, 'What the server keeps: the world, anonymous counts, and an account only if you make one.'))]);
+    item(5, 'speed', 'valleys', 'Valleys', () => [valleys(), h('p', { class: 'muted' }, 'This is the shared valley: one world, lived by the server, the same moment for everyone who watches it, on a phone or a computer. It keeps real time, one to one with the date and the hour in New York (a valley begun before build 55 runs at twelve times until its new age), lives a year at the Turning every Sunday, and goes on while nobody watches; come back tomorrow and the card tells you what happened. Speeds, skips, looking ahead and new worlds are for My valley, which stays in this browser as it was. Powers here cost Influence and are sent from the new page (valley.html); what others send shows here too.'), h('p', null, h('a', { href: './privacy.html' }, 'What the server keeps: the world, anonymous counts, and an account only if you make one.'))]);
     item(7, 'speed', 'account', 'Your account', () => [ctx.acctBox]);
     item(60, 'comfort', 'valley', 'This valley', () => [valleyBox]);
     item(70, 'comfort', 'comfort', 'Comfort', () => [h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Text'), ...textBtns), h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Hand'), ...handBtns), h('div', { class: 'row' }, again)]);
@@ -212,7 +212,7 @@ export function createClockPane(ctx) {
       if (res === 'failed') { ui.ask = { ...a, why: 'failed', drop: null, where: 'worlds' }; return update(true); }
     }
     const kept = res === 'kept' ? ' The valley you had is kept: it is under Kept valleys, below.' : '';
-    if (a.act === 'new') { ctx.bind(ctx.createSim({ seed: a.seed })); state.sel = 0; const v = clock().first; ctx.focusOn(v.x, v.z); ui.note = `A new world: seed ${a.seed}.${kept}`; }
+    if (a.act === 'new') { ctx.bind(ctx.createSim({ seed: a.seed, gen: 2 })); state.sel = 0; const v = clock().first; ctx.focusOn(v.x, v.z); ui.note = `A new world of the second land (rivers and lakes): seed ${a.seed}.${kept}`; }
     else { ctx.bind(a.made); ui.note = `Loaded: ${when(clock().t)}.${kept}`; }
     state.snaps.length = 0; ui.vision = ui.lastVision = null;
     update(true);

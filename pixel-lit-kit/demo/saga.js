@@ -3,31 +3,31 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 // The picture's parts are page modules (demo/saga/page/, listed in page/manifest.js), each joining the frame through
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
-import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=54';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=54';
-import { hashText } from './saga/stats.js?b=54';
-import { createKeeper } from './saga/keep.js?b=54';
-import * as hub from './saga/page/hub.js?b=54';
-import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=54';
-import { PAGE_MODULES } from './saga/page/manifest.js?b=54';
-import { ACTS } from './saga/page/acts.js?b=54';
-import * as P from './saga/page/props.js?b=54';
-import { createFurniture } from './saga/page/furniture.js?b=54';
-import { createLook } from './saga/page/look.js?b=54';
-import { createChip } from './saga/page/chip.js?b=54';
-import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=54';
-import { makeGround, paintAll } from './saga/page/groundview.js?b=54';
-import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=54';
-import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=54';
-import { beasts, clearBeasts } from './saga/page/beasts.js?b=54';
-import * as beyond from './saga/page/beyond.js?b=54';
-import * as clouds from './saga/page/clouds.js?b=54';
-import { aim, clearStrokes, sign } from './saga/page/fx.js?b=54';
-import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=54';
-import * as news from './saga/page/news.js?b=54';
-import * as runs from './saga/page/ahead.js?b=54';
-import { createTeller } from './saga/tell.js?b=54';
-import * as route from './saga/page/route.js?b=54';
+import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=55';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=55';
+import { hashText } from './saga/stats.js?b=55';
+import { createKeeper } from './saga/keep.js?b=55';
+import * as hub from './saga/page/hub.js?b=55';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=55';
+import { PAGE_MODULES } from './saga/page/manifest.js?b=55';
+import { ACTS } from './saga/page/acts.js?b=55';
+import * as P from './saga/page/props.js?b=55';
+import { createFurniture } from './saga/page/furniture.js?b=55';
+import { createLook } from './saga/page/look.js?b=55';
+import { createChip } from './saga/page/chip.js?b=55';
+import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=55';
+import { makeGround, paintAll } from './saga/page/groundview.js?b=55';
+import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=55';
+import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=55';
+import { beasts, clearBeasts } from './saga/page/beasts.js?b=55';
+import * as beyond from './saga/page/beyond.js?b=55';
+import * as clouds from './saga/page/clouds.js?b=55';
+import { aim, clearStrokes, sign } from './saga/page/fx.js?b=55';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=55';
+import * as news from './saga/page/news.js?b=55';
+import * as runs from './saga/page/ahead.js?b=55';
+import { createTeller } from './saga/tell.js?b=55';
+import * as route from './saga/page/route.js?b=55';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -39,7 +39,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 54,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 55,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
@@ -558,7 +558,7 @@ addEventListener('keydown', (e) => {
 let sharedLink = null, sharedMod = null, sharedRebinds = 0, sharedAccount = null;
 const acctBox = shared ? document.createElement('div') : null;     // (the clock menu's "Your account": page/account.js fills it)
 if (acctBox) acctBox.className = 'svacct';
-const SHARED_NO = { speed: 'The shared valley runs at one pace for everyone, twelve times (a day is two hours), so that everyone sees the same moment. Speeds are for My valley.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley cost Influence, and are sent from the new page (valley.html, Powers). Here they work in My valley.' };
+const SHARED_NO = { speed: 'The shared valley runs at one pace for everyone: real time, one to one with the date and the hour in New York, so that everyone sees the same moment (a valley begun before build 55 runs twelve times until its new age). Speeds are for My valley.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley cost Influence, and are sent from the new page (valley.html, Powers). Here they work in My valley.' };
 function sharedNo(what) { say(SHARED_NO[what]); panel?.update(true); }
 async function sharedStart() {
   sharedMod = await import(`./saga/page/shared.js${new URL(import.meta.url).search}`);       // (with this page's own build stamp)
@@ -627,7 +627,7 @@ say(kept ? 'Finding the valley as you left it…' : 'Raising the land…'); awai
 if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The world that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; unopened = true; await keeper.aside(); }
 if (kept) keeper.carry();                                                          // (any other world's first write looks for a valley lying in its place, and keeps it: keep.js write)
 if (shared) await sharedStart();
-else if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7), gen: query.get('gen') === '2' ? 2 : 1 }));
+else if (!kept) bind(createSim({ seed: +(query.get('seed') ?? 7), gen: query.get('gen') === '2' || (!query.has('seed') && query.get('gen') !== '1') ? 2 : 1 }));      // (build 55: a new valley is of the second land; an address that names a seed keeps the first, unless it asks gen=2)
 if (kept && keeper) lineage = keeper.same || kept.of || null;                     // (the copy this valley is: gone back to and untouched, or carried on from it)
 const skipDays = +(query.get('skip') ?? 0);
 // (an hour a stride through live, so that every fall of snow and every thaw is seen, and the bind after keeps what was)

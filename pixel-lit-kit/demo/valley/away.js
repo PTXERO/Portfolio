@@ -2,9 +2,9 @@
 // skipped), with whom and what the viewer follows first: a death among them as a memorial card that offers somebody to
 // follow next, then every story that touches them, then a line for those nothing happened to, then the rest of the
 // valley's big things. It is offered as a banner and opened by a tap; it never moves on by itself.
-import { $, $$, html, raw, IC, px, avatar, setHtml, cap, many } from './dom.js?b=54';
-import { followBtn } from './people.js?b=54';
-import { remember } from './stories.js?b=54';
+import { $, $$, html, raw, IC, px, avatar, setHtml, cap, many } from './dom.js?b=55';
+import { followBtn } from './people.js?b=55';
+import { remember } from './stories.js?b=55';
 
 // digest(A, {ms, from}): what happened since the line numbered `from` (or over the last ms), as slides. null: nothing to tell.
 export function digest(A, a) {
@@ -48,6 +48,12 @@ function slide(A, d, i) {
       ${kin.length ? html`<div><div class="when">${pr[2]} family</div><p class="kinline">${kin.slice(0, 5).map((k, j) => html`${j ? '; ' : ''}<b>${k.name}</b>, ${pr[1]} ${k.rel}`)}.</p></div>` : ''}
       <div class="whybox soft"><b>${pr[2]} story goes on</b>${kin.length ? `Follow someone close to ${p.sex === 'f' ? 'her' : p.sex === 'm' ? 'him' : 'them'} next?` : 'The family can still be followed.'}<div class="btnrow nowrap">${kin.slice(0, 2).map((k) => html`<button class="btn glassy fbtn" data-act="follow" data-kind="person" data-ref="${k.id}" aria-pressed="${A.follows.has('person', k.id)}">${A.follows.has('person', k.id) ? IC.check : IC.plus}<span>${A.follows.has('person', k.id) ? 'Following' : 'Follow'}</span> ${k.name}</button>`)}</div><button class="btn glassy full" data-act="recapGo" data-to="tree" data-id="${p.id}">${IC.tree}See the family tree</button></div>
       <div class="btnrow"><button class="btn glassy" data-act="recapGo" data-to="person" data-id="${p.id}">${pr[2]} life</button>${next}</div>`; }
+  // (build 55) a Turning: the year lived in a moment, counted from the record (realclock.js yearCounts), and why it turned then
+  else if (type === 'turn') {
+    txt = html`<span class="tagf">${IC.check}The Turning</span><p class="when">Year ${s.from} → Year ${s.to}</p><h2>A whole year went by.</h2><p>${s.still}</p>
+      ${s.counts.length ? html`<ul class="tcounts">${s.counts.map((c) => html`<li>${c}</li>`)}</ul>` : html`<p>A quiet year: nobody was born, died, married or built.</p>`}
+      <div class="whybox"><b>Why now?</b>${s.why}</div>
+      <div class="btnrow">${next}</div>`; }
   else if (type === 'quiet' || type === 'none') {
     const rows = s.quiet.map((id) => R.person(sim, id)).filter((p) => p && !p.dead);
     txt = html`<span class="tagf">${IC.check}People you follow</span><h2>${type === 'none' ? 'Nothing on record about who you follow.' : 'Nothing on record about the others.'}</h2>${rows.length ? html`<p>Right now:</p><ul class="qlist">${rows.map((p) => html`<li>${avatar(p.colors, 'sm')}<span><b>${p.name}:</b> ${p.now}</span></li>`)}</ul>` : ''}
@@ -58,7 +64,7 @@ function slide(A, d, i) {
   const pic = type === 'story' || type === 'mem';
   return html`<div class="frame ${type}"><div class="bg" id="rc-bg"></div>
     <div class="bars" aria-hidden="true">${Array.from({ length: n }, (_, k) => raw(`<i class="${k < i ? 'done' : k === i ? 'cur' : ''}"><b></b></i>`))}</div>
-    <div class="rhead"><span class="avatar sm">${px('flame', 'px')}</span><div class="t"><b>While you were away</b><span>${end ? 'All caught up' : `${i + 1} of ${n} · the last ${d.span}`}</span></div><button class="x" data-act="recapClose" aria-label="Close the catch-up">${IC.x}</button></div>
+    <div class="rhead"><span class="avatar sm">${px('flame', 'px')}</span><div class="t"><b>${d.title || 'While you were away'}</b><span>${end ? 'All caught up' : `${i + 1} of ${n} · ${d.title ? 'one valley year' : `the last ${d.span}`}`}</span></div><button class="x" data-act="recapClose" aria-label="Close the catch-up">${IC.x}</button></div>
     ${pic ? html`<div class="shot" id="rc-shot"></div>` : ''}
     <button class="tap l" data-act="recapPrev" aria-label="Previous" ${i ? '' : raw('disabled')}></button><button class="tap r" data-act="recapNext" aria-label="Next"></button>
     <div class="txt" aria-live="polite">${txt}</div></div>`;

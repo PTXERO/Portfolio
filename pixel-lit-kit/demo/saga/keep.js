@@ -267,5 +267,16 @@ export function createKeeper(slot = 'saga') {
     await ready; forget();
     if (db) try { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(slot); await new Promise((ok) => { tx.oncomplete = tx.onerror = tx.onabort = ok; }); } catch { /* gone already */ }
   }
-  return { ready, read, carry, write, copy, back, fits, hold, free, take, aside, clear, get how() { return how; }, get last() { return last; }, get copies() { return copies; }, get same() { return same; }, get from() { return from; }, get undo() { return undo; }, get held() { return held; }, get unread() { return unread; }, get room() { return own(copies).length < OWN; } };
+  // peek(key): a copy's record (its note, with `state`) as it is kept, read only: nothing is changed (build 55: an age
+  // before, opened to be looked at). null if it is not kept, or cannot be read.
+  async function peek(key) {
+    await ready;
+    if (!copies.some((m) => m.key === key)) return null;
+    if (db) {
+      const r = await new Promise((ok) => { try { const g = db.transaction(STORE, 'readonly').objectStore(STORE).get(key); g.onsuccess = () => ok(g.result ? g.result.rec : null); g.onerror = () => ok(null); } catch { ok(null); } });
+      if (r) return r;
+    }
+    try { const note = localStorage.getItem(nm(key)), world = localStorage.getItem(`${nm(key)}-world`); return note != null && world != null ? { ...JSON.parse(note), state: world } : null; } catch { return null; }
+  }
+  return { ready, read, carry, write, copy, back, fits, hold, free, take, aside, clear, peek, get how() { return how; }, get last() { return last; }, get copies() { return copies; }, get same() { return same; }, get from() { return from; }, get undo() { return undo; }, get held() { return held; }, get unread() { return unread; }, get room() { return own(copies).length < OWN; } };
 }

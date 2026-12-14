@@ -21,7 +21,7 @@ export function done(name) { console.log(`${name}: ${passes} passed, ${failures}
 export async function start({ port = 8790 + Math.floor(Math.random() * 100), persist = null, vars = {}, key = null } = {}) {
   key ||= crypto.randomBytes(32).toString('hex');
   persist ||= fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'valley-'));
-  const v = { DEV: '1', OWNER_KEY: key, LEAD_DAYS: '2', TICK_MS: '2000', ...vars };
+  const v = { DEV: '1', OWNER_KEY: key, LEAD_DAYS: '2', TICK_MS: '2000', CLOCK: 'pace', ...vars };      // (build 55: the tests before it keep the pace clock; test/turning.mjs asks for the real one)
   fs.writeFileSync(path.join(SERVER, '.dev.vars'), Object.entries(v).map(([k, x]) => `${k}=${x}`).join('\n') + '\n', { mode: 0o600 });
   const child = spawn(process.execPath, [WRANGLER, 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, '--inspector-port', String(port + 1000), '--show-interactive-dev-session=false'],
     { cwd: SERVER, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
