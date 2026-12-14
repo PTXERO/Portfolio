@@ -9,11 +9,11 @@
 //   list(kind) a pickable kind's instances, as refs ('Pick from what is in view')
 //   colorsOf(p) the colours of somebody's face and clothes, for the small face on their card
 //   belt()     the weather's powers: each with its allowance left and what the last press came to
-import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=52';
-import { BUILD, needBy } from '../build.js?b=52';
-import { NAME } from '../town.js?b=52';
-import { GRASS } from '../world.js?b=52';
-import { sim, S, village, years } from './base.js?b=52';
+import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=53';
+import { BUILD, needBy } from '../build.js?b=53';
+import { NAME } from '../town.js?b=53';
+import { GRASS } from '../world.js?b=53';
+import { sim, S, village, years } from './base.js?b=53';
 
 const at = [0, 0, -1];
 // --- animals ----------------------------------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 // Emberwick Saga, the page: the camera's place each frame (moved from demo/saga.js). Following whoever is chosen (or
-// flying to what a card shows), kept within the valley, and what of the ground is in view (view.inRect), for every step
+// flying to what a card shows), anywhere on the land (build 53: past the valley's rim too), and what of the ground is in view (view.inRect), for every step
 // after it.
 // Follow the story (build 32): off until the watcher turns it on (furniture.js: the rail's button), and then the camera
 // drifts to whatever is most worth watching now, as sim.story.watch ranks it: a tale being told at a fire, or the story of
@@ -10,11 +10,12 @@
 // of Millwick"), and a move to a place out of view is shown first by an arrow at the picture's edge (story.arrow, drawn by
 // furniture.js). A tap or a drag on the picture turns it off. Off, it costs one test of story.on a frame, and asks nothing.
 import * as THREE from 'three';
-import { sim, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=52';
-import { people } from './news.js?b=52';
+import { sim, stage, ground2, HALF, state, view, wx, frame } from './hub.js?b=53';
+import { people } from './news.js?b=53';
 
 const target = new THREE.Vector3(), at = [0, 0, -1];
 export const story = { on: false, cur: null, why: '', since: 0, asked: -1e9, seen: new Map(), arrow: 0, to: null, wait: null, moves: 0 };
+export const FAR = 30000;                                                 // metres past the valley's rim the picture may go
 const DWELL = 12000, ASK = 1500, AGAIN = 300000, LEAD = 800, DRIFT = 30;
 // turn it on or off (on: the person followed is let go, and the first choice is made on the next frame)
 export function followStory(on) {
@@ -54,7 +55,9 @@ function focus() {
   // a card's thing flown into view (furniture.js, the camera rule; 'Show on the picture'): until it is there, or a finger
   // takes the land. (Following the story it drifts, at most DRIFT metres a second, slowly enough to see the land go by.)
   else if (state.fly && !state.pan) { target.set(state.fly.x, 0.8, state.fly.z); const d = Math.hypot(stage.focus.x - target.x, stage.focus.z - target.z), k = 1 - Math.exp(-dt * (state.fly.slow ? 1.4 : 5)); stage.focus.lerp(target, state.fly.slow && d * k > DRIFT * dt ? DRIFT * dt / d : k); if (Math.hypot(stage.focus.x - target.x, stage.focus.z - target.z) < 0.05) { stage.focus.x = target.x; stage.focus.z = target.z; state.fly = null; } }
-  stage.focus.x = Math.max(-HALF + 6, Math.min(HALF - 6, stage.focus.x)); stage.focus.z = Math.max(-HALF + 6, Math.min(HALF - 6, stage.focus.z)); stage.focus.y = 0.8;
+  // (build 53: the land has no edge, and the picture may go past the valley's rim as far as anyone likes to pan. It is
+  // held within FAR metres of the valley only so that the picture's own numbers stay exact to the texel.)
+  stage.focus.x = Math.max(-HALF - FAR, Math.min(HALF + FAR, stage.focus.x)); stage.focus.z = Math.max(-HALF - FAR, Math.min(HALF + FAR, stage.focus.z)); stage.focus.y = 0.8;
   const hw = stage.width * stage.texel / 2, hh = stage.height * stage.texel / 2 / stage.back.y;
   const inRect = (x, z, margin) => { const dx = x - stage.focus.x, dz = z - stage.focus.z, a = dx * stage.right.x + dz * stage.right.z, b = dx * ground2.x + dz * ground2.z; return Math.abs(a) < hw + margin && Math.abs(b) < hh + margin + 3; };
   view.who = who; view.hw = hw; view.hh = hh; view.inRect = inRect;

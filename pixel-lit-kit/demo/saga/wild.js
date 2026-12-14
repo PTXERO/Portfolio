@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=52';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=52';
-import { num } from './legends.js?b=52';
-import { shapeAnimal } from './shape.js?b=52';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=53';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=53';
+import { num } from './legends.js?b=53';
+import { shapeAnimal } from './shape.js?b=53';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -50,7 +50,7 @@ export function installWild(C) {
         if (fuel && chance(S, dry)) next.push({ x, z, h: 4, ev: f.ev });
       }
       if (f.h <= 0) {
-        const i = f.z * N + f.x; L.burnt[i] = 200; L.fert[i] = Math.min(255, L.fert[i] + 30); C.dirty.add(i);
+        const i = f.z * N + f.x; L.burnt[i] = 200; L.fert[i] = Math.min(255, L.fert[i] + 30); C.stir(i); C.dirty.add(i);
         const before = S.trees.length; S.trees = S.trees.filter((t) => !(Math.floor(t.x) === f.x && Math.floor(t.z) === f.z)); if (S.blaze) S.blaze.n += before - S.trees.length; if (before !== S.trees.length) C.treeRev++;
         const b = L.occ[i] > 0 && S.buildings.find((x) => x.id === L.occ[i]);
         if (b && b.kind !== 'hearth') { const v = village(b.v), inside = S.people.filter((p) => p.in === b.id || (p.io && p.io[0] === b.id)); C.razed(b); if (S.blaze) S.blaze.huts++; emit('fire', `The ${b.kind} in ${v.name} burned down.`, { v: v.id, x: b.x, z: b.z, because: [f.ev], w: 3 }); for (const p of C.members(v)) if (p.home === b.id) { p.home = 0; think(p, 'burnt out', -0.2, 30 * DAY, f.ev); gripe(p, 'roof', 1.2, f.ev); } for (const p of inside) { if (chance(S, 0.25)) C.wound(p, between(S, 0.3, 0.9), 'in the fire', f.ev, 'arm'); if (!p.gone) C.drop(p); } }
@@ -121,8 +121,9 @@ export function installWild(C) {
     // a world saved and loaded, or forked, works it out afresh from today's reading, and the one that ran on has to
     // be choosing by the same: it prices again the tiles whose reading changed.)
     // (world.js regrow: one sparse pass, tile by tile, that skips ground nobody walks.)
-    const changed = regrow(L, N, tau, C.dirty);
-    for (let i = 0; i < N * N; i++) if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; C.dirty.add(i); } }
+    // (build 53, land.js naps: the pass and the ash's cooling go piece by piece, and a piece with nothing left to fade or
+    // cool is skipped, which leaves it exactly as passing it would; then which pieces sleep.)
+    const changed = C.naps.day(tau, C.dirty);
     if (changed.length) T.flush(changed);
     // Deer drift in from beyond the hills while the woods have room for them: the valley is a small part of their range.
     if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 14) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
@@ -325,7 +326,7 @@ export function installWild(C) {
   }
   function starfall(x, z, v, god = 0) {
     x = Math.floor(x); z = Math.floor(z); if (!T.open(x, z)) { const s = T.near(x, z, 8, (a, b) => T.open(a, b)); if (!s) return 0; [x, z] = s; }
-    S.nodes.push({ id: S.next++, type: 'ore', x: x + 0.5, z: z + 0.5, n: 30, star: true }); L.burnt[z * N + x] = 255; C.dirty.add(z * N + x); C.treeRev++; C.sky('star', x + 0.5, z + 0.5);
+    S.nodes.push({ id: S.next++, type: 'ore', x: x + 0.5, z: z + 0.5, n: 30, star: true }); L.burnt[z * N + x] = 255; C.stir(z * N + x); C.dirty.add(z * N + x); C.treeRev++; C.sky('star', x + 0.5, z + 0.5);
     // Who goes to it: somebody awake and out of doors who saw it come down (within 30 m), or was woken or brought out by the
     // crash (within 60 m); the boldest and nearest of them. The chronicle names them when they get there (FX.star).
     const sees = (p) => { const a = C.pos(p), d = Math.hypot(a[0] - x - 0.5, a[1] - z - 0.5); return d <= 60 && (d <= 30 || p.asleep || p.in) ? d : -1; };
@@ -433,7 +434,7 @@ export function installWild(C) {
       e = emit('omen', `Out of nowhere, lightning struck ${what}${near}.`, { who: hit ? [hit.id] : [], v: v?.id, x: sx, z: sz, w: 2, d: { struck: top ? (top.tree ? `t${top.tree.id}` : top.b ? `b${top.b.id}` : `p${hit.id}`) : '', h: top ? top.h : 0 } });
       const lit = !!top && !!(top.tree || (top.b && top.b.kind !== 'monument' && top.b.kind !== 'well' && top.b.kind !== 'oven')); if (lit) ignite(sx, sz, e);
       C.sky('bolt', sx, sz); if (hit) C.wound(hit, between(S, 0.6, 1.05), 'by lightning', e, 'chest');
-      const i = Math.floor(sz) * N + Math.floor(sx); L.burnt[i] = 255; C.dirty.add(i);
+      const i = Math.floor(sz) * N + Math.floor(sx); L.burnt[i] = 255; C.stir(i); C.dirty.add(i);
       // (build 41) nobody under a roof is struck: a roof set alight sends those under it out, unhurt by the bolt; a home or a
       // person struck counts against the household (three in a season and they leave); and they look up, and go in
       if (top && top.b && lit && C.alight(top.b)) C.roofAlight(top.b, S.t);      // (only if it caught: in the rain it may not)

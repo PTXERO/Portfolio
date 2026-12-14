@@ -2,15 +2,16 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, village, frame, STATIC } from './hub.js?b=52';
-import { HELPS } from '../sim.js?b=52';
-import { needBy } from '../build.js?b=52';
-import { PILE, pileAt, yardSpot } from '../work.js?b=52';
-import * as P from './props.js?b=52';
-import * as G from './stages.js?b=52';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=52';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=52';
-import { snow, snowFell } from './weatherview.js?b=52';
+import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=53';
+import { landOf, CH, pieceOf } from '../land.js?b=53';
+import { HELPS } from '../sim.js?b=53';
+import { needBy } from '../build.js?b=53';
+import { PILE, pileAt, yardSpot } from '../work.js?b=53';
+import * as P from './props.js?b=53';
+import * as G from './stages.js?b=53';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=53';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=53';
+import { snow, snowFell } from './weatherview.js?b=53';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#b89a54', '#a8884c', '#c2a660', '#9c8a58', '#b09058', '#bfa25c'], CANVAS = ['#b9a27a', '#a8846a', '#8fa08a'];
 const level = (n, steps) => { let f = -1; for (const s of steps) if (n >= s) f++; return f; };       // which frame of a pile: -1 is nothing there
@@ -89,26 +90,64 @@ export function setResync(v) { resync = v; }
 // `budget` ms the rest waits for the next frame, and nothing already standing is let go meanwhile; keep() then gives null.
 // And a sheet that has never been drawn is drawn a few tiles a frame, as a person's is (bakeBit), whatever uses it not
 // shown until it is whole.)
+// (build 53) The tiles in view, as a box [x0, z0, x1, z1] (the picture's turned rectangle, m tiles more each way).
+function viewBox(m) {
+  const r = stage.right, g = ground2, a = stage.width * stage.texel / 2 + m + 3, b = stage.height * stage.texel / 2 / Math.max(0.2, stage.back.y) + m + 6, ex = Math.abs(r.x) * a + Math.abs(g.x) * b, ez = Math.abs(r.z) * a + Math.abs(g.z) * b, cx = sx(stage.focus.x), cz = sx(stage.focus.z);
+  return [cx - ex, cz - ez, cx + ex, cz + ez];
+}
+// The world's trees and nodes kept by the piece of land they stand on, made again when the lists change (a tree felled,
+// grown or dead, a bush picked: C.treeRev); asked for by the pieces a box touches, in the world's own order.
+let byPiece = null;
+function nearOf(what, box) {
+  const list = S[what], C = sim.C, rev = C ? C.treeRev : 0;
+  if (!byPiece || byPiece.S !== S || byPiece.rev !== rev || byPiece.trees !== S.trees || byPiece.nodes !== S.nodes || byPiece.nt !== S.trees.length || byPiece.nn !== S.nodes.length) {
+    byPiece = { S, rev, trees: S.trees, nodes: S.nodes, nt: S.trees.length, nn: S.nodes.length, n: Math.ceil(N / CH), map: { trees: new Map(), nodes: new Map() } };
+    for (const w of ['trees', 'nodes']) { const m = byPiece.map[w]; S[w].forEach((o, i) => { const k = pieceOf(o.x) * 4096 + pieceOf(o.z); let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(i); }); }
+  }
+  const m = byPiece.map[what], out = [];
+  for (let cz = pieceOf(box[1]); cz <= pieceOf(box[3]); cz++) for (let cx = pieceOf(box[0]); cx <= pieceOf(box[2]); cx++) { const a = m.get(cx * 4096 + cz); if (a) for (const i of a) out.push(i); }
+  out.sort((a, b) => a - b);
+  return out.map((i) => list[i]);
+}
+// The pieces of land past the valley's rim that a box touches, worked out from position alone (land.js landOf).
+let land = null;
+export const landNow = () => (land && land.seed === S.seed && land.N === N ? land : (land = landOf(S.seed, N)));
+function farPieces(box) {
+  const L = landNow(), out = [];
+  for (let cz = pieceOf(box[1]); cz <= pieceOf(box[3]); cz++) for (let cx = pieceOf(box[0]); cx <= pieceOf(box[2]); cx++) if (!L.home(cx, cz)) out.push(farGrown(L.piece(cx, cz)));
+  return out;
+}
+// (a piece's growth given numbers of its own, from where each stands, so that it keeps its look and its key)
+function farGrown(p) {
+  if (!p.grown) { const id = (o) => (Math.imul(Math.floor(o.x * 8) + 0x8000, 73856093) ^ Math.imul(Math.floor(o.z * 8) + 0x8000, 19349663)) >>> 1; for (const t of p.trees) t.id = id(t); for (const n of p.nodes) n.id = id(n); p.grown = true; }
+  return p;
+}
 export function syncStatics(inView, budget = Infinity) {
   stamp++; const season = sim.calendar().season, t0 = performance.now();
   const keep = (key, make, update) => { let e = statics.get(key); if (!e) { if (performance.now() - t0 > budget) { resync = true; return null; } e = { sprites: budget === Infinity ? make() : making(make) }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
-  for (const t of S.trees) {
-    if (!inView(t.x, t.z, 5)) continue;
-    if (t.stump) { keep(`t${t.id}:s`, () => [prop('stump', P.makeStump, t.x, t.z, 1)]); continue; }
+  // (build 53: what grows is asked for by the pieces of land in view, not looked for among everything in the world; and
+  // past the valley's rim the land's own first growth is drawn, worked out from position alone, land.js)
+  const box = viewBox(8), tree = (t, key) => {
+    if (t.stump) { keep(`${key}:s`, () => [prop('stump', P.makeStump, t.x, t.z, 1)]); return; }
     // which of its kind a tree is, and which way it is turned, is settled by its number: two shapes from four sides each
     const sz = t.age < 10 ? 0 : t.age < 30 ? 1 : 2, kind = t.kind ? 'oak' : 'pine', hash = Math.imul(t.id, 0x9e3779b1) >>> 0, look = (hash >>> 20) & 7, v = look >> 2;
-    const e = keep(`t${t.id}:${sz}`, () => {
+    const e = keep(`${key}:${sz}`, () => {
       const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
       s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
     }, (s) => { const f = t.dead ? 4 : season; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
     if (e && sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
-  }
-  for (const n of S.nodes) {
-    if (!inView(n.x, n.z, 3)) continue;
-    if (n.type === 'reed') { keep(`n${n.id}`, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => { const f = n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2; swayReeds(s[0].frame(f), f); }); continue; }
-    if (n.star && unlanded.size && unlanded.has(`${n.x},${n.z}`)) continue;
+  };
+  const node = (n, key) => {
+    if (n.type === 'reed') { keep(key, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => { const f = n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2; swayReeds(s[0].frame(f), f); }); return; }
+    if (n.star && unlanded.size && unlanded.has(`${n.x},${n.z}`)) return;
     const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0;
-    keep(`n${n.id}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
+    keep(`${key}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
+  };
+  for (const t of nearOf('trees', box)) { if (inView(t.x, t.z, 5)) tree(t, `t${t.id}`); }
+  for (const n of nearOf('nodes', box)) { if (inView(n.x, n.z, 3)) node(n, `n${n.id}`); }
+  for (const p of farPieces(box)) {
+    for (const t of p.trees) if (inView(t.x, t.z, 5)) tree(t, `F${t.id}`);
+    for (const n of p.nodes) if (inView(n.x, n.z, 3)) node(n, `F${n.id}`);
   }
   const night = view.dark > DUSK, snowy = roofsWhite(); if (night) awakeIn(S.people, awake); else awake.clear();
   for (const b of S.buildings) {

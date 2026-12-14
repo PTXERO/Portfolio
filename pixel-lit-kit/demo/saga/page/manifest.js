@@ -19,6 +19,8 @@
 //   beasts      the animals
 //   fx          the ring under whoever is chosen, the aim of a power; a falling star's streak, its ring of light and scorch,
 //               and a bloom (build 35)
+//   beyond      the land past the valley's rim (build 53): its ground, painted from position alone near the picture; what
+//               a tap there says, and in the valley what a tap on sleeping land says
 //   weatherview the wind, the sky's light, rain and snow, lightning: a bolt from the cloud, its flash and afterglow (build 35)
 //   look, chip  build 20's picture step and its button (the plan's 'keys'; demo/saga.js makes them before the stage)
 //   acts, props, stages   the actions, the models, the buildings' steps
@@ -43,34 +45,35 @@
 // (FA-0b), bubbles and acts_gesture (CV3b), acts_play (CV6), acts_ghost (CV9); sound/engine, sound/synth, sound/beds,
 // sound/ui (SND-1), sound/events and sound/voice (SND-2), seasoncard (SE1), bearing (EX2), thoughtview (EX6), feelcard
 // (EX10), riverview (RV6) and sound/river_bank (RV7).
-import * as news from './news.js?b=52';
-import * as ahead from './ahead.js?b=52';
-import * as camera from './camera.js?b=52';
-import * as sheets from './sheets.js?b=52';
-import * as groundview from './groundview.js?b=52';
-import * as statics from './statics.js?b=52';
-import * as houseview from './houseview.js?b=52';
-import * as folk from './folk.js?b=52';
-import * as beasts from './beasts.js?b=52';
-import * as fx from './fx.js?b=52';
-import * as weatherview from './weatherview.js?b=52';
-import * as look from './look.js?b=52';
-import * as chip from './chip.js?b=52';
-import * as acts from './acts.js?b=52';
-import * as props from './props.js?b=52';
-import * as stages from './stages.js?b=52';
-import * as route from './route.js?b=52';
-import * as cards from './cards.js?b=52';
-import * as books from './books.js?b=52';
-import * as clockpane from './clockpane.js?b=52';
-import * as belt from './belt.js?b=52';
-import * as map from './map.js?b=52';
-import * as coach from './coach.js?b=52';
-import * as inview from './inview.js?b=52';
-import * as furniture from './furniture.js?b=52';
-import { createShell } from './shell.js?b=52';
-import { setShell } from './hub.js?b=52';
+import * as news from './news.js?b=53';
+import * as ahead from './ahead.js?b=53';
+import * as camera from './camera.js?b=53';
+import * as sheets from './sheets.js?b=53';
+import * as groundview from './groundview.js?b=53';
+import * as statics from './statics.js?b=53';
+import * as houseview from './houseview.js?b=53';
+import * as folk from './folk.js?b=53';
+import * as beasts from './beasts.js?b=53';
+import * as fx from './fx.js?b=53';
+import * as weatherview from './weatherview.js?b=53';
+import * as beyond from './beyond.js?b=53';
+import * as look from './look.js?b=53';
+import * as chip from './chip.js?b=53';
+import * as acts from './acts.js?b=53';
+import * as props from './props.js?b=53';
+import * as stages from './stages.js?b=53';
+import * as route from './route.js?b=53';
+import * as cards from './cards.js?b=53';
+import * as books from './books.js?b=53';
+import * as clockpane from './clockpane.js?b=53';
+import * as belt from './belt.js?b=53';
+import * as map from './map.js?b=53';
+import * as coach from './coach.js?b=53';
+import * as inview from './inview.js?b=53';
+import * as furniture from './furniture.js?b=53';
+import { createShell } from './shell.js?b=53';
+import { setShell } from './hub.js?b=53';
 
 setShell(createShell({ refs: route.askedRefs }), route.askNow);
 
-export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, look, chip, acts, props, stages, route, cards, books, clockpane, belt, map, coach, inview, furniture];
+export const PAGE_MODULES = [news, ahead, camera, sheets, groundview, statics, houseview, folk, beasts, fx, weatherview, beyond, look, chip, acts, props, stages, route, cards, books, clockpane, belt, map, coach, inview, furniture];

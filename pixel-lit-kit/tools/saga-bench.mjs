@@ -9,7 +9,9 @@
 //                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
-//     (test/fixtures/hashes-b51.json is the reference taken on build 51, whose grudges change the world: talks sour
+//     (test/fixtures/hashes-b53.json is the reference taken on build 53: build 51's worlds with the land's sleep kept
+//     in each save (S.naps); BENCH_STRIP=naps against hashes-b51.json shows every life the same;
+//     hashes-b51.json is the reference taken on build 51, whose grudges change the world: talks sour
 //     between those with bad blood, a fight's chance rises with it, peace is made and grudges cool;
 //     hashes-b49.json the one taken on build 49, whose saves keep what set a fight off, where bad
 //     blood began and why the water was foul (every derived text as build 48's: no life changed);
@@ -97,7 +99,12 @@ export function derivedText(sim) {
   return out.join('\n');
 }
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
-export function stateHash(sim) { const save = sim.save(); return { save: sha(save), text: sha(derivedText(sim)), bytes: save.length }; }
+// (build 53: BENCH_STRIP=naps,... in the environment hashes the save with those top-level keys taken out: S.naps, the
+// land's sleep, is new in build 53 and only kept beside the world, so with it taken out every checkpoint must equal
+// build 51's reference, which shows that sleeping land changed no life.)
+const STRIP = (process.env.BENCH_STRIP || '').split(',').filter(Boolean);
+const stripped = (save) => { if (!STRIP.length) return save; const o = JSON.parse(save); for (const k of STRIP) delete o[k]; return JSON.stringify(o); };
+export function stateHash(sim) { const save = stripped(sim.save()); return { save: sha(save), text: sha(derivedText(sim)), bytes: save.length }; }
 // Frame-sized strides: a deterministic sequence of 16..900 ms (mostly 16/17/33, now and then a stutter).
 export function frameStrides(seed = 1) {
   let s = (seed * 2654435761) >>> 0;

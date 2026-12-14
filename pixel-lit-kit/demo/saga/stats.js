@@ -47,7 +47,7 @@ export const DIGEST_KEYS = ['t', 'rng', 'people', 'animals', 'buildings', 'land.
 // clock's queue counter and next number, the hour's and the fire's timers, the clock in ms, which t already is, revision
 // counters and caches), and, written with a leading dot, keys skipped at any depth inside what it reads (the queue's
 // sequence number of a waking, and every reason kept for a card: why, whyT, swhy, dwhy and any key ending in Why).
-export const DIGEST_SKIP = ['version', 'ver', 'seq', 'next', 'hourAt', 'fireAt', 'ms', 'loreRev', 'yards', 'groves', 'bushRoom', '.wseq', '.why', '.whyT', '.swhy', '.dwhy', '.*Why'];
+export const DIGEST_SKIP = ['naps', 'version', 'ver', 'seq', 'next', 'hourAt', 'fireAt', 'ms', 'loreRev', 'yards', 'groves', 'bushRoom', '.wseq', '.why', '.whyT', '.swhy', '.dwhy', '.*Why'];
 // The rest of the world, outside the projection (covered whole by sim.hash()).
 export const DIGEST_OUT = ['seed', 'N', 'land.fert', 'land.occ', 'land.burnt', 'land.trail', 'land.road', 'land.paved', 'sites', 'trees', 'nodes', 'items', 'packs', 'lamps', 'dead', 'bodies', 'villages', 'graves', 'fires',
   'events', 'tales', 'places', 'rumours', 'wars', 'courts', 'hist', 'weather', 'tension', 'lastInc', 'gods', 'ills', 'outbreaks', 'cond', 'blaze', 'cart', 'winterEv', 'firsts', 'hand', 'shel', 'trips'];

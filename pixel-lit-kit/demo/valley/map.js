@@ -4,9 +4,21 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many } from './dom.js?b=52';
+import { $, html, IC, setHtml, many } from './dom.js?b=53';
+import { knownPieces, CH } from '../saga/land.js?b=53';
 
-const K = 4;                                                                     // pixels of the map's canvas to a tile
+// (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
+// piece of land round it that nobody knows, shaded plain (the clouds over it are the next build's), and widened to take
+// in wherever the picture is, so that its frame is always on the map. The land nobody knows is not drawn: a map is what
+// its people know, and they do not know it.
+const UNKNOWN = '#3b332c';
+// The square of land the map shows, in tiles: [x0, z0, side]
+function extent(A) {
+  const S = A.sim.S, [a, b, c, d] = knownPieces(S), f = A.W.stage.focus, half = S.N / 2, fx = f.x + half, fz = f.z + half;
+  let x0 = Math.min(a * CH - CH, fx - CH), z0 = Math.min(b * CH - CH, fz - CH), x1 = Math.max(c * CH + CH, fx + CH), z1 = Math.max(d * CH + CH, fz + CH);
+  const side = Math.max(x1 - x0, z1 - z0); x0 = (x0 + x1 - side) / 2; z0 = (z0 + z1 - side) / 2;
+  return [x0, z0, side];
+}
 let base = null;                                                                 // the land drawn once: { key, canvas }
 function landCanvas(A) {
   const key = A.read.landKey(A.sim);
@@ -18,19 +30,23 @@ function landCanvas(A) {
 // The map's turn: the picture's right is the map's right. to(x, z) -> where a tile lies in the map's square, 0 to 1 each
 // way; from(u, v) -> the tile under a spot of the square.
 function turn(A) {
-  const r = A.W.stage.right, N = A.sim.S.N, th = -Math.atan2(r.z, r.x), c = Math.cos(th), s = Math.sin(th), k = 1 / (Math.abs(c) + Math.abs(s));
+  const r = A.W.stage.right, [x0, z0, E] = extent(A), th = -Math.atan2(r.z, r.x), c = Math.cos(th), s = Math.sin(th), k = 1 / (Math.abs(c) + Math.abs(s));
   return {
-    N, th, k,
-    to: (x, z) => { const u = x / N - 0.5, v = z / N - 0.5; return [0.5 + k * (u * c - v * s), 0.5 + k * (u * s + v * c)]; },
-    from: (a, b) => { const u = (a - 0.5) / k, v = (b - 0.5) / k; return [(u * c + v * s + 0.5) * N, (-u * s + v * c + 0.5) * N]; },
+    N: E, x0, z0, th, k, valley: A.sim.S.N,
+    to: (x, z) => { const u = (x - x0) / E - 0.5, v = (z - z0) / E - 0.5; return [0.5 + k * (u * c - v * s), 0.5 + k * (u * s + v * c)]; },
+    from: (a, b) => { const u = (a - 0.5) / k, v = (b - 0.5) / k; return [x0 + (u * c + v * s + 0.5) * E, z0 + (-u * s + v * c + 0.5) * E]; },
   };
 }
 function paint(A, cv) {
-  const T = turn(A), M = T.N * K, g = cv.getContext('2d');
+  const T = turn(A), K = Math.max(1, Math.min(4, Math.floor(600 / T.N))), M = Math.round(T.N * K), g = cv.getContext('2d');
   if (cv.width !== M) cv.width = cv.height = M;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1b1310'; g.fillRect(0, 0, M, M);
   g.imageSmoothingEnabled = false;
-  g.translate(M / 2, M / 2); g.rotate(T.th); g.scale(T.k, T.k); g.translate(-M / 2, -M / 2); g.drawImage(landCanvas(A), 0, 0, M, M);
+  g.translate(M / 2, M / 2); g.rotate(T.th); g.scale(T.k, T.k); g.translate(-M / 2, -M / 2);
+  g.fillStyle = UNKNOWN; g.fillRect(0, 0, M, M);                                 // the land nobody knows
+  const [a, b, c, d] = knownPieces(A.sim.S), V = T.valley;                        // the land they know: the valley
+  g.drawImage(landCanvas(A), 0, 0, V, V, (0 - T.x0) * K, (0 - T.z0) * K, V * K, V * K);
+  g.strokeStyle = 'rgba(240,226,200,.35)'; g.lineWidth = Math.max(1, K / 2); g.strokeRect((a * CH - T.x0) * K, (b * CH - T.z0) * K, (c - a) * CH * K, (d - b) * CH * K);
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const d of A.read.dots(A.sim)) {
     const fol = A.follows.has('person', d.id), r = fol ? 3 : 2, [a, b] = T.to(d.x, d.z), x = Math.round(a * M), y = Math.round(b * M);
@@ -41,7 +57,7 @@ function paint(A, cv) {
 const pc = (v) => `${(100 * v).toFixed(2)}%`;
 function marks(A) {
   const sim = A.sim, T = turn(A), N = T.N, W = A.W, vs = A.read.villages(sim), hap = A.read.happenings(sim, W.state.rate);
-  const f = W.stage.focus, [fa, fb] = T.to(f.x + N / 2, f.z + N / 2), w = T.k * W.stage.width * W.stage.texel / N, h = T.k * W.stage.height * W.stage.texel / Math.max(0.2, W.stage.back.y) / N;
+  const f = W.stage.focus, [fa, fb] = T.to(f.x + T.valley / 2, f.z + T.valley / 2), w = T.k * W.stage.width * W.stage.texel / N, h = T.k * W.stage.height * W.stage.texel / Math.max(0.2, W.stage.back.y) / N;
   const at = (x, z) => { const [a, b] = T.to(x, z); return `left:${pc(a)};top:${pc(b)}`; };
   return html`<span class="here" style="left:${pc(fa - w / 2)};top:${pc(fb - h / 2)};width:${pc(w)};height:${pc(h)}"></span>
     ${vs.map((v) => html`<button class="mk v" data-act="mapfly" data-x="${v.x}" data-z="${v.z}" style="${at(v.x, v.z)}" aria-label="${v.name}, ${v.line}. Show it."><i style="background:${A.read.villageColor(v)}"></i><span>${v.name}</span></button>`)}
@@ -54,9 +70,9 @@ function list(A) {
 }
 export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
-  A.openSheet({ title: 'The whole valley', kind: 'map',
-    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the valley: ${many(vs.length, 'village')}, ${many(n, 'person', 'people')}."></canvas><div id="mapmarks">${marks(A)}</div></div>
-      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>What the picture shows</span></div>
+  A.openSheet({ title: 'The known world', kind: 'map',
+    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'village')}, ${many(n, 'person', 'people')}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
+      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>What the picture shows</span><span><i class="u"></i>Land nobody knows</span></div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);
@@ -72,12 +88,13 @@ export function open(A) {
 }
 // the picture flies there: a ring on the map where it goes, then the sheet closes on the valley
 function fly(A, x, z) {
-  const T = turn(A), N = T.N, wrap = $('#mapwrap'); x = Math.max(1, Math.min(N - 1, x)); z = Math.max(1, Math.min(N - 1, z));
+  const T = turn(A), wrap = $('#mapwrap'); x = Math.max(T.x0, Math.min(T.x0 + T.N, x)); z = Math.max(T.z0, Math.min(T.z0 + T.N, z));
   if (wrap) { const ring = document.createElement('span'), [a, b] = T.to(x, z); ring.className = 'fly'; ring.style.left = pc(a); ring.style.top = pc(b); wrap.append(ring); }
   A.W.flyTo(x, z); A.flewTo = { x, z };
   setTimeout(() => { A.closeSheet(); A.go('valley'); }, A.calm() ? 0 : 320);
 }
 export function install(A) {
   A.acts.map = () => open(A);
+  A.mapAt = (x, z) => turn(A).to(x, z);                                         // (where a tile lies on the map, 0..1 each way: for the tests)
   A.acts.mapfly = (el) => fly(A, +el.dataset.x, +el.dataset.z);
 }

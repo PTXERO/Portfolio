@@ -127,12 +127,12 @@ async function phone(browser) {
   const mp = await page.evaluate(() => {
     const A = window.valley, cv = document.querySelector('#mapcv'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cols = new Set();
     for (let i = 0; i < d.length; i += 4 * 97) cols.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
-    const dot = A.read.dots(A.sim).some((p) => { const r = A.W.stage.right, N = A.sim.S.N, th = -Math.atan2(r.z, r.x), c = Math.cos(th), s = Math.sin(th), k = 1 / (Math.abs(c) + Math.abs(s)), u = p.x / N - 0.5, v = p.z / N - 0.5, x = Math.round((0.5 + k * (u * c - v * s)) * cv.width), y = Math.round((0.5 + k * (u * s + v * c)) * cv.width), i = (y * cv.width + x) * 4, hex = `#${[d[i], d[i + 1], d[i + 2]].map((n) => n.toString(16).padStart(2, '0')).join('')}`; return hex === p.color.toLowerCase(); });
+    const dot = A.read.dots(A.sim).some((p) => { const [a, b] = A.mapAt(p.x, p.z), x = Math.round(a * cv.width), y = Math.round(b * cv.width), i = (y * cv.width + x) * 4, hex = `#${[d[i], d[i + 1], d[i + 2]].map((n) => n.toString(16).padStart(2, '0')).join('')}`; return hex === p.color.toLowerCase(); });
     return { on: document.querySelector('#sheet').classList.contains('on'), title: document.querySelector('#sh-title').textContent, w: cv.width, colours: cols.size, dot,
       villages: [...document.querySelectorAll('#mapmarks .mk.v')].map((b) => b.textContent.trim()).join(','), names: A.read.villages(A.sim).map((v) => v.name).join(','), marks: document.querySelectorAll('#mapmarks .mk.h').length, hap: A.read.happenings(A.sim, A.W.state.rate).length,
       rows: [...document.querySelectorAll('#maplist .rowlink b')].map((b) => b.textContent), watch: A.sim.story.watch({ hours: 1 }).map((c) => `${c.text.replace(/\.$/, '')}.`), here: !!document.querySelector('#mapmarks .here'), legend: document.querySelector('.maplegend').innerText.replace(/\s+/g, ' ') };
   });
-  check('map: the whole valley in a sheet: the land, every village by name, people as dots, what the picture shows', mp.on && mp.colours >= 6 && mp.villages === mp.names && mp.villages.length > 5 && mp.dot && mp.here && /A person/.test(mp.legend), `"${mp.title}": ${mp.w} px, ${mp.colours} colours sampled; ${mp.villages}`);
+  check('map: the known world in a sheet (build 53: the valley, and land nobody knows round it): the land, every village by name, people as dots, what the picture shows', mp.on && mp.colours >= 6 && mp.villages === mp.names && mp.villages.length > 5 && mp.dot && mp.here && /A person/.test(mp.legend) && /Land nobody knows/.test(mp.legend) && mp.title === 'The known world', `"${mp.title}": ${mp.w} px, ${mp.colours} colours sampled; ${mp.villages}`);
   check("map: where things are happening is the record's own (sim.story.watch)", mp.marks === mp.hap && mp.rows.length === mp.hap && mp.rows.every((t) => mp.watch.includes(t)), `${mp.marks} marks; ${mp.rows.map((t) => `"${t.slice(0, 50)}"`).join(', ') || 'nothing happening just now'}`);
   await look('map'); await shot('map-phone');
   const near = (to) => page.evaluate((to) => { const A = window.valley, f = A.W.stage.focus, N = A.sim.S.N; return Math.hypot(f.x + N / 2 - to.x, f.z + N / 2 - to.z); }, to);
@@ -146,6 +146,14 @@ async function phone(browser) {
   await page.touchscreen.tap(mc[0], mc[1]); await landed(); await settle(300);
   const fl = await page.evaluate(() => window.valley.flewTo), d2 = fl ? await near(fl) : 99;
   check('map: a tap anywhere on the map flies the picture to that spot', !!fl && d2 < 3 && Math.hypot(fl.x - mv.x, fl.z - mv.z) > 3, fl ? `tile ${fl.x.toFixed(0)}, ${fl.z.toFixed(0)}: ${d2.toFixed(1)} tiles from it` : 'nowhere');
+  // (build 53) the land has no edge: the picture goes past the valley's rim, and a tap there says what is there
+  await page.evaluate(() => window.valley.W.flyTo(-30, 50)); await page.waitForFunction(() => !window.valley.W.state.fly, null, { timeout: 20000, polling: 100 }).catch(() => {}); await settle(800);
+  const rim = await page.evaluate(() => { const A = window.valley, f = A.W.stage.focus, N = A.sim.S.N; return { x: f.x + N / 2, z: f.z + N / 2 }; });
+  const past = await page.evaluate(() => { const r = document.querySelector('#stage').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.touchscreen.tap(past[0], past[1]); await settle(700);
+  const said = await page.evaluate(() => document.body.innerText.match(/[^\n]*past the rim of the valley[^\n]*/)?.[0] || '');
+  check('no edge: the picture goes past the valley\'s rim, and a tap there says it is land nobody living knows', rim.x < -20 && Math.abs(rim.z - 50) < 3 && /No one living has been here/.test(said), `at ${rim.x.toFixed(1)}, ${rim.z.toFixed(1)}: "${said.slice(0, 90)}"`);
+  await look('beyond'); await shot('beyond-phone');
   await page.evaluate(() => { const A = window.valley, v = A.sim.S.villages[0]; A.W.focusOn(v.x, v.z); }); await settle(300);
 
   // --- people ---

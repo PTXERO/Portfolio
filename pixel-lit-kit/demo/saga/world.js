@@ -24,12 +24,17 @@ export function trodden(L, N, i) {
 // reads afterwards, so the reading is the same; what a cell loses is looked up, worked out once for each wear by the
 // same sum; and a tile goes into dirty once, at the end of its cells, which is where it went in before, tiles being
 // taken in the same order.)
-export function regrow(L, N, tau, dirty) {
-  const M = TRAIL * N, t = L.trail, pv = L.paved, wear = L.wear, changed = [];
+export function regrow(L, N, tau, dirty) { const changed = []; regrowRect(L, N, tau, dirty, 0, 0, N, N, changed); return changed; }
+// (build 53: the same pass over a rectangle of tiles [x0, x1) x [z0, z1), the land's pieces being passed one at a time
+// (land.js naps); the tiles whose reading changed are pushed to changed. Returns whether any cell off the laid stone is
+// still worn after it, that is whether another pass could change anything. dec, if given, is the table of what a cell
+// loses at this tau, worked out by the caller once for the day.)
+export function regrowRect(L, N, tau, dirty, x0, z0, x1, z1, changed, dec = null) {
+  const M = TRAIL * N, t = L.trail, pv = L.paved, wear = L.wear; let fading = false;
   const t4 = TRAIL === 4 && (t.byteOffset & 3) === 0 ? new Uint32Array(t.buffer, t.byteOffset, t.length >> 2) : null;
   if (t4) {
-    const dec = new Uint8Array(256); if (tau) for (let w = 0; w < 256; w++) dec[w] = w - ((w + tau - 1) / tau | 0);
-    for (let z = 0, r0 = 0; z < N; z++, r0 += 4 * N) for (let x = 0; x < N; x++) {
+    if (!dec) { dec = new Uint8Array(256); if (tau) for (let w = 0; w < 256; w++) dec[w] = w - ((w + tau - 1) / tau | 0); }
+    for (let z = z0, r0 = z0 * 4 * N; z < z1; z++, r0 += 4 * N) for (let x = x0; x < x1; x++) {
       const i = z * N + x, a0 = t4[r0 + x], a1 = t4[r0 + N + x], a2 = t4[r0 + 2 * N + x], a3 = t4[r0 + 3 * N + x];
       if (!(a0 | a1 | a2 | a3)) { if (wear[i]) { wear[i] = 0; changed.push(i); } continue; }      // (no cell worn: it reads nought)
       let a = 0, b = 0, c = 0, d = 0, marked = false;                                                    // the four largest, a >= b >= c >= d
@@ -38,6 +43,7 @@ export function regrow(L, N, tau, dirty) {
         for (let j = (r0 + q * N + x) * 4, e = j + 4; j < e; j++) {
           let w = t[j]; if (!w) continue;
           if (tau && !pv[j]) { const to = dec[w]; t[j] = to; if ((w >> 3) !== (to >> 3)) marked = true; w = to; }
+          if (w && !pv[j]) fading = true;
           if (w <= d) continue;
           if (w > c) { d = c; if (w > b) { c = b; if (w > a) { b = a; a = w; } else b = w; } else c = w; } else d = w;
         }
@@ -45,20 +51,20 @@ export function regrow(L, N, tau, dirty) {
       if (marked) dirty.add(i);
       const now = (a + b + c + d) >> 2; if (wear[i] !== now) { wear[i] = now; changed.push(i); }
     }
-    return changed;
+    return fading;
   }
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
     const i = z * N + x; let worn = false;
     for (let q = 0; q < TRAIL; q++) {
       const j0 = (z * TRAIL + q) * M + x * TRAIL;
       let a = 0; for (let k = 0; k < TRAIL; k++) a |= t[j0 + k]; if (!a) continue;
-      worn = true; if (!tau) continue;
-      for (let j = j0; j < j0 + TRAIL; j++) { const w = t[j]; if (w && !pv[j]) { const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) dirty.add(i); } }
+      worn = true;
+      for (let j = j0; j < j0 + TRAIL; j++) { const w = t[j]; if (w && !pv[j]) { if (!tau) { fading = true; continue; } const to = w - ((w + tau - 1) / tau | 0); t[j] = to; if ((w >> 3) !== (to >> 3)) dirty.add(i); if (to) fading = true; } }
     }
     const was = wear[i];
     if (worn || was) { const now = trodden(L, N, i); if (was !== now) { wear[i] = now; changed.push(i); } }
   }
-  return changed;
+  return fading;
 }
 // How worn ground looks, for whoever draws it: grass pressed flat from a wear of 8 (fully by 68, about three passes a
 // day kept up), then bare earth from 30 to 210 (about ten passes a day). A walk adds 2 (3 in the wet) and grass takes a
@@ -118,38 +124,52 @@ function noise(x, y, s) {
 const fbm = (x, y, s) => noise(x, y, s) * 0.5 + noise(x * 2.1, y * 2.1, s + 7) * 0.3 + noise(x * 4.3, y * 4.3, s + 13) * 0.2;
 
 // --- generation ------------------------------------------------------------------
-// Returns the land layers plus where the trees, bushes, rocks and herds start.
-export function generate(seed, N = 120) {
-  const kind = new Uint8Array(N * N), fert = new Uint8Array(N * N), wear = new Uint8Array(N * N), occ = new Int32Array(N * N), burnt = new Uint8Array(N * N);
-  const S = { rng: seed | 0 };
+// The land is worked out from position alone (build 53): what a tile is, how rich, and what first grows on it, are
+// functions of the seed and the tile's place, so the valley is the first stretch of a land with no edge, and land far
+// off is the same whether it is worked out now or in a year, here or on the server. `scale` is the first valley's width:
+// the river's slant and swing are measured on it (a valley made any other size is its own land, as before).
+export function landRules(seed, scale = 120) {
+  const S = { rng: seed | 0 }, N = scale;
   const phase = rnd(S) * 6.28, swing = 0.12 + rnd(S) * 0.1, drift = (rnd(S) - 0.5) * 0.3;
   const riverX = (z) => N * (0.5 + drift * (z / N - 0.5)) + Math.sin(z / 19 + phase) * N * swing + (noise(z / 9, 3.3, seed) - 0.5) * 8;
   const height = (x, z) => fbm(x / 38, z / 38, seed);
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const i = z * N + x, h = height(x, z), r = Math.abs(x - riverX(z)), ford = noise(z / 7, 9.1, seed + 3) > 0.7;
+  // what one tile is (WATER .. ROCK), and how rich its soil (0..255, nought off grass)
+  function tile(x, z) {
+    const h = height(x, z), r = Math.abs(x - riverX(z)), ford = noise(z / 7, 9.1, seed + 3) > 0.7;
     let k = GRASS;
     if (h < 0.3) k = WATER; else if (h < 0.325) k = SHALLOW; else if (h < 0.35) k = SAND;
     if (r < 1.1) k = ford || k === SHALLOW ? SHALLOW : WATER; else if (r < 2.1 && k === GRASS) k = SHALLOW; else if (r < 3 && k === GRASS && hash2(x, z, seed) < 0.5) k = SAND;
     if (k === GRASS && h > 0.6 && fbm(x / 9, z / 9, seed + 21) > 0.56) k = ROCK;
-    kind[i] = k;
     const wet = clamp(1 - Math.min(r, 14) / 14) * 0.5 + clamp((0.5 - h) * 3) * 0.4;
-    fert[i] = k === GRASS ? Math.round(255 * clamp(0.25 + 0.5 * fbm(x / 16, z / 16, seed + 5) + wet * 0.5)) : 0;
+    return [k, k === GRASS ? Math.round(255 * clamp(0.25 + 0.5 * fbm(x / 16, z / 16, seed + 5) + wet * 0.5)) : 0];
   }
-  const trees = [], nodes = [];
-  const at = (x, z) => (x < 0 || z < 0 || x >= N || z >= N ? WATER : kind[z * N + x]);
-  for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+  const kindOf = (x, z) => tile(x, z)[0];
+  // What first grows on a tile, given what the tiles round it are (at): a tree, a bush, reeds, a rock or ore, or nothing.
+  function growth(x, z, at) {
     const k = at(x, z), f = fbm(x / 13, z / 13, seed + 31), u = hash2(x, z, seed + 41);
     if (k === GRASS) {
       const dense = clamp((f - 0.47) * 5);
-      if (u < dense * 0.42) trees.push({ x: x + 0.2 + hash2(x, z, 1) * 0.6, z: z + 0.2 + hash2(x, z, 2) * 0.6, kind: height(x, z) > 0.52 ? 0 : 1, age: 3 + hash2(x, z, 3) * 45 });
-      else if (f > 0.4 && f < 0.5 && u > 0.965) nodes.push({ type: 'bush', x: x + 0.5, z: z + 0.5, n: 6, max: 8 });
+      if (u < dense * 0.42) return { x: x + 0.2 + hash2(x, z, 1) * 0.6, z: z + 0.2 + hash2(x, z, 2) * 0.6, kind: height(x, z) > 0.52 ? 0 : 1, age: 3 + hash2(x, z, 3) * 45 };
+      if (f > 0.4 && f < 0.5 && u > 0.965) return { type: 'bush', x: x + 0.5, z: z + 0.5, n: 6, max: 8 };
     } else if ((k === SAND || k === SHALLOW) && u > 0.72 && (at(x + 1, z) <= SHALLOW || at(x - 1, z) <= SHALLOW || at(x, z + 1) <= SHALLOW || at(x, z - 1) <= SHALLOW) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, z + b) >= SAND)) {
-      nodes.push({ type: 'reed', x: x + 0.5, z: z + 0.5, n: 6, max: 6 });
+      return { type: 'reed', x: x + 0.5, z: z + 0.5, n: 6, max: 6 };
     } else if (k === ROCK) {
-      if (u > 0.9) nodes.push({ type: 'rock', x: x + 0.5, z: z + 0.5, n: 30 + Math.floor(u * 400) % 20 });
-      else if (u < 0.035) nodes.push({ type: 'ore', x: x + 0.5, z: z + 0.5, n: 14 + Math.floor(u * 900) % 12 });
+      if (u > 0.9) return { type: 'rock', x: x + 0.5, z: z + 0.5, n: 30 + Math.floor(u * 400) % 20 };
+      if (u < 0.035) return { type: 'ore', x: x + 0.5, z: z + 0.5, n: 14 + Math.floor(u * 900) % 12 };
     }
+    return null;
   }
+  return { seed, scale, tile, kindOf, growth };
+}
+// Returns the land layers plus where the trees, bushes, rocks and herds start. (The valley's own rule at its rim: nothing
+// grows on its outermost tiles, and past them it reads water, so the valley is the very one it was before build 53.)
+export function generate(seed, N = 120) {
+  const kind = new Uint8Array(N * N), fert = new Uint8Array(N * N), wear = new Uint8Array(N * N), occ = new Int32Array(N * N), burnt = new Uint8Array(N * N);
+  const R = landRules(seed, N);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x, [k, f] = R.tile(x, z); kind[i] = k; fert[i] = f; }
+  const trees = [], nodes = [];
+  const at = (x, z) => (x < 0 || z < 0 || x >= N || z >= N ? WATER : kind[z * N + x]);
+  for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const g = R.growth(x, z, at); if (g) (g.type ? nodes : trees).push(g); }
   // Where the first people stop: good soil, near water, wood and stone, not at the map's edge.
   const count = (cx, cz, r, test) => { let n = 0; for (let z = cz - r; z <= cz + r; z += 2) for (let x = cx - r; x <= cx + r; x += 2) if (test(x, z)) n++; return n; };
   const sites = [];

@@ -4,19 +4,20 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=52';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=52';
-import { installLore } from './lore.js?b=52';
-import { installLegends, num } from './legends.js?b=52';
-import { installTown } from './town.js?b=52';
-import { installWork } from './work.js?b=52';
-import { installWild } from './wild.js?b=52';
-import { installSick, ILL } from './sick.js?b=52';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=52';
-import { installStats, profiler, within, hashText } from './stats.js?b=52';
-import { installStory } from './story.js?b=52';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=53';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=53';
+import { installLore } from './lore.js?b=53';
+import { installLegends, num } from './legends.js?b=53';
+import { installTown } from './town.js?b=53';
+import { installWork } from './work.js?b=53';
+import { installWild } from './wild.js?b=53';
+import { installSick, ILL } from './sick.js?b=53';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=53';
+import { installStats, profiler, within, hashText } from './stats.js?b=53';
+import { installNaps } from './land.js?b=53';
+import { installStory } from './story.js?b=53';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=52';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=53';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -72,6 +73,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const byId = new Map(); for (const p of S.people) byId.set(p.id, p);
   const aniById = new Map(); for (const a of S.animals) aniById.set(a.id, a);
   const C = { S, T, inc: {}, FX: {}, dirty: new Set(), flash: [], stalls: 0, aniById, prof: prof ? profiler(S) : null, CAP: cap, KEEPY: keepYears };
+  // (build 53: the land's pieces, and which of them sleep: land.js. stir(i): something touched tile i's ground)
+  C.naps = installNaps(C); C.stir = C.naps.stir;
   C.living = (id) => byId.get(id) || null;
   C.anyone = (id) => byId.get(id) || S.dead[id] || null;
   C.members = (v) => S.people.filter((p) => p.village === v.id && !p.gone);
@@ -287,12 +290,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   function locate(o) { const g = o.leg; if (g) { const f = clamp((S.ms - g[2]) / (g[5] - g[2])); o.x = g[0] + (g[3] - g[0]) * f; o.z = g[1] + (g[4] - g[1]) * f; } return o; }
   // Feet wear the ground exactly where they fall.
   function tread(x0, z0, x1, z1) {
+    C.naps.seen(x0, z0); C.naps.seen(x1, z1);                           // (build 53: whoever walks wakes the land near them)
     const d = dist(x0, z0, x1, z1), n = Math.max(1, Math.ceil(d * TRAIL / 0.9)), M = TRAIL * N, step = S.weather.kind === 'clear' ? 2 : 3; let was = -1;      // one pass bends the grass; wet ground cuts up faster
     for (let k = 0; k <= n; k++) {
       const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (!T.inside(x, z)) continue;
       const i = T.idx(x, z); if (L.kind[i] !== GRASS) continue;
       const j = Math.floor(z * TRAIL) * M + Math.floor(x * TRAIL); if (j === was) continue; was = j;
-      const w = L.trail[j]; if (w < 250) { const to = Math.min(250, w + step); L.trail[j] = to; if ((w >> 3) !== (to >> 3)) C.dirty.add(i); }
+      const w = L.trail[j]; if (w < 250) { const to = Math.min(250, w + step); L.trail[j] = to; C.stir(i); if ((w >> 3) !== (to >> 3)) C.dirty.add(i); }
     }
   }
   function halt(o) { const g = o.leg; if (!g) return; locate(o); tread(g[0], g[1], o.x, o.z); o.leg = null; }
@@ -2538,6 +2542,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     // (build 39) the hand: each power's allowance and measure as they stand now, and what the last press came to (wild.js)
     hand: () => Object.fromEntries(Object.entries(C.HAND).map(([k, [max, wait, storm, per = 24]]) => { const h = C.handNow(k); return [k, { max, wait, storm, per, a: h ? h.a : max, m: h ? h.m : 0, n: h ? h.n : 0, from: h ? h.from : null, q: h ? h.q.length : 0, how: h ? h.how : '', tp: h ? h.tp : null, last: h ? h.last : null, no: h ? h.no || '' : '', tn: h ? h.tn ?? null : null, calm: h ? h.calm ?? null : null, next: h && h.q.length ? Math.max(S.ms, h.last + wait * 1000) : null, ready: h ? Math.max(S.ms, h.last + wait * 1000) : S.ms }]; })),
     said: (e) => C.said(e),
+    // (build 53) the land's pieces: which sleep, and since when (land.js naps)
+    naps: () => C.naps.counts(), napAt: (x, z) => C.naps.at(x, z),
     customSaid: (c) => C.customSaid(c),                                      // (build 41: a custom as it is told: a dropped saying left out)
   };
 }

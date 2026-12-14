@@ -93,6 +93,13 @@ function trial(kind, press) {
     // (build 40) what the gifts came to
     hungerDeaths: hungerOf(S, ev0), causes: evs.filter((e) => e.type === 'death').reduce((m, e) => { const k = (e.text.match(/ (of [a-z ]+|by [a-z]+|in the cradle|in (?:her|his) sleep)/) || ['', 'other'])[1]; m[k] = (m[k] || 0) + 1; return m; }, {}), hungry: S.people.filter((p) => !p.gone && (p.hungry || 0) >= 24).length, famine: S.villages.filter((u) => u.pop > 0 && u.cond.famine && !famine0[u.name]).map((u) => u.name),
     villageFamine: famineOf(S, ev0, v), hungriestFamine: famineOf(S, ev0, hungriest), village: v.name, villageDays: Math.round(w.foodDays(v)), hungriest: hungriest.name, hungriestDays: Math.round(w.foodDays(hungriest)),
+    // (build 53) deaths by wolves since the start, each checked: recorded cause, its line, and the attack it rests on
+    wolfDeaths: (() => { const bad = []; let n = 0; const byId = new Map(S.events.map((e) => [e.id, e]));
+      for (const e of evs) { if (e.type !== 'death') continue; const id = e.who && e.who[0], d = S.dead[id], wolf = d && /wolves/.test(d.cause || ''); if (!wolf && !/by wolves/.test(e.text)) continue; n++;
+        const at = (e.because || []).map((k) => byId.get(k)).find((x) => x && x.type === 'attack');
+        if (!wolf) bad.push(`${e.text} (cause recorded: ${d ? d.cause : 'none'})`); else if (!/by wolves/.test(e.text)) bad.push(`${e.text} (the line does not say wolves)`); else if (!at || !(at.who || []).includes(id)) bad.push(`${e.text} (no attack on them on record)`); }
+      for (const d of Object.values(S.dead)) if (d.died * MS >= t0 && /wolves/.test(d.cause || '') && !evs.some((e) => e.type === 'death' && e.who && e.who[0] === d.id)) bad.push(`${d.name}: dead by wolves with no line`);
+      return { n, bad }; })(),
     calledWolves: S.animals.filter((a) => a.type === 'wolf' && !a.gone && S.packs.some((pk) => pk.id === a.pack && pk.sent)).length, calledPacks: S.packs.filter((pk) => pk.sent && S.animals.some((a) => a.pack === pk.id && !a.gone)).length,
     packsLeft: evs.filter((e) => e.type === 'wolves' && /set off back to the hills/.test(e.text)).length, wolvesStarved: evs.filter((e) => e.type === 'wolves' && /starved/.test(e.text)).length, deerTaken: evs.filter((e) => e.type === 'wolves' && /pulled down/.test(e.text)).length,
     households: evs.filter((e) => e.type === 'stranger' && e.d && e.d.to === e.d.asked).length, sentOn: evs.filter((e) => e.type === 'stranger' && e.d && e.d.to !== e.d.asked).length, turnedAway: evs.filter((e) => e.type === 'refused').length,
@@ -136,7 +143,10 @@ for (const kind of POWERS) {
   }
   if (kind === 'wolves') {
     check('wolves: the called packs hunt what is there and leave (or die off): none are left at the end' + (LONG ? '' : ' that came more than a day before'), LONG ? hit.calledWolves === 0 : hit.packsLeft + hit.wolvesStarved + hit.deerTaken >= 1, `${hit.calledWolves} called wolves alive in ${hit.calledPacks} packs; ${hit.packsLeft} set off for the hills, ${hit.deerTaken} deer taken`);
-    check('wolves: deaths no more than 2 over the unpressed world', hit.deaths <= none.deaths + 2, `${hit.deaths} against ${none.deaths}`);
+    // (build 53, the owner's ruling: wolves may kill people, called or not; death happens, and a count is no rule. What
+    // is held is that every such death is told truly: the dead's recorded cause is the wolves, the death's line says so,
+    // and it rests on the attack that did it, an attack on that very person.)
+    check('wolves: every death by wolves is told truly (cause, line, and the attack on that person it rests on)', hit.wolfDeaths.bad.length === 0, `${hit.wolfDeaths.n} by wolves (unpressed ${none.wolfDeaths.n})${hit.wolfDeaths.bad.length ? `; untrue: ${hit.wolfDeaths.bad.join('; ')}` : ''}`);
   }
   if (kind === 'lightning' || kind === 'star') {
     const lost = Object.keys(hit.pop0).filter((n) => hit.pop0[n] > 0 && !hit.pop1[n]);

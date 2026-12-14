@@ -18,37 +18,38 @@
 // 'world' (another world bound), 'away' ({ms, from}: time went by unwatched, from the line numbered `from`), 'skip'
 // (time let pass began or ended), 'shared' (how the shared valley stands), 'god' (a press on the shared valley, applied), 'look' (the picture step changed), 'drawn'
 // (a frame of the picture was drawn: name tags are moved then), 'valley' (the other valley is on the picture).
-import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=52';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=52';
-import { createKeeper } from '../saga/keep.js?b=52';
-import * as hub from '../saga/page/hub.js?b=52';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=52';
-import * as P from '../saga/page/props.js?b=52';
-import { createLook } from '../saga/page/look.js?b=52';
-import * as sheetsMod from '../saga/page/sheets.js?b=52';
-import { sheet, sheetJobs } from '../saga/page/sheets.js?b=52';
-import * as groundview from '../saga/page/groundview.js?b=52';
-import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=52';
-import * as staticsMod from '../saga/page/statics.js?b=52';
-import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=52';
-import * as houseview from '../saga/page/houseview.js?b=52';
-import * as folkMod from '../saga/page/folk.js?b=52';
-import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=52';
-import * as beastsMod from '../saga/page/beasts.js?b=52';
-import { clearBeasts } from '../saga/page/beasts.js?b=52';
-import * as fx from '../saga/page/fx.js?b=52';
-import { clearStrokes, sign } from '../saga/page/fx.js?b=52';
-import * as weatherview from '../saga/page/weatherview.js?b=52';
-import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=52';
-import * as news from '../saga/page/news.js?b=52';
-import * as camera from '../saga/page/camera.js?b=52';
-import { bindWorld as tellOf } from '../saga/tell/base.js?b=52';
-import * as lines from '../saga/tell/lines.js?b=52';
-import { createAhead } from './ahead.js?b=52';
+import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=53';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=53';
+import { createKeeper } from '../saga/keep.js?b=53';
+import * as hub from '../saga/page/hub.js?b=53';
+import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=53';
+import * as P from '../saga/page/props.js?b=53';
+import { createLook } from '../saga/page/look.js?b=53';
+import * as sheetsMod from '../saga/page/sheets.js?b=53';
+import { sheet, sheetJobs } from '../saga/page/sheets.js?b=53';
+import * as groundview from '../saga/page/groundview.js?b=53';
+import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=53';
+import * as staticsMod from '../saga/page/statics.js?b=53';
+import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=53';
+import * as houseview from '../saga/page/houseview.js?b=53';
+import * as folkMod from '../saga/page/folk.js?b=53';
+import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=53';
+import * as beastsMod from '../saga/page/beasts.js?b=53';
+import { clearBeasts } from '../saga/page/beasts.js?b=53';
+import * as fx from '../saga/page/fx.js?b=53';
+import { clearStrokes, sign } from '../saga/page/fx.js?b=53';
+import * as weatherview from '../saga/page/weatherview.js?b=53';
+import * as beyond from '../saga/page/beyond.js?b=53';
+import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=53';
+import * as news from '../saga/page/news.js?b=53';
+import * as camera from '../saga/page/camera.js?b=53';
+import { bindWorld as tellOf } from '../saga/tell/base.js?b=53';
+import * as lines from '../saga/tell/lines.js?b=53';
+import { createAhead } from './ahead.js?b=53';
 
-const BUILD = 52, DAYMS = 24 * MS, MOST = YEAR * MS;
+const BUILD = 53, DAYMS = 24 * MS, MOST = YEAR * MS;
 // the picture's modules, in the order saga.js makes them ready (page/manifest.js, without the furniture)
-const PICTURE = [news, camera, sheetsMod, groundview, staticsMod, houseview, folkMod, beastsMod, fx, weatherview];
+const PICTURE = [news, camera, sheetsMod, groundview, staticsMod, houseview, folkMod, beastsMod, fx, weatherview, beyond];
 // what stands still and can be tapped, asked of the teller's lines (tell/lines.js pick), in the orders hub.js lists
 const STILL = [[12, 'gathering'], [30, 'grave'], [35, 'animal'], [36, 'lamp'], [38, 'fire'], [45, 'building'], [80, 'tree'], [85, 'village']];
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* a private window */ } } };
@@ -123,7 +124,7 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
 
   // Another world on the picture: the valley's own at the start, the shared valley sent again, a moment played again.
   function bind(next, snowLay = false) {
-    clearStatics(); clearFolk(); clearBeasts(); clearStrokes(); news.clearNews();
+    clearStatics(); clearFolk(); clearBeasts(); clearStrokes(); news.clearNews(); beyond.forget();
     setWorld(next); news.catchUp(); makeGround();
     sim.dirty.clear(); sim.flash.length = 0; paintAll(); bindWeather(snowLay);
     const cal = sim.calendar(); state.lastDay = cal.day; state.lastYear = cal.year; state.skip = null; setResync(true); setCold(S.weather.base < 4);

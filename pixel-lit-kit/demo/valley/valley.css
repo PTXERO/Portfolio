@@ -871,3 +871,6 @@ body.aiming #tags,body.casting #tags,body.loading #tags{display:none}
 .adbar i{display:block;height:100%;width:0;background:var(--ink2);animation:fill linear forwards}
 .adcard p{background:var(--surface);border-radius:var(--r-sm);padding:8px 10px;font-size:.9375rem;color:var(--ink2)}
 .adcard .btn{flex:none;min-height:44px}
+
+/* build 53: the known world. The map shows land nobody knows as a plain shade. */
+.maplegend i.u{border-radius:2px;background:#3b332c;border-color:var(--ink2)}
