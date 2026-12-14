@@ -4,7 +4,7 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many } from './dom.js?b=51';
+import { $, html, IC, setHtml, many } from './dom.js?b=52';
 
 const K = 4;                                                                     // pixels of the map's canvas to a tile
 let base = null;                                                                 // the land drawn once: { key, canvas }

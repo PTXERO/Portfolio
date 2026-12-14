@@ -99,7 +99,7 @@ export function createAccount(box, base) {
           el('div', { class: 'row' }, el('button', { type: 'button', on: () => { try { navigator.clipboard.writeText(shownCode); line = 'Copied.'; } catch { line = 'Copy it by hand.'; } draw(); } }, 'Copy'), el('button', { type: 'button', on: () => { shownCode = null; line = ''; draw(); } }, 'I have saved it')));
       }
       const code = deleting ? el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: '80', 'aria-label': 'Recovery code, to delete', placeholder: 'the recovery code', 'data-acct': 'delete-code' }) : null;
-      box.append(el('p', { class: 'muted' }, 'Powers on the shared valley are coming soon; an account will have one a day from its second week, more as it grows older.'),
+      box.append(el('p', { class: 'muted' }, 'Powers on the shared valley cost Influence (sent from the new page, valley.html). With an account, your pool of Influence is the same on every device you sign in on.'),
         el('div', { class: 'row' }, el('button', { type: 'button', on: download, 'data-acct': 'download' }, 'Download my data'), el('button', { type: 'button', on: signout, 'data-acct': 'signout' }, 'Sign out')),
         el('div', { class: 'row' }, el('button', { type: 'button', on: signoutAll, 'data-acct': 'signoutall' }, 'Sign out everywhere')),
         el('div', { class: 'row' }, code, el('button', { type: 'button', on: () => erase(code)(), 'data-acct': 'delete' }, deleting ? 'Delete for good' : 'Delete my account')));

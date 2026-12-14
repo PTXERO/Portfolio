@@ -4,7 +4,7 @@
 //   growing   while the server lives the valley ahead, the page says so, with a way to My valley and the privacy note
 //   open      the valley appears; the page's copy agrees with the server's tally at every hour it passes
 //   same      the phone and the desktop show the same moment (within a tick), and the server's
-//   refused   speeds, skips and the powers each say why they are for My valley; the belt says powers are coming soon
+//   refused   speeds, skips and the powers each say why they are for My valley; the belt says powers here cost Influence and are sent from the new page
 //   clock     the clock pane: My valley and Shared valley side by side, the note, the privacy link
 //   privacy   the privacy note opens, and asks nothing of any other site
 //   drift     a copy made to drift (its dice nudged) is noticed at the next hour and the valley is taken again
@@ -85,7 +85,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await phone.evaluate(() => { const r = document.querySelector('button.powers') || [...document.querySelectorAll('button')].find((b) => /Powers/.test(b.title || b.textContent)); r && r.click(); });
     await sleep(500);
     const belt = await phone.evaluate(() => { const bt = document.querySelector('.belt'); return { shown: !bt.hidden, why: bt.querySelector('.bt-why').textContent, off: [...bt.querySelectorAll('[data-power]')].every((b) => b.disabled), n: bt.querySelectorAll('[data-power]').length }; });
-    check(belt.shown && belt.off && /coming soon/.test(belt.why), 'refused: the belt shows the powers, none can be pressed, and says they are coming soon', `${belt.n} powers; ${belt.why}`);
+    check(belt.shown && belt.off && /cost Influence/.test(belt.why) && /valley\.html/.test(belt.why), 'refused: the belt shows the powers, none can be pressed here, and says they cost Influence on the new page', `${belt.n} powers; ${belt.why}`);
     await shot(phone, 'powers-phone');
     await phone.evaluate(() => { const r = document.querySelector('button.powers') || [...document.querySelectorAll('button')].find((b) => /Powers/.test(b.title || b.textContent)); r && r.click(); });
     // clock

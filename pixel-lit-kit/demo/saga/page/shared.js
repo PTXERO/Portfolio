@@ -8,16 +8,22 @@
 // differ in the last bit of an angle), the page asks for the valley again.
 //
 // What the page sends: a hello with an anonymous id made at random in this browser (kept in localStorage; nothing else is
-// in it, and it is never counted for anything: allowances belong to accounts only), now and then "send the valley
+// in it, and it is never counted for anything: Influence has its own device secret, demo/valley/influence.js), now and then "send the valley
 // again", and a keep-alive every 30 s while the page is being looked at. Before each connection it asks the server for a
 // join ticket (an empty POST). Nothing else about the visitor: no cookie, no name, no address of theirs beyond what any
 // connection carries. It talks to the server only over wss:// and https:// (ws:// and http:// only to this machine,
 // for the tests).
 //
+// Presses (build 52): a press on the shared valley is made over https (POST /i/press, demo/valley/influence.js), never
+// over this connection. The server applies it at a moment of its own choosing a few seconds ahead and tells every page
+// {t:'god', seq, ms, k, x, z, by, ev}; each page applies it to its own copy at that very moment (follow, below), so the
+// copies stay the server's world. A snapshot says how many presses it holds (snap.gods): those are not applied again.
+// A press told too late to apply (the page's copy already past its moment) asks for the valley again.
+//
 // The world the server sends is checked before it is opened: no more than the size it was announced at (and never more
 // than 16 MB unzipped), its hash the one the server kept with it, and no markup (no < or >, and no \u escapes, which
 // could hide them) in its text.
-import { tally, nextHour, HOUR } from '../tally.js?b=51';
+import { tally, nextHour, HOUR } from '../tally.js?b=52';
 
 // The server's address. (Set at deploy: server/DEPLOY.md.) ?server= may name another only on this machine, for the tests.
 export const SERVER = 'wss://emberwick-valley.ptxero.workers.dev';
@@ -67,6 +73,8 @@ export function connect(url, on) {
   const id = anonId();
   let ws = null, head = null, parts = [], tick = null, wait = 2000, closedFor = null, alive = 0, pinger = 0, waitSeen = null;
   const theirs = new Map(), mine = new Map();                       // tallies by the hour: the server's, this page's
+  let gods = [], applied = 0;                                       // presses told and not yet applied (by seq); the last applied
+  const callers = new Map();                                        // event id -> who called it ('' a device without an account)
   let againAt = -Infinity, drift = 0, agreed = 0;
   const link = {
     id, get head() { return head; }, get tick() { return tick; }, closedFor: () => closedFor, drift: () => drift, agreed: () => agreed,
@@ -82,9 +90,20 @@ export function connect(url, on) {
     // Ask for the valley again (a drifted copy, or a page come back after a long while). The server answers at most
     // once a minute; meanwhile the page goes on with its own copy.
     again(why) { const now = performance.now(); if (now - againAt < 61000 || !ws || ws.readyState !== 1) return false; againAt = now; ws.send(JSON.stringify({ t: 'snap' })); link.why = why; return true; },
-    press(k, x, z, n) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'press', k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, n })); },
+    // the next press told and not yet applied, if any; applying it (follow does, at its moment)
+    nextGod() { return gods[0] || null; },
+    takeGod(sim, g) {
+      gods.shift(); if (g.seq <= applied) return;
+      const n0 = sim.S.next; sim.god(g.k, g.x, g.z); applied = g.seq;
+      const ev = sim.S.events.filter((e) => e.id >= n0).map((e) => e.id);
+      for (const id of ev) callers.set(id, g.by); trimCallers();
+      on.god?.(g, ev);
+    },
+    missedGod(g) { gods.shift(); if (g.seq > applied) { link.why = 'press'; againAt = -Infinity; link.again('press'); } },
+    callerOf(id) { return callers.has(id) ? callers.get(id) : null; },
     close() { closedFor = 'left'; clearInterval(pinger); if (waitSeen) document.removeEventListener('visibilitychange', waitSeen); try { ws?.close(1000); } catch { /* closed */ } },
   };
+  const trimCallers = () => { if (callers.size > 400) for (const k of [...callers.keys()].sort((a, b) => a - b).slice(0, callers.size - 400)) callers.delete(k); };
   const trim = (m) => { if (m.size > 48) for (const k of [...m.keys()].sort((a, b) => a - b).slice(0, m.size - 48)) m.delete(k); };
   function compare(ms) {
     const a = theirs.get(ms), b = mine.get(ms); if (!a || !b) return;
@@ -116,6 +135,9 @@ export function connect(url, on) {
           const text = await openSnap(got, h.snap, on.hash);
           if (!text) { on.state?.({ st: 'bad', why: 'The valley sent could not be read.' }); return; }
           theirs.clear(); mine.clear(); if (h.h) theirs.set(h.h[0], h.h[1]);
+          applied = Math.max(0, h.snap.gods || 0); gods = gods.filter((g) => g.seq > applied);
+          if (Array.isArray(h.by)) for (const r of h.by) if (Array.isArray(r) && Number.isInteger(r[0]) && typeof r[1] === 'string') callers.set(r[0], r[1].slice(0, 40));
+          trimCallers();
           tick = { ms: h.ms, pace: h.pace, recv: h.recv, st: h.st };
           on.world(text, h);
         }
@@ -133,6 +155,12 @@ export function connect(url, on) {
         if (m.h) { theirs.set(m.h[0], m.h[1]); trim(theirs); compare(m.h[0]); }
         if (!head || !head.snap) on.state?.(m);
         on.tick?.(m);
+      } else if (m.t === 'god') {
+        // (only what a press can be: a known shape, else it is not applied)
+        if (Number.isInteger(m.seq) && m.seq > applied && Number.isInteger(m.ms) && typeof m.k === 'string' && /^[a-z]{2,12}$/.test(m.k) && Number.isFinite(m.x) && Number.isFinite(m.z) && !gods.some((g) => g.seq === m.seq)) {
+          gods.push({ seq: m.seq, ms: m.ms, k: m.k, x: m.x, z: m.z, by: typeof m.by === 'string' ? m.by.slice(0, 40) : '' }); gods.sort((a, b) => a.seq - b.seq);
+          on.told?.(gods[gods.length - 1]);
+        }
       } else if (m.t === 'no') on.no?.(m);
     };
     ws.onclose = (e) => {
@@ -157,11 +185,16 @@ export function connect(url, on) {
 
 // Live the page's copy toward the link's goal for at most `budget` ms, an hour at most a stride so that each turn of the
 // hour is landed on and tallied. `step(ms)` is the page's own (saga.js live: the sky is watched each stride).
+// A press told by the server is applied when the copy reaches its moment (never stepped past: a stride ends there).
 export function follow(sim, link, step, budget = 12) {
   const goal = link.goal(); if (goal == null) return 0;
   const t0 = performance.now(), m0 = sim.ms();
-  while (sim.ms() < goal && performance.now() - t0 < budget) {
-    const ms = sim.ms(), to = Math.min(goal, nextHour(ms), ms + 60000);
+  for (;;) {
+    const g = link.nextGod ? link.nextGod() : null;
+    if (g && g.ms === sim.ms()) { link.takeGod(sim, g); continue; }
+    if (g && g.ms < sim.ms()) { link.missedGod(g); continue; }
+    if (sim.ms() >= goal || performance.now() - t0 >= budget) break;
+    const ms = sim.ms(), to = Math.min(goal, nextHour(ms), ms + 60000, g ? g.ms : Infinity);
     step(to - ms);
     if (sim.ms() % HOUR === 0) link.mine(sim.ms(), tally(sim));
   }

@@ -27,6 +27,7 @@ a{color:#ff9a3d}
 <ul>
 <li>The world itself: the valley, its people and its history, and a copy of it now and then so that it survives a restart.</li>
 <li>Anonymous counts: how many requests it has answered today, so that it can rest before it runs out of its free allowance.</li>
+<li>Your pool of Influence (for the shared valley's powers), kept under a scrambled form of a random secret your browser made (a keyed hash: without the server's secret it cannot be worked back to anything): how many points it holds, the New York day it last had its free points, how many pretend ads it was paid for today, a scrambled form of the ticket of the pretend ad it is watching and when it began, and the days it was made and last seen. For each press: the number your page gave it, which power, what it cost, the moment in the valley and the day (the newest hundred). A pool nobody has opened for 60 days is deleted. Nothing in it says who you are, where you are, or what your device is.</li>
 <li>For one day, counts kept against a scrambled form of the place a request came from (see "No address" below), so that one place cannot use up the day for everyone. They are deleted the day after.</li>
 </ul>
 <h2>What it does not keep</h2>
@@ -44,17 +45,18 @@ a{color:#ff9a3d}
 <li>For each browser signed in: a scrambled form of its session token, when it was made and when it runs out (30 days unused). The token itself is only in your browser.</li>
 <li>What you follow: people, families, villages, legends.</li>
 <li>What your account did with powers: which power, the moment in the valley, the day, the events that came of it, and how many times each.</li>
+<li>Its pool of Influence, the same as a browser's above (but kept under the account, so it is the same on every browser you sign in on). When a browser signs in, the Influence in its own pool joins the account's and its own pool is emptied; nothing records which browser it came from.</li>
 </ul>
 <p>No address, browser or device is kept with it. "Download my data" gives you all of it as a file. "Sign out everywhere" lets go of every browser signed in to it. "Delete my account" (it asks for your recovery code as well) erases the account and everything above at once; Chronicle lines your account called then say "someone".</p>
 <p>One thing deleting cannot reach at once: Cloudflare keeps the server's database recoverable to any moment of the last 30 days (its "point-in-time recovery", for when something goes badly wrong), so a deleted account's rows, and the day's scrambled counts, still exist in that history until they are 30 days old. Nothing reads that history unless the whole server has to be put back to an earlier moment; if that ever happens, accounts deleted since then are deleted again.</p>
 <h2>What your page sends</h2>
-<p>Only an anonymous id, sixteen random bytes made in your own browser (it is in no way worked out from you, and you can clear it with your browser's site data), and, when powers come to the shared valley, which power you pressed and where. With an account, also its session token (in a header, never a cookie) and what you ask of it: follow, download, delete, sign out. Nothing else.</p>
+<p>Only an anonymous id, sixteen random bytes made in your own browser (it is in no way worked out from you, and you can clear it with your browser's site data); for Influence, your pool's secret (32 random bytes made in your browser, sent in the body of each Influence request, and kept by the server only in scrambled form), and, for a power, which power you pressed, where, and a random number for the press. The pretend ad is drawn by the page itself: it loads nothing and asks nothing of any other site. With an account, also its session token (in a header, never a cookie) and what you ask of it: follow, download, delete, sign out. Nothing else.</p>
 <h2>What your browser keeps</h2>
 <p>All of it in this site's own storage in your browser; you can clear it with your browser's site data. None of it leaves your browser except where said.</p>
 <ul>
 <li>Your own valley ("My valley"): the world itself (in the browser's database, or its local storage where there is no database), a copy you saved by hand if you did, and a mark that the database has been used.</li>
 <li>Your settings: how the picture looks, the speed, whether time runs on while you are away, the shell's own settings, and, for the moment you go back to the previous build and return, a mark for this visit only.</li>
-<li>For the shared valley: the anonymous id (sent with each connection); which valley you last saw, the moment in it and the last event you saw (so that it can tell you what happened while you were away); and, without an account, what you follow (each thing's kind and number).</li>
+<li>For the shared valley: the anonymous id (sent with each connection); your pool's secret (sent with each Influence request: clearing the site's data starts a new, empty pool, and one place can start only a few a day); which valley you last saw, the moment in it and the last event you saw (so that it can tell you what happened while you were away); and, without an account, what you follow (each thing's kind and number).</li>
 <li>With an account: its id, its generated name, the session token (sent to the server in a header with each account request) and when the token runs out, until you sign out. What you follow is then kept by the server, with the day you began following it.</li>
 </ul>
 <h2>The host</h2>

@@ -3,11 +3,11 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=51';
-import { NAME } from '../saga/town.js?b=51';
-import { ILL } from '../saga/sick.js?b=51';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=51';
-import { cap, many } from './dom.js?b=51';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=52';
+import { NAME } from '../saga/town.js?b=52';
+import { ILL } from '../saga/sick.js?b=52';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=52';
+import { cap, many } from './dom.js?b=52';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -111,7 +111,7 @@ export function thing(sim, ref) {
 }
 
 // --- stories -------------------------------------------------------------------------------------------------------------
-const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new village', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'Your power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out' };
+const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new village', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out' };
 export const BIG = (st) => st.w >= 3 || st.worth >= 18 || st.deaths > 0;
 // A story as a card shows it: the record's own sentence, when and where, who, its cause, the tale it became.
 export function storyCard(sim, st) {

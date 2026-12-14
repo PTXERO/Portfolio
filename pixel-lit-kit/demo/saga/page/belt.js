@@ -6,8 +6,8 @@
 // was pointed at once (fx.js sign), whatever the world makes of it.
 // It reads nothing of the world: what it shows is asked through the route (page/route.js askNow, of the world the
 // picture shows), once a second while it is up and after each press, and written only where it changed.
-import { UI, state } from './hub.js?b=51';
-import { askNow } from './route.js?b=51';
+import { UI, state } from './hub.js?b=52';
+import { askNow } from './route.js?b=52';
 
 // createBelt({setTool}) -> { el, on, show(on), update(), pressed(kind) }
 export function createBelt(ctx) {
@@ -36,7 +36,7 @@ export function createBelt(ctx) {
     }
     if (ctx.shared) for (const o of btns.values()) UI.setAttr(o.b, 'disabled', true);
     const k = state.tool || last, p = all.find((x) => x.k === k);
-    const line = ctx.shared ? 'Powers on the shared valley are coming soon: every press there must be checked by the server against allowances that everyone watching shares, and that is the next build. They work in My valley.' : p ? `${p.label}: ${p.why}` : 'You are not their ruler. You are weather. Pick a power, then a place on the land, and watch what they decide it meant.';
+    const line = ctx.shared ? 'Powers on the shared valley cost Influence, and are sent from the new page (valley.html, Powers). Here they work in My valley.' : p ? `${p.label}: ${p.why}` : 'You are not their ruler. You are weather. Pick a power, then a place on the land, and watch what they decide it meant.';
     if (line !== said) { said = line; UI.setText(why, line); }
   }
   function show(on) { UI.setAttr(el, 'hidden', !on); if (on) update(); }

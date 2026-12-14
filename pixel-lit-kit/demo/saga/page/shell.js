@@ -10,10 +10,10 @@
 // (refs: page/route.js askedRefs).
 //   const UI = createShell({doc, win, history, storage, sim, refs})   (each optional: in node there is no document, and
 //   the stack keeps a memory history; refs: a registry to use in place of a new one)
-import { createRefs, refOf } from './refs.js?b=51';
-import { L, linkify, parts, plain, key, live, render, h } from './links.js?b=51';
-import { reduce, createStack, createMemoryHistory, hashOf, parseHash, BARE } from './stack.js?b=51';
-import { createSettings } from './settings.js?b=51';
+import { createRefs, refOf } from './refs.js?b=52';
+import { L, linkify, parts, plain, key, live, render, h } from './links.js?b=52';
+import { reduce, createStack, createMemoryHistory, hashOf, parseHash, BARE } from './stack.js?b=52';
+import { createSettings } from './settings.js?b=52';
 
 // The card's slots, in the one order every card has (ui.md 2.1, O25.1).
 export const SLOTS = ['head', 'go', 'also', 'voice', 'now', 'gauge', 'why', 'sections', 'links', 'actions'];

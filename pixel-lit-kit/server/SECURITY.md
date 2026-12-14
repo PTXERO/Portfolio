@@ -4,7 +4,7 @@ What is defended: the world (that it is the server's and nobody else's to change
 daily allowance it runs on, the visitors' privacy, and the pages that show it. Each mitigation names the check that
 proves it: `test/security.mjs` (S*, P*, and H*, M*, L* for the findings of the attack review of 2026-12-13),
 `test/restore.mjs`, `test/same.mjs`, `test/watchers.mjs`, the page test `../test/page/SV.cjs`, the accounts'
-`test/accounts.mjs` (A*) and page test `../test/page/AC.cjs`, the stamp check `../test/page/R0.cjs`, and the repository
+`test/accounts.mjs` (A*) and page test `../test/page/AC.cjs`, Influence's cheat checker `test/cheat.mjs` (C*), the stamp check `../test/page/R0.cjs`, and the repository
 check `../test/secrets.cjs`. All of them run in the release gate.
 
 ## What the server holds
@@ -23,6 +23,15 @@ Everything lives in one SQLite-backed Durable Object per valley (`src/valley.js`
   yesterday are deleted at the first alarm of a day; the counts that must outlive midnight (new accounts in 24 hours,
   a lock, sign-in tries) are carried over under the new day's hash while yesterday's row still exists.
   (`src/proto.js addressHash`, `src/valley.js CARRY`.)
+- Influence (`src/pools.js`, table `pools`): one row per pool. A device's pool is named by a keyed hash
+  (HMAC with the pepper) of a random secret the browser made and keeps (32 random bytes; the secret itself is never
+  kept); an account's pool by the account id. A row holds the points, the New York day the free points were last given,
+  the day and count of ads, a keyed hash of the ad being watched (its ticket) and when it began, the day and count of
+  merges, the days it was made and last seen. Table `spends`: pool, the page's press number, power, cost, world moment,
+  day; the newest 100 per pool. A device pool not seen for 60 days is deleted. Nothing links a device pool to an
+  account, and no address is kept.
+- Callers (`callers`): for each event a press made, the account and its generated name if one was signed in, else
+  nothing (the Chronicle says "a visitor").
 - On an open connection, as its WebSocket tag and attachment: the same keyed hash, the anonymous id it said hello with,
   when it joined and when it last spoke.
 - Nothing else about watchers. No address, user agent, real name or cookie. Cloudflare, as the host, sees connection
@@ -45,6 +54,8 @@ Accounts are optional; without one a visitor watches just the same and what they
 | actions | id, account, n (the page's number for the press), power, ms (world moment), day (UTC), outcome (event ids) | the newest 1,000 per account; one row per (account, n) |
 | counts | account, power, n | |
 | callers | event, account, name | the Chronicle's "called by Grey Heron"; on delete the account is cleared and the name becomes "someone" |
+| pools (its row: id `a:` + account id) | points, free_day, ad_day, ads, ad_ticket (keyed hash), ad_at, merge_day, merges, made_day, seen_day | its Influence; follows it to every device signed in; erased with the account |
+| spends | pool, n, power, cost, ms, day | the newest 100 |
 
 The per-place counts (table `addr`) are the valley's, not an account's, and hold no account id.
 
@@ -61,16 +72,20 @@ The per-place counts (table `addr`) are the valley's, not an account's, and hold
 | **Stolen database** | Codes and tokens are kept only as HMACs keyed by the pepper, a Cloudflare secret (`wrangler secret put ACCOUNT_PEPPER`) never in the repository, a served file or the database. No table holds an address, a code, a token or a plain hash of either. | A2, P1; `../test/secrets.cjs` (the pepper by value) |
 | **Session theft** | The token is 256 random bits, sent only in an `Authorization` header (never a cookie; CORS allows only the site's origin, no credentials). It is replaced once a day of use, and only by an ask that succeeded (the old one lasts two minutes more); signing out lets it go and hands back no new one; it runs out after 30 days unused. "Sign out everywhere" lets every session of the account go. A token in the browser's storage could be read by script on the page, so the page allows no script but its own (CSP, below) and shows every server word as text. | A5, A9, A16 (L5), A15 (L4), AC "everywhere" |
 | **A stolen token deleting the account** (L4) | Delete needs the account's recovery code as well as a session; a wrong code is refused (403) and counts as a wrong code (this place's lock and caps apply; the whole server's sign-in rest does not stop a signed-in device from deleting). | A15, AC "delete" |
-| **Account farming** | 3 new accounts in any 24 hours per place and 500 a UTC day for the whole valley. Powers are allowed per account only (never per anonymous id): none in its first week, then one a day for each week it has been kept, five at most; one place may press 15 times a day, the valley as a whole 300. | A6, A14 |
+| **Account farming** | 3 new accounts in any 24 hours per place and 500 a UTC day for the whole valley. An account brings no powers of its own: its pool gets the same 3 free points a New York day as a device's, and merging a device into it gives nothing twice (below). One place may press 40 times a day, the valley as a whole 300. | A6, C10 |
+| **Influence: farming free points** | 3 free points a New York day per pool, given by the server when the pool is asked for (`POST /i/pool`), at most 30 in a pool. A new device pool is made only by that ask, and a place may make 4 in any 24 hours; after that a cleared browser gets no pool (and so no points) until the next day. The day is the server's (America/New_York, its own reckoning of daylight saving, checked against `Intl`); a page cannot send a day or a time. | C1, C2, C8, C11, C12 |
+| **Influence: ads beyond ten, ads not watched** (pretend in this build) | An ad is two asks: `start` (refused after 10 that New York day, or with a full pool) gives a one-time ticket of 128 random bits, kept only as a keyed hash; `done` with that ticket, no sooner than the ad's length (5 s) after `start` and no later than ten minutes, gives 1 point and spends the ticket. A ticket is good once, for its own pool. `adProof` in `src/influence.js` is where a real rewarded-ad network's signed server-to-server proof would be checked instead. | C3, C4 |
+| **Influence: forging spends, double-spends** | A press (`POST /i/press`) says only the device secret, which power (one of nine), where (0..4096) and the page's number `n`; the cost is the server's table (`COSTS`). The checks and the taking of the cost are one synchronous stretch after every `await` (a Durable Object runs one stretch at a time), and a pool has one press in flight at most; a number used twice is refused (409, `PRIMARY KEY (pool, n)`); too little is refused (402) with why and when there will be enough. A press the valley refuses (a power it has had all it can take of) changes nothing and gives the cost back; a blessing with nothing to answer costs nothing. Every number is an integer in range; unknown fields, a body over 512 bytes, another origin, GET and a query string are refused at the front. | C5, C6, C7, C13 |
+| **Influence: spoofing a pool** | A device pool is reached only with its secret (256 bits; the server keeps an HMAC of it); an account's pool only with a valid session; a malformed or unknown token is refused (401), never taken as "no account". Merge (a device's pool joins the account's when it asks signed in): its points are added (capped at 30), the day's free points are not given twice, the day's ads count together (10 at most), the device pool is emptied but keeps what it was given that day, at most 3 merges per account a New York day. | C9, C10 |
 | **Data export abuse** | Export needs a valid session and returns only that account's rows (hashes are described, not given); 10 a day per account; every signed-in ask is limited to 120 per account in ten minutes (sliding); accounts as a whole have 20,000 of the valley's day, then accounts rest and the valley does not. | A8, A11 |
 | **Account asks from elsewhere, or malformed** | POST only; an allowed Origin; a JSON object of 1 KB at most (16 KB for a batch of follows), read no further than that even when it comes chunked; known asks and known fields only, each typed; no query string; without the pepper secret accounts do not exist (404). | A10, A11, L2 |
 | **Many follows, many requests** (L6) | Following what a visitor followed before signing in is one ask (up to 200 at once). | A17, AC "carry" |
 | **Deleting leaves traces** | Delete runs in one transaction: credentials, sessions, follows, actions, counts and the account row are removed; Chronicle lines are cleared of the account and say "someone". After it, no row anywhere holds the account's id. | A9, AC "delete" |
-| **Cheating presses** (M3) | Powers on the shared valley are off in this build: a press over the socket is refused ("coming soon"), and the account press path exists only with `DEV` set (404 at the front otherwise). With `DEV`, a press says only which power (one of nine), where (0..4096) and its number `n` (an integer); it cannot say when or what came of it. The valley applies it itself, at its own moment, and records the events it made; a repeated `n` is refused (409; `UNIQUE(account, n)`); the Chronicle's callers are only events the valley made (`INSERT OR IGNORE`). See "Before powers come". | S8; M3 "a press on the account path is not there without DEV"; A14 |
+| **Cheating presses** (M3, L10) | Presses on the shared valley come only through Influence (`/i/press`); a press over the socket is refused with why (spent from Influence), and the old account press path (`/a/press`) is gone. A press cannot say when or what came of it. The valley chooses when it lands, after the cost is taken: a few seconds ahead of what watchers are shown, at a moment drawn from the platform's random bytes (never from the world), so a page that knows the world cannot choose a press's outcome by choosing when to send it. It applies it, keeps the world at once, and tells every watcher the power, place, moment and its number; pages apply it at that moment and stay the same world (the hourly tally). The Chronicle's callers are only events the valley made. | S8; M3; A14; C14, C15 |
 | **Forged world** | The page never sends world state: only a hello, "send it again" and (later) presses. The world lives only in the Durable Object. | S1; SV "sent" |
 | **Oversized messages** | 512 bytes at most, measured before parsing; binary refused; owner bodies 1 KB; account bodies as above, read with a cap so a chunked body without `Content-Length` is cut off too; addresses 96 characters of query at most (a join ticket is 66). An oversized message closes the connection (1009). | S1, S5, S6, L2, "overlong address" |
 | **Malformed or unexpected messages** | Strict schema: known kinds only, known fields only, each typed and bounded (`src/proto.js`); `__proto__` refused; three refusals close the connection. | S1, S5 |
-| **Replay** | A second hello on a connection is ignored; "send it again" is answered at most once a minute; a press's number cannot be used twice by an account. | S7, A14 |
+| **Replay** | A second hello on a connection is ignored; "send it again" is answered at most once a minute; a press's number cannot be used twice by a pool; an ad ticket is good once; the day's free points once a day. | S7, A14, C2, C3, C6 |
 | **Owner-key theft or guessing** | The key is a Cloudflare secret (`wrangler secret put OWNER_KEY`), never in the repository or a served file; at least 32 characters (DEPLOY.md makes 64 hex digits); compared in constant time (both sides SHA-256 hashed, then `timingSafeEqual`); sent only in a header; owner paths accept only POST and refuse any request with an Origin. Every refusal is the same 404 as when the secret is unset, so a wrong key does not learn the paths exist (L11). The owner's stream gives 1 to 500 hours (L7). | S6, S6/L11, L7; `../test/secrets.cjs` |
 | **Other sites using the server** | CORS and the WebSocket Origin check allow only `https://ptxero.neocities.org` (and `localhost` in local tests only). This keeps other web pages out, not scripts, which is what the per-place limits are for. | S2 |
 | **XSS on the page** (M4) | `saga.html` carries a Content-Security-Policy `<meta>` (Neocities serves no headers of ours): `default-src 'self'`; `script-src 'self'` plus the hashes of its two inline scripts (kept right by `tools/stamp.cjs` when it stamps); `connect-src 'self'` and the server's `https://` and `wss://` origin only; `object-src 'none'`; `base-uri 'none'`; `form-action 'none'`. Styles may be inline (the page sets them); scripts may not. `privacy.html` allows nothing to run. World-made refs put into attributes are escaped (`inview.js`, the cards' links, the lives' chips); the shared valley's own modules use no `innerHTML`. Visitors cannot send text: names are generated, never typed. | M4 (each directive, the hashes, the escaping, no innerHTML); R0 (the hashes match before and after a stamp); SV and AC "csp" (no policy violation, the valley shown); `same.mjs` (the world's text holds no `<` or `>`) |
@@ -81,7 +96,7 @@ The per-place counts (table `addr`) are the valley's, not an account's, and hold
 | **Plain-text transport** | The page uses `wss://` only; `ws://` only to this machine for tests (`?server=` is honoured only when the page itself is on localhost). HSTS on every answer. | SV; `page/shared.js serverUrl` |
 | **Losing or corrupting the world** | The snapshot is replaced whole in one SQLite transaction with its hash; on bringing it back the hash is checked; a killed server comes back from its last snapshot and lives on to the same world. | `restore.mjs` |
 | **A server that is not the page's world** | The server bundles the Saga's own modules (no copy). | `same.mjs` |
-| **Test switches left on** | `DEV` (localhost origins, the test address header, the test-only owner operations, the account press path) is set only in the git-ignored `.dev.vars`; wrangler.toml sets no DEV, no key, no account id. | S9, M3 |
+| **Test switches left on** | `DEV` (localhost origins, the test address header, the test-only owner operations, a skewed server clock for Influence's tests) is set only in the git-ignored `.dev.vars`; wrangler.toml sets no DEV, no key, no account id. | S9, M3 |
 | **The repository check leaking what it found** (L8) | `../test/secrets.cjs` names the file, the line and the rule of a match, never the matched text. | L8 |
 
 ## H3: what a Durable Object's duration costs, measured
@@ -100,15 +115,13 @@ So duration is busy time, and every ask adds to it. The valley counts it and res
 cannot be billed more than 11,059 GB-s a day whatever is done to it. A second object (the old ledger) could have
 doubled that ceiling past the plan's 13,000, which is why there is now one.
 
-## Before powers come (L10)
+## Powers on the shared valley (L10, met in build 52)
 
-Powers on the shared valley stay off until this holds, and the build that turns them on must show it in a test:
-
-- The server resolves every press itself: where it lands, when, and what it does, with any chance drawn from a salt
-  only the server knows (a secret, never sent to a page and never derivable from the world the page has). A page that
-  knows the world must not be able to predict or choose a press's outcome by choosing when or where to send it.
-- The page sends only which power, where and its number; the outcome it shows is the one the server sends back.
-- Until then the account press path (`/a/press`) exists only with `DEV`, and the socket's press stays "coming soon".
+- The server resolves every press itself: it chooses the moment (a few seconds ahead, from random bytes only it
+  draws, after the cost is taken) and applies the power to its own world; what comes of it is the sim's at that moment.
+  A page that knows the world cannot choose the moment, so it cannot choose the outcome. (C14)
+- The page sends only the device secret, which power, where and its number; the outcome it shows is the one the
+  server sends to every watcher. (C5, C15)
 
 ## Known limits
 
@@ -129,6 +142,11 @@ Powers on the shared valley stay off until this holds, and the build that turns 
 - The claude.ai artifact copy of the page is not allowed: an artifact's Origin is not one fixed name, and allowing the
   sandbox's whole domain would let any page published there talk to the server. One exact origin can be added with
   `ALLOWED_ORIGINS`.
+- Influence: a press is kept with the world at once, but the valley could stop between applying it and keeping it
+  (a crash in that moment); then the press is lost with the world's last seconds and its cost is not given back.
+- Influence pools per place are a fence, not a wall: someone with many addresses can make many device pools and so
+  more free points a day. Points buy only powers the valley itself also limits (each power's own allowance, 300
+  presses a day for everyone).
 - On workers.dev, Cloudflare's edge adds its own `report-to` and `nel` (Network Error Logging) headers to every answer.
   They ask the browser to report failed connections to Cloudflare, not to this server; a Worker cannot remove them on
   workers.dev. The privacy note says so. Seen on the live deploy, 2026-12-12.

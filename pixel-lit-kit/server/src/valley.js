@@ -31,16 +31,18 @@ import { tally, nextHour } from '../../demo/saga/tally.js?b=42';
 import { hashText } from '../../demo/saga/stats.js?b=42';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
+import { Pools } from './pools.js';
 
 const DAYMS = 24 * MS;
 const PART = 512 * 1024;                     // a snapshot is kept and sent in parts of at most this many bytes
 const KEEP_STREAM = 2000;                    // rows of the stream kept (a week of hours and more)
-const CARRY = ['creates', 'lock', 'guesses'];   // per-address counts that run over the day's turn (from yesterday's hash)
+const CARRY = ['creates', 'lock', 'guesses', 'pools'];   // per-address counts that run over the day's turn (from yesterday's hash)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const gzip = async (text) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 const gunzip = async (bytes) => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
+const WORDS = { lightning: 'lightning', rain: 'rain', star: 'falling stars', bounty: 'bounty', wolves: 'wolves', stranger: 'new households', calm: 'calming of storms', warn: 'warnings', heal: 'help for the sick' };
 const yield0 = () => new Promise((r) => setTimeout(r, 0));          // (lets the clock move on: in workerd time stands still between I/O)
 
 export class Valley extends DurableObject {
@@ -52,6 +54,8 @@ export class Valley extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS stream (ms INTEGER NOT NULL, kind TEXT NOT NULL, epoch INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (epoch, ms, kind))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS addr (who TEXT NOT NULL, k TEXT NOT NULL, d INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (who, k))');
     this.ledger = new Ledger(this);
+    this.pools = new Pools(this, this.ledger); this.ledger.pools = this.pools;
+    this.skew = 0;                          // (DEV only: the tests move the pools' clock, owner op `skew`)
     this.sim = null; this.v = null; this.snapMeta = null; this.snapParts = null; this.busy = false; this.restored = null;
     this.addr = new Map(); this.dirty = new Set(); this.flushedAt = 0;      // per-address counts: read through, written behind
     this.cost = [];                         // the last alarms: how long each took and how much world it lived (for the status)
@@ -214,7 +218,7 @@ export class Valley extends DurableObject {
   async keep(first = false) {
     const S = this.sim.S, text = this.sim.save(), bytes = await gzip(text), h = hashText(text);
     const parts = []; for (let i = 0; i < bytes.length; i += PART) parts.push(bytes.slice(i, i + PART));
-    const sm = { epoch: this.v.epoch, ms: S.ms, hash: h, tally: tally(S), parts: parts.length, size: text.length, gz: bytes.length, at: Date.now() };
+    const sm = { epoch: this.v.epoch, ms: S.ms, hash: h, tally: tally(S), parts: parts.length, size: text.length, gz: bytes.length, at: Date.now(), gods: this.v.gods || 0 };
     this.ctx.storage.transactionSync(() => {
       if (first) this.sql.exec('DELETE FROM stream WHERE epoch <= ?', this.v.epoch);      // (a new valley, or another seed tried: its stream begins empty)
       this.sql.exec('DELETE FROM snap');
@@ -239,7 +243,7 @@ export class Valley extends DurableObject {
       this.cost.push({ at: Date.now(), took: r.took, lived: r.lived, hours: r.hours, kept: !!r.kept, people: this.sim.S.people.length }); if (this.cost.length > 30) this.cost.shift();
       this.closeSilent();
       this.broadcast(this.tick());
-      if (this.cleaned !== day.d) { this.cleaned = day.d; this.sql.exec('DELETE FROM addr WHERE d < ?', day.d - 1); }      // (yesterday's are kept a day, for CARRY)
+      if (this.cleaned !== day.d) { this.cleaned = day.d; this.sql.exec('DELETE FROM addr WHERE d < ?', day.d - 1); this.pools.tidy(); }      // (yesterday's are kept a day, for CARRY)
       this.flush(true);
       const tick = this.conf('TICK_MS', 10000), wait = this.v.state === 'growing' || r.behind > tick * this.pace ? 500 : tick;
       await this.ctx.storage.setAlarm(Date.now() + wait);
@@ -250,8 +254,11 @@ export class Valley extends DurableObject {
   }
   tick() {
     const v = this.v, S = this.sim.S;
-    return { t: 'tick', st: v.state, ms: S.ms, at: Date.now(), pace: v.state === 'live' ? v.pace : 0, h: this.lastTally, w: this.watchers().length, ...(v.state === 'growing' ? { lead: v.lead } : {}) };
+    return { t: 'tick', st: v.state, ms: this.shownMs(), at: Date.now(), pace: v.state === 'live' ? v.pace : 0, h: this.lastTally, w: this.watchers().length, ...(v.state === 'growing' ? { lead: v.lead } : {}) };
   }
+  // The moment the watchers are told the world is at: never past where it should be by now (a press lives the server's
+  // world a few seconds ahead, to the moment it lands; the pages are not hurried there with it).
+  shownMs() { const S = this.sim.S; return this.v.state === 'live' ? Math.min(S.ms, Math.max(this.goal(), this.v.anchorMs)) : S.ms; }
   watchers() { return this.ctx.getWebSockets('w'); }
   broadcast(m) { const s = JSON.stringify(m); for (const ws of this.watchers()) { const a = ws.deserializeAttachment(); if (a && a.id) try { ws.send(s); } catch { /* gone */ } } }
   // Connections are let go: one that never said hello (after 15 s); any after two hours (the page joins again at once);
@@ -289,6 +296,11 @@ export class Valley extends DurableObject {
       if (url.pathname.endsWith('/ws')) return this.join(request, who);
       return json({ why: 'not here' }, 404);
     } finally { this.spent(t0, 5); this.flush(); }
+  }
+  // An Influence ask, from the front (src/pools.js does it).
+  async influence(ask) {
+    const t0 = Date.now();
+    try { return await this.pools.handle(ask); } finally { this.spent(t0, 5); this.flush(); }
   }
   // An account ask, from the front (src/ledger.js does it).
   async account(ask) {
@@ -371,14 +383,14 @@ export class Valley extends DurableObject {
     }
     if (m.t === 'press') {
       ws.serializeAttachment(a);
-      return ws.send(JSON.stringify({ t: 'no', k: m.k, n: m.n, why: 'Powers on the shared valley are coming soon. Every press there must be checked by the server against allowances that everyone watching shares, and that is the next build.' }));
+      return ws.send(JSON.stringify({ t: 'no', k: m.k, n: m.n, why: 'A press is not taken over this connection: powers on the shared valley are spent from your pool of Influence (the Powers sheet).' }));
     }
   }
   // The valley as it is: how it stands now, then the kept snapshot in parts (binary), which the page lives on to now.
   sendWorld(ws, kind) {
     const v = this.v, S = this.sim.S, sm = this.snapMeta;
-    const head = { t: kind, valley: v.epoch, st: v.state, ms: S.ms, at: Date.now(), pace: v.state === 'live' ? v.pace : 0, h: this.lastTally, w: this.watchers().length,
-      ...(v.state === 'growing' ? { lead: v.lead, began: v.began } : {}), snap: sm && v.state !== 'growing' ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, parts: sm.parts, gz: sm.gz, size: sm.size } : null };
+    const head = { t: kind, valley: v.epoch, st: v.state, ms: this.shownMs(), at: Date.now(), by: this.callersRecent(), pace: v.state === 'live' ? v.pace : 0, h: this.lastTally, w: this.watchers().length,
+      ...(v.state === 'growing' ? { lead: v.lead, began: v.began } : {}), snap: sm && v.state !== 'growing' ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, parts: sm.parts, gz: sm.gz, size: sm.size, gods: sm.gods || 0 } : null };
     try {
       ws.send(JSON.stringify(head));
       if (head.snap) for (const p of this.snapParts) ws.send(p);
@@ -391,27 +403,63 @@ export class Valley extends DurableObject {
   async owner(op, args = {}) {
     const t0 = Date.now(), day = this.today(); day.n++; day.a++;
     if (op.startsWith('a.')) { try { return this.ledger.owner(op.slice(2), args); } finally { this.spent(t0, 5); this.flush(true); } }
+    if (op === 'p.stats') return { ok: true, ...this.pools.stats() };
+    if (op === 'skew' && this.env.DEV === '1') {                // (the tests: the pools' clock moved, as a clock trick would)
+      const ms = args.ms; if (!(Number.isInteger(ms) && Math.abs(ms) <= 400 * 86400000)) return { ok: false, why: 'ms within 400 days' };
+      this.skew = ms; return { ok: true, skew: ms };
+    }
     if (op === 'day') return { ok: true, today: { ...day, act: Math.round(day.act), activeS: Math.round(day.act / 1000), gbs: Math.round(day.act / 1000 * 0.128 * 10) / 10 }, caps: { dayRequests: this.limit('dayRequests'), dayAll: this.limit('dayAll'), dayPerPrefix: this.limit('dayPerPrefix'), dayActiveS: this.limit('dayActiveS'), dayRows: this.limit('dayRows') }, resting: this.resting, acctResting: this.acctResting };
     while (this.busy) await sleep(20);          // (never while an alarm is living the world)
     this.busy = true;
     try { await this.ensure(); return await this.ownerDo(op, args); } finally { this.busy = false; this.spent(t0, 5); this.flush(true); }
   }
-  // A press, applied by the valley to its own world (DEV only in this build: src/ledger.js op_press). The moment and the
-  // events that came of it are the valley's own: nothing of them comes from the page.
-  async apply(power, x, z) {
+  // A press, applied by the valley to its own world (src/pools.js has taken its cost). The valley chooses the moment it
+  // lands: a few seconds of real time after now (PRESS_LEAD_MS) and up to as many again, drawn from the platform's random
+  // bytes, which no page can know or choose; it lives its world to that moment, asks the hand whether the power can act
+  // there (a power the valley has had all it can take of is refused before anything changes, and costs nothing), applies
+  // it, keeps the world (so a server brought back has it, and a page sent the valley has it), and tells every watcher the
+  // press: which power, where, at which moment, its number in this valley, and who called it. Each page applies it to its
+  // own copy at that moment, as the server did. The moment and the events are the valley's: nothing of them is the page's.
+  async godPress(power, x, z, name, account = null) {
     while (this.busy) await sleep(20);
     this.busy = true;
     try {
       await this.ensure();
       if (this.v.state === 'growing') return { ok: false, why: 'The valley is not open yet.' };
       if (this.v.state === 'live') await this.live(this.conf('SLICE_MS', 5000));          // (up to now first)
-      const S = this.sim.S, n0 = S.next;
-      this.sim.god(power, x, z);
+      const S = this.sim.S, now = Date.now(), goal = this.goal(now), pace = this.v.state === 'live' ? this.v.pace : 0;
+      const lead = this.conf('PRESS_LEAD_MS', 6000), r = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+      let at = Math.max(S.ms + 1, goal + Math.round(pace * lead * (1 + r)));      // (presses close together do not push each other later)
+      if (at % MS === 0) at += 1;                                // (never on the turn of an hour, where the tally is taken)
+      this.stepTo(at);
       const h = this.sim.hand()[power];
-      if (h && h.how === 'spent') return { ok: false, why: 'That power is spent for now; it comes back with time.' };
-      return { ok: true, ms: S.ms, events: S.events.filter((e) => e.id >= n0).map((e) => e.id), how: h ? h.how : '' };
+      if (!(h.q === 0 && h.a >= 1 && S.ms >= h.ready) && !(h.a - h.q >= 1)) {
+        const gameMs = Math.max(0, (h.q + 1 - h.a) * (h.per / h.max)) * MS;
+        return { ok: false, why: `The valley has had all the ${WORDS[power] || power} it can take for now. It comes back with time; nothing was spent.`, retryAt: pace ? now + Math.ceil(gameMs / pace) : null };
+      }
+      const n0 = S.next;
+      this.sim.god(power, x, z);
+      const after = this.sim.hand()[power], events = S.events.filter((e) => e.id >= n0).map((e) => e.id);
+      this.v.gods = (this.v.gods || 0) + 1; this.setMeta('valley', this.v);
+      const g = { t: 'god', seq: this.v.gods, ms: S.ms, k: power, x, z, by: name || '', ev: events };
+      this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, `god${g.seq}`, this.v.epoch, JSON.stringify({ seq: g.seq, k: power, x, z, how: after.how, ev: events, account: !!account }));
+      for (const ev of events) this.sql.exec('INSERT OR REPLACE INTO callers (event, account, name) VALUES (?, ?, ?)', ev, account, name || '');
+      this.wrote(1 + events.length);
+      await this.keep();
+      this.broadcast(g);
+      return { ok: true, ms: S.ms, seq: g.seq, events, how: after.how, no: after.no || '', landsIn: pace ? Math.round((S.ms - goal) / pace) : 0 };
     } finally { this.busy = false; }
   }
+  // Live the world exactly to a moment, taking the tally at each turn of the hour as live() does.
+  stepTo(ms) {
+    while (this.sim.S.ms < ms) {
+      this.sim.stepMs(Math.min(ms, nextHour(this.sim.S.ms)) - this.sim.S.ms);
+      const S = this.sim.S;
+      if (S.ms % MS === 0) { const t = tally(S); this.lastTally = [S.ms, t]; this.sql.exec('INSERT OR REPLACE INTO stream (ms, kind, epoch, data) VALUES (?, ?, ?, ?)', S.ms, 'tally', this.v.epoch, t); this.wrote(1); }
+    }
+  }
+  // who called the latest presses (event id, name; '' for a device without an account), for a page sent the valley
+  callersRecent() { return this.sql.exec('SELECT event, name FROM callers ORDER BY event DESC LIMIT 60').toArray().map((r) => [r.event, r.name]); }
   async ownerDo(op, args) {
     if (op === 'pace') {
       const pace = args.pace;

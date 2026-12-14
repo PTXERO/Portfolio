@@ -4,22 +4,23 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=51';
-import { createMoments } from './moments.js?b=51';
-import { createFollows } from './follows.js?b=51';
-import * as read from './read.js?b=51';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=51';
-import * as people from './people.js?b=51';
-import * as stories from './stories.js?b=51';
-import * as away from './away.js?b=51';
-import * as tree from './tree.js?b=51';
-import * as powers from './powers.js?b=51';
-import * as tales from './tales.js?b=51';
-import * as you from './you.js?b=51';
-import * as tags from './tags.js?b=51';
-import * as map from './map.js?b=51';
-import * as intro from './intro.js?b=51';
-import * as share from './share.js?b=51';
+import { startWorld } from './world.js?b=52';
+import { createMoments } from './moments.js?b=52';
+import { createFollows } from './follows.js?b=52';
+import * as read from './read.js?b=52';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=52';
+import * as people from './people.js?b=52';
+import * as stories from './stories.js?b=52';
+import * as away from './away.js?b=52';
+import * as tree from './tree.js?b=52';
+import * as powers from './powers.js?b=52';
+import * as tales from './tales.js?b=52';
+import * as you from './you.js?b=52';
+import * as tags from './tags.js?b=52';
+import * as map from './map.js?b=52';
+import * as intro from './intro.js?b=52';
+import * as share from './share.js?b=52';
+import * as influence from './influence.js?b=52';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };
@@ -167,6 +168,7 @@ A.openSheet = (o) => {
   $('#sh-title').textContent = o.title; $('#sh-body').innerHTML = String(o.body); $('#sh-body').scrollTop = 0; o.after?.($('#sh-body'));
   sheet.classList.add('on'); scrim.classList.add('on'); sheet.focus({ preventScroll: true }); show();
 };
+A.sheetKind = () => (sheetNow ? sheetNow.kind || '' : null);
 A.sheetBody = (body, title = null) => { if (!sheetNow) return; if (title != null) $('#sh-title').textContent = title; setHtml($('#sh-body'), body); };
 A.closeSheet = () => { if (layers.length && layers[layers.length - 1].type === 'sheet') closeTop(true); };
 A.acts.closeSheet = () => A.closeSheet();
@@ -233,6 +235,7 @@ async function enterValley() {
   A.moments = await createMoments(W, { valley: valleyKey, on: { still: () => stories.stillTaken?.(A) } });
   roots = {}; shown = null; nowC = null; nowKey = '';
   if (awayReady) { show(); for (const f of followHears) f(A.follows.list); heldSaid(); }
+  if (A.infl) { if (W.shared) A.infl.refresh(); else A.infl.leave(); }
 }
 async function leaveValley() { A.moments?.close?.(); }
 let nowKey = '', nowAt = 0, nowC = null;
@@ -310,7 +313,8 @@ W.on('second', () => {
 W.on('skip', () => { drawTime(); });
 W.on('world', () => { nowC = null; if (shown && !W.replaying) A.redraw(); });
 
-for (const m of [people, stories, away, tree, powers, tales, you, tags, map, intro, share]) m.install?.(A);
+for (const m of [influence, people, stories, away, tree, powers, tales, you, tags, map, intro, share]) m.install?.(A);
+if (W.shared) A.infl.refresh();
 show(); drawTime(); drawNow();
 function welcome() {
   const c0 = read.clock(W.sim), v0 = read.villages(W.sim)[0];

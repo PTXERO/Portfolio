@@ -10,7 +10,10 @@
 //   POST /a/{start,signin,me,follow,follows,export,delete,signout,signoutall}   anonymous accounts (off unless the
 //                                 ACCOUNT_PEPPER secret is set). The device's session token comes in the Authorization
 //                                 header, never a cookie.
-//   POST /owner/{pace,restart,keep,hash,stream,day,a.stats}   the owner's (header x-owner-key; off unless OWNER_KEY is set)
+//   POST /i/{pool,ad,press}       Influence (off unless ACCOUNT_PEPPER is set): a pool's points, a pretend ad, a press on
+//                                 the shared valley (src/influence.js, src/pools.js). The device's secret comes in the
+//                                 body; an account's session token, if signed in, in the Authorization header.
+//   POST /owner/{pace,restart,keep,hash,stream,day,a.stats,p.stats}   the owner's (header x-owner-key; off unless OWNER_KEY is set)
 //
 // Before the valley is woken, in this order: the path, the Origin, the method, the size and shape of the body, the
 // token's shape (an ask that needs a session and has none is refused here); then what this front remembers (the valley
@@ -19,6 +22,7 @@
 // only as a keyed hash (src/proto.js addressHash): the valley never sees an address. Nothing here writes a log line.
 import { Valley } from './valley.js';
 import { ACCOUNT_OPS, SIGNED_IN, TOKEN_RE, checkBody, bodyMax } from './accounts.js';
+import { POOL_OPS, checkPoolBody, poolBodyMax } from './influence.js';
 import { originAllowed, SECURITY_HEADERS, VALLEYS, sameSecret, LIMITS, utcDay, secretOf, addressHash, makeTicket, ticketWho, readCapped, hit } from './proto.js';
 
 export { Valley };
@@ -79,16 +83,16 @@ export default {
     }
 
     const acct = parts[0] === 'a' && parts.length === 2 && ACCOUNT_OPS.includes(parts[1]) ? parts[1] : null;
+    const infl = parts[0] === 'i' && parts.length === 2 && POOL_OPS.includes(parts[1]) ? parts[1] : null;
     const door = parts[0] === 'v' && parts.length === 3 && VALLEYS.includes(parts[1]) && ['ws', 'status', 'ticket'].includes(parts[2]) ? parts[2] : null;
-    if (!acct && !door) return withHeaders(text('Not here.', 404), null);
+    if (!acct && !door && !infl) return withHeaders(text('Not here.', 404), null);
     const cors = allowed ? origin : null;
     // Accounts, tickets and sockets only from the site's pages (a browser always sends its Origin with these).
-    if ((acct || door !== 'status') && !allowed) return withHeaders(text('This server talks only to the Emberwick pages.', 403), null);
+    if ((acct || infl || door !== 'status') && !allowed) return withHeaders(text('This server talks only to the Emberwick pages.', 403), null);
     const ws = door === 'ws';
     if (ws && request.headers.get('upgrade') !== 'websocket') return withHeaders(text('A WebSocket is expected.', 426), cors);
-    if ((acct || door === 'ticket') ? method !== 'POST' : method !== 'GET') return withHeaders(text(acct ? 'POST only.' : 'Not this way.', 405), cors);
-    if (acct ? url.search : url.search.length > 96) return withHeaders(text(acct ? 'No query here.' : 'Too long.', 414), cors);
-    if (acct === 'press' && !local) return withHeaders(json({ ok: false, why: 'unknown' }, 404), cors);
+    if ((acct || infl || door === 'ticket') ? method !== 'POST' : method !== 'GET') return withHeaders(text(acct || infl ? 'POST only.' : 'Not this way.', 405), cors);
+    if (acct || infl ? url.search : url.search.length > 96) return withHeaders(text(acct || infl ? 'No query here.' : 'Too long.', 414), cors);
     // An account ask: its body (read no further than its cap, whatever the headers say), its shape, and its token's shape,
     // all before anything is woken.
     let body = null, token = null;
@@ -101,6 +105,15 @@ export default {
       token = auth.startsWith('Bearer ') && TOKEN_RE.test(auth.slice(7)) ? auth.slice(7) : null;
       if (SIGNED_IN.includes(acct) && !token) return withHeaders(json({ ok: false, why: 'Not signed in (or the session ran out). Sign in again with your recovery code.' }, 401), cors);
     }
+    // An Influence ask: the same (its token is optional: without one, the device's own pool).
+    if (infl) {
+      const t = await readCapped(request, poolBodyMax);
+      if (t == null) return withHeaders(json({ ok: false, why: 'too big' }, 413), cors);
+      try { body = t ? JSON.parse(t) : {}; } catch { return withHeaders(json({ ok: false, why: 'not json' }, 400), cors); }
+      const bad = checkPoolBody(infl, body); if (bad) return withHeaders(json({ ok: false, why: bad }, bad === 'unknown' ? 404 : 400), cors);
+      const auth = request.headers.get('authorization');
+      if (auth != null) { token = auth.startsWith('Bearer ') && TOKEN_RE.test(auth.slice(7)) ? auth.slice(7) : null; if (!token) return withHeaders(json({ ok: false, why: 'That is not a session token.' }, 401), cors); }
+    }
 
     // What this front remembers, then this address's rate.
     const now = Date.now(), secret = secretOf(env);
@@ -108,7 +121,7 @@ export default {
     const who = await addressHash(secret, ip, utcDay(now));
     const refuse = (status, why, code, extra = {}) => (ws ? closedSocket(code, why) : withHeaders(json({ ok: false, why, ...extra }, status, status === 429 ? { 'retry-after': '60' } : {}), cors));
     if (now < memo.restingUntil) return refuse(503, RESTING, 4003, { resting: true });
-    if (acct && now < memo.acctUntil) return refuse(503, 'Accounts are resting until midnight (UTC). The valley can still be watched.', 4003);
+    if ((acct || infl) && now < memo.acctUntil) return refuse(503, 'Accounts are resting until midnight (UTC). The valley can still be watched.', 4003);
     if ((memo.limited.get(who) || 0) > now) return refuse(429, LIMITED, 4029);
     if (env.DOOR) { try { const { success } = await env.DOOR.limit({ key: who }); if (!success) return refuse(429, LIMITED, 4029); } catch { /* the binding is best effort */ } }
     const perMin = Number(env.LIMIT_FRONTPERMINUTE) > 0 ? Number(env.LIMIT_FRONTPERMINUTE) : LIMITS.frontPerMinute;
@@ -122,6 +135,12 @@ export default {
     if (sockWho && (memo.limited.get(sockWho) || 0) > now) return refuse(429, LIMITED, 4029);
 
     const valley = env.VALLEY.get(env.VALLEY.idFromName(parts[0] === 'v' ? parts[1] : 'shared'));
+    if (infl) {
+      const whoPrev = infl === 'pool' ? await addressHash(secret, ip, utcDay(now) - 1) : null;
+      const out = await valley.influence({ op: infl, body, token, who, whoPrev });
+      remember((k) => out.headers[k], who);
+      return withHeaders(json(out.body, out.status, out.headers), cors);
+    }
     if (acct) {
       const whoPrev = ['start', 'signin', 'delete'].includes(acct) ? await addressHash(secret, ip, utcDay(now) - 1) : null;
       const out = await valley.account({ op: acct, body, token, who, whoPrev });

@@ -5,8 +5,8 @@
 // for. While the world runs ahead in the worker, a book shows what the worker last said of it and is drawn again when it
 // says more (later).
 // Also the catch-up card's words for somebody coming back (away), asked of the world as it runs.
-import { UI } from './hub.js?b=51';
-import { ask, askNow, live, tapOf } from './route.js?b=51';
+import { UI } from './hub.js?b=52';
+import { ask, askNow, live, tapOf } from './route.js?b=52';
 
 const LATER = [];
 // later(fn): fn() is told when the worker has said something new of a book that is open (furniture.js draws it again)

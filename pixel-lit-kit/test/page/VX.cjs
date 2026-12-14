@@ -22,7 +22,7 @@
 //   mine     My valley kept in this browser: there again on the next visit, and the old page opens the same one
 //   shared   the shared valley opens first; out of reach, the page says so and offers My valley
 //   live     (with the server's wrangler installed) a local server's valley: Live and who is watching, real time
-//            explained with no speeds, powers "coming soon", a follow kept here and then by the optional account
+//            explained with no speeds, powers with their cost in Influence and the pool's counter, a follow kept here and then by the optional account
 //   part 2:
 //   frame    the picture is drawn only between the top bar and the places at the foot (beside the rail on a desktop);
 //            lane `cost`: the same ten-year world live at 1x on saga.html and on valley.html in one browser, taking
@@ -489,7 +489,7 @@ async function desk(browser) {
   await ctx.close();
 }
 
-// the shared valley, with no server to reach: the page says so and offers My valley; powers say "coming soon"
+// the shared valley, with no server to reach: the page says so and offers My valley
 async function sharedDown(browser) {
   const ctx = await browser.newContext(SIZES.ph), page = await ctx.newPage(), errors = []; await ctx.addInitScript(SEEN);
   page.on('pageerror', (e) => errors.push(`${e.message}${((e.stack || '').split('\n')[1] || '').replace(/^\s+at/, ' at').replace(/http:\/\/localhost:\d+/, '')}`));
@@ -588,9 +588,12 @@ async function live(browser) {
     check('live: its time control explains real time, and has no speeds', tm.speeds === 0 && /can't be sped up/.test(tm.text) && /watching/.test(tm.text), tm.text.slice(0, 140));
     await page.screenshot({ path: path.join(OUT, 'VX-shared-time-phone.png') });
     await page.keyboard.press('Escape'); await sleep(400);
-    await page.click('#tabs [data-v="powers"]'); await sleep(500);
-    const pw = await page.evaluate(() => ({ text: document.querySelector('#sh-body').innerText.replace(/\s+/g, ' '), press: document.querySelectorAll('#sheet button.ptile').length }));
-    check('live: powers say "coming soon", and none can be pressed', /Coming soon/i.test(pw.text) && pw.press === 0 && /My valley/.test(pw.text), pw.text.slice(0, 110));
+    await page.waitForFunction(() => !document.querySelector('#inflbtn').hidden && /\d/.test(document.querySelector('#inflbtn').textContent), null, { timeout: 30000 }).catch(() => {});
+    const ic = await page.evaluate(() => ({ text: document.querySelector('#inflbtn').textContent.trim(), right: document.querySelector('#inflbtn').getBoundingClientRect().right, you: document.querySelector('#youbtn').getBoundingClientRect().right, w: innerWidth, sw: document.documentElement.scrollWidth }));
+    check('live: the top bar shows the Influence counter (3 free for visiting today), and fits a phone', /3/.test(ic.text) && ic.right <= ic.you && ic.sw <= ic.w, `"${ic.text}" ${ic.sw}/${ic.w}`);
+    await page.click('#tabs [data-v="powers"]'); await sleep(800);
+    const pw = await page.evaluate(() => ({ text: document.querySelector('#sh-body').innerText.replace(/\s+/g, ' '), tiles: document.querySelectorAll('#sheet button.ptile').length, costs: document.querySelectorAll('#sheet button.ptile .cost').length, purse: !!document.querySelector('#sheet .ipurse') }));
+    check('live: the powers show what each costs in Influence, and how much you have', pw.tiles === 9 && pw.costs === 9 && pw.purse && /3 Influence/.test(pw.text), pw.text.slice(0, 110));
     await page.screenshot({ path: path.join(OUT, 'VX-shared-powers-phone.png') });
     await page.keyboard.press('Escape'); await sleep(400);
     // follow somebody: kept in this browser; then the optional account takes it along

@@ -3,29 +3,29 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 // The picture's parts are page modules (demo/saga/page/, listed in page/manifest.js), each joining the frame through
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
-import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=51';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=51';
-import { hashText } from './saga/stats.js?b=51';
-import { createKeeper } from './saga/keep.js?b=51';
-import * as hub from './saga/page/hub.js?b=51';
-import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=51';
-import { PAGE_MODULES } from './saga/page/manifest.js?b=51';
-import { ACTS } from './saga/page/acts.js?b=51';
-import * as P from './saga/page/props.js?b=51';
-import { createFurniture } from './saga/page/furniture.js?b=51';
-import { createLook } from './saga/page/look.js?b=51';
-import { createChip } from './saga/page/chip.js?b=51';
-import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=51';
-import { makeGround, paintAll } from './saga/page/groundview.js?b=51';
-import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=51';
-import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=51';
-import { beasts, clearBeasts } from './saga/page/beasts.js?b=51';
-import { aim, clearStrokes, sign } from './saga/page/fx.js?b=51';
-import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=51';
-import * as news from './saga/page/news.js?b=51';
-import * as runs from './saga/page/ahead.js?b=51';
-import { createTeller } from './saga/tell.js?b=51';
-import * as route from './saga/page/route.js?b=51';
+import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=52';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=52';
+import { hashText } from './saga/stats.js?b=52';
+import { createKeeper } from './saga/keep.js?b=52';
+import * as hub from './saga/page/hub.js?b=52';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=52';
+import { PAGE_MODULES } from './saga/page/manifest.js?b=52';
+import { ACTS } from './saga/page/acts.js?b=52';
+import * as P from './saga/page/props.js?b=52';
+import { createFurniture } from './saga/page/furniture.js?b=52';
+import { createLook } from './saga/page/look.js?b=52';
+import { createChip } from './saga/page/chip.js?b=52';
+import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=52';
+import { makeGround, paintAll } from './saga/page/groundview.js?b=52';
+import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=52';
+import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=52';
+import { beasts, clearBeasts } from './saga/page/beasts.js?b=52';
+import { aim, clearStrokes, sign } from './saga/page/fx.js?b=52';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=52';
+import * as news from './saga/page/news.js?b=52';
+import * as runs from './saga/page/ahead.js?b=52';
+import { createTeller } from './saga/tell.js?b=52';
+import * as route from './saga/page/route.js?b=52';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -37,7 +37,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 51,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 52,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
@@ -556,7 +556,7 @@ addEventListener('keydown', (e) => {
 let sharedLink = null, sharedMod = null, sharedRebinds = 0, sharedAccount = null;
 const acctBox = shared ? document.createElement('div') : null;     // (the clock menu's "Your account": page/account.js fills it)
 if (acctBox) acctBox.className = 'svacct';
-const SHARED_NO = { speed: 'The shared valley runs at one pace for everyone, twelve times (a day is two hours), so that everyone sees the same moment. Speeds are for My valley.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley are coming soon: every press there must be checked by the server against allowances that everyone watching shares, and that is the next build. They work in My valley.' };
+const SHARED_NO = { speed: 'The shared valley runs at one pace for everyone, twelve times (a day is two hours), so that everyone sees the same moment. Speeds are for My valley.', skip: 'Time cannot be let pass in the shared valley: everyone watches the same moment. Skips are for My valley.', clock: 'The shared valley keeps one clock for everyone. Your clock is for My valley.', powers: 'Powers on the shared valley cost Influence, and are sent from the new page (valley.html, Powers). Here they work in My valley.' };
 function sharedNo(what) { say(SHARED_NO[what]); panel?.update(true); }
 async function sharedStart() {
   sharedMod = await import(`./saga/page/shared.js${new URL(import.meta.url).search}`);       // (with this page's own build stamp)

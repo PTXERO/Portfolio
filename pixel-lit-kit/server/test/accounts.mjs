@@ -8,8 +8,8 @@
 //       another address is not locked, and the whole server rests after its day's wrong codes
 //   A5  sessions: replaced as they are used (the old one works two minutes more, then not), run out when not used,
 //       let go on sign-out; a made-up token is refused
-//   A6  account farming: three new accounts a day from one address, a cap for the whole server; a new account has one
-//       press a day, the valley a cap for everyone
+//   A6  account farming: three new accounts a day from one address, a cap for the whole server; the valley a cap on
+//       presses for everyone (an account's powers are spent from its pool of Influence: test/cheat.mjs)
 //   A7  follows: people, families, villages, legends; known kinds only; a cap
 //   A8  "download my data": everything kept for the account, and nothing of anybody else's; a few a day
 //   A9  "delete my account": every row gone, the session and the code no longer work, the Chronicle says "someone"
@@ -18,8 +18,8 @@
 //   A12 constant time: both lookups compare keyed hashes with timingSafeEqual (by construction, read from the source)
 //   A13 (M2) the per-address counts and the day's counts are kept in storage: a restart does not forget a lock, the
 //       accounts made from an address, or the day's asks; one address's wrong codes cannot make sign-in rest for all
-//   A14 (M3) presses (DEV only): only which power, where, and a number; the valley applies it and says what came of it;
-//       a number is used once; none in an account's first week; an address's share of the valley's presses
+//   A14 (M3) presses (spent from a pool of Influence, POST /i/press): only which power, where, and a number; the valley
+//       applies it and says what came of it; a number is used once; the old /a/press is gone; the Chronicle's callers
 //   A15 (L4) delete needs the recovery code; "sign out everywhere"
 //   A16 (L5) a session is replaced only when the ask succeeded; signing out never hands back a new one
 //   A17 (L6) many follows in one ask
@@ -27,7 +27,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { start, live as liveValley, check, done, sleep, ORIGIN, SERVER } from './lib.mjs';
-import { makeCode, normalCode, CODE_BITS, makeName, NAME_RE, allowance } from '../src/accounts.js';
+import { makeCode, normalCode, CODE_BITS, makeName, NAME_RE } from '../src/accounts.js';
 
 const pepper = crypto.randomBytes(32).toString('hex');
 
@@ -40,6 +40,12 @@ function client(srv, ip = 'acct-' + Math.random()) {
     let j = null; try { j = await r.json(); } catch { /* not json */ }
     if (j && j.session && j.session.token) c.token = j.session.token;
     return { status: r.status, j, h: r.headers };
+  }, dev: crypto.randomBytes(32).toString('base64url'), async infl(op, body = {}) {
+    const headers = { 'content-type': 'application/json', 'x-test-ip': c.ip, origin: ORIGIN };
+    if (c.token) headers.authorization = `Bearer ${c.token}`;
+    const r = await fetch(`${srv.url}/i/${op}`, { method: 'POST', headers, body: JSON.stringify({ dev: c.dev, ...body }) });
+    let j = null; try { j = await r.json(); } catch { /* not json */ }
+    return { status: r.status, j };
   } };
   return c;
 }
@@ -52,7 +58,6 @@ function client(srv, ip = 'acct-' + Math.random()) {
   check(normalCode('  KITUD notav_DENEM.vohij 9314 ') === 'kitud-notav-denem-vohij-9314' && normalCode('kitud-notav-denem-9314') === null && normalCode('x'.repeat(200)) === null, 'A1 typed codes: case and separators forgiven; a wrong shape is not a code');
   const names = Array.from({ length: 200 }, () => makeName());
   check(names.every((n) => NAME_RE.test(n)), 'A1 names are generated ("Grey Heron"), never typed', names.slice(0, 4).join(', '));
-  check(allowance(0) === 0 && allowance(6) === 0 && allowance(7) === 1 && allowance(14) === 2 && allowance(60) === 5, 'A6 allowance: none in the first week, then one more each week, 5 at most');
 }
 
 const srv = await start({ vars: { ACCOUNT_PEPPER: pepper, LIMIT_LOCKMS: '1500', LIMIT_FAILSPERDAY: '30', LIMIT_GUESSESPERIP: '200', LIMIT_ROTATEMS: '5000', LIMIT_GRACEMS: '2000', LIMIT_SESSIONMS: '20000', LIMIT_CREATESPERDAY: '12', LIMIT_FOLLOWS: '3', LIMIT_EXPORTSPERDAY: '3', LIMIT_PRESSESPERDAY: '3' } });
@@ -134,27 +139,27 @@ try {
   let cap = null; const crowd = [];
   for (let i = 0; i < 12 && !cap; i++) { const c = client(srv, 'f-' + i), r = await c.ask('start', {}, { auth: false }); if (r.status === 503) cap = r; else crowd.push(c); }
   check(!!cap, 'A6 the whole server makes only so many accounts a day (here 12), then says so', cap && cap.j.why);
-  // --- A14 (M3): presses (DEV only) ---------------------------------------------------------------------------------------
+  // --- A14 (M3): presses, spent from a pool of Influence -------------------------------------------------------------------
   await liveValley(srv);
+  for (const c of [farm, phone, crowd[0], crowd[1]]) await c.infl('pool');
   const forgedPress = [
-    (await farm.ask('press', { power: 'rain', ms: 1000, outcome: [7, 8] })).status,
-    (await farm.ask('press', { power: 'rain', x: 60, z: 60, n: 1, outcome: [7] })).status,
-    (await farm.ask('press', { power: 'nuke', x: 60, z: 60, n: 1 })).status,
-    (await farm.ask('press', { power: 'toString', x: 60, z: 60, n: 1 })).status,
+    (await farm.infl('press', { k: 'rain', ms: 1000, outcome: [7, 8] })).status,
+    (await farm.infl('press', { k: 'rain', x: 60, z: 60, n: 1, outcome: [7] })).status,
+    (await farm.infl('press', { k: 'nuke', x: 60, z: 60, n: 1 })).status,
+    (await farm.infl('press', { k: 'toString', x: 60, z: 60, n: 1 })).status,
   ];
   check(forgedPress.every((x) => x === 400), 'A14 a press cannot say when it was or what came of it (no event ids, no moment), and only a known power', forgedPress.join());
-  const fresh = await farm.ask('press', { power: 'rain', x: 60, z: 60, n: 1 });
-  check(fresh.status === 429 && /first week/.test(fresh.j.why), 'A6/A14 a new account has no powers in its first week', fresh.j && fresh.j.why);
-  await srv.owner('a.age', { days: 8 });
+  const oldPress = await farm.ask('press', { power: 'rain', x: 60, z: 60, n: 1 });
+  check(oldPress.status === 404 || oldPress.status === 400, 'A14 the old account press (/a/press) is gone: powers are spent from Influence', String(oldPress.status));
   const h0 = await srv.owner('hash');
-  const p1 = await farm.ask('press', { power: 'rain', x: 60, z: 60, n: 1 });
+  const p1 = await farm.infl('press', { k: 'star', x: 60, z: 60, n: 1 });
   const h1 = await srv.owner('hash');
-  const again1 = await farm.ask('press', { power: 'rain', x: 60, z: 60, n: 1 });
-  const p2 = await farm.ask('press', { power: 'star', x: 70, z: 70, n: 2 });
-  check(p1.status === 200 && p1.j.allowance.perDay === 1 && Array.isArray(p1.j.events) && p1.j.ms >= h0.ms && h1.hash !== h0.hash && again1.status === 409 && p2.status === 429, 'A14 a week old: one a day; the valley applies the press to its own world and says the moment and events itself; a press number is used once', `${p1.status} events ${JSON.stringify(p1.j && p1.j.events)} ${again1.status} ${p2.status}`);
-  const p3 = await phone.ask('press', { power: 'heal', x: 50, z: 50, n: 7 }), p4 = await crowd[0].ask('press', { power: 'star', x: 40, z: 40, n: 1 });
-  const p5 = await crowd[1].ask('press', { power: 'calm', x: 45, z: 45, n: 1 });
-  check(p3.status === 200 && p4.status === 200 && p5.status === 429 && /enough/.test(p5.j.why), 'A6 on top, the valley has a cap for everyone together (here: three presses a day)', `${p3.status} ${p4.status} ${p5.status} ${p5.j && p5.j.why}`);
+  const again1 = await farm.infl('press', { k: 'star', x: 60, z: 60, n: 1 });
+  const p2 = await farm.infl('press', { k: 'star', x: 70, z: 70, n: 2 });
+  check(p1.status === 200 && p1.j.cost === 2 && Array.isArray(p1.j.events) && p1.j.ms >= h0.ms && h1.hash !== h0.hash && again1.status === 409 && p2.status === 402, 'A14 the valley applies the press to its own world and says the moment and events itself; a press number is used once; the pool pays', `${p1.status} events ${JSON.stringify(p1.j && p1.j.events)} ${again1.status} ${p2.status}`);
+  const p3 = await phone.infl('press', { k: 'heal', x: 50, z: 50, n: 7 }), p4 = await crowd[0].infl('press', { k: 'star', x: 40, z: 40, n: 1 });
+  const p5 = await crowd[1].infl('press', { k: 'calm', x: 45, z: 45, n: 1 });
+  check(p3.status === 200 && p4.status === 200 && p5.status === 429 && /as it can take/.test(p5.j.why), 'A6 on top, the valley has a cap for everyone together (here: three presses a day)', `${p3.status} ${p4.status} ${p5.status} ${p5.j && p5.j.why}`);
   const tb0 = await dump(), evs = [...(p1.j.events || []), ...(p3.j.events || []), ...(p4.j.events || [])];
   check(tb0.callers.every((c) => evs.includes(c.event)) && tb0.actions.every((a) => typeof a.n === 'number'), 'A14 the Chronicle\'s callers are only the events the valley said came of a press', `${tb0.callers.length} callers`);
 
@@ -172,7 +177,7 @@ try {
   const ex = await phone.ask('export'), data = ex.j && ex.j.data, tb = await dump(), id = s.j.account.id;
   const mine = (rows) => rows.filter((r) => r.account === id).length;
   check(ex.status === 200 && data.account.id === id && data.follows.length === mine(tb.follows) && data.actions.length === mine(tb.actions) && data.sessions.length === mine(tb.sessions) && data.credentials.length === mine(tb.credentials) && data.chronicle.length === mine(tb.callers) && data.counts.heal === 1, 'A8 "download my data" holds every row kept for the account', JSON.stringify(data).slice(0, 200));
-  check(!JSON.stringify(tb).includes('ip-phone') && tb.addr.length > 0 && tb.addr.every((r) => /^[0-9a-f]{32}$/.test(r.who) || /^acct:/.test(r.who)), 'A2/A13 the per-address counts are kept only under keyed hashes (no address)', `${tb.addr.length} rows`);
+  check(!JSON.stringify(tb).includes('ip-phone') && tb.addr.length > 0 && tb.addr.every((r) => /^[0-9a-f]{32}$/.test(r.who) || /^acct:/.test(r.who) || /^pool:[0-9a-f]{32}$/.test(r.who)), 'A2/A13 the per-address counts are kept only under keyed hashes (no address)', `${tb.addr.length} rows`);
   const farmId = (await farm.ask('me')).j.account.id;
   check(!JSON.stringify(data).includes(farmId) && !JSON.stringify(data).includes(tb.credentials.find((c) => c.account === id).secret), 'A8 nothing of anybody else\'s, and no hash (each is described instead)');
   await phone.ask('export'); await phone.ask('export');

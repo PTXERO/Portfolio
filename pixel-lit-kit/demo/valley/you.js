@@ -1,6 +1,6 @@
 // Emberwick, the new page: "You". How the page looks and moves (text size, less movement, save battery, theme), the
 // optional account, privacy; the time control of each valley; and the scene in plain words for a screen reader.
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=51';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=52';
 
 const sw = (k, on, head, text) => html`<button class="set" role="switch" aria-checked="${!!on}" data-act="pref" data-k="${k}"><span class="tx"><b>${head}</b><span>${text}</span></span><span class="switch"></span></button>`;
 const seg = (act, now, opts, label) => html`<div class="seg3" role="group" aria-label="${label}">${opts.map(([k, l]) => html`<button data-act="${act}" data-v="${k}" aria-pressed="${now === k}">${l}</button>`)}</div>`;
@@ -11,12 +11,12 @@ function account(A) {
   const a = A.follows.account, me = a.me;
   if (!A.shared) return html`<div class="card pad"><p><b>No account is needed.</b> My valley, and who you follow in it, are kept in this browser only.</p></div>`;
   if (acct.step === 'made') return html`<div class="card pad"><p><b>You are ${me ? me.name : 'signed in'}.</b> This code is the only way back to your account. Write it down: it is shown once, and nobody can send it to you again.</p><p class="code" id="ac-code">${acct.code}</p><div class="btnrow"><button class="btn primary" data-act="acct" data-v="done">I have written it down</button></div></div>`;
-  if (me) return html`<div class="card pad"><p>You are <b>${me.name}</b>. Who you follow in the shared valley is kept with your account, so it is there on your other devices.</p>
+  if (me) return html`<div class="card pad"><p>You are <b>${me.name}</b>. Who you follow in the shared valley, and your Influence, are kept with your account, so they are there on your other devices.</p>
     ${acct.err ? html`<p class="err" role="alert">${acct.err}</p>` : ''}
     <div class="btnrow"><button class="btn ghost" data-act="acct" data-v="download">Download what is kept</button><button class="btn ghost" data-act="acct" data-v="signout">Sign out</button></div>
     ${acct.step === 'erase' ? html`<label class="field"><span>To delete the account for good, type your code</span><input id="ac-in" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="btnrow"><button class="btn ghost" data-act="acct" data-v="cancel">Keep it</button><button class="btn ghost danger" data-act="acct" data-v="eraseGo">Delete for good</button></div>` : html`<div class="btnrow"><button class="btn ghost danger" data-act="acct" data-v="erase">Delete my account</button></div>`}</div>`;
   if (acct.step === 'signin') return html`<div class="card pad"><label class="field"><span>Your code</span><input id="ac-in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="the words and number you wrote down"></label>${acct.err ? html`<p class="err" role="alert">${acct.err}</p>` : ''}<div class="btnrow"><button class="btn ghost" data-act="acct" data-v="cancel">Back</button><button class="btn primary" data-act="acct" data-v="signinGo">Sign in</button></div></div>`;
-  return html`<div class="card pad"><p><b>You don't need an account.</b> Everything works without one. An account only keeps who you follow, so it is there on another device. It has no email, no password and no name of yours: the valley gives it a name.</p>
+  return html`<div class="card pad"><p><b>You don't need an account.</b> Everything works without one. An account only keeps who you follow and your Influence, so they are there on another device. It has no email, no password and no name of yours: the valley gives it a name.</p>
     ${acct.err ? html`<p class="err" role="alert">${acct.err}</p>` : ''}
     <div class="btnrow"><button class="btn ghost" data-act="acct" data-v="signin">I have a code</button><button class="btn primary" data-act="acct" data-v="start">${acct.busy ? 'Making one…' : 'Make an account'}</button></div></div>`;
 }

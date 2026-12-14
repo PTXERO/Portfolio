@@ -1,7 +1,7 @@
 // Emberwick, the new page: Stories. The chronicle read as a feed of stories (sim.story), each with the one "Why?" block;
 // a story's own page with the snapshot of its moment: a real still where one was kept, the moment played again from a
 // kept point where one reaches it, and otherwise the plain line that no picture of it was kept (moments.js).
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=51';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=52';
 
 const whoChip = (r) => html`<button class="who-chip" data-act="person" data-id="${r.id}">${avatar(r.colors, r.dead ? 'sm gone' : 'sm')}${r.name}</button>`;
 const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;
@@ -11,9 +11,17 @@ const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;
 const lineList = (w) => (w.lines.length > 1 ? html`<p class="whyh">Line by line, as it was written</p><ol class="chain">${w.lines.slice(-12).map((l) => html`<li>${l.text}<small>${l.date} · ${l.time}</small></li>`)}</ol>${w.lines.length > 12 ? html`<p class="note">The last twelve of ${w.lines.length} lines on record.</p>` : ''}` : '');
 // (what the village says of it, in one sentence: "The village says Cory brought it over the hills. That is not so.")
 const saidLine = (s) => { const t = s.text.replace(/^They say /i, '').replace(/\.$/, ''); if (/^nobody knows/i.test(t)) return `The village did not know where it came from.`; return `The village says ${/^[A-Z][a-z]+ [a-z]/.test(t) && !/^[A-Z][a-z]+(?:'s)? (?:brought|has|had|was|is|came|took|stole|went)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t}.${s.right === false ? ' That is not so.' : ''}`; };
+// Who called a power's story (build 52). My valley: you. The shared valley: you, the account's generated name, or a visitor
+// without an account, as the server told this page (influence.js calledBy); a press this page was not told of, "a viewer".
+export function calledBy(A, c) {
+  if (!A.shared) return { tag: 'You did this', why: 'You sent it, with one of your powers.' };
+  let by = null; for (const id of [c.lead, ...(c.ids || [])]) { by = A.infl ? A.infl.calledBy(id) : null; if (by) break; }
+  if (by === 'you') return { tag: 'You called this', why: 'You called it, with your Influence.' };
+  return by ? { tag: `Called by ${by}`, why: `${by[0].toUpperCase()}${by.slice(1)} called it, with their Influence.` } : { tag: 'A viewer called this', why: 'A viewer called it, with their Influence.' };
+}
 export function whyBlock(A, c, open = false) {
   const w = A.read.storyWhy(A.sim, c);
-  if (!w.causes.length && c.power) return html`<div class="why none"><span class="q" aria-hidden="true">?</span><span>Why? You sent it, with one of your powers.</span></div>${open ? lineList(w) : ''}`;
+  if (!w.causes.length && c.power) return html`<div class="why none"><span class="q" aria-hidden="true">?</span><span>Why? ${calledBy(A, c).why}</span></div>${open ? lineList(w) : ''}`;
   if (!w.causes.length) return html`<div class="why none${w.nature ? ' nature' : ''}"><span class="q" aria-hidden="true">?</span><span>Why? ${w.none}</span></div>${open ? html`<div class="whylines">${lineList(w)}</div>` : ''}`;
   return html`<details class="why" ${open ? raw('open') : ''}><summary><span class="q" aria-hidden="true">?</span>Why did this happen?${IC.down}</summary>
     <div class="whytale">${w.causes.map((l) => html`<p>${l.text}${l.date ? html`<small class="when">${l.date}</small>` : ''}</p>`)}${w.said ? html`<p class="said">${saidLine(w.said)}</p>` : ''}</div>
@@ -21,7 +29,7 @@ export function whyBlock(A, c, open = false) {
 }
 export function card(A, c) {
   return html`<article class="card story compact" data-key="${c.key}"><div class="thumbw" data-pic="${c.key}" hidden></div>
-    <button class="body cardbtn" data-act="story" data-key="${c.key}"><span class="meta">${c.badge ? html`<span class="tagk">${c.badge}</span> ` : ''}${c.power ? html`<span class="tagk you">You did this</span> ` : ''}${meta(c)}</span><h2>${c.text}</h2></button>
+    <button class="body cardbtn" data-act="story" data-key="${c.key}"><span class="meta">${c.badge ? html`<span class="tagk">${c.badge}</span> ` : ''}${c.power ? html`<span class="tagk you">${calledBy(A, c).tag}</span> ` : ''}${meta(c)}</span><h2>${c.text}</h2></button>
     ${c.who.length || c.tale ? html`<div class="who inbody">${c.who.map(whoChip)}${c.tale ? html`<button class="who-chip place" data-act="legend" data-id="${c.tale.id}">${IC.book}It became a tale</button>` : ''}</div>` : ''}
     ${whyBlock(A, c)}</article>`;
 }
@@ -118,7 +126,7 @@ export function storyView(A, c) {
   return {
     render: () => html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">${c.badge || 'Story'}</span><h1 tabindex="-1" class="small-h">${meta(c)}</h1></div></header>
       <article class="card story"><div class="thumbw" id="sd-pic">${snapshot(c, pic, busy)}</div>
-      <div class="body"><div class="meta">${c.date} · ${c.time}${c.where ? ` · ${c.where}` : ''}${c.power ? ' · You did this' : ''}</div><h2 class="big">${c.text}</h2>
+      <div class="body"><div class="meta">${c.date} · ${c.time}${c.where ? ` · ${c.where}` : ''}${c.power ? ` · ${calledBy(A, c).tag}` : ''}</div><h2 class="big">${c.text}</h2>
       ${c.who.length ? html`<div class="who">${c.who.map(whoChip)}</div>` : ''}</div>
       ${whyBlock(A, c, true)}</article>
       <div class="btnrow">${c.at ? html`<button class="btn ghost" data-act="showAt" data-x="${c.at.x}" data-z="${c.at.z}">${IC.pin}Show where</button>` : ''}${c.tale ? html`<button class="btn ghost" data-act="legend" data-id="${c.tale.id}">${IC.book}It became a tale</button>` : ''}<button class="btn ghost" data-act="share" data-kind="story" data-ref="${c.key}">${IC.share}Share</button></div>

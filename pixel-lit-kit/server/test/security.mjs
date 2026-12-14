@@ -162,7 +162,7 @@ try {
   await until(() => w4.msgs.filter((m) => m.t === 'no' && m.k === 'lightning').length === 5, 5000);
   const h1 = await srv.owner('hash');
   const why = w4.msgs.find((m) => m.k === 'lightning');
-  check(why && /coming soon/.test(why.why) && h1.hash === h0.hash && h1.ms === h0.ms, 'S8 a press on the shared valley is refused with its reason, and changes nothing (hash)', why && why.why);
+  check(why && /Influence/.test(why.why) && h1.hash === h0.hash && h1.ms === h0.ms, 'S8 a press on the shared valley is refused with its reason, and changes nothing (hash)', why && why.why);
   await srv.owner('pace', { pace: 12 });
   // S4 flooding one connection: more than 20 messages in a minute closes it
   for (let i = 0; i < 25 && w4.ws.readyState === 1; i++) w4.ws.send(JSON.stringify({ t: 'snap' }));

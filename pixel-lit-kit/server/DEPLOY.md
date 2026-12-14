@@ -86,8 +86,11 @@ The pepper is also the key the day's address keys are derived from (the per-plac
 never the address); without it the owner's key is used, and without either a random key made in memory.
 
 Changing the pepper signs everybody out and makes every recovery code useless (the kept hashes no longer match), so do
-it only if it may have leaked, and say so on the page. It also starts the day's per-place counts afresh.
-`wrangler secret delete ACCOUNT_PEPPER` turns accounts off (the valley goes on). A deleted account's Chronicle lines
+it only if it may have leaked, and say so on the page. It also starts the day's per-place counts afresh, and it
+loses every device's Influence (a device pool is found by a keyed hash of its secret; accounts keep theirs).
+`wrangler secret delete ACCOUNT_PEPPER` turns accounts and Influence off (the valley goes on, and its powers are
+refused with why). Influence needs no other secret or setting; its limits can be changed with `INFLUENCE_<NAME>`
+variables (`src/influence.js`), and presses land `PRESS_LEAD_MS` (6000) to twice that ahead of what watchers see. A deleted account's Chronicle lines
 always say "someone" (the old `KEEP_NAMES` setting is gone).
 
 ## The page
@@ -111,8 +114,8 @@ edit of its inline scripts; `privacy.html`, `demo/saga.js`, `demo/saga.css`, `de
 | `LIMIT_*` | see `src/proto.js` | the caps: `LIMIT_WATCHERS`, `LIMIT_PERIP`, `LIMIT_JOINSPERIP`, `LIMIT_DAYREQUESTS`, ... |
 
 `DEV` is never set in a deploy: it only exists in the tests' `.dev.vars` (git-ignored), where it allows localhost
-origins, a test address header, the test-only owner operations (`save`, `to`, `a.dump`, `a.age`) and the account press
-path (`/a/press`, off until powers come; see SECURITY.md "Before powers come").
+origins, a test address header and the test-only owner operations (`save`, `to`, `a.dump`, `a.age`, `skew`, the last
+moving Influence's clock for its cheat checker).
 
 ## Turnstile (not added)
 

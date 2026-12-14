@@ -6,7 +6,6 @@
 // keyed hash of the code (HMAC with a pepper that is a Cloudflare secret), never the code. A device holds a session
 // token (random, kept in the page's storage, sent in a header, never a cookie); the server keeps its keyed hash, and
 // the token is replaced as it is used and runs out if it is not.
-import { POWERS } from './proto.js';
 
 export const ACCOUNT_LIMITS = {
   createsPerIp: 3,            // accounts made from one address in any 24 hours (sliding; an IPv6 address counts by its /64)
@@ -26,8 +25,8 @@ export const ACCOUNT_LIMITS = {
   actionsKept: 1000,          // the newest actions kept per account (their counts are kept whole)
   ledgerRequests: 20000,      // of the valley's day, the most the accounts may use (then accounts rest, the valley does not)
   acctPerIp: 1000,            // ... of which one address may use at most this many
-  pressesPerDay: 300,         // presses on the shared valley in a UTC day, everyone together
-  pressesPerIp: 15,           // ... of which one address may make at most this many
+  pressesPerDay: 300,         // presses on the shared valley in a UTC day, everyone together (each paid for with Influence)
+  pressesPerIp: 40,           // ... of which one address may make at most this many (a household behind one address)
 };
 
 // --- the recovery code: four made-up words and four digits ---------------------------------------------------------
@@ -95,18 +94,14 @@ export function sameHex(a, b) {
   let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0;
 }
 
-// --- allowances -----------------------------------------------------------------------------------------------------
-// Presses an account may make on the shared valley in a UTC day, on top of the valley's own cap for everyone and each
-// address's share of it: none in an account's first week, then one for each week it has been kept, five at most. A crowd
-// of accounts made at once gains nothing for a week. Allowances belong to accounts only (never to the anonymous id a
-// page says hello with, which anyone can make afresh by clearing the site's data).
-export const allowance = (ageDays) => (ageDays < 7 ? 0 : Math.min(5, Math.floor(ageDays / 7)));
+// --- powers ---------------------------------------------------------------------------------------------------------
+// Presses on the shared valley are paid for with Influence (src/influence.js, src/pools.js): an account's pool follows it
+// to every device. (Until build 52 an account had an allowance by its age instead; that is gone.)
 
 // --- what may be asked ----------------------------------------------------------------------------------------------
 export const FOLLOW_KINDS = ['person', 'family', 'village', 'legend'];
 export const REF_RE = /^[A-Za-z0-9_.:-]{1,40}$/;
 const str = (re) => (v) => typeof v === 'string' && re.test(v);
-const coord = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 4096;
 const BODY = {
   start: {},
   signin: { code: (v) => typeof v === 'string' && v.length <= 80 },
@@ -119,13 +114,10 @@ const BODY = {
   delete: { confirm: (v) => v === 'delete', code: (v) => typeof v === 'string' && v.length <= 80 },
   signout: {},
   signoutall: {},
-  // a press asks only which power and where, and its own number (each number once per account): what came of it, and
-  // when, is the valley's to say (DEV only in this build)
-  press: { power: (v) => POWERS.includes(v), x: coord, z: coord, n: (v) => Number.isInteger(v) && v >= 0 && v < 2 ** 31 },
 };
-const NEEDS = { signin: ['code'], follow: ['kind', 'ref', 'on'], follows: ['items'], delete: ['confirm', 'code'], press: ['power', 'x', 'z', 'n'] };
+const NEEDS = { signin: ['code'], follow: ['kind', 'ref', 'on'], follows: ['items'], delete: ['confirm', 'code'] };
 export const ACCOUNT_OPS = Object.keys(BODY);
-export const SIGNED_IN = ['me', 'follow', 'follows', 'export', 'delete', 'signout', 'signoutall', 'press'];
+export const SIGNED_IN = ['me', 'follow', 'follows', 'export', 'delete', 'signout', 'signoutall'];
 // The most an ask's body may be, in bytes (many follows at once are larger than the rest).
 export const bodyMax = (op) => (op === 'follows' ? 16384 : 1024);
 
