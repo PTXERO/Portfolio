@@ -79,7 +79,7 @@ export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
   A.openSheet({ title: 'The known world', kind: 'map',
     body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'village')}, ${many(n, 'person', 'people')}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
-      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>What the picture shows</span><span><i class="u"></i>Land nobody knows</span></div>
+      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span></div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);
