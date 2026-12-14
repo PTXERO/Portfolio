@@ -7,12 +7,12 @@
 // valley, it is not drawn at all and costs nothing. What grows there is drawn with the valley's trees (statics.js), and
 // what a tap there says is told here: land nobody living has been to, and in the valley, land that sleeps.
 import * as THREE from 'three';
-import { createGround, softener } from '../../../src/index.js?b=58';
-import { WATER, SHALLOW, SAND, ROCK } from '../world.js?b=58';
-import { CH, pieceOf, MARGIN } from '../land.js?b=58';
-import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx } from './hub.js?b=58';
-import { ground, BLADES, FLOWERS } from './groundview.js?b=58';
-import { landNow } from './statics.js?b=58';
+import { createGround, softener } from '../../../src/index.js?b=59';
+import { WATER, SHALLOW, SAND, ROCK } from '../world.js?b=59';
+import { CH, pieceOf, MARGIN } from '../land.js?b=59';
+import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx } from './hub.js?b=59';
+import { ground, BLADES, FLOWERS } from './groundview.js?b=59';
+import { landNow } from './statics.js?b=59';
 
 const SLOTS = 8, W = SLOTS * CH, MR = 4, PAD = 3, SIDE = CH + 2 * PAD;       // pieces across the wrapped map; tiles; map pixels to a tile; tiles of margin a piece is softened with
 const SHARED = ['uBlade', 'uFlower', 'uFlowerCount', 'uSoil', 'uPress', 'uSnow', 'uMaxH', 'uCols', 'uTuftField', 'uTuftTone'];

@@ -1,8 +1,8 @@
 // Emberwick, the new page: Tales. The legends the valley tells (what truly happened, how it is told now, how the
 // telling changed and who changed it) and the ways its villages keep (festivals, sayings, beliefs), from the record's
 // own lore (sim.story.tales, legend, customs).
-import { $, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=58';
-import { followBtn } from './people.js?b=58';
+import { $, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=59';
+import { followBtn } from './people.js?b=59';
 
 export function listView(A) {
   let q = 'all';
