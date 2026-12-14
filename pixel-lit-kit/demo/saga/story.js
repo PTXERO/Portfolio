@@ -72,11 +72,12 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=57';
-import { SEASONS } from './world.js?b=57';
-import { NAME } from './town.js?b=57';
-import { ILL } from './sick.js?b=57';
-import { MOTIVE, STAGE } from './legends.js?b=57';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=59';
+import { SEASONS } from './world.js?b=59';
+import { NAME } from './town.js?b=59';
+import { ILL } from './sick.js?b=59';
+import { MOTIVE, STAGE } from './legends.js?b=59';
+import { warmWords } from './ties.js?b=59';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -147,6 +148,13 @@ export function storyOf(S, o = {}) {
         case 'burial': if (c0 && c0.type === 'death') join(); break;
         case 'founding': s = `founding:${e.v}`; f = 1; break;
         case 'mend': s = `mend:${e.id}`; f = 1; break;                       // (build 51: peace made, a sorry said, bad blood eased: each its own story)
+        // (build 58: a task hastened, each its own story; a blessing and the line of its passing, one)
+        case 'hastened': s = `hastened:${e.id}`; f = 1; break;
+        case 'blessed': s = `blessing:${e.id}`; f = 1; break;
+        case 'blessend': if (c0 && c0.type === 'blessed') join(); break;
+        // (build 58: a building site given up, and its falling in step by step: one story)
+        case 'giveup': s = `giveup:${e.id}`; f = 1; break;
+        case 'decay': if (c0 && c0.type === 'giveup') join(); break;
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
@@ -1486,7 +1494,8 @@ export function storyOf(S, o = {}) {
     cold: (n) => `${n} was cold to the bone`, thirsty: (n) => `${n} was parched`, tired: (n) => `${n} was worn out`, lonely: (n) => `${n} had had nobody to talk to`,
   };
   const AT = { f: ' at the fire', w: ' at their work', t: ' at a telling' };
-  const NONE = { trader: 'Traders come over the hills when they will.', stranger: 'No one knows what brought them out of the wild.', scarcity: 'Every fire and every roof takes wood.' };
+  const NONE = { trader: 'Traders come over the hills when they will.', stranger: 'No one knows what brought them out of the wild.', scarcity: 'Every fire and every roof takes wood.',
+    hastened: 'A hand from outside the valley sped it: a power, called by one of those watching.', blessed: 'A hand from outside the valley laid it on them: a power, called by one of those watching.' };      // (build 58)
   const lineAt = (id) => { if (!id) return null; const ix = index(), j = ix.at(id); return j >= 0 ? ix.E[j] : null; };
   const taleName = (id) => { const t = id ? index().tales.get(id) : null; return t ? title(t) : 'a tale'; };
   // where bad blood began, as a clause ("they had words at the fire"), from a record kept as like() kept it: [whose, hour,
@@ -1539,10 +1548,29 @@ export function storyOf(S, o = {}) {
       if (last && last[1] !== 'time' && S.t - last[0] < RECENT) { trend = last[3] > 0 ? 'cooling' : 'worse'; how = moved(last, p, q); at = last[0]; }
       else if (S.t - (r.tr ?? -1e9) >= QUIET) { trend = 'cooling'; at = r.tr ?? null; }
       const head = b ? `${p.name} has held a grudge against ${q.name} since ${label(b[0])}${began ? `, when ${began}` : ''}.` : `${p.name} holds a grudge against ${q.name}. How it began is not on record.`;
-      const tail = trend === 'worse' ? `It is getting worse: ${how}, ${label(at)}.` : trend === 'holds' ? 'It holds.' : how ? `It is cooling: ${how}, ${label(at)}.` : at != null ? `It is cooling slowly: no trouble between them since ${label(at)}.` : 'It is cooling slowly with time.';
+      const tail = trend === 'worse' ? `It is getting worse: ${how}, ${label(at)}.` : trend === 'holds' ? 'It holds.' : how ? `It is cooling: ${how}, ${label(at)}.` : at != null ? `It is cooling slowly: nothing worse than words between them since ${label(at)}.` : 'It is cooling slowly with time.';
       out.push({ with: q.id, name: q.name, a: r.a, since: b ? b[0] : null, date: b ? label(b[0]) : '', began, trend, how, at, text: [head, tail] });
     }
     return out.sort((x, y) => x.a - y.a || x.with - y.with);
+  }
+  // (build 59) friends(id): the friendships somebody holds now (their regard for another over 0.3), the warmest first:
+  //   { with, name, a, kin (the two are family: they began fond), since (the hour it became a friendship, as like() kept
+  //     it, or null), date, began (a clause: "they had a good talk at the fire"), old (made before records were kept),
+  //     recent: [{ how (a clause), at, n }] (what has warmed it since, the latest last), text (the sentences) }
+  const warmed = (how, more, p, q, n = 1) => warmWords(how, more, p.name, q.name, n, P);
+  function friends(id) {
+    const p = index().folk.get(id); if (!p || p.gone) return [];
+    const out = [];
+    for (const k in p.rel) {
+      const r = p.rel[k]; if (!(r.a > 0.3)) continue; const q = index().folk.get(+k); if (!q || q.gone) continue;
+      const b = r.goodWhy, old = !!b && b[1] === 'old', began = b && !old ? warmed(b[1], b[3], p, q) : null;
+      const recent = (r.fWhy || []).map((f) => ({ how: warmed(f[1], f[2], p, q, f[3]), at: f[0], n: f[3] })).filter((f) => f.how);
+      const fam = !!o.kin && o.kin(p, q);
+      const head = began ? `${p.name} and ${q.name} have been friends since ${label(b[0])}, when ${began}.` : old ? `${p.name} and ${q.name} were friends before records were kept.` : fam ? `${p.name} is fond of ${q.name}: they are family.` : `${p.name} is fond of ${q.name}. How it began is not on record.`;
+      const last = recent[recent.length - 1], tail = last ? `Lately ${last.how}, ${last.n > 1 ? 'the last ' : ''}${label(last.at)}.` : '';
+      out.push({ with: q.id, name: q.name, a: r.a, kin: fam, since: b && !old ? b[0] : null, date: b && !old ? label(b[0]) : '', began, old, recent, text: tail ? [head, tail] : [head] });
+    }
+    return out.sort((x, y) => y.a - x.a || x.with - y.with);
   }
   // (build 51) bad blood eased (a 'mend' line): where the bad blood between the two began, as the line kept it (d.bad); and
   // for a sorry, the fight it was said for, and what set that fight off
@@ -1619,7 +1647,24 @@ export function storyOf(S, o = {}) {
     return { lines: out.slice(0, 4), nature, none: out.length ? '' : nature ? 'The way of nature.' : NONE[st.kind] || 'No one knows why.' };
   }
 
-  return { stories, digest, lines, gloss, ago, cause, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, annal, annals, yearFacts, yearLines, sealedTo };
+  // (build 58) what a person's card and a village's page say of a god's hand on the work, while it holds: a task hastened
+  // (the task's own mark, t.hx, and its line) -> { text, e, t, date } or null; a blessing on a village (v.bless) -> { text,
+  // e, from, until } or null. Said only from the mark and the line: the share and the work taken off as they were kept.
+  const hm = (ms) => { const m = Math.floor((((ms / 3600000) % 24) + 24) % 24 * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  const minsW = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 55 ? 'an hour' : m === 1 ? 'a minute' : `${m} minutes`; };
+  function hastened(id) {
+    const p = index().folk.get(id), hx = p && !p.gone && p.task && p.task.hx; if (!hx) return null;
+    const e = lineAt(hx[0]); if (!e || e.type !== 'hastened' || e.who[0] !== id) return null;
+    const share = hx[2] <= 0.5 + 1e-9 ? 'in half the time' : `in ${Math.round(hx[2] * 100)}% of the time`;
+    return { text: `A watcher's hand sped this work at ${hm(e.t * 3600000)}: what was left of it is done ${share}, ${minsW(hx[1])} of work taken off. Nothing it is made of was changed.`, e: e.id, t: e.t, date: label(e.t), share, took: minsW(hx[1]) };
+  }
+  function blessing(vid) {
+    const v = S.villages.find((u) => u.id === vid), b = v && v.bless; if (!b || S.ms >= b.until) return null;
+    const e = lineAt(b.e);
+    return { text: `Blessed by a watcher's hand from ${hm(b.from)} until ${hm(b.until)}: the work of ${v.name}'s people goes 15% faster.`, e: e ? e.id : null, from: b.from, until: b.until, name: v.name };
+  }
+
+  return { stories, digest, lines, gloss, ago, cause, hastened, blessing, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) }); }

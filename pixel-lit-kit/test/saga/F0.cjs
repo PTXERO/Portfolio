@@ -1,6 +1,6 @@
-// F0: the baselines every later build is measured against (build 25, on build 24's world; since build 27, which changed
-// the world, the golden points, the ensemble, its calibration, the dice and the bench's reference are build 27's, and the
-// saved worlds stay build 24's), checked. Standalone:
+// F0: the baselines every later build is measured against (build 25, on build 24's world; since build 27, each build
+// that changed the world remade them, and the golden points, the ensemble, its calibration, the dice and the bench's
+// reference are build 58's; the saved worlds stay build 24's), checked. Standalone:
 //   node test/saga/F0.cjs            (under a minute on four cores: 53 s alone, 65 s beside two other busy processes;
 //                                    SAGA_DIR=<sim folder> to test another copy)
 // 1. sim.hash(): FNV-1a over the save text; equal states hash equal (the same seed twice, a save loaded, a fork), one
@@ -31,7 +31,9 @@
 //    construction too: 'rest' is what the domains leave.)
 // 7. The dice (test/fixtures/rnd-stream.json): seeds 3 and 7 over 60 days draw as recorded, decision by decision.
 // 8. The bench seam: saga-bench --hash-only with opts.prof on every world agrees across its stride patterns, save and
-//    load and fork, and with the reference taken on build 53 (test/fixtures/hashes-b53.json: build 51's worlds, every
+//    load and fork, and with the reference taken on build 59 (test/fixtures/hashes-b59.json: grudges over words held
+//    in bounds, so the worlds live otherwise; before it hashes-b58.json: build 57's roofs with the weather true
+//    to the hour, no storm in a frost and no peace in the middle of a talk; hashes-b53.json: build 51's worlds, every
 //    life the same, with the land's sleep kept in the save, S.naps; with it taken out, BENCH_STRIP=naps, they equal
 //    hashes-b51.json to the bit), hashes-b51.json being build 51's (grudges sour talks and a
 //    fight's chance rises with them, so the worlds live otherwise; hashes-b49.json is kept, build 49's world
@@ -41,7 +43,7 @@
 //    it was caught, and a Chronicle entry with its 'because'), and is made again byte for byte from its recipe by build
 //    24's own sim (79edf51, from git: it is build 24's world, and since build 27 demo/saga lives another).
 // The whole reference list (eight runs, lived worlds) is node tools/saga-bench.mjs --hash-only --roundtrip
-// --ref=test/fixtures/hashes-b53.json (about three minutes on four cores), and test/perf-hash.cjs.
+// --ref=test/fixtures/hashes-b59.json (about three minutes on four cores), and test/perf-hash.cjs.
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { performance } = require('perf_hooks');
 const H = require('./harness.cjs');
 (async () => {
@@ -53,7 +55,7 @@ const H = require('./harness.cjs');
   const jobs = [
     ...['G2', 'G3', 'G1'].flatMap((p) => [[`golden ${p} hour`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=3600000', dirArg]], [`golden ${p} minute`, ['tools/fixtures.mjs', '--child=golden', `--point=${p}`, '--step=60000', dirArg]]]),
     ['chain recipe', ['tools/fixtures.mjs', '--check=saga-chain-b24', dirArg]],
-    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b53.json', dirArg]],
+    ['hash seam', ['tools/saga-bench.mjs', '--hash-only', '--roundtrip', '--prof', '--runs=3:0:60', '--ref=test/fixtures/hashes-b59.json', dirArg]],
     ['rnd 3', ['tools/fixtures.mjs', '--child=rnd', '--seed=3', dirArg]], ['rnd 7', ['tools/fixtures.mjs', '--child=rnd', '--seed=7', dirArg]],
     ['domains', ['tools/saga-bench.mjs', '--only=domains', '--cases=s7fresh', '--domainDays=4', '--reps=1', dirArg]],
     ['ensemble young 0', ['tools/fixtures.mjs', '--child=ensemble', '--set=young', '--copy=0', dirArg]],
@@ -118,8 +120,11 @@ const H = require('./harness.cjs');
   {
     const ref = F.refRuns(ens), calib = JSON.parse(H.fixture('ensemble-calib.json'));
     for (const [set, e] of Object.entries(ens.sets)) {
-      const flatSd = F.HEAD.filter((k) => !(e.stats[k] && e.stats[k].sd > 0));
-      check(`ensemble ${set} (${e.about}): every headline statistic has a spread over its nine runs`, !flatSd.length && e.copies.length === 8, flatSd.length ? `no spread: ${flatSd.join(', ')}` : F.HEAD.map((k) => `${k} ${e.stats[k].mean}±${e.stats[k].sd}`).join(', '));
+      // (build 59: a headline statistic that is nought in all nine runs, a thing that never happened in that set, has no
+      // spread to judge by and is said so; build 59's young set has no famine in its first year in any of the nine, where
+      // build 51's had one in some)
+      const none = F.HEAD.filter((k) => e.stats[k] && e.stats[k].max === 0 && e.stats[k].min === 0), flatSd = F.HEAD.filter((k) => !(e.stats[k] && e.stats[k].sd > 0) && !none.includes(k));
+      check(`ensemble ${set} (${e.about}): every headline statistic has a spread over its nine runs (or never happens in it)`, !flatSd.length && e.copies.length === 8, flatSd.length ? `no spread: ${flatSd.join(', ')}` : F.HEAD.filter((k) => !none.includes(k)).map((k) => `${k} ${e.stats[k].mean}±${e.stats[k].sd}`).join(', ') + (none.length ? `; never in these nine runs: ${none.join(', ')}` : ''));
       const still = Object.keys(e.stats).filter((k) => !(e.stats[k].sd > 0)); if (still.length) console.log(`     (${set}: the same in all nine runs, so no spread and not judged: ${still.join(', ')}; nobody leaves a valley, nor is a village founded, in these years)`);
     }
     const self = F.judge(ref, ref), un = F.judge(calib.unchanged.runs, ref), crowd = F.judge(calib.crowded.runs, ref), fert = F.judge(calib.fertile.runs, ref);

@@ -4,24 +4,25 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=57';
-import { createMoments } from './moments.js?b=57';
-import { createFollows } from './follows.js?b=57';
-import * as read from './read.js?b=57';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=57';
-import * as people from './people.js?b=57';
-import * as stories from './stories.js?b=57';
-import * as away from './away.js?b=57';
-import * as tree from './tree.js?b=57';
-import * as powers from './powers.js?b=57';
-import * as tales from './tales.js?b=57';
-import * as you from './you.js?b=57';
-import * as tags from './tags.js?b=57';
-import * as map from './map.js?b=57';
-import * as intro from './intro.js?b=57';
-import * as share from './share.js?b=57';
-import * as influence from './influence.js?b=57';
-import * as hourglass from './hourglass.js?b=57';
+import { startWorld } from './world.js?b=59';
+import { createMoments } from './moments.js?b=59';
+import { createFollows } from './follows.js?b=59';
+import * as read from './read.js?b=59';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=59';
+import * as people from './people.js?b=59';
+import * as stories from './stories.js?b=59';
+import * as away from './away.js?b=59';
+import * as tree from './tree.js?b=59';
+import * as ties from './ties.js?b=59';
+import * as powers from './powers.js?b=59';
+import * as tales from './tales.js?b=59';
+import * as you from './you.js?b=59';
+import * as tags from './tags.js?b=59';
+import * as map from './map.js?b=59';
+import * as intro from './intro.js?b=59';
+import * as share from './share.js?b=59';
+import * as influence from './influence.js?b=59';
+import * as hourglass from './hourglass.js?b=59';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };
@@ -115,7 +116,7 @@ function show() {
     if (v) $('h1', panel)?.focus?.({ preventScroll: true });
   }
   pendingScroll = null;
-  if (A.W) A.W.cover(!A.wide && panelUp || recapOn() || (!A.wide && !$('#tree').hidden));
+  if (A.W) A.W.cover(!A.wide && panelUp || recapOn() || (!A.wide && (!$('#tree').hidden || !$('#ties').hidden)));
   A.relayout?.();
 }
 // open a detail page over the tab's own: view = {render(), after?(root), tick?(root), leave?()}
@@ -317,7 +318,7 @@ W.on('second', () => {
 W.on('skip', () => { drawTime(); });
 W.on('world', () => { nowC = null; if (shown && !W.replaying) A.redraw(); });
 
-for (const m of [influence, people, stories, away, tree, powers, tales, you, tags, map, intro, share, hourglass]) m.install?.(A);
+for (const m of [influence, people, stories, away, tree, ties, powers, tales, you, tags, map, intro, share, hourglass]) m.install?.(A);
 if (W.shared) A.infl.refresh();
 show(); drawTime(); drawNow();
 function welcome() {

@@ -17,6 +17,7 @@ export const LIMITS = {
   perIp: 8,                   // connections open at once from one address (an IPv4 address, or an IPv6 /64)
   joinsPerIp: 40,             // new connections from one address in ten minutes (sliding)
   statusPerIp: 60,            // status asks from one address in ten minutes (sliding)
+  tiesPerIp: 30,              // (build 59) ties asks from one address in ten minutes (sliding; kept in memory only)
   lifeMs: 2 * 3600000,        // a connection is let go after two hours whatever it does (the page joins again by itself)
   idleMs: 180000,             // ... and after three minutes without a message or a keep-alive (a page pings only while seen)
   ticketMs: 120000,           // a join ticket (made by the front, bound to the address) lasts two minutes
@@ -28,7 +29,7 @@ export const LIMITS = {
                               // the Free plan's 13,000 GB-s (the valley's own alarms use about 250 s)
   dayRows: 80000,             // estimated rows written in a UTC day (the Free plan allows 100,000)
 };
-export const POWERS = ['lightning', 'rain', 'star', 'bounty', 'wolves', 'stranger', 'calm', 'warn', 'heal'];
+export const POWERS = ['lightning', 'rain', 'star', 'bounty', 'wolves', 'stranger', 'calm', 'warn', 'heal', 'hasten', 'blessing'];      // (build 58: hasten, blessing)
 export const VALLEYS = ['shared'];                                // the valleys this server keeps (one, for now)
 
 // An anonymous id: 16 random bytes made in the visitor's browser, written as 22 characters of base64url.

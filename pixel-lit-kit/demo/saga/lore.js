@@ -1,8 +1,8 @@
 // Emberwick Saga: the story layer. Every event records what caused it; the notable ones become tales
 // (legends.js); places get names; people explain the sky with whatever just happened; rumour blames
 // the wrong person; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=57';
-import { DAY, YEAR, calendarOf } from './clock.js?b=57';
+import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=59';
+import { DAY, YEAR, calendarOf } from './clock.js?b=59';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, sick: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 
 export function installLore(C) {
@@ -205,7 +205,7 @@ export function installLore(C) {
         const had = S.tales.some((t) => t.kind === 'wronged' && t.truth.hero === r.about && !t.lost);
         const e = emit('truth', `The truth came out in ${v.name}: it was ${thief ? thief.name : 'another'} who stole, not ${blamed.name}${gone ? ', who was already gone' : ''}.`, { who: [r.about, r.truth], v: r.v, because: [r.say, r.ev], w: 3, tale: had ? null : { kind: 'wronged', tone: 'sorrow', hero: r.about, x: thief ? thief.name : 'another' } });
         if (had) C.again('wronged', r.about, e);
-        if (!gone) for (const q of C.adults(v)) { if (q.id !== r.about) C.like(q, blamed, 0.3); if (thief && q.id !== thief.id) C.like(q, thief, -0.3, ['thief', e]); }
+        if (!gone) for (const q of C.adults(v)) { if (q.id !== r.about) C.like(q, blamed, 0.3, null, ['truth', e]); if (thief && q.id !== thief.id) C.like(q, thief, -0.3, ['thief', e]); }
         if (thief) { thief.thief = true; C.think(thief, 'shamed', -0.2, 6 * DAY); }
       }
     }

@@ -66,6 +66,8 @@ function layTask(s) {
     water: s.water,
     // (build 45) those this one keeps apart from, at the fire or at the work (their ids), and why
     apart: s.apart,
+    // (build 58) hastened by a god's hand: its line, the seconds of work taken off, the share left
+    hx: s.hx,
   };
 }
 
@@ -111,6 +113,8 @@ function layVillage(s) {
     trip: s.trip, came: s.came, went: s.went,
     // (build 51) the hour somebody last tried to make peace at its fire
     peaceT: s.peaceT,
+    // (build 58) a blessing on it: its line, from and until (ms)
+    bless: s.bless,
   };
 }
 
@@ -124,6 +128,8 @@ function layBuilding(s) {
     ripe: s.ripe, offered: s.offered, gripe: s.gripe,
     // (build 54) a bridge: the ford it spans, where its builders stand on the two banks, how many tiles of water it spans
     ford: s.ford, ends: s.ends, span: s.span,
+    // (build 58) a site: when it last had a load or an hour's work; and, given up, how and since when (work.js giveUp)
+    last: s.last, gave: s.gave,
     // (build 57) a hut's roof: thatch or shingle, the record of why it was chosen, when it was last laid, and a roofing
     // again under way (roofs.js)
     roof: s.roof, rw: s.rw, rt: s.rt, re: s.re,
@@ -132,8 +138,9 @@ function layBuilding(s) {
 
 // What one person keeps of another (person.rel[id]): regard (a), fond talks while courting and of what kind (c, cw),
 // where bad blood began (badWhy), its last turns (gWhy), the last fresh trouble (tr), how many slights (sl) and when
-// somebody last tried to make peace between them (pz). (build 51)
-const layRel = (s) => ({ a: s.a, c: s.c, cw: s.cw, badWhy: s.badWhy, gWhy: s.gWhy, tr: s.tr, sl: s.sl, pz: s.pz });
+// somebody last tried to make peace between them (pz) (build 51); what made a friendship of it (goodWhy) and what has
+// warmed it since (fWhy) (build 59).
+const layRel = (s) => ({ a: s.a, c: s.c, cw: s.cw, badWhy: s.badWhy, gWhy: s.gWhy, tr: s.tr, sl: s.sl, pz: s.pz, goodWhy: s.goodWhy, fWhy: s.fWhy });
 
 const PERSON = new Set(Object.keys(lay({}))), REL = new Set(Object.keys(layRel({}))), TASK = new Set(Object.keys(layTask({}))), ANIMAL = new Set(Object.keys(layAnimal({})));
 const VILLAGE = new Set(Object.keys(layVillage({}))), BUILDING = new Set(Object.keys(layBuilding({})));

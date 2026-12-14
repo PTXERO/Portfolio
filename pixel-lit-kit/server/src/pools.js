@@ -154,7 +154,7 @@ export class Pools {
   // A press on the shared valley: its cost taken first, the valley asked to apply it, the cost given back if the valley
   // does not act on it. What comes of it (the moment it lands, its events, whether it acted, waits its turn, or found
   // nothing to answer) is the valley's.
-  async press(p, { k, x, z, n }, now, d, s, acct, name, who, rateKey) {
+  async press(p, { k, x, z, n, w = 0 }, now, d, s, acct, name, who, rateKey) {
     const v = this.v, day = v.today(), cost = COSTS[k], next = etMidnightAfter(now);
     if (this.sql.exec('SELECT 1 FROM spends WHERE pool = ? AND n = ?', p.id, n).toArray().length) return no(409, 'That press was already made.', { pool: this.view(p, now, s) });
     if (this.busy.has(p.id)) return no(409, 'Your last press is still landing; wait a moment.', { pool: this.view(p, now, s) });
@@ -172,7 +172,7 @@ export class Pools {
     catch (e) { p.points += cost; throw e; }
     this.busy.add(p.id);
     let done;
-    try { done = await v.godPress(k, x, z, name, !!s); } catch (e) { done = { ok: false, why: 'The valley could not take that just now.' }; console.log(`press failed: ${e && e.message}`); } finally { this.busy.delete(p.id); }
+    try { done = await v.godPress(k, x, z, name, !!s, w); } catch (e) { done = { ok: false, why: 'The valley could not take that just now.' }; console.log(`press failed: ${e && e.message}`); } finally { this.busy.delete(p.id); }
     const q = this.row(p.id) || p, giveBack = !done.ok || done.how === 'none';
     if (giveBack) { q.points = Math.min(this.limit('cap'), q.points + cost); this.put(q); }
     if (!done.ok) { this.sql.exec('DELETE FROM spends WHERE pool = ? AND n = ?', p.id, n); v.wrote(1); return no(409, done.why, { pool: this.view(q, this.now(), s), retryAt: done.retryAt || null, given: cost }); }

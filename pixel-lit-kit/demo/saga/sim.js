@@ -4,22 +4,22 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=57';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=57';
-import { installLore } from './lore.js?b=57';
-import { installLegends, num } from './legends.js?b=57';
-import { installTown } from './town.js?b=57';
-import { installWork } from './work.js?b=57';
-import { installWild } from './wild.js?b=57';
-import { installSick, ILL } from './sick.js?b=57';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=57';
-import { installStats, profiler, within, hashText } from './stats.js?b=57';
-import { installNaps, installKnown } from './land.js?b=57';
-import { installStory } from './story.js?b=57';
-import { installRoofs } from './roofs.js?b=57';
-import { installFar } from './far.js?b=57';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=59';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=59';
+import { installLore } from './lore.js?b=59';
+import { installLegends, num } from './legends.js?b=59';
+import { installTown } from './town.js?b=59';
+import { installWork } from './work.js?b=59';
+import { installWild } from './wild.js?b=59';
+import { installSick, ILL } from './sick.js?b=59';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=59';
+import { installStats, profiler, within, hashText } from './stats.js?b=59';
+import { installNaps, installKnown } from './land.js?b=59';
+import { installStory } from './story.js?b=59';
+import { installRoofs } from './roofs.js?b=59';
+import { installFar } from './far.js?b=59';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=57';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=59';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -49,8 +49,13 @@ function grownUp(S) {
   for (const t of S.trees) if (t.span == null) lifeOf(t);
   // (build 33: the hour the truth came out about a naming, read from its line, so that blame held since is known to rest on it)
   for (const r of S.rumours || []) if (!r.open && r.out == null && r.about !== r.truth) { const e = S.events.find((x) => x.type === 'truth' && x.because[0] === r.say); r.out = e ? e.t : r.t; }
+  // (build 59: a friendship already made when a world kept by an older build is opened is marked as begun before records
+  // were kept, 'old', at the hour it was opened; kin, who begin fond, are left as they are)
+  if (!S.frRec) { S.frRec = 1; const P = new Map(); for (const p of S.people) P.set(p.id, p);
+    for (const p of S.people) { if (p.gone) continue; for (const k in p.rel) { const r = p.rel[k], q = P.get(+k); if (r.a > 0.3 && !r.goodWhy && q && !kinOf(p, q)) r.goodWhy = [Math.round(S.t * 100) / 100, 'old', 0, 0]; } } }
   for (const n of S.nodes) if (n.type === 'bush' && n.born == null) n.born = S.t - (3 + (Math.imul(n.id, 0x9e3779b1) >>> 12) % 1000 / 1000 * 10) * YEAR;
 }
+const kinOf = (a, b) => a.mother && (a.mother === b.mother || a.mother === b.id || b.mother === a.id) || a.father && (a.father === b.father || a.father === b.id || b.father === a.id) || false;
 // opts.prof: time each domain inside stepMs (C.prof, see stats.js); off by default, and the world is the same either way.
 // opts.cap (build 45, for tests and benches only): how many peopled villages the valley may have (five unless told). It
 // is not kept with the world, and the page never sets it: tools/crowd.mjs lifts it to measure a valley of 400.
@@ -145,7 +150,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   }
   function gripe(p, k, amount, ev = 0) { p.gripe[k] = Math.min(3, (p.gripe[k] || 0) + amount); if (ev) (p.gev || (p.gev = {}))[k] = ev; }
   // (relRev: how many times somebody's liking for others has changed, kept outside the world: see companyLine's ranks)
-  const BAD = -0.3, WORDS = ['words'];
+  const BAD = -0.3, WORDS = ['words'], WFLOOR = -0.5, GCAP = 4;
+  const wordRecs = C.wordRecs = [];      // (build 59: tests listen in: each regard sour words moved, before and after)
   const relRev = new WeakMap(), relTouch = (a) => relRev.set(a, (relRev.get(a) || 0) + 1);
   // (build 49: where the bad blood began. The moment a's regard for b first falls under BAD, what did it is kept with the
   // regard, r.badWhy = [hour, how, line, more]: how is the reason the caller gives ('words': they had words, more being where
@@ -168,14 +174,43 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     else { g.push([t, how, line, sign, more]); if (g.length > 4) g.shift(); }
     for (const f of gRecs) f(a, b, r, how, sign);
   }
-  function like(a, b, delta, why = null) {
-    const r = a.rel[b.id] || (a.rel[b.id] = shapeRel({ a: kin(a, b) ? 0.35 : 0 })), was = r.a; r.a = clamp(r.a + delta, -1, 1); relTouch(a);
-    if (why && delta < 0) r.tr = Math.round(S.t * 100) / 100;
+  // (build 59: words alone make a dislike, not an enemy. Sour words take a regard down to WFLOOR and no lower; only a real
+  // offence (blows, theft, being spoken ill of, a slight, a side taken) takes it past that. One who already holds GCAP
+  // grudges or more takes up another over words at half the pace. And words are not trouble that holds back a grudge's
+  // cooling (r.tr): only a real offence is.)
+  function like(a, b, delta, why = null, fr = null) {
+    const r = a.rel[b.id] || (a.rel[b.id] = shapeRel({ a: kin(a, b) ? 0.35 : 0 })), was = r.a; relTouch(a);
+    const words = delta < 0 && why === WORDS;
+    if (words && was >= BAD && was + delta < BAD) { let n = 0; for (const k in a.rel) if (a.rel[k].a < BAD && ++n >= GCAP) { delta *= 0.5; break; } }
+    r.a = clamp(r.a + delta, -1, 1); if (words && r.a < WFLOOR) r.a = Math.min(was, WFLOOR); if (words) for (const f of wordRecs) f(a, b, was, r.a);
+    if (why && delta < 0 && !words) r.tr = Math.round(S.t * 100) / 100;
     if (r.badWhy && r.a >= 0) { r.badWhy = undefined; r.gWhy = undefined; }
     else if (why && r.a < BAD && was >= BAD && !r.badWhy) { r.badWhy = [Math.round(S.t * 100) / 100, why[0], why[1] || 0, why[0] === 'words' ? talkPlace(a, b) : why[2] || 0]; for (const f of badRecs) f(a, b, r.badWhy); }
     if (why && delta && (r.a < BAD || was < BAD)) gmark(a, b, r, why[0], why[1] || 0, delta > 0 ? 1 : -1, why[0] === 'words' ? talkPlace(a, b) : why[2] || 0);
     if (r.gWhy && r.a >= 0) r.gWhy = undefined;
+    if (delta > 0) { if (r.a > FR) befriend(a, b, r, was, fr || (why && FRWHY[why[0]] ? [FRWHY[why[0]], why[1] || 0, why[2] || 0] : null)); }
+    else if (r.goodWhy && r.a < FRLO) { r.goodWhy = undefined; r.fWhy = undefined; }
     return r;
+  }
+  // (build 59: what made a friendship and what has kept it. The moment a's regard for b rises over FR (0.3), what did it is
+  // kept, r.goodWhy = [hour, how, line, more]; and while it stays a friendship, each thing that warms it again, the last
+  // two, r.fWhy = [[hour, how, more, n], ...] (the same again, n times in a row, is one entry, its hour the latest). It is let go once the
+  // regard falls under FRLO (0.2). how is one of: 'talk' (a good talk; more where: 'f' at the fire, 'w' at their work, 't'
+  // at a telling, 'p' at play, 'x' in passing, '' elsewhere), 'nursed' (b saw to a when ill, more 1, or hurt, more 2),
+  // 'nurse' (a saw to b), 'wolf' (stood together against the wolves), 'peace' (more: the one who made it), 'sorry' (b said
+  // sorry for a fight and a took it), 'forgiven' (a said sorry and b took it), 'walk' (walked out together, courting),
+  // 'wed' (married), 'truth' (the truth came out that b did not steal), 'house' (came to the valley as one household).
+  // 'old': already friends when a world kept by an older build was opened, before records were kept. Kin begin fond of
+  // each other, at 0.35, and so have no record unless they fall out and make it up. Nothing is drawn; tests listen in
+  // C.frRecs.)
+  const FR = 0.3, FRLO = 0.2, FRWHY = { peace: 'peace', sorry: 'sorry', forgiven: 'forgiven', wolf: 'wolf', tend: 'nurse' };
+  const frRecs = C.frRecs = [];
+  function befriend(a, b, r, was, fr) {
+    if (!fr) return; const t = Math.round(S.t * 100) / 100;
+    if (was <= FR && !r.goodWhy) { r.goodWhy = [t, fr[0], fr[1] || 0, fr[2] || 0]; for (const f of frRecs) f(a, b, r.goodWhy.slice(1), 1); return; }
+    const L = r.fWhy || (r.fWhy = []), last = L[L.length - 1], how = fr[0], more = fr[0] === 'talk' || fr[0] === 'nursed' || fr[0] === 'peace' ? fr[2] || 0 : 0;
+    if (last && last[1] === how && last[2] === more) { last[0] = t; last[3]++; } else { L.push([t, how, more, 1]); if (L.length > 2) L.shift(); }
+    for (const f of frRecs) f(a, b, fr, 0);
   }
   const kin = (a, b) => a.mother && (a.mother === b.mother || a.mother === b.id || b.mother === a.id) || a.father && (a.father === b.father || a.father === b.id || b.father === a.id) || false;
   const closeKin = (a, b) => { if (kin(a, b)) return true; const ga = [a.mother, a.father].map(C.anyone).filter(Boolean).flatMap((x) => [x.mother, x.father]).filter(Boolean), gb = [b.mother, b.father].map(C.anyone).filter(Boolean).flatMap((x) => [x.mother, x.father]).filter(Boolean); return ga.some((x) => gb.includes(x)); };
@@ -193,8 +228,12 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   }
   // (build 51) where the bad blood between x and y began, as like() kept it: x's record, else y's ([whose, hour, how, line,
   // more]), or null; a line that tells of a grudge keeps it as it stands (d.bad)
-  const badRec = (x, y) => (x.rel[y.id]?.badWhy ? [x.id, ...x.rel[y.id].badWhy] : y.rel[x.id]?.badWhy ? [y.id, ...y.rel[x.id].badWhy] : null);
-  Object.assign(C, { think, note, gripe, like, kin, closeKin, moodOf, darkOf, gmark, BAD, badRec });
+  // (build 58: only a record whose regard is bad blood still, under BAD. A record is kept until the regard is back over
+  // nought, so one that has cooled to -0.2 still has it; a fight's line that told "the bad blood between them began
+  // when ..." of it was false, as there was no bad blood left to begin: honest fight-bad, year-long runs)
+  const held = (x, y) => { const r = x.rel[y.id]; return !!r && !!r.badWhy && r.a < BAD; };
+  const badRec = (x, y) => (held(x, y) ? [x.id, ...x.rel[y.id].badWhy] : held(y, x) ? [y.id, ...y.rel[x.id].badWhy] : null);
+  Object.assign(C, { think, note, gripe, like, kin, closeKin, moodOf, darkOf, gmark, BAD, badRec, FR });
 
   // --- saying only what is so ------------------------------------------------------------
   // When something was seen, in the words a person would use: by the calendar, not by the hours (a look at eight the
@@ -679,6 +718,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     p.failed = true; p.task = shapeTask({ k: 'idle', steps: [['do', 12 + (p.id % 9), 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }); p.act = 'idle'; p.say = said ? last[1] : ''; sat(p, was, p.village); if (p.age >= ADULT) playBy(p);
     if (deciding !== p) setWhy(p, [['stand a moment and think again', 0, said ? past(last[1].replace(/\.$/, '')) : 'what I set out to do could not be done']]);
   }
+  // (build 58) the work itself: the labour of a plan's own steps, which a task hastened and a village blessed go through
+  // faster. Never a wait, a rest, a talk, a meal or a prayer, the fishing (the fish bite when they bite), a hunt, a sick
+  // one's tending, a watch kept, a telling, a look about. What the work takes and gives (its fx steps) is never changed.
+  const WORK = C.WORK = new Set(['lift', 'dig', 'pick', 'hammer', 'carve', 'reap', 'raise', 'limb', 'cook', 'buck', 'weave', 'thresh', 'sow', 'mine', 'chop', 'bind']);
+  const BLESS_K = C.BLESS_K = 1.15;                                         // (a blessed village's work goes 15% faster: a step takes its time / 1.15)
+  const blessedNow = (p) => { const v = village(p.village); return !!v && !!v.bless && S.ms < v.bless.until; };
+  C.blessedNow = blessedNow;
   function advance(p) {
     for (let guard = 0; guard < 200; guard++) {
       if (p.gone) return;
@@ -694,7 +740,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       }
       if (kind === 'do') {
         if (task.t1) { if (S.ms >= task.t1) { task.t0 = task.t1 = 0; task.i++; continue; } wake(p, 0, task.t1); return; }
-        task.t0 = S.ms; task.t1 = S.ms + Math.max(1, Math.round(st[1] * 1000));
+        task.t0 = S.ms; task.t1 = S.ms + Math.max(1, Math.round(st[1] * 1000 / (WORK.has(st[2]) && blessedNow(p) ? BLESS_K : 1)));      // (build 58: a blessed village's work)
         { const nx = task.steps[task.i + 1]; if (nx && nx[0] === 'fx' && nx[1] === 'call' && nx[6] && rewait(p, task, nx)) { task.t0 = task.t1 = 0; task.i++; continue; } }      // (a wait at a friend's door, taken up again: see rewait)
         p.act = st[2] || 'work'; wake(p, 0, task.t1); if (carers.has(p.id)) playBy(p); return;      // (a carer settling beside a little one at play: "by Mother" now)
       }
@@ -1486,8 +1532,17 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // peacemaker turns to them and talks a while; a word over each of the two. Said: a line in the record, and in the minds
   // of all three. (tests listen: C.grudgeActs 'peace')
   const PEACE_K = new Set(['idle', 'social', 'warm']);
+  // (build 58: in the middle of a talk with somebody: its talk or fight step is under way, or what it came to is still to
+  // cross their mind before they go back to what they were at. The peacemaker waits for it to end, and so do the two:
+  // a peace talked over one under way cut it short for one of them only, and the other was left thinking "Had a word with
+  // Mive." of a talk Mive was no longer at (honest word-seen, year-long runs: every break was this))
+  const midTalk = (q) => {
+    const t = q.task; if (!t) return false;
+    for (let i = t.i; i < t.steps.length; i++) { const s = t.steps[i]; if (s[0] === 'fx' && s[1] === 'talked') return true; if (s[0] === 'do') { if (s[2] !== 'talk' && s[2] !== 'fight') return false; if (i === t.i && t.t1 > S.ms) return true; } }
+    return false;
+  };
   function peaceAt(p, v) {
-    if (p.age < ADULT || p.g.warm <= 0.45 || p.sick || S.t - (v.peaceT ?? -1e9) < 240 || !p.task || !PEACE_K.has(p.task.k)) return;
+    if (p.age < ADULT || p.g.warm <= 0.45 || p.sick || S.t - (v.peaceT ?? -1e9) < 240 || !p.task || !PEACE_K.has(p.task.k) || midTalk(p)) return;
     const seated = seatedAt(v, p); if (seated.length < 2) return;
     const head = v.head === p.id, old = p.age > ELDER, by = new Map(); for (const x of seated) if (x.age >= ADULT) by.set(x.id, x);
     const heeds = (x) => { const r = x.rel[p.id]?.a ?? 0; return r >= 0 && (p.rel[x.id]?.a ?? 0) >= 0 && (r > 0.3 || kin(x, p) || x.spouse === p.id || head || old); };
@@ -1495,8 +1550,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const near = (x) => (x.x - p.x) ** 2 + (x.z - p.z) ** 2 < 19.36;
     let pair = null, depth = 0;
     for (const x of by.values()) {
-      if (!near(x) || !heeds(x)) continue;
-      for (const id in x.rel) { const r = x.rel[id], a = r.a; if (a >= BAD || -a <= depth || S.t - (r.pz ?? -1e9) < 20 * DAY) continue; const y = by.get(+id); if (y && near(y) && heeds(y)) { depth = -a; pair = [x, y]; } }
+      if (!near(x) || !heeds(x) || midTalk(x)) continue;
+      for (const id in x.rel) { const r = x.rel[id], a = r.a; if (a >= BAD || -a <= depth || S.t - (r.pz ?? -1e9) < 20 * DAY) continue; const y = by.get(+id); if (y && near(y) && heeds(y) && !midTalk(y)) { depth = -a; pair = [x, y]; } }
     }
     if (!pair || !chance(S, 0.2)) return;
     const [x, y] = pair, ax = x.rel[y.id]?.a ?? 0, ay = y.rel[x.id]?.a ?? 0, z = ay < ax ? y : x;
@@ -1983,7 +2038,9 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     // it sours half as much: there is the work between them)
     const at = talkPlace(p, q), G = Math.max(0, -(p.rel[q.id]?.a ?? 0)) + Math.max(0, -(q.rel[p.id]?.a ?? 0));
     const fit = 1 - (Math.abs(p.g.warm - q.g.warm) + Math.abs(p.g.zest - q.g.zest) + Math.abs(p.g.honest - q.g.honest)) / 1.6, delta = ((fit - 0.32) * 0.26 + (rnd(S) - 0.38) * 0.16) * 0.5 - SOUR * G * (at === 'w' ? 0.5 : 1);
-    const a = like(p, q, delta, WORDS), b = like(q, p, delta * 0.9, WORDS);
+    // (build 59: a good talk, as a friendship's reason: where it was had; two children both at their play played together)
+    const fr = delta > 0 ? ['talk', 0, at || (p.task?.k === 'play' && q.task?.k === 'play' ? 'p' : busy === 'walk' ? 'x' : '')] : null;
+    const a = like(p, q, delta, WORDS, fr), b = like(q, p, delta * 0.9, WORDS, fr);
     const he = q.sex === 'f' ? 'she' : 'he', how = !busy || busy === 'near' ? '' : busy === 'walk' ? ' in passing' : busy === 'tell' ? ` as ${he} told a tale` : busy === 'listen' ? ` as ${he} listened to a tale` : ` at ${q.sex === 'f' ? 'her' : 'his'} work`;
     const me = !busy || busy === 'near' ? '' : busy === 'walk' ? ' in passing' : busy === 'tell' ? ' as I told a tale' : busy === 'listen' ? ' as I listened to a tale' : ' at my work';
     const qn = callName(p, q), pn = callName(q, p);      // (as each names the other: a child's "Mother")
@@ -2098,7 +2155,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const r = rel[id]; if (!(r.a < -0.05) || S.t - (r.tr ?? -1e9) < QUIET) continue;
       const was = r.a; r.a = Math.min(0, r.a + k); n++;
       if (r.a >= 0) { r.badWhy = undefined; r.gWhy = undefined; continue; }
-      if (was < BAD) { const g = r.gWhy, last = g && g[g.length - 1]; if (!last || last[1] !== 'time') { const q = C.living(+id); if (q) gmark(p, q, r, 'time', 0, 1); } }
+      // (marked once as it begins to cool: since build 59 words do not stop it, so words had since are not a new beginning)
+      if (was < BAD) { const g = r.gWhy; let on = false; if (g) for (let i = g.length - 1; i >= 0; i--) if (g[i][1] === 'time') { on = g[i][0] >= (r.tr ?? -1e9); break; } else if (g[i][1] !== 'words') break; if (!on) { const q = C.living(+id); if (q) gmark(p, q, r, 'time', 0, 1); } }
     }
     if (n) relTouch(p);
   }
@@ -2303,9 +2361,9 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     return { go: () => {
       const v = nearV(x, z), T = hhmm(S.t), name = v ? v.name : 'the valley', h = S.hand.lightning;
       if (h) { h.m = 0; h.tm = S.t; h.calm = S.t + 6; }      // (the measure eased to nothing, and for six hours no storm gathers from it)
-      if (storm) { W.kind = 'rain'; W.wet = true; }
+      if (storm) { W.kind = C.fallsAs({ kind: 'rain', temp: W.temp }); W.wet = true; }
       const out = calmOut(T, storm);
-      const e = emit('calm', `${storm ? `The storm over ${name} broke up at ${T}, calmed by your hand, and only a light rain was left.` : `The storm gathering over ${name} faded at ${T}, calmed by your hand.`}${out ? ` ${Cap(num(out))} came out from under their roofs.` : ''}`, { v: v?.id, x, z, w: 2, d: { storm: storm ? 1 : 0, out } });
+      const e = emit('calm', `${storm ? `The storm over ${name} broke up at ${T}, calmed by your hand, and only a light ${C.fallsAs({ kind: 'rain', temp: S.weather.temp }) === 'snow' ? 'snow' : 'rain'} was left.` : `The storm gathering over ${name} faded at ${T}, calmed by your hand.`}${out ? ` ${Cap(num(out))} came out from under their roofs.` : ''}`, { v: v?.id, x, z, w: 2, d: { storm: storm ? 1 : 0, out } });
       C.sky('calm', x, z);
       return e;
     } };
@@ -2372,6 +2430,70 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       return e;
     } };
   };
+  // --- (build 58) a hand to the work: hasten one person's task, bless a village --------------------------------------------
+  // Hasten (aimed at a person: w, their id; else whoever stands nearest the press within 2.5 m). What is left of the work of
+  // the task in hand (its WORK steps) takes half the time, an hour less at the most: each of those steps, the one under way
+  // and those to come, is cut by the same share. Labour and time only: what the task takes, carries and gives (its fx
+  // steps) is as it was. A task is hastened once (t.hx = [line, seconds of work taken off, the share]). Nothing to hasten
+  // (asleep, at their ease or with five minutes of work or less left, or hastened already): nothing happens, and the press
+  // is not spent. Said: a line in the record, and in their mind; the card says it while the task lasts (story hastened).
+  const HASTE = 0.5, HASTE_MAX = 3600, HASTE_MIN = 300;
+  // (build 58) how far somebody stands from a spot, or from somebody else. (C.pos gives [x, z, a building's id or -1], so
+  // dist(...C.pos(p), x, z) measured from (z, -1): Help the sick found nobody out of doors, and nobody saw it, since b42)
+  const dP = (p, x, z) => { const a = C.pos(p); return dist(a[0], a[1], x, z); }, dPP = (p, q) => { const b = C.pos(q); return dP(p, b[0], b[1]); };
+  const workLeft = (p) => { const t = p.task; let s = 0; if (!t) return 0; for (let i = t.i; i < t.steps.length; i++) { const st = t.steps[i]; if (st[0] !== 'do' || !WORK.has(st[2])) continue; s += i === t.i && t.t1 ? Math.max(0, t.t1 - S.ms) / 1000 : st[1]; } return s; };
+  C.workLeft = workLeft;
+  const mins = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 55 ? 'an hour' : m === 1 ? 'a minute' : `${num(m)} minutes`; };
+  C.hastenAt = (x, z, w) => {
+    const near = () => best(S.people.filter((q) => !q.gone && !q.in && !q.away && q.age >= WALKS && dP(q, x, z) < 2.5), (q) => -dP(q, x, z));
+    const p = w ? C.living(w) : near();
+    if (!p || p.gone || p.away) return { no: w ? 'nobody of that name was in the valley' : 'there was nobody there to hasten' };
+    const t = p.task, left = workLeft(p);
+    if (p.asleep) return { no: `${p.name} was asleep` };
+    if (t && t.hx) return { no: `${p.name}'s work had been hastened already, and a task is hastened once` };
+    if (left <= HASTE_MIN) return { no: left > 0 ? `${p.name}'s work was all but done` : `${p.name} was not at work` };
+    return { go: () => {
+      const saved = Math.min(left * HASTE, HASTE_MAX), k = 1 - saved / left, he = p.sex === 'f' ? 'her' : 'his';
+      for (let i = t.i; i < t.steps.length; i++) {
+        const st = t.steps[i]; if (st[0] !== 'do' || !WORK.has(st[2])) continue;
+        if (i === t.i && t.t1) { if (t.t1 > S.ms) { t.t1 = S.ms + Math.max(1, Math.round((t.t1 - S.ms) * k)); C.wake(p, t.t1); } }
+        else t.steps[i] = ['do', st[1] * k, ...st.slice(2)];          // (a new step: a plan may hold the same step twice)
+      }
+      const share = k <= 0.5 + 1e-9 ? 'in half the time' : `in ${Math.round(k * 100)}% of the time`, a = C.pos(p);
+      const e = emit('hastened', `By your hand, ${p.name}'s work went faster: what was left of it will be done ${share}, ${mins(saved)} of work taken off.`, { who: [p.id], v: p.village, x: a[0], z: a[1], w: 1, d: { hx: [Math.round(saved), Math.round(k * 1000) / 1000, Math.round(left)] } });
+      t.hx = [e.id ?? e, Math.round(saved), Math.round(k * 1000) / 1000];
+      note(p, `My work is going faster than it should. Done ${share}.`);
+      C.sky('hasten', a[0], a[1]); C.touch(p);
+      return e;
+    } };
+  };
+  // A blessing (aimed at a village: the nearest with people, within 45 m). For six hours the work of its people goes 15%
+  // faster (advance: a WORK step begun by one of them while it holds takes its time / BLESS_K). Not laid on a village
+  // blessed already (no stacking): nothing happens, and the press is not spent. It begins and ends with a line, each on
+  // the minute; the end is woken like an act waiting its turn (wild.js due). v.bless = { e: its line, from, until (ms) }.
+  const BLESS_H = C.BLESS_H = 6;
+  C.blessAt = (x, z) => {
+    const v = nearV(x, z);
+    if (!v) return { no: 'there was no village there to bless' };
+    if (v.bless && S.ms < v.bless.until) return { no: `${v.name} was blessed already, until ${hhmm(v.bless.until / MS)}, and a blessing is not laid on another` };
+    return { go: () => {
+      const until = S.ms + BLESS_H * MS;
+      const e = emit('blessed', `By your hand, a blessing came down on ${v.name} at ${hhmm(S.t)}: until ${hhmm(until / MS)} the work there goes 15% faster.`, { v: v.id, x: v.x + 0.5, z: v.z + 0.5, w: 2, d: { until, k: BLESS_K } });
+      v.bless = { e: e.id ?? e, from: S.ms, until };
+      for (const p of S.people) if (!p.gone && !p.away && p.village === v.id && !p.asleep && p.age >= WALKS && dP(p, v.x + 0.5, v.z + 0.5) < 30) note(p, `A blessing came down on ${v.name}. Our work goes faster until ${hhmm(until / MS)}.`);      // (those who saw it come down, within 30 m)
+      C.sky('bless', v.x + 0.5, v.z + 0.5);
+      return e;
+    } };
+  };
+  // the blessings whose time is up (wild.js handDue, at that very moment): a line, and the village as it was
+  C.blessEnds = () => {
+    for (const v of S.villages) {
+      if (!v.bless || S.ms < v.bless.until) continue;
+      const b = v.bless; v.bless = undefined;
+      emit('blessend', `The blessing on ${v.name} passed at ${hhmm(S.t)}: its work goes at its own pace again.`, { v: v.id, x: v.x + 0.5, z: v.z + 0.5, because: [b.e], w: 1, d: { from: b.from } });
+      C.sky('unbless', v.x + 0.5, v.z + 0.5);
+    }
+  };
   // Help the sick. Every one lying sick under the roof pressed on (five at the most), or else the one sick nearest the press
   // within 4 m: the sickness eases (sick.js sickEase: its peak and how bad it is now both halved, or near it, and kept with
   // the case), a warm glow over them; one lying abed sits up, and whoever is awake beside them sees it. With nobody sick
@@ -2380,11 +2502,11 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const ill = (p) => !p.gone && !!p.sick && !p.away;
     const b = S.buildings.find((o) => SHELTERS.has(o.kind) && o.prog >= 1 && x >= o.x - 0.3 && x <= o.x + o.w + 0.3 && z >= o.z - 0.3 && z <= o.z + o.d + 0.3);
     let ps = b ? S.people.filter((p) => ill(p) && (p.in === b.id || (p.io && p.io[0] === b.id && p.io[1] > 0))).slice(0, 5) : [];
-    if (!ps.length) { const q = best(S.people.filter((p) => ill(p) && !p.in && dist(...C.pos(p), x, z) < 4), (p) => -dist(...C.pos(p), x, z)); if (q) ps = [q]; }
+    if (!ps.length) { const q = best(S.people.filter((p) => ill(p) && !p.in && dP(p, x, z) < 4), (p) => -dP(p, x, z)); if (q) ps = [q]; }
     if (!ps.length) return { no: b ? 'nobody under that roof lay sick' : 'nobody sick was within reach of where you pressed' };
     return { go: () => {
       const T = hhmm(S.t), who = ps.map((p) => `${p.name}'s ${C.illWord(p.sick.k)}`);
-      const by = S.people.filter((c) => !c.gone && !c.asleep && !ps.includes(c) && ps.some((p) => (p.in ? c.in === p.in && !c.io : !c.in && !c.io && dist(...C.pos(c), ...C.pos(p)) < 4)));
+      const by = S.people.filter((c) => !c.gone && !c.asleep && !ps.includes(c) && ps.some((p) => (p.in ? c.in === p.in && !c.io : !c.in && !c.io && dPP(c, p) < 4)));
       const list = who.length === 1 ? who[0] : `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}`;
       const e = emit('eased', `At ${T}, by your hand, ${list} eased${by.length ? `. ${by[0].name}${by.length > 1 ? ` and ${num(by.length - 1)} ${by.length > 2 ? 'others' : 'other'}` : ''} saw it` : ''}.`, { who: [...ps.map((p) => p.id), ...by.map((c) => c.id)], v: ps[0].village, x, z, w: 2, d: { ill: ps.map((p) => p.id), by: by.map((c) => c.id) } });
       for (const p of ps) {
@@ -2392,7 +2514,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
         const w = C.illWord(k);
         if (p.asleep) { planWhy = [['sit up', 0, `my ${w} eased at ${T}`]]; plan(p, 'eased', [['do', 600, 'sit']], `My ${w} eased at ${T}. Sitting up.`, true); }
         else note(p, `My ${w} eased at ${T}.`);
-        for (const c of by) if (p.in ? c.in === p.in : dist(...C.pos(c), ...C.pos(p)) < 4) note(c, `Saw ${p.name}'s ${w} ease at ${T}.`);
+        for (const c of by) if (p.in ? c.in === p.in : dPP(c, p) < 4) note(c, `Saw ${p.name}'s ${w} ease at ${T}.`);
       }
       return e;
     } };
@@ -2559,7 +2681,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     hash: () => hashText(pack(S)),
     fork: () => createSim({ state: structuredClone(S) }),
     person: C.anyone, village, why: C.why, story: C.story, taleText: C.taleText, title: C.title, held: C.held, saga: C.saga, placeAt: C.placeAt,
-    god: (kind, x, z) => { const e = C.god(kind, x, z); if (unsettled()) settleLines(); if (news.on) { for (const p of S.people) news.touch.push(p, 0); for (const a of S.animals) news.touch.push(a, 1); flush(); } return e; },
+    god: (kind, x, z, w = 0) => { const e = C.god(kind, x, z, w); if (unsettled()) settleLines(); if (news.on) { for (const p of S.people) news.touch.push(p, 0); for (const a of S.animals) news.touch.push(a, 1); flush(); } return e; },
     listen, news: takeNews, get listening() { return news.on; }, ms: () => S.ms,
     foodDays: (v) => C.foodDays(v),
     // (build 39) the hand: each power's allowance and measure as they stand now, and what the last press came to (wild.js)

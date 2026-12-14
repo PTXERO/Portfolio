@@ -8,13 +8,13 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, asked, village } from './base.js?b=57';
-import { ADULT, MS, WALKS } from '../sim.js?b=57';
-import { BUILD } from '../build.js?b=57';
-import { NAME } from '../town.js?b=57';
-import { MOTIVE, STAGE, num } from '../legends.js?b=57';
-import { ILL } from '../sick.js?b=57';
-import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf, roofOf } from './lines.js?b=57';
+import { UI, sim, S, asked, village } from './base.js?b=59';
+import { ADULT, MS, WALKS } from '../sim.js?b=59';
+import { BUILD } from '../build.js?b=59';
+import { NAME } from '../town.js?b=59';
+import { MOTIVE, STAGE, num } from '../legends.js?b=59';
+import { ILL } from '../sick.js?b=59';
+import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf, roofOf } from './lines.js?b=59';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -212,7 +212,7 @@ function registerVillage() {
     sum: (c) => { const n = needsOf(c.rec); return n.length ? n.map((e) => e.text).join(' ') : 'Nothing pressing on record.'; },
     body: (c) => { const n = needsOf(c.rec); return n.length ? `<ol class="chron">${n.map((e) => evLi(e)).join('')}</ol>` : '<p class="muted">Nothing pressing on record.</p>'; },
   });
-  const building = (v) => S.buildings.filter((b) => b.v === v.id && b.prog < 1);
+  const building = (v) => S.buildings.filter((b) => b.v === v.id && b.prog < 1 && !b.gave);
   const standing = (v) => S.buildings.filter((b) => b.v === v.id && b.owner);
   const whyLine = (b) => { const o = sim.person(b.owner), n = BUILD[b.kind].steps.length; return `<p>${A(`b${b.id}`, cap(NAME[b.kind] || b.kind))}${b.prog < 1 ? ` (step ${b.step + 1} of ${n})` : ''}: ${o ? pA(o.id) : 'someone'} chose the spot${b.why ? `, ${esc(b.why)}` : ''}.</p>`; };
   UI.section('village', 'building', 20, {

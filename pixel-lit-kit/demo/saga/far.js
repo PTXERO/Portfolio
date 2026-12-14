@@ -17,10 +17,10 @@
 //     ([[kind, words]]), side, ex, ez (where they go out over the rim), route ([[x, z]]), walked ([[x, z]]: the map's
 //     line), camps ([[x, z, hour]]), seen ([keys]), t, t0, home, said, ev, told, heard, lost ([[id, cause, hour, x, z,
 //     witness]]), end }
-import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=57';
-import { DAY, YEAR, ADULT } from './clock.js?b=57';
-import { num } from './legends.js?b=57';
-import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=57';
+import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=59';
+import { DAY, YEAR, ADULT } from './clock.js?b=59';
+import { num } from './legends.js?b=59';
+import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=59';
 
 export const REACH = 48;                       // a woodcutter looks for a tree this far either way of the village (work.js fell)
 export const REGROW = [12, 3];                 // years until a felled far tree stands grown again: a pine from seed, an oak from its stool
@@ -159,7 +159,7 @@ export function installFar(C) {
     const o = offset(t, p);
     if (i >= t.route.length) return [['far', t.ex + o, t.ez], ['fx', 'farin', t.id], ['go', village(t.v).sx + o * 0.6, village(t.v).sz], ['fx', 'farhome', t.id]];
     const [x, z] = t.route[i];
-    return [['far', x + o, z], ['fx', 'farsee', t.id, i], ['face', x + o + 3, z - 2], ['do', Math.round(between(S, 4200, 7800)), 'survey']];
+    return [['far', x + o, z], ['face', x + o + 3, z - 2], ['do', Math.round(between(S, 4200, 7800)), 'survey'], ['fx', 'farsee', t.id, i]];
   }
   FX.farpack = (p) => { p.carry = ['pack', 1]; };
   FX.farout = (p, id) => { const t = tripOf(id); if (!t) return false; p.far = [t.id, t.ex + offset(t, p), t.ez]; p.say = `Out past the rim to the ${t.side}, looking at the land.`; if (t.by[0] === p.id) t.walked.push([t.ex, t.ez]); };

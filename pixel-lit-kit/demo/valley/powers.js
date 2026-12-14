@@ -5,9 +5,9 @@
 // The shared valley (build 52): each power costs Influence (influence.js; the server's prices). The press goes to the
 // server, which takes the cost, chooses the moment it lands (a few seconds on) and tells every page; this page shows it
 // landing, then what came of it. A refusal says why, and when there will be enough. It cannot be taken back.
-import { createSim } from '../saga/sim.js?b=57';
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=57';
-import { flame, inWords } from './influence.js?b=57';
+import { createSim } from '../saga/sim.js?b=59';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=59';
+import { flame, inWords } from './influence.js?b=59';
 
 // what each power is, in a sentence a newcomer can read (what it does to the world is the simulation's: tip, from the belt)
 const P = {
@@ -20,13 +20,15 @@ const P = {
   calm: { name: 'Calm a storm', group: 'help', icon: 'calm', q: 'Where should the sky clear?', verb: 'Calm the storm' },
   warn: { name: 'Warn a village', group: 'help', icon: 'warn', q: 'Which village should be warned?', verb: 'Send a warning' },
   heal: { name: 'Help the sick', group: 'help', icon: 'heal', q: 'Who needs help?', verb: 'Help them' },
+  hasten: { name: 'Hasten', group: 'help', icon: 'hasten', q: 'Whose work should go faster?', verb: 'Hasten', who: true },
+  blessing: { name: 'A blessing', group: 'help', icon: 'blessing', q: 'Which village should be blessed?', verb: 'Bless them' },
 };
 export const NAMES = Object.fromEntries(Object.entries(P).map(([k, p]) => [k, p.name]));
 const belt = (A) => new Map(A.W.teller.answer({ q: 'belt' }).map((b) => [b.k, b]));
 const pips = (left, max) => html`<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => raw(`<i${i < left ? ' class="on"' : ''}></i>`))}</span>`;
 const steps = (n) => html`<div class="steps" role="img" aria-label="Step ${n} of 4">${[1, 2, 3, 4].map((i) => raw(`<i${i <= n ? ' class="on"' : ''}></i>`))}<span>Step ${n} of 4</span></div>`;
 const costChip = (n, cls = '') => html`<span class="cost ${cls}">${flame('px')}<b>${n}</b></span>`;
-let aim = null, last = null, landing = null;                                   // aim: { k, x, z, near }; last: the press that can be taken back (My valley)
+let aim = null, last = null, landing = null;                                   // aim: { k, x, z, near, w, who }; last: the press that can be taken back (My valley)
 
 // the shared valley's pool, as the page last heard it: points, and the cost of a power
 const purse = (A) => { const p = A.infl && A.infl.pool; return p ? { n: p.points, cost: (k) => p.costs[k], p } : null; };
@@ -84,9 +86,30 @@ function aimBars(A) {
   if (!top) { top = Object.assign(document.createElement('div'), { id: 'aimtop', className: 'aim-top glass' }); bot = Object.assign(document.createElement('div'), { id: 'aimbottom', className: 'aim-bottom glass' }); $('#stage').append(top, bot); }
   const p = P[aim.k], b = belt(A).get(aim.k), pu = A.shared ? purse(A) : null;
   const left = pu ? `costs ${pu.cost(aim.k)} of your ${pu.n} Influence` : `${b.left} of ${b.max} left`;
-  setHtml(top, html`${steps(3)}<h2>${p.q}</h2><p>Drag to look around. Tap the valley to choose a spot.</p>`);
+  setHtml(top, html`${steps(3)}<h2>${p.q}</h2><p>${p.who ? 'Drag to look around. Tap a villager at work.' : 'Drag to look around. Tap the valley to choose a spot.'}</p>`);
+  if (p.who) {
+    const h = aim.who, ok = h && !h.no;
+    setHtml(bot, html`<div class="where">${px(p.icon, 'px aimico')}<div>${h ? html`<b>${h.name}</b><small>${h.no || `${h.now} · about ${h.left} of work left · ${left}`}</small>` : html`<b>Nobody chosen yet</b><small>${aim.x != null ? 'Nobody stood there. Tap closer to someone' : 'Tap a villager to choose them'}${pu ? ` · ${left}` : ''}</small>`}</div></div>
+      <div class="row"><button class="btn glassy" data-act="aimCancel">Cancel</button><button class="btn primary" data-act="cast" ${ok ? '' : raw('disabled')}>${p.verb}${h && ok ? ` ${h.name}` : ''}${pu ? html` ${costChip(pu.cost(aim.k), 'onbtn')}` : ''}</button></div>`);
+    return;
+  }
+  // (build 58) a blessing is not laid twice at once (sim.js blessAt): said before the press, not after
+  const bv = aim.k === 'blessing' && aim.near ? A.sim.S.villages.find((u) => u.id === aim.near.id) : null;
+  const bl = aim.k === 'blessing' && aim.x != null ? (!aim.near || aim.near.d >= 45 ? 'No village is near enough to bless. Tap one.' : bv && bv.bless ? `${bv.name} is blessed already, until ${A.read.time12((bv.bless.until / 3600000) % 24)}${A.shared ? ' Eastern' : ''}. A blessing is not laid twice at once.` : '') : '';
   setHtml(bot, html`<div class="where">${px(p.icon, 'px aimico')}<div>${aim.x != null ? html`<b>${aim.near ? `${aim.near.at ? 'At' : 'Near'} ${aim.near.name}` : 'Out in the wild'}</b><small>${aim.near ? `${many(aim.near.pop, 'person lives', 'people live')} there · ` : ''}${left}</small>` : html`<b>Nowhere chosen yet</b><small>Tap the valley to aim${pu ? ` · ${left}` : ''}</small>`}</div></div>
-    <div class="row"><button class="btn glassy" data-act="aimCancel">Cancel</button><button class="btn primary" data-act="cast" ${aim.x != null ? '' : raw('disabled')}>${p.verb}${pu ? html` ${costChip(pu.cost(aim.k), 'onbtn')}` : ''}</button></div>`);
+    ${bl ? html`<p class="aimno">${bl}</p>` : ''}
+    <div class="row"><button class="btn glassy" data-act="aimCancel">Cancel</button><button class="btn primary" data-act="cast" ${aim.x != null && !bl ? '' : raw('disabled')}>${p.verb}${pu ? html` ${costChip(pu.cost(aim.k), 'onbtn')}` : ''}</button></div>`);
+}
+// (build 58) whom a Hasten would be aimed at: the villager tapped (the picture's own pick), or the nearest within 2.5 m;
+// and, in the sim's own terms (sim.js hastenAt), why it could come to nothing: so the button says so before any press
+function whoAt(A, t) {
+  const sim = A.sim, S = sim.S, C = sim.C, m = /^p(\d+)$/.exec(t.ref || '');
+  let p = m ? S.people.find((q) => q.id === +m[1] && !q.gone) : null;
+  if (!p) { let d0 = 2.5; for (const q of S.people) { if (q.gone || q.in || q.away) continue; const a = sim.pos(q), d = Math.hypot(a[0] - t.x, a[1] - t.z); if (d < d0) { d0 = d; p = q; } } }
+  if (!p) return null;
+  const left = C.workLeft(p), mins = Math.max(1, Math.round(left / 60));
+  const no = p.away ? `${p.name} is away from the valley` : p.asleep ? `${p.name} is asleep: there is no work to hasten` : p.task && p.task.hx ? `${p.name}'s work was hastened already; a task is hastened once` : left <= 300 ? `${p.name} is not at work just now (${p.say || 'resting'})` : '';
+  return { id: p.id, name: p.name, now: p.say || '', left: mins >= 55 ? `${Math.round(mins / 6) / 10} hours` : many(mins, 'minute'), no };
 }
 function nearest(A, x, z) { let best = null; for (const v of A.read.villages(A.sim)) { const d = Math.hypot(v.x - x, v.z - z); if (!best || d < best.d) best = { name: v.name, pop: v.pop, d, at: d < 14, id: v.id }; } return best && best.d < 60 ? best : null; }
 const dot = (on) => { let d = $('#aimdot'); if (!d) { d = Object.assign(document.createElement('i'), { id: 'aimdot' }); d.setAttribute('aria-hidden', 'true'); $('#stage').append(d); } d.hidden = !on; };
@@ -125,15 +148,19 @@ export function install(A) {
   A.acts.aim = (el) => {
     A.closeSheet(); A.go('valley'); aim = { k: el.dataset.k, x: null, z: null, near: null };
     document.body.classList.add('aiming'); aimBars(A); A.relayout();
-    A.onTap = (t) => { if (!aim) return false; aim.x = t.x; aim.z = t.z; aim.near = nearest(A, t.x, t.z); aimBars(A); A.W.flyTo(t.x, t.z); dot(true); return true; };
+    A.onTap = (t) => {
+      if (!aim) return false; aim.x = t.x; aim.z = t.z; aim.near = nearest(A, t.x, t.z);
+      if (P[aim.k].who) { aim.who = whoAt(A, t); aim.w = aim.who ? aim.who.id : 0; if (aim.who) { const q = A.sim.S.people.find((u) => u.id === aim.w), a = A.sim.pos(q); aim.x = a[0]; aim.z = a[1]; } }
+      aimBars(A); A.W.flyTo(aim.x, aim.z); dot(true); return true;
+    };
   };
   A.acts.aimCancel = () => { stopAim(A); open(A); };
   A.acts.cast = async () => {
-    if (!aim || aim.x == null) return; const W = A.W, { k, x, z } = aim, c = A.read.clock(W.sim);
-    if (A.shared) return castShared(A, k, x, z);
+    if (!aim || aim.x == null || (P[aim.k].who && !(aim.who && !aim.who.no)) || $('#aimbottom [data-act=cast]')?.disabled) return; const W = A.W, { k, x, z } = aim, w = aim.w || 0, c = A.read.clock(W.sim);
+    if (A.shared) return castShared(A, k, x, z, w);
     const before = W.sim.save(), rate = W.state.rate;
     stopAim(A);
-    const ev = W.press(k, x, z); A.moments.pressed(k, x, z);
+    const ev = W.press(k, x, z, w); A.moments.pressed(k, x, z, w);
     last = { before, k, at: W.sim.ms(), rate };
     W.flyTo(x, z);
     setTimeout(() => result(A, k, ev, `${c.time} · ${c.date}`), A.calm() ? 300 : 1600);
@@ -149,17 +176,17 @@ export function install(A) {
   // a press told by the server, applied to this page's copy at its moment (shared.js follow): the valley's own record
   // of it goes to the moments kept (so a moment played again has it), and the press this page is waiting on is shown
   A.W.on('god', (g) => {
-    A.moments?.pressed?.(g.k, g.x, g.z);
+    A.moments?.pressed?.(g.k, g.x, g.z, g.w || 0);
     if (landing && landing.seq === g.seq) landed(A, g);
     else if (!landing && !A.W.covered) A.say(`${P[g.k] ? P[g.k].name : 'A power'}, called by ${g.by || 'a visitor'}.`);
   });
 }
 
-async function castShared(A, k, x, z) {
+async function castShared(A, k, x, z, w = 0) {
   const W = A.W, c = A.read.clock(W.sim);
   stopAim(A); W.flyTo(x, z);
   A.openSheet({ title: 'Sending', kind: 'powers', closed: () => A.show(), body: landingBody(A, k, 0) });
-  const j = await A.infl.press(k, x, z);
+  const j = await A.infl.press(k, x, z, w);
   if (!j.ok) { landing = null; return refused(A, k, j); }
   const secs = Math.ceil((j.landsIn || 0) / 1000), me = A.follows && A.follows.account && A.follows.account.me;
   landing = { seq: j.seq, k, j, when: `${c.time} · ${c.date}`, name: me ? me.name : '', done: false };

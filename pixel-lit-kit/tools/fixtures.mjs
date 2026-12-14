@@ -36,8 +36,9 @@
 //                          set against ensemble.json: within the chaos, or which headline statistics moved; about five
 //                          minutes on four cores)
 // --dir is the sim that makes the measuring fixtures, golden.json, ensemble.json, ensemble-calib.json and rnd-stream.json
-// (default demo/saga): they record the world of build WORLD (51, the last build to remake them: grudges, a fight's chance
-// rising with them, and G3 moved to seed 43, the first after 36 whose span still has a birth and a death; before it build 45: keeping apart from the
+// (default demo/saga): they record the world of build WORLD (59, the last build to remake them: words alone take a regard
+// no lower than -0.5, words do not hold back a grudge's cooling, and one holding four grudges takes up another over
+// words at half the pace, so the worlds live otherwise; before it build 58: build 57's roofs and the weather true to the hour's warmth, no storm in a frost, and no peace made in the middle of a talk; before it build 51: grudges, a fight's chance rising with them, and G3 moved to seed 43, the first after 36 whose span still has a birth and a death; before it build 45: keeping apart from the
 // sick moved the young set's year and G3's span, and G3 moved to seed 36, where a death still comes in the span; before it
 // build 34: courtship before a wedding, and a village with no seed corn sowing from its grain; before it build 33: wars, a village's watch over its
 // store and offers of peace, blame held until something new is seen; and build 27: the fire's
@@ -57,7 +58,7 @@ import { pathToFileURL, fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(HERE, '..');
-export const WORLD = 51;                                                  // (the build whose world the measuring fixtures record)
+export const WORLD = 59;                                                  // (the build whose world the measuring fixtures record)
 export const FIX = path.join(ROOT, 'test/fixtures');
 const args = (argv = process.argv.slice(2)) => Object.fromEntries(argv.map((a) => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? '1'] : [a, '1']; }));
 const DAY = 24 * 3600000;
