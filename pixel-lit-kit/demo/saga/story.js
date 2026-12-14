@@ -91,7 +91,7 @@ const GATHERED = new Set(['hunger', 'blame', 'quarrel', 'raids', 'tale', 'wolves
 const BASE = {
   founding: 100, abandoned: 100, war: 80, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
   hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, scouting: 30, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
-  custom: 26, lost: 26, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
+  custom: 26, lost: 26, camp: 22, farwood: 20, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
   scarcity: 12, blight: 12, frost: 10, trade: 10, accident: 10, tale: 8, festival: 8, storm: 6, bounty: 6, trader: 6,
 };
 // Roles a gloss may name, as the sim keeps them (sim.js ROLE): the words for one of them.
@@ -150,6 +150,8 @@ export function storyOf(S, o = {}) {
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
+        // (build 60: a trip out past the rim, the waiting for it and its telling: one story)
+        case 'farscout': case 'fartold': case 'farwait': if (e.d && e.d.trip) { k = 'scouting'; s = `far:${e.d.trip}`; f = e.type === 'farscout' ? 1 : 0; } break;
         case 'exodus': if (e.d && e.d.trip && tripV.has(e.d.trip)) { k = 'founding'; s = `founding:${tripV.get(e.d.trip)}`; break; } { const v = S.villages.find((u) => u.parent === e.v && u.founded >= e.t - 1 && u.founded - e.t < 3 * DAY); if (v) { k = 'founding'; s = `founding:${v.id}`; } break; }
         case 'omen': if (!e.because.length && e.x != null) { k = 'power'; s = `power:${e.id}`; f = 1; } else if (c0 && (kind[b0] === 'power' || kind[b0] === 'death' || kind[b0] === 'starfall')) join(); break;
         case 'belief': case 'fire': case 'stranger': case 'refused': case 'plenty': if (c0 && kind[b0] === 'power') join(); break;
