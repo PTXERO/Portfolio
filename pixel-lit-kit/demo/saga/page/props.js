@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../../life/props.js?b=55';
-import { makeFire, makeStone } from '../../models.js?b=55';
-import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../../foliage.js?b=55';
+import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../../life/props.js?b=57';
+import { makeFire, makeStone } from '../../models.js?b=57';
+import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../../foliage.js?b=57';
 
 // Props, buildings, plants and animals for Emberwick Saga. Same rules as every
 // model in the kit: plain geometry, flat colours, a `kind` per mesh.
@@ -654,11 +654,18 @@ export function makeBanner(color = '#c9453d') {
   return { object: root, frames: 4, pose };
 }
 // Where a star fell: a scorched ring with glowing lumps of sky-metal.
-export function makeStar() {
+// (build 57) dug: 0 as it fell; 1 the earth dug back in a ring round it, heaped at the rim; 2 worked loose, tipped up
+// out of its bed, a pick left lying against the spoil.
+export function makeStar(dug = 0) {
   const root = new THREE.Group();
+  if (dug >= 1) {
+    put(root, cyl(0.62, 0.5, 0.02, '#2b2019', 12), 0, 0.035, 0);                                    // the trench, dark and fresh
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.5, d = 0.7 + (i % 2) * 0.05; const m = put(root, part(lump(0.12 + (i % 3) * 0.03, 0, 0.3, i + 20), i % 2 ? '#6a4b33' : '#5a4030'), Math.cos(a) * d, 0.09, Math.sin(a) * d); m.scale.y = 0.7; }
+  }
+  if (dug >= 2) { const pick = put(root, cyl(0.025, 0.025, 0.7, '#7a5a3c', 5), 0.58, 0.2, 0.3); pick.rotation.set(0.2, 0, 1.15); put(root, part(new THREE.BoxGeometry(0.06, 0.05, 0.26), '#8a94a6', 'metal'), 0.86, 0.33, 0.3); }
   put(root, cyl(0.95, 1.0, 0.03, P.scorch, 11), 0, 0.015, 0); put(root, cyl(0.5, 0.55, 0.035, '#0e0d10', 9), 0, 0.02, 0);
   for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + 0.2, d = 0.78 + (i % 3) * 0.06; const m = put(root, part(lump(0.13 + (i % 2) * 0.05, 0, 0.35, i), i % 2 ? '#3a2f2a' : '#2a2428'), Math.cos(a) * d, 0.07, Math.sin(a) * d); m.scale.y = 0.75; }
-  put(root, part(lump(0.26, 1, 0.3, 3), '#4a505c', 'metal'), 0, 0.14, 0);
+  const ore = put(root, part(lump(0.26, 1, 0.3, 3), '#4a505c', 'metal'), 0, dug >= 2 ? 0.2 : 0.14, 0); if (dug >= 2) ore.rotation.set(0.35, 0, 0.25);
   for (const [x, y, z, s] of [[0.1, 0.3, 0.08, 0.1], [-0.14, 0.2, 0.12, 0.08], [0.3, 0.08, -0.2, 0.07], [-0.36, 0.07, -0.1, 0.06], [0.05, 0.1, 0.4, 0.05]]) put(root, part(new THREE.IcosahedronGeometry(s, 0), P.star, 'glow'), x, y, z);
   for (const [x, z] of [[0.45, 0.25], [-0.3, 0.4], [-0.2, -0.42]]) put(root, part(new THREE.IcosahedronGeometry(0.07, 0), P.azure, 'metal'), x, 0.06, z);
   return { object: root };

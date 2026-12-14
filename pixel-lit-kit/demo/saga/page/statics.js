@@ -2,17 +2,17 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=55';
-import { landOf, CH, pieceOf } from '../land.js?b=55';
-import { HELPS } from '../sim.js?b=55';
-import { needBy, stepsOf } from '../build.js?b=55';
-import { roofAge, MOSSY } from '../roofs.js?b=55';
-import { PILE, pileAt, yardSpot } from '../work.js?b=55';
-import * as P from './props.js?b=55';
-import * as G from './stages.js?b=55';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=55';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=55';
-import { snow, snowFell } from './weatherview.js?b=55';
+import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=57';
+import { landOf, CH, pieceOf } from '../land.js?b=57';
+import { HELPS } from '../sim.js?b=57';
+import { needBy, stepsOf } from '../build.js?b=57';
+import { roofAge, MOSSY } from '../roofs.js?b=57';
+import { PILE, pileAt, yardSpot } from '../work.js?b=57';
+import * as P from './props.js?b=57';
+import * as G from './stages.js?b=57';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=57';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=57';
+import { snow, snowFell } from './weatherview.js?b=57';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#7c6845', '#726042', '#84714e', '#6b6547', '#776345', '#806d4a'], CANVAS = ['#8c7a5a', '#836656', '#6c7766'];
 // (build 57) A hut wears the roof its household chose (roofs.js): 0 thatch, 1 thatch two years old and more, greyed and
@@ -152,7 +152,7 @@ export function syncStatics(inView, budget = Infinity) {
     if (n.type === 'reed') { keep(key, () => [prop(`reed${n.id % 3}`, () => G.makeReeds(n.id % 3 + 1), n.x, n.z, 1).frame(2)], (s) => { const f = n.n < 1 ? 0 : n.n < n.max * 0.6 ? 1 : 2; swayReeds(s[0].frame(f), f); }); return; }
     if (n.star && unlanded.size && unlanded.has(`${n.x},${n.z}`)) return;
     const full = n.type === 'bush' ? (n.n >= 2 ? 1 : 0) : 0;
-    keep(`${key}:${full}`, () => [n.star ? prop('star', P.makeStar, n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
+    keep(`${key}:${full}:${n.dug || 0}`, () => [n.star ? prop(`star${n.dug || 0}`, () => P.makeStar(n.dug || 0), n.x, n.z, 4, { glow: 2.2 }) : n.type === 'bush' ? prop('bush', () => P.makeBush(1), n.x, n.z).row(n.id % 4).frame(full).sway(1, { rate: 5 }) : n.type === 'ore' ? prop(`ore${n.id % 2}`, () => P.makeOre(n.id % 2 + 1), n.x, n.z).row(n.id % 4) : prop(`rock${n.id % 3}`, () => P.makeRock(n.id % 3 + 1), n.x, n.z).row(n.id % 4)]);
   };
   for (const t of nearOf('trees', box)) { if (inView(t.x, t.z, 5)) tree(t, `t${t.id}`); }
   for (const n of nearOf('nodes', box)) { if (inView(n.x, n.z, 3)) node(n, `n${n.id}`); }

@@ -11,7 +11,7 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import { KIT } from './lib.mjs';
 
-const imp = (f) => import(pathToFileURL(path.join(KIT, f)).href + '?b=55');
+const imp = (f) => import(pathToFileURL(path.join(KIT, f)).href + '?b=57');
 const { createSim } = await imp('demo/saga/sim.js');
 const { tally } = await imp('demo/saga/tally.js');
 const { hashText } = await imp('demo/saga/stats.js');

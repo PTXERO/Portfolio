@@ -1,10 +1,10 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=55';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=55';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=55';
-import { NAME } from './town.js?b=55';
-import { num } from './legends.js?b=55';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=57';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=57';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=57';
+import { NAME } from './town.js?b=57';
+import { num } from './legends.js?b=57';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -100,6 +100,9 @@ export function installWork(C) {
       else if (b.kind === 'loom' && (st.wool >= 2 || st.cloth >= 2) && st.coats < 2 + S.people.filter((p) => p.village === v.id && p.age >= WALKS && p.coat <= 0).length) add('weave', 0.5, b.x, b.z, 'weave cloth', { id: b.id, skill: 'craft', night: true, why: 'there is wool, and people without coats' });
     }
     // (build 40) sky-iron set down at the smithy, or at the fire where there is none, waits for the best hands to work it
+    // (build 57) a fallen star's lump that its finder could not free (a child, or called away, or dead), for a grown-up
+    // to dig out, from where the digging got to (town.js C.starSteps)
+    for (const o of S.nodes) if (o.star && o.hand && o.v === v.id && !C.starDigger(o)) add('stardig', 0.9, o.x, o.z, 'dig out the sky-iron', { id: o.id, adult: true, why: o.dug ? 'the sky-iron lies half dug out where the star fell' : 'the sky-iron lies where the star fell, half buried' });
     if (st.star >= 1) { const f = C.forge(v); add('starwork', 0.95, f.x, f.z, 'work the sky-iron', { skill: 'craft', adult: true, night: true, why: `a lump of sky-iron lies at ${f.smithy ? 'the smithy' : 'the fire'}, and wants working` }); }
     const from = fireFrom(v);
     if (v.has.hearth && st.meat + st.fish + st.grain >= 3 && st.stew < pop * 0.8 && h > c.up - 0.3 && h < Math.min(c.down + 1.5, 21) && (v.fuel >= 1 || (h > from ? st.wood : spareOf('wood')) >= 1)) add('cook', st.stew < 1 ? 0.93 : 0.7, v.x, v.z, 'cook a pot', { n: 1 + Math.floor(pop / 15), skill: 'cook', why: st.stew < 1 ? 'the pot is empty and people will be hungry' : 'the pot is nearly empty' });
@@ -319,6 +322,7 @@ export function installWork(C) {
       case 'thresh': { const s = spot(v, 'sheaf'), bout = [['do', quick(v, p, 'farm', 900), 'thresh'], ['fx', 'thresh']]; return [go(s[0] + (p.id % 2) * 0.9, s[1] + 0.3), ['face', s[0], s[1] - 0.6], ...bout, ...bout, ...bout]; }
       case 'bake': { const b = building(job.id); if (!b || v.stock.bread >= v.pop * 6 || v.stock.grain < 40 || v.stock.wood - fireKeep(v) < 1) return null; return [at('food'), lift, ['fx', 'take', 'grain', 40], go(b.x + 0.5, b.z + b.d + 0.45), ['face', b.x + 0.5, b.z + 0.5], ['do', 1500, 'cook'], ['do', 3300, 'tend'], ['fx', 'bake'], ['fx', 'bring']]; }
       case 'smith': case 'weave': { const b = building(job.id); if (!b || (job.k === 'smith' && v.stock.wood - fireKeep(v) < 1)) return null; return [go(b.x + b.w / 2 + ((p.id % 2) - 0.5) * 0.6, b.z + b.d + 0.45), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', quick(v, p, 'craft', 5400), job.k === 'smith' ? 'hammer' : 'weave'], ['fx', job.k]]; }
+      case 'stardig': { const o = S.nodes.find((x) => x.id === job.id && x.star); if (!o || C.starDigger(o)) return null; o.by = p.id; return C.starSteps(p, v, o, 0); }
       case 'starwork': { const f = C.forge(v); if (!(v.stock.star >= 1)) return null; return [go(f.x + ((p.id % 2) - 0.5) * 0.5, f.z), ['face', f.fx, f.fz], ['fx', 'forge'], ['do', quick(v, p, 'craft', 2400), 'hammer'], ['fx', 'forge'], ['do', quick(v, p, 'craft', 2400), 'hammer'], ['fx', 'forge'], ['fx', 'starwork']]; }
       case 'shear': { const a = best(S.animals.filter((x) => x.type === 'sheep' && x.v === v.id && !x.shorn && !x.gone && !(x.held > S.t)), (x) => -dist(C.locate(x).x, x.z, p.x, p.z)); if (!a) return null; C.halt(a); a.held = S.t + 0.6; a.act = 'idle'; return [go(a.x + 0.45, a.z + 0.25), ['face', a.x, a.z], ['do', quick(v, p, 'herd', 1100), 'tend'], ['fx', 'shear', a.id]]; }
       case 'cook': {

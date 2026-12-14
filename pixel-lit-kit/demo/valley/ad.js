@@ -6,7 +6,7 @@
 // Content-Security-Policy), show its ad in `box` instead of the card, and resolve true only on its "reward" event. The
 // server then checks the network's own signed proof (server/src/influence.js adProof) instead of the time gone by. A
 // real network brings its own tracking, so the privacy page, the CSP and a consent step change with it (decision O75).
-import { html, setHtml } from './dom.js?b=55';
+import { html, setHtml } from './dom.js?b=57';
 
 export const PRETEND = true;
 // play(box, ms, calm) -> Promise<boolean>: true when the ad was watched to its end, false if it was closed before.

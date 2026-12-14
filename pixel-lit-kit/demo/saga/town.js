@@ -1,11 +1,11 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=55';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=55';
-import { BUILD } from './build.js?b=55';
-import { num } from './legends.js?b=55';
-import { shapeVillage, shapeBuilding } from './shape.js?b=55';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=57';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=57';
+import { BUILD } from './build.js?b=57';
+import { num } from './legends.js?b=57';
+import { shapeVillage, shapeBuilding } from './shape.js?b=57';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -1215,13 +1215,61 @@ export function installTown(C) {
     p.renown += 2; if (x == null) return; const v = village(p.village);
     note(p, 'A lump of iron out of the sky, still warm.'); p.say = 'Looking at the lump of iron that fell out of the sky.';      // (what they stand looking at a while: the line that sent them running is over)
     const e = emit('starfall', `${nm(p)} was first to reach the star that fell${v ? ` near ${v.name}` : ''}: a lump of sky-iron, still warm.`, { who: [p.id], v: v?.id, x, z, because: [ev], w: 4, tale: { kind: 'starfall', tone: 'wonder', hero: p.id, all: true } });
-    // (build 40) a star a god sent: its lump is lifted and carried to whoever can work it, at the smithy, or at the village
-    // fire where there is none (C.forge); the village's best hands work it there (work.js, 'starwork')
+    // (build 40) a star a god sent: its lump is dug out and carried to whoever can work it, at the smithy, or at the village
+    // fire where there is none (C.forge); the village's best hands work it there (work.js, 'starwork'). (build 57) It lies
+    // half buried, and comes out in steps: the earth dug back round it, the lump worked loose, then lifted. It stays where
+    // it fell, in the world and in the picture, until it is lifted; how far the digging has got is kept on it (o.dug: 1 the
+    // ring dug, 2 loose), so that if the one digging is called away, or dies, another can take it up (work.js 'stardig').
     const n = S.nodes.find((o) => o.hand && o.star && Math.abs(o.x - x - 0.5) < 0.6 && Math.abs(o.z - z - 0.5) < 0.6);
-    if (n && v && p.age >= ADULT) {
-      S.nodes.splice(S.nodes.indexOf(n), 1); C.treeRev++; p.carry = ['star', 1]; v.stock.star = v.stock.star || 0; const f = C.forge(v);
-      plan(p, 'haul', [['do', 240, 'lift'], ['go', f.x, f.z], ['face', f.fx, f.fz], ['fx', 'starin', v.id, e]], `Carrying the sky-iron to ${f.smithy ? 'the smithy' : 'the fire'} at ${v.name}. It wants a smith's hands.`);
+    if (n && v) {
+      if (n.v == null) n.v = v.id;
+      if (p.age < ADULT) { note(p, 'It is too heavy for me to lift. The grown-ups will have to dig it out.'); C.postJobs(v); return; }
+      const q = starDigger(n);
+      if (q && q !== p) { note(p, `${q.name} is digging it out already.`); return; }
+      plan(p, 'haul', C.starSteps(p, v, n, e), (n.dug || 0) >= 2 ? 'The sky-iron is loose. Lifting it out.' : 'The sky-iron lies half buried. Digging it out of the ground.');
+      n.by = p.id;
     }
+  };
+  // (build 57) the steps of freeing a fallen star's lump, from as far as the digging has got, and of carrying it in
+  const STAR_DIG = 2400, STAR_LOOSE = 1800, STAR_LIFT = 240;
+  C.STAR = { dig: STAR_DIG, loose: STAR_LOOSE, lift: STAR_LIFT };
+  C.starSteps = (p, v, n, ev = 0) => {
+    const f = C.forge(v), d = n.dug || 0, st = [['go', n.x, n.z + 1.1], ['face', n.x, n.z]];
+    if (d < 1) st.push(['fx', 'stardig', n.id, 0], ['do', STAR_DIG, 'dig'], ['fx', 'stardug', n.id, 1]);
+    if (d < 2) st.push(['fx', 'stardig', n.id, 1], ['do', STAR_LOOSE, 'mine'], ['fx', 'stardug', n.id, 2]);
+    st.push(['fx', 'stardig', n.id, 2], ['do', STAR_LIFT, 'lift'], ['fx', 'starlift', n.id, v.id, ev], ['go', f.x, f.z], ['face', f.fx, f.fz], ['fx', 'starin', v.id, ev]);
+    return st;
+  };
+  // Who is at the lump now: the one who last dug at it, while they live and their plan still has it to do.
+  const starDigger = (n) => { const q = n.by && C.living(n.by); return q && q.task && q.task.steps.some((s, i) => i >= q.task.i && s[0] === 'fx' && (s[1] === 'stardig' || s[1] === 'starlift') && s[2] === n.id) ? q : null; };
+  C.starDigger = starDigger;
+  const STAR_SAY = ['Digging the earth back from round the lump of sky-iron.', 'Working the sky-iron loose with a pick.', 'Lifting the sky-iron out of the ground.'];
+  // A step begun at the lump: gone already, or somebody else at it, the plan ends; a step already done by somebody else
+  // is passed over, and they say whose work it was.
+  FX.stardig = (p, id, stage) => {
+    const n = S.nodes.find((o) => o.id === id && o.star);
+    if (!n) { note(p, 'The sky-iron is gone from where it fell. Someone has lifted it already.'); return false; }
+    const q = starDigger(n);
+    if (q && q !== p) { note(p, `${q.name} is digging it out already.`); return false; }
+    if (n.by && n.by !== p.id && (n.dug || 0) > 0 && !p.task.star) { const o = C.anyone(n.by); note(p, `${o ? o.name : 'Someone'} had begun digging it out. I will finish it.`); }
+    p.task.star = n.id; n.by = p.id;
+    const d = n.dug || 0;
+    if (stage < d) { const i = p.task.i, s = p.task.steps; if (s[i + 1] && s[i + 1][0] === 'do' && s[i + 2] && s[i + 2][0] === 'fx' && s[i + 2][1] === 'stardug') s.splice(i + 1, 2); return; }
+    p.say = STAR_SAY[stage];
+  };
+  FX.stardug = (p, id, level) => {
+    const n = S.nodes.find((o) => o.id === id && o.star); if (!n) return false;
+    if ((n.dug || 0) < level) { n.dug = level; C.treeRev++; C.dirty.add(Math.floor(n.z) * N + Math.floor(n.x)); }
+    note(p, level === 1 ? 'The earth is dug back all round it.' : 'It has come loose of the ground.');
+  };
+  // Lifted at last: only now is it gone from where it fell, and in their arms.
+  FX.starlift = (p, id, vid) => {
+    const n = S.nodes.find((o) => o.id === id && o.star), v = village(vid);
+    if (!n) { note(p, 'The sky-iron is gone from where it fell. Someone has lifted it already.'); return false; }
+    if ((n.dug || 0) < 2 || !v) { note(p, 'It will not come up yet.'); return false; }
+    S.nodes.splice(S.nodes.indexOf(n), 1); C.treeRev++; C.dirty.add(Math.floor(n.z) * N + Math.floor(n.x));
+    p.carry = ['star', 1]; v.stock.star = v.stock.star || 0; const f = C.forge(v);
+    p.say = `Carrying the sky-iron to ${f.smithy ? 'the smithy' : 'the fire'} at ${v.name}. It wants a smith's hands.`; note(p, p.say);
   };
   // Where sky-iron is worked: the smithy, at its door, or with none the village fire (build 40)
   C.forge = (v) => { const b = built(v, 'smithy')[0]; return b ? { x: b.x + b.w / 2, z: b.z + b.d + 0.45, fx: b.x + b.w / 2, fz: b.z + b.d / 2, smithy: b.id } : { x: v.x + 0.5, z: v.z + 1.7, fx: v.x + 0.5, fz: v.z + 0.5, smithy: 0 }; };

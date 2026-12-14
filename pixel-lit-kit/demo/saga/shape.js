@@ -58,6 +58,8 @@ function layTask(s) {
     with: s.with, host: s.host, coming: s.coming, friend: s.friend, met: s.met, talk: s.talk,
     // kept by another's plan (a pupil, a listener, a patient), keeping others, being seen to, at a lesson
     held: s.held, holds: s.holds, tender: s.tender, lesson: s.lesson,
+    // (build 57) the fallen star whose lump they are digging out
+    star: s.star,
     // a bowl from the pot, and a gift's tries and waits
     bowl: s.bowl, tries: s.tries, waits: s.waits,
     // water being brought to one who lies sick (their id)
