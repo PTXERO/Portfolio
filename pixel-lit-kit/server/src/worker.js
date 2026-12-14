@@ -60,6 +60,28 @@ function remember(get, who) {
 const RESTING = 'The valley is resting until midnight (UTC): it has had as many visitors today as it can take for free.';
 const LIMITED = 'Too many asks from here; try again later.';
 
+// (hotfix 55) the asks the valley's object answers, behind the front's try (see fetch)
+async function askValley(valley, { infl, acct, ws, door, body, token, who, sockWho, secret, ip, now, parts, url, cors }) {
+  if (infl) {
+    const whoPrev = infl === 'pool' ? await addressHash(secret, ip, utcDay(now) - 1) : null;
+    const out = await valley.influence({ op: infl, body, token, who, whoPrev });
+    remember((k) => out.headers[k], who);
+    return withHeaders(json(out.body, out.status, out.headers), cors);
+  }
+  if (acct) {
+    const whoPrev = ['start', 'signin', 'delete'].includes(acct) ? await addressHash(secret, ip, utcDay(now) - 1) : null;
+    const out = await valley.account({ op: acct, body, token, who, whoPrev });
+    remember((k) => out.headers[k], who);
+    return withHeaders(json(out.body, out.status, out.headers), cors);
+  }
+  const headers = new Headers({ 'x-who': sockWho || who });
+  if (ws) headers.set('upgrade', 'websocket');
+  const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}${door === 'age' ? url.search : ''}`, { method: 'GET', headers }));
+  remember((k) => res.headers.get(k), sockWho || who);
+  if (ws && res.status !== 101) return closedSocket(Number(res.headers.get('x-close-code')) || 1011, res.headers.get('x-close-why') || 'Not now.');
+  return withHeaders(res, cors);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), method = request.method, origin = request.headers.get('origin');
@@ -84,7 +106,7 @@ export default {
       try { args = t ? JSON.parse(t) : {}; } catch { return withHeaders(text('Bad body.', 400), null); }
       if (!args || typeof args !== 'object' || Array.isArray(args)) return withHeaders(text('Bad body.', 400), null);
       const valley = env.VALLEY.get(env.VALLEY.idFromName('shared'));
-      return withHeaders(json(await valley.owner(parts[1], args)), null);
+      try { return withHeaders(json(await valley.owner(parts[1], args)), null); } catch (e) { return withHeaders(json({ ok: false, why: `the valley threw: ${String(e && e.message).slice(0, 200)}` }, 503), null); }
     }
 
     const acct = parts[0] === 'a' && parts.length === 2 && ACCOUNT_OPS.includes(parts[1]) ? parts[1] : null;
@@ -141,23 +163,11 @@ export default {
     if (sockWho && (memo.limited.get(sockWho) || 0) > now) return refuse(429, LIMITED, 4029);
 
     const valley = env.VALLEY.get(env.VALLEY.idFromName(parts[0] === 'v' ? parts[1] : 'shared'));
-    if (infl) {
-      const whoPrev = infl === 'pool' ? await addressHash(secret, ip, utcDay(now) - 1) : null;
-      const out = await valley.influence({ op: infl, body, token, who, whoPrev });
-      remember((k) => out.headers[k], who);
-      return withHeaders(json(out.body, out.status, out.headers), cors);
+    // (hotfix 55) whatever the valley's object throws, the front answers: never Cloudflare's error page (1101)
+    try { return await askValley(valley, { infl, acct, ws, door, body, token, who, sockWho, secret, ip, now, parts, url, cors }); } catch (e) {
+      console.log(`the valley threw: ${e && e.message}`);
+      return ws ? closedSocket(1011, 'The valley could not answer just now; this page tries again.') : withHeaders(json({ ok: false, why: 'The valley could not answer just now. Try again in a moment.' }, 503, { 'retry-after': '30' }), cors);
     }
-    if (acct) {
-      const whoPrev = ['start', 'signin', 'delete'].includes(acct) ? await addressHash(secret, ip, utcDay(now) - 1) : null;
-      const out = await valley.account({ op: acct, body, token, who, whoPrev });
-      remember((k) => out.headers[k], who);
-      return withHeaders(json(out.body, out.status, out.headers), cors);
-    }
-    const headers = new Headers({ 'x-who': sockWho || who });
-    if (ws) headers.set('upgrade', 'websocket');
-    const res = await valley.fetch(new Request(`https://valley/${parts[1]}/${door}${door === 'age' ? url.search : ''}`, { method: 'GET', headers }));
-    remember((k) => res.headers.get(k), sockWho || who);
-    if (ws && res.status !== 101) return closedSocket(Number(res.headers.get('x-close-code')) || 1011, res.headers.get('x-close-why') || 'Not now.');
-    return withHeaders(res, cors);
   },
 };
+

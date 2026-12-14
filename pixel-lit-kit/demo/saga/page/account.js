@@ -20,6 +20,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 
 // createAccount(box, base) -> { me, follow(kind, ref, on), follows() }. `base`: the server's https address.
+const RESTING_WORDS = (until) => `The valley's record book is full for today; it keeps living and writes again at ${new Date(until > 0 ? until : Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;      // (hotfix 55: why 'resting', the day's writes spent)
 export function createAccount(box, base) {
   let me = load(KEY, null);                                   // { id, name, token, expires } while signed in here
   if (me && !(me.expires > Date.now())) { me = null; save(KEY, null); }
@@ -31,6 +32,7 @@ export function createAccount(box, base) {
     if (me && me.token) headers.authorization = `Bearer ${me.token}`;
     let r, j = null;
     try { r = await fetch(`${base}/a/${op}`, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); j = await r.json(); } catch { return { ok: false, why: 'The server cannot be reached just now.' }; }
+    if (j && j.why === 'resting') j = { ...j, why: RESTING_WORDS(j.until) };
     if (j && j.session && j.session.token && me) { me.token = j.session.token; me.expires = j.session.expires; save(KEY, me); }      // (replaced as it is used)
     if (r.status === 401 && me) { me = null; save(KEY, null); if (!busy) draw(); }      // (signed out elsewhere: the box offers sign-in again)
     return j && typeof j === 'object' ? j : { ok: false, why: 'The server said something unexpected.' };
