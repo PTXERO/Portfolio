@@ -231,6 +231,6 @@ export function stateLine(m) {
   if (m.st === 'new') return 'A new age is beginning in the shared valley. The age before is kept, and can still be opened.';
   if (m.st === 'turning') return 'The Turning: the shared valley is living a year in a moment.';
   if (m.st === 'bad') return m.why;
-  if (m.st === 'down') return 'The shared valley cannot be reached just now. This page keeps trying; My valley is here meanwhile.';
+  if (m.st === 'down') return "The Valley can't be reached. We'll keep retrying to connect, in the meantime you can check out your private Valley.";
   return '';
 }

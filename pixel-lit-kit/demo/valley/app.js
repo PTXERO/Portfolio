@@ -207,7 +207,7 @@ function sharedCard(now) {
   const card = $('#netcard'), down = now.st !== 'live';
   if (!down || !now.line || !isShared()) { card.hidden = true; return; }
   card.hidden = false;
-  setHtml(card, html`<div class="row"><i class="spinner" aria-hidden="true"></i><b>${now.st === 'resting' ? 'The valley is resting' : now.st === 'growing' ? 'The valley is getting ready' : 'The shared valley cannot be reached'}</b></div><p>${now.line}</p><div class="btnrow"><button class="btn light" data-act="valley" data-v="mine">Open My valley</button></div>`);
+  setHtml(card, html`<div class="row"><i class="spinner" aria-hidden="true"></i><b>${now.st === 'resting' ? 'The valley is resting' : now.st === 'growing' ? 'The valley is getting ready' : "The Valley can't be reached"}</b></div><p>${now.st === 'down' ? String(now.line || '').replace("The Valley can't be reached. ", '') : now.line}</p><div class="btnrow"><button class="btn light" data-act="valley" data-v="mine">Open My valley</button></div>`);
   if (document.body.classList.contains('loading') && isShared()) { $('#loadmsg').textContent = now.line; setHtml($('#loadacts'), html`<button class="btn light" data-act="valley" data-v="mine">Open My valley</button>`); }
 }
 
