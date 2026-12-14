@@ -119,8 +119,11 @@ const H = require('./harness.cjs');
   {
     const ref = F.refRuns(ens), calib = JSON.parse(H.fixture('ensemble-calib.json'));
     for (const [set, e] of Object.entries(ens.sets)) {
-      const flatSd = F.HEAD.filter((k) => !(e.stats[k] && e.stats[k].sd > 0));
-      check(`ensemble ${set} (${e.about}): every headline statistic has a spread over its nine runs`, !flatSd.length && e.copies.length === 8, flatSd.length ? `no spread: ${flatSd.join(', ')}` : F.HEAD.map((k) => `${k} ${e.stats[k].mean}±${e.stats[k].sd}`).join(', '));
+      // (build 59: a headline statistic that is nought in all nine runs, a thing that never happened in that set, has no
+      // spread to judge by and is said so; build 59's young set has no famine in its first year in any of the nine, where
+      // build 51's had one in some)
+      const none = F.HEAD.filter((k) => e.stats[k] && e.stats[k].max === 0 && e.stats[k].min === 0), flatSd = F.HEAD.filter((k) => !(e.stats[k] && e.stats[k].sd > 0) && !none.includes(k));
+      check(`ensemble ${set} (${e.about}): every headline statistic has a spread over its nine runs (or never happens in it)`, !flatSd.length && e.copies.length === 8, flatSd.length ? `no spread: ${flatSd.join(', ')}` : F.HEAD.filter((k) => !none.includes(k)).map((k) => `${k} ${e.stats[k].mean}±${e.stats[k].sd}`).join(', ') + (none.length ? `; never in these nine runs: ${none.join(', ')}` : ''));
       const still = Object.keys(e.stats).filter((k) => !(e.stats[k].sd > 0)); if (still.length) console.log(`     (${set}: the same in all nine runs, so no spread and not judged: ${still.join(', ')}; nobody leaves a valley, nor is a village founded, in these years)`);
     }
     const self = F.judge(ref, ref), un = F.judge(calib.unchanged.runs, ref), crowd = F.judge(calib.crowded.runs, ref), fert = F.judge(calib.fertile.runs, ref);
