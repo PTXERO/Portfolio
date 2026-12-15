@@ -534,9 +534,10 @@ function stamps() {
     // ties, ties.js, which the server and the new page both make their message with; and build 60's land past the rim, far.js;
     // and build 62's shrine, an altar stone on laid base stones with offerings on it, in place of a grey pillar with glowing
     // lines, which Emberwick's camp (demo/life.js) and the Saga's villages both stand: demo/life/props.js, where it is made;
+    // and tools/valley-ahead.mjs, the shared valley's next world lived ahead and checked offline, never served;
     // and build 63's names, names.js: a village named for its ground, and each village's own way with names)
     || f === 'demo/life/props.js' || f === 'valley.html' || f.startsWith('demo/valley/') || /^vendor\/fonts\/(dm-sans\.woff2|fraunces\.woff2|pixelify-sans\.woff2|VALLEY-FONTS-LICENSE)$/.test(f)
-    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock|roofs|ties|far|names)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock|roofs|ties|far|names)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity|valley-ahead)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {
