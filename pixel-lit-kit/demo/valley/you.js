@@ -1,6 +1,6 @@
 // Emberwick, the new page: "You". How the page looks and moves (text size, less movement, save battery, theme), the
 // optional account, privacy; the time control of each valley; and the scene in plain words for a screen reader.
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=60';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=61';
 
 const sw = (k, on, head, text) => html`<button class="set" role="switch" aria-checked="${!!on}" data-act="pref" data-k="${k}"><span class="tx"><b>${head}</b><span>${text}</span></span><span class="switch"></span></button>`;
 const seg = (act, now, opts, label) => html`<div class="seg3" role="group" aria-label="${label}">${opts.map(([k, l]) => html`<button data-act="${act}" data-v="${k}" aria-pressed="${now === k}">${l}</button>`)}</div>`;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, seenOnly, castOnly, softener } from '../src/index.js?b=60';
-import { makeWanderer, makeStone, makeTree, makeFire } from './models.js?b=60';
+import { createStage, bakeSprite, createSprite, createGround, paintMask, createDayCycle, seenOnly, castOnly, softener } from '../src/index.js?b=61';
+import { makeWanderer, makeStone, makeTree, makeFire } from './models.js?b=61';
 
 // The whole picture is drawn from this handful of colours.
 const P = {

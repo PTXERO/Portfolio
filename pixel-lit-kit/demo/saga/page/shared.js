@@ -29,7 +29,7 @@
 // The world the server sends is checked before it is opened: no more than the size it was announced at (and never more
 // than 16 MB unzipped), its hash the one the server kept with it, and no markup (no < or >, and no \u escapes, which
 // could hide them) in its text.
-import { tally, nextHour, HOUR } from '../tally.js?b=60';
+import { tally, nextHour, HOUR } from '../tally.js?b=61';
 
 // The server's address. (Set at deploy: server/DEPLOY.md.) ?server= may name another only on this machine, for the tests.
 export const SERVER = 'wss://emberwick-valley.ptxero.workers.dev';

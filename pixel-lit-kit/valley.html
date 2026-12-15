@@ -7,18 +7,18 @@
 <!-- What this page may load and run (a meta tag: Neocities sets no headers), as strict as saga.html's. Scripts only from
      this site, and the two inline scripts below by their hashes (tools/stamp.cjs makes them again with each stamp);
      connections only to this site and the shared valley's server; no plugins, no <base>, no forms. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM=' 'sha256-GZmsYLJSMRE/dmxTZi3r2/twYI7HLVcCEV91twrnKQs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://emberwick-valley.ptxero.workers.dev wss://emberwick-valley.ptxero.workers.dev; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM=' 'sha256-5GX/zRFUS4kUO5TfUPjEnACfxHWNyXOI888Fsn7uFHI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://emberwick-valley.ptxero.workers.dev wss://emberwick-valley.ptxero.workers.dev; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Emberwick</title>
 <meta name="description" content="A living village you can watch. Every villager's line is true, and has a reason you can read.">
 <link rel="preload" href="./vendor/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./vendor/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./demo/valley/valley.css?b=60">
+<link rel="stylesheet" href="./demo/valley/valley.css?b=61">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<link rel="modulepreload" href="./demo/valley/app.js?b=60">
-<link rel="modulepreload" href="./demo/valley/world.js?b=60">
-<link rel="modulepreload" href="./demo/saga/sim.js?b=60">
-<link rel="modulepreload" href="./demo/saga/page/hub.js?b=60">
-<link rel="modulepreload" href="./demo/saga/tell/lines.js?b=60">
+<link rel="modulepreload" href="./demo/valley/app.js?b=61">
+<link rel="modulepreload" href="./demo/valley/world.js?b=61">
+<link rel="modulepreload" href="./demo/saga/sim.js?b=61">
+<link rel="modulepreload" href="./demo/saga/page/hub.js?b=61">
+<link rel="modulepreload" href="./demo/saga/tell/lines.js?b=61">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 </head>
 <body data-show="stage" data-tab="valley" class="loading">
@@ -76,7 +76,7 @@
 <div id="toasts" role="status" aria-live="polite"></div>
 <noscript><p style="padding:24px">Emberwick needs JavaScript to run the valley.</p></noscript>
 <script type="module">
-  try { await import('./demo/valley/app.js?b=60'); }
+  try { await import('./demo/valley/app.js?b=61'); }
   catch (error) { document.body.classList.add('failed'); const p = document.getElementById('loadmsg'); if (p) p.textContent = 'The valley could not be opened on this device. ' + String(error && error.message || error); console.error(error); }
 </script>
 </body>

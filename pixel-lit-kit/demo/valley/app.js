@@ -4,25 +4,25 @@
 // banner); the panel the reading pages are drawn in, the sheet (a dialog), toasts.
 // The words over the picture are written once a second at most (world.js 'second'), each node only when its words
 // changed: the shell asks for no animation frame of its own and never reads layout in a frame.
-import { startWorld } from './world.js?b=60';
-import { createMoments } from './moments.js?b=60';
-import { createFollows } from './follows.js?b=60';
-import * as read from './read.js?b=60';
-import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=60';
-import * as people from './people.js?b=60';
-import * as stories from './stories.js?b=60';
-import * as away from './away.js?b=60';
-import * as tree from './tree.js?b=60';
-import * as ties from './ties.js?b=60';
-import * as powers from './powers.js?b=60';
-import * as tales from './tales.js?b=60';
-import * as you from './you.js?b=60';
-import * as tags from './tags.js?b=60';
-import * as map from './map.js?b=60';
-import * as intro from './intro.js?b=60';
-import * as share from './share.js?b=60';
-import * as influence from './influence.js?b=60';
-import * as hourglass from './hourglass.js?b=60';
+import { startWorld } from './world.js?b=61';
+import { createMoments } from './moments.js?b=61';
+import { createFollows } from './follows.js?b=61';
+import * as read from './read.js?b=61';
+import { $, $$, html, raw, esc, IC, px, avatar, setHtml, setText, cap, many } from './dom.js?b=61';
+import * as people from './people.js?b=61';
+import * as stories from './stories.js?b=61';
+import * as away from './away.js?b=61';
+import * as tree from './tree.js?b=61';
+import * as ties from './ties.js?b=61';
+import * as powers from './powers.js?b=61';
+import * as tales from './tales.js?b=61';
+import * as you from './you.js?b=61';
+import * as tags from './tags.js?b=61';
+import * as map from './map.js?b=61';
+import * as intro from './intro.js?b=61';
+import * as share from './share.js?b=61';
+import * as influence from './influence.js?b=61';
+import * as hourglass from './hourglass.js?b=61';
 
 const query = new URLSearchParams(location.search);
 const store = { get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: for this visit only */ } } };

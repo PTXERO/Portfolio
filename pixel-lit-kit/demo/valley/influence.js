@@ -12,8 +12,8 @@
 //   the pool      how many, where they come from (one line), today's free points and ads, a pretend ad, what powers cost
 //   presses       powers.js asks press(k, x, z): the server takes the cost, chooses the moment and applies it
 // Every gain and every spend is animated on the counter (a chip rises or falls, the number rolls), and said in words.
-import { $, html, raw, px, because, setHtml, many } from './dom.js?b=60';
-import * as ad from './ad.js?b=60';
+import { $, html, raw, px, because, setHtml, many } from './dom.js?b=61';
+import * as ad from './ad.js?b=61';
 
 const DEV = 'emberwick-pool-device', ACCT = 'emberwick-account';
 const NAME = { lightning: 'Lightning', wolves: 'Wolves', star: 'Falling star', rain: 'Rain', bounty: 'Bounty', stranger: 'A new household', calm: 'Calm a storm', warn: 'Warn a village', heal: 'Help the sick', hasten: 'Hasten', blessing: 'A blessing' };
