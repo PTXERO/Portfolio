@@ -30,7 +30,7 @@ export default {
       if (t && t.st === 'fdone' && !my.posted) { my.posted = S.t; v.stock.wood = Math.min(v.stock.wood, 6); my.wood0 = v.stock.wood; C.postJobs(v); }
     });
   },
-  minutes: 3600,
+  minutes: 6000,      // (build 62: a cart caught past the rim by the dark pitches a tent by its load and comes home the next morning)
   check(api) {
     const { trip, log, wood0, carts, past, slept, posted } = api.my, S = api.w.S, t = (S.trips || []).find((x) => x.id === trip);
     const out = log.find((l) => l.st === 'fout'), told = log.find((l) => l.st === 'fdone'), last = log[log.length - 1];
