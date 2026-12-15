@@ -1024,7 +1024,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (label === 'strike the tent') { const tn = tentOf62(p), cm = tn && (S.far?.camps || []).find((q) => q.id === tn.of); if (!tn) return ['no-tent', `${p.name} has no tent standing`]; return why === 'the camp past the rim was broken up' ? (cm && !cm.shut ? ['camp-stands', 'the camp is not broken up'] : null) : why === 'I was not well enough to stay on at the camp' ? (p.sick || p.wounds.some((w) => w.sev > 0.5) ? null : ['not-ill', `${p.name} is well`]) : ['unknown-form', why]; }
     if (!dark) return ['light', `weighed at ${clock(S.t)}, sunset ${clock(Math.floor(S.t / 24) * 24 + c.down)}`];
     if (label === 'pitch a tent at the camp') {
-      const m = why.match(/^I am to stay at the logging camp (.+?) until it is broken up, and the light was going$/); if (!m) return ['unknown-form', why];
+      const m = why.match(/^I (?:am|was) to stay at the logging camp (.+?) until it (?:is|was) broken up, and the light was going$/); if (!m) return ['unknown-form', why];
       const cm = (S.far?.camps || []).find((q) => q.id === p.camp); if (!cm || cm.shut) return ['no-camp', `${p.name} is at no camp`];
       return m[1] === FARW62(C.farPast(cm.x, cm.z)) ? null : ['how-far', FARW62(C.farPast(cm.x, cm.z))];
     }
