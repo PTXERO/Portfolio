@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { createGround, softener } from '../../../src/index.js?b=60';
 import { WATER, SHALLOW, SAND, ROCK } from '../world.js?b=60';
 import { CH, pieceOf, MARGIN, farKey, farKnownSet } from '../land.js?b=60';
-import { farTrees, grownOf } from '../far.js?b=60';
+import { farTrees, grownOf, tentWear, WEAR_WORDS } from '../far.js?b=60';
 import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx, wx, time, registerStatic, light } from './hub.js?b=60';
 import * as P from './props.js?b=60';
 import { sheet, place, kill } from './sheets.js?b=60';
@@ -138,11 +138,20 @@ function pulled() {
   }
   for (const [id, e] of carts) if (!seen.has(id)) { kill(e.s); carts.delete(id); }
 }
+// (build 62) a tap on a tent past the rim: whose, why it was pitched, and how it is wearing
+function tentLine(x, z) {
+  const tn = (S.far?.tents || []).find((t) => Math.abs(t.x - x) < 1.1 && Math.abs(t.z - z) < 1.1); if (!tn) return null;
+  const q = sim.person(tn.by), w = tentWear(tn, S.t), what = tn.k === 'camp' ? 'at the logging camp' : tn.k === 'cart' ? 'by a loaded cart' : 'on a scouting trip';
+  return `${q ? `${q.name}'s tent` : 'A tent'}, pitched ${what} past the rim${tn.why ? `: ${tn.why}` : ''}. ${WEAR_WORDS[w]}`;
+}
 export function installPage() {
   frame(101, 'beyond', step);
   frame(55, 'carts', pulled);
   teller(95, landLine);
   registerStatic('leanto', { each: (S) => (S.far?.camps || []).filter((c) => c.lean), place: (c) => [c.x, c.z - 1.1], key: (c) => c.id, make: () => ['leanto', P.makeLeanTo] });
+  // (build 62) the tents past the rim: a scout's for the night, a carter's caught out by the dark, a cutter's at a camp
+  registerStatic('fieldtent', { each: (S) => S.far?.tents || [], place: (tn) => [tn.x, tn.z], key: (tn) => tn.id, make: () => ['fieldtent', P.makeFieldTent], frame: (tn) => tentWear(tn, S.t) });
+  teller(94, tentLine);
   registerStatic('logstack', { each: (S) => (S.far?.camps || []).filter((c) => c.logs >= 1), place: (c) => [c.x + 0.9, c.z - 0.5], key: (c) => c.id, make: () => ['logstack', P.makeLogStack], frame: (c) => (c.logs < 5 ? 0 : c.logs < 12 ? 1 : c.logs < 25 ? 2 : 3) });
   registerStatic('campfire', { each: firesNow, place: (f) => [f.x, f.z], key: (f) => f.key, make: () => ['campfire', P.makeCampFire], dirs: 1, opts: { glow: 1.8 }, frame: (f) => (f.lit ? Math.floor(time * 7) % 6 : 6) });
   light('campfire', (v, add) => { for (const f of firesNow()) if (f.lit) { const k = (1 + 1.6 * v.dark) * (0.8 + 0.2 * Math.sin(time * 11 + f.x)); add([wx(f.x), 0.8, wx(f.z), 1.4 * k, 0.6 * k, 0.16 * k, 6]); } });

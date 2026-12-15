@@ -300,12 +300,22 @@ function hutLong(S, roof) {
   windowAt(S, 7, 0.2, 0.2, -0.74, 0.58, 0.505); windowAt(S, 7, 0.24, 0.2, 0.905, 0.56, -0.3, PI / 2);
   doorway(S, 6, 7, D, 0.5, { lean: [0.2, 0.56] });
 }
-function tent(S, color) {
+// (build 62) wear: 0 taut, 1 sagging (the cloth lower and slack, the pole leaning), 2 sagging and patched, 3 worn through
+// (the cloth greyed and torn)
+function tent(S, color, wear = 0) {
+  if (wear === 3) color = new THREE.Color(color).lerp(new THREE.Color('#6a6a66'), 0.5).getStyle();
   marker(S, 0.9, 0.9, 0, 1);
   // half pitched: the pole up, pegs driven, the cloth still in its roll
   const pegs = new THREE.Group(); for (const [x, z] of [[-0.88, -0.88], [0.88, -0.88], [0.88, 0.88], [-0.88, 0.88]]) pegs.add(at(box(0.06, 0.16, 0.06, P.timberLight), x, 0.08, z));
   S.add(set(at(cyl(0.03, 0.03, 1.8, '#5b4134', 5), 0, 0.9, 0), pegs, scaled(at(blob(0.32, color, 4, 1, 0.3), 0.4, 0.11, 0.25), 1.4, 0.36, 0.9), at(box(0.5, 0.03, 0.03, ROPE), 0.4, 0.2, 0.25, 0, 0.5, 0)), 1, 'half');
-  for (const k of [...makeTent(color).object.children]) S.add(k, 1, 'whole');
+  const kids = [...makeTent(color).object.children];
+  if (wear) { const [cloth, door, pole, flag] = kids; cloth.scale.set(1.05, 0.86, 1.05); cloth.position.y = 0.775 * 0.86; door.scale.set(1, 0.9, 1); door.position.y = 0.47 * 0.9; pole.position.y = 1.65 - 0.2; pole.rotation.z = 0.12; flag.position.y = 1.72 - 0.22; flag.position.x = 0.07; flag.rotation.z = 0.5; }
+  for (const k of kids) S.add(k, 1, 'whole');
+  // patches on the sloping cloth (the pyramid's faces lean in about 0.52 rad from upright), and in a worn one, holes
+  // (a face on x is a thin box across x, tipped about z; one on z, across z and tipped about x)
+  const onFace = (w, h, col, x, y, z, rx, rz) => at(rz ? box(0.04, h, w, col) : box(w, h, 0.04, col), x, y, z, rx, 0, rz);
+  if (wear >= 2) for (const [x, z, rx, rz] of [[0.61, 0.12, 0, 0.52], [-0.1, -0.61, 0.52, 0]]) S.add(onFace(0.26, 0.3, wear === 3 ? '#7a6a52' : '#a0885e', x, 0.52, z, rx, rz), 1, 'whole');
+  if (wear === 3) for (const [x, z, rx, rz] of [[-0.68, 0.2, 0, -0.52], [0.25, -0.68, 0.52, 0]]) S.add(onFace(0.16, 0.2, '#1d1a17', x, 0.4, z, rx, rz), 1, 'whole');
   // laced shut: the flap over the dark of the doorway
   S.add(set(at(part(new THREE.ConeGeometry(0.44, 0.97, 3, 1), new THREE.Color(color).multiplyScalar(0.86)), 0, 0.485, 0.735, 0, PI, 0), at(box(0.03, 0.8, 0.02, '#4a3f36'), 0, 0.42, 0.955, -0.39, 0, 0)), 1, 'whole shut');
 }
@@ -504,11 +514,11 @@ export const BUILDING = {
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
 //   lit: the windows and the doorway glow (somebody awake inside after dark); snow: snow lies on the roof (build 25).
-export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a27a', lit = false, snow = false, house = 0 } = {}) {
+export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a27a', lit = false, snow = false, house = 0, wear = 0 } = {}) {
   const S = staged(BUILD[kind].steps.length, !!DOORS[kind]); S.look = { lit, snow, house: kind === 'hut' ? house % 3 : null };
   switch (kind) {
     case 'hut': (variant === 1 ? hutRound : variant === 2 ? hutLong : hutGabled)(S, roof); break;
-    case 'tent': tent(S, color); break;
+    case 'tent': tent(S, color, wear); break;
     case 'hearth': hearth(S); break;
     case 'store': store(S); break;
     case 'pen': pen(S); break;

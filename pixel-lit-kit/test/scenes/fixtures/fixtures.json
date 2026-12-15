@@ -1,7 +1,9 @@
 {
  "g2seed7d150@9": {
   "scenes": [
-   "far-wood"
+   "far-wood",
+   "scout-tent",
+   "tent-village"
   ],
   "lived": "3.00 h",
   "by": "build 59, sim hash 142cce8149",

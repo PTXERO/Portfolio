@@ -54,7 +54,7 @@ export function person(sim, id) {
   }
   const why = p.why || [], first = why[0] || null;
   return { ...base, sub: `${short(sim, p)} · ${ageWords(p)}`, head: !!v && v.head === id, traits: traitsOf(p),
-    now: p.say || (p.asleep ? 'Asleep.' : 'Nothing in particular.'), asleep: !!p.asleep, indoors: !!p.in, at: sim.pos(p),
+    now: p.say || (p.asleep ? 'Asleep.' : 'Nothing in particular.'), act: p.farT && (S.trips || []).some((t) => t.id === p.farT && t.kind === 'far') ? 'Scout' : '', asleep: !!p.asleep, indoors: !!p.in, at: sim.pos(p),
     why: first ? { what: first[0], because: first[2] || '', t: p.whyT, at: p.whyT != null ? time12(p.whyT % 24) : '', day: p.whyT != null ? sim.story.ago(p.whyT).rel : '' } : null,
     also: why.slice(1).map(([what, , bc]) => ({ what, because: bc || '' })),
     mind: (p.mind || []).slice().reverse().map(([ms, text]) => ({ at: time12((ms / MS) % 24), text })),
@@ -122,7 +122,7 @@ export function thing(sim, ref) {
 }
 
 // --- stories -------------------------------------------------------------------------------------------------------------
-const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new village', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up' };
+const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new village', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up', scouting: 'Scout', camp: 'Logging camp' };
 export const BIG = (st) => st.w >= 3 || st.worth >= 18 || st.deaths > 0;
 // A story as a card shows it: the record's own sentence, when and where, who, its cause, the tale it became.
 export function storyCard(sim, st) {
@@ -193,7 +193,7 @@ export function happening(sim, rate = 1) {
   const c = list.find((x) => x.who && alive(sim, x.who)) || list[0] || null;
   if (c) {
     const p = c.who ? alive(sim, c.who) : null, st = c.kind === 'telling' ? null : c;
-    return { key: c.key, text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
+    return { key: c.key, badge: c.kind === 'telling' ? '' : BADGE[c.kind] || '', text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
   }
   // nothing on record this hour: somebody who is up and about, in their own words
   const up = sim.S.people.filter((p) => !p.gone && !p.asleep && !p.in && p.age >= ADULT && p.say && p.why[0]);

@@ -1354,8 +1354,8 @@ export function storyOf(S, o = {}) {
       for (const t of S.trips || []) {
         if (t.kind !== 'far' || t.st !== 'fout') continue;
         const by = t.by.map((id) => ix.folk.get(id)).filter((q) => q && !q.gone && !q.lost && q.far), v = S.villages.find((u) => u.id === t.v); if (!by.length || !v) continue;
-        const asleep = by.every((q) => q.asleep), worth = 30;
-        out.push({ key: `farnow:${t.id}`, kind: 'scouting', text: `${list(by.map((q) => q.name))} ${by.length > 1 ? 'are' : 'is'} out past the rim to the ${t.side} of ${v.name}, ${asleep ? 'asleep by a fire' : 'looking at the land'}`, who: by[0].id, at: { x: by[0].x, z: by[0].z }, v: v.id, worth, score: worth, t: S.t, until: null, lead: null });
+        const asleep = by.every((q) => q.asleep), tented = asleep && by.every((q) => (S.far.tents || []).some((tn) => tn.by === q.id && !tn.fell)), worth = 30;
+        out.push({ key: `farnow:${t.id}`, kind: 'scouting', text: `${list(by.map((q) => q.name))} ${by.length > 1 ? 'are' : 'is'} scouting past the rim to the ${t.side} of ${v.name}${asleep ? (tented ? ', asleep in a tent' : ', asleep by a fire') : ', looking at the land'}`, who: by[0].id, at: { x: by[0].x, z: by[0].z }, v: v.id, worth, score: worth, t: S.t, until: null, lead: null });
       }
       for (const cm of S.far.camps || []) {
         if (cm.shut) continue; const v = S.villages.find((u) => u.id === cm.v); if (!v) continue;

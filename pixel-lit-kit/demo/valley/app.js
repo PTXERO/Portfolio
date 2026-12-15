@@ -275,7 +275,7 @@ function drawNow() {
   if (!c) { hide(el, true); nowC = null; return; }
   nowC = c; hide(el, false);
   const swap = c.key !== nowKey; nowKey = c.key;
-  setHtml(el, html`${c.who ? avatar(c.who.colors) : html`<span class="avatar">${px('flame', 'px')}</span>`}<div><div class="k"><i class="dot" aria-hidden="true"></i>Happening now</div><div class="t">${c.quote ? html`${c.quote}: “${c.text}”` : c.text}</div>${c.why ? html`<div class="w"><b>Why?</b> “${c.why}.”</div>` : ''}</div>`);
+  setHtml(el, html`${c.who ? avatar(c.who.colors) : html`<span class="avatar">${px('flame', 'px')}</span>`}<div><div class="k"><i class="dot" aria-hidden="true"></i>Happening now${c.badge ? html` · <b>${c.badge}</b>` : ''}</div><div class="t">${c.quote ? html`${c.quote}: “${c.text}”` : c.text}</div>${c.why ? html`<div class="w"><b>Why?</b> “${c.why}.”</div>` : ''}</div>`);
   if (swap && !calm()) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
 }
 A.acts.nowpeek = () => { const c = nowC; if (!c) return; if (c.at) W.flyTo(c.at.x, c.at.z); if (c.who) people.peek(A, c.who.id); };

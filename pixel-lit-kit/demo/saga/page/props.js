@@ -698,6 +698,34 @@ export function makeCampFire() {
   pose(null, 0);
   return { object: root, frames: 7, pose };
 }
+// (build 62) A small ridge tent of canvas, for a night away from a roof (far.js): two forked poles, a ridge, the canvas
+// pegged out on both sides, the doorway at the +X end. Frames, as it wears (far.js tentWear): 0 new and taut, 1 sagging, 2 sagging
+// and patched, 3 worn through (torn, the canvas grey), 4 fallen in (the canvas in a heap over a broken pole).
+export function makeFieldTent(color = '#8c7a5a') {
+  const root = new THREE.Group(), frames = [];
+  const dark = new THREE.Color(color).multiplyScalar(0.72).getStyle(), grey = new THREE.Color(color).lerp(new THREE.Color('#6a6a66'), 0.55).getStyle(), patch = '#a0885e';
+  const panel = (g, col, side, sag) => { const p = put(g, box(1.45, 0.03, 0.82, col), 0, 0.5 - sag * 0.1, side * (0.33 + sag * 0.03)); p.rotation.x = -side * (0.95 - sag * 0.15); return p; };
+  // (the gable ends: a triangle of canvas each; the doorway's end dark where the flap is tied back)
+  const tri = (w, h) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }); };
+  const ends = (g, col, sag) => { for (const x of [-1, 1]) { const t = put(g, part(tri(1.2, 0.88 - sag * 0.14), x > 0 ? '#2a221d' : col), x * 0.72, 0, 0); t.rotation.y = Math.PI / 2; } };
+  const poles = (g, sag, broken) => {
+    for (const x of [-0.72, 0.72]) put(g, cyl(0.025, 0.025, 0.9 - sag * 0.12, P.timberDark, 5), x, 0.45 - sag * 0.06, 0);
+    if (broken) { const r = put(g, cyl(0.022, 0.022, 0.8, P.timber, 5), 0.3, 0.12, 0.05); r.rotation.z = 1.35; return; }
+    if (sag) { for (const s of [-1, 1]) { const r = put(g, cyl(0.022, 0.022, 0.74, P.timber, 5), s * 0.36, 0.86 - sag * 0.16, 0); r.rotation.z = Math.PI / 2 + s * 0.12 * sag; } }
+    else { const r = put(g, cyl(0.022, 0.022, 1.46, P.timber, 5), 0, 0.88, 0); r.rotation.z = Math.PI / 2; }
+  };
+  const pegs = (g) => { for (const x of [-0.6, 0.6]) for (const z of [-0.72, 0.72]) put(g, box(0.035, 0.1, 0.035, P.timberLight), x, 0.05, z); };
+  for (let f = 0; f < 5; f++) {
+    const g = put(root, new THREE.Group());
+    if (f === 4) { poles(g, 1, true); const h = put(g, part(lump(0.5, 1, 0.4, 7), grey), 0, 0.12, 0); h.scale.set(1.6, 0.35, 1.2); frames.push(g); continue; }
+    const sag = f === 0 ? 0 : 1, col = f === 3 ? grey : color;
+    poles(g, sag, false); pegs(g); panel(g, col, -1, sag); panel(g, col, 1, sag); ends(g, f === 3 ? grey : dark, sag);
+    if (f >= 2) for (const [x, z] of [[-0.35, 1], [0.28, -1]]) { const p = put(g, box(0.28, 0.035, 0.24, f === 3 ? '#7a6a52' : patch), x, 0.43, z * 0.4); p.rotation.x = -z * 0.8; }
+    if (f === 3) for (const [x, z] of [[0.1, 1], [-0.4, -1]]) { const h = put(g, box(0.2, 0.04, 0.14, '#1d1a17'), x, 0.3, z * 0.5); h.rotation.x = -z * 0.8; }
+    frames.push(g);
+  }
+  return states(root, frames);
+}
 // Logs stacked at a camp: frames from a few to a full stack.
 export function makeLogStack() {
   const root = new THREE.Group(), frames = [];

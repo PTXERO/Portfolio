@@ -87,9 +87,12 @@ export const ACTS = {
   survey: [4, 3.2, null, null],
   // (build 57) roofing: splitting shingles from a bolt with froe and mallet, nailing them on overhead, tearing old thatch down
   split: [4, 1.3, 'mallet', 'bolt'], nail: [4, 0.8, 'hammer', null], strip: [4, 1.9, null, null],
+  // (build 62) a tent: pegs driven in on one knee with a mallet; struck by pulling them up and rolling the canvas; patched
+  // with a needle, the canvas held up close
+  pitch: [4, 1.1, 'mallet', null], strike: [4, 2.0, null, null], sew: [4, 1.6, null, null],
 };
 // Heavy work and close work: the cloak comes off for it, however cold the day, and goes back on afterwards.
-const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend']);
+const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend', 'pitch', 'strike']);
 // How each thing a person can have in their arms is carried.
 export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack' };
 // The older plan kinds, for anything that still asks by them.
@@ -219,6 +222,19 @@ export function equip(model) {
       const spade = hold('spade', 0.05); spade.userData.clod.visible = w > 0;
       hand(armR, mix3([-0.1, 0.9, 0.1], [-0.2, 1.0, 0.0], u), 0.3); point(gripR, mix3([0.08, -0.9, 0.36], [0.45, -0.2, 0.87], u), [0, 1, -0.4]);
       rest(spade, 1.03); onto(armL, spade, mix(0.38, 0.44, u));
+    },
+    pitch() {     // (build 62) down on one knee at a peg, the left hand holding it, the mallet lifted and brought down on it
+      kneel(0.42, false); head.rotation.x = 0.35;
+      hand(armL, [0.12, 0.22, 0.46], 0.3);
+      hold('mallet', 0.05); hand(armR, mix3([-0.06, 0.3, 0.44], [-0.18, 0.78, 0.3], u), 0.35); point(gripR, ang(mix(2.3, 0.2, u)), [0, -1, 0.3]);
+    },
+    strike() {    // (build 62) stooped, a peg pulled up, then the canvas gathered and rolled against the chest
+      if (w > 0) { body(0.3 * (1 - u) + 0.08, 0.85 * (1 - u) + 0.2, 0.1 * s); feet(0.14, -0.1, 0.1); head.rotation.x = -0.3; for (const arm of [armL, armR]) hand(arm, mix3([arm.side * 0.08, 0.3, 0.45], [arm.side * 0.12, 0.8, 0.35], u), 0.2); }
+      else { body(0.06, 0.3, 0.12 * s); feet(0.12, -0.08, 0.08); head.rotation.x = 0.2; hand(armL, [0.18 - 0.06 * s, 0.86 + 0.08 * s, 0.38], 0.6); hand(armR, [-0.18 + 0.06 * s, 0.86 - 0.08 * s, 0.38], 0.6); }
+    },
+    sew() {       // (build 62) a needle drawn up and away through canvas held up close at the chest
+      body(0.04, 0.18, 0.05 * s); feet(0.12, -0.08, 0.07); head.rotation.x = 0.3;
+      hand(armL, [0.1, 0.98, 0.36], 0.5); hand(armR, mix3([0.02, 1.0, 0.36], [-0.26, 1.18, 0.24], u), 0.4);
     },
     weave() {     // hand over hand at chest height: wattle, the loom, a basket
       body(0.02 + 0.03 * Math.abs(s), 0.14, 0.24 * s); feet(0.1, -0.06, 0.07); head.rotation.set(0.08, -0.1 * s, 0);

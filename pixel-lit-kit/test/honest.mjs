@@ -63,6 +63,7 @@ const { sunrise, sunset, YEAR: YEAR_H = 8760 } = await import(pathToFileURL(path
 const { BUILD, stepsOf } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
 // (sickness, build 22 on: the kinds in the villagers' words; an older sim has none, and the sickness rules then read nothing)
 const TIES = fs.existsSync(path.join(DIR, 'ties.js')) ? (await import(pathToFileURL(path.join(DIR, 'ties.js')).href)).ties : null;
+const TENT62 = fs.existsSync(path.join(DIR, 'far.js')) ? (await import(pathToFileURL(path.join(DIR, 'far.js')).href)).tentWear || null : null;      // (build 62)
 const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileURL(path.join(DIR, 'sick.js')).href)).ILL : null;
 // (build 54: the second land's known pieces, and the words numbers are written in)
 const LAND = fs.existsSync(path.join(DIR, 'land.js')) ? await import(pathToFileURL(path.join(DIR, 'land.js')).href) : null;
@@ -260,12 +261,16 @@ rule('scout-said', { kind: 'say', sev: 'false', tpl: 'Walking out to look at the
 rule('scout-why', { kind: 'why', sev: 'false', tpl: 'go and look at new ground · {reasons} / tell of the new ground · I walked out to the ground {W} and saw {what} / go and listen · {P} walked out to look at new ground and is telling of it', claim: 'as it is weighed: my trip, with the reasons the Chronicle gave; what I saw there, in those words; {P} is the scout and is telling of it now' });
 rule('journey-why', { kind: 'event', sev: 'false', tpl: '(the journey, each who went and each who stayed) my husband {P} goes / I have only a tent in {V} / I cannot abide {P}, and she stays / the store at {V} holds N days\' food / the harvest at {V} fell short twice in two years / {P} leads it, and he is my friend / I heard {P} tell of ... / I know the tale of {T} / lightning had struck our household N times in D days / I have been sick at heart in {V} N times over, ... // I lead {V}, and my place is here / I am too old to begin again at a new fire / {P} and I are not on good terms / the party was full without me / nothing calls me away from {V}', claim: 'each reason, as the line of the leaving is written, holds of the one it is given for: kin named go with them (husband, wife, sister, brother, son, daughter, mother, father, as they are); their roof is as said, and as full; the one they cannot abide stays; hunger, the store\'s days and the short harvests as the village has them; the leader is their friend; they heard the telling; they carry that tale; the lightning\'s count as the line of it has it; sick at heart that often, with nobody of their own; and of those who stay: the head, the head\'s husband or wife, 46 or older, sick, at odds with the leader, a full party, or no reason at all of these' });
 // (build 60) past the rim: scouts out over the rim, the telling, the wait, the wood hauled home and the logging camp
-rule('far-went', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and {Q} packed food and set out from {V} to look at the land past the rim to the {S}: only N grown trees stand within easy reach of {V} / no grown tree stands within easy reach of {V}(, and {V} is short of roofs)(, and {V} is going hungry).', claim: 'as it is written: each named is setting out on that trip now; N is the count of grown or dead standing trees within 48 m of {V} (not taboo to cut); short of roofs, crowding is on; going hungry, hunger is on' });
-rule('far-told', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came back from past the rim to the {S} and told of it at the fire in {V}: {what was seen}. N heard it.', claim: '{P} went on that trip and is home; what was seen is the trip\'s own words; N is how many sat listening at the end (awake, held by the telling, within 9 m)' });
-rule('far-wait', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} waits for {P}, out past the rim to the {S} for N days.', claim: 'none of them has come home; N whole days since they set out' });
+rule('far-went', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and {Q} packed food and set out from {V} to scout past the rim to the {S}: only N grown trees stand within easy reach of {V} / no grown tree stands within easy reach of {V}(, and {V} is short of roofs)(, and {V} is going hungry).', claim: 'as it is written: each named is setting out on that trip now; N is the count of grown or dead standing trees within 48 m of {V} (not taboo to cut); short of roofs, crowding is on; going hungry, hunger is on' });
+rule('far-told', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came back from scouting past the rim to the {S} and told of it at the fire in {V}: {what was seen}. N heard it.', claim: '{P} went on that trip and is home; what was seen is the trip\'s own words; N is how many sat listening at the end (awake, held by the telling, within 9 m)' });
+rule('far-wait', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} waits for {P}, out scouting past the rim to the {S} for N days.', claim: 'none of them has come home; N whole days since they set out' });
 rule('camp-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} set up a logging camp in the wood past the rim to the {S}: the winter wants N logs laid by and the pile at {V} holds M, with no grown tree (only K grown trees) within easy reach; {P} found the wood past the rim.', claim: 'N is what the fire wants laid by now and 30 over; M is the pile; K counted as for far-went; {P} first walked that wood' });
 rule('farfell-why', { kind: 'why', sev: 'false', tpl: 'fetch a cartload of wood from past the rim · no grown tree stands within easy reach of {V}, and {P} found a (thick) wood past the rim to the {S} / fetch a cartload of wood from across the valley · no grown tree stands within easy reach of {V}, and the nearest grown tree stands across the valley', claim: 'as the job is posted: no grown standing tree within 48 m of {V}; {P} first walked the wood the cart goes to, and it lies on that side; or a grown tree still stands in the valley past easy reach' });
-rule('far-said', { kind: 'say', sev: 'false', tpl: 'Out past the rim to the {S}, looking at the land. / Sleeping rough by the fire, out past the rim. / Hauling N logs home on the cart (sledge). / Hauling N logs home from the camp on the cart (sledge).', claim: 'I am out past the rim on that side, on a scouting trip; asleep, past the rim; my cart or sledge holds N logs' });
+rule('far-said', { kind: 'say', sev: 'false', tpl: 'Scouting past the rim to the {S}, looking at the land. / Asleep in a tent, out past the rim to the {S}. / Sleeping rough by the fire, out past the rim. / Hauling N logs home on the cart (sledge). / Hauling N logs home from the camp on the cart (sledge).', claim: 'I am out past the rim on that side, on a scouting trip; asleep, past the rim; my cart or sledge holds N logs' });
+// (build 62) tents: a night out past the rim, a camp, a village tent struck or patched, and a house for a household under canvas
+rule('tent-said', { kind: 'say', sev: 'false', tpl: 'Making camp for the night, out past the rim. / Pitching a tent for the night, out past the rim. / The tent is up(, by the camp). / Asleep in a tent, out past the rim to the {S}. / Striking the tent at first light. / Striking the tent and rolling it up. / Striking my tent: the camp is broken up (I am not well enough to stay at the camp). / Patching the tent: the canvas has begun to sag and wear.', claim: 'I am out past the rim; making camp or pitching, I have no tent standing out here yet; the tent is up, it stands, mine; asleep, in my own tent beside me, on that side of the valley; striking, my tent stands (for the camp, its camp is broken up, or I am sick or badly hurt); patching, my tent has sagged and is not yet patched' });
+rule('tent-why', { kind: 'why', sev: 'false', tpl: 'pitch a tent for the night · the night came on the {Nth} day out from {V}, just past the rim (a short walk, a long walk past the rim) / the night came on with the cart (sledge) loaded, {how far} from {V} / pitch a tent at the camp · I am to stay at the logging camp {how far} until it is broken up, and the light was going / strike the tent · the camp past the rim was broken up / I was not well enough to stay on at the camp', claim: 'as it is weighed: past the rim and the light going (sunset less 40 minutes, or before sunrise); {Nth}: whole days since the trip set out, counted from the first; {V} the trip\'s village; how far: metres past the rim of where I stand (the camp, for the camp), under 25 just past, under 60 a short walk, else a long walk; the cart holds logs; the camp is mine and stands; struck: my tent stands and its camp is broken up (not well enough: I am sick, or badly hurt)' });
+rule('canvas-why', { kind: 'why', sev: 'false', tpl: 'strike {P}\'s old tent · {P}\'s household moved into the new hut / nobody sleeps in it any more / patch {P}\'s tent · the canvas of {P}\'s tent has sagged and worn thin in N days / (a hut\'s carrying or building) · {P}\'s household still sleeps under canvas, and ... / (a hut\'s last step) · ..., with a clay hearth: no stone was left to break within reach of {V}', claim: 'clay hearth: no rock with stone in it stands within 62 m of {V}\'s fire (as the quarry looks), and {V} is mine; struck: nobody sleeps in that tent now; patched: someone sleeps in it, it is not patched, and it was pitched N whole days ago (20 or more); under canvas: {P} lives, the hut is theirs, their home is a tent, and their village has three huts or more standing' });
 rule('leave-said', { kind: 'say', sev: 'false', tpl: 'Leaving {V} for the ground {W}: {reasons}. / Leaving {V} for new ground: my mother goes. / Leaving {V} for good: {why}. / Leaving {V} for {U}: {why}. (and the reason: go and settle / leave the valley / go and live elsewhere · {reasons})', claim: 'I am one of those leaving by that line (settling with the party, walking out of the valley, gone to live in {U}), and the reasons are mine as that line keeps them' });
 rule('stay-said', { kind: 'mind', sev: 'false', tpl: 'Staying in {V}: {why}.', claim: 'thought as the party leaves: I am of {V} and not of the party, and the reason is mine as the line of the leaving keeps it, and holds (as journey-why)' });
 rule('founded-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} led N people out of {V} to new ground and lit the first fire of {U} there.', claim: 'N people became of {U} as its fire was lit; {U} stands on the ground a trip walked out to, and a party left {V} for it' });
@@ -944,7 +949,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   function farWentRes(e) {
     const t = trip43(e.d && e.d.trip), v = S.villages.find((u) => u.id === e.v); if (!t || !v || t.kind !== 'far') return ['no-trip', 'no trip on record'];
-    const m = e.text.match(/^(.+?) packed food and set out from (.+?) to look at the land past the rim to the (\S+): (.+)\.$/); if (!m) return ['unknown-form', e.text];
+    const m = e.text.match(/^(.+?) packed food and set out from (.+?) (?:to look at the land|to scout) past the rim to the (\S+): (.+)\.$/); if (!m) return ['unknown-form', e.text];
     if (m[2] !== v.name || m[3] !== t.side) return ['where', `${v.name}, ${t.side}`];
     for (const id of e.who) { const q = anyone43(id); if (!q || !q.task || q.task.k !== 'far') return ['not-going', q ? `${q.name} is ${doingOf(q)}` : `#${id}`]; }
     for (const w of m[4].split(', and ')) {
@@ -956,7 +961,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   function farToldRes(e, ears) {
     const t = trip43(e.d && e.d.trip), v = S.villages.find((u) => u.id === e.v), p = anyone43(e.who[0]); if (!t || !v || !p) return ['no-trip', 'no trip on record'];
-    const m = e.text.match(/^(\S+) came back from past the rim to the (\S+) and told of it at the fire in (.+?): (.+)\. (\S+) heard it\.$/); if (!m) return ['unknown-form', e.text];
+    const m = e.text.match(/^(\S+) came back from (?:scouting )?past the rim to the (\S+) and told of it at the fire in (.+?): (.+)\. (\S+) heard it\.$/); if (!m) return ['unknown-form', e.text];
     if (!t.by.includes(p.id) || !t.saw) return ['not-seen', `${p.name} did not walk out there`];
     if (p.far || p.lost) return ['not-home', `${p.name} is out past the rim`];
     if (m[2] !== t.side || m[3] !== v.name) return ['where', `${t.side}, ${v.name}`];
@@ -986,12 +991,82 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (m[1] !== v.name) return ['which-village', v.name]; const n = reach60(v); if (n) return ['wrong-count', `${n} grown trees stand within 48 m`];
     const r = S.far.pc[j.j || j.id], by = r && anyone43(r.by); return !r ? ['no-wood', `no record of ${j.j || j.id}`] : !by || by.name !== m[2] ? ['not-the-scout', by ? by.name : 'nobody'] : C.farSides(r.cx * 20 + 10, r.cz * 20 + 10) !== m[3] ? ['which-side', C.farSides(r.cx * 20 + 10, r.cz * 20 + 10)] : null;
   }
-  const RE_FAR60 = /^(?:Out past the rim to the (\S+), looking at the land|(Sleeping rough by the fire, out past the rim)|Hauling (\S+) logs home(?: from the camp)? on the (cart|sledge))\.$/;
+  const RE_FAR60 = /^(?:(?:Out|Scouting) past the rim to the (\S+), looking at the land|(Sleeping rough by the fire, out past the rim|Asleep in a tent, out past the rim to the \S+)|Hauling (\S+) logs home(?: from the camp)? on the (cart|sledge))\.$/;
   function chkFar60(p, m) {
     if (m[1] != null) { const t = trip43(p.farT); return !p.far || !t || t.kind !== 'far' ? ['not-on-a-trip', `${p.name} is ${doingOf(p)}`] : !outRim(...C.pos(p)) && !(p.task && p.task.steps.slice(p.task.i).some((s) => s[0] === 'far')) ? ['not-past-the-rim', `${p.name} at ${f1(p.x)},${f1(p.z)}`] : t.side !== m[1] ? ['which-side', t.side] : null; }
-    if (m[2] != null) return !p.asleep ? null : !p.far ? ['not-past-the-rim', `${p.name} is ${doingOf(p)}`] : null;
+    if (m[2] != null) { const s = m[2].match(/to the (\S+)$/); if (s) return chkTentAsleep(p, s[1]); return !p.asleep ? null : !p.far ? ['not-past-the-rim', `${p.name} is ${doingOf(p)}`] : null; }      // (build 62: in a tent)
     if (!p.carry || p.carry[0] !== m[4]) return null;      // (a line left from a load put down)
     return wordNum(m[3]) === p.carry[1] ? null : ['wrong-count', `${p.carry[1]} logs on the ${p.carry[0]}`];
+  }
+  // (build 62) tents: a scout's, a carter's or a cutter's past the rim, and the tents of a village of the second land
+  const tentOf62 = (p) => (S.far?.tents || []).find((t) => t.by === p.id && !t.fell) || null;
+  const FARW62 = (m) => (m < 25 ? 'just past the rim' : m < 60 ? 'a short walk past the rim' : 'a long walk past the rim');
+  const ORDN62 = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  const RE_TENT62 = /^(?:(Making camp for the night, out past the rim|Pitching a tent for the night, out past the rim)|(The tent is up(?:, by the camp)?)(?:\. Food from the pack, then sleep)?|(Striking the tent at first light|Striking the tent and rolling it up)|(Striking my tent: (?:the camp is broken up|I am not well enough to stay at the camp))|(Patching the tent: the canvas has begun to sag and wear))\.$/;
+  function chkTentSaid(p, m) {
+    if (!p.far) return null;      // (a line left over, home now)
+    const tn = tentOf62(p), ph = p.task && p.task.steps[p.task.i];
+    if (m[1] != null) return tn && !(ph && ph[0] === 'do' && ph[2] === 'pitch') ? ['pitched-already', `${p.name}'s tent stands at ${f1(tn.x)},${f1(tn.z)}`] : null;
+    if (m[2] != null || m[3] != null) return tn ? null : ['no-tent', `${p.name} has no tent standing`];
+    if (m[4] != null) { if (!tn) return ['no-tent', `${p.name} has no tent standing`]; const cm = (S.far?.camps || []).find((c) => c.id === tn.of); return /broken up$/.test(m[4]) ? (cm && !cm.shut ? ['camp-stands', 'the camp is not broken up'] : null) : !(p.sick || p.wounds.some((w) => w.sev > 0.5)) ? ['not-ill', `${p.name} is well`] : null; }
+    if (m[5] != null) return !tn ? ['no-tent', `${p.name} has no tent standing`] : TENT62 && TENT62(tn, S.t) !== 1 ? ['not-sagging', `the tent is ${['taut', 'sagging', 'patched', 'worn through', 'fallen in'][TENT62(tn, S.t)]}`] : null;
+    return null;
+  }
+  // asleep in a tent: my own, beside me, on that side
+  function chkTentAsleep(p, side) {
+    if (!p.asleep) return null; if (!p.far) return ['not-past-the-rim', `${p.name} is ${doingOf(p)}`];
+    const tn = tentOf62(p); if (!tn) return ['no-tent', `${p.name} has no tent standing`];
+    if (dist(p, [tn.x, tn.z]) > 4) return ['not-by-the-tent', `${p.name} is ${f1(dist(p, [tn.x, tn.z]))} m from the tent`];
+    return C.farSides(tn.x, tn.z) === side ? null : ['which-side', C.farSides(tn.x, tn.z)];
+  }
+  function chkTentWhy(p, label, why) {
+    const c = C.sun(), dark = c.h >= c.down - 0.7 || c.h < c.up, [x, z] = C.pos(p), out = outRim(x, z) || (p.task && p.task.steps.some((s) => s[0] === 'far'));
+    if (label === 'strike the tent') { const tn = tentOf62(p), cm = tn && (S.far?.camps || []).find((q) => q.id === tn.of); if (!tn) return ['no-tent', `${p.name} has no tent standing`]; return why === 'the camp past the rim was broken up' ? (cm && !cm.shut ? ['camp-stands', 'the camp is not broken up'] : null) : why === 'I was not well enough to stay on at the camp' ? (p.sick || p.wounds.some((w) => w.sev > 0.5) ? null : ['not-ill', `${p.name} is well`]) : ['unknown-form', why]; }
+    if (!dark) return ['light', `weighed at ${clock(S.t)}, sunset ${clock(Math.floor(S.t / 24) * 24 + c.down)}`];
+    if (label === 'pitch a tent at the camp') {
+      const m = why.match(/^I am to stay at the logging camp (.+?) until it is broken up, and the light was going$/); if (!m) return ['unknown-form', why];
+      const cm = (S.far?.camps || []).find((q) => q.id === p.camp); if (!cm || cm.shut) return ['no-camp', `${p.name} is at no camp`];
+      return m[1] === FARW62(C.farPast(cm.x, cm.z)) ? null : ['how-far', FARW62(C.farPast(cm.x, cm.z))];
+    }
+    if (!out) return ['not-past-the-rim', `${p.name} at ${f1(x)},${f1(z)}`];
+    let m = why.match(/^the night came on with the (cart|sledge) loaded, (.+?) from (.+)$/);
+    if (m) {
+      if (!p.carry || p.carry[0] !== m[1] || !(p.carry[1] > 0)) return ['not-loaded', p.carry ? `${p.carry[0]} with ${p.carry[1]}` : 'nothing carried'];
+      if (m[3] !== vil(p)?.name) return ['which-village', vil(p)?.name ?? '?'];
+      return m[2] === FARW62(C.farPast(x, z)) ? null : ['how-far', FARW62(C.farPast(x, z))];
+    }
+    m = why.match(/^the night came on (?:the (\S+) day|(more than ten days)) out from (.+?), (.+)$/); if (!m) return ['unknown-form', why];
+    const t = trip43(p.farT); if (!t || t.kind !== 'far') return ['not-on-a-trip', `${p.name} is ${doingOf(p)}`];
+    const d = Math.floor((S.t - t.t0) / 24), v = S.villages.find((u) => u.id === t.v);
+    if (m[2] ? d < 10 : ORDN62.indexOf(m[1]) !== d) return ['which-day', d < 10 ? `the ${ORDN62[d]} day` : 'more than ten days'];
+    if (!v || m[3] !== v.name) return ['which-village', v ? v.name : '?'];
+    return m[4] === FARW62(C.farPast(x, z)) ? null : ['how-far', FARW62(C.farPast(x, z))];
+  }
+  function chkCanvasWhy(p, label, why) {
+    let m = why.match(/, with a clay hearth: no stone was left to break within reach of (.+)$/);
+    if (m) {
+      const v = S.villages.find((u) => u.name === m[1] && u.id === p.village); if (!v) return ['which-village', vil(p)?.name ?? '?'];
+      const r = S.nodes.find((o) => o.type === 'rock' && o.n > 0 && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 && !C.taboo(v, 'mine', o.x, o.z));
+      if (r) return ['stone-near', `rock with ${r.n} stone at ${f1(r.x)},${f1(r.z)}`];
+    }
+    m = label.match(/^strike (.+?)(?:'s)? old tent$/);
+    if (m) {
+      const b = S.buildings.find((h) => h.kind === 'tent' && h.strike && h.sw === why && h.v === p.village); if (!b) return ['no-such-tent', 'no tent of that village is to be struck for that'];
+      return C.dwellers(b) ? ['lived-in', `${C.dwellers(b)} sleep in it`] : null;
+    }
+    m = label.match(/^patch (.+)$/);
+    if (m) {
+      const m2 = why.match(/^the canvas of (.+?) has sagged and worn thin in (\S+) days$/); if (!m2) return ['unknown-form', why];
+      const n = wordNum(m2[2]), b = S.buildings.find((h) => h.kind === 'tent' && h.v === p.village && !h.patch && C.dwellers(h) && Math.floor((S.t - h.t) / 24) === n);
+      return !b ? ['no-such-tent', `no unpatched tent of ${vil(p)?.name ?? '?'} lived in was pitched ${n} days ago`] : n < 20 ? ['too-new', `${n} days`] : null;
+    }
+    m = why.match(/^(\S+)'s household still sleeps under canvas, and /);
+    if (m) {
+      const v = vil(p), o = v && S.people.find((q) => !q.gone && q.name === m[1] && q.village === v.id), h = o && C.home(o);
+      if (!o) return ['no-such-person', m[1]]; if (!h || h.kind !== 'tent') return ['under-a-roof', h ? `${o.name} lives in ${h.kind}` : `${o.name} has no home`];
+      return C.developed && C.developed(v) ? null : ['not-grown', `${v.name} has fewer than three huts`];
+    }
+    return null;
   }
   // a line of somebody leaving, against the line of their leaving (read while they are on the way: a settle or away plan)
   const RE_LEAVE43 = /^Leaving (.+?) for (?:the ground (.+?)|(new ground)|(good)|(.+?)): (.+)\.$/;
@@ -1230,7 +1305,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     [/ taught us /, 'a lesson in the past: taught-us checks I was at it'],
     [/ came and saw to me\./, 'a tending in the past: heal-reach checks the healer was with me'],
     [/'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/, 'a possessive place ("Asa\'s house") names an owner, not someone to be near'],    [/ at the new ground\.$| is back from the ground |^Staying in | told of the ground |^Back from the ground |^I told of the ground /, '(build 43) a trip to new ground: the scout named as they tell of it, wherever the listener is on the way (scout-said checks they are telling of it now); a telling in the past; staying, with a reason (stay-said checks it)'],
-    [/ told of the land past the rim: | is back from past the rim\. | found (?:a |a thick |the )wood past the rim|^The wolves took |^\S+ did not wake from the cold|^\S+ fell among the rocks/, '(build 60) past the rim: a telling in the past; the scout named as they tell of it; one lost out there, told of by the one who saw it'],
+    [/ told of the land past the rim: | is back from (?:scouting )?past the rim\. | found (?:a |a thick |the )wood past the rim|^The wolves took |^\S+ did not wake from the cold|^\S+ fell among the rocks/, '(build 60) past the rim: a telling in the past; the scout named as they tell of it; one lost out there, told of by the one who saw it'],
   ];
   const REMOTE = new RegExp(REMOTE_WHY.map(([re]) => re.source).join('|'));
   const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water|Passing the time at the well|Looking over the corn|Seeing what is left in the store|Standing at the edge of the wood) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ (?:had to go|went off|went in)\.$|^Waiting for .+ to play\.$|^Going over by \S+(?: \S+)? to play on\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|was out in the (?:rain|snow)|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b|^Fetching water for \S+\.$|^Giving \S+ water\.$|^Brought \S+ water\.$|^\S+ brought me water\.$/;
@@ -1356,6 +1431,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     { id: 'calm-out', re: RE_CALM, f: (p, m) => chkCalm(p, m[1]) }, { id: 'warn-line', re: RE_WARN, f: (p, m) => chkWarn(p, m, false) }, { id: 'heal-line', re: RE_EASED, f: (p, m) => chkEased(p, m, false) },      // (build 42)
     { id: 'scout-said', re: RE_SCOUT43, f: chkScout43 }, { id: 'leave-said', re: RE_LEAVE43, f: leaveRes },      // (build 43)
     { id: 'far-said', re: RE_FAR60, f: chkFar60 },      // (build 60)
+    { id: 'tent-said', re: RE_TENT62, f: chkTentSaid },      // (build 62)
     { id: 'leave-said', re: /^Waiting for (\S+) at the new ground\.$/, f: (p, m) => { if (!(p.task && p.task.k === 'settle')) return null; const u = S.villages.find((x) => x.id === p.settling), t = u && u.came && trip43(u.came), l = t && anyone43(t.lead); return !u ? ['not-leaving', `${p.name} is settling nowhere`] : !l || l.name !== m[1] ? ['not-lead', `${l ? l.name : 'nobody'} leads them`] : l.settling !== u.id ? ['arrived', `${l.name} is no longer on the way`] : dist(p, [u.x + 0.5, u.z + 0.5]) > 8 ? ['not-there', `${p.name} is ${f1(dist(p, [u.x + 0.5, u.z + 0.5]))} m from the new ground`] : null; } },
   ];
 
@@ -1564,6 +1640,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (typeof why === 'string' && C.warnAt && WARN_LABELS.has(label)) event('warn-why', p, line, chkWarnWhy(p, label, why), list);      // (build 42)
       if (typeof why === 'string' && C.calmAt && label === 'come out') { const m2 = why.match(/^(?:the storm broke up|the storm that was gathering faded) at (\d\d:\d\d)$/); event('calm-out', p, line, m2 ? (p.task && p.task.k === 'calmed' ? chkCalm(p, m2[1]) : null) : ['unknown-form', why], list); }
       if (typeof why === 'string' && C.tripHour && (label === 'go and look at new ground' || label === 'tell of the new ground' || (label === 'go and listen' && / walked out to look at new ground and (?:is|was) telling of it$/.test(why)))) event('scout-why', p, line, chkScoutWhy43(p, label, why), list);      // (build 43)
+      if (typeof why === 'string' && C.farPast && (label === 'pitch a tent for the night' || label === 'pitch a tent at the camp' || label === 'strike the tent')) event('tent-why', p, line, chkTentWhy(p, label, why), list);      // (build 62)
+      if (typeof why === 'string' && C.developed && (/^(?:strike .+ old tent|patch .+'s tent)$/.test(label) || /^\S+'s household still sleeps under canvas, and |, with a clay hearth: /.test(why))) event('canvas-why', p, line, chkCanvasWhy(p, label, why), list);
       if (typeof why === 'string' && C.tripHour && (label === 'go and settle' || label === 'go and live elsewhere') && p.task && p.task.k === 'settle') event('leave-said', p, line, leaveWhy43(p, why), list);
       if (typeof why === 'string' && C.knowsSick && (m = label.match(/^sit apart from (\S+)$/))) { const m2 = why.match(new RegExp(`^(she|he) has been (.+?) ${SINCE45}$`)); event('apart-why', p, line, m2 ? chkApart45(p, [line, 'Moving away from', m[1], m2[1], m2[2], m2[3]]) : ['unknown-form', why], list); }      // (build 45)
       if (typeof why === 'string' && C.healAt && label === 'sit up') { const m2 = why.match(/^my (.+) eased at (\d\d:\d\d)$/); event('heal-line', p, line, m2 ? chkEased(p, [why, m2[1], m2[2], null], false) : ['unknown-form', why], list); }
@@ -2430,7 +2508,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // (build 57) a roof done again
     'see to the old thatch': ['reroof'], 'plan shingles for the roof': ['reroof'],
     // (build 60) past the rim
-    'go out past the rim to look at the land': ['far'], 'go on looking at the land past the rim': ['far'], 'walk back in over the rim': ['far'], 'tell of the land past the rim': ['tell'],
+    'go out past the rim to look at the land': ['far'], 'go on looking at the land past the rim': ['far'], 'scout past the rim': ['far'], 'go on scouting past the rim': ['far'],
+    'pitch a tent for the night': ['far', 'farfell'], 'pitch a tent at the camp': ['far'], 'strike the tent': ['far'],      // (build 62) 'walk back in over the rim': ['far'], 'tell of the land past the rim': ['tell'],
     'sleep at the camp': ['far'], 'fell a tree at the camp': ['far'], 'walk home from the camp': ['far'], 'put the logs on the pile': ['farhaul'],
   };
   const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^sit apart from /.test(label) ? ['social', 'warm'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^say sorry to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
@@ -4116,6 +4195,52 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         const y1 = d('decay', () => C.siteDecay(sv, site)); site.gave.next = S.t; const y2 = d('decay', () => C.siteDecay(sv, site));
         ok('decay: a step falling in before its week is out fails; at its week it passes (build 58)', y1.bad === 1 && y1.sub === 'too-soon' && (y2.n === 0 || y2.bad === 0), JSON.stringify([y1, y2]));
       } else ok('abandon-why: a site to try it on', false, 'none');
+    }
+    // (build 62) tents: each check on a scout, a carter and a cutter set out past the rim by hand, and a village tent
+    { const tw = (o, kv, fn) => { const old = {}; for (const k in kv) { old[k] = o[k]; o[k] = kv[k]; } try { return fn(); } finally { Object.assign(o, old); } };
+      const tv = S.villages.find((u) => u.pop > 0) || S.villages[0], p = S.people.find((q) => !q.gone && q.village === tv.id && q.age >= ADULT);
+      if (p) {
+        const trip = { id: -62, kind: 'far', t0: S.t - 30, v: tv.id, side: 'west' }, tents = [], camps = [{ id: -63, x: -15, z: 40, shut: 0 }];
+        const sideOf = (x, z) => { const d = [-x, x - S.N, -z, z - S.N]; return ['west', 'east', 'north', 'south'][d.indexOf(Math.max(...d))]; };
+        const past = (x, z) => Math.max(0 - x, x - S.N, 0 - z, z - S.N, 0), night = () => ({ h: 20, up: 6, down: 19 }), noon = () => ({ h: 12, up: 6, down: 19 });
+        const here = { far: [-62, 2, 40], farT: -62, x: -40, z: 40, task: null, carry: null, asleep: false, sick: null, wounds: [], camp: 0, in: 0, io: null, leg: null };
+        const run62 = (fn, kv = {}, cv = {}) => tw(S, { trips: [...(S.trips || []), trip], far: { ...(S.far || {}), tents, camps } }, () => tw(C, { sun: night, farPast: past, farSides: sideOf, pos: (q) => [q.x, q.z], ...cv }, () => tw(p, { ...here, ...kv }, fn)));
+        const day2 = `the night came on the second day out from ${tv.name}, a short walk past the rim`;
+        const w1 = run62(() => chkTentWhy(p, 'pitch a tent for the night', day2)), w2 = run62(() => chkTentWhy(p, 'pitch a tent for the night', day2.replace('second', 'first'))), w3 = run62(() => chkTentWhy(p, 'pitch a tent for the night', day2.replace('a short walk', 'just'))), w4 = run62(() => chkTentWhy(p, 'pitch a tent for the night', day2), {}, { sun: noon });
+        ok('tent-why: a scout\'s "the night came on the second day out from V, a short walk past the rim" passes 30 hours out and 40 m past the rim at dusk; the first day, "just past the rim", or said at noon fail', w1 === null && w2?.[0] === 'which-day' && w3?.[0] === 'how-far' && w4?.[0] === 'light', JSON.stringify([w1, w2, w3, w4]));
+        const cartWhy = `the night came on with the cart loaded, a short walk past the rim from ${tv.name}`;
+        const c1 = run62(() => chkTentWhy(p, 'pitch a tent for the night', cartWhy), { carry: ['cart', 6], farT: 0 }), c2 = run62(() => chkTentWhy(p, 'pitch a tent for the night', cartWhy), { carry: null, farT: 0 });
+        ok('tent-why: a carter\'s night "with the cart loaded" passes with logs on the cart; an empty one fails', c1 === null && c2?.[0] === 'not-loaded', JSON.stringify([c1, c2]));
+        const campWhy = 'I am to stay at the logging camp just past the rim until it is broken up, and the light was going';
+        const k1 = run62(() => chkTentWhy(p, 'pitch a tent at the camp', campWhy), { camp: -63 }), k2 = run62(() => chkTentWhy(p, 'pitch a tent at the camp', campWhy.replace('just', 'a long walk')), { camp: -63 }), k3 = run62(() => chkTentWhy(p, 'pitch a tent at the camp', campWhy), { camp: 0 });
+        ok('tent-why: a cutter\'s tent at the camp, "just past the rim", passes for a camp 15 m out; "a long walk", or no camp, fail', k1 === null && k2?.[0] === 'how-far' && k3?.[0] === 'no-camp', JSON.stringify([k1, k2, k3]));
+        tents.push({ id: -64, by: p.id, k: 'camp', of: -63, x: -39.1, z: 39.5, t: S.t - 24 * 12, patch: 0, fell: 0, seen: S.t });
+        const s1 = run62(() => chkTentWhy(p, 'strike the tent', 'the camp past the rim was broken up')); camps[0].shut = S.t; const s2 = run62(() => chkTentWhy(p, 'strike the tent', 'the camp past the rim was broken up')); camps[0].shut = 0;
+        const s3 = run62(() => chkTentWhy(p, 'strike the tent', 'I was not well enough to stay on at the camp')), s4 = run62(() => chkTentWhy(p, 'strike the tent', 'I was not well enough to stay on at the camp'), { wounds: [{ sev: 0.7, ev: 0 }] });
+        ok('tent-why: "strike the tent · the camp past the rim was broken up" fails while the camp stands and passes once it is broken up; "not well enough" fails for one well, passes for one badly hurt', s1?.[0] === 'camp-stands' && s2 === null && s3?.[0] === 'not-ill' && s4 === null, JSON.stringify([s1, s2, s3, s4]));
+        const a1 = run62(() => chkTentAsleep(p, 'west'), { asleep: true }), a2 = run62(() => chkTentAsleep(p, 'east'), { asleep: true }), a3 = run62(() => chkTentAsleep(p, 'west'), { asleep: true, x: -20 });
+        const sm = (t) => t.match(RE_TENT62), t1 = run62(() => chkTentSaid(p, sm('Patching the tent: the canvas has begun to sag and wear.'))), t2 = run62(() => chkTentSaid(p, sm('Pitching a tent for the night, out past the rim.'))), t3 = run62(() => chkTentSaid(p, sm('The tent is up. Food from the pack, then sleep.')));
+        tents.length = 0; const a4 = run62(() => chkTentAsleep(p, 'west'), { asleep: true }), t4 = run62(() => chkTentSaid(p, sm('Striking the tent at first light.'))), t5 = run62(() => chkTentSaid(p, sm('Pitching a tent for the night, out past the rim.')));
+        ok('tent-said: asleep in my tent beside me, on its side, passes; the wrong side, 19 m from it, or no tent fail', a1 === null && a2?.[0] === 'which-side' && a3?.[0] === 'not-by-the-tent' && a4?.[0] === 'no-tent', JSON.stringify([a1, a2, a3, a4]));
+        ok('tent-said: patching a tent pitched 12 days ago (sagging) passes; pitching with one already up fails, without one passes; "the tent is up" with one passes; striking with none fails', (TENT62 ? t1 === null : true) && t2?.[0] === 'pitched-already' && t3 === null && t4?.[0] === 'no-tent' && t5 === null, JSON.stringify([t1, t2, t3, t4, t5]));
+        // a village tent: patched once it has sagged and worn thin, and a hut for a household still under canvas
+        const tb = { id: -65, kind: 'tent', v: tv.id, t: S.t - 24 * 25, patch: 0, prog: 1 }, keepB = S.buildings; S.buildings = [...keepB, tb];
+        try {
+          const pw = (n) => tw(C, { dwellers: () => 2 }, () => chkCanvasWhy(p, `patch ${p.name}'s tent`, `the canvas of ${p.name}'s tent has sagged and worn thin in ${n} days`));
+          const n1 = pw('twenty-five'), n2 = pw('ten'); tb.t = S.t - 24 * 10; const n3 = pw('ten'); tb.t = S.t - 24 * 25;
+          ok('canvas-why: patching a tent lived in, pitched 25 days ago, said "in twenty-five days" passes; "ten" fails; a tent ten days old is not worn thin', n1 === null && n2?.[0] === 'no-such-tent' && n3?.[0] === 'too-new', JSON.stringify([n1, n2, n3]));
+          const uw = `${p.name}'s household still sleeps under canvas, and a hut is ready for the next stage`;
+          const u1 = tw(C, { home: () => tb, developed: () => true }, () => chkCanvasWhy(p, 'carry thatch to a hut', uw)), u2 = tw(C, { home: () => tb, developed: () => false }, () => chkCanvasWhy(p, 'carry thatch to a hut', uw)), u3 = tw(C, { home: () => ({ kind: 'hut' }), developed: () => true }, () => chkCanvasWhy(p, 'carry thatch to a hut', uw));
+          ok('canvas-why: "X\'s household still sleeps under canvas" passes while X lives in a tent in a village of three huts or more; with fewer huts, or X under a roof, it fails', u1 === null && u2?.[0] === 'not-grown' && u3?.[0] === 'under-a-roof', JSON.stringify([u1, u2, u3]));
+          tb.strike = S.t; tb.sw = 'nobody sleeps in it any more';
+          const x1 = tw(C, { dwellers: () => 0 }, () => chkCanvasWhy(p, `strike ${p.name}'s old tent`, 'nobody sleeps in it any more')), x2 = tw(C, { dwellers: () => 3 }, () => chkCanvasWhy(p, `strike ${p.name}'s old tent`, 'nobody sleeps in it any more'));
+          const cw = `${p.name}'s hut is ready for the next stage, with a clay hearth: no stone was left to break within reach of ${tv.name}`, rocks = S.nodes.filter((o) => o.type === 'rock'), keepN = rocks.map((o) => o.n);
+          const y1 = chkCanvasWhy(p, `hang the door and beat a clay hearth: ${p.name}'s hut`, cw); for (const o of rocks) o.n = 0; const y2 = chkCanvasWhy(p, `hang the door and beat a clay hearth: ${p.name}'s hut`, cw); rocks.forEach((o, i) => { o.n = keepN[i]; });
+          const anyNear = rocks.some((o) => o.n > 0 && Math.abs(o.x - tv.x) < 62 && Math.abs(o.z - tv.z) < 62 && !C.taboo(tv, 'mine', o.x, o.z));
+          ok('canvas-why: "with a clay hearth: no stone was left to break within reach of V" fails while a rock with stone in it stands within reach, and passes once none is left', (anyNear ? y1?.[0] === 'stone-near' : y1 === null) && y2 === null, JSON.stringify([anyNear, y1, y2]));
+          ok('canvas-why: striking an old tent nobody sleeps in passes; one still slept in fails', x1 === null && x2?.[0] === 'lived-in', JSON.stringify([x1, x2]));
+        } finally { S.buildings = keepB; }
+      } else ok('tent-why: somebody grown to try it on', false, 'nobody');
     }
     return out;
   }

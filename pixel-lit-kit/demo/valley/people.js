@@ -68,7 +68,7 @@ function sped(A, p) {
 }
 function doing(p, open, A = null) {
   const w = p.why, h = A && p.hastened;
-  return html`<div class="doing${h ? ' sped' : ''}"><span class="kicker"><i class="dot" aria-hidden="true"></i> Right now${p.indoors ? ' · indoors' : ''}${h ? html` · <span class="spedtag">${px('hasten')}Hastened</span>` : ''}</span>
+  return html`<div class="doing${h ? ' sped' : ''}"><span class="kicker"><i class="dot" aria-hidden="true"></i> Right now${p.act ? html` · <b>${p.act}</b>` : ''}${p.indoors ? ' · indoors' : ''}${h ? html` · <span class="spedtag">${px('hasten')}Hastened</span>` : ''}</span>
     <p class="line">${p.now}</p>
     ${w ? because('Why?', w.because ? html`“${cap(w.because)}.”` : html`${p.name} chose to ${w.what}. No reason was recorded.`, w.at ? `Chose to ${w.what} ${w.day === 'today' ? '' : `${w.day} `}at ${w.at}.` : '') : because('Why?', 'Nothing chosen yet.')}
     ${sped(A, p)}

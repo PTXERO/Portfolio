@@ -88,7 +88,12 @@ export const REROOF = {
   shingle: [['strip the old thatch', 4, {}, 'strip'], SHINGLE_STEP],
 };
 // The steps of a building (or of a roofing under way, b.re), or of a kind of building.
-export const stepsOf = (b) => (typeof b === 'string' ? BUILD[b].steps : b.kind === 'reroof' ? REROOF[b.roof] : b.kind === 'hut' && b.roof === 'shingle' ? HUT_SHINGLED : BUILD[b.kind].steps);
+// (build 62, the second land) a hut whose village has no stone left to break within reach: the hearth is of beaten clay,
+// as a great many cottages' were, and the door hung (b.clay: when it was so decided; b.cw: why)
+export const CLAY_STEP = ['hang the door and beat a clay hearth', 4, { wood: 2 }, 'daub'];
+const withClay = (st) => st.map((s, i) => (i === 6 ? CLAY_STEP : s));
+const HUT_CLAY = withClay(BUILD.hut.steps), HUT_SHINGLED_CLAY = withClay(HUT_SHINGLED);
+export const stepsOf = (b) => (typeof b === 'string' ? BUILD[b].steps : b.kind === 'reroof' ? REROOF[b.roof] : b.kind === 'hut' && b.clay ? (b.roof === 'shingle' ? HUT_SHINGLED_CLAY : HUT_CLAY) : b.kind === 'hut' && b.roof === 'shingle' ? HUT_SHINGLED : BUILD[b.kind].steps);
 // Everything a building needs in total, and the work in it.
 export const needOf = (kind) => { const out = {}; for (const [, , m] of stepsOf(kind)) for (const k in m) out[k] = (out[k] || 0) + m[k]; return out; };
 export const hoursOf = (kind) => stepsOf(kind).reduce((a, s) => a + s[1], 0);

@@ -12,6 +12,9 @@
 //              standing when last seen), oak, water (tiles of water), good (tiles of good soil), rock, cut: [[i, hour]] }
 //     camp:  { id, v, k (piece key), x, z, t0, until, by ([ids]), logs, lean (built), fire (the last night lit), why,
 //              shut (when it was broken up), ev }
+//     (build 62) tent: { id, v, by (whose), k ('scout', 'cart', 'camp'), of (the trip or the camp), x, z, t (pitched), why
+//              (the reason, in words), seen (the last hour its owner slept in it or was at it), patch (when it was
+//              patched), fell (when, left unattended, it fell in) }: S.far.tents, the tents standing past the rim
 //   A scouting trip is kept in S.trips with kind 'far' (town.js keeps the founding trips there): { id, kind, v, by ([ids]),
 //     st ('due', 'out', 'home', 'telling', 'told', 'off' as far trips spell them: fdue fout fhome ftell fdone foff), why
 //     ([[kind, words]]), side, ex, ez (where they go out over the rim), route ([[x, z]]), walked ([[x, z]]: the map's
@@ -25,6 +28,22 @@ import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './lan
 export const REACH = 48;                       // a woodcutter looks for a tree this far either way of the village (work.js fell)
 export const REGROW = [12, 3];                 // years until a felled far tree stands grown again: a pine from seed, an oak from its stool
 export const CART = 10;                        // logs a handcart or a sledge carries
+// (build 62) Tents, the canvas anyone away from a roof sleeps under: a scout's each night out, a cart's caught out by the
+// dark, a cutter's at a logging camp; and in a village (town.js), a household's until its first house is up. Canvas in
+// the open does not last: it sags after SAG days, wants patching by PATCH, and is worn through by ROT (a patched one
+// holds out to ROT2). A tent past the rim left with nobody to sleep in it falls in after FALL days and is gone LIE days
+// after that. (days)
+export const TENT = { SAG: 10, PATCH: 20, ROT: 40, ROT2: 60, FALL: 3, LIE: 10 };
+// how worn a tent is now: 0 taut, 1 sagging, 2 patched, 3 worn through, 4 fallen in (t: the hour; tent: its record, or
+// a village tent's building)
+export function tentWear(tent, t) {
+  if (tent.fell) return 4;
+  const d = (t - tent.t) / DAY;
+  if (d >= (tent.patch ? TENT.ROT2 : TENT.ROT)) return 3;
+  return tent.patch ? 2 : d >= TENT.SAG ? 1 : 0;
+}
+export const WEAR_WORDS = ['The canvas is new and taut.', 'The canvas has begun to sag.', 'The canvas has been patched.', 'The canvas is worn through.', 'It has fallen in and is rotting where it stood.'];
+const ORDN = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 const LIVE = { fdue: 1, fout: 1, fhome: 1, ftell: 1 };
 
 // What stands on a far piece now, from its first growth (land.js) and what was cut there: [{ i, x, z, kind, age, cut }]
@@ -42,6 +61,7 @@ export function installFar(C) {
   if (!on) return;
   if (!S.far) S.far = { pc: {}, camps: [], lost: [] };
   const F = S.far; let land = null;
+  if (!F.tents) F.tents = [];                       // (build 62; a world saved before it pitched none)
   const LAND = () => land || (land = landOf(S.seed, N, 2));
   const home = (cx, cz) => cx >= 0 && cz >= 0 && cx < n && cz < n;
   const trips = () => S.trips || (S.trips = []);
@@ -148,11 +168,11 @@ export function installFar(C) {
     const names = t.by.map((id) => C.living(id)).filter(Boolean);
     for (const p of names) {
       p.farT = t.id;
-      pw = [['go out past the rim to look at the land', 0, why]];
+      pw = [['scout past the rim', 0, why]];
       planW(p, 'far', [['do', 6, 'lift'], ['fx', 'farpack'], ['go', t.ex + offset(t, p), t.ez], ['fx', 'farout', t.id], ...leg(t, p, 0)],
-        `Going out past the rim to the ${t.side} to look at the land: ${t.why[0][1]}.`);
+        `Setting out to scout past the rim to the ${t.side}: ${t.why[0][1]}.`);
     }
-    t.ev = emit('farscout', `${list(names.map((q) => nm(q)))} packed food and set out from ${v.name} to look at the land past the rim to the ${t.side}: ${why}.`, { who: t.by.slice(), v: v.id, x: t.ex, z: t.ez, because: [v.cond.bare, v.cond.crowd, v.cond.famine].filter(Boolean), w: 3, d: { trip: t.id, why: t.why } });
+    t.ev = emit('farscout', `${list(names.map((q) => nm(q)))} packed food and set out from ${v.name} to scout past the rim to the ${t.side}: ${why}.`, { who: t.by.slice(), v: v.id, x: t.ex, z: t.ez, because: [v.cond.bare, v.cond.crowd, v.cond.famine].filter(Boolean), w: 3, d: { trip: t.id, why: t.why } });
   }
   // the steps to the i-th place on the route, and the look round it; or home when the route is walked
   function leg(t, p, i) {
@@ -162,7 +182,7 @@ export function installFar(C) {
     return [['far', x + o, z], ['fx', 'farlook', t.id], ['face', x + o + 3, z - 2], ['do', Math.round(between(S, 4200, 7800)), 'survey'], ['fx', 'farsee', t.id, i]];
   }
   FX.farpack = (p) => { p.carry = ['pack', 1]; };
-  FX.farout = (p, id) => { const t = tripOf(id); if (!t) return false; p.far = [t.id, t.ex + offset(t, p), t.ez]; p.say = `Out past the rim to the ${t.side}, looking at the land.`; if (t.by[0] === p.id) t.walked.push([t.ex, t.ez]); };
+  FX.farout = (p, id) => { const t = tripOf(id); if (!t) return false; p.far = [t.id, t.ex + offset(t, p), t.ez]; p.say = `Scouting past the rim to the ${t.side}, looking at the land.`; if (t.by[0] === p.id) t.walked.push([t.ex, t.ez]); };
   // At a place on the route: the piece underfoot and those round it are looked over (the fog parts), and the next leg is
   // set going: on, or to camp for the night when the light is going, or home.
   FX.farlook = (p, id) => {
@@ -180,12 +200,23 @@ export function installFar(C) {
     const r = F.pc[farKey(pieceOf(p.x), pieceOf(p.z))];
     if (r && r.rock > 60 && danger(p, t, 'fall', 0.01)) return false;
     const c = C.sun(), late = c.h >= c.down - 0.6 || c.h < c.up;
-    p.task.steps.splice(p.task.i + 1, 0, ...(late ? campSteps(t, p, i + 1) : []), ...(late ? [] : leg(t, p, i + 1)));
+    if (!late) { p.task.steps.splice(p.task.i + 1, 0, ...leg(t, p, i + 1)); return; }
+    // (build 62) the light is going: a night out, in a tent, chosen now and for this reason
+    const v = village(t.v), why = nightWhy(t, p, v);
+    pw = [['pitch a tent for the night', 0, why]];
+    planW(p, 'far', [['far', p.x, p.z], ...campSteps(t, p, i + 1)], 'Making camp for the night, out past the rim.');
   };
-  // a night out: a fire laid from what lies about, food from the pack, and sleep on the ground by it
+  // (build 62) why a scout pitched a tent where they did: the night came on, which day out from home it is, and how far
+  // past the rim they are
+  function nightWhy(t, p, v) {
+    const d = Math.floor((S.t - t.t0) / DAY);
+    return `the night came on ${d < ORDN.length ? `the ${ORDN[d]} day` : 'more than ten days'} out from ${v ? v.name : 'home'}, ${farWords(past(p.x, p.z))}`;
+  }
+  // a night out: a fire laid from what lies about, a tent pitched by it, food from the pack, and sleep in the tent; struck
+  // at first light (build 62: before, they slept on the ground)
   function campSteps(t, p, next) {
     const c = C.sun(), dawn = ((c.up + 0.2 - c.h + 48) % 24) * 3600;
-    return [['fx', 'camp', t.id], ['do', 360, 'pick'], ['do', 240, 'tend'], ['do', 900, 'eat'], ['fx', 'campsleep', t.id], ['do', Math.max(1800, Math.round(dawn - 1500)), 'sleep'], ['fx', 'campwake', t.id, next]];
+    return [['fx', 'camp', t.id], ['do', 360, 'pick'], ['do', 240, 'tend'], ['fx', 'pitching'], ['do', 540, 'pitch'], ['fx', 'pitch', 'scout', t.id], ['do', 900, 'eat'], ['fx', 'campsleep', t.id], ['do', Math.max(1800, Math.round(dawn - 2100)), 'sleep'], ['fx', 'campwake', t.id, next]];
   }
   FX.camp = (p, id) => {
     const t = tripOf(id); if (!t) return false;
@@ -193,15 +224,61 @@ export function installFar(C) {
     if (!last || S.t - last[2] > 10) { t.camps.push([Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10 + 0.8, Math.floor(S.t)]); C.treeRev++; }
     p.say = 'Making camp for the night: a fire, and food from the pack.';
   };
-  FX.campsleep = (p) => { p.asleep = true; p.say = 'Sleeping rough by the fire, out past the rim.'; };
+  FX.campsleep = (p) => { const tn = tentOf(p); if (tn) tn.seen = Math.floor(S.t); p.asleep = true; p.say = tn ? `Asleep in a tent, out past the rim to the ${sideOf(tn.x, tn.z)}.` : 'Sleeping rough by the fire, out past the rim.'; };
   FX.campwake = (p, id, next) => {
     p.asleep = false; const t = tripOf(id); if (!t) return false;
     const cold = S.weather.temp < -2 ? 0.03 * (p.coat > 0 ? 0.5 : 1) : 0, wolves = S.packs.some((pk) => !pk.gone) ? 0.025 : 0.008;
     if (cold && danger(p, t, 'cold', cold)) return false;
     if (danger(p, t, 'wolves', wolves)) return false;
-    p.say = `Out past the rim to the ${t.side}, looking at the land.`;
+    // (build 62) the tent struck at first light, and on
+    const tn = tentOf(p);
+    if (tn) { p.say = 'Striking the tent at first light.'; p.task.steps.splice(p.task.i + 1, 0, ['do', 420, 'strike'], ['fx', 'strike'], ...leg(t, p, next)); return; }
+    p.say = `Scouting past the rim to the ${t.side}, looking at the land.`;
     p.task.steps.splice(p.task.i + 1, 0, ...leg(t, p, next));
   };
+  // --- (build 62) tents past the rim --------------------------------------------------------------------------------------
+  // Whoever sleeps away from a roof pitches a tent (a few pegs, a pole and the canvas: steps 'pitch', and 'strike' to take it
+  // down and roll it). Each keeps the reason it was pitched for. A scout's or a carter's is struck at first light; a
+  // cutter's at a camp stands until the camp is broken up. One left with nobody to sleep in it (its owner lost, or gone
+  // home another way) falls in after TENT.FALL days and is gone TENT.LIE days later.
+  const tentOf = (p) => F.tents.find((tn) => tn.by === p.id && !tn.fell) || null;
+  FX.pitching = (p) => { p.say = 'Pitching a tent for the night, out past the rim.'; };
+  FX.pitch = (p, k, of) => {
+    if (tentOf(p)) return;
+    const why = p.why && p.why[0] && p.why[0][0].startsWith('pitch a tent') ? p.why[0][2] : '';
+    const tn = { id: S.next++, v: p.village, by: p.id, k, of: of || 0, x: Math.round((p.x + 0.9) * 10) / 10, z: Math.round((p.z - 0.5) * 10) / 10, t: Math.floor(S.t), why, seen: Math.floor(S.t), patch: 0, fell: 0 };
+    F.tents.push(tn); C.treeRev++;
+    note(p, why ? `Pitched a tent: ${why}.` : 'Pitched a tent.');
+    p.say = k === 'camp' ? 'The tent is up, by the camp.' : 'The tent is up. Food from the pack, then sleep.';
+  };
+  FX.striking = (p) => { p.say = 'Striking the tent and rolling it up.'; };
+  FX.patching = (p) => { p.say = 'Patching the tent: the canvas has begun to sag and wear.'; };
+  FX.strike = (p) => {
+    const tn = tentOf(p); if (!tn) return; F.tents.splice(F.tents.indexOf(tn), 1); C.treeRev++; note(p, 'Struck the tent and rolled it up.');
+    const t = p.farT && tripOf(p.farT), c = p.carry;
+    p.say = c && (c[0] === 'cart' || c[0] === 'sledge') && c[1] > 0 ? `Hauling ${num(c[1])} logs home on the ${c[0]}.` : t && t.st === 'fout' ? `Scouting past the rim to the ${t.side}, looking at the land.` : 'Walking back in over the rim.';
+  };
+  FX.tentsleep = (p) => { const tn = tentOf(p); if (tn) tn.seen = Math.floor(S.t); p.asleep = true; p.say = tn ? `Asleep in a tent, out past the rim to the ${sideOf(tn.x, tn.z)}.` : 'Sleeping rough by the fire, out past the rim.'; };
+  // patched by its owner at a camp, the evening it is found worn thin
+  FX.patch = (p) => { const tn = tentOf(p); if (!tn || tn.patch) return; tn.patch = Math.floor(S.t); C.treeRev++; note(p, 'Patched the tent where the canvas had worn thin.'); };
+  // once a day: a tent nobody has slept in or come back to falls in, and in time is gone
+  function tentsDaily() {
+    for (const tn of F.tents) {
+      const q = C.living(tn.by), by = q && !q.lost && q.far && dist(q.x, q.z, tn.x, tn.z) < 30;
+      if (by) tn.seen = Math.floor(S.t);
+      if (!tn.fell && S.t - tn.seen > TENT.FALL * DAY) { tn.fell = Math.floor(S.t); C.treeRev++; }
+    }
+    const n = F.tents.length; F.tents = F.tents.filter((tn) => !tn.fell || S.t - tn.fell < TENT.LIE * DAY); if (F.tents.length !== n) C.treeRev++;
+  }
+  // a night out for a cart caught past the rim by the dark: a tent by the loaded cart, food from the pack, and on at first
+  // light (the rest of the trip as it was)
+  function cartNight(p, v) {
+    const c = C.sun(), dawn = ((c.up + 0.1 - c.h + 48) % 24) * 3600, rest = p.task.steps.slice(p.task.i + 1), k = p.task.k, j = p.task.j, tree = p.task.tree;
+    pw = [['pitch a tent for the night', 0, `the night came on with the ${p.carry[0]} loaded, ${farWords(past(p.x, p.z))} from ${v.name}`]];
+    planW(p, k, [['far', p.x, p.z], ['fx', 'pitching'], ['do', 540, 'pitch'], ['fx', 'pitch', 'cart', 0], ['do', 600, 'eat'], ['fx', 'tentsleep'], ['do', Math.max(1800, Math.round(dawn - 1500)), 'sleep'], ['fx', 'campup'], ['fx', 'striking'], ['do', 420, 'strike'], ['fx', 'strike'], ...rest], 'Making camp for the night, out past the rim.');
+    if (p.task) Object.assign(p.task, { j, tree });
+  }
+
   // Lost out there: to the cold, the wolves, or a fall among the rocks. A companion on the trip saw it and carries it
   // home; alone, nobody knows what became of them, and the village waits.
   function danger(p, t, cause, odds) {
@@ -214,13 +291,13 @@ export function installFar(C) {
     if (mate) { const how = cause === 'wolves' ? `The wolves took ${p.name} in the night` : cause === 'cold' ? `${p.name} did not wake from the cold` : `${p.name} fell among the rocks and did not get up`; note(mate, `${how}. I must go home and tell of it.`); mate.say = `${how}. Going home to tell of it.`; const mt = mate.task; if (mt) { mt.steps.splice(mt.i + 1); mt.steps.push(...leg(t, mate, t.route.length)); } }
     return true;
   }
-  FX.farin = (p, id) => { p.far = null; p.farT = 0; if (p.carry && p.carry[0] === 'pack') p.carry = null; const t = id && tripOf(id); if (t && t.by[0] === p.id) t.walked.push([t.ex, t.ez]); if (t) p.say = `Walking home to ${village(t.v)?.name ?? 'the village'} from past the rim.`; };
+  FX.farin = (p, id) => { p.far = null; p.farT = 0; if (p.carry && p.carry[0] === 'pack') p.carry = null; const t = id && tripOf(id); if (t && t.by[0] === p.id) t.walked.push([t.ex, t.ez]); if (t) p.say = `Walking home to ${village(t.v)?.name ?? 'the village'} from scouting past the rim.`; };
   FX.farhome = (p, id) => {
     const t = tripOf(id); if (!t) return; const v = village(t.v);
     if (t.st === 'fout') { t.st = 'fhome'; t.home = S.t; t.saw = sawOf(t); t.said = sawWords(t, v); }
     C.look(p, v, true);
-    note(p, t.lost.some((l) => l[5] === p.id) ? `Home from past the rim. I must tell them what happened out there.` : `Home from past the rim. I will tell of it at the fire this evening.`);
-    p.say = `Back from the land past the rim to the ${t.side}.`;
+    note(p, t.lost.some((l) => l[5] === p.id) ? `Home from scouting past the rim. I must tell them what happened out there.` : `Home from scouting past the rim. I will tell of it at the fire this evening.`);
+    p.say = `Back from scouting past the rim to the ${t.side}.`;
   };
   // what the trip saw: the best wood, water, good ground, among the pieces looked over
   function sawOf(t) {
@@ -255,8 +332,8 @@ export function installFar(C) {
       if (q === p || q.gone || q.lost || q.far || q.village !== v.id || q.age < 4 || q.asleep || q.sick || q.io || (q.task && HEAR.has(q.task.k)) || (q.carry && q.carry[0] === 'body')) continue;
       C.locate(q); if (dist(q.x, q.z, v.x, v.z) > 40) continue;
       const pn = C.callName(q, p);
-      pw = [['go and listen', 0, `${pn} walked out past the rim and is telling of it`]];
-      planW(q, 'listen', [['go', ...C.seat(q, v, 2.4 + (q.id % 4) * 0.45)], ['face', p.x, p.z], ['fx', 'company', 'tale', p.id], ['do', dur + 20 + (q.id % 5) * 6, 'sit']], `${pn} is back from past the rim. Going to hear what ${he} saw.`);
+      pw = [['go and listen', 0, `${pn} went scouting past the rim and is telling of it`]];
+      planW(q, 'listen', [['go', ...C.seat(q, v, 2.4 + (q.id % 4) * 0.45)], ['face', p.x, p.z], ['fx', 'company', 'tale', p.id], ['do', dur + 20 + (q.id % 5) * 6, 'sit']], `${pn} is back from scouting past the rim. Going to hear what ${he} saw.`);
       if (q.task && q.task.k === 'listen') C.hold(p, q);
     }
   };
@@ -270,14 +347,14 @@ export function installFar(C) {
     t.heard = ears.map((q) => q.id); t.st = 'fdone'; t.end = S.t;
     const gone = t.lost.filter((l) => l[5] === p.id).map((l) => C.living(l[0])).filter(Boolean);
     for (const q of gone) mourn(q, t, p);
-    t.told = emit('fartold', `${nm(p)} came back from past the rim to the ${t.side} and told of it at the fire in ${v.name}: ${t.said}. ${cap(num(ears.length))} heard it.`, { who: [p.id], v: v.id, x: t.ex, z: t.ez, because: [t.ev], w: 2, d: { trip: t.id, n: ears.length, saw: t.saw } });
+    t.told = emit('fartold', `${nm(p)} came back from scouting past the rim to the ${t.side} and told of it at the fire in ${v.name}: ${t.said}. ${cap(num(ears.length))} heard it.`, { who: [p.id], v: v.id, x: t.ex, z: t.ez, because: [t.ev], w: 2, d: { trip: t.id, n: ears.length, saw: t.saw } });
     C.note(p, `I told of the land past the rim. ${cap(num(ears.length))} heard it.`);
   };
   // the dead out there, as the village learns of it: from the one who saw it, or when it gives up waiting
   function mourn(q, t, by) {
     const l = t.lost.find((x) => x[0] === q.id), v = village(t.v), cause = l ? l[1] : '';
     const how = cause === 'wolves' ? 'killed by wolves' : cause === 'cold' ? 'of the cold' : cause === 'fall' ? 'in a fall among the rocks' : '';
-    const text = by ? `${nm(q)} ${cause === 'wolves' ? 'was' : 'died'} ${how} out past the rim to the ${t.side}, aged ${C.years(q)}. ${by.name} came home and told of it.` : `${nm(q)} never came back from past the rim to the ${t.side}. ${v ? v.name : 'The village'} waited ${num(Math.round((S.t - t.t0) / DAY))} days and mourned ${q.sex === 'f' ? 'her' : 'him'}.`;
+    const text = by ? `${nm(q)} ${cause === 'wolves' ? 'was' : 'died'} ${how} out past the rim to the ${t.side}, aged ${C.years(q)}. ${by.name} came home and told of it.` : `${nm(q)} never came back from scouting past the rim to the ${t.side}. ${v ? v.name : 'The village'} waited ${num(Math.round((S.t - t.t0) / DAY))} days and mourned ${q.sex === 'f' ? 'her' : 'him'}.`;
     q.far = null; q.lost = 0; q.x = t.ex; q.z = t.ez;
     const e = C.die(q, by ? `${how} out past the rim` : 'out past the rim, nobody knows how', t.ev, { text, place: null, because: [t.ev] });
     S.bodies = S.bodies.filter((b) => b.id !== q.id);                         // (nobody brought the body home)
@@ -307,7 +384,7 @@ export function installFar(C) {
         else if (!t.by.some((id) => { const q = C.living(id); return q && !q.lost; })) {
           // every one of them gone: the village waits, and after five days past when they were looked for, mourns
           if (S.t - t.t0 > 8 * DAY) { for (const id of t.by) { const q = C.living(id); if (q && q.lost) mourn(q, t, null); } off(); }
-          else if (!t.wait && S.t - t.t0 > 4 * DAY) { t.wait = emit('farwait', `${v.name} waits for ${list(t.by.map((id) => C.anyone(id)?.name ?? 'them'))}, out past the rim to the ${t.side} for ${num(Math.floor((S.t - t.t0) / DAY))} days.`, { who: t.by.slice(), v: v.id, x: t.ex, z: t.ez, because: [t.ev], w: 2, d: { trip: t.id } }); }
+          else if (!t.wait && S.t - t.t0 > 4 * DAY) { t.wait = emit('farwait', `${v.name} waits for ${list(t.by.map((id) => C.anyone(id)?.name ?? 'them'))}, out scouting past the rim to the ${t.side} for ${num(Math.floor((S.t - t.t0) / DAY))} days.`, { who: t.by.slice(), v: v.id, x: t.ex, z: t.ez, because: [t.ev], w: 2, d: { trip: t.id } }); }
         }
       } else if (t.st === 'fhome') {
         const p = t.by.map((id) => C.living(id)).find((q) => q && !q.lost && !q.far && q.village === v.id);
@@ -320,6 +397,7 @@ export function installFar(C) {
       }
     }
     camps(c);
+    if (Math.round(S.t) % 24 === 10) tentsDaily();
   };
 
   // --- a scout out past the rim choosing again (a plan of theirs cut short): back to it, or home ------------------------
@@ -337,8 +415,11 @@ export function installFar(C) {
     const cm = p.camp && campOf(p.camp);
     if (cm && !cm.shut) return campPlan(p, cm);
     const t = p.farT && tripOf(p.farT);
-    if (t && t.st === 'fout') { const i = t.route.reduce((b, q, k) => (dist(q[0], q[1], p.x, p.z) < dist(t.route[b][0], t.route[b][1], p.x, p.z) ? k : b), 0); pw = [['go on looking at the land past the rim', 0, t.why[0][1]]]; planW(p, 'far', leg(t, p, i + 1), `Out past the rim to the ${t.side}, looking at the land.`); return true; }
-    const ex = p.far; pw = [['walk back in over the rim', 0, 'I was out past the rim with nothing more to do there']];
+    if (t && t.st === 'fout') { const i = t.route.reduce((b, q, k) => (dist(q[0], q[1], p.x, p.z) < dist(t.route[b][0], t.route[b][1], p.x, p.z) ? k : b), 0); pw = [['go on scouting past the rim', 0, t.why[0][1]]]; planW(p, 'far', leg(t, p, i + 1), `Scouting past the rim to the ${t.side}, looking at the land.`); return true; }
+    const ex = p.far, tn = tentOf(p);
+    // (build 62) a tent of theirs standing out here (a camp broken up): struck and rolled first
+    if (tn && tn.k === 'camp') { const c2 = campOf(tn.of), ill = c2 && !c2.shut; pw = [['strike the tent', 0, ill ? 'I was not well enough to stay on at the camp' : 'the camp past the rim was broken up']]; planW(p, 'far', [['far', tn.x - 0.9, tn.z + 0.5], ['face', tn.x, tn.z], ['fx', 'striking'], ['do', 420, 'strike'], ['fx', 'strike'], ['far', ex[1], ex[2]], ['fx', 'farin', 0]], ill ? 'Striking my tent: I am not well enough to stay at the camp.' : 'Striking my tent: the camp is broken up.'); return true; }
+    pw = [['walk back in over the rim', 0, 'I was out past the rim with nothing more to do there']];
     planW(p, 'far', [['far', ex[1], ex[2]], ['fx', 'farin', 0]], 'Walking back in over the rim.'); return true;
   };
 
@@ -428,7 +509,12 @@ export function installFar(C) {
     C.flash.push({ fell: -1, x: t.x, z: t.z, dir: p.x <= t.x ? 1 : -1, kind: t.kind, size: t.age >= 30 ? 1 : 0 });
     C.learn(p, 'wood', 'wood', t.age >= 30 ? 0.36 : 0.2); note(p, 'Timber! Down it comes.');
   };
-  FX.farload = (p, k) => { if (!p.carry || (p.carry[0] !== 'cart' && p.carry[0] !== 'sledge')) return false; p.carry = [p.carry[0], p.carry[1] + k]; p.say = `Hauling ${num(p.carry[1])} logs home on the ${p.carry[0]}.`; };
+  FX.farload = (p, k) => {
+    if (!p.carry || (p.carry[0] !== 'cart' && p.carry[0] !== 'sledge')) return false; p.carry = [p.carry[0], p.carry[1] + k]; p.say = `Hauling ${num(p.carry[1])} logs home on the ${p.carry[0]}.`;
+    // (build 62) loaded past the rim as the dark comes on: a night in a tent there, and home in the morning
+    const c = C.sun(), v = village(p.village); if (p.far && v && (c.h >= c.down - 0.3 || c.h < c.up - 0.5) && outside(p.x, p.z)) cartNight(p, v);
+  };
+  const outside = (x, z) => past(x, z) > 0;
   FX.farunload = (p, cid) => {
     const v = village(p.village); if (!p.carry || (p.carry[0] !== 'cart' && p.carry[0] !== 'sledge')) return false;
     const [how, k, from] = p.carry; p.carry = null; if (k < 1) return;
@@ -479,13 +565,16 @@ export function installFar(C) {
     const v = village(cm.v), c = C.sun(), r = F.pc[cm.k];
     if (!v || p.sick || p.wounds.some((w) => w.sev > 0.5)) { p.camp = 0; return C.farDecide(p); }
     if (c.h >= c.down - 0.4 || c.h < c.up - 0.2) {
-      const dawn = ((c.up + 0.1 - c.h + 48) % 24) * 3600;
-      pw = [['sleep at the camp', 0, 'the light was gone and the camp is a long walk from home']];
-      planW(p, 'far', [['far', cm.x + (p.id % 3 - 1) * 1.1, cm.z + 0.9], ['fx', 'campfire', cm.id], ['do', 300, 'tend'], ['do', 900, 'eat'], ['fx', 'campsleep', 0], ['do', Math.max(1800, Math.round(dawn - 1200)), 'sleep'], ['fx', 'campup']], 'At the camp past the rim for the night.');
+      const dawn = ((c.up + 0.1 - c.h + 48) % 24) * 3600, tn = tentOf(p);
+      // (build 62) a tent of their own at the camp: pitched the first night, slept in after, patched once it sags
+      const at = tn ? [tn.x - 0.9, tn.z + 0.5] : [cm.x + (p.id % 3 - 1) * 2.2 - 0.9, cm.z + 2.6];
+      const pitch = tn ? (tentWear(tn, S.t) === 1 ? [['fx', 'patching'], ['do', 900, 'sew'], ['fx', 'patch']] : []) : [['fx', 'pitching'], ['do', 540, 'pitch'], ['fx', 'pitch', 'camp', cm.id]];
+      pw = tn ? [['sleep at the camp', 0, 'the light was gone and the camp is a long walk from home']] : [['pitch a tent at the camp', 0, `I am to stay at the logging camp ${farWords(past(cm.x, cm.z))} until it is broken up, and the light was going`]];
+      planW(p, 'far', [['far', cm.x + (p.id % 3 - 1) * 1.1, cm.z + 0.9], ['fx', 'campfire', cm.id], ['do', 300, 'tend'], ['do', 900, 'eat'], ['far', ...at], ...pitch, ['fx', 'tentsleep'], ['do', Math.max(1800, Math.round(dawn - 1500)), 'sleep'], ['fx', 'campup']], tn ? 'At the camp past the rim for the night.' : 'At the camp past the rim for the night: a tent to pitch.');
       return true;
     }
     const pc = r && LAND().piece(r.cx, r.cz), g = pc ? grownOf(farTrees(S, pc, r)).filter((t) => !S.people.some((q) => q !== p && q.task && q.task.tree === `${r.cx},${r.cz},${t.i}`)) : [];
-    if (!g.length) { pw = [['walk home from the camp', 0, 'no grown tree was left standing near the camp']]; planW(p, 'far', [['far', p.far[1], p.far[2]], ['fx', 'farin', 0], ['go', v.sx, v.sz]], 'Walking home from the camp: the wood about it is cut.'); p.camp = 0; return true; }
+    if (!g.length) { const tn = tentOf(p), st = tn ? [['far', tn.x - 0.9, tn.z + 0.5], ['face', tn.x, tn.z], ['fx', 'striking'], ['do', 420, 'strike'], ['fx', 'strike']] : []; pw = [['walk home from the camp', 0, 'no grown tree was left standing near the camp']]; planW(p, 'far', [...st, ['far', p.far[1], p.far[2]], ['fx', 'farin', 0], ['go', v.sx, v.sz]], 'Walking home from the camp: the wood about it is cut.'); p.camp = 0; return true; }
     const tr = best(g, (t) => -dist(t.x, t.z, cm.x, cm.z)), sd = p.x <= tr.x ? -0.6 : 0.6;
     pw = [['fell a tree at the camp', 0, cm.why]];
     planW(p, 'far', [['far', tr.x + sd, tr.z + 0.35], ...fellSteps(p, v, r, tr).filter((s) => !(s[0] === 'fx' && s[1] === 'farload')), ['far', cm.x + 0.8, cm.z - 0.6], ['do', 240, 'lift'], ['fx', 'campstack', cm.id, tr.age >= 30 ? CART : 4]], `Felling a tree at the camp past the rim: ${cm.why}.`);
@@ -493,7 +582,7 @@ export function installFar(C) {
     return true;
   }
   FX.campfire = (p, id) => { const cm = campOf(id); if (cm) { cm.fire = Math.floor(S.t); C.treeRev++; } };
-  FX.campup = (p) => { p.asleep = false; };
+  FX.campup = (p) => { p.asleep = false; const tn = tentOf(p); if (tn) tn.seen = Math.floor(S.t); };
   FX.campstack = (p, id, k) => { const cm = campOf(id); if (!cm) return false; cm.logs += k; C.treeRev++; p.say = `${cap(num(Math.floor(cm.logs)))} logs stacked at the camp.`; };
   FX.campload = (p, id) => { const cm = campOf(id); if (!cm || !p.carry) return false; const k = Math.min(CART, Math.floor(cm.logs)); if (k < 1) { note(p, 'Nothing stacked at the camp.'); return false; } cm.logs -= k; p.carry = [p.carry[0], k]; C.treeRev++; p.say = `Hauling ${num(k)} logs home from the camp on the ${p.carry[0]}.`; };
 

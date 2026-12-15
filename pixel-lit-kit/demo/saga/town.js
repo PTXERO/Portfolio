@@ -6,6 +6,7 @@ import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=60';
 import { BUILD } from './build.js?b=60';
 import { num } from './legends.js?b=60';
 import { shapeVillage, shapeBuilding } from './shape.js?b=60';
+import { TENT, tentWear } from './far.js?b=60';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -137,7 +138,7 @@ export function installTown(C) {
   // --- choosing ground ------------------------------------------------------------
   // One person looks over every place the thing could stand and weighs each by what they care about.
   // Returns the spot and, in words, what set it apart from the rest.
-  const homes = (v, all = false) => S.buildings.filter((b) => b.v === v.id && BUILD[b.kind].home && (all ? !b.gave : b.prog >= 1));
+  const homes = (v, all = false) => S.buildings.filter((b) => b.v === v.id && BUILD[b.kind].home && (all ? !b.gave : b.prog >= 1) && !b.strike);      // (build 62: a tent to be struck is nobody's home)
   function chooseSite(p, v, kind) {
     const c = BUILD[kind], W = WEIGH[kind](p), keys = Object.keys(W), maxR = Math.round(Math.min(28, RANGE[kind] + Math.sqrt(v.pop) * 1.6)), minR = kind === 'field' ? 4 : 2;
     const hx = v.x + 0.5, hz = v.z + 0.5, hs = homes(v, true), own = C.home(p), liked = [], foes = [];
@@ -284,14 +285,15 @@ export function installTown(C) {
   const dwellers = (b) => S.people.filter((p) => p.home === b.id && !p.gone).length;
   const household = (p) => S.people.filter((q) => !q.gone && q.village === p.village && (q === p || q.id === p.spouse || (q.hh && q.hh === p.hh) || (q.age < ADULT && (q.mother === p.id || q.father === p.id || q.guardian === p.id || q.mother === p.spouse || q.father === p.spouse))));
   // (build 40) a home with room for n more, the emptiest (a household a god sends is taken in only under a roof, in the cold)
-  C.roomFor = (v, n) => best(homes(v).filter((h) => BUILD[h.kind].cap - dwellers(h) >= n), (h) => -dwellers(h) * 10 - h.id / 1e6);
+  const tentLast = (h) => ((S.gen || 1) >= 2 && h.kind === 'tent' ? 100 : 0);      // (build 62, the second land: under a roof before under canvas)
+  C.roomFor = (v, n) => best(homes(v).filter((h) => BUILD[h.kind].cap - dwellers(h) >= n), (h) => -dwellers(h) * 10 - h.id / 1e6 - tentLast(h));
   function rehouse(v) {                                                     // put the homeless under any roof with room; returns how many are still without
     const hs = homes(v); let out = 0;
     for (const p of C.members(v)) {
       if (p.home && hs.some((b) => b.id === p.home)) continue; p.home = 0;
       const sp = C.living(p.spouse), par = C.living(p.mother) || C.living(p.father) || C.living(p.guardian);
       const want = (sp && sp.home && sp.village === v.id ? sp.home : 0) || (p.age < ADULT && par && par.village === v.id ? par.home : 0);
-      const b = hs.find((h) => h.id === want && dwellers(h) < BUILD[h.kind].cap + 2) || (p.age < ADULT || p.age > ELDER ? best(hs.filter((h) => dwellers(h) < BUILD[h.kind].cap), (h) => -dwellers(h)) : null);
+      const b = hs.find((h) => h.id === want && dwellers(h) < BUILD[h.kind].cap + 2) || (p.age < ADULT || p.age > ELDER ? best(hs.filter((h) => dwellers(h) < BUILD[h.kind].cap), (h) => -dwellers(h) - tentLast(h)) : null);
       if (b) p.home = b.id; else out++;
     }
     return out;
@@ -300,7 +302,7 @@ export function installTown(C) {
   function moveIn(v, b) {
     const who = C.living(b.owner); if (!who || who.village !== v.id) { rehouse(v); return null; }
     const old = new Set(); for (const p of household(who)) { if (p.home) old.add(p.home); p.home = b.id; p.hh = who.hh || who.id; p.lk++; C.touch(p); }
-    if (b.kind === 'hut') for (const id of old) { const h = building(id); if (h && h.kind === 'tent' && !dwellers(h)) strike(h); }      // strike the empty tent
+    if (b.kind === 'hut') for (const id of old) { const h = building(id); if (h && h.kind === 'tent' && !dwellers(h)) { if ((S.gen || 1) >= 2) toStrike(h, `${who.name}'s household moved into the new hut`); else strike(h); } }      // strike the empty tent (build 62, the second land: by hand)
     return who;
   }
   // (a tent nobody lives in any more is struck; whoever is still in it, or in its doorway, finds themselves out of doors and
@@ -309,12 +311,33 @@ export function installTown(C) {
     const inside = S.people.filter((p) => !p.gone && (p.in === h.id || (p.io && p.io[0] === h.id))); razed(h);
     for (const p of inside) { if (p.gone || p.age < WALKS) continue; note(p, 'The tent has been taken down.'); C.drop(p); }
   }
+  // (build 62, the second land) a tent nobody sleeps in is to be struck: a job for the village (work.js), with the reason;
+  // one nobody gets to in TENT.FALL days falls in where it stands and is gone
+  function toStrike(h, why) { if (h.strike) return; h.strike = S.t; h.sw = why; C.buildRev++; const v = village(h.v); if (v) C.postJobs(v); }
+  C.strikeTent = (p, h) => { if (!h || h.kind !== 'tent') return false; strike(h); note(p, 'Struck the old tent and rolled up the canvas.'); C.learn(p, null, 'haul', 0.05); return true; };
+  // once a day (townDaily): the tents of a village of the second land. An empty one is to be struck. A household under
+  // canvas in a village that has grown past its first roofs (DEVELOPED huts standing) wants a house of its own first of
+  // all: the wish for one grows as a household with no roof's does, and it may mark out ground whatever else is being
+  // built (WANT roof). A worn tent is patched (work.js), and one worn through lets the weather in.
+  const DEVELOPED = 3;
+  C.developed = (v) => built(v, 'hut').length >= DEVELOPED;
+  function tentsDaily(v, wet) {
+    const dev = C.developed(v);
+    for (const h of S.buildings.filter((b) => b.v === v.id && b.kind === 'tent' && b.prog >= 1)) {
+      const n = dwellers(h);
+      if (h.strike) { if (n) { h.strike = 0; h.sw = ''; } else if (S.t - h.strike > TENT.FALL * DAY) { strike(h); continue; } }
+      if (!n) { toStrike(h, 'nobody sleeps in it any more'); continue; }
+      if (tentWear(h, S.t) === 3) for (const q of S.people) if (!q.gone && q.home === h.id && q.age >= ADULT) { gripe(q, 'roof', wet ? 0.25 : 0.1); if (wet) note(q, 'The rain came through the worn canvas.'); }
+      if (dev) for (const q of S.people) if (!q.gone && q.home === h.id && q.age >= ADULT && !(q.proj && building(q.proj)?.kind === 'hut')) gripe(q, 'roof', 0.3);
+    }
+  }
+  C.underCanvas = (p, v) => (S.gen || 1) >= 2 && C.home(p)?.kind === 'tent' && C.developed(v);
   Object.assign(C, { rehouse, moveIn, dwellers, household });
 
   // --- projects: a gripe that has built up far enough makes somebody act ------------
   const WANT = [
     ['tent', 'tent', (p, v, X) => !C.home(p)],
-    ['roof', 'hut', (p, v, X) => X.homes < X.homeLimit && (!C.home(p) || C.home(p).kind !== 'hut' || dwellers(C.home(p)) > BUILD.hut.cap || (p.spouse && C.home(p).owner !== p.id && C.home(p).owner !== p.spouse))],
+    ['roof', 'hut', (p, v, X) => (X.homes < X.homeLimit || C.underCanvas(p, v)) && (!C.home(p) || C.home(p).kind !== 'hut' || dwellers(C.home(p)) > BUILD.hut.cap || (p.spouse && C.home(p).owner !== p.id && C.home(p).owner !== p.spouse))],
     ['seed', 'field', (p, v, X) => (X.doy >= 325 || X.doy <= 105) && X.fields < fieldsWanted(v) && X.fieldSites < 3],
     ['sheep', 'pen', (p, v, X) => !v.has.pen && !X.kinds.pen && X.sheep > 0 && X.other < X.limit],
     ['bread', 'oven', (p, v, X) => !v.has.oven && !X.kinds.oven && X.other < X.limit],
@@ -901,6 +924,7 @@ export function installTown(C) {
       if (p.coat <= 0 && W.base < 8) gripe(p, 'cold', 0.08);
     }
     C.roofDaily(v);
+    if ((S.gen || 1) >= 2) tentsDaily(v, wet);
     if (cal.doy >= 330 || cal.doy <= 95) { const fields = S.buildings.filter((b) => b.v === v.id && b.kind === 'field').length; if (fields < fieldsWanted(v)) for (const p of farmers) { gripe(p, 'seed', 0.5); if (p.gripe.seed >= 1) note(p, `${fields} fields will not feed ${v.pop} of us. We need ${fieldsWanted(v)}.`); } }
     // feast days
     const fest = C.festivalToday(v);
@@ -999,14 +1023,35 @@ export function installTown(C) {
     trips.push(t); v.trip = t.id;
   }
   const free0 = (v, s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && dist(s.x, s.z, v.x, v.z) < 75 && L.occ[s.z * N + s.x] === 0 && T.path(v.sx, v.sz, s.x + 0.5, s.z + 0.5).length > 2;
+  // (build 62, the second land) How far apart villages stand. A village's fields reach RANGE.field (17 m) from its fire;
+  // two villages want their own fields and a strip of common wood and pasture between them, about ten metres: 44 m from
+  // fire to fire. That is the land's own scale for what open-field villages were in fact: each ringed by its fields out to
+  // a kilometre or so, and its neighbours two or three kilometres off (17 m of fields here for a kilometre there: 44 m is
+  // some two and a half kilometres, a mile and a half). It holds against every village that stands, not only the one the
+  // party leaves. The ground is looked for over the whole valley (not only the sixty best places it offered when it was
+  // young, which lie together near its middle), up to APART_MAX from home, a day's walk out and back; where none lies far
+  // enough from every village, nobody goes, and the village waits (or its scouts look past the rim: far.js).
+  const APART = 44, APART_MAX = 110;
+  C.APART = APART;
+  const apart = (s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) >= APART);
+  let places = null;      // (every place in the valley a village could stand: grass, with water within 11 m; worked out once)
+  const placesOf = () => {
+    if (places) return places; places = [];
+    const at = (x, z) => (x < 0 || z < 0 || x >= N || z >= N ? WATER : L.kind[z * N + x]), near = (cx, cz, r, test) => { let n = 0; for (let z = cz - r; z <= cz + r; z += 2) for (let x = cx - r; x <= cx + r; x += 2) if (test(x, z)) n++; return n; };
+    for (let z = 11; z < N - 10; z += 3) for (let x = 11; x < N - 10; x += 3) if (near(x, z, 5, (a, b) => at(a, b) !== GRASS) <= 2 && near(x, z, 11, (a, b) => at(a, b) <= SHALLOW) > 0) places.push({ x, z });
+    return places;
+  };
+  const free2 = (v, s) => apart(s) && dist(s.x, s.z, v.x, v.z) <= APART_MAX && L.occ[s.z * N + s.x] === 0;
+  C.groundFree = (v, x, z) => free2(v, { x, z }) && T.path(v.sx, v.sz, x + 0.5, z + 0.5).length > 2;
   // (build 60, the second land: the ground is weighed, not taken in the order the land first offered it: the wood about it
   // and a far wood the village knows near it, water, deer grazing, the soil; the best of those free, counted once a day)
   let groundMemo = null;
   const freeGround = (v) => {
     if (!(S.gen >= 2)) return S.sites.find((s) => free0(v, s));
     const day = Math.floor(S.t / 24); if (groundMemo && groundMemo.day === day && groundMemo.v === v.id && groundMemo.n === S.villages.length) return groundMemo.s;
-    const ok = S.sites.filter((s) => free0(v, s)), deer = S.animals.filter((a) => a.type === 'deer' && !a.gone).map((a) => C.pos(a));
-    const s = best(ok, (q) => { const g = groundOf(v, q.x, q.z, deer); return g.wood / 30 + g.far / 40 + (g.water <= 6 ? 0.6 : g.water <= 14 ? 0.3 : 0) + Math.min(3, g.game) * 0.15 + g.soil; }) || null;
+    const ok = placesOf().filter((s) => free2(v, s)), deer = S.animals.filter((a) => a.type === 'deer' && !a.gone).map((a) => C.pos(a));
+    const rated = ok.map((q) => { const g = groundOf(v, q.x, q.z, deer); return [g.wood / 30 + g.far / 40 + (g.water <= 6 ? 0.6 : g.water <= 14 ? 0.3 : 0) + Math.min(3, g.game) * 0.15 + g.soil, q]; }).sort((a, b) => b[0] - a[0] || a[1].z - b[1].z || a[1].x - b[1].x);
+    let s = null; for (const [, q] of rated) if (T.path(v.sx, v.sz, q.x + 0.5, q.z + 0.5).length > 2) { s = q; break; }      // (the best of them that can be walked to)
     groundMemo = { day, v: v.id, n: S.villages.length, s }; return s;
   };
   // what is about a piece of ground, for its weighing (second land): wood standing within 14 m, grown trees in a far wood
@@ -1131,7 +1176,7 @@ export function installTown(C) {
   function depart(t) {
     const v = village(t.v), end = (why) => { t.st = 'off'; t.end = S.t; v.trip = 0; if (why) emit('stayed', why, { who: [t.by], v: v.id, because: [t.told], w: 1, d: { trip: t.id } }); };
     if (S.villages.filter((u) => u.pop > 0).length >= C.CAP || S.people.some((p) => p.settling)) return end('');
-    const site = S.sites.find((s) => s.x === t.x && s.z === t.z && S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && L.occ[s.z * N + s.x] === 0); if (!site) return end('');
+    const site = S.gen >= 2 ? (apart(t) && L.occ[t.z * N + t.x] === 0 ? { x: t.x, z: t.z } : null) : S.sites.find((s) => s.x === t.x && s.z === t.z && S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && L.occ[s.z * N + s.x] === 0); if (!site) return end('');
     const sc = C.living(t.by), heard = t.heard.map(C.living).filter((p) => p && p.village === v.id);
     const lead = sc && sc.village === v.id && !sc.sick && sc.id !== v.head && sc.spouse !== v.head ? sc : leader(v, heard); if (!lead) return end('');
     const party = [lead], take = (p) => { if (p && !party.includes(p) && p.village === v.id && p.id !== v.head) party.push(p); };

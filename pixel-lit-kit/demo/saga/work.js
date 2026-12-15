@@ -5,6 +5,7 @@ import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=60';
 import { BUILD, needOf, needBy, stepsOf } from './build.js?b=60';
 import { NAME } from './town.js?b=60';
 import { num } from './legends.js?b=60';
+import { TENT } from './far.js?b=60';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -30,6 +31,9 @@ export function installWork(C) {
   const mishap = (p, skill, base) => chance(S, base * (1.3 - 0.1 * p.skill[skill]) * (p.need.rest < 0.25 ? 2 : 1));
   const spot = (v, res) => yardSpot(v, PILE[res] || PILE.food);
   const whose = (b) => { const o = C.living(b.owner); return o ? `${o.name}'s ${b.kind}` : `the ${b.kind}`; };
+  // (build 62) whose household, still under canvas in a village past its first roofs, a hut is for ('' if none)
+  const rockNear = (v) => S.nodes.some((o) => o.type === 'rock' && o.n > 0 && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 && !C.taboo(v, 'mine', o.x, o.z));
+  const canvasOf = (b, v) => { if (!(S.gen >= 2) || !C.developed(v)) return ''; const o = C.living(b.owner), h = o && C.home(o); return h && h.kind === 'tent' ? `${o.name}'s household` : ''; };
   const bed = (b, i) => [b.x + (i % b.w) + 0.5, b.z + Math.floor(i / b.w) % b.d + 0.6];
   Object.assign(C, { learn, quick, yardAt: (v, a, b) => yardAt(v, a, b), yardAlong });
 
@@ -51,13 +55,23 @@ export function installWork(C) {
     for (const b of S.buildings) {
       if (b.v !== v.id) continue; if (b.kind === 'field') fields++; if (b.prog >= 1) { if (b.re) reroofJobs(b); continue; }
       if (b.gave) { for (const res of ['stone', 'wood', 'thatch']) { const n = Math.floor(loose(b, res)); if (n >= 1) add('salvage', 0.42, b.x, b.z, `carry ${res} back from the ${b.kind} given up`, { id: b.id, key: b.id + 's' + res, res, n: Math.min(2, Math.ceil(n / CAP[res])), light: res === 'thatch', why: `${num(n)} ${res} ${n === 1 ? 'lies' : 'lie'} at the ${b.kind} ${v.name} gave up on` }); } continue; }
+      // (build 62, the second land) no stone to be had for the hearthstone: none put by, and none left to break within reach
+      if (S.gen >= 2 && b.kind === 'hut' && !b.clay && b.step >= 5 && (b.got.stone || 0) + st.stone < 3 && !rockNear(v)) { b.clay = S.t; b.cw = `no stone was left to break within reach of ${v.name}`; C.buildRev++; }
       const def = BUILD[b.kind], step = stepsOf(b)[b.step], now = needBy(b, b.step), all = needOf(b), name = whose(b); let short = false;
+      // (build 62, the second land) a house for a household still under canvas in a village past its first roofs comes first
+      const canvas = b.kind === 'hut' && canvasOf(b, v);
       for (const res in all) {
         const want = all[res] - (b.got[res] || 0); if (want <= 0) continue;
         const urgent = (now[res] || 0) > (b.got[res] || 0); if (urgent) short = true; lack[res] += want;
-        if (spareOf(res) >= 1) add('supply', urgent ? 0.88 : 0.6, b.x, b.z, `carry ${res} to ${name}`, { id: b.id, key: b.id + res, res, n: Math.min(3, Math.ceil(want / CAP[res])), light: res === 'thatch', owner: b.owner, gripe: b.gripe, why: urgent ? `${name} cannot go on without ${res}` : `${name} will need ${res} soon` });
+        if (spareOf(res) >= 1) add('supply', canvas ? (urgent ? 0.93 : 0.8) : urgent ? 0.88 : 0.6, b.x, b.z, `carry ${res} to ${name}`, { id: b.id, key: b.id + res, res, n: Math.min(3, Math.ceil(want / CAP[res])), light: res === 'thatch', owner: b.owner, gripe: b.gripe, why: canvas ? `${canvas} still sleeps under canvas, and ${name} ${urgent ? `cannot go on without ${res}` : `will need ${res} soon`}` : urgent ? `${name} cannot go on without ${res}` : `${name} will need ${res} soon` });
       }
-      if (!short) add('build', b.kind === 'hearth' ? 1.4 : b.kind === 'tent' ? 1.15 : 0.92, b.x + def.w / 2, b.z + def.d, b.kind === 'hearth' ? 'ring the fire with stones' : `${step[0]}: ${name}`, { id: b.id, n: def.w * def.d >= 6 ? 4 : def.w * def.d >= 4 ? 3 : 2, skill: b.kind === 'field' ? 'farm' : 'build', owner: b.owner, gripe: b.gripe, why: `${name} is ready for the next stage` });
+      if (!short) add('build', b.kind === 'hearth' ? 1.4 : b.kind === 'tent' ? 1.15 : canvas ? 0.95 : 0.92, b.x + def.w / 2, b.z + def.d, b.kind === 'hearth' ? 'ring the fire with stones' : `${step[0]}: ${name}`, { id: b.id, n: def.w * def.d >= 6 ? 4 : def.w * def.d >= 4 ? 3 : 2, skill: b.kind === 'field' ? 'farm' : 'build', owner: b.owner, gripe: b.gripe, why: (canvas ? `${canvas} still sleeps under canvas, and ${name} is ready for the next stage` : `${name} is ready for the next stage`) + (b.clay && b.step === 6 ? `, with a clay hearth: ${b.cw}` : '') });
+    }
+    // (build 62, the second land) tents: one nobody sleeps in struck and rolled up; one worn thin patched
+    if (S.gen >= 2) for (const b of S.buildings) {
+      if (b.v !== v.id || b.kind !== 'tent' || b.prog < 1) continue; const name = whose(b).replace(/'s tent$/, "'s old tent").replace(/^the tent$/, 'the old tent');
+      if (b.strike) add('strike', 0.62, b.x + 1, b.z + 2.4, `strike ${name}`, { id: b.id, adult: true, why: b.sw || 'nobody sleeps in it any more' });
+      else if (!b.patch && (S.t - b.t) >= TENT.PATCH * DAY && C.dwellers(b)) add('patch', 0.55, b.x + 1, b.z + 2.4, `patch ${whose(b)}`, { id: b.id, adult: true, why: `the canvas of ${whose(b)} has sagged and worn thin in ${num(Math.floor((S.t - b.t) / DAY))} days` });
     }
     // wood: what the fire will eat before long, plus what the builders are waiting on
     let pending = 0;
@@ -365,9 +379,12 @@ export function installWork(C) {
         const secs = Math.max(20, Math.min(1500, Math.round(left / rate * 3600) + 2)), s = standAt(b, p, o.step), fx = ['fx', 'build', b.id, secs / 3600 * rate, secs / 3600, ...(job.re ? [1] : [])];
         // (build 57) shingles are split from a log on the block, then nailed on, turn and turn about: half the time each
         if (step[3] === 'nail') { const half = Math.max(10, Math.round(secs / 2)); return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', half, 'split'], ['do', half, 'nail'], fx]; }
-        return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', secs, step[3]], fx];
+        return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', secs, b.kind === 'tent' && S.gen >= 2 ? 'pitch' : step[3]], fx];      // (build 62: a tent pitched, pegs driven, in the second land)
       }
       case 'farfell': case 'farhaul': case 'camp': return C.farJob(p, v, job);
+      // (build 62) a tent struck, or patched: at its door, the pegs pulled and the canvas rolled; or a needle through it
+      case 'strike': { const b = building(job.id); if (!b || !b.strike || b.kind !== 'tent') return null; return [go(b.x + 1, b.z + 2.4), ['face', b.x + 1, b.z + 1], ['do', 480, 'strike'], ['fx', 'tentstrike', b.id]]; }
+      case 'patch': { const b = building(job.id); if (!b || b.patch || b.kind !== 'tent') return null; return [go(b.x + 1, b.z + 2.4), ['face', b.x + 1, b.z + 1], ['do', 1200, 'sew'], ['fx', 'tentpatch', b.id]]; }
       case 'fell': {
         const ok = (o) => !o.stump && !C.taboo(v, 'chop', o.x, o.z), t = nearest(S.trees, 48, (o) => o.dead && ok(o)) || nearest(S.trees, 48, (o) => o.age >= 30 && ok(o)) || nearest(S.trees, 48, (o) => o.age >= 10 && ok(o)); if (!t) { noTrees(v); return null; }
         t.res = S.t + 1; const side = p.x <= t.x ? -1 : 1;
@@ -458,6 +475,8 @@ export function installWork(C) {
   // carry to it, are not seen from here, and the note says only what is so at home)
   FX.takeFood = (p, n) => { const v = village(p.village); if (p.task && p.task.k === 'gift') { const u = village(p.task.j); if (!C.giftOpen(v, u, p)) { note(p, `We are sending no more food to ${u ? u.name : 'them'} just now.`); return false; } } let got = 0; for (const f of ['grain', 'bread', 'fish', 'meat', 'berries']) { const k = Math.min(n - got, Math.floor(v.stock[f])); v.stock[f] -= k; got += k; } if (!got) return false; p.carry = ['bread', got]; };
   FX.deliver = (p, id, re) => { const b = building(id), v = village(p.village); if (!p.carry) return; const [res, n] = p.carry; p.carry = null; C.treeRev++; const o = b && (re ? b.re : b.prog < 1 && !b.gave && b); if (!o) { v.stock[res] = (v.stock[res] || 0) + n; return; } const need = (needOf(o)[res] || 0) - (o.got[res] || 0), k = Math.min(n, Math.max(0, need)); o.got[res] = (o.got[res] || 0) + k; if (k > 0 && !re) b.last = S.t; v.stock[res] += n - k; learn(p, null, 'haul', 0.1); };
+  FX.tentstrike = (p, id) => { const b = building(id); if (!b || !b.strike) { note(p, 'Somebody has struck it already.'); return false; } C.strikeTent(p, b); };
+  FX.tentpatch = (p, id) => { const b = building(id); if (!b || b.patch) return false; b.patch = S.t; C.buildRev++; note(p, `Patched ${whose(b)} where the canvas had worn thin.`); };
   FX.build = (p, id, eff, hours, re) => {
     const b = building(id), v = village(p.village); if (re) return b && b.re ? C.reroofWork(p, b, eff, hours) : undefined; if (!b || b.prog >= 1 || b.gave) return;
     const steps = stepsOf(b), sk = b.kind === 'field' ? 'farm' : 'build'; b.work += eff; b.last = S.t; b.by[p.id] = (b.by[p.id] || 0) + hours; learn(p, sk, sk, hours);

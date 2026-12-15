@@ -4,7 +4,7 @@
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
 import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=60';
 import { landOf, CH, pieceOf } from '../land.js?b=60';
-import { farTrees } from '../far.js?b=60';
+import { farTrees, tentWear } from '../far.js?b=60';
 import { HELPS } from '../sim.js?b=60';
 import { needBy, stepsOf } from '../build.js?b=60';
 import { roofAge, MOSSY } from '../roofs.js?b=60';
@@ -44,8 +44,11 @@ const awake = new Set(), dressed = new Set();                                   
 // the look's frame, shut or open, poses the building's caster as the building's own sheet would.
 export const lookPose = (sh) => sh.lookPose || (sh.lookPose = ((pose, m, n) => pose && ((o, t) => pose(o, (Math.round(t * 2) % 2 && m.openFrame >= 0 ? m.openFrame : 2 * m.steps) / n)))(shadowPose(sh), sh.model, sh.frames));
 // The building's own sheet's name, and its look's sheet (made now, whole, if it is not there: for test/page/HL.cjs).
-export const sheetName = (b) => { const v = village(b.v), col = v ? v.color : 0; return `B${b.kind}${b.kind === 'hut' ? `${b.var}:${col}h${roofOf(b)}` : b.kind === 'tent' ? b.var : ''}`; };
-const optOf = (b) => { const v = village(b.v), col = v ? v.color : 0; return b.kind === 'hut' ? { variant: b.var, roof: ROOF[col], house: roofOf(b) } : b.kind === 'tent' ? { color: CANVAS[b.var] } : {}; };
+// (build 62: a tent of the second land wears: sagging, patched, worn through; far.js tentWear. A tent of the first land
+// is drawn as it always was.)
+const wearOf = (b) => (b.kind === 'tent' && (S.gen || 1) >= 2 && b.prog >= 1 ? Math.min(3, tentWear(b, S.t)) : 0);
+export const sheetName = (b) => { const v = village(b.v), col = v ? v.color : 0; return `B${b.kind}${b.kind === 'hut' ? `${b.var}:${col}h${roofOf(b)}` : b.kind === 'tent' ? `${b.var}${wearOf(b) ? `w${wearOf(b)}` : ''}` : ''}`; };
+const optOf = (b) => { const v = village(b.v), col = v ? v.color : 0; return b.kind === 'hut' ? { variant: b.var, roof: ROOF[col], house: roofOf(b) } : b.kind === 'tent' ? { color: CANVAS[b.var], wear: wearOf(b) } : {}; };
 const makeLook = (b, want) => () => G.houseLook(G.makeBuilding(b.kind, { ...optOf(b), lit: want.startsWith('lit'), snow: want.endsWith('snow') }));
 export const lookSheet = (b, want) => sheet(`${sheetName(b)}|${want}`, makeLook(b, want), 1);
 // The look is a sheet of the building alone in it (stages.js houseLook: two frames, shut and open, to a hut's sixteen),
