@@ -3,12 +3,12 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=64';
-import { NAME } from '../saga/town.js?b=64';
-import { ILL } from '../saga/sick.js?b=64';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=64';
-import { roofLines } from '../saga/roofs.js?b=64';
-import { cap, many } from './dom.js?b=64';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=65';
+import { NAME } from '../saga/town.js?b=65';
+import { ILL } from '../saga/sick.js?b=65';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=65';
+import { roofLines } from '../saga/roofs.js?b=65';
+import { cap, many } from './dom.js?b=65';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -126,7 +126,7 @@ export function thing(sim, ref) {
 }
 
 // --- stories -------------------------------------------------------------------------------------------------------------
-const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new settlement', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up', scouting: 'Scout', camp: 'Logging camp' };
+const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new settlement', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up', scouting: 'Scout', camp: 'Logging camp', raising: 'The first work', debate: 'At the fire' };
 export const BIG = (st) => st.w >= 3 || st.worth >= 18 || st.deaths > 0;
 // A story as a card shows it: the record's own sentence, when and where, who, its cause, the tale it became.
 export function storyCard(sim, st) {
@@ -197,7 +197,7 @@ export function happening(sim, rate = 1) {
   const c = list.find((x) => x.who && alive(sim, x.who)) || list[0] || null;
   if (c) {
     const p = c.who ? alive(sim, c.who) : null, st = c.kind === 'telling' ? null : c;
-    return { key: c.key, badge: c.kind === 'telling' ? '' : BADGE[c.kind] || '', text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
+    return { key: c.key, badge: c.kind === 'telling' ? '' : BADGE[c.kind] || '', text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || c.kind === 'debate' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
   }
   // nothing on record this hour: somebody who is up and about, in their own words
   const up = sim.S.people.filter((p) => !p.gone && !p.asleep && !p.in && p.age >= ADULT && p.say && p.why[0]);

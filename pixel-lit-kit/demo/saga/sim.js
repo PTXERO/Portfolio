@@ -4,29 +4,30 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=64';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=64';
-import { installLore } from './lore.js?b=64';
-import { installLegends, num } from './legends.js?b=64';
-import { installTown } from './town.js?b=64';
-import { installNames } from './names.js?b=64';
-import { installWork } from './work.js?b=64';
-import { installWild } from './wild.js?b=64';
-import { installSick, ILL } from './sick.js?b=64';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=64';
-import { installStats, profiler, within, hashText } from './stats.js?b=64';
-import { installNaps, installKnown } from './land.js?b=64';
-import { installStory } from './story.js?b=64';
-import { installRoofs } from './roofs.js?b=64';
-import { installFar } from './far.js?b=64';
-import { installStanding } from './standing.js?b=64';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=65';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=65';
+import { installLore } from './lore.js?b=65';
+import { installLegends, num } from './legends.js?b=65';
+import { installTown } from './town.js?b=65';
+import { installNames } from './names.js?b=65';
+import { installWork } from './work.js?b=65';
+import { installWild } from './wild.js?b=65';
+import { installSick, ILL } from './sick.js?b=65';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=65';
+import { installStats, profiler, within, hashText } from './stats.js?b=65';
+import { installNaps, installKnown } from './land.js?b=65';
+import { installStory } from './story.js?b=65';
+import { installRoofs } from './roofs.js?b=65';
+import { installFar } from './far.js?b=65';
+import { installStanding } from './standing.js?b=65';
+import { installWorks } from './works.js?b=65';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=64';
-export { LEVELS, room, lvOf } from './standing.js?b=64';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=65';
+export { LEVELS, room, lvOf } from './standing.js?b=65';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
-const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier' };
+const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier', keep: 'Steward' };
 const PARTS = ['arm', 'leg', 'hand', 'eye', 'chest', 'head', 'foot', 'shoulder'];
 const EAT = ['bread', 'berries', 'meat', 'fish', 'grain'];                    // from the store when the pot is empty: what needs no cooking first
 
@@ -979,7 +980,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
         const on = new Map(); for (const q of S.people) if (q.village === v.id && q !== p && q.task && !q.gone) { const k = q.task.k, j = q.task.j || 0; let m = on.get(k); if (!m) on.set(k, (m = new Map())); m.set(j, (m.get(j) || 0) + 1); }
         for (const job of v.jobs) {
           if ((p.age < ADULT && !job.light) || (dark && !job.night) || (job.adult && p.age < ADULT)) continue;
-          if (job.k === 'heal' && job.id === p.id) continue;                 // (nobody weighs tending themselves as a job: the one in a bad way is them)
+          if (job.k === 'heal' && job.id === p.id) continue;
+          if (job.k === 'share' && !C.shareFor(p, job)) continue;            // (build 65: a household's share is carried by one of its own: works.js)                 // (nobody weighs tending themselves as a job: the one in a bad way is them)
           const busy = on.get(job.k)?.get(job.key ?? job.id ?? 0) || 0; if (busy >= job.n) continue;
           // (the jobs are looked at every ten minutes, and a fire can be fed in less: one fed since then wants nothing, and one
           // still wanting it is said as it is now, from the fire itself, which anyone in the village can see)
@@ -2226,7 +2228,9 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     // new life: nine months, and a mother nurses a year and a half before the next
     if (p.preg && S.t >= p.preg.due) return birth(p);
     const sp = p.spouse && C.living(p.spouse), young = p.kids.reduce((m, id) => { const k = C.living(id); return k ? Math.min(m, k.age) : m; }, 99);
-    if (p.sex === 'f' && sp && !p.preg && p.age >= 17 && p.age < 44 && sp.village === p.village && p.mood > 0.35 && v && !v.cond.famine && young > 1.5 && S.people.length < 150 && chance(S, 0.008 * (p.age > 35 ? 0.5 : 1) * (v.pop > 30 ? 0.6 : 1))) {
+    // (build 65, the second land: no ceiling on the valley's people; births slow only past a settlement's room, which is
+    // what its common works were raised to hold: standing.js. The first land keeps its 150 and its 30)
+    if (p.sex === 'f' && sp && !p.preg && p.age >= 17 && p.age < 44 && sp.village === p.village && p.mood > 0.35 && v && !v.cond.famine && young > 1.5 && (S.gen >= 2 || S.people.length < 150) && chance(S, 0.008 * (p.age > 35 ? 0.5 : 1) * (v.pop > (S.gen >= 2 ? C.room(v) : 30) ? 0.6 : 1))) {
       p.preg = { father: sp.id, due: S.t + (262 + rnd(S) * 16) * DAY }; think(p, 'expecting', 0.1, 60 * DAY);
     }
     if (p.preg && !p.preg.told && p.preg.due - S.t < 180 * DAY) { p.preg.told = true; p.lk++; note(p, 'I am with child.'); const f = C.living(p.preg.father); if (f) note(f, `${p.name} is with child.`); }
@@ -2634,6 +2638,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   installStats(C);
   installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
   installStanding(C);                                                        // (build 64: standings and the lean, read only: standing.js)
+  installWorks(C);                                                           // (build 65, the second land: the first common work, by culture: works.js)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
   C.roofRecords();                                                         // (build 57, the second land) huts from before roofs were chosen
@@ -2731,6 +2736,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     naps: () => C.naps.counts(), napAt: (x, z) => C.naps.at(x, z),
     customSaid: (c) => C.customSaid(c),
     // (build 64) a settlement's standing, room and lean, read only; standings taken up once (standing.js)
-    standing: (v) => C.standing(v), lean: (v) => C.leanOf(v), takeUp: (fresh = false) => C.takeUp(fresh),                                      // (build 41: a custom as it is told: a dropped saying left out)
+    standing: (v) => C.standing(v), lean: (v) => C.leanOf(v), takeUp: (fresh = false) => C.takeUp(fresh),
+    // (build 65) a settlement's common work, read: the raising (steps, waits, who gave) and the raised work (works.js)
+    works: (v) => C.worksRead(v), voiceWords: (c, V, w, o) => C.voiceText(c, V, w, o),                                      // (build 41: a custom as it is told: a dropped saying left out)
   };
 }

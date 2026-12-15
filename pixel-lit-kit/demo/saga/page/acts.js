@@ -41,6 +41,12 @@ const THINGS = {
   // (build 57) a froe: a handle up from the fist and the long blade across its foot, laid on a bolt of oak and struck with the mallet
   froe: ['L', () => set(shaft(0.26, 0.03, PALE), at(box(0.03, 0.06, 0.38, IRON, 'metal'), 0, 0.27, 0.12))],
   shingle: ['L', () => set(at(box(0.13, 0.3, 0.025, PALE), 0, 0.12, 0.04), at(box(0.13, 0.04, 0.03, WOOD), 0, 0.25, 0.04))],
+  // (build 65) the first works: a scythe for the hay, a pitchfork to lift it into the barn, a sack of corn tipped into the
+  // granary's bins, a split fish hung by its tail on the smokehouse racks
+  scythe: ['R', () => set(shaft(0.95, 0.03, PALE), at(box(0.12, 0.03, 0.03, PALE), 0, 0.5, 0.06), at(box(0.025, 0.05, 0.52, IRON, 'metal'), 0, 0.95, 0.24, 0.25))],
+  fork: ['R', () => set(shaft(0.9, 0.03, PALE), at(box(0.16, 0.03, 0.03, IRON, 'metal'), 0, 0.9, 0), at(box(0.025, 0.2, 0.025, IRON, 'metal'), 0.065, 1.0, 0), at(box(0.025, 0.2, 0.025, IRON, 'metal'), -0.065, 1.0, 0), at(lump(0.13, STRAW, 1.4, 0.7, 1.2), 0, 1.1, 0.02))],
+  grainsack: ['R', () => set(at(lump(0.17, SACK, 1, 1.4, 0.9, 1), 0, 0.12, 0.08), at(box(0.07, 0.07, 0.07, SACK_DARK), 0, 0.32, 0.08), at(box(0.05, 0.05, 0.05, GRAIN), 0, 0.36, 0.12))],
+  fish: ['R', () => set(at(lump(0.07, '#9aa7b2', 0.7, 2.4, 0.4), 0, 0.12, 0.03), at(box(0.1, 0.05, 0.02, '#7d8a95'), 0, -0.05, 0.03))],
   tuft: ['R', () => set(at(lump(0.1, '#6f6247', 1, 1.5, 1), 0, 0.12, 0.02), at(lump(0.07, '#55503a', 1.3, 1, 1), 0.04, 0.22, 0))],
   bolt: ['G', (d) => { const k = 0.6 + 0.4 * Math.min(1.1, d.H), h = Math.max(0.15, (0.5 * d.H - 0.27 * k) / k);
     return at(set(at(cyl(0.15, 0.16, h, BARK), 0, h / 2, 0), at(cyl(0.135, 0.135, 0.012, CUT), 0, h + 0.004, 0), at(box(0.13, 0.025, 0.3, PALE), 0.24, 0.02, 0.05, 0, 0.4), at(box(0.13, 0.025, 0.3, PALE), 0.26, 0.05, 0.02, 0, 0.2, 0.05)), 0, 0, 0.42 * d.H); }],
@@ -90,11 +96,14 @@ export const ACTS = {
   // (build 62) a tent: pegs driven in on one knee with a mallet; struck by pulling them up and rolling the canvas; patched
   // with a needle, the canvas held up close
   pitch: [4, 1.1, 'mallet', null], strike: [4, 2.0, null, null], sew: [4, 1.6, null, null],
+  // (build 65) the first works: the first sack tipped into the granary's bins, fish hung on the smokehouse racks, hay mown
+  // with the scythe, and forked into the barn
+  pour: [4, 2.2, 'grainsack', null], hang: [4, 1.9, 'fish', null], mow: [4, 1.6, 'scythe', null], fork: [4, 1.5, 'fork', null],
 };
 // Heavy work and close work: the cloak comes off for it, however cold the day, and goes back on afterwards.
-const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend', 'pitch', 'strike']);
+const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend', 'pitch', 'strike', 'pour', 'hang', 'mow', 'fork']);
 // How each thing a person can have in their arms is carried.
-export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack' };
+export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack', hay: 'carry_bundle' };
 // The older plan kinds, for anything that still asks by them.
 export const ACT_OF = { build: 'hammer', settle: 'hammer', chop: 'chop', mine: 'mine', fish: 'fish', hunt: 'hunt', sow: 'sow', plant: 'dig', bury: 'dig', harvest: 'reap', bake: 'cook', weave: 'weave', smith: 'hammer', shear: 'tend', stoke: 'tend', heal: 'tend', mourn: 'pray', guard: 'guard', douse: 'throw', fight: 'fight', eat: 'eat' };
 
@@ -271,6 +280,23 @@ export function equip(model) {
     strip() {     // old thatch pulled down from the eaves in grey handfuls and thrown aside
       const lo = 1 - u; body(0.03 * lo, mix(-0.1, 0.35, lo), 0.3 * lo); feet(0.14, -0.1, 0.1); head.rotation.x = mix(-0.45, 0.1, lo);
       show('tuft'); hand(armR, mix3([-0.12, 1.5, 0.34], [-0.42, 0.78, 0.2], lo), 0.3); hand(armL, [0.14, mix(1.46, 1.0, lo), mix(0.34, 0.3, lo)], 0.4);
+    },
+    // --- (build 65) the first works ---
+    pour() {      // a sack hoisted to the chest and tipped forward over the bin's lip, the corn running out
+      const up = u; body(0.03, mix(0.15, 0.35, up), 0); feet(0.14, -0.1, 0.08); head.rotation.x = 0.25;
+      const sk = hold('grainsack', 0.04); hand(armR, [-0.1, mix(1.0, 1.2, up), mix(0.3, 0.46, up)], 0.4); point(gripR, mix3([0, 1, 0.1], [0, 0.2, 1], up), [0, 0, 1]); onto(armL, sk, 0.2, 0.3);
+    },
+    hang() {      // a split fish lifted up and hung by its tail from the rack overhead
+      body(0, -0.1, 0.06 * s); feet(0.12, -0.08, 0.07); head.rotation.x = -0.45;
+      hold('fish', 0.02); hand(armR, [-0.1, mix(1.0, 1.55, u), 0.34], 0.4); point(gripR, [0, -1, 0]); hand(armL, [0.14, 1.5 - 0.05 * s, 0.32], 0.4);
+    },
+    mow() {       // the scythe swung low from right to left, the body turning with it
+      body(0.06, 0.4, mix(0.45, -0.45, u)); feet(0.24, -0.16, 0.1); head.rotation.x = -0.3;
+      const sc = hold('scythe', 0.35); hand(armR, mix3([-0.34, 0.75, 0.3], [0.2, 0.72, 0.36], u), 0.3); point(gripR, mix3([-0.6, -0.5, 0.6], [0.6, -0.5, 0.6], u), [0, 0, 1]); onto(armL, sc, 0.55);
+    },
+    fork() {      // the pitchfork driven into the heap and a forkful lifted high and over
+      body(0.04 + 0.08 * (1 - u), mix(0.5, -0.05, u)); feet(0.16, -0.12, 0.1); head.rotation.x = mix(-0.3, -0.35, u);
+      const f = hold('fork', 0.1); hand(armR, mix3([-0.12, 0.6, 0.3], [-0.12, 1.4, 0.24], u), 0.3); point(gripR, mix3([0, 0.3, 1], [0, 1, 0.3], u), [0, 0, 1]); onto(armL, f, 0.4);
     },
     // --- field and food ---
     sow() {       // a hand dipped in the seed pouch and swept wide

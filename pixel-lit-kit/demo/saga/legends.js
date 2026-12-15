@@ -9,8 +9,8 @@
 //                      when they were last set right in front of everyone]
 //   person.fill, village.fed   how many tales a person, or a fire, has had lately. There are only so many
 //                      evenings, so tales compete for them, and the plain ones are let lie
-import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=64';
-import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=64';
+import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=65';
+import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=65';
 
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 // (in words up to a hundred, as people say them: "twenty-one others", never "21 others" beside "twenty others")
@@ -41,6 +41,8 @@ const KIND = {
   stranger: { title: (f) => `How ${f.name} Came to ${f.x}`, deed: (f) => `${f.name} came out of the wild with nothing and was given a place at the fire of ${f.x}`, moral: 'stranger', fest: () => 'Open Door', whole: 1 },
   firstborn: { title: (f) => `The First-Born of ${f.x}`, deed: (f) => `${f.name} was the first child born by the fire of ${f.x}`, moral: 'children', whole: 1 },
   wedding: { title: (f) => `The Wedding of ${f.name} and ${f.x}`, deed: (f) => `${f.name} and ${f.x} were the first to be wed by the fire of ${f.y}`, moral: 'wed', whole: 1 },
+  // (build 65, the second land: the first common work raised, and the settlement a Hamlet by it: works.js)
+  raising: { title: (f) => `The Raising of the ${f.y} at ${f.x}`, deed: (f) => `${f.name}${f.n > 1 ? ` and ${num(f.n - 1)} other${f.n > 2 ? 's' : ''}` : ''} raised the ${f.y.toLowerCase()} of ${f.x}, and ${f.x} became a hamlet`, n: 1, moral: 'together', fest: () => 'Raising Day', whole: 1 },
   harvest: { title: (f) => `The First Harvest of ${f.x}`, deed: (f) => `the first corn of ${f.x} was cut, ${f.y}`, moral: 'bread', fest: () => 'Harvest Home', whole: 1 },
   emberpot: { title: () => 'The Ember in the Pot', deed: (f) => `when the old village drowned, ${f.name} carried the fire over the hills in a clay pot and did not let it die for ${num(f.n)} nights`, n: 1, moral: 'fire', old: 9, tone: 'wonder' },
   stag: { title: () => 'The White Stag', deed: (f) => `${f.name} followed a white stag for ${num(f.n)} days, and where it lay down the corn was growing wild`, n: 1, moral: 'follow', old: 3, tone: 'wonder' },

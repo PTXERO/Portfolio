@@ -15,7 +15,7 @@
 // same date and hour, a year older. An hourglass of 1,000 grains runs down by itself between one Turning and the next;
 // the sand that watchers add (a grain for a point of Influence) falls at once, so each grain brings the Turning sooner by
 // a thousandth of the time between the two. It never comes sooner than three days after the last.
-import { MS, YEAR } from './clock.js?b=64';
+import { MS, YEAR } from './clock.js?b=65';
 
 export const HOUR = 3600000, DAY = 24 * HOUR, YEARMS = YEAR * MS;
 export const GRAINS = 1000, HOLD = 3 * DAY, TURN_DOW = 0, TURN_HOUR = 19;      // a thousand grains; three days at least; Sunday, 7 pm

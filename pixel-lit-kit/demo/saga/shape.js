@@ -120,6 +120,9 @@ function layVillage(s) {
     tongue: s.tongue, named: s.named,
     // (build 64) its standing where it is more than a Camp, and what the take-up of standings found there (standing.js)
     lv: s.lv, lvBy: s.lvBy,
+    // (build 65, the second land) its first common work: the one under way, the one that gave its standing, the last debate
+    // at its fire, the days a holding back was said, and the day its work was last seen to (works.js)
+    wk: s.wk, lvW: s.lvW, deb: s.deb, hold: s.hold, kept: s.kept,
   };
 }
 
@@ -138,6 +141,8 @@ function layBuilding(s) {
     // (build 57) a hut's roof: thatch or shingle, the record of why it was chosen, when it was last laid, and a roofing
     // again under way (roofs.js)
     roof: s.roof, rw: s.rw, rt: s.rt, re: s.re,
+    // (build 65) a common work: who put it, its debate, the households' shares, the kin gifts and the reserve (works.js)
+    common: s.common,
   };
 }
 

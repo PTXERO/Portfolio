@@ -47,35 +47,35 @@
 // (FA-0b), bubbles and acts_gesture (CV3b), acts_play (CV6), acts_ghost (CV9); sound/engine, sound/synth, sound/beds,
 // sound/ui (SND-1), sound/events and sound/voice (SND-2), seasoncard (SE1), bearing (EX2), thoughtview (EX6), feelcard
 // (EX10), riverview (RV6) and sound/river_bank (RV7).
-import * as news from './news.js?b=64';
-import * as ahead from './ahead.js?b=64';
-import * as camera from './camera.js?b=64';
-import * as sheets from './sheets.js?b=64';
-import * as groundview from './groundview.js?b=64';
-import * as statics from './statics.js?b=64';
-import * as houseview from './houseview.js?b=64';
-import * as folk from './folk.js?b=64';
-import * as beasts from './beasts.js?b=64';
-import * as fx from './fx.js?b=64';
-import * as weatherview from './weatherview.js?b=64';
-import * as beyond from './beyond.js?b=64';
-import * as clouds from './clouds.js?b=64';
-import * as look from './look.js?b=64';
-import * as chip from './chip.js?b=64';
-import * as acts from './acts.js?b=64';
-import * as props from './props.js?b=64';
-import * as stages from './stages.js?b=64';
-import * as route from './route.js?b=64';
-import * as cards from './cards.js?b=64';
-import * as books from './books.js?b=64';
-import * as clockpane from './clockpane.js?b=64';
-import * as belt from './belt.js?b=64';
-import * as map from './map.js?b=64';
-import * as coach from './coach.js?b=64';
-import * as inview from './inview.js?b=64';
-import * as furniture from './furniture.js?b=64';
-import { createShell } from './shell.js?b=64';
-import { setShell } from './hub.js?b=64';
+import * as news from './news.js?b=65';
+import * as ahead from './ahead.js?b=65';
+import * as camera from './camera.js?b=65';
+import * as sheets from './sheets.js?b=65';
+import * as groundview from './groundview.js?b=65';
+import * as statics from './statics.js?b=65';
+import * as houseview from './houseview.js?b=65';
+import * as folk from './folk.js?b=65';
+import * as beasts from './beasts.js?b=65';
+import * as fx from './fx.js?b=65';
+import * as weatherview from './weatherview.js?b=65';
+import * as beyond from './beyond.js?b=65';
+import * as clouds from './clouds.js?b=65';
+import * as look from './look.js?b=65';
+import * as chip from './chip.js?b=65';
+import * as acts from './acts.js?b=65';
+import * as props from './props.js?b=65';
+import * as stages from './stages.js?b=65';
+import * as route from './route.js?b=65';
+import * as cards from './cards.js?b=65';
+import * as books from './books.js?b=65';
+import * as clockpane from './clockpane.js?b=65';
+import * as belt from './belt.js?b=65';
+import * as map from './map.js?b=65';
+import * as coach from './coach.js?b=65';
+import * as inview from './inview.js?b=65';
+import * as furniture from './furniture.js?b=65';
+import { createShell } from './shell.js?b=65';
+import { setShell } from './hub.js?b=65';
 
 setShell(createShell({ refs: route.askedRefs }), route.askNow);
 

@@ -75,7 +75,35 @@ export const BUILD = {
     ['lay the beams from bank to bank', 8, { wood: 8 }, 'raise'],
     ['plank the deck', 10, { wood: 8 }, 'hammer'],
     ['fix the handrails', 4, { wood: 3 }, 'hammer']] },
+  // (build 65, the second land) The first common works, one to a culture (plan 3.2 and 3.6): a settlement raises one to
+  // become a Hamlet, room for 30. Each ends in a step every household gives to (b.common.hh: its 'share' is one load from
+  // each household, carried by one of its own: works.js), and is raised in front of everyone. Only the second land.
+  granary: { w: 3, d: 3, block: 1, gap: 2, common: 1, steps: [
+    ['clear and mark out the ground', 4, {}, 'dig'],
+    ['dress and set the nine staddle stones', 26, { stone: 24 }, 'lift'],
+    ['lay the floor beams across the staddles', 16, { wood: 12 }, 'raise'],
+    ['raise the frame', 22, { wood: 16 }, 'raise'],
+    ['plank the walls and floor', 30, { wood: 20 }, 'hammer'],
+    ['thatch the roof', 24, { thatch: 24 }, 'thatch'],
+    ['the first filling', 1, { share: 1 }, 'pour']] },
+  smokehouse: { w: 3, d: 3, block: 1, gap: 2, common: 1, steps: [
+    ['mark out the ground by the water', 4, {}, 'dig'],
+    ['lay the stone footing and the fire pit', 24, { stone: 20 }, 'lift'],
+    ['raise the frame and hang the racks', 22, { wood: 16 }, 'raise'],
+    ['plank the walls', 26, { wood: 18 }, 'hammer'],
+    ['split and nail the shingles, with a smoke vent', 30, { wood: 30 }, 'nail'],
+    ['the first smoking', 1, { share: 1 }, 'hang']] },
+  fold: { w: 4, d: 3, block: 1, gap: 2, common: 1, steps: [
+    ['mark out the barn and the fold', 4, {}, 'dig'],
+    ['set the barn posts', 24, { wood: 16 }, 'raise'],
+    ['roof the barn', 30, { thatch: 26, wood: 10 }, 'thatch'],
+    ['weave the hurdles of the fold', 26, { wood: 18 }, 'weave'],
+    ['bring in the hay', 1, { share: 1 }, 'fork']] },
 };
+// (build 65) the last step of a common work takes a share from each household asked (b.common.hh, fixed as the step is
+// reached); until then it is counted as one
+const shared = new Map();
+const withShares = (b) => { const st = BUILD[b.kind].steps, n = Math.max(1, b.common && b.common.hh ? b.common.hh.length : 1), k = `${b.kind}:${n}`; let o = shared.get(k); if (!o) { o = st.map((s, i) => (i === st.length - 1 ? [s[0], s[1], { share: n }, s[3]] : s)); shared.set(k, o); } return o; };
 // (build 57, worlds of the second land) A hut's roof is chosen: thatch, or split shingles. A shingled hut goes up as a
 // thatched one does but for its roofing step, which wants much more timber, split by a skilled hand, and takes longer.
 // Its frames are a thatched hut's, so a hut has as many steps either way.
@@ -93,7 +121,7 @@ export const REROOF = {
 export const CLAY_STEP = ['hang the door and beat a clay hearth', 4, { wood: 2 }, 'daub'];
 const withClay = (st) => st.map((s, i) => (i === 6 ? CLAY_STEP : s));
 const HUT_CLAY = withClay(BUILD.hut.steps), HUT_SHINGLED_CLAY = withClay(HUT_SHINGLED);
-export const stepsOf = (b) => (typeof b === 'string' ? BUILD[b].steps : b.kind === 'reroof' ? REROOF[b.roof] : b.kind === 'hut' && b.clay ? (b.roof === 'shingle' ? HUT_SHINGLED_CLAY : HUT_CLAY) : b.kind === 'hut' && b.roof === 'shingle' ? HUT_SHINGLED : BUILD[b.kind].steps);
+export const stepsOf = (b) => (typeof b === 'string' ? BUILD[b].steps : BUILD[b.kind] && BUILD[b.kind].common ? withShares(b) : b.kind === 'reroof' ? REROOF[b.roof] : b.kind === 'hut' && b.clay ? (b.roof === 'shingle' ? HUT_SHINGLED_CLAY : HUT_CLAY) : b.kind === 'hut' && b.roof === 'shingle' ? HUT_SHINGLED : BUILD[b.kind].steps);
 // Everything a building needs in total, and the work in it.
 export const needOf = (kind) => { const out = {}; for (const [, , m] of stepsOf(kind)) for (const k in m) out[k] = (out[k] || 0) + m[k]; return out; };
 export const hoursOf = (kind) => stepsOf(kind).reduce((a, s) => a + s[1], 0);

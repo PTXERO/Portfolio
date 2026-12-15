@@ -2,18 +2,18 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=64';
-import { landOf, CH, pieceOf } from '../land.js?b=64';
-import { farTrees, tentWear } from '../far.js?b=64';
-import { HELPS } from '../sim.js?b=64';
-import { needBy, stepsOf } from '../build.js?b=64';
-import { roofAge, MOSSY } from '../roofs.js?b=64';
-import { PILE, pileAt, yardSpot } from '../work.js?b=64';
-import * as P from './props.js?b=64';
-import * as G from './stages.js?b=64';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=64';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=64';
-import { snow, snowFell } from './weatherview.js?b=64';
+import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=65';
+import { landOf, CH, pieceOf } from '../land.js?b=65';
+import { farTrees, tentWear } from '../far.js?b=65';
+import { HELPS } from '../sim.js?b=65';
+import { needBy, stepsOf } from '../build.js?b=65';
+import { roofAge, MOSSY } from '../roofs.js?b=65';
+import { PILE, pileAt, yardSpot } from '../work.js?b=65';
+import * as P from './props.js?b=65';
+import * as G from './stages.js?b=65';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=65';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=65';
+import { snow, snowFell } from './weatherview.js?b=65';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#7c6845', '#726042', '#84714e', '#6b6547', '#776345', '#806d4a'], CANVAS = ['#8c7a5a', '#836656', '#6c7766'];
 // (build 57) A hut wears the roof its household chose (roofs.js): 0 thatch, 1 thatch two years old and more, greyed and

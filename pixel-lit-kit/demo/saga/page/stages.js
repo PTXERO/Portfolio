@@ -3,10 +3,10 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=64';
-import { seenOnly } from '../../../src/bake.js?b=64';
-import { BUILD } from '../build.js?b=64';
-import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=64';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=65';
+import { seenOnly } from '../../../src/bake.js?b=65';
+import { BUILD } from '../build.js?b=65';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=65';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#7c6747', '#574631'], LEAF = '#4a3426', WETCLAY = '#6e4434', CUT = '#c9a877';
@@ -502,12 +502,79 @@ function bridge(S) {
   for (let i = 0; i < 5; i++) S.add(at(box(0.18, 0.05, 1.0, i % 2 ? P.timberLight : P.timber), -0.4 + i * 0.2, 0.465, 0), 4);
   for (const z of [-0.47, 0.47]) S.add(set(at(box(0.07, 0.45, 0.07, P.timber), -0.45, 0.7, z), at(box(0.07, 0.45, 0.07, P.timber), 0.45, 0.7, z), at(box(1.0, 0.06, 0.06, P.timberLight), 0, 0.9, z)), 5);
 }
+// (build 65, the second land) The first common works. A granary: nine staddle stones, a floor of beams on them, a
+// boarded frame and a steep thatch, the first sacks tipped in at its door; a ladder up to it, its door off the ground.
+function granary(S) {
+  const cz = 0, Y = 0.5, H = 1.0;
+  marker(S, 1.3, 1.3, cz, 2); floor(S, 2.6, 2.6, cz);
+  const st = []; for (const x of [-1.0, 0, 1.0]) for (const z of [-1.0, 0, 1.0]) st.push([x, z]);
+  for (const [x, z] of farFirst(st)) S.add(set(at(cyl(0.09, 0.13, 0.38, P.stone, 6), x, 0.19, z), at(cyl(0.2, 0.17, 0.1, P.stoneDark, 7), x, 0.42, z)), 2);
+  for (const z of [-1.0, 0, 1.0]) S.add(at(box(2.4, 0.1, 0.12, P.timberDark), 0, Y - 0.02, z), 3);
+  for (let i = 0; i < 6; i++) S.add(at(box(0.4, 0.04, 2.4, i % 2 ? P.timberLight : P.timber), -1.0 + i * 0.4, Y + 0.05, 0), 3, 'whole');
+  for (const [x, z] of farFirst([[-1.15, -1.15], [1.15, -1.15], [-1.15, 1.15], [1.15, 1.15], [0, -1.15], [0, 1.15]])) S.add(at(box(0.09, H, 0.09, P.timber), x, Y + H / 2, z), 4);
+  S.add(set(at(box(2.4, 0.07, 0.08, P.timber), 0, Y + H, -1.15), at(box(2.4, 0.07, 0.08, P.timber), 0, Y + H, 1.15), at(box(0.08, 0.07, 2.4, P.timber), -1.15, Y + H, 0), at(box(0.08, 0.07, 2.4, P.timber), 1.15, Y + H, 0)), 4);
+  // the boards: back and far side first, then the near side, then the front round a door
+  S.add(at(box(2.36, H, 0.05, P.timberLight), 0, Y + H / 2, -1.17), 5); S.add(at(box(0.05, H, 2.36, P.timberLight), -1.17, Y + H / 2, 0), 5);
+  S.add(at(box(0.05, H, 2.36, P.timberLight), 1.17, Y + H / 2, 0), 5);
+  S.add(set(at(box(0.9, H, 0.05, P.timberLight), -0.73, Y + H / 2, 1.17), at(box(0.9, H, 0.05, P.timberLight), 0.73, Y + H / 2, 1.17), at(box(0.56, 0.2, 0.05, P.timberLight), 0, Y + H - 0.1, 1.17)), 5);
+  S.add(at(box(0.5, 0.78, 0.04, P.door), 0, Y + 0.4, 1.19), 5, 'whole');
+  { const j = createHeap(); for (let x = -1.0; x < 1.1; x += 0.22) if (Math.abs(x) > 0.3) block(j, x, Y + H / 2, 1.2, 0.02, H, 0.012, P.timberDark); for (let z = -1.0; z < 1.1; z += 0.22) block(j, 1.2, Y + H / 2, z, 0.012, H, 0.02, P.timberDark); S.add(j.seen(), 5, 'whole'); }
+  // the thatch, steep and deep at the eaves, half then whole
+  S.add(at(gable(2.7, 2.7, 0.6, P.thatch), 0, Y + H, 0), 6, 'half');
+  S.add(set(at(gable(2.8, 2.9, 1.15, P.thatch), 0, Y + H - 0.05, 0), at(box(2.9, 0.08, 0.14, P.thatchDark), 0, Y + H + 1.1, 0)), 6, 'whole');
+  if (S.look.snow) S.add(at(gable(2.7, 2.6, 1.0, P.snow), 0, Y + H + 0.12, 0), 6, 'whole');
+  // the ladder to the door, and the first sacks of corn waiting at its foot
+  S.add(set(pole(-0.22, 0, 1.75, -0.22, Y + 0.45, 1.22, 0.025, P.timberLight), pole(0.22, 0, 1.75, 0.22, Y + 0.45, 1.22, 0.025, P.timberLight), ...[0.15, 0.32, 0.5, 0.68].map((y) => at(box(0.44, 0.03, 0.03, P.timberLight), 0, y * 0.95, 1.75 - y * 0.55 / 0.95))), 5, 'whole');
+  for (const [x, z, k] of [[0.62, 1.6, 1], [0.86, 1.52, 2], [-0.66, 1.58, 3]]) S.add(scaled(at(blob(0.18, k === 2 ? '#b59a6e' : '#c9b48a', k * 5, 1, 0.2), x, 0.15, z), 1, 1.1, 0.85), 7, k === 3 ? 'whole' : '');
+  S.add(scaled(at(blob(0.12, P.grain, 4, 1, 0.3), -0.38, 0.06, 1.62), 1.3, 0.4, 1), 7, 'whole');
+}
+// A smokehouse by the water: a stone footing round its fire pit, a frame hung with racks, boarded walls and a shingled
+// roof with a vent along its ridge; at the first smoking, fish on the racks and smoke out of the vent.
+function smokehouse(S) {
+  const Y = 0.2, H = 1.05;
+  marker(S, 1.2, 1.2, 0, 2); floor(S, 2.4, 2.4, 0);
+  S.add(set(at(box(2.3, Y, 0.18, P.stoneDark), 0, Y / 2, -1.06), at(box(0.18, Y, 2.3, P.stoneDark), -1.06, Y / 2, 0)), 2, 'half');
+  S.add(set(at(box(2.3, Y, 0.18, P.stoneDark), 0, Y / 2, -1.06), at(box(0.18, Y, 2.3, P.stoneDark), -1.06, Y / 2, 0), at(box(0.18, Y, 2.3, P.stone), 1.06, Y / 2, 0), at(box(2.3, Y, 0.18, P.stone), 0, Y / 2, 1.06),
+    at(cyl(0.34, 0.36, 0.12, P.stoneDark, 8), 0, 0.06, 0), at(cyl(0.24, 0.24, 0.02, '#1c1a1e', 8), 0, 0.13, 0)), 2, 'whole');
+  for (const [x, z] of farFirst([[-1.06, -1.06], [1.06, -1.06], [-1.06, 1.06], [1.06, 1.06]])) S.add(at(box(0.1, H, 0.1, P.timber), x, Y + H / 2, z), 3);
+  S.add(set(...[-0.5, 0, 0.5].map((z) => at(box(2.0, 0.04, 0.04, P.timberLight), 0, Y + H - 0.2, z)), at(box(2.2, 0.07, 0.08, P.timber), 0, Y + H, -1.06), at(box(2.2, 0.07, 0.08, P.timber), 0, Y + H, 1.06)), 3, 'whole');
+  S.add(at(box(2.2, H, 0.05, P.timberLight), 0, Y + H / 2, -1.09), 4); S.add(at(box(0.05, H, 2.2, P.timberLight), -1.09, Y + H / 2, 0), 4);
+  S.add(set(at(box(0.05, H, 2.2, P.timberLight), 1.09, Y + H / 2, 0), at(box(0.8, H, 0.05, P.timberLight), -0.7, Y + H / 2, 1.09), at(box(0.8, H, 0.05, P.timberLight), 0.7, Y + H / 2, 1.09)), 4);
+  S.add(at(box(0.6, 0.9, 0.04, P.door), 0, Y + 0.45, 1.1), 4, 'whole');
+  roofing(S, 5, { cz: 0, xv: 1.25, ze: 1.25, ye: Y + H, yr: Y + H + 0.85, t: 0.07, pitch: 0.12, shingle: 0.22, tones: roofTones(SHINGLE, true), infill: { x: 1.1, z: 1.1, y: Y + H, color: P.timberLight, post: P.timber } });
+  S.add(set(at(box(0.7, 0.16, 0.3, P.timberDark), 0, Y + H + 0.95, 0), at(box(0.78, 0.04, 0.38, SHINGLE), 0, Y + H + 1.05, 0)), 5, 'whole');
+  if (S.look.snow) S.add(at(gable(2.3, 2.2, 0.76, P.snow), 0, Y + H + 0.1, 0), 5, 'whole');
+  // the first smoking: split fish on a rack at the door, the fire lit, the smoke going up through the vent
+  S.add(set(at(box(1.0, 0.04, 0.04, P.timberLight), 0, 0.95, 1.5), at(box(0.04, 0.95, 0.04, P.timber), -0.5, 0.47, 1.5), at(box(0.04, 0.95, 0.04, P.timber), 0.5, 0.47, 1.5),
+    ...[-0.35, -0.17, 0, 0.17, 0.35].map((x, i) => scaled(at(blob(0.06, i % 2 ? '#8d98a2' : '#a3aeb7', i + 2, 1, 0.2), x, 0.78, 1.5), 0.7, 2.2, 0.4))), 6);
+  S.add(set(at(box(0.3, 0.12, 0.05, P.ember, 'glow'), 0, 0.3, 1.12), ...[[0, 0.2], [0.08, 0.45], [-0.05, 0.72]].map(([x, y], i) => scaled(at(blob(0.16 + 0.05 * i, '#9a9a96', 9 + i, 1, 0.3), x, Y + H + 1.2 + y, 0), 1, 0.8, 1))), 6, 'whole');
+}
+// A hay barn and fold: a roofed barn open at the front on the left, the fold of woven hurdles on the right, and at last the
+// hay forked in under the roof.
+function fold(S) {
+  const W = 1.9, D = 1.4, bx0 = -1.85, bx1 = -0.25, bc = (bx0 + bx1) / 2, bw = bx1 - bx0, Hb = 1.35;
+  marker(S, W, D, 0, 2); floor(S, bw, 2.7, 0); S.root.children[S.root.children.length - 1].position.x = bc; S.root.children[S.root.children.length - 2].position.x = bc;
+  for (const [x, z] of farFirst([[bx0, -1.25], [bx1, -1.25], [bx0, 0], [bx1, 0], [bx0, 1.25], [bx1, 1.25]])) S.add(at(box(0.11, Hb, 0.11, P.timber), x, Hb / 2, z), 2);
+  S.add(set(at(box(0.08, 0.08, 2.6, P.timber), bx0, Hb, 0), at(box(0.08, 0.08, 2.6, P.timber), bx1, Hb, 0)), 2, 'whole');
+  S.add(at(gable(2.0, bw + 0.3, 0.5, P.thatch), bc, Hb, 0), 3, 'half');
+  S.add(set(at(gable(2.9, bw + 0.5, 0.75, P.thatch), bc, Hb - 0.03, 0), at(box(0.12, 0.08, 2.95, P.thatchDark), bc, Hb + 0.73, 0), at(box(0.05, Hb * 0.9, 2.5, P.timberLight), bx0 - 0.02, Hb * 0.45, 0)), 3, 'whole');
+  if (S.look.snow) S.add(at(gable(2.8, bw + 0.36, 0.65, P.snow), bc, Hb + 0.06, 0), 3, 'whole');
+  // the hurdles of the fold: far side first, then the near ones, a gap at the front for the gate
+  const x0 = -0.15, x1 = W - 0.05, h = 0.6;
+  S.add(at(weave(x1 - x0, h, 0.06), (x0 + x1) / 2, h / 2, -1.3), 4); S.add(at(weave(0.06, h, 2.6), x1, h / 2, 0), 4);
+  S.add(set(at(weave(0.8, h, 0.06), x0 + 0.4, h / 2, 1.3), at(weave(0.6, h, 0.06), x1 - 0.3, h / 2, 1.3)), 4);
+  S.add(at(weave(0.56, h * 0.9, 0.05), x1 - 0.85, h * 0.45, 1.6, 0, -0.9, 0), 4, 'whole');
+  // the hay: forked in under the barn's roof in a high stack, a little spilled at its foot
+  S.add(scaled(at(blob(0.5, P.grain, 3, 1, 0.25), bc, 0.3, -0.5), 1.3, 0.7, 1.4), 5, '');
+  S.add(set(scaled(at(blob(0.55, '#c8a95a', 6, 1, 0.25), bc, 0.55, 0.3), 1.25, 1.1, 1.3), scaled(at(blob(0.2, P.grainDark, 7, 1, 0.3), bc + 0.4, 0.06, 1.1), 1.3, 0.35, 1)), 5, 'whole');
+}
 // Sprite sizes: the cell each kind is baked in (24 pixels to the tile, one direction).
 // A baked cell reaches only an eighth of its height below the model's origin, so a cell has to be eight times the
 // number of pixel rows the near corner of the ground plan comes down the screen: that, not the width, sets these.
 export const BUILDING = {
   tent: { cell: 152 }, hearth: { cell: 80 }, hut: { cell: 144 }, store: { cell: 184 }, pen: { cell: 272 }, well: { cell: 80 }, oven: { cell: 88, glow: 1.8 },
   smithy: { cell: 144, glow: 2 }, loom: { cell: 144 }, shrine: { cell: 120, glow: 2 }, tower: { cell: 112, glow: 2 }, monument: { cell: 112 }, bridge: { cell: 80 },
+  granary: { cell: 216 }, smokehouse: { cell: 216 }, fold: { cell: 272 },
 };
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
@@ -528,6 +595,9 @@ export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a
     case 'tower': tower(S); break;
     case 'monument': monument(S); break;
     case 'bridge': bridge(S); break;
+    case 'granary': granary(S); break;
+    case 'smokehouse': smokehouse(S); break;
+    case 'fold': fold(S); break;
     default: marker(S, 0.45, 0.45, 0, 99);
   }
   return S.done();

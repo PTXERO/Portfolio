@@ -33,13 +33,13 @@
 // of the day's caps the valley rests (fails closed) until 00:00 UTC, and says so with an `x-resting` header the front
 // remembers on every path.
 import { DurableObject } from 'cloudflare:workers';
-import { createSim } from '../../demo/saga/sim.js?b=64';
-import { MS } from '../../demo/saga/clock.js?b=64';
-import { tally, nextHour } from '../../demo/saga/tally.js?b=64';
-import { hashText } from '../../demo/saga/stats.js?b=64';
-import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=64';
-import * as RC from '../../demo/saga/realclock.js?b=64';
-import { ties } from '../../demo/saga/ties.js?b=64';
+import { createSim } from '../../demo/saga/sim.js?b=65';
+import { MS } from '../../demo/saga/clock.js?b=65';
+import { tally, nextHour } from '../../demo/saga/tally.js?b=65';
+import { hashText } from '../../demo/saga/stats.js?b=65';
+import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=65';
+import * as RC from '../../demo/saga/realclock.js?b=65';
+import { ties } from '../../demo/saga/ties.js?b=65';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
 import { Pools } from './pools.js';
@@ -338,7 +338,9 @@ export class Valley extends DurableObject {
         hours++;
         const t = tally(S); this.lastTally = [S.ms, t];
         this.tallyRow(S.ms, t);
-        const every = this.v.state === 'growing' || this.v.state === 'turning' ? 60000 : this.conf('KEEP_MS', 600000);
+        // (build 65, the brake's step 1: while nobody watches and the object is busy, the valley is kept to storage half as
+        // often. Only the writing of snapshots stretches; the world lives exactly as it would: see brakeStep())
+        const every = this.v.state === 'growing' || this.v.state === 'turning' ? 60000 : this.conf('KEEP_MS', 600000) * (this.brake >= 1 && !this.watchers().length ? 2 : 1);
         if ((!this.snapMeta || Date.now() - this.snapMeta.at >= every) && Date.now() - (this.keptTry || 0) >= Math.min(every, 60000)) { this.keptTry = Date.now(); if (await this.keep()) kept = true; }
         if (this.v.state === 'growing' && S.ms >= this.v.lead) break;
       }
@@ -540,14 +542,29 @@ export class Valley extends DurableObject {
       this.flush();
       // (every TICK_MS, watched or not: an alarm set is a row written, 8,640 a day, but an object left without one for
       // long is let go and must open its snapshot again at the next ask; IDLE_TICK_MS can stretch it when nobody watches)
-      const tick = this.conf('TICK_MS', 10000), idle = this.watchers().length ? tick : Math.max(tick, this.conf('IDLE_TICK_MS', tick));
+      // (build 65, the brake's step 2: while the object is busy and nobody watches, the idle tick stretches to six ticks at
+      // least; a valley behind its clock still catches up at once, so the world is where it would be: see brakeStep())
+      const tick = this.conf('TICK_MS', 10000), idle = this.watchers().length ? tick : Math.max(tick, this.conf('IDLE_TICK_MS', tick), this.brake >= 2 ? 6 * tick : 0);
       wait = this.v.state === 'growing' || this.v.state === 'turning' || r.behind > tick * this.pace ? 500 : idle;
       this.idleAlarm = wait > tick;
     } catch (e) {
       console.log(`alarm failed: ${e && e.message}`);
     } finally { this.busy = false; this.spent(t0, 30); }
     await this.busyTime(t0);
+    this.brakeStep();
     await this.alarmIn(wait);
+  }
+  // (build 65, plan 7.4 as the owner answered it) The brake: never a world input. Nothing here reaches the world, no birth
+  // or founding is slowed, and no number from here is read by anything the world does. Three steps by the share of the
+  // last hour the object was busy (busyHead().share): from BRAKE_1 (0.5), snapshots are kept half as often while nobody
+  // watches; from BRAKE_2 (0.7), the idle tick stretches while nobody watches; from BRAKE_3 (0.85), the operator is
+  // alerted in the log, once an hour at most. BRAKE_FORCE forces a step (the server's test, test/brake.mjs).
+  brakeStep() {
+    const h = this.busyHead(), share = h.n >= 30 ? h.share : 0, force = this.conf('BRAKE_FORCE', 0);
+    const lv = force ? Math.min(3, force) : share >= this.conf('BRAKE_3', 0.85) ? 3 : share >= this.conf('BRAKE_2', 0.7) ? 2 : share >= this.conf('BRAKE_1', 0.5) ? 1 : 0;
+    if (lv !== (this.brake || 0)) console.log(`brake step ${lv} (busy ${Math.round(share * 100)}% of the last ${h.n} alarms${force ? ', forced' : ''})`);
+    this.brake = lv;
+    if (lv >= 3 && Date.now() - (this.alerted || 0) >= HOUR) { this.alerted = Date.now(); console.log(`ALERT operator: valley ${this.v && this.v.epoch} busy ${Math.round(share * 100)}% of the last ${h.n} alarms (p95 ${h.p95} ms, most ${h.max} ms)`); }
   }
   // (build 64, plan 7.4: measuring only) How long each alarm kept the object busy, read across an awaited storage call
   // (workerd's clock stands still while code runs and moves on at I/O, so the time taken shows only after an await): t0
@@ -692,7 +709,7 @@ export class Valley extends DurableObject {
     return { valley: v.epoch, state: v.state, ms: S.ms, goal: this.goal(), pace: v.pace, people: S.people.length, villages: S.villages.filter((x) => x.pop > 0).length,
       lead: v.state === 'growing' ? { ms: v.lead, done: S.ms / v.lead } : null, watchers: this.watchers().length,
       kept: sm ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, size: sm.size, gz: sm.gz, parts: sm.parts } : null, tally: this.lastTally, restored: this.restored, seedsTried: v.tried || [],
-      cost: this.cost.slice(-10), busy: this.busyHead(), gen: v.gen || 1, ...this.clockHead(), ages: this.agesList().map((a) => ({ epoch: a.epoch, year: a.year, ended: a.ended })),
+      cost: this.cost.slice(-10), busy: { ...this.busyHead(), brake: this.brake || 0, alerted: this.alerted || 0 }, gen: v.gen || 1, ...this.clockHead(), ages: this.agesList().map((a) => ({ epoch: a.epoch, year: a.year, ended: a.ended })),
       writes: this.paused ? 'paused' : 'ok', ...(this.paused ? { writesUntil: Math.max(this.paused.until, this.midnight()) } : {}) };
   }
   // A refused WebSocket is not taken here at all (no socket held by this object, so nothing keeps it awake): the answer

@@ -72,12 +72,12 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=64';
-import { SEASONS } from './world.js?b=64';
-import { NAME } from './town.js?b=64';
-import { ILL } from './sick.js?b=64';
-import { MOTIVE, STAGE } from './legends.js?b=64';
-import { warmWords } from './ties.js?b=64';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=65';
+import { SEASONS } from './world.js?b=65';
+import { NAME } from './town.js?b=65';
+import { ILL } from './sick.js?b=65';
+import { MOTIVE, STAGE } from './legends.js?b=65';
+import { warmWords } from './ties.js?b=65';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -91,7 +91,7 @@ const sameDay = (L) => L.every((e) => calendarOf(e.t).day === calendarOf(L[0].t)
 const GATHERED = new Set(['hunger', 'blame', 'quarrel', 'raids', 'tale', 'wolves', 'drought', 'storm', 'festival', 'trader', 'blight', 'scarcity', 'frost', 'bounty']);
 const BASE = {
   founding: 100, abandoned: 100, war: 80, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
-  hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, scouting: 30, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
+  raising: 60, hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, scouting: 30, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
   custom: 26, lost: 26, camp: 22, farwood: 20, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
   scarcity: 12, blight: 12, frost: 10, trade: 10, accident: 10, tale: 8, festival: 8, storm: 6, bounty: 6, trader: 6,
 };
@@ -154,6 +154,9 @@ export function storyOf(S, o = {}) {
         case 'blessend': if (c0 && c0.type === 'blessed') join(); break;
         // (build 58: a building site given up, and its falling in step by step: one story)
         case 'giveup': s = `giveup:${e.id}`; f = 1; break;
+        // (build 65: a work put at the fire, the shares and kin gifts that went into it and the standing it gave: one story)
+        case 'debate': k = 'raising'; s = `raising:${e.id}`; f = 1; break;
+        case 'share': case 'kingift': case 'standing': if (c0 && c0.type === 'debate') join(); else if (e.type === 'standing') { k = 'raising'; s = `raising:${e.id}`; f = 1; } break;
         case 'decay': if (c0 && c0.type === 'giveup') join(); break;
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
@@ -1351,6 +1354,14 @@ export function storyOf(S, o = {}) {
       const worth = 40 + 2 * n;
       out.push({ key: `telling:${v.id}:${tg.t}`, kind: 'telling', text: `${p.name} is telling ${title(tale)}`, who: p.id, tale: tale.id, at: null, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null });
     }
+    // (build 65) a work being put at the fire this minute, and a work being dedicated at dusk
+    for (const v of S.villages) {
+      const tg = v.telling;
+      if (tg && tg.debate && tg.until > S.t) { const p = ix.folk.get(tg.by); if (p && !p.gone) { let n = 0; for (const q of S.people) if (!q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id) n++; const worth = 45 + 2 * n, W0 = { granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold' }[tg.debate];
+        out.push({ key: `debatenow:${v.id}:${tg.t}`, kind: 'debate', text: `${p.name} is putting ${W0} to ${v.name} at the fire`, who: p.id, at: null, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null }); } }
+      const g = v.gather; if (g && g.kind === 'raising' && g.at <= S.t + 0.5 && g.until > S.t) { const b = S.buildings.find((x) => x.id === g.work); if (b) { const worth = 50, W0 = { granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn' }[b.kind];
+        out.push({ key: `raisingnow:${v.id}:${g.at}`, kind: 'raising', text: `${v.name} is gathered to dedicate its ${W0}`, who: b.common && b.common.rite ? b.common.rite : 0, at: { x: b.x + b.w / 2, z: b.z + b.d / 2 }, v: v.id, worth, score: worth, t: g.at, until: g.until, lead: null }); } }
+    }
     // (build 60) out past the rim now: a scouting trip on the land, and a logging camp with its cutters
     if (S.far) {
       for (const t of S.trips || []) {
@@ -1418,6 +1429,7 @@ export function storyOf(S, o = {}) {
         case 'war': if (e.d && e.d.b != null) f.wars.push([V(e.v), V(e.d.b)]); break;
         case 'founding': if (e.v != null) f.founded.push(V(e.v)); break;
         case 'starfall': f.star++; break;
+        case 'standing': if (e.d && e.d.work && e.v != null) (f.raised || (f.raised = [])).push([V(e.v), e.d.work]); break;      // (build 65: a first work raised)
       }
     }
     return f;
@@ -1426,6 +1438,8 @@ export function storyOf(S, o = {}) {
   function yearMarks(f) {
     const out = [], add = (k, worth, name, says) => out.push({ k, worth, name, says });
     if (f.founded.length) add('founded', 100 + f.founded.length, `the year ${list(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`, `${list(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`);
+    // (build 65) a settlement's first work raised: "the year Emberwick raised its granary"
+    if (f.raised && f.raised.length) { const [v, w] = f.raised[0], word = { granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn' }[w] || 'first work'; add('raised', 95, `the year ${v} raised its ${word}`, f.raised.length > 1 ? `${list(f.raised.map(([u, x]) => `${u} its ${{ granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn' }[x] || 'first work'}`))} were raised` : `${v} raised its ${word}`); }
     if (f.star) add('star', 90, f.star > 1 ? 'the year the stars fell' : 'the year the star fell', f.star > 1 ? `${f.star} stars fell` : 'a star fell');
     if (f.raids >= 12 || f.wars.length) add(f.raids >= 12 ? 'raiding' : 'war', 70 + Math.min(30, f.raids / 10), f.raids >= 12 ? 'the raiding year' : `the year ${f.wars[0][0]} and ${f.wars[0][1]} went to war`,
       `${f.raids === 1 ? 'one raid' : `${f.raids} raids`} on a neighbour's store${f.wars.length ? `; ${list(f.wars.map(([a, b]) => `${a} and ${b}`))} went to war` : ''}`);
