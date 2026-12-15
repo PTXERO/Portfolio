@@ -3,31 +3,31 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 // The picture's parts are page modules (demo/saga/page/, listed in page/manifest.js), each joining the frame through
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
-import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=60';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=60';
-import { hashText } from './saga/stats.js?b=60';
-import { createKeeper } from './saga/keep.js?b=60';
-import * as hub from './saga/page/hub.js?b=60';
-import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=60';
-import { PAGE_MODULES } from './saga/page/manifest.js?b=60';
-import { ACTS } from './saga/page/acts.js?b=60';
-import * as P from './saga/page/props.js?b=60';
-import { createFurniture } from './saga/page/furniture.js?b=60';
-import { createLook } from './saga/page/look.js?b=60';
-import { createChip } from './saga/page/chip.js?b=60';
-import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=60';
-import { makeGround, paintAll } from './saga/page/groundview.js?b=60';
-import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=60';
-import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=60';
-import { beasts, clearBeasts } from './saga/page/beasts.js?b=60';
-import * as beyond from './saga/page/beyond.js?b=60';
-import * as clouds from './saga/page/clouds.js?b=60';
-import { aim, clearStrokes, sign } from './saga/page/fx.js?b=60';
-import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=60';
-import * as news from './saga/page/news.js?b=60';
-import * as runs from './saga/page/ahead.js?b=60';
-import { createTeller } from './saga/tell.js?b=60';
-import * as route from './saga/page/route.js?b=60';
+import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=62';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=62';
+import { hashText } from './saga/stats.js?b=62';
+import { createKeeper } from './saga/keep.js?b=62';
+import * as hub from './saga/page/hub.js?b=62';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=62';
+import { PAGE_MODULES } from './saga/page/manifest.js?b=62';
+import { ACTS } from './saga/page/acts.js?b=62';
+import * as P from './saga/page/props.js?b=62';
+import { createFurniture } from './saga/page/furniture.js?b=62';
+import { createLook } from './saga/page/look.js?b=62';
+import { createChip } from './saga/page/chip.js?b=62';
+import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=62';
+import { makeGround, paintAll } from './saga/page/groundview.js?b=62';
+import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=62';
+import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=62';
+import { beasts, clearBeasts } from './saga/page/beasts.js?b=62';
+import * as beyond from './saga/page/beyond.js?b=62';
+import * as clouds from './saga/page/clouds.js?b=62';
+import { aim, clearStrokes, sign } from './saga/page/fx.js?b=62';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=62';
+import * as news from './saga/page/news.js?b=62';
+import * as runs from './saga/page/ahead.js?b=62';
+import { createTeller } from './saga/tell.js?b=62';
+import * as route from './saga/page/route.js?b=62';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';
@@ -39,7 +39,7 @@ window.kitBusy = true;
 // How much of the picture this machine can draw in time (saga/page/look.js): remembered in this browser; ?look=0 to 6
 // holds a step, ?look=auto lets it choose, ?look=debug shows what it sees. Frames drawn by hand (manual=1) hold Full.
 const look = createLook({
-  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 60,
+  coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, build: 62,
   stored: (() => { try { return JSON.parse(localStorage.getItem('emberwick-look')); } catch { return null; } })(),
   ask: query.get('look') ?? (manual ? '0' : null),
   save: (o) => { try { localStorage.setItem('emberwick-look', JSON.stringify(o)); } catch { /* private window */ } },
