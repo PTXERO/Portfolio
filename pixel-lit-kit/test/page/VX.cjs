@@ -273,7 +273,8 @@ async function phone(browser) {
   await page.evaluate(async () => { const A = window.valley; await A.moments.keepPoint(); A.W.stepBy(90000); });
   await page.click('#tabs [data-v="powers"]'); await settle();
   const p1 = await page.evaluate(() => ({ on: document.querySelector('#sheet').classList.contains('on'), tiles: document.querySelectorAll('#sheet .ptile').length, step: (document.querySelector('#sheet .steps') || {}).textContent || '' }));
-  check('powers: step 1, the powers and how many are left', p1.on && p1.tiles === 9 && /Step 1 of 4/.test(p1.step), `${p1.tiles} powers`);
+  // (eleven since build 58: Hasten and A blessing)
+  check('powers: step 1, the powers and how many are left', p1.on && p1.tiles === 11 && /Step 1 of 4/.test(p1.step), `${p1.tiles} powers`);
   await look('powers'); await shot('powers-1-phone');
   // the focus stays in the dialog
   const trapped = await page.evaluate(async () => { const s = document.querySelector('#sheet'); for (let i = 0; i < 14; i++) { const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); (document.activeElement || s).dispatchEvent(e); } return s.contains(document.activeElement); });
@@ -605,7 +606,7 @@ async function live(browser) {
     check('live: the top bar shows the Influence counter (3 free for visiting today), and fits a phone', /3/.test(ic.text) && ic.right <= ic.you && ic.sw <= ic.w, `"${ic.text}" ${ic.sw}/${ic.w}`);
     await page.click('#tabs [data-v="powers"]'); await sleep(800);
     const pw = await page.evaluate(() => ({ text: document.querySelector('#sh-body').innerText.replace(/\s+/g, ' '), tiles: document.querySelectorAll('#sheet button.ptile').length, costs: document.querySelectorAll('#sheet button.ptile .cost').length, purse: !!document.querySelector('#sheet .ipurse') }));
-    check('live: the powers show what each costs in Influence, and how much you have', pw.tiles === 9 && pw.costs === 9 && pw.purse && /3 Influence/.test(pw.text), pw.text.slice(0, 110));
+    check('live: the powers show what each costs in Influence, and how much you have', pw.tiles === 11 && pw.costs === 11 && pw.purse && /3 Influence/.test(pw.text), pw.text.slice(0, 110));
     await page.screenshot({ path: path.join(OUT, 'VX-shared-powers-phone.png') });
     await page.keyboard.press('Escape'); await sleep(400);
     // follow somebody: kept in this browser; then the optional account takes it along
