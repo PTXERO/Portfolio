@@ -321,6 +321,13 @@ export function installWild(C) {
   function arrive(v, x, z, count, god = 0) {
     // Whoever the village looks to counts the new mouths against the store before saying yes.
     const head = C.living(v.head), days = v.pop > 0 ? C.foodDays(v) * v.pop / (v.pop + count) : 99;
+    // (build 63, the second land) and against the days to the next harvest it can count on: a store fresh from the harvest has
+    // the whole winter to last, and new mouths taken in on it in the autumn starved a young village by the spring
+    const hv = (S.gen || 1) >= 2 && v.pop >= 6 ? toHarvest(v) : 0, short = hv > 0 && days < hv + 14;
+    if (short) {
+      if (head) C.note(head, `Sent ${count > 1 ? 'a family' : 'a stranger'} on their way. With ${num(count)} more to feed the store would last ${num(Math.round(days))} days, and the next harvest is ${num(hv)} days off.`);
+      return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(days)} days, and the next harvest is ${num(hv)} days off.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2, d: { days: Math.round(days), next: hv } });
+    }
     if (v.pop >= 6 && days < (C.says(v, 'stranger') ? 30 : 45)) {              // a village that says "feed the stranger first" takes them in on less
       if (head) C.note(head, `Sent ${count > 1 ? 'a family' : 'a stranger'} on their way. With ${num(count)} more to feed the store would last ${num(Math.round(days))} days.`);
       return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(days)} days.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2 });
@@ -495,6 +502,10 @@ export function installWild(C) {
   const enough = (days, hv) => days >= Math.max(45, hv + 14), coming = () => calendar().doy >= 244;
   const fits = (u, n, corn, hv) => enough(lasts(u, n, corn), hv) && (!coming() || !!C.roomFor(u, n));
   C.harvestIn = harvestIn;
+  // (build 63) the days to the next harvest a village can count on: the coming one while its corn stands in the fields or the
+  // season has not come; once it is all in, next year's
+  const toHarvest = (v) => { const d = calendar().doy, hv = harvestIn(); if (hv > 0) return hv; return S.buildings.some((b) => b.v === v.id && b.kind === 'field' && (b.stage === 'grow' || b.stage === 'ripe')) ? 0 : 365 + HARVEST - d; };
+  C.toHarvest = toHarvest;
   // (the road into a village: the made road's tile furthest from its fire within 30 m, if it has one)
   const roadEnd = (v) => { let b = null, bd = 0; for (let dz = -30; dz <= 30; dz++) for (let dx = -30; dx <= 30; dx++) { const x = Math.floor(v.x) + dx, z = Math.floor(v.z) + dz; if (!T.inside(x, z) || !L.road[z * N + x]) continue; const d = dx * dx + dz * dz; if (d <= 900 && d > bd) { bd = d; b = [x + 0.5, z + 0.5]; } } return b; };
   function household(v, god) {

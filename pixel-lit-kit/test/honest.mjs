@@ -275,6 +275,7 @@ rule('town-unique', { kind: 'event', sev: 'false', tpl: '(the map, the cards, th
 rule('town-named', { kind: 'event', sev: 'false', tpl: '(the village card) Named for the ford over the river, and for the deer that graze there. (and: where the river runs into the lake / the river / the lake / the reeds by the water / the hill it stands on / the hollow it lies in / the woods round it / the open meadow / the stone nearby / the dark soil the scout turned there / its place north of {V} / {V}, where its founders came from / the embers of its first fire, lit where the first party stopped; there was a {V} in the valley already)', claim: 'read by the checker when the village first stands: each is so of its ground (river: the nearest river within 8 m of its fire; where it runs into the lake: a river within 6 m and the lake reaching to it; ford: a shallow tile within 8 m that is the river\'s own bed; lake: within 1.6 of its reach; reeds: three reed beds within 10 m; hill or hollow: the fire 0.03 above or below the ground 14 m round it; woods: 12 trees within 9 m; open meadow: fewer than 3 trees, on meadow; stone: 4 rock tiles within 12 m; deer: a herd that grazes within 20 m; the dark soil: the soil there 0.6 or better); north of {V}: that way from {V}, its mother village, as the compass\'s eight winds go; {V}: its mother village; the first fire: the first village; and the name is made of the parts said; "already": a village of that name stands in the valley' });
 rule('name-shared', { kind: 'event', sev: 'false', tpl: '(a person\'s name) {P} {F}', claim: 'no full name (first and family name) is borne by two people of the valley, the living, the dead and those who left counted, unless the later was named for a dead relative of that name and everyone who bore it before was dead by the time the later was born (build 63: a first name alone may come again in another family)' });
 rule('named-for', { kind: 'event', sev: 'false', tpl: '(the person card, the chronicle) Named for her grandmother {P} {F}. / born to {Q} and {R}, named for his uncle {P}', claim: 'the relative is dead (not gone from the valley), died before the child was born, bears the child\'s first name and is of the child\'s sex, and is that to the child: a grandparent (a parent\'s parent), a great-grandparent, an aunt or uncle (another child of a parent\'s mother or father) or an older brother or sister (another child of the mother), as the records of births have it' });
+rule('stranger-winter', { kind: 'event', sev: 'false', tpl: '(chronicle) A stranger came out of the wild and asked {V} for a place at the fire. {P} sent them on: with N more mouths the store would have lasted D days, and the next harvest is H days off.', claim: 'H is the days to the 150th day of the year; from then to the 240th it is said only once no field of {V} still has corn growing or ripe in it, and is then the days to the 150th day of the next year; and D (the store over its eaters with the new mouths, 3.05 a day each, as the checker counts it) falls short of H and fourteen more (build 63)' });
 rule('canvas-why', { kind: 'why', sev: 'false', tpl: 'strike {P}\'s old tent · {P}\'s household moved into the new hut / nobody sleeps in it any more / patch {P}\'s tent · the canvas of {P}\'s tent has sagged and worn thin in N days / (a hut\'s carrying or building) · {P}\'s household still sleeps under canvas, and ... / (a hut\'s last step) · ..., with a clay hearth: no stone was left to break within reach of {V}', claim: 'clay hearth: no rock with stone in it stands within 62 m of {V}\'s fire (as the quarry looks), and {V} is mine; struck: nobody sleeps in that tent now; patched: someone sleeps in it, it is not patched, and it was pitched N whole days ago (20 or more); under canvas: {P} lives, the hut is theirs, their home is a tent, and their village has three huts or more standing' });
 rule('leave-said', { kind: 'say', sev: 'false', tpl: 'Leaving {V} for the ground {W}: {reasons}. / Leaving {V} for new ground: my mother goes. / Leaving {V} for good: {why}. / Leaving {V} for {U}: {why}. (and the reason: go and settle / leave the valley / go and live elsewhere · {reasons})', claim: 'I am one of those leaving by that line (settling with the party, walking out of the valley, gone to live in {U}), and the reasons are mine as that line keeps them' });
 rule('stay-said', { kind: 'mind', sev: 'false', tpl: 'Staying in {V}: {why}.', claim: 'thought as the party leaves: I am of {V} and not of the party, and the reason is mine as the line of the leaving keeps it, and holds (as journey-why)' });
@@ -3086,10 +3087,15 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     event('fog-known', CHRON, '(the clouds)', res, null);
   }
   // (build 63) names: each village as it first stands, and each person as they first come into the world
-  const seen63 = new Set(), full63 = new Map(), vill63 = new Set(); let init63 = false;
+  const seen63 = new Set(), full63 = new Map(), vill63 = new Set(); let init63 = false, ev63 = S.events.length ? S.events[S.events.length - 1].id : 0;
   const any63 = (id) => (id ? S.people.find((q) => q.id === id) || S.dead[id] || null : null);
   function look63() {
     if (!init63) { init63 = true; for (const q of S.people) { seen63.add(q.id); const k = `${q.name} ${q.family}`; full63.set(k, [...(full63.get(k) || []), q]); } for (const id in S.dead) if (!seen63.has(+id)) { seen63.add(+id); const q = S.dead[id], k = `${q.name} ${q.family}`; full63.set(k, [...(full63.get(k) || []), q]); } for (const v of S.villages) vill63.add(v.id); }
+    for (let i = S.events.length - 1; i >= 0 && S.events[i].id > ev63; i--) {
+      const e = S.events[i]; if (e.type !== 'refused' || !e.d || e.d.next == null) continue; const v = S.villages.find((u) => u.id === e.v); if (!v) continue;
+      event('stranger-winter', CHRON63, e.text, chkStrangerWinter(S, e, C.calendar().doy, S.buildings.filter((b) => b.v === v.id && b.kind === 'field'), C.eaters(v), C.foodOf(v)), null);
+    }
+    if (S.events.length) ev63 = Math.max(ev63, S.events[S.events.length - 1].id);
     for (const v of S.villages) if (!vill63.has(v.id)) { vill63.add(v.id); event('town-unique', CHRON63, v.name, chkTownUnique(S), null); if (v.named) event('town-named', CHRON63, v.named.line, chkTownNamed(S, v), null); }
     for (const q of S.people) {
       if (seen63.has(q.id)) continue; seen63.add(q.id);
@@ -4289,6 +4295,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       ok('name-shared: Maewen Ashbrook again with no relative named for fails; named for her grandmother Maewen Ashbrook, dead, passes; with the grandmother alive it fails', s1?.[0] === 'unexplained' && s2 === null && s3?.[0] === 'alive', JSON.stringify([s1, s2, s3]));
       const n1 = chkNamedFor(Sd, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, anyx), n2 = chkNamedFor(Sd, { ...kid, namedFor: { id: 10, kin: 'aunt' } }, anyx), n3 = chkNamedFor({ dead: { 10: { ...gm, died: 60 } } }, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, anyx), n4 = chkNamedFor(Sd, { ...kid, sex: 'm', namedFor: { id: 10, kin: 'grandmother' } }, anyx);
       ok('named-for: "her grandmother Maewen" passes; "her aunt", a grandmother dead after the birth, or a boy named for her, fail', n1 === null && n2?.[0] === 'kin' && n3?.[0] === 'after' && n4?.[0] === 'sex', JSON.stringify([n1, n2, n3, n4]));
+      const sw = (t) => ({ type: 'refused', text: `A stranger came out of the wild and asked Emberwick for a place at the fire. Ash sent them on: with one more mouth ${t}` });
+      const w1 = chkStrangerWinter(null, sw('the store would have lasted 100 days, and the next harvest is 315 days off.'), 200, [], 9, 3050), w2 = chkStrangerWinter(null, sw('the store would have lasted 100 days, and the next harvest is 315 days off.'), 200, [{ stage: 'ripe' }], 9, 3050), w3 = chkStrangerWinter(null, sw('the store would have lasted 400 days, and the next harvest is 315 days off.'), 200, [], 9, 12200);
+      ok('stranger-winter: sent on in the autumn with the corn all in and 100 days of store passes; with corn still ripe in a field, or a store of 400 days, it fails', w1 === null && w2?.[0] === 'next-harvest' && w3?.[0] === 'enough', JSON.stringify([w1, w2, w3]));
       const S = createSim({ seed: 11, gen: 2 }).S;      // (a world of the second land, just begun: its first village)
       ok('town-named: a world of the second land begins with a village named for something', !!(S.villages[0] && S.villages[0].named), S.villages[0] ? S.villages[0].name : 'none');
       if (S.villages[0] && S.villages[0].named) {
@@ -4342,6 +4351,15 @@ function chkTownNamed(S, v) {
   if (n.line !== line) return ['line', `the line "${n.line}" is not the facts kept: "${line}"`];
   if (n.again ? !(v.name === `${v.name.split(' ')[0]} ${n.again}` && S.villages.some((u) => u !== v && u.name === n.again)) : v.name !== n.parts.join('')) return ['parts', `${v.name} is not made of ${n.again ? `another ${n.again}` : n.parts.join(' + ')}`];
   return null;
+}
+// A stranger sent on for the winter: the days to the next harvest as the checker reads the calendar and the fields
+function chkStrangerWinter(S, e, doy, fields, eaters, food) {
+  const m = e.text.match(/the store would have lasted (\d+) days, and the next harvest is (.+?) days off\.$/); if (!m) return null;
+  const H = doy < 150 ? 150 - doy : doy >= 240 ? 365 + 150 - doy : fields.some((b) => b.stage === 'grow' || b.stage === 'ripe') ? 0 : 365 + 150 - doy;
+  if (!H || NUM(H) !== m[2]) return ['next-harvest', `the next harvest is ${H} days off`];
+  const n = /one more mouth/.test(e.text) ? 1 : +(e.text.match(/with (\d+) more mouths/) || [])[1], D = food / ((eaters + n) * 3.05);
+  if (Math.abs(D - +m[1]) > 1) return ['days', `the store would have lasted ${D.toFixed(1)} days`];
+  return D < H + 14 ? null : ['enough', `${D.toFixed(1)} days was enough to reach the harvest`];
 }
 // What r is to child c, by the records of births: the words that are true
 function kinOf63(c, r, any) {
