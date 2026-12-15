@@ -1,7 +1,7 @@
 {
- "src": "4c5f4b4fc7",
+ "src": "fce017779b",
  "dir": "/home/user/wt/b60/pixel-lit-kit/demo/saga",
- "at": "2026-12-15T00:44:54.409Z",
+ "at": "2026-12-15T01:10:22.156Z",
  "frames": 2,
  "roundtrip": true,
  "runs": {
@@ -359,5 +359,5 @@
    }
   ]
  },
- "secs": 54.842
+ "secs": 53.81
 }
