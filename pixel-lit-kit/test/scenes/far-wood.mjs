@@ -7,7 +7,7 @@ export default {
   name: 'far-wood',
   about: 'far-scout, far-told, farfell-why and far-said: a scouting trip out past the rim (packs, the pieces seen, a camp for the night, home and told), then a wood trip on a handcart to the wood it found, each line held to what happened.',
   base: 'g2seed7d150',
-  at: 6.5,
+  at: 9,
   setup(api) {
     const S = api.w.S, C = api.w.C, v = api.village();
     // every grown tree in the valley is cut (the woodcutters have had them all): none stands within easy reach

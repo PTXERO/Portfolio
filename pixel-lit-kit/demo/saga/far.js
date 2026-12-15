@@ -159,20 +159,26 @@ export function installFar(C) {
     const o = offset(t, p);
     if (i >= t.route.length) return [['far', t.ex + o, t.ez], ['fx', 'farin', t.id], ['go', village(t.v).sx + o * 0.6, village(t.v).sz], ['fx', 'farhome', t.id]];
     const [x, z] = t.route[i];
-    return [['far', x + o, z], ['face', x + o + 3, z - 2], ['do', Math.round(between(S, 4200, 7800)), 'survey'], ['fx', 'farsee', t.id, i]];
+    return [['far', x + o, z], ['fx', 'farlook', t.id], ['face', x + o + 3, z - 2], ['do', Math.round(between(S, 4200, 7800)), 'survey'], ['fx', 'farsee', t.id, i]];
   }
   FX.farpack = (p) => { p.carry = ['pack', 1]; };
   FX.farout = (p, id) => { const t = tripOf(id); if (!t) return false; p.far = [t.id, t.ex + offset(t, p), t.ez]; p.say = `Out past the rim to the ${t.side}, looking at the land.`; if (t.by[0] === p.id) t.walked.push([t.ex, t.ez]); };
   // At a place on the route: the piece underfoot and those round it are looked over (the fog parts), and the next leg is
   // set going: on, or to camp for the night when the light is going, or home.
-  FX.farsee = (p, id, i) => {
+  FX.farlook = (p, id) => {
     const t = tripOf(id); if (!t || t.st !== 'fout') return false;
     const cx = pieceOf(p.x), cz = pieceOf(p.z), lead = t.by[0] === p.id || !alive(t.by[0]);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const r = see(cx + a, cz + b, p); if (r && !t.seen.includes(farKey(r.cx, r.cz))) t.seen.push(farKey(r.cx, r.cz)); }
     if (lead) { t.walked.push([Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10]); C.treeRev++; }
     const r = F.pc[farKey(cx, cz)];
     if (r) note(p, r.wood >= 30 ? `A thick wood here: ${num(r.wood)} grown trees, ${r.oak > r.wood / 2 ? 'mostly oak' : 'mostly pine'}.` : r.wood >= 12 ? `Some wood here: ${num(r.wood)} grown trees.` : r.water > 40 ? 'Open water here.' : r.good > 150 ? 'Good dark soil here.' : 'Little here worth the walk.');
-    if (r && r.rock > 60 && danger(p, t, 'fall', 0.004)) return false;
+  };
+  // After looking the place over: the next leg is set going: on, or to camp for the night when the light is going, or
+  // home. (Among rocks, a fall.)
+  FX.farsee = (p, id, i) => {
+    const t = tripOf(id); if (!t || t.st !== 'fout') return false;
+    const r = F.pc[farKey(pieceOf(p.x), pieceOf(p.z))];
+    if (r && r.rock > 60 && danger(p, t, 'fall', 0.01)) return false;
     const c = C.sun(), late = c.h >= c.down - 0.6 || c.h < c.up;
     p.task.steps.splice(p.task.i + 1, 0, ...(late ? campSteps(t, p, i + 1) : []), ...(late ? [] : leg(t, p, i + 1)));
   };
@@ -190,7 +196,7 @@ export function installFar(C) {
   FX.campsleep = (p) => { p.asleep = true; p.say = 'Sleeping rough by the fire, out past the rim.'; };
   FX.campwake = (p, id, next) => {
     p.asleep = false; const t = tripOf(id); if (!t) return false;
-    const cold = S.weather.temp < -2 ? 0.012 * (p.coat > 0 ? 0.5 : 1) : 0, wolves = S.packs.some((pk) => !pk.gone) ? 0.008 : 0.003;
+    const cold = S.weather.temp < -2 ? 0.03 * (p.coat > 0 ? 0.5 : 1) : 0, wolves = S.packs.some((pk) => !pk.gone) ? 0.025 : 0.008;
     if (cold && danger(p, t, 'cold', cold)) return false;
     if (danger(p, t, 'wolves', wolves)) return false;
     p.task.steps.splice(p.task.i + 1, 0, ...leg(t, p, next));
@@ -371,15 +377,14 @@ export function installFar(C) {
   C.farJob = (p, v, job) => {
     if (job.k === 'farfell' && job.near) {
       const t = longTree(v, p); if (!t) return null; const big = t.age >= 30, sd = p.x <= t.x ? -0.6 : 0.6;
-      setTreeNext = `v${t.id}`; cartFrom = -1;
-      return [['fx', 'cart', sledge() ? 1 : 0], ['go', t.x + sd, t.z + 0.35], ['face', t.x, t.z], ['do', C.quick(v, p, 'wood', big ? 1300 : 760), 'chop'], ['fx', 'cartfell', t.id], ['do', C.quick(v, p, 'wood', big ? 700 : 400), 'limb'], ['do', C.quick(v, p, 'wood', big ? 800 : 420), 'buck'], ['do', 120, 'lift'], ['fx', 'farload', big ? CART : 4], ['go', ...C.yardAt(v, 0.95, 0.3)], ['do', 120, 'lift'], ['fx', 'farunload', 0]];
+      return [['fx', 'cart', sledge() ? 1 : 0, `v${t.id}`, -1], ['go', t.x + sd, t.z + 0.35], ['face', t.x, t.z], ['do', C.quick(v, p, 'wood', big ? 1300 : 760), 'chop'], ['fx', 'cartfell', t.id], ['do', C.quick(v, p, 'wood', big ? 700 : 400), 'limb'], ['do', C.quick(v, p, 'wood', big ? 800 : 420), 'buck'], ['do', 120, 'lift'], ['fx', 'farload', big ? CART : 4], ['go', ...C.yardAt(v, 0.95, 0.3)], ['do', 120, 'lift'], ['fx', 'farunload', 0]];
     }
     if (job.k === 'farfell') {
       const w = bestWood(v); if (!w) return null; const [r, g] = w, mine = g.filter((t) => !S.people.some((q) => q.task && q.task.tree === `${r.cx},${r.cz},${t.i}`));
       const ex = rimOf(v, ...centre(r)); if (!ex || !mine.length) return null;
       const tr = best(mine, (t) => -dist(t.x, t.z, ex[0], ex[1])), sd = p.x <= tr.x ? -0.6 : 0.6;
-      p.far = null; setTreeNext = `${r.cx},${r.cz},${tr.i}`;
-      return [['fx', 'cart', sledge() ? 1 : 0], ['go', ex[0], ex[1]], ['fx', 'farset', ex[0], ex[1]], ['far', tr.x + sd, tr.z + 0.35], ...fellSteps(p, v, r, tr), ['far', ex[0], ex[1]], ['fx', 'farin', 0], ['go', ...C.yardAt(v, 0.95, 0.3)], ['do', 120, 'lift'], ['fx', 'farunload', 0]];
+      p.far = null;
+      return [['fx', 'cart', sledge() ? 1 : 0, `${r.cx},${r.cz},${tr.i}`, 0], ['go', ex[0], ex[1]], ['fx', 'farset', ex[0], ex[1]], ['far', tr.x + sd, tr.z + 0.35], ...fellSteps(p, v, r, tr), ['far', ex[0], ex[1]], ['fx', 'farin', 0], ['go', ...C.yardAt(v, 0.95, 0.3)], ['do', 120, 'lift'], ['fx', 'farunload', 0]];
     }
     if (job.k === 'farhaul') {
       const cm = campOf(job.id); if (!cm || cm.logs < 1) return null; const ex = rimOf(v, cm.x, cm.z); if (!ex) return null;
@@ -392,8 +397,8 @@ export function installFar(C) {
     }
     return null;
   };
-  let setTreeNext = '', cartFrom = 0;
-  FX.cart = (p, sl) => { p.carry = [sl ? 'sledge' : 'cart', 0, cartFrom]; if (setTreeNext && p.task) { p.task.tree = setTreeNext; } setTreeNext = ''; cartFrom = 0; };
+  // (the cart taken from the yard: which tree it goes for, kept on the task so that nobody else goes for it, and where from)
+  FX.cart = (p, sl, tree = '', from = 0) => { p.carry = [sl ? 'sledge' : 'cart', 0, from]; if (tree && p.task) p.task.tree = tree; };
   // the nearest grown tree in the valley past easy reach of the village (none taboo, none another has gone for)
   function longTree(v, p = null) {
     let b = null, bd = 1e9;

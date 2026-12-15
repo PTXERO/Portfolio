@@ -498,6 +498,10 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   }
   function chkOthers(p) { const v = vil(p); if (!v) return null; const o = atFire(v, p, true); if (o.length >= 2) return null; return [o.length ? 'one-other' : 'nobody', o.length ? `only ${o[0].name} at the fire (${doingOf(o[0])})` : 'nobody else at the fire']; }
   function chkByFire(p) {
+    if (p.far) {      // (build 60: out past the rim, the fire is the camp's: the scouts' last, or the logging camp's)
+      const t = trip43(p.farT), c = t && t.camps && t.camps[t.camps.length - 1], cm = (S.far?.camps || []).find((x) => x.id === p.camp), d = c ? dist(p, [c[0], c[1]]) : cm ? dist(p, [cm.x, cm.z]) : 1e9;
+      return d > 4.6 ? ['not-at-fire', `${p.name} was ${f1(d)} m from the camp's fire, ${doingOf(p)}`] : null;
+    }
     const v = vil(p); if (!v) return null; const ph = phase(p);
     if (!(v.fuel > 0)) return ['fire-out', `the fire was out${S.weather.temp < 8 ? `, ${f1(S.weather.temp)} degrees` : ''}; ${p.name} ${ph === 'go' ? 'walking there' : doingOf(p)}`];
     if ((ph === 'do' || ph === 'sleep') && !p.in && dist(p, hearth(v)) > 4.6) return ['not-at-fire', `${p.name} was ${f1(dist(p, hearth(v)))} m from the fire, ${doingOf(p)}`];
@@ -1226,6 +1230,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     [/ taught us /, 'a lesson in the past: taught-us checks I was at it'],
     [/ came and saw to me\./, 'a tending in the past: heal-reach checks the healer was with me'],
     [/'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/, 'a possessive place ("Asa\'s house") names an owner, not someone to be near'],    [/ at the new ground\.$| is back from the ground |^Staying in | told of the ground |^Back from the ground |^I told of the ground /, '(build 43) a trip to new ground: the scout named as they tell of it, wherever the listener is on the way (scout-said checks they are telling of it now); a telling in the past; staying, with a reason (stay-said checks it)'],
+    [/ told of the land past the rim: | is back from past the rim\. |^The wolves took |^\S+ did not wake from the cold|^\S+ fell among the rocks/, '(build 60) past the rim: a telling in the past; the scout named as they tell of it; one lost out there, told of by the one who saw it'],
   ];
   const REMOTE = new RegExp(REMOTE_WHY.map(([re]) => re.source).join('|'));
   const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water|Passing the time at the well|Looking over the corn|Seeing what is left in the store|Standing at the edge of the wood) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ (?:had to go|went off|went in)\.$|^Waiting for .+ to play\.$|^Going over by \S+(?: \S+)? to play on\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|was out in the (?:rain|snow)|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b|^Fetching water for \S+\.$|^Giving \S+ water\.$|^Brought \S+ water\.$|^\S+ brought me water\.$/;
@@ -2974,7 +2979,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); for (let cz = Math.max(0, Math.floor((z - 30) / CH)); cz <= Math.min(n - 1, Math.floor((z + 30) / CH)); cz++) for (let cx = Math.max(0, Math.floor((x - 30) / CH)); cx <= Math.min(n - 1, Math.floor((x + 30) / CH)); cx++) { const k = cz * n + cx; let m = seen54.get(k); if (!m) seen54.set(k, (m = new Map())); m.set(q.id, S.t); } }
     if (h === hour54) return; hour54 = h;
     const mask = LAND.knownMask(S), alive = new Set(S.people.filter((q) => !q.gone).map((q) => q.id)); let res = null;
-    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); if (!mask[Math.floor(z / CH) * n + Math.floor(x / CH)]) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud`]; break; } }
+    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); if (x < 0 || z < 0 || x >= N || z >= N) { if (!q.far && !LAND.pieceKnownAt(S, Math.floor(x / CH), Math.floor(z / CH))) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud, past the rim`]; break; } continue; }      // (build 60: past the rim, one out there walks into land nobody knows yet)
+      if (!mask[Math.floor(z / CH) * n + Math.floor(x / CH)]) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud`]; break; } }
     for (let c = 0; c < n * n && !res; c++) {
       if (!mask[c]) continue; let why = false;
       for (let k = 0; k < LAND.KNOW && !why; k++) { const id = S.known.who[c * LAND.KNOW + k]; if (id > 0 && alive.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET) { const t = seen54.get(c)?.get(id); if ((t != null && S.t - t < LAND.FORGET) || (founders54.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET)) why = true; } }
