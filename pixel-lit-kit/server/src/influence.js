@@ -51,7 +51,7 @@ export const COSTS = {
 };
 for (const k of POWERS) if (!COSTS[k]) throw new Error(`no cost for ${k}`);
 // their names, as the page says them (demo/valley/powers.js), for the server's refusals
-export const NAMES = { calm: 'Calming a storm', warn: 'Warning a village', rain: 'Rain', heal: 'Helping the sick', bounty: 'A bounty', star: 'A falling star', lightning: 'Lightning', wolves: 'Wolves', stranger: 'A new household', hasten: 'Hasten', blessing: 'A blessing' };
+export const NAMES = { calm: 'Calming a storm', warn: 'Warning a settlement', rain: 'Rain', heal: 'Helping the sick', bounty: 'A bounty', star: 'A falling star', lightning: 'Lightning', wolves: 'Wolves', stranger: 'A new household', hasten: 'Hasten', blessing: 'A blessing' };
 
 // --- the New York day -------------------------------------------------------------------------------------------------
 // US Eastern time: UTC-5, and UTC-4 from 2:00 local on the second Sunday of March to 2:00 local on the first Sunday of

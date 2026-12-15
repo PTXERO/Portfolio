@@ -7,9 +7,9 @@ import { start, live, watcher, until, check, done, snapText, sleep, KIT } from '
 import { pathToFileURL } from 'url';
 import path from 'path';
 
-const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=63');
-const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=63');
-const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=63');
+const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=64');
+const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=64');
+const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=64');
 
 const srv = await start({ vars: { LEAD_DAYS: '3', TICK_MS: '1000' } });
 try {
@@ -38,6 +38,13 @@ try {
   // the snapshot lived on in node, as the page lives it, against the tallies the server sends
   const copy = createSim({ state: text }); copy.listen(false);
   check(copy.hash() === hi.snap.hash, 'the snapshot opens as the same world');
+  // (build 64) standings were taken up once, as the grown valley opened: every peopled settlement has one, and what was
+  // found there (standing.js takeUp); and a world of node lived the same seed, taken up at the same moment, has the same
+  const peopled = copy.S.villages.filter((v) => v.pop > 0);
+  check(copy.S.lvAt != null && peopled.length > 0 && peopled.every((v) => v.lvBy && v.lvBy.n >= 1 && copy.standing(v).card === `${copy.standing(v).word} · ${v.pop} of ${copy.standing(v).room}`), 'standings were taken up as the valley opened, one for every settlement with people', `at ${copy.S.lvAt}: ${peopled.map((v) => `${v.name} ${copy.standing(v).card}`).join(', ')}`);
+  // (build 64, plan 7.4) the busy time of each alarm is measured and logged, and shown in the status (measuring only)
+  const bz = (await srv.status()).busy;
+  check(!!bz && bz.n >= 1 && Number.isFinite(bz.p95) && Number.isFinite(bz.mean) && bz.max >= bz.p95 && /alarm busy \d+ ms/.test(srv.log), 'each alarm\'s busy time is logged and the status shows the window', JSON.stringify(bz));
   await srv.owner('pace', { pace: 120 });                         // (an hour of the world every thirty seconds)
   const seen = new Map(); let agree = 0, differ = 0;
   const t0 = Date.now();

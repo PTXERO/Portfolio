@@ -1,9 +1,9 @@
-// Emberwick, the new page: People. Villages on top, everyone below, a search; a person's page ("Right now", "Why?",
+// Emberwick, the new page: People. Settlements on top, everyone below, a search; a person's page ("Right now", "Why?",
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
-// the picture opens; a village's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
+// the picture opens; a settlement's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=63';
-import * as tree from './tree.js?b=63';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph } from './dom.js?b=64';
+import * as tree from './tree.js?b=64';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -16,7 +16,7 @@ export { personRow };
 // --- the People tab ------------------------------------------------------------------------------------------------------------
 // Everyone, sorted and filtered: the living or the dead; those followed first, by village, or by name. What was chosen
 // is remembered for the visit (and across the two valleys).
-const SORTS = [['fol', 'Followed first'], ['village', 'By village'], ['name', 'A to Z']];
+const SORTS = [['fol', 'Followed first'], ['village', 'By settlement'], ['name', 'A to Z']];
 const pick = { show: 'living', sort: 'fol' };
 export function listView(A) {
   let q = '';
@@ -27,7 +27,7 @@ export function listView(A) {
     if (!list.length) return none();
     if (pick.sort === 'village') {
       const vs = sim.S.villages.map((v) => ({ v, rows: list.filter((r) => r.village === v.id) })).filter((g) => g.rows.length), rest = list.filter((r) => !sim.S.villages.some((v) => v.id === r.village));
-      return html`${vs.map((g) => html`<h3 class="grouph">${g.v.name}<small>${many(g.rows.length, 'person', 'people')}</small></h3><div class="card">${g.rows.map((r) => personRow(r))}</div>`)}${rest.length ? html`<h3 class="grouph">No village<small>${many(rest.length, 'person', 'people')}</small></h3><div class="card">${rest.map((r) => personRow(r))}</div>` : ''}`;
+      return html`${vs.map((g) => html`<h3 class="grouph">${g.v.name}<small>${many(g.rows.length, 'person', 'people')}</small></h3><div class="card">${g.rows.map((r) => personRow(r))}</div>`)}${rest.length ? html`<h3 class="grouph">No settlement<small>${many(rest.length, 'person', 'people')}</small></h3><div class="card">${rest.map((r) => personRow(r))}</div>` : ''}`;
     }
     if (pick.sort === 'fol') {
       const mine = list.filter(followed), others = list.filter((r) => !followed(r));
@@ -44,7 +44,7 @@ export function listView(A) {
     set: (o) => { if (o.show) pick.show = o.show; if (o.sort) pick.sort = o.sort; redo($('#panel')); },
     render: () => { const sim = A.sim, vs = A.read.villages(sim); return html`<div class="view"><header class="vhead"><div class="ttl"><span class="kicker">${kick(A)}</span><h1 tabindex="-1">People</h1></div></header>
       <section class="sect first" aria-label="Following"><h2>Following</h2><div id="pl-follow">${following()}</div></section>
-      <section class="sect"><h2>Villages</h2><div class="vscroll">${vs.map((v) => html`<button class="card vcard" data-act="village" data-id="${v.id}"><span class="in"><b>${v.name}</b><span>${v.line}</span></span></button>`)}</div></section>
+      <section class="sect"><h2>Settlements</h2><div class="vscroll">${vs.map((v) => html`<button class="card vcard" data-act="village" data-id="${v.id}"><span class="in">${v.st ? html`<span class="lv">${glyph(v.st.key)}<span>${v.st.card}</span></span>` : ''}<b>${v.name}</b><span>${v.line}</span></span></button>`)}</div></section>
       <section class="sect"><h2>Everyone <span class="muted small" id="pl-n">${count()}</span></h2>
       <label class="search">${IC.search}<input type="search" id="pl-q" placeholder="Find someone by name" aria-label="Find someone by name" autocomplete="off" value="${q}"></label>
       <div id="pl-ctl">${controls()}</div>
@@ -139,19 +139,22 @@ export function peek(A, id) {
   A.openSheet({ title: p0.full, kind: 'peek', body: body(), tick: (root) => setHtml(root, body()), after: (root) => root.addEventListener('toggle', (e) => { if (e.target.matches?.('details')) open = e.target.open; }, true) });
 }
 
-// --- a village ---------------------------------------------------------------------------------------------------------------
+// --- a settlement: its standing word over its name, and first what it is (build 64: read only) ------------------------------
+const ladder = (lv) => html`<div class="ladder" aria-hidden="true">${[0, 1, 2, 3].map((k) => raw(`<i${k <= lv ? ' class="on"' : ''}></i>`))}</div><div class="ladder-l" aria-hidden="true"><span>Camp</span><span>Hamlet</span><span>Village</span><span>Town</span></div>`;
+const whatItIs = (v) => { const st = v.st; if (!st || !v.pop) return ''; return html`<section class="sect" id="vv-what"><h2>What ${v.name} is</h2><div class="card pad what"><p class="lvhead">${glyph(st.key)}<span>${st.head}</span></p><p>${st.roomLine} ${st.lives}</p>${ladder(st.lv)}<p class="lean">${st.lean.line}${st.lean.landLine ? ` ${st.lean.landLine}` : ''}</p></div></section>`; };
 export function villageView(A, id) {
   return {
     render: () => {
-      const v = A.read.villagePage(A.sim, id); if (!v) return html`<div class="view"><p class="note">No such village.</p></div>`;
+      const v = A.read.villagePage(A.sim, id); if (!v) return html`<div class="view"><p class="note">No such settlement.</p></div>`;
       const f = v.founded;
-      return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">Village</span><h1 tabindex="-1">${v.name}</h1></div></header>
+      return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">${v.st ? v.st.word : 'Settlement'}</span><h1 tabindex="-1">${v.name}</h1></div></header>
         <p class="sub lead">${v.pop ? many(v.pop, 'person', 'people') : 'Nobody lives here any more'}${v.head ? html` · looks to <button class="inl" data-act="person" data-id="${v.head.id}">${v.head.name}</button>` : ''}</p>
         <div class="btnrow">${followBtn(A, 'village', id)}<button class="btn ghost" data-act="showAt" data-x="${v.x}" data-z="${v.z}">${IC.pin}Show on the valley</button></div>
         ${v.blessing ? html`<div class="card pad blessed"><p><b>${px('blessing')} ${v.name} is blessed</b></p><p>Until ${A.read.time12((v.blessing.until / 3600000) % 24)}${east(A)} the work of ${v.name}'s people goes 15% faster.</p>${because('Why?', `A blessing was laid on ${v.name} at ${A.read.time12((v.blessing.from / 3600000) % 24)}${east(A)} by ${caller(A, v.blessing.e) === 'you' ? 'your hand' : `a viewer's hand (${caller(A, v.blessing.e)})`}: a power. It lasts six hours and cannot be laid twice at once.`)}</div>` : ''}
+        ${whatItIs(v)}
         ${v.facts.length ? html`<section class="sect"><h2>How ${v.name} is doing</h2><div class="card health" id="vv-facts">${v.facts.map((x) => html`<div>${px(x.icon)}<span><b>${x.head}</b><span>${x.text}</span></span></div>`)}</div></section>` : ''}
         ${f || v.named ? html`<section class="sect"><h2>How it began</h2><div class="card pad">${v.named ? html`<p>${v.named}</p>` : ''}${f ? html`<p>${f.text}</p><p class="muted small">${f.date}</p>${f.why && f.why.text ? because('Why?', f.why.text, f.why.date || '') : f.led ? because('Why?', f.led.text) : ''}` : ''}</div></section>` : ''}
-        ${v.ways.length ? html`<section class="sect"><h2>Village ways</h2><div class="card">${v.ways.map((c) => html`<button class="rowlink" data-act="custom" data-key="${c.key}"><span class="tx"><b>${c.name || cap(c.what)}</b><span>${c.text}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
+        ${v.ways.length ? html`<section class="sect"><h2>Ways</h2><div class="card">${v.ways.map((c) => html`<button class="rowlink" data-act="custom" data-key="${c.key}"><span class="tx"><b>${c.name || cap(c.what)}</b><span>${c.text}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
         <section class="sect"><h2>Who lives here</h2><div class="card">${v.people.map((r) => personRow(r))}</div></section>
         <div class="btnrow"><button class="btn ghost" data-act="villageStories" data-id="${id}">${IC.stories}Stories of ${v.name}</button></div></div>`;
     },

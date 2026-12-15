@@ -1,13 +1,13 @@
 // Emberwick, the new page: the first visit. Three short cards over the valley, shown once in this browser (the
 // address's intro=0 leaves them out; intro=1 shows them again). Skip, Escape or the browser's back ends them at any
 // card. They say what the page is and how to use it; nothing in them is about any villager.
-import { $, html, px } from './dom.js?b=63';
+import { $, html, px } from './dom.js?b=64';
 
 const KEY = 'emberwick-valley-intro';
 const CARDS = [
   ['flame', 'A valley that lives', 'Everyone here lives a real life: they work, eat, fall in love and grow old. Tap anyone in the picture to read what they are doing, and why.'],
   ['house', 'Two valleys', 'The shared valley runs in real time, and everyone watching sees the same moment. My valley is yours alone: speed it up, skip ahead, and use your powers.'],
-  ['heal', 'Follow someone', 'Follow a person, a family or a village. When you come back, their news comes first.'],
+  ['heal', 'Follow someone', 'Follow a person, a family or a settlement. When you come back, their news comes first.'],
 ];
 let at = 0, on = false;
 function card(i, swap) {

@@ -2,11 +2,11 @@
 // (land), what moves on it (dots), the names to letter (names), and the stories of a span of years with a pin each
 // (pins: the panel's words for the pin chosen, of the pin state the page holds), as build 31's map read them off the
 // world; the page asks for them through the route (tell.js map) and draws. Nothing here writes to the world.
-import { sim, S } from './base.js?b=63';
-import { esc } from './cards.js?b=63';
-import { dateOf, timeHtml, placeHtml, told, written, rowWhy } from './book_chronicle.js?b=63';
-import { YEAR, SEASON, WALKS } from '../sim.js?b=63';
-import { WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=63';
+import { sim, S } from './base.js?b=64';
+import { esc } from './cards.js?b=64';
+import { dateOf, timeHtml, placeHtml, told, written, rowWhy } from './book_chronicle.js?b=64';
+import { YEAR, SEASON, WALKS } from '../sim.js?b=64';
+import { WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=64';
 
 const SHOWN = 20, MORE = 4;
 const count = (n) => n.toLocaleString('en');
@@ -66,7 +66,7 @@ export function pins(req) {
   let loose = '';
   if (U.length) {
     const rows = pin.un ? U : U.slice(0, MORE);
-    loose = `<p class="mp-s mp-un">${U.length === 1 ? `One story of ${span} is of no one place (of several villages, or of none) and has no pin:` : `${count(U.length)} stories of ${span} are of no one place (of several villages, or of none) and have no pin, what mattered most first:`}</p><ul class="rows mp-unl">${rows.map((u) => { const d = dayOf(u); return `<li data-ref="e${u.story.lead ?? u.ids[u.ids.length - 1]}"><time title="${esc(d.full)}">${esc(d.rel)}</time><span>${esc(u.text)}</span></li>`; }).join('')}</ul>`;
+    loose = `<p class="mp-s mp-un">${U.length === 1 ? `One story of ${span} is of no one place (of several settlements, or of none) and has no pin:` : `${count(U.length)} stories of ${span} are of no one place (of several settlements, or of none) and have no pin, what mattered most first:`}</p><ul class="rows mp-unl">${rows.map((u) => { const d = dayOf(u); return `<li data-ref="e${u.story.lead ?? u.ids[u.ids.length - 1]}"><time title="${esc(d.full)}">${esc(d.rel)}</time><span>${esc(u.text)}</span></li>`; }).join('')}</ul>`;
     if (U.length > MORE) loose += `<div class="mp-b"><button type="button" class="more" data-pin="un" aria-expanded="${pin.un}">${pin.un ? `Only the first ${MORE}` : `Show all ${count(U.length)} of them`}</button></div>`;
   }
   const sel = chosen(); let foot = '';

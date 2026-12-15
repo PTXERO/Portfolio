@@ -4,23 +4,25 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=63';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=63';
-import { installLore } from './lore.js?b=63';
-import { installLegends, num } from './legends.js?b=63';
-import { installTown } from './town.js?b=63';
-import { installNames } from './names.js?b=63';
-import { installWork } from './work.js?b=63';
-import { installWild } from './wild.js?b=63';
-import { installSick, ILL } from './sick.js?b=63';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=63';
-import { installStats, profiler, within, hashText } from './stats.js?b=63';
-import { installNaps, installKnown } from './land.js?b=63';
-import { installStory } from './story.js?b=63';
-import { installRoofs } from './roofs.js?b=63';
-import { installFar } from './far.js?b=63';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=64';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=64';
+import { installLore } from './lore.js?b=64';
+import { installLegends, num } from './legends.js?b=64';
+import { installTown } from './town.js?b=64';
+import { installNames } from './names.js?b=64';
+import { installWork } from './work.js?b=64';
+import { installWild } from './wild.js?b=64';
+import { installSick, ILL } from './sick.js?b=64';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=64';
+import { installStats, profiler, within, hashText } from './stats.js?b=64';
+import { installNaps, installKnown } from './land.js?b=64';
+import { installStory } from './story.js?b=64';
+import { installRoofs } from './roofs.js?b=64';
+import { installFar } from './far.js?b=64';
+import { installStanding } from './standing.js?b=64';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=63';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=64';
+export { LEVELS, room, lvOf } from './standing.js?b=64';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -918,7 +920,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const before = S.t < g.at, out = !(v.fuel > 0), why = `the ${g.kind} is ${before ? 'about to begin' : 'on'} and the fire ${out ? 'is out' : 'will not last it'}`;
       add(1.75, `feed the fire for the ${g.kind}`, () => { if (!gatherFire(v, g, p)) return false; plan(p, 'stoke', [['go', ...C.yardAt(v, 0.8, 0.3)], ['do', 4, 'lift'], ['fx', 'take', 'wood', 1], ['go', ...seat(p, v, 1.2)], ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']], `The ${g.kind} is ${before ? 'about to begin' : 'on'}, and the fire ${out ? 'is out' : 'will not last it'}. Seeing to it.`); }, why);
     }
-    if (g && !storm && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), 'the whole village is gathering');
+    if (g && !storm && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), `all ${v.name} is gathering`);
     // (late is the small hours too: before dawn the day is not done, it has not begun; and one already at home is not going there)
     const bedSay = () => { const inside = p.in === hm.id; if (!late) return inside ? 'Worn out. Lying down.' : 'Worn out. Going to lie down.'; if (h < c.up - 0.4) return inside ? 'It is still dark. Sleeping till it is light.' : 'It is still dark. Going home to sleep till it is light.'; return inside ? 'The day is done. Time to sleep.' : 'The day is done. Going home to sleep.'; };
     // (sick: the worse, the more they lie abed; when the sickness weighs most it is what the choice says, naming the illness)
@@ -2426,16 +2428,16 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   C.harmAt = (v) => {
     const cx = v.x + 0.5, cz = v.z + 0.5;
     let f = null, fd = 40; for (const o of S.fires) { const d = dist(o.x + 0.5, o.z + 0.5, cx, cz); if (d < fd) { fd = d; f = o; } }
-    if (f) return { k: 'fire', x: f.x + 0.5, z: f.z + 0.5, fx: f.x, fz: f.z, n: Math.round(fd), was: 'a fire was burning near', full: `a fire was burning ${Math.round(fd)} m from the village` };
+    if (f) return { k: 'fire', x: f.x + 0.5, z: f.z + 0.5, fx: f.x, fz: f.z, n: Math.round(fd), was: 'a fire was burning near', full: `a fire was burning ${Math.round(fd)} m from ${v.name}` };
     let w = null, wd = 40, wa = null; for (const a of S.animals) { if (a.type !== 'wolf' || a.gone) continue; const at = C.pos(a), d = dist(at[0], at[1], cx, cz); if (d < wd) { wd = d; w = a; wa = at; } }
-    if (w) return { k: 'wolves', x: wa[0], z: wa[1], n: Math.round(wd), was: 'wolves were near', full: `wolves were ${Math.round(wd)} m from the village` };
+    if (w) return { k: 'wolves', x: wa[0], z: wa[1], n: Math.round(wd), was: 'wolves were near', full: `wolves were ${Math.round(wd)} m from ${v.name}` };
     if (S.weather.kind === 'storm') return { k: 'storm', on: 1, n: 0, was: 'the storm was on us', full: 'the storm was on them' };
     const l = C.handNow('lightning'); if (l && l.m >= 1 && !(l.calm > S.t)) return { k: 'storm', on: 0, n: 0, was: 'a storm was gathering', full: 'a storm was gathering' };
     const days = C.foodDays(v); if (days < 14) return { k: 'hunger', n: Math.floor(days), was: 'the store was low', full: `the store held ${Math.floor(days) === 1 ? 'one day\'s' : `${num(Math.floor(days))} days'`} food` };
     return null;
   };
   C.warnAt = (x, z) => {
-    const v = nearV(x, z); if (!v) return { no: 'no village was near enough to see it' };
+    const v = nearV(x, z); if (!v) return { no: 'no settlement was near enough to see it' };
     return { go: () => {
       const T = hhmm(S.t), hz = C.harmAt(v), seen = [];
       for (const p of S.people) {
@@ -2511,7 +2513,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const BLESS_H = C.BLESS_H = 6;
   C.blessAt = (x, z) => {
     const v = nearV(x, z);
-    if (!v) return { no: 'there was no village there to bless' };
+    if (!v) return { no: 'there was no settlement there to bless' };
     if (v.bless && S.ms < v.bless.until) return { no: `${v.name} was blessed already, until ${hhmm(v.bless.until / MS)}, and a blessing is not laid on another` };
     return { go: () => {
       const until = S.ms + BLESS_H * MS;
@@ -2631,6 +2633,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   within(C, 'sickness', installSick);
   installStats(C);
   installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
+  installStanding(C);                                                        // (build 64: standings and the lean, read only: standing.js)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
   C.roofRecords();                                                         // (build 57, the second land) huts from before roofs were chosen
@@ -2726,6 +2729,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     said: (e) => C.said(e),
     // (build 53) the land's pieces: which sleep, and since when (land.js naps)
     naps: () => C.naps.counts(), napAt: (x, z) => C.naps.at(x, z),
-    customSaid: (c) => C.customSaid(c),                                      // (build 41: a custom as it is told: a dropped saying left out)
+    customSaid: (c) => C.customSaid(c),
+    // (build 64) a settlement's standing, room and lean, read only; standings taken up once (standing.js)
+    standing: (v) => C.standing(v), lean: (v) => C.leanOf(v), takeUp: (fresh = false) => C.takeUp(fresh),                                      // (build 41: a custom as it is told: a dropped saying left out)
   };
 }

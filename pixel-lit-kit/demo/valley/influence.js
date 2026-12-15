@@ -12,11 +12,11 @@
 //   the pool      how many, where they come from (one line), today's free points and ads, a pretend ad, what powers cost
 //   presses       powers.js asks press(k, x, z): the server takes the cost, chooses the moment and applies it
 // Every gain and every spend is animated on the counter (a chip rises or falls, the number rolls), and said in words.
-import { $, html, raw, px, because, setHtml, many } from './dom.js?b=63';
-import * as ad from './ad.js?b=63';
+import { $, html, raw, px, because, setHtml, many } from './dom.js?b=64';
+import * as ad from './ad.js?b=64';
 
 const DEV = 'emberwick-pool-device', ACCT = 'emberwick-account';
-const NAME = { lightning: 'Lightning', wolves: 'Wolves', star: 'Falling star', rain: 'Rain', bounty: 'Bounty', stranger: 'A new household', calm: 'Calm a storm', warn: 'Warn a village', heal: 'Help the sick', hasten: 'Hasten', blessing: 'A blessing' };
+const NAME = { lightning: 'Lightning', wolves: 'Wolves', star: 'Falling star', rain: 'Rain', bounty: 'Bounty', stranger: 'A new household', calm: 'Calm a storm', warn: 'Warn a settlement', heal: 'Help the sick', hasten: 'Hasten', blessing: 'A blessing' };
 const ORDER = ['hasten', 'blessing', 'calm', 'warn', 'rain', 'heal', 'bounty', 'star', 'lightning', 'wolves', 'stranger'];
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 function deviceSecret() {

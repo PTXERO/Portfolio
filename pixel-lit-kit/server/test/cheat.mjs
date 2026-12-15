@@ -37,9 +37,9 @@ import { pathToFileURL } from 'url';
 import { start, live, watcher, until, check, done, sleep, snapText, ORIGIN, KIT } from './lib.mjs';
 import { etDay, etMidnightAfter, COSTS, INFLUENCE } from '../src/influence.js';
 
-const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=63');
-const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=63');
-const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=63');
+const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=64');
+const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=64');
+const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=64');
 
 // --- C1, in node -------------------------------------------------------------------------------------------------------
 {

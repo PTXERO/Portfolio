@@ -1,7 +1,7 @@
 // Emberwick, the new page: Stories. The chronicle read as a feed of stories (sim.story), each with the one "Why?" block;
 // a story's own page with the snapshot of its moment: a real still where one was kept, the moment played again from a
 // kept point where one reaches it, and otherwise the plain line that no picture of it was kept (moments.js).
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=63';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many } from './dom.js?b=64';
 
 const whoChip = (r) => html`<button class="who-chip" data-act="person" data-id="${r.id}">${avatar(r.colors, r.dead ? 'sm gone' : 'sm')}${r.name}</button>`;
 const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;
@@ -10,7 +10,7 @@ const meta = (c) => `${c.rel} · ${c.time}${c.where ? ` · ${c.where}` : ''}`;
 // the lines it is made of, after. With no cause on record, one short line: the way of nature, or that no one knows why.
 const lineList = (w) => (w.lines.length > 1 ? html`<p class="whyh">Line by line, as it was written</p><ol class="chain">${w.lines.slice(-12).map((l) => html`<li>${l.text}<small>${l.date} · ${l.time}</small></li>`)}</ol>${w.lines.length > 12 ? html`<p class="note">The last twelve of ${w.lines.length} lines on record.</p>` : ''}` : '');
 // (what the village says of it, in one sentence: "The village says Cory brought it over the hills. That is not so.")
-const saidLine = (s) => { const t = s.text.replace(/^They say /i, '').replace(/\.$/, ''); if (/^nobody knows/i.test(t)) return `The village did not know where it came from.`; return `The village says ${/^[A-Z][a-z]+ [a-z]/.test(t) && !/^[A-Z][a-z]+(?:'s)? (?:brought|has|had|was|is|came|took|stole|went)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t}.${s.right === false ? ' That is not so.' : ''}`; };
+const saidLine = (s) => { const t = s.text.replace(/^They say /i, '').replace(/\.$/, ''); if (/^nobody knows/i.test(t)) return `${s.v || 'They'} did not know where it came from.`; return `${s.v ? `${s.v} says` : 'They say'} ${/^[A-Z][a-z]+ [a-z]/.test(t) && !/^[A-Z][a-z]+(?:'s)? (?:brought|has|had|was|is|came|took|stole|went)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t}.${s.right === false ? ' That is not so.' : ''}`; };
 // Who called a power's story (build 52). My valley: you. The shared valley: you, the account's generated name, or a visitor
 // without an account, as the server told this page (influence.js calledBy); a press this page was not told of, "a viewer".
 export function calledBy(A, c) {

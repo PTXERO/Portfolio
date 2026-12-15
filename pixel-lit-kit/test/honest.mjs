@@ -94,7 +94,7 @@ rule('roof-card', { kind: 'event', sev: 'false', tpl: '(the building and person 
 rule('reroof-done', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others re-thatched / shingled {Q}\'s hut in {V}. / {P} shingled their own hut in {V}, with N others to help.', claim: 'the hut\'s roof is now that kind, laid that hour, both steps of the work done, and {P} and the N others each worked on it' });
 rule('star-dig', { kind: 'event', sev: 'false', tpl: '(the card) Digging the earth back from round the lump of sky-iron. / Working the sky-iron loose with a pick. / Lifting the sky-iron out of the ground. (the picture) the lump where it fell, a ring of turned earth round it', claim: 'a fallen star\'s lump is freed in steps that take their time (the ring dug, then the lump worked loose, each as long as its work: build 57), it stays where it fell, in the world and the picture, until the moment it is lifted, it is lifted only once loose, and only by a grown-up' });
 rule('turning-skip', { kind: 'event', sev: 'false', tpl: '(the Turning, and its recap) A whole year went by. It is still {date}, {time} Eastern. / Year N → Year N+1', claim: 'the year is lived, not skipped over: the valley comes back at the very moment the Turning aimed for (realclock.js turnTarget), one valley year on: the same day of the year and the same hour, the year one more, and every hour between lived (the checker counted the hours as they went by)' });
-rule('turning-recap', { kind: 'event', sev: 'false', tpl: '(the Turning\'s recap) N born · N died · N left · N weddings · N buildings put up and still standing · N villages founded; the stories of the year', claim: 'each count is what the checker itself saw in the year (people new to the world, deaths and leavings among them as they happened, wedding lines as they were written, buildings finished in it and standing at its end, villages new to it); and every story the recap can tell is of that year: its lines all came after the Turning began' });
+rule('turning-recap', { kind: 'event', sev: 'false', tpl: '(the Turning\'s recap) N born · N died · N left · N weddings · N buildings put up and still standing · N settlements founded; the stories of the year', claim: 'each count is what the checker itself saw in the year (people new to the world, deaths and leavings among them as they happened, wedding lines as they were written, buildings finished in it and standing at its end, villages new to it); and every story the recap can tell is of that year: its lines all came after the Turning began' });
 rule('fog-known', { kind: 'event', sev: 'false', tpl: '(picture and map) clouds over the pieces of the valley nobody living knows; clear land where somebody does', claim: 'no living person stands under cloud; every piece shown clear has a living rememberer the checker saw within 30 m of it in the last two years (or one of a party that stopped within 36 m of it, who looked the land over); and a piece a living person stood on in the last two years is clear' });
 // children's play (fix 1). A play line may name several: "Playing with A, B and C( by Mother| on the green)." Every name is checked.
 rule('play-partner', { kind: 'say', sev: 'false', tpl: 'Playing with {P}, {Q} and {R}( by Mother| on the green). / Playing by Mother.', claim: 'each {P} is within 5 m of me (or of where I am running to) and is playing too; "by X": X is within 8 m and out of doors' });
@@ -150,7 +150,7 @@ rule('told-n-listening', { kind: 'mind', sev: 'false', tpl: 'Told {T}. N were li
 rule('telling-to-n', { kind: 'mind', sev: 'odd', tpl: 'Telling {T} to N at the fire.', claim: 'N people then listened' });
 rule('asked-tale', { kind: 'mind', sev: 'false', tpl: 'Asked {P} for a tale.', claim: 'I was among the children who asked: at the fire (settled, within 7 m, fond of {P}) when {P} decided to tell one because "the children asked", or the one child named in "{C} asked for one"' });
 // reasons
-rule('why-everyone-there', { kind: 'why', sev: 'false', tpl: 'join the {K} · the whole village was gathering', claim: 'the village\'s {K} (a festival, a wedding, a feast) has begun and not ended, as it is weighed' });
+rule('why-everyone-there', { kind: 'why', sev: 'false', tpl: 'join the {K} · all {V} was gathering', claim: 'the village\'s {K} (a festival, a wedding, a feast) has begun and not ended, as it is weighed' });
 rule('why-hardly-spoken', { kind: 'why', sev: 'false', tpl: 'sit with the others · I had hardly spoken to anyone', claim: 'company need below 0.7 and no talk in the last 2 hours' });
 rule('why-company', { kind: 'why', sev: 'false', tpl: '... · I could do with company', claim: 'company need below 0.7' });
 rule('why-nothing-presses', { kind: 'why', sev: 'false', tpl: 'take it easy · nothing pressed', claim: 'no need is pressing' });
@@ -230,7 +230,7 @@ rule('storm-passed', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm 
 // (build 42) blessings: a storm calmed, a village warned, the sick eased, each said of what was there
 rule('calm-said', { kind: 'event', sev: 'false', tpl: '(chronicle) The storm over {V} broke up at {T}, calmed by your hand, and only a light rain (snow, in air at freezing) was left. / The storm gathering over {V} faded at {T}, calmed by your hand. ( N came out from under their roofs.)', claim: '"broke up": a storm was on as it was pressed, and it is rain now; "faded": no storm, but the lightning\'s measure stood at one or more; either way the measure is nothing now; T the hour; V the village within 45 m of the press nearest it (else the valley); N those sent in, awake and in out of it (or on the way), who are now coming out' });
 rule('calm-out', { kind: 'say', sev: 'false', tpl: 'The storm broke up at {T}. Coming out. / The storm that was gathering faded at {T}. Coming out. (and the reason: come out · the storm broke up at {T})', claim: 'a storm was calmed at T (or one gathering faded), and I was sent in out of it and am coming out' });
-rule('warn-said', { kind: 'event', sev: 'false', tpl: '(chronicle) A white heron circled three times over {V} at {T}, sent by your hand. {V} took it as a warning: a fire was burning N m from the village / wolves were N m from the village / the storm was on them / a storm was gathering / the store held N days\' food. / {V} could find no harm coming, and wondered what it meant.', claim: 'the harm named is the first, as the world stood as it was pressed, of: a fire within 40 m of V\'s fire, wolves within 40 m, a storm on, the lightning\'s measure at one or more, the store under 14 days; N as said; "no harm" only when none of these was so' });
+rule('warn-said', { kind: 'event', sev: 'false', tpl: '(chronicle) A white heron circled three times over {V} at {T}, sent by your hand. {V} took it as a warning: a fire was burning N m from {V} / wolves were N m from {V} / the storm was on them / a storm was gathering / the store held N days\' food. / {V} could find no harm coming, and wondered what it meant.', claim: 'the harm named is the first, as the world stood as it was pressed, of: a fire within 40 m of V\'s fire, wolves within 40 m, a storm on, the lightning\'s measure at one or more, the store under 14 days; N as said; "no harm" only when none of these was so' });
 rule('warn-line', { kind: 'say', sev: 'false', tpl: 'A white heron circled over {V} at {T}. Nobody can say what it meant. / A white heron circled over {V} at {T}: wolves were near (a fire was burning near, the storm was on us, a storm was gathering, the store was low).( Keeping watch. / Going to fight it. / Going in. / Going in under the nearest roof. / Nowhere to get in. / Gathering what there is. / Nothing left to gather near.)', claim: 'the heron was sent over my village V at T, and I saw it (awake and out of doors, within 60 m); the harm is the one the Chronicle names for it, or none; what I do is what I said (watch: grown, toward the wolves; fight it: grown, at the fire; in: home, or another roof of ours; gathering: at a bush)' });
 rule('warn-why', { kind: 'why', sev: 'false', tpl: 'wonder at the heron / keep watch for the wolves / go and fight the fire / go in from the wolves (fire) / gather food against hunger / heed the heron / go in before the storm (out of the storm) · a white heron circled over {V} at {T}, and wolves were N m from {V} / ...', claim: 'as it is weighed: as for warn-line, with the numbers the Chronicle gives' });
 rule('heal-said', { kind: 'event', sev: 'false', tpl: '(chronicle) At {T}, by your hand, {P}\'s {illness}( and {Q}\'s {illness}) eased(. {C}( and N others) saw it).', claim: 'each named is sick with that illness and the case was eased by this blessing (kept with the case, how bad it was before and after: never worse); those who saw it are awake and under the same roof as one eased, or out of doors within 4 m; N as said' });
@@ -275,6 +275,8 @@ rule('town-unique', { kind: 'event', sev: 'false', tpl: '(the map, the cards, th
 rule('town-named', { kind: 'event', sev: 'false', tpl: '(the village card) Named for the ford over the river, and for the deer that graze there. (and: where the river runs into the lake / the river / the lake / the reeds by the water / the hill it stands on / the hollow it lies in / the woods round it / the open meadow / the stone nearby / the dark soil the scout turned there / its place north of {V} / {V}, where its founders came from / the embers of its first fire, lit where the first party stopped; there was a {V} in the valley already)', claim: 'read by the checker when the village first stands: each is so of its ground (river: the nearest river within 8 m of its fire; where it runs into the lake: a river within 6 m and the lake reaching to it; ford: a shallow tile within 8 m that is the river\'s own bed; lake: within 1.6 of its reach; reeds: three reed beds within 10 m; hill or hollow: the fire 0.03 above or below the ground 14 m round it; woods: 12 trees within 9 m; open meadow: fewer than 3 trees, on meadow; stone: 4 rock tiles within 12 m; deer: a herd that grazes within 20 m; the dark soil: the soil there 0.6 or better); north of {V}: that way from {V}, its mother village, as the compass\'s eight winds go; {V}: its mother village; the first fire: the first village; and the name is made of the parts said; "already": a village of that name stands in the valley' });
 rule('name-shared', { kind: 'event', sev: 'false', tpl: '(a person\'s name) {P} {F}', claim: 'no full name (first and family name) is borne by two people of the valley, the living, the dead and those who left counted, unless the later was named for a dead relative of that name and everyone who bore it before was dead by the time the later was born (build 63: a first name alone may come again in another family)' });
 rule('named-for', { kind: 'event', sev: 'false', tpl: '(the person card, the chronicle) Named for her grandmother {P} {F}. / born to {Q} and {R}, named for his uncle {P}', claim: 'the relative is dead (not gone from the valley), died before the child was born, bears the child\'s first name and is of the child\'s sex, and is that to the child: a grandparent (a parent\'s parent), a great-grandparent, an aunt or uncle (another child of a parent\'s mother or father) or an older brother or sister (another child of the mother), as the records of births have it' });
+rule('room-card', { kind: 'event', sev: 'false', tpl: '(the settlement card, its page, the map) Hamlet · 24 of 30 / A hamlet of fishers. / Room for 30: when standings were first kept, in Year 5, it had 27 people and a storehouse finished in Year 2, which was counted as its granary. / Room for 16: when standings were first kept, in Year 5, it had a storehouse but only 12 people, too few to count it a hamlet. / ... it had no storehouse. / Room for 16: it has raised no common work yet. / 24 live here.', claim: 'read every day of each settlement with people (build 64): the count is everyone living there now; the word and the room are its standing\'s (Camp 16, Hamlet 30, Village 48, Town 72); nothing is a Village or a Town (nothing can have been raised); a Hamlet is one the checker itself saw, at the moment standings were taken up, with a finished storehouse and 16 people or more, and every settlement it saw so is a Hamlet; the room line says what the checker saw then (the year, the people, the year the first storehouse was finished), and "no common work" only of one that was not there to be taken up; the head names the way of life lean-said holds' });
+rule('lean-said', { kind: 'event', sev: 'false', tpl: '(the settlement page) {V} fishes: of every 10 hours its grown people have lately spent farming, fishing, herding or hunting, 6 were spent fishing. Water lies 20 m from its fire. / {V} has no one way of life yet: of every 10 hours ..., 3 were spent farming, 3 fishing and 2 hunting(, but it keeps only 12 sheep). / Hardly any farming, fishing, herding or hunting by {V}\'s grown people is on record yet.', claim: 'the checker sums the hours on record (each grown person\'s farming, fishing, herding and hunting, p.work) of those living there now: each number is that share in tenths, rounded; a way of life is said only of the kind with the most hours, at 4 in 10 or more, with the land to bear it (a field of its own; water within 60 m of its fire, the distance said being the nearest water\'s, read from the land; 20 sheep of its own, the count said being theirs); "no one way" only where that is not so, and a "but" only where it is the land that is wanting, as said; "hardly any" only under one hour in all' });
 rule('stranger-winter', { kind: 'event', sev: 'false', tpl: '(chronicle) A stranger came out of the wild and asked {V} for a place at the fire. {P} sent them on: with N more mouths the store would have lasted D days, and the next harvest is H days off.', claim: 'H is the days to the 150th day of the year; from then to the 240th it is said only once no field of {V} still has corn growing or ripe in it, and is then the days to the 150th day of the next year; and D (the store over its eaters with the new mouths, 3.05 a day each, as the checker counts it) falls short of H and fourteen more (build 63)' });
 rule('ration', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} went on lean rations: the store would last D days at full bowls, and the next harvest is H days off. / {V} is back on full bowls: the harvest is coming in / the store will last D days, and the next harvest is H days off. (and a meal on them: "A thin bowl. We are on lean rations till the harvest.")', claim: 'begun only while the store, at 3.05 a day for each eater, falls short of the next harvest (as stranger-winter counts it) and fourteen days more; ended only once the harvest is coming in or the store will last to it with thirty days to spare; and while they last, a bowl from the store or the pot is two thirds of one (build 63)' });
 rule('canvas-why', { kind: 'why', sev: 'false', tpl: 'strike {P}\'s old tent · {P}\'s household moved into the new hut / nobody sleeps in it any more / patch {P}\'s tent · the canvas of {P}\'s tent has sagged and worn thin in N days / (a hut\'s carrying or building) · {P}\'s household still sleeps under canvas, and ... / (a hut\'s last step) · ..., with a clay hearth: no stone was left to break within reach of {V}', claim: 'clay hearth: no rock with stone in it stands within 62 m of {V}\'s fire (as the quarry looks), and {V} is mine; struck: nobody sleeps in that tent now; patched: someone sleeps in it, it is not patched, and it was pitched N whole days ago (20 or more); under canvas: {P} lives, the hut is theirs, their home is a tent, and their village has three huts or more standing' });
@@ -1156,7 +1158,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const h = pre ?? harm42(v), d = ev.d || {};
     if (!h) return d.harm ? ['no-harm', `nothing was coming to ${v.name}: no fire or wolves within 40 m, no storm, ${Math.floor(C.foodDays(v))} days' food`] : !/could find no harm coming/.test(ev.text) ? ['words', ev.text] : null;
     if (d.harm !== h.k || (h.k === 'storm' && !!d.on !== !!h.on)) return ['wrong-harm', `the harm was ${h.k}${h.on ? ' (on)' : ''}, said ${d.harm || 'none'}`];
-    const want = h.k === 'fire' ? `a fire was burning ${h.n} m from the village` : h.k === 'wolves' ? `wolves were ${h.n} m from the village` : h.k === 'storm' ? (h.on ? 'the storm was on them' : 'a storm was gathering') : `the store held ${h.n === 1 ? 'one day\'s' : `${numWord42(h.n)} days'`} food`;
+    const want = h.k === 'fire' ? `a fire was burning ${h.n} m from ${v.name}` : h.k === 'wolves' ? `wolves were ${h.n} m from ${v.name}` : h.k === 'storm' ? (h.on ? 'the storm was on them' : 'a storm was gathering') : `the store held ${h.n === 1 ? 'one day\'s' : `${numWord42(h.n)} days'`} food`;
     return ev.text.endsWith(`took it as a warning: ${want}.`) && ev.text.includes(` over ${v.name} at ${hm41(ev.t)},`) ? null : ['words', `should be "${want}" over ${v.name} at ${hm41(ev.t)}`];
   }
   const numWord42 = (n) => { for (const x of [n]) { const s = WORDS[x]; if (s) return s; } return String(n); };
@@ -1667,7 +1669,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         event('why-pal-about', p, line, res, list);
         if (m[2] === 'playing') event('why-game-ending', p, line, res ? null : ending, list);
       }
-      else if ((m = why.match(/^the whole village (?:is|was) gathering$/))) { const v = vil(p), g = v && v.gather, k = label.replace(/^join the /, ''); event('why-everyone-there', p, line, !g ? ['no-gathering', 'the village keeps nothing now'] : g.kind !== k ? ['other-gathering', `the village keeps a ${g.kind}`] : S.t < g.at || S.t >= g.until ? ['not-now', `the ${g.kind} is from ${clock(g.at)} to ${clock(g.until)}; it is ${clock(S.t)}`] : null, list); }
+      else if ((m = why.match(/^all (.+) (?:is|was) gathering$/))) { const v = vil(p), g = v && v.gather, k = label.replace(/^join the /, ''); event('why-everyone-there', p, line, v && m[1] !== v.name ? ['other-village', `${p.name} lives in ${v.name}, not ${m[1]}`] : !g ? ['no-gathering', 'the village keeps nothing now'] : g.kind !== k ? ['other-gathering', `the village keeps a ${g.kind}`] : S.t < g.at || S.t >= g.until ? ['not-now', `the ${g.kind} is from ${clock(g.at)} to ${clock(g.until)}; it is ${clock(S.t)}`] : null, list); }
       else if (/^I (?:have|had) hardly spoken to anyone$/.test(why)) { const last = [...p.mind].reverse().find((x) => TALKED.test(x[1])), ago = last ? (S.ms - last[0]) / MS : 1e9; event('why-hardly-spoken', p, line, n.social > 0.7 ? ['company-full', `company ${f1(n.social)}${last ? `; "${last[1]}" ${f1(ago)} h ago` : ''}`] : ago < 2 ? ['talked-lately', `"${last[1]}" ${f1(ago)} h ago`] : null, list); }
       else if (why === 'I could do with company') event('why-company', p, line, n.social >= 0.7 ? ['company-full', `company ${f1(n.social)}`] : null, list);
       else if ((m = why.match(/^(\S+) (?:is|are|was|were) sitting (?:by the fire|at the hearth)$/)) && wordNum(m[1]) > 0) { const v = vil(p), k = wordNum(m[1]), o = v ? seatedAt(v, p) : []; event('why-n-sitting', p, line, o.length < k ? [o.length ? 'fewer' : 'none-seated', `${o.length} seated${o.length ? ` (${o.map((q) => q.name).join(', ')})` : ''}; counted but not sitting: ${whyNot(v, p) || '(seat taken by a plan that ended)'}`] : null, list); }
@@ -3109,9 +3111,26 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
   }
   const CHRON63 = { name: '(the map and cards)', family: '', age: 30, id: 0 };
+  // (build 64) standings and the lean: each settlement with people read once a day, as its card and its page say them, and
+  // what the checker itself saw at the moment standings were taken up (takeUp64: the world's own takeUp, called through it)
+  let day64 = -1, seen64 = null;
+  const CHRON64 = { name: '(the settlement card and page)', family: '', age: 30, id: 0 };
+  function look64() {
+    for (const v of S.villages) {
+      if (!v.pop) continue; const st = w.standing(v);
+      event('room-card', CHRON64, `${v.name}: ${st.card} · ${st.head} ${st.roomLine} ${st.lives}`, chkRoomCard(S, v, st, seen64), null);
+      event('lean-said', CHRON64, `${st.lean.line}${st.lean.landLine ? ` ${st.lean.landLine}` : ''}`, chkLean(S, v, st.lean), null);
+    }
+  }
+  function takeUp64() {
+    if (!w.takeUp || S.lvAt != null) return false;
+    const m = new Map(); for (const v of S.villages) { const n = S.people.filter((q) => q.village === v.id && !q.gone).length; if (!n) continue; let st = null; for (const b of S.buildings) if (b.v === v.id && b.kind === 'store' && b.prog >= 1 && (st == null || b.t < st)) st = b.t; m.set(v.id, { t: S.t, n, st }); }
+    const did = w.takeUp(); if (did) { seen64 = m; if (hooks) look64(); } return did;
+  }
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
     if ((S.gen || 1) >= 2) look63();
+    if (w.standing && Math.floor(S.t / 24) !== day64) { day64 = Math.floor(S.t / 24); look64(); }
     if ((S.gen || 1) >= 2 && LAND && LAND.knownMask && S.known) look54();
     if (ROOFS && (S.gen || 1) >= 2 && Math.floor(S.t / 24) !== day57) { day57 = Math.floor(S.t / 24); roofCards(); }
     if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); if (C.frRecs) friendLines(); }      // (build 51: once a day)
@@ -3269,7 +3288,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return { from, to, said, mine };
   }
 
-  return { w, run, look, hook, onNote, staging, sickStaging, handStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning };
+  return { w, run, look, hook, onNote, staging, sickStaging, handStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning, takeUp64 };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
   // The same in a hooked and an unhooked run (nothing here reads the checker's hooks or draws a random number; --verify
@@ -3417,12 +3436,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       // warn-said
       const wev = (harm, n, on, text) => ({ id: -421, t, type: 'warned', v: v.id, x: v.x + 1, z: v.z + 1, text, d: { harm, n, on } });
       const head = `A white heron circled three times over ${V} at ${T}, sent by your hand.`;
-      ok('warn-said: wolves 12 m off, said so, passes; said a fire fails; a wrong distance fails', warnRes(wev('wolves', 12, 0, `${head} ${V} took it as a warning: wolves were 12 m from the village.`), { k: 'wolves', n: 12 }) === null
-        && warnRes(wev('fire', 12, 0, `${head} ${V} took it as a warning: a fire was burning 12 m from the village.`), { k: 'wolves', n: 12 })?.[0] === 'wrong-harm' && warnRes(wev('wolves', 30, 0, `${head} ${V} took it as a warning: wolves were 30 m from the village.`), { k: 'wolves', n: 12 })?.[0] === 'words');
+      ok('warn-said: wolves 12 m off, said so, passes; said a fire fails; a wrong distance fails', warnRes(wev('wolves', 12, 0, `${head} ${V} took it as a warning: wolves were 12 m from ${V}.`), { k: 'wolves', n: 12 }) === null
+        && warnRes(wev('fire', 12, 0, `${head} ${V} took it as a warning: a fire was burning 12 m from ${V}.`), { k: 'wolves', n: 12 })?.[0] === 'wrong-harm' && warnRes(wev('wolves', 30, 0, `${head} ${V} took it as a warning: wolves were 30 m from ${V}.`), { k: 'wolves', n: 12 })?.[0] === 'words');
       ok('warn-said: no harm coming, said so, passes; a harm said where none was fails', warnRes(wev('', 0, 0, `${head} ${V} could find no harm coming, and wondered what it meant.`), null) === null && warnRes(wev('storm', 0, 0, `${head} ${V} took it as a warning: a storm was gathering.`), null)?.[0] === 'no-harm');
       ok('warn-said: the store at nine days, said so, passes; a storm on said as gathering fails', warnRes(wev('hunger', 9, 0, `${head} ${V} took it as a warning: the store held nine days' food.`), { k: 'hunger', n: 9 }) === null && warnRes(wev('storm', 0, 0, `${head} ${V} took it as a warning: a storm was gathering.`), { k: 'storm', on: 1, n: 0 })?.[0] === 'wrong-harm');
       // warn-line and warn-why
-      S.events.push(wev('wolves', 12, 0, `${head} ${V} took it as a warning: wolves were 12 m from the village.`)); const wl = (line, said = false) => { const m = line.match(RE_WARN); return m ? chkWarn(p, m, said) : ['no match']; };
+      S.events.push(wev('wolves', 12, 0, `${head} ${V} took it as a warning: wolves were 12 m from ${V}.`)); const wl = (line, said = false) => { const m = line.match(RE_WARN); return m ? chkWarn(p, m, said) : ['no match']; };
       const own = vil(p)?.name === V;
       if (own) {
         ok('warn-line: the harm the Chronicle names passes; another harm fails; "nobody can say" fails', wl(`A white heron circled over ${V} at ${T}: wolves were near.`) === null && wl(`A white heron circled over ${V} at ${T}: a fire was burning near.`)?.[0] === 'wrong-harm' && wl(`A white heron circled over ${V} at ${T}. Nobody can say what it meant.`)?.[0] === 'wrong-harm');
@@ -3714,11 +3733,11 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       v.gather = { kind: 'festival', at: S.t + 0.1, until: S.t + 4.6, name: 'the Test', say: 'Keeping the Test.' }; C.guests(v, v);
       for (let k = 0; k < 90; k++) { w.stepMs(60000); look(); }
       ok('guest-hour: guests asked as it begins are read setting out and arriving, and pass', gh.events - e0 >= 2 && gh.badEvents === b0, `${gh.events - e0} looks, ${gh.badEvents - b0} bad: ${JSON.stringify(gh.subs)}`);
-      ok('why-everyone-there: "join the festival · the whole village was gathering" is read while it is kept, and passes', we.events > w0 && we.badEvents === wb0, `${we.events - w0} looks, ${we.badEvents - wb0} bad`);
+      ok('why-everyone-there: "join the festival · all {V} was gathering" is read while it is kept, and passes', we.events > w0 && we.badEvents === wb0, `${we.events - w0} looks, ${we.badEvents - wb0} bad`);
       const q = S.people.find((x) => !x.gone && x.village === v.id && x.age >= WALKS && hookedP.has(x)), g = v.gather, b1 = gh.badEvents, s1 = gh.subs['set-out-early'] || 0;
       g.at = S.t + 5; g.until = g.at + 4.5; onNote(q, [S.ms, `Walking to ${v.name} for the festival.`]); guests.delete(q);
       ok('guest-hour: one who sets out 5 h before it begins fails', gh.badEvents === b1 + 1 && (gh.subs['set-out-early'] || 0) === s1 + 1);
-      v.gather = null; const wb1 = we.badEvents; q.why = [['join the festival', 1.6, 'the whole village was gathering']];
+      v.gather = null; const wb1 = we.badEvents; q.why = [['join the festival', 1.6, `all ${v.name} was gathering`]];
       ok('why-everyone-there: the reason with nothing kept fails', we.badEvents === wb1 + 1);
     }
     // why-gather-fire and gather-fire-said (build 27): a gathering's fire, weighed and said, held to a gathering and a fire
@@ -4312,6 +4331,27 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         ok('town-named: the first village\'s "the embers of its first fire" passes; "the lake" fails where no lake reaches it; a line not of the facts kept fails', t1 === null && (wet ? t2 === null : t2?.[0] === 'not-so') && t3?.[0] === 'line', JSON.stringify([t1, wet, t2, t3]));
       }
     }
+    { // (build 64) standings and the lean, on records made up for the test
+      const Y = YEAR_H, mk = (n, v, work) => Array.from({ length: n }, (_, i) => ({ id: v * 100 + i, village: v, age: 30, work: i < 10 ? work : {} }));
+      const Sx = { villages: [{ id: 1, name: 'Lakeby', lv: 1, lvBy: { t: 3 * Y + 5, n: 24, st: Y + 9 } }, { id: 2, name: 'Thornham' }], people: [...mk(24, 1, { fish: 6, farm: 3, hunt: 1 }), ...mk(12, 2, {})], buildings: [], animals: [] };
+      const seen = new Map([[1, { t: 3 * Y + 5, n: 24, st: Y + 9 }]]), v1 = Sx.villages[0], v2 = Sx.villages[1];
+      const room1 = 'Room for 30: when standings were first kept, in Year 4, it had 24 people and a storehouse finished in Year 2, which was counted as its granary.';
+      const card = (o) => ({ word: 'Hamlet', room: 30, card: 'Hamlet · 24 of 30', lives: '24 live here.', head: 'A hamlet of fishers.', roomLine: room1, lean: { kind: 'water' }, ...o });
+      const c1 = chkRoomCard(Sx, v1, card({}), seen), c2 = chkRoomCard(Sx, v1, card({ card: 'Hamlet · 25 of 30' }), seen), c3 = chkRoomCard(Sx, v1, card({ roomLine: room1.replace('Year 2', 'Year 3') }), seen);
+      const c4 = chkRoomCard(Sx, v1, card({}), new Map([[1, { t: 3 * Y + 5, n: 12, st: Y + 9 }]])), c5 = chkRoomCard(Sx, v1, card({ word: 'Village', room: 48 }), seen), c6 = chkRoomCard(Sx, v1, card({}), null);
+      const camp = { word: 'Camp', room: 16, card: 'Camp · 12 of 16', lives: '12 live here.', head: 'A camp.', roomLine: 'Room for 16: it has raised no common work yet.', lean: { kind: null } };
+      const c7 = chkRoomCard(Sx, v2, camp, seen); v2.lv = 1; const c8 = chkRoomCard(Sx, v2, { ...camp, word: 'Hamlet', room: 30, card: 'Hamlet · 12 of 30', head: 'A hamlet.' }, seen); delete v2.lv;
+      ok('room-card: "Hamlet · 24 of 30", taken up with 24 people and a storehouse, passes; a wrong count, a wrong year, a take-up of 12 people, a Village, a Hamlet the checker saw no take-up make, fail', c1 === null && c2?.[0] === 'count' && c3?.[0] === 'room-line' && c4?.[0] === 'take-up' && c5?.[0] === 'standing' && c6?.[0] === 'take-up', JSON.stringify([c1, c2, c3, c4, c5, c6]));
+      ok('room-card: a camp of 12 that raised nothing passes as "Camp · 12 of 16"; called a Hamlet with 12 people and no take-up it fails', c7 === null && c8 && c8[0] !== null, JSON.stringify([c7, c8]));
+      const land = { water: 6, sheep: 0, fields: 0 }, ln = (n) => `Lakeby fishes: of every 10 hours its grown people have lately spent ${ALL64}, ${n} were spent fishing.`;
+      const l1 = chkLean(Sx, v1, { line: ln(6), kind: 'water', landLine: 'Water lies 6 m from its fire.' }, land), l2 = chkLean(Sx, v1, { line: ln(7), kind: 'water', landLine: 'Water lies 6 m from its fire.' }, land);
+      const l3 = chkLean(Sx, v1, { line: ln(6), kind: 'water', landLine: 'Water lies 9 m from its fire.' }, land), l4 = chkLean(Sx, v1, { line: ln(6), kind: 'water', landLine: 'Water lies 6 m from its fire.' }, { ...land, water: null });
+      const mixed = (but) => ({ line: `Lakeby has no one way of life yet: of every 10 hours its grown people have lately spent ${ALL64}, 6 were spent fishing, 3 farming and 1 hunting${but ? `, but ${but}` : ''}.`, kind: null, landLine: null });
+      const l5 = chkLean(Sx, v1, mixed('no water lies within 60 m of its fire'), { ...land, water: null }), l6 = chkLean(Sx, v1, mixed('it keeps no sheep'), { ...land, water: null }), l7 = chkLean(Sx, v1, mixed(null), land);
+      const l8 = chkLean(Sx, v2, { line: `Hardly any ${ALL64} by Thornham's grown people is on record yet.`, kind: null, landLine: null }, land), l9 = chkLean(Sx, v1, { line: `Hardly any ${ALL64} by Lakeby's grown people is on record yet.` }, land);
+      ok('lean-said: "Lakeby fishes: ... 6 were spent fishing" with water 6 m off passes; 7 in 10, the water said 9 m off, or no water near, fail', l1 === null && l2?.[0] === 'share' && l3?.[0] === 'land-said' && l4?.[0] === 'land', JSON.stringify([l1, l2, l3, l4]));
+      ok('lean-said: no one way "but no water lies within 60 m" passes with no water near; a false "but", or none where the water bears a way, fail; "hardly any on record" passes with no hours, fails with 100', l5 === null && l6?.[0] === 'but' && l7?.[0] === 'has-a-way' && l8 === null && l9?.[0] === 'words', JSON.stringify([l5, l6, l7, l8, l9]));
+    }
     return out;
   }
 }
@@ -4406,17 +4446,89 @@ function chkShared(S, c, prior) {
   return alive ? ['alive', `${c.name} ${c.family} was borne by ${alive.id}, not dead when the later was born`] : null;
 }
 
+// --- (build 64) standings and the lean ----------------------------------------------------------------------------------
+// The checker's own ladder and its own reading of the hours and the land (standing.js says them; this reads the world).
+const LV64 = [['Camp', 16], ['Hamlet', 30], ['Village', 48], ['Town', 72]], HAMLET64 = 16, year64 = (t) => Math.floor(t / YEAR_H) + 1;
+const WAYS64 = { farming: ['fields', 'farms', 'farmers', 'farm'], fishing: ['water', 'fishes', 'fishers', 'fish'], herding: ['flock', 'herds', 'herders', 'herd'], hunting: ['hunt', '', '', 'hunt'] };
+const ALL64 = 'farming, fishing, herding or hunting';
+function hours64(S, v) {
+  const h = { farming: 0, fishing: 0, herding: 0, hunting: 0 };
+  for (const q of S.people) { if (q.gone || q.village !== v.id || q.age < ADULT) continue; for (const d in h) h[d] += (q.work && q.work[WAYS64[d][3]]) || 0; }
+  h.total = h.farming + h.fishing + h.herding + h.hunting; return h;
+}
+function land64(S, v) {
+  const N = S.N, cx = v.x + 0.5, cz = v.z + 0.5; let best = Infinity;
+  for (let i = 0; i < N * N; i++) if (S.land.kind[i] <= WORLD63.SHALLOW) { const d = Math.hypot((i % N) + 0.5 - cx, Math.floor(i / N) + 0.5 - cz); if (d < best) best = d; }
+  return { water: best <= 60 ? Math.round(best) : null, sheep: S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone).length, fields: S.buildings.filter((b) => b.kind === 'field' && b.v === v.id).length };
+}
+function chkRoomCard(S, v, st, seen) {
+  const pop = S.people.filter((q) => q.village === v.id && !q.gone).length, lv = v.lv || 0, L = LV64[lv];
+  if (!L) return ['no-standing', `${v.name}: standing ${v.lv}`];
+  const [W, R] = L;
+  if (st.word !== W || st.room !== R) return ['standing', `${v.name} is a ${W} with room for ${R}; said ${st.word}, ${st.room}`];
+  if (st.card !== `${W} · ${pop} of ${R}`) return ['count', `${pop} live in ${v.name} now; the card says "${st.card}"`];
+  if (st.lives !== `${pop} ${pop === 1 ? 'lives' : 'live'} here.`) return ['count', `${pop} live in ${v.name} now; said "${st.lives}"`];
+  if (lv > 1) return ['raised', `${v.name} is said to be a ${W}, but nothing can have been raised`];
+  const by = v.lvBy, f = seen && seen.get(v.id);
+  if (by && !f) return ['take-up', `${v.name} has a take-up record the checker did not see made`];
+  if (f && (!by || by.n !== f.n || by.st !== f.st || Math.abs(by.t - f.t) > 1e-9)) return ['take-up', `at the take-up the checker saw ${f.n} people and ${f.st == null ? 'no storehouse' : `a storehouse finished at hour ${f.st}`}; kept ${JSON.stringify(by)}`];
+  if (f && (lv === 1) !== (f.st != null && f.n >= HAMLET64)) return ['take-up', `${v.name} had ${f.n} people and ${f.st == null ? 'no storehouse' : 'a storehouse'} when standings were taken up: a ${f.st != null && f.n >= HAMLET64 ? 'Hamlet' : 'Camp'}, not a ${W}`];
+  if (!f && lv) return ['not-seen', `${v.name} is a ${W}, and the checker saw no take-up that made it one`];
+  const want = lv === 1 ? `Room for ${R}: when standings were first kept, in Year ${year64(f.t)}, it had ${f.n} people and a storehouse finished in Year ${year64(f.st)}, which was counted as its granary.`
+    : f && f.st != null ? `Room for ${R}: when standings were first kept, in Year ${year64(f.t)}, it had a storehouse but only ${f.n} ${f.n === 1 ? 'person' : 'people'}, too few to count it a hamlet.`
+    : f ? `Room for ${R}: when standings were first kept, in Year ${year64(f.t)}, it had no storehouse.` : `Room for ${R}: it has raised no common work yet.`;
+  if (st.roomLine !== want) return ['room-line', `should be "${want}"`];
+  const way = st.lean && st.lean.kind ? Object.values(WAYS64).find((x) => x[0] === st.lean.kind) : null;
+  if (st.head !== `A ${W.toLowerCase()}${way ? ` of ${way[2]}` : ''}.`) return ['head', `"${st.head}" for a ${W}${way ? ` of ${way[2]}` : ''}`];
+  return null;
+}
+function chkLean(S, v, le, land = null) {
+  const h = hours64(S, v), line = le.line || '', ten = (d) => (h.total > 0 ? Math.round((h[d] / h.total) * 10) : 0), top = Math.max(h.farming, h.fishing, h.herding);
+  land = land || land64(S, v);
+  const bars = (d) => (d === 'farming' ? (land.fields ? null : 'it has no field of its own') : d === 'fishing' ? (land.water != null ? null : 'no water lies within 60 m of its fire') : land.sheep >= 20 ? null : land.sheep ? `it keeps only ${land.sheep} sheep` : 'it keeps no sheep');
+  const landSaid = (d) => (d === 'farming' ? `It has ${land.fields === 1 ? 'one field' : `${land.fields} fields`}.` : d === 'fishing' ? `Water lies ${land.water} m from its fire.` : `It keeps ${land.sheep} sheep.`);
+  if (h.total < 1) return line === `Hardly any ${ALL64} by ${v.name}'s grown people is on record yet.` && !le.landLine ? null : ['too-few', `${h.total.toFixed(2)} hours on record at ${v.name}: "${line}"`];
+  let m = line.match(new RegExp(`^(.+?) (farms|fishes|herds): of every 10 hours its grown people have lately spent ${ALL64}, (\\d+) were spent (farming|fishing|herding)\\.$`));
+  if (m) {
+    const d = m[4], way = WAYS64[d];
+    if (m[1] !== v.name || m[2] !== way[1]) return ['words', line];
+    if (+m[3] !== ten(d)) return ['share', `${d}: ${ten(d)} in 10 by the hours on record, said ${m[3]}`];
+    if (h[d] < top || h[d] / h.total < 0.4) return ['not-most', `${d} is ${(h[d] / h.total).toFixed(2)} of the hours, the most is ${(top / h.total).toFixed(2)}`];
+    if (bars(d)) return ['land', `${v.name} ${way[1]}, but ${bars(d)}`];
+    if (le.kind !== way[0]) return ['kind', `said ${d}, kept ${le.kind}`];
+    if (le.landLine !== landSaid(d)) return ['land-said', `should be "${landSaid(d)}", said "${le.landLine}"`];
+    return null;
+  }
+  m = line.match(new RegExp(`^(.+?) has no one way of life yet: of every 10 hours its grown people have lately spent ${ALL64}, (.+?)(?:, but (.+))?\\.$`));
+  if (!m) return ['words', line];
+  if (m[1] !== v.name) return ['words', line];
+  if (le.kind || le.landLine) return ['kind', `no one way, yet kept ${le.kind} ${le.landLine}`];
+  const items = m[2].split(/, | and /).map((x) => x.replace(' were spent', '').split(' ')), listed = items.map((x) => x[1]);
+  for (const [n, d] of items) if (!WAYS64[d] || +n !== ten(d)) return ['share', `${d}: ${WAYS64[d] ? ten(d) : '?'} in 10 by the hours on record, said ${n}`];
+  const want = Object.keys(WAYS64).filter((d) => ten(d) > 0);
+  if (want.length !== listed.length || want.some((d) => !listed.includes(d))) return ['left-out', `listed ${listed.join(', ')}; on record ${want.join(', ')}`];
+  for (let i = 1; i < items.length; i++) if (+items[i][0] > +items[i - 1][0]) return ['order', m[2]];
+  const lead = Object.keys(WAYS64).filter((d) => d !== 'hunting' && h[d] === top && top / h.total >= 0.4);
+  if (!m[3]) return lead.length ? ['has-a-way', `${lead[0]} is ${(top / h.total).toFixed(2)} of the hours, and the land bears it: ${bars(lead[0]) || 'nothing wanting'}`] : null;
+  return lead.some((d) => bars(d) === m[3]) ? null : ['but', `"but ${m[3]}": ${lead.length ? lead.map((d) => `${d}: ${bars(d) || 'nothing wanting'}`).join('; ') : 'no kind is 4 in 10 of the hours'}`];
+}
+
 // One run: a world (lived first, if warm), watched for so many days, a look every few minutes.
 function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
   const w = stage === 3 || stage === 4 || stage === 5 ? createSim({ seed, gen: 2 }) : warmWorld(seed, warm), S = w.S;
-  const { run, look, staging, sickStaging, handStaging, selftest, causes, turning } = watch(w, { seed, days, hooks, warm, stage });
+  const { run, look, staging, sickStaging, handStaging, selftest, causes, turning, takeUp64 } = watch(w, { seed, days, hooks, warm, stage });
   const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 3 || stage === 4 ? [] : stage === 5 ? handStaging() : stage === 2 ? sickStaging() : stage ? staging() : [];
   // (build 55: a fourth field of 4, a gen 2 world that turns its year halfway through the days watched, at the real moment
   // whose date and hour are the valley's then: realclock.js turnTarget, as the server does it)
   const turnAt = stage === 4 && RC ? Math.floor(looks / 2) : -1;
+  // (build 64) standings taken up once, as the page and the server take them up: a world lived first (warm) is a grown
+  // world, taken up as it is first watched; a fresh world watched most of a year is taken up half way through. The same
+  // in a hooked and an unhooked run (--verify), so the checker sees Hamlets as well as Camps
+  const upAt = warm > 0 ? 0 : days >= 300 ? Math.floor(looks / 2) : -1;
   // (a staged change is made at its own instant, between two looks, and the world then lives on to the next look, so
   // that the lines it touches are worked out again as the sim does after any change made in a moment: see staging)
   for (let k = 0; k < looks; k++) {
+    if (k === upAt) takeUp64();
     if (k === turnAt) { const now = RC.fromWall(Date.UTC(2027, 2, 20) + (S.ms % RC.YEARMS)); run.turning = turning(now); run.turning.secs = (Date.now() - t0) / 1000; }
     const end = S.ms + EVERY * 60000;
     while (acts.length && Math.round(acts[0][0] * 3600000) < end) { w.stepMs(Math.max(0, Math.round(acts[0][0] * 3600000) - S.ms)); acts.shift()[1](); }
@@ -4431,7 +4543,7 @@ function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
 
 // what test/scenes.mjs uses: the rules and the checker for one world
 const hardBreaks = (run) => Object.entries(run.rules).filter(([k, r]) => RULES[k].hard && (r.bad || r.badEvents)).map(([k, r]) => ({ rule: k, sev: RULES[k].sev, n: r.bad + r.badEvents, ex: r.ex }));
-export { RULES, RETIRED, watch, warmWorld, hardBreaks, SIMHASH, CACHE, EVERY, chkTownUnique, chkTownNamed, chkShared, chkNamedFor };
+export { RULES, RETIRED, watch, warmWorld, hardBreaks, SIMHASH, CACHE, EVERY, chkTownUnique, chkTownNamed, chkShared, chkNamedFor, chkRoomCard, chkLean };
 
 if (MAIN) await cli();
 async function cli() {

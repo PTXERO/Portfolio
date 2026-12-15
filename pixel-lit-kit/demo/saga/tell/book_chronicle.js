@@ -19,9 +19,9 @@
 // days; a story made of several stories unfolds into them. A story of one line opens that line's card, as every line
 // does. 'Only the great events' keeps what mattered most; seventy stories at a time, and 'Earlier' for seventy more.
 // A reader: it asks sim.story and keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, village, VCOL, keepView } from './base.js?b=63';
-import { A, esc, causesHtml, whyCount, SICK, fightLis, noneLi } from './cards.js?b=63';
-import { SEASONS } from '../world.js?b=63';
+import { UI, sim, village, VCOL, keepView } from './base.js?b=64';
+import { A, esc, causesHtml, whyCount, SICK, fightLis, noneLi } from './cards.js?b=64';
+import { SEASONS } from '../world.js?b=64';
 
 const ZOOMS = [['today', 'Today', 'Today'], ['season', 'This season', 'Season'], ['year', 'This year', 'Year'], ['eras', 'Eras', 'Eras']];   // id, its name, its name on a phone's tab
 const SPAN = { today: 'day', season: 'season', year: 'year', eras: 'all' };
@@ -161,7 +161,8 @@ export function whyLine(st) {
   const link = w.id != null && UI.linkable(`e${w.id}`) ? `<a class="ln" href="#card-e${w.id}" data-ref="e${w.id}">${esc(w.text)}</a>` : esc(w.text);
   if (w.said !== undefined || st.kind === 'outbreak') {
     const say = w.said ? `<span class="cu-say">${esc(w.said)}${w.says === 'none' ? '' : ` <small>${w.right ? 'They are right.' : 'They are wrong.'}</small>`}</span>` : '';
-    return `<span class="cu-w">Why: ${link} <small>(The village does not know this.)</small></span>${say}`;
+    const vn = st.villages && st.villages.length === 1 ? village(st.villages[0])?.name : null;
+    return `<span class="cu-w">Why: ${link} <small>(${vn ? `${esc(vn)} does` : 'They do'} not know this.)</small></span>${say}`;
   }
   const b = beganOf(st), d = b ? beforeOf(w.t, b.t, b.began) : dateOf(w.t);
   return `<span class="cu-w">${st.kind === 'quarrel' ? (w.back > 0 ? 'This goes back to' : 'Before it') : 'Why'}: ${link} <small title="${esc(d.full)}">(${esc(d.rel)}${w.old ? '; an old matter' : ''})</small></span>`;

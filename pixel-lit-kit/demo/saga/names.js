@@ -19,7 +19,7 @@
 // longer by its own rule (a middle syllable of its own), and family names joined with its own joining syllable.
 //
 // The draws here are their own (S.nameN counts them), so a name never moves anything else in the world.
-import { dist, landRules, SHALLOW, ROCK } from './world.js?b=63';
+import { dist, landRules, SHALLOW, ROCK } from './world.js?b=64';
 
 const GIVEN_A = ['A', 'Bra', 'Ce', 'Da', 'E', 'Fe', 'Ga', 'Ha', 'I', 'Jo', 'Ka', 'Li', 'Mae', 'No', 'O', 'Pe', 'Ro', 'So', 'Ta', 'U', 'Ve', 'Wre', 'Y', 'Ze', 'Bri', 'Co', 'Du', 'Fa', 'Gwe', 'He', 'Ke', 'Lo', 'Mi', 'Ne', 'Pi', 'Ru', 'Si', 'To', 'Ty', 'Ael', 'Ei', 'Oa'];
 const GIVEN_B = ['ric', 'dric', 'ra', 'la', 'rel', 'bin', 'wen', 've', 'ry', 'na', 'len', 'rin', 'da', 'mund', 'sa', 'ren', 'ka', 'vin', 'lia', 'gar', 'nna', 'wyn', 'ris', 'bel', 'ston', 'ya', 'mer', 'lin', 'dor', 'tha', 'sel', 'ran'];

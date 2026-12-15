@@ -15,7 +15,7 @@
 // same date and hour, a year older. An hourglass of 1,000 grains runs down by itself between one Turning and the next;
 // the sand that watchers add (a grain for a point of Influence) falls at once, so each grain brings the Turning sooner by
 // a thousandth of the time between the two. It never comes sooner than three days after the last.
-import { MS, YEAR } from './clock.js?b=63';
+import { MS, YEAR } from './clock.js?b=64';
 
 export const HOUR = 3600000, DAY = 24 * HOUR, YEARMS = YEAR * MS;
 export const GRAINS = 1000, HOLD = 3 * DAY, TURN_DOW = 0, TURN_HOUR = 19;      // a thousand grains; three days at least; Sunday, 7 pm
@@ -114,7 +114,7 @@ export function yearWords(c) {
   const parts = [`${c.born} born`, `${c.died} died`];
   if (c.left) parts.push(`${c.left} left`);
   parts.push(nWords(c.weddings, 'wedding', 'weddings'), `${nWords(c.built, 'building', 'buildings')} put up and still standing`);
-  if (c.founded) parts.push(nWords(c.founded, 'village founded', 'villages founded'));
+  if (c.founded) parts.push(nWords(c.founded, 'settlement founded', 'settlements founded'));
   return parts.join(' · ');
 }
 // Why a Turning came when it did, as the server kept it (its `why`, the sand and how many added it)

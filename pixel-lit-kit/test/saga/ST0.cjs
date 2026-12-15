@@ -207,7 +207,7 @@ const DAY = 24, YEAR = 365 * DAY;
             for (const c of x.under.slice().sort((p, q) => q.n - p.n).slice(0, x.under.length <= 4 ? 4 : 3).filter((c) => x.under.length <= 4 || c.n > 1)) { const other = person(c.key.split(':')[1].split('|')[0].split('-').map(Number).find((y) => y !== id)); if (!x.text.includes(`${other} ${timesWord(c.n)}`) && !x.text.includes(`${other} (${timesWord(c.n)})`)) say(`"${x.text}" miscounts the fights with ${other} (${c.n})`); }
           } else if (x.kind === 'quarrel') {
             const pairs = new Set(x.ids.map((i) => pairKey(byId.get(i)))).size; if (x.text !== `${pairs} other pairs came to blows ${x.words}, ${timesWord(x.n)} in all.` || x.under.length < 2) say(`"${x.text}" for ${pairs} pairs and ${x.n} fights`);
-          } else if (x.text !== `${x.under.length} other tales travelled to another village ${x.words}.` || x.under.length < 2 || x.ids.some((i) => byId.get(i).type !== 'tale')) say(`"${x.text}" for ${x.under.length} tales`);
+          } else if (x.text !== `${x.under.length} other tales travelled to another settlement ${x.words}.` || x.under.length < 2 || x.ids.some((i) => byId.get(i).type !== 'tale')) say(`"${x.text}" for ${x.under.length} tales`);
         } else for (const c of x.under || []) {
           const p = x.base, k = c.base || c;
           if (k.kind === 'tale' && p.kind !== 'tale') { const tale = S.tales.find((t) => t.id === parseInt(k.key.split(':')[1], 10)); if (!tale || tale.ev !== p.lead || !k.clause || !x.text.includes(k.clause)) say(`"${k.text}" is put under "${p.text}", which is not what it tells`); }

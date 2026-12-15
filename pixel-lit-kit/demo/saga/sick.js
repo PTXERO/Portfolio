@@ -5,8 +5,8 @@
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
-import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=63';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=63';
+import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=64';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=64';
 
 // The kinds, in the villagers' own words. air/touch: dose per weighted hour together; body: weighted hours a body
 // gives whoever carries and buries it; water: dose per drink per unit of fouling. inc/pre/post/dur in days.
@@ -641,7 +641,7 @@ export function installSick(C) {
         return `${a} ${buried ? 'carried and buried' : 'carried the body of'} ${who}, who ${of ? `died of ${ill}` : `had ${ill} when ${they} died`}.`;
       }
       case 'w': {
-        const what = src[3] === 'grave' ? `the graves, where ${C.anyone(src[4])?.name ?? 'someone'} lies` : src[3] === 'body' ? (C.anyone(src[4]) ? `where ${C.anyone(src[4]).name}'s body lay` : 'where a body lay') : src[3] === 'carcass' ? 'a rotting carcass' : src[3] === 'village' ? `the houses of ${village(src[4])?.name ?? 'the village'}` : `${C.anyone(src[4])?.name ?? 'a sick neighbour'}'s house, where the flux was`;
+        const what = src[3] === 'grave' ? `the graves, where ${C.anyone(src[4])?.name ?? 'someone'} lies` : src[3] === 'body' ? (C.anyone(src[4]) ? `where ${C.anyone(src[4]).name}'s body lay` : 'where a body lay') : src[3] === 'carcass' ? 'a rotting carcass' : src[3] === 'village' ? `the houses of ${village(src[4])?.name ?? 'a settlement'}` : `${C.anyone(src[4])?.name ?? 'a sick neighbour'}'s house, where the flux was`;
         // (a well: "the well by the graves", "the well among the houses", "the well, close to ..."; the river: "the water below ...")
         const fromWell = !!wellAt(src[1], src[2], 3), well = `the well ${src[3] === 'grave' ? 'by' : src[3] === 'village' ? 'among' : 'close to'} ${what}`;
         if (c.how === 'jar') return fromWell ? `${a} drank from the jar, filled at ${well}.` : `${a} drank from the jar, filled from the water below ${what}.`;
@@ -663,7 +663,7 @@ export function installSick(C) {
   function foulLines(src, fw) {
     const well = !!wellAt(src[1], src[2], 3), k = src[3], who = k === 'village' || k === 'carcass' ? null : C.anyone(src[4]);
     if (k === 'village') {
-      const v = village(src[4]), V = v ? v.name : 'the village', n = fw && fw[0] > 0 ? fw[0] : 0, H = `${n === 1 ? 'a house' : `${n} houses`} of ${V}`;
+      const v = village(src[4]), V = v ? v.name : 'a settlement', n = fw && fw[0] > 0 ? fw[0] : 0, H = `${n === 1 ? 'a house' : `${n} houses`} of ${V}`;
       let s = n ? (well ? `The well stands among ${H}, and what they throw out seeps down into it` : `The water there runs below ${H}, and what they throw out washes into it`)
         : well ? `What ${V} throws out seeps down into the well` : `What ${V} throws out washes into the water there`;
       if (fw && fw[1] === 1) s += ', and the rain was washing it in';
@@ -699,7 +699,7 @@ export function installSick(C) {
       break;
     }
     const say = ob?.say ? { text: cap(ob.say.text.replace(/^They say /, '')), right: ob.say.right, seen: !!ob.say.seen, k: ob.say.k, ids: ob.say.ref ? [ob.say.ref] : [] } : null;
-    return { lines, say, village: v ? v.name : 'The village' };
+    return { lines, say, village: v ? v.name : 'The settlement' };
   };
 
   // --- the storyteller may pace trouble, but only by sending a real source ----------------------------------------

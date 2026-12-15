@@ -6,8 +6,8 @@
 // was pointed at once (fx.js sign), whatever the world makes of it.
 // It reads nothing of the world: what it shows is asked through the route (page/route.js askNow, of the world the
 // picture shows), once a second while it is up and after each press, and written only where it changed.
-import { UI, state } from './hub.js?b=63';
-import { askNow } from './route.js?b=63';
+import { UI, state } from './hub.js?b=64';
+import { askNow } from './route.js?b=64';
 
 // createBelt({setTool}) -> { el, on, show(on), update(), pressed(kind) }
 export function createBelt(ctx) {

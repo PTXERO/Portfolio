@@ -130,7 +130,7 @@ module.exports = [
   ['TC7', 'card:tale', "return !!q('.card2 [data-slot=why] a[data-ref^=\"e\"]')"],
   // --- history -----------------------------------------------------------------------------------------------------------------------------
   ['HI1', 'card:village', "return !!sec('years') && UI.body(top(), 'years').querySelector?.('canvas.graph') != null"],
-  ['HI2', 'card:village', "return /People alive, by village: .*The pale line is everyone\\./.test(body('years'))"],
+  ['HI2', 'card:village', "return /People alive, by settlement: .*The pale line is everyone\\./.test(body('years'))"],
   ['HI3', 'book:village', "return qa('.pg-tabs [data-page]').length === S.villages.length && /souls? · founded Year/.test(q('.bkbody .c-head .sub').textContent)"],
   ['HI4', 'book:village', "return / · looks to /.test(q('.bkbody .c-head .sub').textContent) && !!sec('leads')"],
   ['HI5', 'book:village', "return /food for /.test(q('.bkbody [data-slot=now]').textContent) && !!q('.strip .warn')"],

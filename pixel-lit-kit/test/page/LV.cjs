@@ -118,7 +118,7 @@ const check = (name, pass, detail = '') => { console.log(`${pass ? 'ok  ' : 'FAI
   await shot('leaving');
   if (D.none) check('leaving: a party leaves for the ground', false, JSON.stringify(D));
   else {
-    check('leaving: the telling was heard, and a morning or two later a party packs what it can carry and sets off for the ground', /told of it at the fire in .+ heard it\.$/.test(D.told || '') && new RegExp(`^.+? and .+ others? packed what they could carry and left ${T.name} for the ground ${T.where}, to found a new village there\\.$`).test(D.e) && D.walking >= 2 && D.packed >= 1, JSON.stringify({ told: D.told, e: D.e, n: D.n, walking: D.walking, packed: D.packed }));
+    check('leaving: the telling was heard, and a morning or two later a party packs what it can carry and sets off for the ground', /told of it at the fire in .+ heard it\.$/.test(D.told || '') && new RegExp(`^.+? and .+ others? packed what they could carry and left ${T.name} for the ground ${T.where}, to found a new settlement there\\.$`).test(D.e) && D.walking >= 2 && D.packed >= 1, JSON.stringify({ told: D.told, e: D.e, n: D.n, walking: D.walking, packed: D.packed }));
     check('leaving: each says where they are going and their own reason, and their card gives the same', D.says.length >= 2 && D.says.every((s, i) => { const m = (s || '').match(/^Leaving .+ for the ground .+: (.+)\.$/); return m && D.whys[i].includes('go and settle') && D.whys[i].includes(D.past[i]); }) && new Set(D.go.filter((g) => !/^my (mother|father) goes$/.test(g[1])).map((g) => g[1])).size >= 2, D.says.join(' | '));
 
     // --- journey: the leaving's card, who went and who stayed and why ---------------------------------------------------------

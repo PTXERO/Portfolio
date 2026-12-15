@@ -1,12 +1,12 @@
 // Emberwick, the new page: the map of the whole valley, in a sheet. The land a tile a pixel (read.js land), turned the
 // way the picture looks at it (so that up on the map is up in the picture), a dot for everybody who walks (their
-// village's colour; white-edged if followed), each village by name, a pulsing mark where something is happening
+// settlement's colour; white-edged if followed), each settlement by name with its standing (build 64), a pulsing mark where something is happening
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many } from './dom.js?b=63';
-import { knownPieces, knownMask, farKnownSet, landOf, CH } from '../saga/land.js?b=63';
-import { farTrees, grownOf } from '../saga/far.js?b=63';
+import { $, html, IC, setHtml, many, glyph } from './dom.js?b=64';
+import { knownPieces, knownMask, farKnownSet, landOf, CH } from '../saga/land.js?b=64';
+import { farTrees, grownOf } from '../saga/far.js?b=64';
 
 // (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
 // piece of land round it that nobody knows, shaded plain with a few clouds (build 54), and widened to take
@@ -100,24 +100,26 @@ function paint(A, cv) {
   }
 }
 const pc = (v) => `${(100 * v).toFixed(2)}%`;
+// (build 64) each settlement's label carries its standing's glyph and word, and the legend says what each glyph is
+const STANDINGS = [['camp', 'Camp'], ['hamlet', 'Hamlet'], ['village', 'Village'], ['town', 'Town']];
 function marks(A) {
   const sim = A.sim, T = turn(A), N = T.N, W = A.W, vs = A.read.villages(sim), hap = A.read.happenings(sim, W.state.rate);
   const f = W.stage.focus, [fa, fb] = T.to(f.x + T.valley / 2, f.z + T.valley / 2), w = T.k * W.stage.width * W.stage.texel / N, h = T.k * W.stage.height * W.stage.texel / Math.max(0.2, W.stage.back.y) / N;
   const at = (x, z) => { const [a, b] = T.to(x, z); return `left:${pc(a)};top:${pc(b)}`; };
   return html`<span class="here" style="left:${pc(fa - w / 2)};top:${pc(fb - h / 2)};width:${pc(w)};height:${pc(h)}"></span>
-    ${vs.map((v) => html`<button class="mk v" data-act="mapfly" data-x="${v.x}" data-z="${v.z}" style="${at(v.x, v.z)}" aria-label="${v.name}, ${v.line}. Show it."><i style="background:${A.read.villageColor(v)}"></i><span>${v.name}</span></button>`)}
+    ${vs.map((v) => html`<button class="mk v" data-act="mapfly" data-x="${v.x}" data-z="${v.z}" style="${at(v.x, v.z)}" aria-label="${v.name}${v.st ? `, a ${v.st.word.toLowerCase()}` : ''}, ${v.line}. Show it."><i style="background:${A.read.villageColor(v)}"></i><span>${v.st ? glyph(v.st.key) : ''}${v.name}</span></button>`)}
     ${hap.map((c) => html`<button class="mk h" data-act="mapfly" data-x="${c.at.x}" data-z="${c.at.z}" style="${at(c.at.x, c.at.z)}" aria-label="Happening now${c.where ? ` in ${c.where}` : ''}: ${c.text} Show it."><i></i></button>`)}`;
 }
 function list(A) {
   const hap = A.read.happenings(A.sim, A.W.state.rate);
-  if (!hap.length) return html`<p class="note">Nothing much is happening just now. Tap a village, or anywhere on the map, to go there.</p>`;
+  if (!hap.length) return html`<p class="note">Nothing much is happening just now. Tap a settlement, or anywhere on the map, to go there.</p>`;
   return html`<h3 class="sub3">Happening now</h3><div class="card maphap">${hap.map((c) => html`<button class="rowlink" data-act="mapfly" data-x="${c.at.x}" data-z="${c.at.z}"><span class="tx"><b>${c.text}</b><span>${c.where}${c.why ? html`${c.where ? ' · ' : ''}Why? “${c.why}.”` : ''}</span></span>${IC.pin}</button>`)}</div>`;
 }
 export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
   A.openSheet({ title: 'The known world', kind: 'map',
-    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'village')}, ${many(n, 'person', 'people')}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
-      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
+    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'settlement')}, ${many(n, 'person', 'people')}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
+      <div class="maplegend">${STANDINGS.map(([k, w]) => html`<span>${glyph(k)}${w}</span>`)}<span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);

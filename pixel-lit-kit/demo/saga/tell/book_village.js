@@ -11,9 +11,9 @@
 // in turn, and how its numbers went year by year. 'How it began' and 'Its stories' stand open. These ask sim.story only
 // while they are open.
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, VCOL, village, keepView } from './base.js?b=63';
-import { A, pA, esc, many, thoughtWord } from './cards.js?b=63';
-import { storyRow, rowAct, rowWhy, told, headHtml } from './book_chronicle.js?b=63';
+import { UI, sim, S, VCOL, village, keepView } from './base.js?b=64';
+import { A, pA, esc, many, thoughtWord } from './cards.js?b=64';
+import { storyRow, rowAct, rowWhy, told, headHtml } from './book_chronicle.js?b=64';
 
 // --- what is on their minds: why each chose what they are doing, and the thoughts weighing on them, tallied with names ---
 function tally(v) {
@@ -121,7 +121,7 @@ function graph(v) {
   const line = (get, color) => { let was = null; for (let x = 0; x < W; x++) { const y = yOf(get(hist[Math.round(x / (W - 1) * (n - 1))])); if (was == null) was = y; rects.push([x, Math.min(y, was), 1, Math.abs(y - was) + 1, color]); was = y; } };
   vs.forEach((u, i) => line((r) => r[2 + i], VCOL[u.color] || VCOL[0])); line((r) => r[1], '#efe3c8');
   const own = vs.indexOf(v); if (own >= 0) { const color = VCOL[v.color] || VCOL[0]; let was = null; for (let x = 0; x < W; x++) { const y = yOf(hist[Math.round(x / (W - 1) * (n - 1))][2 + own]); if (was == null) was = y; rects.push([x, Math.min(y, was) - 1, 1, Math.abs(y - was) + 2, color]); was = y; } }
-  const key = `<p class="gkey">People alive, by village: ${vs.map((u) => `<i class="dot" style="background:${VCOL[u.color] || VCOL[0]}"></i>${esc(u.name)}`).join(' ')}. The pale line is everyone.${own >= 0 ? ` The thick line is ${esc(v.name)}.` : ''} Most at once: ${max > 10 || hist.some((r) => r[1] === max) ? Math.max(...hist.map((r) => r[1])) : max}.</p>`;
+  const key = `<p class="gkey">People alive, by settlement: ${vs.map((u) => `<i class="dot" style="background:${VCOL[u.color] || VCOL[0]}"></i>${esc(u.name)}`).join(' ')}. The pale line is everyone.${own >= 0 ? ` The thick line is ${esc(v.name)}.` : ''} Most at once: ${max > 10 || hist.some((r) => r[1] === max) ? Math.max(...hist.map((r) => r[1])) : max}.</p>`;
   const told2 = v ? sim.story.village(v.id) : null;
   const own2 = told2 && told2.numbers.years.length ? `<div class="vnum"><h4 class="hh">${esc(v.name)}, year by year</h4><ul class="tally">${told2.numbers.years.slice().reverse().map((yr) => `<li>${esc(yr.text)}</li>`).join('')}</ul><p class="muted">${esc(told2.numbers.gives)}</p></div>` : '';
   return { graph: { w: W, h: H, rects }, html: key + own2 };
@@ -136,8 +136,8 @@ export function install() {
   keepView('village', () => [...opened].map(([id, vw]) => [id, { open: [...vw.open], unfold: [...vw.unfold], whole: [...vw.whole], years: [...vw.years], here: vw.here, began: part(vw.began), wars: part(vw.wars) }]),
     (o) => { opened.clear(); for (const [id, vw] of o) opened.set(id, { open: new Set(vw.open), unfold: new Map(vw.unfold), whole: new Set(vw.whole), years: new Map(vw.years), here: vw.here, rows: [], began: back(vw.began), wars: back(vw.wars) }); });
   UI.book(10, 'village', {
-    label: 'Village', key: 'v', question: 'How are we doing?', swipe: true,
-    help: 'One page for each village: what they have in store, what is on their minds, what they need, how the village began and whom it has looked to, what is being built and why, how its numbers went, and its stories year by year. ‹ and › (or a swipe) go from one village to the next.',
+    label: 'Settlements', key: 'v', question: 'How are we doing?', swipe: true,
+    help: 'One page for each settlement: what they have in store, what is on their minds, what they need, how it began and whom it has looked to, what is being built and why, how its numbers went, and its stories year by year. ‹ and › (or a swipe) go from one settlement to the next.',
     pages: () => order().map((v) => ({ id: String(v.id), label: v.name })), first: () => String(order()[0]?.id ?? ''),
     card: (page) => `v${page || order()[0]?.id}`, stamp: (page) => `${page}|${S.villages.length}`,
   });

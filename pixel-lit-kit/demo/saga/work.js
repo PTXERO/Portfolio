@@ -1,11 +1,11 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=63';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=63';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=63';
-import { NAME } from './town.js?b=63';
-import { num } from './legends.js?b=63';
-import { TENT } from './far.js?b=63';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=64';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=64';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=64';
+import { NAME } from './town.js?b=64';
+import { num } from './legends.js?b=64';
+import { TENT } from './far.js?b=64';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -135,7 +135,7 @@ export function installWork(C) {
     const foe = dark && !(v.alert > S.t) ? C.foeOf(v) : null;
     if (foe) add('guard', 0.7, v.sx + 1.2, v.sz + 1.6, 'keep watch over the store', { n: 1, night: true, adult: true, foe: foe.id, why: `we are at war with ${foe.name}, and their people have taken food from our store by night` });
     else if ((v.alert > S.t || v.customs.some((cu) => cu.k === 'watch')) && dark) { const t = C.built(v, 'tower')[0]; add('guard', v.alert > S.t ? 0.8 : 0.45, t ? t.x + 0.5 : v.px, t ? t.z + 1.6 : v.pz + 2.5, 'keep watch', { n: v.alert > S.t ? 2 : 1, night: true, adult: true, why: v.alert > S.t ? 'the wolves may come back tonight' : 'a watch is always kept' }); }
-    for (const f of S.fires) if (dist(f.x, f.z, v.x, v.z) < 26) { add('douse', 1.25, f.x, f.z, 'fight the fire', { n: 5, night: true, light: true, why: 'it is close to the village' }); break; }
+    for (const f of S.fires) if (dist(f.x, f.z, v.x, v.z) < 26) { add('douse', 1.25, f.x, f.z, 'fight the fire', { n: 5, night: true, light: true, why: `it is close to ${v.name}` }); break; }
     // (a lesson is given out of doors by the fire: not in rain, snow or a storm, when nobody sits out in it; see leisure)
     if (h > 9 && h < 15 && v.taught !== day && W.kind === 'clear' && S.people.some((p) => p.village === v.id && p.age >= 4 && p.age < ADULT)) add('teach', 0.36, v.x, v.z, 'teach the children', { skill: 'lore', adult: true, why: 'the children should learn something today' });
     // streets: stone on the busiest paths when there is some to spare and daylight to work by; a light beside them; and somebody to light it at dusk

@@ -5,9 +5,9 @@
 // The shared valley (build 52): each power costs Influence (influence.js; the server's prices). The press goes to the
 // server, which takes the cost, chooses the moment it lands (a few seconds on) and tells every page; this page shows it
 // landing, then what came of it. A refusal says why, and when there will be enough. It cannot be taken back.
-import { createSim } from '../saga/sim.js?b=63';
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=63';
-import { flame, inWords } from './influence.js?b=63';
+import { createSim } from '../saga/sim.js?b=64';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=64';
+import { flame, inWords } from './influence.js?b=64';
 
 // what each power is, in a sentence a newcomer can read (what it does to the world is the simulation's: tip, from the belt)
 const P = {
@@ -16,12 +16,12 @@ const P = {
   star: { name: 'Falling star', group: 'stir', icon: 'star', q: 'Where should the star fall?', verb: 'Send a star' },
   rain: { name: 'Rain', group: 'help', icon: 'rain', q: 'Where is rain needed?', verb: 'Send rain' },
   bounty: { name: 'Bounty', group: 'help', icon: 'bounty', q: 'Where should the land bear?', verb: 'Bless the land' },
-  stranger: { name: 'A new household', group: 'help', icon: 'stranger', q: 'Which village should they walk to?', verb: 'Send a household' },
+  stranger: { name: 'A new household', group: 'help', icon: 'stranger', q: 'Which settlement should they walk to?', verb: 'Send a household' },
   calm: { name: 'Calm a storm', group: 'help', icon: 'calm', q: 'Where should the sky clear?', verb: 'Calm the storm' },
-  warn: { name: 'Warn a village', group: 'help', icon: 'warn', q: 'Which village should be warned?', verb: 'Send a warning' },
+  warn: { name: 'Warn a settlement', group: 'help', icon: 'warn', q: 'Which settlement should be warned?', verb: 'Send a warning' },
   heal: { name: 'Help the sick', group: 'help', icon: 'heal', q: 'Who needs help?', verb: 'Help them' },
   hasten: { name: 'Hasten', group: 'help', icon: 'hasten', q: 'Whose work should go faster?', verb: 'Hasten', who: true },
-  blessing: { name: 'A blessing', group: 'help', icon: 'blessing', q: 'Which village should be blessed?', verb: 'Bless them' },
+  blessing: { name: 'A blessing', group: 'help', icon: 'blessing', q: 'Which settlement should be blessed?', verb: 'Bless them' },
 };
 export const NAMES = Object.fromEntries(Object.entries(P).map(([k, p]) => [k, p.name]));
 const belt = (A) => new Map(A.W.teller.answer({ q: 'belt' }).map((b) => [b.k, b]));
@@ -95,7 +95,7 @@ function aimBars(A) {
   }
   // (build 58) a blessing is not laid twice at once (sim.js blessAt): said before the press, not after
   const bv = aim.k === 'blessing' && aim.near ? A.sim.S.villages.find((u) => u.id === aim.near.id) : null;
-  const bl = aim.k === 'blessing' && aim.x != null ? (!aim.near || aim.near.d >= 45 ? 'No village is near enough to bless. Tap one.' : bv && bv.bless ? `${bv.name} is blessed already, until ${A.read.time12((bv.bless.until / 3600000) % 24)}${A.shared ? ' Eastern' : ''}. A blessing is not laid twice at once.` : '') : '';
+  const bl = aim.k === 'blessing' && aim.x != null ? (!aim.near || aim.near.d >= 45 ? 'No settlement is near enough to bless. Tap one.' : bv && bv.bless ? `${bv.name} is blessed already, until ${A.read.time12((bv.bless.until / 3600000) % 24)}${A.shared ? ' Eastern' : ''}. A blessing is not laid twice at once.` : '') : '';
   setHtml(bot, html`<div class="where">${px(p.icon, 'px aimico')}<div>${aim.x != null ? html`<b>${aim.near ? `${aim.near.at ? 'At' : 'Near'} ${aim.near.name}` : 'Out in the wild'}</b><small>${aim.near ? `${many(aim.near.pop, 'person lives', 'people live')} there · ` : ''}${left}</small>` : html`<b>Nowhere chosen yet</b><small>Tap the valley to aim${pu ? ` · ${left}` : ''}</small>`}</div></div>
     ${bl ? html`<p class="aimno">${bl}</p>` : ''}
     <div class="row"><button class="btn glassy" data-act="aimCancel">Cancel</button><button class="btn primary" data-act="cast" ${aim.x != null && !bl ? '' : raw('disabled')}>${p.verb}${pu ? html` ${costChip(pu.cost(aim.k), 'onbtn')}` : ''}</button></div>`);

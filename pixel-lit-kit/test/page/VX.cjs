@@ -129,7 +129,7 @@ async function phone(browser) {
     for (let i = 0; i < d.length; i += 4 * 97) cols.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
     const dot = A.read.dots(A.sim).some((p) => { const [a, b] = A.mapAt(p.x, p.z), x = Math.round(a * cv.width), y = Math.round(b * cv.width), i = (y * cv.width + x) * 4, hex = `#${[d[i], d[i + 1], d[i + 2]].map((n) => n.toString(16).padStart(2, '0')).join('')}`; return hex === p.color.toLowerCase(); });
     return { on: document.querySelector('#sheet').classList.contains('on'), title: document.querySelector('#sh-title').textContent, w: cv.width, colours: cols.size, dot,
-      villages: [...document.querySelectorAll('#mapmarks .mk.v')].map((b) => b.textContent.trim()).join(','), names: A.read.villages(A.sim).map((v) => v.name).join(','), marks: document.querySelectorAll('#mapmarks .mk.h').length, hap: A.read.happenings(A.sim, A.W.state.rate).length,
+      villages: [...document.querySelectorAll('#mapmarks .mk.v')].map((b) => [...b.querySelector('span').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()).join(','), names: A.read.villages(A.sim).map((v) => v.name).join(','), marks: document.querySelectorAll('#mapmarks .mk.h').length, hap: A.read.happenings(A.sim, A.W.state.rate).length,
       rows: [...document.querySelectorAll('#maplist .rowlink b')].map((b) => b.textContent), watch: A.sim.story.watch({ hours: 1 }).map((c) => `${c.text.replace(/\.$/, '')}.`), here: !!document.querySelector('#mapmarks .here'), legend: document.querySelector('.maplegend').innerText.replace(/\s+/g, ' ') };
   });
   check('map: the known world in a sheet (build 53: the valley, and land nobody knows round it): the land, every village by name, people as dots, what the picture shows', mp.on && mp.colours >= 6 && mp.villages === mp.names && mp.villages.length > 5 && mp.dot && mp.here && /A person/.test(mp.legend) && /Unknown land/.test(mp.legend) && mp.title === 'The known world', `"${mp.title}": ${mp.w} px, ${mp.colours} colours sampled; ${mp.villages}`);
@@ -137,7 +137,7 @@ async function phone(browser) {
   await look('map'); await shot('map-phone');
   const near = (to) => page.evaluate((to) => { const A = window.valley, f = A.W.stage.focus, N = A.sim.S.N; return Math.hypot(f.x + N / 2 - to.x, f.z + N / 2 - to.z); }, to);
   const landed = () => page.waitForFunction(() => !window.valley.W.state.fly && !document.querySelector('#sheet').classList.contains('on'), null, { timeout: 20000, polling: 100 }).catch(() => {});
-  const mv = await page.evaluate(() => { const b = document.querySelectorAll('#mapmarks .mk.v')[1], r = b.querySelector('i').getBoundingClientRect(); return { x: +b.dataset.x, z: +b.dataset.z, cx: r.left + r.width / 2, cy: r.top + r.height / 2, name: b.textContent.trim() }; });
+  const mv = await page.evaluate(() => { const b = document.querySelectorAll('#mapmarks .mk.v')[1], r = b.querySelector('i').getBoundingClientRect(); return { x: +b.dataset.x, z: +b.dataset.z, cx: r.left + r.width / 2, cy: r.top + r.height / 2, name: b.getAttribute('aria-label').split(',')[0] }; });
   await page.touchscreen.tap(mv.cx, mv.cy); await landed(); await settle(300);
   const d1 = await near(mv);
   check('map: a tap on a village flies the picture there, and the sheet closes', d1 < 3 && await page.evaluate(() => document.body.dataset.show === 'stage'), `${mv.name}: ${d1.toFixed(1)} tiles from it`);
@@ -163,7 +163,7 @@ async function phone(browser) {
   // --- people ---
   await page.click('#tabs [data-v="people"]'); await settle();
   const ppl = await page.evaluate(() => ({ villages: document.querySelectorAll('#panel .vcard').length, rows: document.querySelectorAll('#pl-rows .rowlink').length, living: window.valley.sim.S.people.filter((p) => !p.gone).length, h: [...document.querySelectorAll('#panel h2')].map((h) => h.firstChild.textContent.trim()) }));
-  check('people: villages on top, everyone below', ppl.villages >= 2 && ppl.rows === ppl.living && ppl.h.join(',') === 'Following,Villages,Everyone', `${ppl.villages} villages, ${ppl.rows} rows of ${ppl.living}, ${ppl.h.join(',')}`);
+  check('people: settlements on top, everyone below', ppl.villages >= 2 && ppl.rows === ppl.living && ppl.h.join(',') === 'Following,Settlements,Everyone', `${ppl.villages} villages, ${ppl.rows} rows of ${ppl.living}, ${ppl.h.join(',')}`);
   await look('people'); await shot('people-phone');
   // staging for the catch-up: somebody with a family, made very old (so that they die of age within days)
   const who = await page.evaluate(() => { const A = window.valley, S = A.sim.S; const p = S.people.filter((q) => !q.gone && q.age > 22 && q.age < 55 && !q.sick && q.kids.length && !S.villages.some((v) => v.head === q.id)).sort((a, b) => b.kids.length - a.kids.length || a.id - b.id)[0]; return { id: p.id, name: p.name, family: p.family }; });

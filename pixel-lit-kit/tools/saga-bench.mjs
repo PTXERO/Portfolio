@@ -123,7 +123,19 @@ const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12
 // build 51's reference, which shows that sleeping land changed no life.)
 const STRIP = (process.env.BENCH_STRIP || '').split(',').filter(Boolean);
 const stripped = (save) => { if (!STRIP.length) return save; const o = JSON.parse(save); for (const k of STRIP) delete o[k]; return JSON.stringify(o); };
-export function stateHash(sim) { const save = stripped(sim.save()); return { save: sha(save), text: sha(derivedText(sim)), bytes: save.length }; }
+// (build 64: BENCH_WORDS=63 in the environment hashes the save and the derived text with build 64's words for a place
+// put back as build 63 said them: "settlement" where 63 said "village", and the three lines that now name the place
+// where 63 said "the village" (all Emberwick is gathering; it is close to Emberwick; Emberwick ate its seed corn). With
+// it every checkpoint must equal build 63's references (hashes-b59.json, hashes-b63-gen2.json), which shows that the
+// new words changed what is said and nothing else: no life, no choice, no die.)
+const BACK63 = [
+  [/\ball ([A-Z][^"\n;:,.]*?) (is|was) gathering\b/g, 'the whole village $2 gathering'],
+  [/\bit (is|was) close to (?!the )([A-Z][^"\n;:,.]*?)(?=["\n;:,.]|$)/g, 'it $1 close to the village'],
+  [/; ([A-Z][^;"\n]*?) ate its seed corn/g, '; the village ate its seed corn'],
+  [/Settlements/g, 'Villages'], [/settlements/g, 'villages'], [/Settlement/g, 'Village'], [/settlement/g, 'village'],
+];
+const WORDS = process.env.BENCH_WORDS === '63' ? (t) => BACK63.reduce((x, [re, to]) => x.replace(re, to), t) : (t) => t;
+export function stateHash(sim) { const save = WORDS(stripped(sim.save())); return { save: sha(save), text: sha(WORDS(derivedText(sim))), bytes: save.length }; }
 // Frame-sized strides: a deterministic sequence of 16..900 ms (mostly 16/17/33, now and then a stutter).
 export function frameStrides(seed = 1) {
   let s = (seed * 2654435761) >>> 0;

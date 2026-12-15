@@ -6,8 +6,8 @@
 // The lists are the shell's (UI.pickerList, one for each picker), and UI.visible(ref) says whether a thing is in view:
 // the People book's 'off the picture' mark is the same test. Reading only: nothing here writes to the world, and nothing
 // is scheduled; it is drawn when it opens.
-import { UI, picker } from './hub.js?b=63';
-import { askNow } from './route.js?b=63';
+import { UI, picker } from './hub.js?b=64';
+import { askNow } from './route.js?b=64';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -20,7 +20,7 @@ export function installPage() {
   for (const kind of ['person', ...STILL.map((k) => k[1])]) UI.pickerList(kind, () => askNow({ q: 'list', kind }) || []);
 }
 
-const KIND = { person: 'People', gathering: 'Gatherings', grave: 'Graves', animal: 'Animals', lamp: 'Lamps', fire: 'Fires', building: 'Buildings', tree: 'Trees and bushes', village: 'Villages' };
+const KIND = { person: 'People', gathering: 'Gatherings', grave: 'Graves', animal: 'Animals', lamp: 'Lamps', fire: 'Fires', building: 'Buildings', tree: 'Trees and bushes', village: 'Settlements' };
 const MAX = 12;                                                           // rows of a kind (trees can be many)
 
 // createInView({screenOf(pos) -> [x, y] on the page, free() -> the free rect, open(ref), canvas}) -> { el, link, show(), hide(), visible(ref), list() }

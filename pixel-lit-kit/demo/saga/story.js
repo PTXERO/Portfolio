@@ -72,12 +72,12 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=63';
-import { SEASONS } from './world.js?b=63';
-import { NAME } from './town.js?b=63';
-import { ILL } from './sick.js?b=63';
-import { MOTIVE, STAGE } from './legends.js?b=63';
-import { warmWords } from './ties.js?b=63';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=64';
+import { SEASONS } from './world.js?b=64';
+import { NAME } from './town.js?b=64';
+import { ILL } from './sick.js?b=64';
+import { MOTIVE, STAGE } from './legends.js?b=64';
+import { warmWords } from './ties.js?b=64';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -103,7 +103,7 @@ export function storyOf(S, o = {}) {
   const title = o.title || (() => 'a tale');
   let IX = null; const memo = new Map(), kept = new Map();   // (memo: listings by span; kept: lives, families, villages, pins)
   const vil = (id) => { for (const v of S.villages) if (v.id === id) return v; return null; };
-  const V = (id) => vil(id)?.name ?? 'a village';
+  const V = (id) => vil(id)?.name ?? 'a settlement';
 
   // ---- one pass over the whole record: which story each line belongs to, and the cause of another kind behind it ------
   function index() {
@@ -256,7 +256,7 @@ export function storyOf(S, o = {}) {
         else s = `${V(a)} was short of food ${W}`;
         if (F.length && G.length) s += `; neighbours ${openNow && cur ? 'have carried' : 'carried'} food ${t.times(G, 'gift')}`;
         if (T.length) s += `; food was taken from the store ${t.times(T, 'theft')}`;
-        if (seed.length) s += '; the village ate its seed corn';
+        if (seed.length) s += `; ${V(a)} ate its seed corn`;
         if (K.length) s += `; stock was killed for the pot ${t.times(K, 'slaughter')}`;
         return done(s, openNow, (F[F.length - 1] || L[L.length - 1]).id);
       }
@@ -396,7 +396,7 @@ export function storyOf(S, o = {}) {
         const tale = ix.tales.get(a), name = tale ? named(title(tale)) : 'A tale';
         // (a 'tale' line is written when a tale comes to a village where nobody carries it: nearly always a village's first hearing)
         const fresh = new Set(R.map((e) => e.v)).size === R.length;
-        let s = !R.length ? ` was told ${W}` : fresh ? ` came new to ${t.num(R, 'tale', 'a')} ${R.length === 1 ? 'village' : 'villages'} ${W}` : ` came to a village where nobody was telling it ${t.times(R, 'tale')} ${W}`;
+        let s = !R.length ? ` was told ${W}` : fresh ? ` came new to ${t.num(R, 'tale', 'a')} ${R.length === 1 ? 'settlement' : 'settlements'} ${W}` : ` came to a settlement where nobody was telling it ${t.times(R, 'tale')} ${W}`;
         if (D.length) s += `${R.length ? ', and' : ' and'} a telling of it was challenged at the fire ${t.times(D, 'dispute')}`;
         return done(name + s, false, (R[R.length - 1] || D[D.length - 1]).id, { clause: `The tale of it${s}.` });
       }
@@ -618,7 +618,7 @@ export function storyOf(S, o = {}) {
       const t = teller(), W = rest[0].words, all = rest.flatMap((st) => lines(st)).sort((x, y) => x.id - y.id), one = (st) => { const L = lines(st); return L[L.length - 1]; };
       const text = kind === 'quarrel'
         ? `${t.per(rest.flatMap((st) => (st.bundle ? st.under : [st])).map(one), 'brawl', 'pair')} other pairs came to blows ${W}, ${t.times(all, 'brawl')} in all`
-        : `${t.per(rest.map(one), 'tale', 'tale')} other tales travelled to another village ${W}`;
+        : `${t.per(rest.map(one), 'tale', 'tale')} other tales travelled to another settlement ${W}`;
       const set = new Set(rest); out = out.filter((st) => !set.has(st)); out.push(gather(`${kind === 'quarrel' ? 'quarrels' : 'tales'}:others:${rest[0].key}`, kind, rest, { text, counts: t.counts }, { least: true }));
     }
     return out;
@@ -896,7 +896,7 @@ export function storyOf(S, o = {}) {
             const born = e.who.filter((x) => { const c = rec(x); return !!c && c.mother === e.who[0] && Math.abs(c.born - e.t) < DAY; }), first = /: the first child born in /.test(e.text) ? `: the first child born in ${V(e.v)}` : '';
             if (born.includes(id)) {
               const twin = born.filter((x) => x !== id), nm = /, named after (the .+? of .+?)(?=: the first child born in |\.$)/.exec(e.text), M = P(r.mother), F = r.father && e.who.includes(r.father) ? P(r.father) : null;
-              add('born', [e], `Born in ${V(e.v)} to ${list([M || 'a mother not on record', ...(F ? [F] : [])])}${twin.length ? `, a twin with ${list(twin.map((x) => P(x) || 'another'))}` : ''}${nm ? `, named after ${nm[1]}` : ''}${first}.`, { quotes: nm ? [{ id: e.id, words: nm[1] }] : [] });
+              add('born', [e], `Born in ${V(e.v)} to ${list([M || 'a mother not on record', ...(F ? [F] : [])])}${twin.length ? `, a twin with ${list(twin.map((x) => P(x) || 'another'))}` : ''}${nm ? `, named after ${nm[1]}` : ''}${first}.${r.namedFor && o.namedFor && o.namedFor(r) ? ` ${o.namedFor(r)}` : ''}`, { quotes: nm ? [{ id: e.id, words: nm[1] }] : [] });      // (build 64: named for a dead relative, in the person card's own words)
             } else {
               const other = e.who.find((x) => x !== id && !born.includes(x)), kid = (x) => { const c = rec(x); return `${KIN(c, 'a daughter', 'a son', 'a child')}, ${c.name},`; };
               const what = born.length > 1 ? `twins, ${list(born.map((x) => P(x) || 'another'))},` : born.length ? kid(born[0]) : 'a child';
@@ -929,7 +929,7 @@ export function storyOf(S, o = {}) {
           }
           case 'exodus': {
             const u = S.villages.find((x) => x.parent === e.v && x.founded >= e.t - 1 && x.founded - e.t < 3 * DAY) || null, m = / and (one other|[a-z-]+ others) packed /.exec(e.text);
-            if (m) add('moved', [e], `Left ${V(e.v)} with ${m[1]} to found ${u ? `a new village, ${u.name}` : 'a new village'}.`, { quotes: [{ id: e.id, words: m[1] }], more: { to: u ? u.id : null }, refs: u ? [`v${u.id}`] : [] });
+            if (m) add('moved', [e], `Left ${V(e.v)} with ${m[1]} to found ${u ? `a new settlement, ${u.name}` : 'a new settlement'}.`, { quotes: [{ id: e.id, words: m[1] }], more: { to: u ? u.id : null }, refs: u ? [`v${u.id}`] : [] });
             else quote('moved', e);
             break;
           }
@@ -978,11 +978,11 @@ export function storyOf(S, o = {}) {
         let s, w = null, at = null;
         switch (key) {
           case 'fought': w = most(other); s = w && P(w.k) && w.n === 1 ? `Fought ${P(w.k)} ${T()}` : `Fought ${T()}${w && w.n > 1 ? ` with ${t.per(w.one, kind, 'person')} people` : ''}${mostly(w, 'most often with')}`; break;
-          case 'raided': { at = most((e) => e.v); const seen = L.filter((e) => e.who.length > 1); s = at && at.n === 1 ? `Took food from ${V(at.k)}'s store by night ${T()}` : `Took food from other villages' stores by night ${T()}${at ? `, most often from ${V(at.k)}'s (${T(at.L)})` : ''}`; s += seen.length === n ? (n > 1 ? ', and was seen every time' : ', and was seen') : seen.length ? `, and was seen ${T(seen)}` : ', and was never seen'; break; }
+          case 'raided': { at = most((e) => e.v); const seen = L.filter((e) => e.who.length > 1); s = at && at.n === 1 ? `Took food from ${V(at.k)}'s store by night ${T()}` : `Took food from other settlements' stores by night ${T()}${at ? `, most often from ${V(at.k)}'s (${T(at.L)})` : ''}`; s += seen.length === n ? (n > 1 ? ', and was seen every time' : ', and was seen') : seen.length ? `, and was seen ${T(seen)}` : ', and was never seen'; break; }
           case 'sawraid': w = most((e) => e.who[0]); at = most((e) => e.v); s = `Saw ${w && w.n === 1 && P(w.k) ? P(w.k) : 'people of other villages'} taking food from ${at && at.n === 1 ? `${V(at.k)}'s store` : 'the store'} by night ${T()}${mostly(w)}`; break;
-          case 'carried': { const to = (e) => { const j = e.because.length ? ix.at(e.because[0]) : -1; return j >= 0 && E[j].type === 'famine' ? E[j].v : null; }; at = most(to); s = `Carried food to ${at && at.n === 1 && at.L.length === n ? `hungry ${V(at.k)}` : 'a hungry village'} ${T()}${more ? ' besides' : ''}${at && at.n > 1 ? `, most often to ${V(at.k)} (${T(at.L)})` : ''}`; break; }
-          case 'brought': s = `Brought a tale ${T()} to a village where nobody was telling it`; break;
-          case 'passed': w = most(other); s = `Passed a tale on to another village${one(w) ? ` through ${P(w.k)}` : ''} ${T()}${mostly(w, 'most often through')}`; break;
+          case 'carried': { const to = (e) => { const j = e.because.length ? ix.at(e.because[0]) : -1; return j >= 0 && E[j].type === 'famine' ? E[j].v : null; }; at = most(to); s = `Carried food to ${at && at.n === 1 && at.L.length === n ? `hungry ${V(at.k)}` : 'a hungry settlement'} ${T()}${more ? ' besides' : ''}${at && at.n > 1 ? `, most often to ${V(at.k)} (${T(at.L)})` : ''}`; break; }
+          case 'brought': s = `Brought a tale ${T()} to a settlement where nobody was telling it`; break;
+          case 'passed': w = most(other); s = `Passed a tale on to another settlement${one(w) ? ` through ${P(w.k)}` : ''} ${T()}${mostly(w, 'most often through')}`; break;
           case 'corrected': { w = most(other); const gave = L.filter((e) => / let it stand corrected\.$/.test(e.text)); s = `Was challenged${one(w) ? ` by ${P(w.k)}` : ''} over a telling at the fire ${T()}${mostly(w, 'most often by')}${gave.length === n ? (n > 1 ? ', and gave way every time' : ', and gave way') : gave.length ? `, and gave way ${T(gave)}` : ''}`; break; }
           case 'challenged': w = most(other); s = `Challenged ${one(w) ? `${P(w.k)} over a telling` : 'a telling'} at the fire ${T()}${mostly(w, 'most often that of')}`; break;
           case 'stole': w = most(other); s = `Was caught${one(w) ? ` by ${P(w.k)}` : ''} taking food from the store ${T()}${mostly(w, 'most often by')}`; break;
@@ -1432,7 +1432,7 @@ export function storyOf(S, o = {}) {
     let ik = null; for (const k in f.ill) if (f.ill[k] >= 2 && (!ik || f.ill[k] > f.ill[ik])) ik = k;
     if (ik) add('ill', 50 + 10 * f.ill[ik], `the year of ${ILL[ik]?.name ?? 'the sickness'}`, `${f.ill[ik]} died of ${ILL[ik]?.name ?? 'a sickness'}`);
     if (f.hunger >= 2 || f.famines >= 3) add('hungry', f.hunger >= 2 ? 50 + 10 * f.hunger : 30 + 2 * f.famines, 'the hungry year',
-      [f.famines ? `a village went hungry ${f.famines === 1 ? 'once' : f.famines === 2 ? 'twice' : `${f.famines} times`}` : '', f.hunger ? `${f.hunger} died of hunger` : ''].filter(Boolean).join(', and '));
+      [f.famines ? `a settlement went hungry ${f.famines === 1 ? 'once' : f.famines === 2 ? 'twice' : `${f.famines} times`}` : '', f.hunger ? `${f.hunger} died of hunger` : ''].filter(Boolean).join(', and '));
     if (f.cold >= 2) add('cold', 45 + 10 * f.cold, 'the cold year', `${f.cold} died of the cold`);
     if (f.died >= 6) add('mourning', 25 + 3 * f.died, 'the year of mourning', `${f.died} died`);
     if (f.wed >= 3) add('weddings', 20 + 4 * f.wed, 'the year of weddings', `${f.wed} couples were wed`);
@@ -1669,4 +1669,4 @@ export function storyOf(S, o = {}) {
   return { stories, digest, lines, gloss, ago, cause, hastened, blessing, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) || C.kin(b, a) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) || C.kin(b, a), namedFor: (p) => (C.namedForLine ? C.namedForLine(p) : '') }); }

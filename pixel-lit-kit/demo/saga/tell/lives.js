@@ -18,9 +18,9 @@
 //                   them in the ground, the cause on record, their kin, and their life one tap away.
 // One form of date for one list: on a life the day itself, whole ("Year 4, Autumn 26"), since a life runs over years.
 // A reader: it asks sim.story only while one of these cards is open, keeps none of the world's state and writes nothing.
-import { UI, sim, village, keepView } from './base.js?b=63';
-import { esc, cap, many, faceSvg, glyphSvg, SICK } from './cards.js?b=63';
-import { timeHtml, headHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=63';
+import { UI, sim, village, keepView } from './base.js?b=64';
+import { esc, cap, many, faceSvg, glyphSvg, SICK } from './cards.js?b=64';
+import { timeHtml, headHtml, told, written, rowWhy, LINES } from './book_chronicle.js?b=64';
 
 const recOf = (id) => UI.resolve(`p${id}`)?.rec || null;
 const fullName = (p) => `${p.name}${p.family ? ` ${p.family}` : ''}`;
@@ -48,8 +48,8 @@ function before(t, eff) {
 // cause is what the page knows and the village does not: it is marked so, and what the village says stands apart from it,
 // with whether they are right.
 function whyHtml(w, eff) {
-  const line = w.id != null ? UI.resolve(`e${w.id}`)?.rec : null, hidden = w.said !== undefined || (SICK.has(w.kind) && (!line || line.text !== w.text));
-  let out = `<li class="ev cause${hidden ? ' sick' : ''}" style="--d:1">${timeHtml(before(w.t, eff))}<span>${line ? chipLink(`e${w.id}`, w.text) : esc(w.text)}</span>${hidden ? '<small>(The village does not know this.)</small>' : ''}</li>`;
+  const line = w.id != null ? UI.resolve(`e${w.id}`)?.rec : null, hidden = w.said !== undefined || (SICK.has(w.kind) && (!line || line.text !== w.text)), vv = village(line?.v ?? w.v);
+  let out = `<li class="ev cause${hidden ? ' sick' : ''}" style="--d:1">${timeHtml(before(w.t, eff))}<span>${line ? chipLink(`e${w.id}`, w.text) : esc(w.text)}</span>${hidden ? `<small>(${vv ? `${esc(vv.name)} does` : 'They do'} not know this.)</small>` : ''}</li>`;
   if (w.said) out += `<li class="ev say" style="--d:1"><span>${esc(w.said)}</span>${w.says === 'none' ? '' : `<small>${w.right ? 'They are right.' : 'They are wrong.'}</small>`}</li>`;
   return `<ol class="chron">${out}</ol>`;
 }

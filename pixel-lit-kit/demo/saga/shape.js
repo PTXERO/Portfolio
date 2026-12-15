@@ -118,6 +118,8 @@ function layVillage(s) {
     // (build 63, the second land) its people's way with names (its syllables, drawn from its mother village's), and what
     // the village itself was named for
     tongue: s.tongue, named: s.named,
+    // (build 64) its standing where it is more than a Camp, and what the take-up of standings found there (standing.js)
+    lv: s.lv, lvBy: s.lvBy,
   };
 }
 

@@ -12,9 +12,9 @@
 //   Sagas             everything a village remembers, in order, as its best teller would tell it
 //   More              rumours (the truth in the page's memo) and the places named after what happened there
 // A reader: it keeps no state of the world's, writes nothing to it, and is drawn only while it is open.
-import { UI, sim, S, VCOL, keepView } from './base.js?b=63';
-import { A, pA, esc, cap, many, when } from './cards.js?b=63';
-import { MOTIVE, STAGE } from '../legends.js?b=63';
+import { UI, sim, S, VCOL, keepView } from './base.js?b=64';
+import { A, pA, esc, cap, many, when } from './cards.js?b=64';
+import { MOTIVE, STAGE } from '../legends.js?b=64';
 
 const PAGES = [['fire', 'By the fire'], ['tales', 'Tales'], ['differ', 'Told differently'], ['customs', 'Customs'], ['sagas', 'Sagas'], ['more', 'More']];
 const view = { stage: '' };
@@ -84,8 +84,8 @@ function differ() {
       return `<div class="ver"><span>${dot(v)}${A(`v${v.id}`, v.name)} · ${hd.n} of ${hd.of} know it · told ${t.told[v.id] || 0}× by the fire${hd.stone != null ? ' · cut in stone' : ''}</span><p>“${marked(texts[i], other)}”</p>${rest.length ? `<details><summary>${many(rest.length, 'other way')} told here</summary>${rest.map(([ver, c]) => `<p><small>${c} ${c === 1 ? 'tells' : 'tell'} it</small> ${quote(sim.taleText(t, ver))}</p>`).join('')}</details>` : ''}</div>`;
     }).join('')}</div></article>`);
   }
-  if (!out.length) return vs.length < 2 ? '<p class="muted">Only one village tells the tales yet.</p>' : '<p class="muted">The villages tell every tale they share the same way, for now.</p>';
-  return `<p class="lead">${many(out.length, 'tale is', 'tales are')} told differently in the villages.</p>${out.join('')}`;
+  if (!out.length) return vs.length < 2 ? '<p class="muted">Only one settlement tells the tales yet.</p>' : '<p class="muted">The settlements tell every tale they share the same way, for now.</p>';
+  return `<p class="lead">${many(out.length, 'tale is', 'tales are')} told differently in the settlements.</p>${out.join('')}`;
 }
 
 // --- customs: one row for each custom, saying, taboo or belief, however many villages keep it: what it is, where and when it
@@ -100,12 +100,12 @@ function customs() {
       + `<span class="g-began">Began in ${A(`v${b.v}`, b.name)}, <time>${esc(b.date)}</time>${line ? `: ${A(`e${line.id}`, line.text)}` : '.'}</span>`
       + (c.why ? `<span class="g-why">Why: ${A(`e${c.why.id}`, c.why.text)} <time>${esc(c.why.date)}</time></span>` : '')
       + (c.tale ? `<small class="from">from ${A(`t${c.tale.id}`, c.tale.title)}</small>` : '')
-      + `<span class="g-keep">${kept ? `Kept now in ${kept}` : 'No village keeps it now.'}</span></li>`;
+      + `<span class="g-keep">${kept ? `Kept now in ${kept}` : 'No settlement keeps it now.'}</span></li>`;
   }).join('')}</ul>`;
 }
 function sagas() {
   const list = living().map((v) => [v, sim.saga(v)]).filter((x) => x[1] && x[1].parts.length);
-  if (!list.length) return '<p class="muted">No village has a saga yet: nobody carries enough of what happened.</p>';
+  if (!list.length) return '<p class="muted">No settlement has a saga yet: nobody carries enough of what happened.</p>';
   return list.map(([v, sg]) => `<details class="sagatext"><summary>The saga of ${esc(v.name)}, as ${esc(sg.teller.name)} tells it · ${many(sg.parts.length, 'tale')}</summary>${sg.parts.map((x) => `<p>${esc(x.text)}</p>`).join('')}</details>`).join('');
 }
 function more() {
@@ -125,7 +125,7 @@ export function install() {
   keepView('lore', () => ({ stage: view.stage }), (o) => { view.stage = o.stage; });
   UI.book(40, 'lore', {
     label: 'Lore', key: 'l', question: 'What do they believe?',
-    help: 'A tale lives in the heads of those who carry it. Every telling is one person choosing what to tell, to whom and why, and it can change in the telling. While somebody lives who saw it happen, a teller can be set right. After that, nobody can. Customs grow out of the tales told most; a saga is everything a village remembers, in order, in the words of whoever there carries the most of it.',
+    help: 'A tale lives in the heads of those who carry it. Every telling is one person choosing what to tell, to whom and why, and it can change in the telling. While somebody lives who saw it happen, a teller can be set right. After that, nobody can. Customs grow out of the tales told most; a saga is everything a settlement remembers, in order, in the words of whoever there carries the most of it.',
     pages: () => PAGES.map(([id, label]) => ({ id, label })), first: 'fire', draw, stamp, act,
   });
 }

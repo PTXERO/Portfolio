@@ -33,13 +33,13 @@
 // of the day's caps the valley rests (fails closed) until 00:00 UTC, and says so with an `x-resting` header the front
 // remembers on every path.
 import { DurableObject } from 'cloudflare:workers';
-import { createSim } from '../../demo/saga/sim.js?b=63';
-import { MS } from '../../demo/saga/clock.js?b=63';
-import { tally, nextHour } from '../../demo/saga/tally.js?b=63';
-import { hashText } from '../../demo/saga/stats.js?b=63';
-import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=63';
-import * as RC from '../../demo/saga/realclock.js?b=63';
-import { ties } from '../../demo/saga/ties.js?b=63';
+import { createSim } from '../../demo/saga/sim.js?b=64';
+import { MS } from '../../demo/saga/clock.js?b=64';
+import { tally, nextHour } from '../../demo/saga/tally.js?b=64';
+import { hashText } from '../../demo/saga/stats.js?b=64';
+import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=64';
+import * as RC from '../../demo/saga/realclock.js?b=64';
+import { ties } from '../../demo/saga/ties.js?b=64';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
 import { Pools } from './pools.js';
@@ -54,6 +54,7 @@ const gzip = async (text) => new Uint8Array(await new Response(new Blob([text]).
 const gunzip = async (bytes) => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
 const WORDS = { lightning: 'lightning', rain: 'rain', star: 'falling stars', bounty: 'bounty', wolves: 'wolves', stranger: 'new households', calm: 'calming of storms', warn: 'warnings', heal: 'help for the sick', hasten: 'hastening', blessing: 'blessings' };
+const BUSY_WINDOW = 360;                                             // (build 64: the alarms whose busy time is kept, an hour's)
 const yield0 = () => new Promise((r) => setTimeout(r, 0));          // (lets the clock move on: in workerd time stands still between I/O)
 const HOUR = 3600000;
 const EPHEMERAL = new Set(['status', 'join', 'age', 'ties']);
@@ -284,6 +285,10 @@ export class Valley extends DurableObject {
     this.restored = { at: Date.now(), ms: this.sim.S.ms, hash: again, kept: sm.hash, ok: h === sm.hash && again === sm.hash };
     this.snapMeta = sm; this.snapParts = parts;
     console.log(`valley ${this.v.epoch} brought back at ${this.sim.S.ms}: ${this.restored.ok ? 'the same world' : 'NOT the same world'}`);
+    // (build 64) a world kept before standings were kept (an open valley of build 63) takes them up once, now, and is
+    // kept again at once with them, so that the world every page is sent has them (standing.js takeUp; a growing valley
+    // takes them up as it opens)
+    if (this.v.state !== 'growing' && this.sim.S.lvAt == null && this.sim.takeUp()) { console.log(`valley ${this.v.epoch}: standings taken up at ${this.sim.S.ms}`); await this.keep(false, true); }
   }
   // A new valley from a fresh seed (or the one given), lived ahead to its lead before anybody sees it.
   // (build 55) Of the second land (gen 2) unless asked otherwise, and on the real clock unless CLOCK is "pace": then it is
@@ -353,6 +358,7 @@ export class Valley extends DurableObject {
       this.v.lead = RC.aligned(this.now(), this.v.opens); this.keepMeta('valley', this.v);
     } else if (this.v.state === 'growing' && S.ms >= this.v.lead) {
       this.v.state = 'live'; this.v.anchorMs = S.ms; this.v.anchorAt = Date.now();
+      if (this.sim.takeUp()) console.log(`valley ${this.v.epoch}: standings taken up as it opens`);      // (build 64: a grown world takes up its standings once, as it opens)
       if (this.real) { const now = this.now(); this.v.anchor = { ms: S.ms, w: RC.wall(now) - (RC.aligned(now, this.v.opens) - S.ms) }; this.v.glass = RC.freshGlass(now); }
       this.keepMeta('valley', this.v);
       kept = await this.keep(false, true);
@@ -537,7 +543,27 @@ export class Valley extends DurableObject {
     } catch (e) {
       console.log(`alarm failed: ${e && e.message}`);
     } finally { this.busy = false; this.spent(t0, 30); }
+    await this.busyTime(t0);
     await this.alarmIn(wait);
+  }
+  // (build 64, plan 7.4: measuring only) How long each alarm kept the object busy, read across an awaited storage call
+  // (workerd's clock stands still while code runs and moves on at I/O, so the time taken shows only after an await): t0
+  // as the alarm began, an awaited storage call after its work, t1 after that. The last 360 alarms (an hour at one every
+  // ten seconds) are kept in memory, each alarm's busy time is logged, and the status shows the window: count, last,
+  // mean, 95th percentile, most, and the share of the time between the first and the last that was busy.
+  // Nothing acts on it yet, and it is never a world input: no number from here ever reaches the world, and no birth or
+  // founding is ever slowed by it (owner, answer 3). The steps to come, each invisible to the world: 1, unwatched windows
+  // turn more slowly; 2, the idle tick stretches when nobody watches (IDLE_TICK_MS); 3, the operator is paged.
+  async busyTime(t0) {
+    try { await this.ctx.storage.getAlarm(); } catch { /* (the reading is all this is for) */ }
+    const t1 = Date.now(), ms = Math.max(0, t1 - t0), w = this.busyWin || (this.busyWin = []);
+    w.push([t0, ms]); if (w.length > BUSY_WINDOW) w.shift();
+    console.log(`alarm busy ${ms} ms`);
+  }
+  busyHead() {
+    const w = this.busyWin || []; if (!w.length) return { n: 0 };
+    const ms = w.map((x) => x[1]).sort((a, b) => a - b), sum = ms.reduce((a, b) => a + b, 0), span = w[w.length - 1][0] + w[w.length - 1][1] - w[0][0];
+    return { n: w.length, last: w[w.length - 1][1], mean: Math.round(sum / w.length), p95: ms[Math.min(ms.length - 1, Math.ceil(0.95 * ms.length) - 1)], max: ms[ms.length - 1], share: span > 0 ? Math.round((1000 * sum) / span) / 1000 : 0 };
   }
   // Writes have resumed (hotfix 55): the valley as it stands in memory is kept at once (its meta with it), the sand of a
   // Turning done while paused is cleared, and the day's counts written.
@@ -663,7 +689,7 @@ export class Valley extends DurableObject {
     return { valley: v.epoch, state: v.state, ms: S.ms, goal: this.goal(), pace: v.pace, people: S.people.length, villages: S.villages.filter((x) => x.pop > 0).length,
       lead: v.state === 'growing' ? { ms: v.lead, done: S.ms / v.lead } : null, watchers: this.watchers().length,
       kept: sm ? { ms: sm.ms, hash: sm.hash, tally: sm.tally, size: sm.size, gz: sm.gz, parts: sm.parts } : null, tally: this.lastTally, restored: this.restored, seedsTried: v.tried || [],
-      cost: this.cost.slice(-10), gen: v.gen || 1, ...this.clockHead(), ages: this.agesList().map((a) => ({ epoch: a.epoch, year: a.year, ended: a.ended })),
+      cost: this.cost.slice(-10), busy: this.busyHead(), gen: v.gen || 1, ...this.clockHead(), ages: this.agesList().map((a) => ({ epoch: a.epoch, year: a.year, ended: a.ended })),
       writes: this.paused ? 'paused' : 'ok', ...(this.paused ? { writesUntil: Math.max(this.paused.until, this.midnight()) } : {}) };
   }
   // A refused WebSocket is not taken here at all (no socket held by this object, so nothing keeps it awake): the answer

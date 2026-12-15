@@ -70,6 +70,19 @@ export function px(name, cls = 'pxi') {
   g.forEach((row, y) => { [...row].forEach((ch, x) => { if (ch !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${ch === '#' ? c[0] : c[1]}"/>`; }); });
   return raw(`<svg class="px ${cls}" viewBox="0 ${-(12 - g.length) / 2} 12 12" aria-hidden="true">${r}</svg>`);
 }
+// (build 64) the standings' glyphs, 11 by 11, as the plan's mockups draw them: a camp's tent and fire, a hamlet's
+// thatched store on its stones, a village's hall, a town's ring and gate
+const GLY = {
+  camp: { k: { a: '#e8dcc0', b: '#b9ad94', f: '#ff8a2a', y: '#ffd060', s: '#6c7079' }, r: ['.....a.....', '....aab....', '...aaabb...', '..aaaabbb..', '.aaaaabbbb.', 'aaaaa.bbbbb', '...........', '....y......', '...yfy.....', '..sffsf....', '..sssss....'] },
+  hamlet: { k: { t: '#bd9a60', d: '#8a6a3c', w: '#6b4a30', s: '#a4a8b0', g: '#d9b44a' }, r: ['.....t.....', '....ttt....', '...ttdtt...', '..tttdttt..', '.ttttdtttt.', '.wwwwwwwww.', '.wwgwwwgww.', '.wwwwwwwww.', '..s..s..s..', '.sss.s.sss.', '...........'] },
+  village: { k: { t: '#bd9a60', d: '#8a6a3c', w: '#9b8b72', o: '#7a5232', f: '#ffb15e', s: '#6c7079' }, r: ['....ttt....', '...ttttt...', '..ttdtdtt..', '.ttttttttt.', 'ttdttttdttt', '.owwwwwwwo.', '.owwwffwwo.', '.owwwffwwo.', 'sssssffssss', '...........', '...........'] },
+  town: { k: { o: '#7a5232', l: '#a07a4e', d: '#4a3222', m: '#5a4a36' }, r: ['l.l.l.l.l.l', 'o.o.o.o.o.o', 'ooooooooooo', 'ooooooooooo', 'oo.......oo', 'oo.......oo', 'oo.......oo', 'ooo.....ooo', 'ooooo.ooooo', 'mmmmm.mmmmm', '...........'] },
+};
+export function glyph(key, cls = 'glyph') {
+  const g = GLY[key] || GLY.camp; let r = '';
+  g.r.forEach((row, y) => [...row].forEach((ch, x) => { if (g.k[ch]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${g.k[ch]}"/>`; }));
+  return raw(`<svg class="px ${cls}" data-k="${GLY[key] ? key : 'camp'}" viewBox="0 0 11 11" aria-hidden="true">${r}</svg>`);
+}
 // a pixel portrait from somebody's own colours (tell/lines.js colorsOf: the colours the sprite is drawn in)
 export function face(c) {
   const m = c.kid ? ['........', '..hhhh..', '.hhhhhh.', '.hssssh.', '.sesses.', '.ssssss.', '..tttt..', '.tttttt.'] : ['..hhhh..', '.hhhhhh.', '.hsssshh', '.sesses.', '.ssssss.', '..ssss..', '.tttttt.', 'tttttttt'];

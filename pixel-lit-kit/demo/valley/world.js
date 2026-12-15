@@ -18,37 +18,37 @@
 // 'world' (another world bound), 'away' ({ms, from}: time went by unwatched, from the line numbered `from`), 'skip'
 // (time let pass began or ended), 'shared' (how the shared valley stands), 'god' (a press on the shared valley, applied), 'look' (the picture step changed), 'drawn'
 // (a frame of the picture was drawn: name tags are moved then), 'valley' (the other valley is on the picture).
-import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=63';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=63';
-import { createKeeper } from '../saga/keep.js?b=63';
-import * as hub from '../saga/page/hub.js?b=63';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=63';
-import * as P from '../saga/page/props.js?b=63';
-import { createLook } from '../saga/page/look.js?b=63';
-import * as sheetsMod from '../saga/page/sheets.js?b=63';
-import { sheet, sheetJobs } from '../saga/page/sheets.js?b=63';
-import * as groundview from '../saga/page/groundview.js?b=63';
-import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=63';
-import * as staticsMod from '../saga/page/statics.js?b=63';
-import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=63';
-import * as houseview from '../saga/page/houseview.js?b=63';
-import * as folkMod from '../saga/page/folk.js?b=63';
-import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=63';
-import * as beastsMod from '../saga/page/beasts.js?b=63';
-import { clearBeasts } from '../saga/page/beasts.js?b=63';
-import * as fx from '../saga/page/fx.js?b=63';
-import { clearStrokes, sign } from '../saga/page/fx.js?b=63';
-import * as weatherview from '../saga/page/weatherview.js?b=63';
-import * as beyond from '../saga/page/beyond.js?b=63';
-import * as clouds from '../saga/page/clouds.js?b=63';
-import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=63';
-import * as news from '../saga/page/news.js?b=63';
-import * as camera from '../saga/page/camera.js?b=63';
-import { bindWorld as tellOf } from '../saga/tell/base.js?b=63';
-import * as lines from '../saga/tell/lines.js?b=63';
-import { createAhead } from './ahead.js?b=63';
+import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=64';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=64';
+import { createKeeper } from '../saga/keep.js?b=64';
+import * as hub from '../saga/page/hub.js?b=64';
+import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=64';
+import * as P from '../saga/page/props.js?b=64';
+import { createLook } from '../saga/page/look.js?b=64';
+import * as sheetsMod from '../saga/page/sheets.js?b=64';
+import { sheet, sheetJobs } from '../saga/page/sheets.js?b=64';
+import * as groundview from '../saga/page/groundview.js?b=64';
+import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=64';
+import * as staticsMod from '../saga/page/statics.js?b=64';
+import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=64';
+import * as houseview from '../saga/page/houseview.js?b=64';
+import * as folkMod from '../saga/page/folk.js?b=64';
+import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=64';
+import * as beastsMod from '../saga/page/beasts.js?b=64';
+import { clearBeasts } from '../saga/page/beasts.js?b=64';
+import * as fx from '../saga/page/fx.js?b=64';
+import { clearStrokes, sign } from '../saga/page/fx.js?b=64';
+import * as weatherview from '../saga/page/weatherview.js?b=64';
+import * as beyond from '../saga/page/beyond.js?b=64';
+import * as clouds from '../saga/page/clouds.js?b=64';
+import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=64';
+import * as news from '../saga/page/news.js?b=64';
+import * as camera from '../saga/page/camera.js?b=64';
+import { bindWorld as tellOf } from '../saga/tell/base.js?b=64';
+import * as lines from '../saga/tell/lines.js?b=64';
+import { createAhead } from './ahead.js?b=64';
 
-const BUILD = 63, DAYMS = 24 * MS, MOST = YEAR * MS;
+const BUILD = 64, DAYMS = 24 * MS, MOST = YEAR * MS;
 // the picture's modules, in the order saga.js makes them ready (page/manifest.js, without the furniture)
 const PICTURE = [news, camera, sheetsMod, groundview, staticsMod, houseview, folkMod, beastsMod, fx, weatherview, beyond, clouds];
 // what stands still and can be tapped, asked of the teller's lines (tell/lines.js pick), in the orders hub.js lists
@@ -528,7 +528,8 @@ export async function startWorld({ canvas, shared = false, query = new URLSearch
     else if (found && !(found.b >= BUILD) && !keeper.same) { if (!await keeper.copy('update')) { keeper.hold({ why: 'nocopy' }); heldWhy = 'nocopy'; } }
     kept = found && (!keeper.held || keeper.held.why === 'nocopy') ? found : null;
     said(kept ? 'Finding your valley as you left it…' : 'Raising the land…'); await next();
-    if (kept) try { bind(createSim({ state: kept.state }), kept.snowLay); } catch (error) { console.warn('The valley that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; heldWhy = 'unopened'; await keeper.aside(); }
+    // (build 64: a valley kept before standings were kept takes them up once, as it is opened: standing.js)
+    if (kept) try { const w = createSim({ state: kept.state }); if (!(kept.b >= 64)) w.takeUp(); bind(w, kept.snowLay); } catch (error) { console.warn('The valley that was kept could not be brought back. It has been put aside, not thrown away.', error); kept = null; heldWhy = 'unopened'; await keeper.aside(); }
     if (kept) keeper.carry();
     else bind(createSim({ seed: +(query.get('seed') ?? 7), gen: query.get('gen') === '2' || (!query.has('seed') && query.get('gen') !== '1') ? 2 : 1 }));      // (build 55: a new valley is of the second land; an address naming a seed keeps the first unless it asks ?gen=2)
     lineage = kept && keeper ? keeper.same || kept.of || null : null;

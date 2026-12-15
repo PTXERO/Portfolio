@@ -1,10 +1,10 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=63';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=63';
-import { num } from './legends.js?b=63';
-import { shapeAnimal } from './shape.js?b=63';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=64';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=64';
+import { num } from './legends.js?b=64';
+import { shapeAnimal } from './shape.js?b=64';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -545,7 +545,7 @@ export function installWild(C) {
     const noRoof = fed0 && cold && !roof0 ? '; and no home there has room for them, with the winter coming' : '';
     if (!to) {
       if (head) C.note(head, `Turned the ${fam} household away: with ${num(n)} more to feed the store would last ${num(d.days)} days, and ${hvw}${noRoof}.`);
-      return emit('refused', `${asked} ${head ? head.name : v.name} turned them away: with them the store would last ${num(d.days)} days, and ${hvw}${noRoof}. No village near could take them in.`, { who: head ? [head.id] : [], v: v.id, because: [god], w: 2, d });
+      return emit('refused', `${asked} ${head ? head.name : v.name} turned them away: with them the store would last ${num(d.days)} days, and ${hvw}${noRoof}. No settlement near could take them in.`, { who: head ? [head.id] : [], v: v.id, because: [god], w: 2, d });
     }
     const [sx, sz] = edge(v), folk = [];
     const one = (o) => { const p = C.newPerson({ village: to.id, ...((S.gen || 1) >= 2 ? { stranger: true } : null), x: clamp(sx + between(S, -1, 1), 0.05, N - 0.05), z: clamp(sz + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.5, thirst: 0.45, rest: 0.5 }); folk.push(p); return p; };

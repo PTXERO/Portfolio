@@ -1,6 +1,6 @@
 // Emberwick, the new page: "You". How the page looks and moves (text size, less movement, save battery, theme), the
 // optional account, privacy; the time control of each valley; and the scene in plain words for a screen reader.
-import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=63';
+import { $, html, raw, IC, px, because, setHtml, cap, many } from './dom.js?b=64';
 
 const sw = (k, on, head, text) => html`<button class="set" role="switch" aria-checked="${!!on}" data-act="pref" data-k="${k}"><span class="tx"><b>${head}</b><span>${text}</span></span><span class="switch"></span></button>`;
 const seg = (act, now, opts, label) => html`<div class="seg3" role="group" aria-label="${label}">${opts.map(([k, l]) => html`<button data-act="${act}" data-v="${k}" aria-pressed="${now === k}">${l}</button>`)}</div>`;
@@ -66,7 +66,7 @@ export function describe(A) {
   const sim = A.sim, c = A.read.clock(sim), vs = A.read.villages(sim), now = A.read.happening(sim, A.W.state.rate);
   const up = sim.S.people.filter((p) => !p.gone && !p.asleep).length, n = sim.S.people.filter((p) => !p.gone).length;
   A.openSheet({ title: 'The scene in words', kind: 'describe', body: html`<p>It is ${c.time}, ${c.part.toLowerCase()}, ${c.date}. ${A.read.weather(sim)}.</p>
-    <p>${many(n, 'person lives', 'people live')} in the valley, in ${many(vs.length, 'village')}. ${up} ${up === 1 ? 'is' : 'are'} awake.</p>
+    <p>${many(n, 'person lives', 'people live')} in the valley, in ${many(vs.length, 'settlement')}. ${up} ${up === 1 ? 'is' : 'are'} awake.</p>
     <ul class="plain">${vs.map((v) => html`<li><button class="inl" data-act="village" data-id="${v.id}">${v.name}</button>: ${v.line}.</li>`)}</ul>
     ${now ? html`<h3 class="sub3">Happening now</h3><p>${now.quote ? html`${now.quote}: “${now.text}”` : now.text}</p>${now.why ? because('Why?', html`“${now.why}.”`) : ''}${now.who ? html`<div class="btnrow"><button class="btn ghost" data-act="person" data-id="${now.who.id}">Open ${now.who.name}'s page</button></div>` : ''}` : ''}
     <p class="note">Everything on the People, Stories and Tales pages is written as text too.</p>` });

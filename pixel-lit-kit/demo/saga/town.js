@@ -1,12 +1,12 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=63';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=63';
-import { BUILD } from './build.js?b=63';
-import { num } from './legends.js?b=63';
-import { shapeVillage, shapeBuilding } from './shape.js?b=63';
-import { TENT, tentWear } from './far.js?b=63';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=64';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=64';
+import { BUILD } from './build.js?b=64';
+import { num } from './legends.js?b=64';
+import { shapeVillage, shapeBuilding } from './shape.js?b=64';
+import { TENT, tentWear } from './far.js?b=64';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -1217,7 +1217,7 @@ export function installTown(C) {
     for (const q of party) go.push([q.id, mine.get(q)]);
     for (const q of C.adults(v)) if (!party.includes(q)) { const R = out.includes(q) ? reasons(q, v, t, lead, party) : []; stay.push([q.id, stays(q, v, lead, R, out.includes(q) && weigh.get(q) > 0)]); }
     t.st = 'went'; t.u = u.id; t.lead = lead.id; v.trip = 0;
-    const ex = emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} for the ground ${t.where}, to found a new village there.${S.gen >= 2 ? carried(u, v) : ''}`, { who: party.map((q) => q.id), v: v.id, x: v.sx, z: v.sz, because: [t.told, u.why], w: 3, d: { trip: t.id, go, stay } });
+    const ex = emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} for the ground ${t.where}, to found a new settlement there.${S.gen >= 2 ? carried(u, v) : ''}`, { who: party.map((q) => q.id), v: v.id, x: v.sx, z: v.sz, because: [t.told, u.why], w: 3, d: { trip: t.id, go, stay } });
     for (const p of party) {
       p.settling = u.id; p.proj = 0; if (p.age < WALKS) continue;
       pw = [['go and settle', 0, mine.get(p)]];

@@ -9,12 +9,12 @@
 //   list(kind) a pickable kind's instances, as refs ('Pick from what is in view')
 //   colorsOf(p) the colours of somebody's face and clothes, for the small face on their card
 //   belt()     the weather's powers: each with its allowance left and what the last press came to
-import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=63';
-import { BUILD, needBy, stepsOf } from '../build.js?b=63';
-import { roofLines } from '../roofs.js?b=63';
-import { NAME } from '../town.js?b=63';
-import { GRASS } from '../world.js?b=63';
-import { sim, S, village, years } from './base.js?b=63';
+import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=64';
+import { BUILD, needBy, stepsOf } from '../build.js?b=64';
+import { roofLines } from '../roofs.js?b=64';
+import { NAME } from '../town.js?b=64';
+import { GRASS } from '../world.js?b=64';
+import { sim, S, village, years } from './base.js?b=64';
 
 const at = [0, 0, -1];
 // --- animals ----------------------------------------------------------------------------------------------------------
@@ -167,12 +167,12 @@ export function colorsOf(p) {
 // cards and books): each power, how much of its allowance is left, and what the last press came to, from the
 // world's own record of it (sim.hand: wild.js). Said only of what is so: 'now' it was answered then; 'wait' it waits its
 // turn behind the god's own wait; 'spent' none was left, and it went only to what is gathering, which fades by the hour.
-const POWERS = [['rain', 'Rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Bolt', 'Strikes the tallest thing near where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'Pack', 'A hungry pack comes in from the wild toward where you point. It hunts what is there, and goes back to the hills when nothing is left.'], ['stranger', 'Stranger', 'Guest', 'A household comes up the road, a week at the most. A village that cannot feed them to the harvest sends them on.'], ['bounty', 'Bounty', 'Bloom', 'Feeds the hungry, in any season: the land about a village short of food bears. Elsewhere, rich soil and heavy bushes.'], ['star', 'Falling star', 'Star', 'Sky-iron lands where you point. Whoever finds it carries it to a smith.'],
+const POWERS = [['rain', 'Rain', 'Rain', 'Breaks a drought, puts out fires, swells the crops.'], ['lightning', 'Lightning', 'Bolt', 'Strikes the tallest thing near where you point. Trees and roofs burn.'], ['wolves', 'Wolves', 'Pack', 'A hungry pack comes in from the wild toward where you point. It hunts what is there, and goes back to the hills when nothing is left.'], ['stranger', 'Stranger', 'Guest', 'A household comes up the road, a week at the most. A settlement that cannot feed them to the harvest sends them on.'], ['bounty', 'Bounty', 'Bloom', 'Feeds the hungry, in any season: the land about a settlement short of food bears. Elsewhere, rich soil and heavy bushes.'], ['star', 'Falling star', 'Star', 'Sky-iron lands where you point. Whoever finds it carries it to a smith.'],
   // (build 42) the blessings: each answers a harm, and with none where it is pressed it does nothing, and is not spent
-  ['calm', 'Calm the storm', 'Calm', 'Breaks up the storm, or one gathering from your lightning. Those sheltering come out. Two a day.'], ['warn', 'Warn a village', 'Omen', 'A white heron circles over the village nearest you. They act on the harm truly coming (fire, wolves, a storm, hunger), or wonder at it if none is. Three a day.'], ['heal', 'Help the sick', 'Heal', 'Eases the sick one nearest where you press, or all the sick under a roof you press on. Three a day.'],
+  ['calm', 'Calm the storm', 'Calm', 'Breaks up the storm, or one gathering from your lightning. Those sheltering come out. Two a day.'], ['warn', 'Warn a settlement', 'Omen', 'A white heron circles over the settlement nearest you. They act on the harm truly coming (fire, wolves, a storm, hunger), or wonder at it if none is. Three a day.'], ['heal', 'Help the sick', 'Heal', 'Eases the sick one nearest where you press, or all the sick under a roof you press on. Three a day.'],
   // (build 58) a hand to the work: neither waits its turn, and with nothing to answer it does nothing and is not spent
   ['hasten', 'Hasten', 'Hasten', 'Whoever you press on works faster at the task in hand: what is left of its work takes half the time, an hour less at the most. Only the labour: nothing it is made of changes. Once a task. Twelve a day.'],
-  ['blessing', 'A blessing', 'Bless', 'The village nearest where you press works 15% faster for six hours. Not on a village blessed already. Three a day.']];
+  ['blessing', 'A blessing', 'Bless', 'The settlement nearest where you press works 15% faster for six hours. Not on a settlement blessed already. Three a day.']];
 const hm = (t) => { const m = Math.floor(((t % 24) + 24) % 24 * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const secs = (ms) => { const s = Math.max(1, Math.ceil(ms / 1000)); return s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`; };
 export function belt() {
