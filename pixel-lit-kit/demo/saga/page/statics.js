@@ -35,7 +35,7 @@ const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
 // spell, none in summer). A dry frost whitens the ground and not the roofs: no snow has fallen on them. Nothing here
 // burns a fire of its own, so nothing here smokes: the hearth's flame and the fires on the ground are drawn where the sim
 // has them, as build 24 draws them.
-const LOOKS = { hut: 1, store: 1, smithy: 1, loom: 1, well: 1, tower: 1 }, DUSK = 0.4, WHITE = 0.45;
+const LOOKS = { hut: 1, store: 1, smithy: 1, loom: 1, well: 1, tower: 1, shrine: 1, monument: 1 }, DUSK = 0.4, WHITE = 0.45;      // (build 62: snow on the shrine's stones and the standing stone's top too)
 export const lookOf = (b, night, awake, snowy) => (b.prog < 1 || b.re || !LOOKS[b.kind] ? '' : (b.kind === 'hut' && night && awake.has(b.id) ? 'lit' : '') + (snowy ? 'snow' : ''));
 export function awakeIn(people, out = new Set()) { out.clear(); for (const p of people) if (p.in && p.in === p.home && !p.asleep && !p.gone && p.age >= HELPS) out.add(p.in); return out; }
 export const roofsWhite = () => snowFell && snow >= WHITE;

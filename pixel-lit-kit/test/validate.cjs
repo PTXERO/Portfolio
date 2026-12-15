@@ -23,10 +23,13 @@ const server = http.createServer((req, res) => {
 // Since build 28 the three pages' frames are build 28's: under thick grass a gap between the blades is the grass's own
 // shade, no longer a speck of bare soil (src/grass.js), which changes 0.5% to 0.9% of each picture, every pixel of it one
 // where soil showed; test/page/GR.cjs draws build 26's grass beside it and holds them to that (build 18's hashes there).
+// Since build 62 Emberwick's first frame is build 62's: the camp's shrine is an altar stone on laid base stones with
+// offerings on it (demo/life/props.js makeShrine), no longer a grey pillar with glowing lines (the frame a second on hashes
+// as it did).
 // The baked sheets are build 18's still.
 const GOLDEN = {
   index: { day: '047a823b', night: 'eca42b54', dusk: '8b02d302' },
-  life: { f0: 'c7a9ccb6', f1: '1a7bee2b' },
+  life: { f0: '205bd5c9', f1: '1a7bee2b' },
   characters: { f0: '90254a1e', f1: '8407e721' },
   bakes: { wanderer: '394e1026', fire: 'd231dd46', tree0: '6f6a8da1', tree1: '38857158', stone0: '8a915014', person: 'd3c42970' },
 };

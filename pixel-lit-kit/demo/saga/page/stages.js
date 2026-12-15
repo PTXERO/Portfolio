@@ -3,7 +3,7 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF } from './props.js?b=60';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=60';
 import { seenOnly } from '../../../src/bake.js?b=60';
 import { BUILD } from '../build.js?b=60';
 import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=60';
@@ -426,23 +426,21 @@ function loom(S) {
 }
 // Stand a thing up from its foot, leaning `lean` radians off upright toward [dx, dz]. Things lean toward -X or -Z: up the screen, where a lying stone reads as lying.
 function tipped(thing, lean, [dx, dz], x = 0, y = 0, z = 0) { const g = set(thing); g.quaternion.setFromUnitVectors(UP, new THREE.Vector3(dx * Math.sin(lean), Math.cos(lean), dz * Math.sin(lean))); g.position.set(x, y, z); return g; }
+// (build 62) The shrine of props.js shrineParts, as it goes up: the place cleared; the base stones laid, the back row
+// first, the rest waiting in a heap beside it; the altar stone levered up onto its edge with a rope on it, then standing;
+// then the offerings, the greens first, and last the bread, the bowl and the candles lit.
 function shrine(S) {
-  const STONE = '#737b88', DARK = '#4a505c', RUNE = '#9fe8ff', altar = () => at(part(new THREE.CylinderGeometry(0.28, 0.42, 2.3, 5), STONE), 0, 1.15, 0, 0, 0.3, 0);
-  marker(S, 0.6, 0.6); disc(S, 0.74);
-  const ring = []; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.4; ring.push([Math.cos(a), Math.sin(a), i]); }
-  for (const [x, z, i] of farFirst(ring)) S.add(at(part(new THREE.IcosahedronGeometry(0.13, 0), i % 2 ? STONE : DARK), x, 0.08, z), 2, 'early');
-  S.add(at(part(new THREE.CylinderGeometry(0.6, 0.7, 0.14, 7), DARK), 0, 0.07, 0), 2, 'whole');
-  // the altar stone goes up from its side, on two props, steadied by two ropes
-  S.add(set(tipped(altar(), 0.85, [-1, 0], 0.05, 0.1, 0), pole(-1.9, 0, -0.6, -1.33, 0.96, -0.1, 0.035, P.timberLight), pole(-1.9, 0, 0.6, -1.33, 0.96, 0.1, 0.035, P.timberLight),
-    pole(-1.6, 1.58, 0, -0.5, 0.02, -1.5, 0.02, ROPE), pole(-1.6, 1.58, 0, -1.7, 0.02, 1.2, 0.02, ROPE)), 3, 'half');
-  S.add(altar(), 3, 'whole');
-  // offerings laid at its foot, and then the signs on it are lit
-  S.add(set(at(cyl(0.12, 0.08, 0.09, P.clay, 7), 0.22, 0.185, 0.5), at(cyl(0.095, 0.095, 0.012, '#e9e2cf', 7), 0.22, 0.232, 0.5),
-    at(cyl(0.04, 0.055, 0.34, P.grain, 6), -0.24, 0.19, 0.54, 0, 0.3, 1.35), at(cyl(0.07, 0.04, 0.12, P.grainDark, 6), -0.42, 0.2, 0.48, 0, 0.3, 1.35),
-    at(blob(0.06, '#c9453d', 2, 0, 0.2), 0.0, 0.19, 0.62), at(blob(0.055, '#f3e7c4', 5, 0, 0.2), -0.08, 0.19, 0.58), at(blob(0.05, '#e8b84a', 7, 0, 0.2), 0.45, 0.19, 0.36)), 4, 'early');
-  const runes = new THREE.Group(); for (const [y, w] of [[1.7, 0.2], [1.35, 0.12], [1.0, 0.2]]) runes.add(at(box(w, 0.07, 0.03, RUNE, 'glow'), 0, y, 0.35 + (1.7 - y) * 0.04));
-  runes.add(at(box(0.05, 0.75, 0.03, RUNE, 'glow'), 0, 1.35, 0.37));
-  S.add(runes, 4, 'whole');
+  const { base, altar, greens, gifts, flames } = shrineParts({ snow: S.look.snow }), { altarY, altarZ } = SHRINE;
+  marker(S, 0.6, 0.6); disc(S, 0.74, 1, S.look.snow ? P.snow : EARTH);
+  const [back, rest] = base.children;
+  S.add(set(...[[-0.95, 0.06, 0.15, 0.15, 1], [-0.78, 0.06, 0.34, 0.14, 2], [-0.9, 0.17, 0.27, 0.13, 3], [-1.0, 0.05, -0.12, 0.13, 4]].map(([x, y, z, r, i]) => scaled(at(blob(r, i % 2 ? P.stone : P.stoneDark, i + 7, 0, 0.3), x, y, z), 1.2, 0.8, 1))), 2, 'half');        // stones waiting
+  S.add(back, 2, 'early'); S.add(rest, 2, 'whole');
+  // the altar stone levered up onto its edge, a rope from its top
+  const lying = new THREE.Group(), body = altar.clone(); body.position.set(0, -altarY, -altarZ); lying.add(body);
+  S.add(set(tipped(lying, 0.85, [-1, 0], -0.3, altarY, altarZ), pole(0.5, 0.02, altarZ + 0.05, -0.15, 0.32, altarZ + 0.05, 0.035, P.timberLight), at(blob(0.08, P.stoneDark, 9, 0, 0.3), 0.22, 0.06, altarZ + 0.05),
+    pole(-0.62, 0.55, altarZ, -1.3, 0.02, altarZ + 0.9, 0.02, ROPE)), 3, 'half');
+  S.add(altar, 3, 'whole');
+  S.add(greens, 4, 'early'); S.add(set(gifts, flames), 4, 'whole');
 }
 function tower(S) {
   marker(S, 0.5, 0.5);
@@ -461,26 +459,26 @@ function tower(S) {
   if (S.look.snow) S.add(at(cone(0.86, 0.37, P.snow, 4), 0, 3.865, 0, 0, PI / 4, 0), 5, 'whole');
   S.add(set(at(cone(0.13, 0.32, P.ember, 6, 'glow'), 0, 3.1, 0), at(cone(0.07, 0.2, P.flame, 5, 'glow'), 0, 3.06, 0)), 5, 'whole');
 }
+// (build 62) The standing stone of props.js menhir: dragged in on rollers, raised on props, its foot packed with stones,
+// and then the earth heaped about it, and its marks cut and its band of ochre rubbed on.
 function monument(S) {
-  const RED = '#c9453d', BACK = [0, -1], great = () => set(at(cyl(0.24, 0.38, 2.3, P.stone, 5), 0, 1.15, 0, 0, 0.3, 0), at(cone(0.24, 0.3, P.stone, 5), 0, 2.45, 0, 0, 0.3, 0));     // its foot at y = 0
+  const RED = '#c9453d', BACK = [0, -1], { body, marks, bed } = menhir({ snow: S.look.snow }), great = () => set(body.clone());     // its foot at y = 0
   const roller = (z) => pole(-0.45, 0.07, z, 0.45, 0.07, z, 0.07, P.bark, 6);
-  marker(S, 0.55, 0.55, 0, 2, 'leaves'); disc(S, 0.62);
+  marker(S, 0.55, 0.55, 0, 2, 'leaves'); disc(S, 0.62, 1, S.look.snow ? P.snow : EARTH);
   S.add(set(at(box(0.05, 0.5, 0.05, P.timberLight), 0, 0.25, 0), at(box(0.2, 0.12, 0.02, RED), 0.1, 0.44, 0)), 1, 'whole', 2);
   // dragged in on rollers from behind, foot first, and left lying with its foot over the spot
-  S.add(set(tipped(great(), 1.632, BACK, 0, 0.47, -0.3), ...[-0.7, -1.4, -2.1, -2.75].map(roller), roller(0.45), pole(-0.15, 0.4, -0.3, -0.3, 0.03, 1.0, 0.02, ROPE), pole(0.15, 0.4, -0.3, 0.3, 0.03, 1.0, 0.02, ROPE)), 2, 'half');
-  S.add(set(tipped(great(), 1.632, BACK, 0, 0.47, 0.2), ...[-0.2, -0.9, -1.6, -2.3].map(roller)), 2, 'whole leaves', 3);
+  S.add(set(tipped(great(), 1.632, BACK, 0, 0.38, -0.3), ...[-0.7, -1.4, -2.1, -2.75].map(roller), roller(0.45), pole(-0.15, 0.3, -0.3, -0.3, 0.03, 1.0, 0.02, ROPE), pole(0.15, 0.3, -0.3, 0.3, 0.03, 1.0, 0.02, ROPE)), 2, 'half');
+  S.add(set(tipped(great(), 1.632, BACK, 0, 0.38, 0.2), ...[-0.2, -0.9, -1.6, -2.3].map(roller)), 2, 'whole leaves', 3);
   // tipped up over its foot, on two props, steadied by two ropes
-  S.add(set(tipped(great(), 0.8, BACK, 0, 0.12, 0.05), ...[-1.6, -2.3].map(roller), pole(-0.7, 0, -1.95, -0.1, 1.09, -1.38, 0.04, P.timberLight), pole(0.7, 0, -1.95, 0.1, 1.09, -1.38, 0.04, P.timberLight),
-    pole(0, 2.0, -1.88, -1.5, 0.02, -0.6, 0.02, ROPE), pole(0, 2.0, -1.88, 1.0, 0.02, -1.8, 0.02, ROPE)), 3, 'half');
-  S.add(at(great(), 0, 0.15, 0), 3, 'whole');
+  S.add(set(tipped(great(), 0.8, BACK, 0, 0.12, 0.05), ...[-1.6, -2.3].map(roller), pole(-0.7, 0, -1.95, -0.1, 1.05, -1.3, 0.04, P.timberLight), pole(0.7, 0, -1.95, 0.1, 1.05, -1.3, 0.04, P.timberLight),
+    pole(0, 1.9, -1.75, -1.5, 0.02, -0.6, 0.02, ROPE), pole(0, 1.9, -1.75, 1.0, 0.02, -1.8, 0.02, ROPE)), 3, 'half');
+  S.add(great(), 3, 'whole');
   S.add(at(cyl(0.5, 0.62, 0.17, EARTH, 8), 0, 0.085, 0), 3, 'whole', 4);
-  S.add(set(pole(-0.6, 0, -0.95, -0.1, 1.45, -0.22, 0.04, P.timberLight), pole(0.6, 0, -0.95, 0.1, 1.45, -0.22, 0.04, P.timberLight)), 3, 'whole', 4);
-  // stones packed round the foot, then the paint and the marks
-  const pack = []; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.2; pack.push([Math.cos(a) * 0.52, Math.sin(a) * 0.52, i]); }
-  for (const [x, z, i] of farFirst(pack)) S.add(at(blob(0.13, i % 2 ? P.stone : P.stoneDark, i + 3, 0, 0.3), x, 0.2, z), 4, '', 4);
-  S.add(at(cyl(0.62, 0.7, 0.16, P.stoneDark, 8), 0, 0.08, 0), 4, 'whole');
-  S.add(set(at(cyl(0.335, 0.35, 0.2, RED, 5), 0, 1.0, 0, 0, 0.3, 0), at(cyl(0.305, 0.315, 0.07, '#d9a441', 5), 0, 1.24, 0, 0, 0.3, 0)), 4, 'whole');
-  S.add(set(...[1.6, 1.85, 2.1].map((y) => at(box(0.16 - (y - 1.6) * 0.1, 0.05, 0.03, P.stoneDark), 0, y, 0.27 - (y - 1.6) * 0.045))), 4, 'whole');
+  S.add(set(pole(-0.6, 0, -0.95, -0.1, 1.45, -0.3, 0.04, P.timberLight), pole(0.6, 0, -0.95, 0.1, 1.45, -0.3, 0.04, P.timberLight)), 3, 'whole', 4);
+  // stones packed round the foot, then the earth heaped over them, and the marks and the paint
+  const pack = []; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.2; pack.push([Math.cos(a) * 0.52, Math.sin(a) * 0.45, i]); }
+  for (const [x, z, i] of farFirst(pack)) S.add(at(blob(0.13, i % 2 ? P.stone : P.stoneDark, i + 3, 0, 0.3), x, 0.12, z), 4, '', 4);
+  S.add(set(bed, marks), 4, 'whole');
 }
 
 // (build 54) One tile of a plank bridge, along x: stakes and a rope across the water where it will go, stone piers set in
