@@ -31,8 +31,11 @@ const holds = (q, p, a) => (parentOf(q, p) && a > 30 ? `${q.name} cares for` : `
 function feelings(me, o, mine, theirs) {
   if (mine == null && theirs == null) return '';
   if (small(me) && small(o)) return isSmall(me) === isSmall(o) ? `${me.name} and ${o.name} are both ${isSmall(me) === 'a baby' ? 'babies' : 'small children'}.` : `${me.name} is ${isSmall(me)}; ${o.name} is ${isSmall(o)}.`;
-  if (small(me)) return `${me.name} is ${isSmall(me)}; ${holds(o, me, theirs ?? 0)} them.`;
-  if (small(o)) return `${holds(me, o, mine ?? 0)} ${o.name}, ${isSmall(o)}.`;
+  // (a regard near nought toward a small child, of one not raising them, a brother or sister say, is left unsaid: only
+  // what they are)
+  const faint = (q, p, a) => !parentOf(q, p) && Math.abs(a ?? 0) <= 8;
+  if (small(me)) return faint(o, me, theirs) ? `${me.name} is ${isSmall(me)}.` : `${me.name} is ${isSmall(me)}; ${holds(o, me, theirs ?? 0)} them.`;
+  if (small(o)) return faint(me, o, mine) ? `${o.name} is ${isSmall(o)}.` : `${holds(me, o, mine ?? 0)} ${o.name}, ${isSmall(o)}.`;
   const a = feel(mine ?? 0), b = feel(theirs ?? 0);
   return a === b ? `${me.name} and ${o.name} are ${a} each other.` : `${me.name} is ${a} ${o.name}; ${o.name} is ${b} ${me.name}.`;
 }
