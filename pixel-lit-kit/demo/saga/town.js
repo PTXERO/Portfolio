@@ -1027,15 +1027,16 @@ export function installTown(C) {
     trips.push(t); v.trip = t.id;
   }
   const free0 = (v, s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && dist(s.x, s.z, v.x, v.z) < 75 && L.occ[s.z * N + s.x] === 0 && T.path(v.sx, v.sz, s.x + 0.5, s.z + 0.5).length > 2;
-  // (build 62, the second land) How far apart villages stand. A village's fields reach RANGE.field (17 m) from its fire;
-  // two villages want their own fields and a strip of common wood and pasture between them, about ten metres: 44 m from
-  // fire to fire. That is the land's own scale for what open-field villages were in fact: each ringed by its fields out to
-  // a kilometre or so, and its neighbours two or three kilometres off (17 m of fields here for a kilometre there: 44 m is
-  // some two and a half kilometres, a mile and a half). It holds against every village that stands, not only the one the
-  // party leaves. The ground is looked for over the whole valley (not only the sixty best places it offered when it was
-  // young, which lie together near its middle), up to APART_MAX from home, a day's walk out and back; where none lies far
-  // enough from every village, nobody goes, and the village waits (or its scouts look past the rim: far.js).
-  const APART = 44, APART_MAX = 110;
+  // (build 62, the second land) How far apart villages stand. A village's houses and fields reach out from its fire as it
+  // grows: at one to four years, nine in ten of its buildings lie within 21 to 35 m and its farthest fields 24 to 41 m
+  // (seed 11, measured). Two villages want their own fields and the common wood and pasture between them, never fields
+  // touching, so they stand some two and a half of those reaches apart: 64 m from fire to fire. That is also what open-
+  // field villages in fact kept (here 17 m of fields is about a kilometre there: 64 m is near four kilometres, two and a
+  // half miles). It holds against every village that stands, not only the one the party leaves. The ground is looked for
+  // over the whole valley (not only the sixty best places it offered when it was young, which lie together near its
+  // middle), up to APART_MAX from home; where none lies far enough from every village, nobody goes and the village waits
+  // (or its scouts look past the rim: far.js). The valley is 120 m across: it holds three or four villages at this reach.
+  const APART = 64, APART_MAX = 150;
   C.APART = APART;
   const apart = (s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) >= APART);
   let places = null;      // (every place in the valley a village could stand: grass, with water within 11 m; worked out once)
