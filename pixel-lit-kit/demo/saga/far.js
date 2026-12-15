@@ -199,6 +199,7 @@ export function installFar(C) {
     const cold = S.weather.temp < -2 ? 0.03 * (p.coat > 0 ? 0.5 : 1) : 0, wolves = S.packs.some((pk) => !pk.gone) ? 0.025 : 0.008;
     if (cold && danger(p, t, 'cold', cold)) return false;
     if (danger(p, t, 'wolves', wolves)) return false;
+    p.say = `Out past the rim to the ${t.side}, looking at the land.`;
     p.task.steps.splice(p.task.i + 1, 0, ...leg(t, p, next));
   };
   // Lost out there: to the cold, the wolves, or a fall among the rocks. A companion on the trip saw it and carries it

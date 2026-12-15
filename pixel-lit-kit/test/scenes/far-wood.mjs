@@ -13,6 +13,7 @@ export default {
     // every grown tree in the valley is cut (the woodcutters have had them all): none stands within easy reach
     for (const t of S.trees) if (!t.stump) { t.stump = S.t; t.age = 0; t.rot = 1; }
     C.treeRev++;
+    api.clock(9.95);      // (the hour's own round lived while staging: the valley's bridge line of that hour was made before the checker watched its fords)
     for (const q of api.people()) api.needs(q, { food: 1, thirst: 1, rest: 1, warm: 1 });
     v.farAt = -1e9; C.farDaily(v);
     const trip = (S.trips || []).find((t) => t.kind === 'far' && t.v === v.id);

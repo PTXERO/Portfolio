@@ -7,6 +7,14 @@
   "by": "build 59, sim hash e0880df686",
   "sha1": "22bc23174eff31cce3fc8e71291f59b705c6c305"
  },
+ "g2seed7d150@9": {
+  "scenes": [
+   "far-wood"
+  ],
+  "lived": "3.00 h",
+  "by": "build 59, sim hash 142cce8149",
+  "sha1": "bb7a8d963191cea8b1cf0bb9d45eccabcca1a27b"
+ },
  "s1_w912": {
   "seed": 1,
   "days": 912,
