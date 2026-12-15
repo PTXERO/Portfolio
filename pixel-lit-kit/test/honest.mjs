@@ -293,6 +293,7 @@ rule('grudge-line', { kind: 'event', sev: 'false', tpl: '(a person page\'s Bad b
 rule('friend-began', { kind: 'event', sev: 'false', tpl: '(what made a friendship, or warmed it again, kept as a regard rises over 0.3) they had a good talk (at the fire, at a telling) / they got on at their work / they played together / they had a friendly word in passing / {Q} saw to {P} when {P} was ill (hurt) / {P} saw to {Q} when {Q} was ill or hurt / they stood together against the wolves / {X} made peace between them at the fire / {Q} said sorry for their fight, and {P} took it / they walked out together / they were wed / the truth came out that {Q} had not stolen from the store / they came to the valley as one household', claim: 'as it is kept, this very hour: the regard is over 0.3; a talk: the two are within talking distance and where it was had is where they are (the fire, their work, a telling; play: both at their play; in passing and elsewhere: none of those); nursed: {Q} is beside {P}, and {P} is ill (or, for hurt, wounded); saw to, the wolves, peace, sorry: the line of it is this hour and names both (peace: made by {X}); walked out: the courtship line names both; wed: they are husband and wife; household: they share one; the truth: the line is this hour and clears {Q}' });
 rule('friend-line', { kind: 'event', sev: 'false', tpl: '(a person page\'s and the web\'s Friends, sim.story.friends) {P} and {Q} have been friends since {date}, when ... / ... were friends before records were kept. / {P} is fond of {Q}: they are family. / ... How it began is not on record. (Lately ..., {date}.)', claim: 'each row is a regard of theirs over 0.3, and every such regard has a row; "since" is the hour it became a friendship as kept, and "when" says what was kept; "family" only for kin; "Lately" is the latest thing kept that warmed it, and no hour is after now' });
 rule('ties-wire', { kind: 'event', sev: 'false', tpl: '(the valley\'s web of ties: demo/saga/ties.js, sent by the server and drawn by the valley page) each friend and grudge, its regard, its reason and since when, its trend', claim: 'every regard over 0.3 between two not kin nor married, and every regard under -0.3, is a tie, and only those; the regard is the kept one, to the hundredth; the reason and its hour are the kept goodWhy or badWhy; a grudge\'s trend is the one its Bad blood line reads' });
+rule('kin-dear', { kind: 'event', sev: 'false', tpl: '(the web\'s Family, for a small child: "{P} is a baby; {Q} cares for them.") a child under 12 and the mother or father raising them', claim: 'once a day: every living child under 12 and each living mother or father of theirs in the same village hold each other at 0.65 or more (sim.js dear), so a parent is never "distant from" a small child of theirs, and no grudge stands between them' });
 rule('words-floor', { kind: 'event', sev: 'false', tpl: '(no words: a rule of the sim\'s) sour words alone take a regard no lower than -0.5', claim: 'each time words move a regard, it ends no lower than -0.5, or than it was before' });
 rule('sick-foul', { kind: 'event', sev: 'false', tpl: '(why the water was foul, kept as a case took: d.fw) The well stands among N houses of {V} / What {V} throws out seeps down into the well( and the rain was washing it in)(, the warm days made it worse).', claim: 'as it took: N homes of that village stand within 30 m of where the water was drawn; for a drink at the water itself, the ground is wet with rain (or not) and the warmth as kept, in whole degrees; from the jar, no weather is kept' });
 rule('story-cause', { kind: 'event', sev: 'false', tpl: '(a story\'s "Why?", sim.story.cause) a few short sentences, the nearest first, or "The way of nature." / "No one knows why."', claim: 'every sentence rests on what was kept: what set a fight off and where its bad blood began are the very fight\'s own (d.set, d.bad), naming the two and those kept (the dead grieved for); "goes back to their first fight" is the pair\'s first fight on record, before it; a sickness\'s lines are its true chain as each case kept it, and why the water was foul is of that water; "No one knew" only where the village does not say the river is bad; a wedding is of the two parents, before the birth; a cause of another kind is the story\'s own, and the next one back a cause on record of it; "The way of nature." only of the weather, the seasons, the land and its beasts, a birth with no wedding on record, or a death of old age' });
@@ -2051,7 +2052,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const rows = C.story.friends(p.id), want = Object.keys(p.rel).filter((k) => p.rel[k].a > FR58 && S.people.some((q) => q.id === +k && !q.gone)).map(Number).sort((x, y) => x - y);
     const got = rows.map((r) => r.with).sort((x, y) => x - y); if (JSON.stringify(want) !== JSON.stringify(got)) return ['rows', `fond of ${JSON.stringify(want)}, rows ${JSON.stringify(got)}`];
     for (const r of rows) {
-      const q = C.living(r.with), g = p.rel[r.with], b = g.goodWhy, old = !!b && b[1] === 'old', fam = !!C.kin(p, q);
+      const q = C.living(r.with), g = p.rel[r.with], b = g.goodWhy, old = !!b && b[1] === 'old', fam = !!(C.kin(p, q) || C.kin(q, p));      // (hotfix 59: kin both ways, as story.js and ties.js read it)
       if ((b && !old ? b[0] : null) !== r.since) return ['since', `${q.name}: since ${r.since}, kept ${b && b[0]}`];
       if (b && b[0] > S.t + 0.005) return ['after', `${q.name}: kept for hour ${b[0]}`];
       const head = r.text[0];
@@ -2068,15 +2069,24 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     for (const e of w.edges) {
       const [a, b, kind, ab] = e; if (kind < 3) continue; const p = C.living(a), q = C.living(b), r = p && p.rel[b]; seen.add(`${a}:${b}`);
       if (!r) return ['no-regard', `${a} -> ${b}`];
-      if (Math.round(r.a * 100) !== ab || (kind === 3 ? !(r.a > FR58) || C.kin(p, q) || p.spouse === b : !(r.a < -0.3))) return ['regard', `${p.name} -> ${q.name}: kind ${kind}, ${ab}, kept ${r.a}`];
+      if (Math.round(r.a * 100) !== ab || (kind === 3 ? !(r.a > FR58) || C.kin(p, q) || C.kin(q, p) || p.spouse === b : !(r.a < -0.3))) return ['regard', `${p.name} -> ${q.name}: kind ${kind}, ${ab}, kept ${r.a}`];
       const k = kind === 3 ? r.goodWhy : r.badWhy;
       if ((k ? w.why[e[5] ?? 0] : 'none') !== (k ? k[1] : 'none') || (k ? Math.round(k[0] * 100) / 100 : 0) !== (e[6] ?? 0)) return ['why', `${p.name} -> ${q.name}: ${w.why[e[5] ?? 0]} ${e[6]}, kept ${JSON.stringify(k)}`];
       if (kind === 4 && C.story && C.story.grudges) { const row = C.story.grudges(a).find((x) => x.with === b); if (!row || TR[row.trend] !== (e[8] ?? 0)) return ['trend', `${p.name} -> ${q.name}: ${e[8] ?? 0}, the line reads ${row && row.trend}`]; }
     }
-    for (const p of S.people) if (!p.gone) for (const k in p.rel) { const q = C.living(+k), r = p.rel[k]; if (!q) continue; const tie = r.a < -0.3 || (r.a > FR58 && !C.kin(p, q) && p.spouse !== q.id); if (tie !== seen.has(`${p.id}:${q.id}`)) return ['missing', `${p.name} -> ${q.name} (${f1(r.a)})`]; }
+    for (const p of S.people) if (!p.gone) for (const k in p.rel) { const q = C.living(+k), r = p.rel[k]; if (!q) continue; const tie = r.a < -0.3 || (r.a > FR58 && !C.kin(p, q) && !C.kin(q, p) && p.spouse !== q.id); if (tie !== seen.has(`${p.id}:${q.id}`)) return ['missing', `${p.name} -> ${q.name} (${f1(r.a)})`]; }
     return null;
   }
+  // kin-dear (hotfix 59): a young child and the mother and father raising them hold each other dear
+  function chkDear(c, q) {
+    const a = q.rel[c.id]?.a ?? null, b = c.rel[q.id]?.a ?? null;
+    return a != null && a >= 0.65 - 1e-9 && b != null && b >= 0.65 - 1e-9 ? null : ['not-dear', `${q.name} -> ${c.name} ${a == null ? 'none' : f1(a)}, ${c.name} -> ${q.name} ${b == null ? 'none' : f1(b)} (age ${f1(c.age)})`];
+  }
+  function dearLines() {
+    for (const c of S.people) if (!c.gone && c.age < 12) for (const id of [c.mother, c.father]) { const q = id && C.living(id); if (q && !q.gone && q.village === c.village) event('kin-dear', c, `${c.name} and ${q.name}`, chkDear(c, q), null); }
+  }
   function friendLines() {
+    if (S.dear) dearLines();
     if (C.story && C.story.friends) for (const p of S.people) if (!p.gone) { const rows = C.story.friends(p.id); event('friend-line', p, rows.map((r) => r.text.join(' ')).join(' | ') || '(none)', chkFriends(p), null); }
     if (TIES) event('ties-wire', CHRON49, '(the whole valley)', chkTies(), null);
   }
@@ -3636,8 +3646,14 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
             ok('friend-line: the row as kept passes ("friends since ..., when they had a good talk at the fire. Lately they stood together against the wolves"); no row, or a since not kept, fails; one from before records reads so and passes',
               fl1 === null && frows.length === 1 && /have been friends since .*, when they had a good talk at the fire\.$/.test(frows[0].text[0]) && /^Lately they stood together against the wolves, /.test(frows[0].text[1] || '') && fl2?.[0] === 'rows' && fl3?.[0] === 'since' && fl4 === null && fold[0].old && fold[0].text[0] === `${a.name} and ${b.name} were friends before records were kept.`,
               JSON.stringify([frows.map((r) => r.text), fl1, fl2, fl3, fl4]));
+            if (S.dear) {      // (hotfix 59) kin-dear
+              const k0 = S.people.find((x) => !x.gone && x.age < 12 && x.mother !== a.id && x.father !== a.id && C.living(x.mother) && C.living(x.mother).village === x.village), m = k0 && C.living(k0.mother);
+              if (k0) { const d1 = chkDear(k0, m), was = m.rel[k0.id].a; m.rel[k0.id].a = 0.08; const d2 = chkDear(k0, m); C.like(m, k0, -0.5, ['blows', 0, 0]); const d3 = chkDear(k0, m), now = m.rel[k0.id].a; m.rel[k0.id].a = was; C.like(m, k0, -0.5, ['blows', 0, 0]); const kept = m.rel[k0.id].a; m.rel[k0.id].a = was;
+                ok('kin-dear: a small child and their mother as the sim keeps them pass; a mother "distant from" her child fails; a blow takes a regard held dear no lower', d1 === null && d2?.[0] === 'not-dear' && d3?.[0] === 'not-dear' && now === 0.08 && kept >= 0.65 - 1e-9, JSON.stringify([d1, d2, d3, now, kept, was])); }
+              else ok('kin-dear: a small child with a mother in the village to try it on', false, `none of ${S.people.filter((x) => !x.gone && x.age < 12).length} children`);
+            }
             if (TIES) {
-              const y = S.people.find((q) => !q.gone && q !== a && !C.kin(a, q) && a.spouse !== q.id) || b; a.rel[y.id] = { a: 0.5, goodWhy: [S.t - 30, 'talk', 0, 'f'] };
+              const y = S.people.find((q) => !q.gone && q !== a && !C.kin(a, q) && !C.kin(q, a) && a.spouse !== q.id) || b; a.rel[y.id] = { a: 0.5, goodWhy: [S.t - 30, 'talk', 0, 'f'] };
               const w = TIES({ S, C }, {}), tw1 = chkTies(w), e = w.edges.find((x) => x[0] === a.id && x[1] === y.id && x[2] === 3), ok1 = !!e && w.why[e[5]] === 'talk' && e[6] === Math.round((S.t - 30) * 100) / 100 && e[3] === 50;
               if (e) e[3] = 70; const tw2 = chkTies(w); if (e) { e[3] = 50; e[5] = w.why.indexOf('wolf'); } const tw3 = chkTies(w); w.edges = w.edges.filter((x) => x !== e); const tw4 = chkTies(w);
               ok('ties-wire: the web as made passes, a\'s friendship of one not kin in it with its reason and hour; a regard, a reason not kept, or a tie left out fails', tw1 === null && ok1 && tw2?.[0] === 'regard' && tw3?.[0] === 'why' && tw4?.[0] === 'missing', JSON.stringify([tw1, e, tw2, tw3, tw4]));

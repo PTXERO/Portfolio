@@ -1,4 +1,5 @@
-// Emberwick, the new page: Their ties (build 59). Who a person is to whom, opened from their page ("Their ties") and
+// Emberwick, the new page: the social web (build 59; called "Their ties" until its hotfix). Who a person is to whom, opened
+// from their page ("<name>'s social web") and
 // focused on them: their family, friends and grudges drawn round them, and the same as a list in a sheet that pulls up
 // from the foot. "Whole valley" zooms out to everyone, each village its own region with its name over it and each family a
 // knot inside it. The message is the one the shared valley's server sends (demo/saga/ties.js), made here from the world
@@ -21,8 +22,17 @@ let X = null;                                                          // the op
 // ---- the words ---------------------------------------------------------------------------------------------------------
 // one direction of a regard (-100..100), as words: "Ana is fond of Bo"
 const feel = (a) => (a > 60 ? 'close to' : a > 30 ? 'fond of' : a > 8 ? 'friendly with' : a > -8 ? 'distant from' : a > -30 ? 'cool toward' : a > -50 ? 'resentful of' : 'bitter toward');
+// (hotfix 59) a baby or a small child (under SMALL, 5: the sim's own stage, still slow on their feet) is not given an
+// adult's feelings: what is said is what they are, and how the other holds them. A mother or father fond of them or
+// more (the sim keeps a small child's own mother and father raising them at 65 at least: sim.js dear) cares for them.
+const SMALL = 5, small = (p) => p.age < SMALL, isSmall = (p) => (p.age < 2 ? 'a baby' : 'a small child');
+const parentOf = (q, p) => p.mother === q.id || p.father === q.id;
+const holds = (q, p, a) => (parentOf(q, p) && a > 30 ? `${q.name} cares for` : `${q.name} is ${feel(a)}`);
 function feelings(me, o, mine, theirs) {
   if (mine == null && theirs == null) return '';
+  if (small(me) && small(o)) return isSmall(me) === isSmall(o) ? `${me.name} and ${o.name} are both ${isSmall(me) === 'a baby' ? 'babies' : 'small children'}.` : `${me.name} is ${isSmall(me)}; ${o.name} is ${isSmall(o)}.`;
+  if (small(me)) return `${me.name} is ${isSmall(me)}; ${holds(o, me, theirs ?? 0)} them.`;
+  if (small(o)) return `${holds(me, o, mine ?? 0)} ${o.name}, ${isSmall(o)}.`;
   const a = feel(mine ?? 0), b = feel(theirs ?? 0);
   return a === b ? `${me.name} and ${o.name} are ${a} each other.` : `${me.name} is ${a} ${o.name}; ${o.name} is ${b} ${me.name}.`;
 }
@@ -82,6 +92,7 @@ function model(w) {
     if (e[2] <= 2) {
       const ka = { k, a, b, since: at(6) }; kins.push(ka);
       const ta = tie(a, b), tb = tie(b, a); ta.kin = tb.kin = ka; ta.mine = tb.theirs = at(3); ta.theirs = tb.mine = at(4);
+      if (k === 'parent') { if (a.f) b.mother = a.id; else b.father = a.id; }
       ta.kinRole = k === 'partner' ? (b.f ? 'Wife' : 'Husband') : k === 'parent' ? (b.f ? 'Daughter' : 'Son') : (b.f ? 'Sister' : 'Brother');
       tb.kinRole = k === 'partner' ? (a.f ? 'Wife' : 'Husband') : k === 'parent' ? (a.f ? 'Mother' : 'Father') : (a.f ? 'Sister' : 'Brother');
     } else {
@@ -238,7 +249,7 @@ function draw(now = performance.now()) {
     g.fillStyle = col.bg; g.fillRect(Math.round(x - s / 2) - 2, Math.round(y - s / 2) - 2, s + 4, s + 4);
     g.drawImage(sprite(p), Math.round(x - s / 2), Math.round(y - s / 2), s, s);
     if (X.A.follows.has('person', p.id) && near) { g.fillStyle = col.ring; g.fillRect(Math.round(x + s / 2) - 3, Math.round(y - s / 2) - 3, 7, 7); }
-    if (near && (me || V.k > 0.95)) { g.font = `${p === me ? 700 : 600} ${p === me ? 14 : 12}px "DM Sans", system-ui, sans-serif`; g.lineWidth = 3; g.strokeStyle = col.bg; g.strokeText(p.name, x, y + s / 2 + 14); g.fillStyle = p === me ? col.ring : col.ink; g.fillText(p.name, x, y + s / 2 + 14); }
+    if (near && (me || V.k > 0.95)) { g.font = `${p === me ? 700 : 600} ${p === me ? 14 : 12}px "DM Sans", system-ui, sans-serif`; g.lineWidth = 3; g.strokeStyle = col.bg; const ly = p === me ? y + s / 2 + 7 + 18 : y + s / 2 + 14; if (p === me) X.lab = { ring: y + s / 2 + 7, top: ly - g.measureText(p.name).actualBoundingBoxAscent }; g.strokeText(p.name, x, ly); g.fillStyle = p === me ? col.ring : col.ink; g.fillText(p.name, x, ly); }      // (the one in focus: clear below the ring round them, s/2 + 7 out)
   }
   g.globalAlpha = 1;
   // the villages' names, over everything (the whole valley), each on a halo of the ground so no line hides it
@@ -289,7 +300,7 @@ function grudgeTail(holder, target, g) {
 }
 function row(t, body, tag, cls) {
   const o = t.o, fol = X.A.follows.has('person', o.id);
-  return html`<div class="xrow ${cls}"><button class="xwho" data-act="xFocus" data-id="${o.id}" aria-label="Show ${o.name}'s ties">${mini(o)}<span><b>${o.name}</b><small>${ageOf(o)}${o.v !== X.M.byId.get(X.focus).v ? ` · ${o.v.name}` : ''}${fol ? ' · you follow them' : ''}</small></span></button><span class="xtag ${cls}">${tag}</span><div class="xsay">${body}</div></div>`;
+  return html`<div class="xrow ${cls}"><button class="xwho" data-act="xFocus" data-id="${o.id}" aria-label="Show ${o.name}'s social web">${mini(o)}<span><b>${o.name}</b><small>${ageOf(o)}${o.v !== X.M.byId.get(X.focus).v ? ` · ${o.v.name}` : ''}${fol ? ' · you follow them' : ''}</small></span></button><span class="xtag ${cls}">${tag}</span><div class="xsay">${body}</div></div>`;
 }
 function personList() {
   const M = X.M, me = M.byId.get(X.focus), all = [...me.ties.values()], fol = (t) => (X.A.follows.has('person', t.o.id) ? 0 : 1);
@@ -311,11 +322,11 @@ function tieView(t) {
   for (const [r, h, q] of [[t.fMine, me, o], [t.fTheirs, o, me]]) if (r) parts.push(html`<p><b>${h.name} has been fond of ${q.name}</b>${friendLine(h, q, r)}. ${lately(h, q, r)}</p>`);
   for (const [g, h, q] of [[t.gOut, me, o], [t.gIn, o, me]]) if (g) parts.push(html`<p><b>${h.name} holds a grudge against ${q.name}</b>: ${grudgeLine(h, q, g)} ${grudgeTail(h, q, g)}</p>`);
   return html`<div class="xhead"><div class="xpair">${mini(me, 'lg')}${mini(o, 'lg')}</div><div class="xtt"><b>${me.name} and ${o.name}</b><small>${t.kin ? t.kinRole : t.gOut || t.gIn ? 'Bad blood' : 'Friends'}</small></div></div>
-    <div class="xtie">${parts}</div><div class="xbtns"><button class="btn ghost" data-act="xFocus" data-id="${me.id}">${IC.back}Back to ${me.name}</button><button class="btn ghost" data-act="xFocus" data-id="${o.id}">${o.name}'s ties</button></div>`;
+    <div class="xtie">${parts}</div><div class="xbtns"><button class="btn ghost" data-act="xFocus" data-id="${me.id}">${IC.back}Back to ${me.name}</button><button class="btn ghost" data-act="xFocus" data-id="${o.id}">${o.name}'s social web</button></div>`;
 }
 function valleyList() {
   const fol = X.M.P.filter((p) => X.A.follows.has('person', p.id));
-  return html`<p class="xnote">Every village is drawn apart, each family close together. Tap someone to see their ties.</p>
+  return html`<p class="xnote">Every village is drawn apart, each family close together. Tap someone to see their social web.</p>
     <div class="xlegend"><span><i class="lg-partner"></i>Husband and wife</span><span><i class="lg-fam"></i>Parent and child</span><span><i class="lg-friend"></i>Close friends</span><span><i class="lg-grudge"></i>Bitter grudges</span></div>
     ${fol.length ? html`<section class="xsec"><h3>People you follow</h3><div class="xchipset">${fol.map((p) => html`<button class="chip" data-act="xFocus" data-id="${p.id}">${mini(p)}${p.name}</button>`)}</div></section>` : ''}
     <section class="xsec"><h3>Villages</h3><div class="xchipset">${X.M.vs.map((v) => html`<button class="chip" data-act="xVillage" data-id="${v.id}">${v.name}</button>`)}</div></section>`;
@@ -328,12 +339,13 @@ function sheetHtml() {
 }
 function render(anim = true) {
   const me = X.focus ? X.M.byId.get(X.focus) : null;
-  $('#xname').textContent = me ? me.name : 'The whole valley';
-  $('#xkick').textContent = me ? 'Their ties' : 'Ties';
+  $('#xname').textContent = me ? me.name : 'The valley\'s social web';
+  $('#xkick').textContent = me ? 'Social web' : 'Everyone';
   $('#xvalley').setAttribute('aria-pressed', String(!me));
-  for (const c of $$('#xchips .chip')) c.setAttribute('aria-pressed', String(c.dataset.v === 'all' ? X.lens === 'all' : X.kinds[c.dataset.v]));
+  for (const c of $$('#xchips .chip')) c.setAttribute('aria-pressed', String(X.kinds[c.dataset.v]));
+  $('#xfaint').setAttribute('aria-checked', String(X.lens === 'all'));
   const body = $('#xbody'); setHtml(body, sheetHtml()); paintMinis(body); body.classList.remove('xin'); if (anim && !calm()) { void body.offsetWidth; body.classList.add('xin'); }
-  X.cv.setAttribute('aria-label', me ? `${me.name} and the ${X.ring ? X.ring.length : 0} people tied to them by a line. The same ties are listed below.` : 'Everyone in the valley, village by village. Tap someone to see their ties.');
+  X.cv.setAttribute('aria-label', me ? `${me.name} and the ${X.ring ? X.ring.length : 0} people tied to them by a line. The same ties are listed below.` : 'Everyone in the valley, village by village. Tap someone to see their social web.');
 }
 function focus(id, anim = true) {
   if (id && !X.M.byId.has(id)) return;
@@ -353,10 +365,11 @@ export function open(A, id = 0) {
   const w = tiesOf(A.sim, {}); if (!w) return A.toast('The valley is not ready yet.');
   const was = !!X, el = $('#ties');
   if (!was) {
-    el.innerHTML = String(html`<header class="xhd"><button class="back" data-act="xClose" id="xclose" aria-label="Close ties">${IC.x}</button><div class="ttl"><span class="kicker" id="xkick">Their ties</span><h1 id="xname" tabindex="-1"></h1></div>
-        <button class="round" data-act="xSearch" id="xsb" aria-label="Find someone" aria-expanded="false">${IC.search}</button><button class="round" data-act="xValley" id="xvalley" aria-pressed="false" aria-label="Whole valley">${IC.map}</button></header>
+    el.innerHTML = String(html`<header class="xhd"><button class="back" data-act="xClose" id="xclose" aria-label="Close the social web">${IC.x}</button><div class="ttl"><span class="kicker" id="xkick">Social web</span><h1 id="xname" tabindex="-1"></h1></div>
+        <button class="round" data-act="xSearch" id="xsb" aria-label="Find someone" aria-expanded="false">${IC.search}</button><button class="round" data-act="xValley" id="xvalley" aria-pressed="false" aria-label="The valley's social web">${IC.map}</button></header>
       <div class="xsearch" id="xsearch" hidden><label class="search">${IC.search}<input type="search" id="xq" placeholder="Find someone by name" aria-label="Find someone by name" autocomplete="off"></label><div class="xfound" id="xfound" hidden></div></div>
-      <div class="chips xchips" id="xchips" role="group" aria-label="Show">${[['family', 'Family', 'sw-fam'], ['friend', 'Friends', 'sw-fri'], ['grudge', 'Grudges', 'sw-gru'], ['all', 'All ties', 'sw-all']].map(([k, l, s]) => html`<button class="chip" data-act="xKind" data-v="${k}" aria-pressed="true"><i class="sw ${s}" aria-hidden="true"></i>${l}</button>`)}</div>
+      <div class="chips xchips" id="xchips" role="group" aria-label="Show">${[['family', 'Family', 'sw-fam'], ['friend', 'Friends', 'sw-fri'], ['grudge', 'Grudges', 'sw-gru']].map(([k, l, s]) => html`<button class="chip" data-act="xKind" data-v="${k}" aria-pressed="true"><i class="sw ${s}" aria-hidden="true"></i>${l}</button>`)}</div>
+      <button class="xfaint" id="xfaint" role="switch" aria-checked="false" data-act="xKind" data-v="all"><span class="xtog" aria-hidden="true"><i></i></span>Faint ties too</button>
       <div class="xview" id="xview"><canvas id="xcv" role="img"></canvas>
         <div class="xside"><button class="round" data-act="xIn" aria-label="Zoom in">${IC.plus}</button><button class="round" data-act="xOut" aria-label="Zoom out">${IC.minus}</button><button class="round" data-act="xFit" aria-label="Fit to the screen">${IC.fit}</button></div></div>
       <section class="xsheet" id="xsheet" data-h="half" aria-label="Ties as a list"><button class="xgrip" data-act="xGrip" id="xgrip" aria-label="Show more of the list" aria-expanded="false"><i></i></button><div class="xbody" id="xbody" aria-live="polite"></div></section>`);
@@ -419,6 +432,6 @@ export function install(A) {
   A.acts.xGrip = (el) => { if (!X) return; if (el.dataset.dragged) { delete el.dataset.dragged; return; } const h = $('#xsheet').dataset.h; sheetTo(h === 'full' ? 'half' : 'full'); };
   A.acts.xWhen = (el) => { const full = el.textContent === el.dataset.full; el.textContent = full ? el.dataset.rel : el.dataset.full; el.classList.toggle('exact', !full); };
   A.onFollows(() => { if (X) { render(false); draw(); } });
-  A.tiesNow = () => (X ? { focus: X.focus, ring: X.ring.map((t) => ({ id: t.o.id, line: lineOf(t, X.lens) })), lens: X.lens, kinds: { ...X.kinds }, sel: X.sel ? [X.sel.me.id, X.sel.o.id] : null, settled: X.M.settled, tweening: !!X.tweening, people: X.M.P.length,
+  A.tiesNow = () => (X ? { focus: X.focus, ring: X.ring.map((t) => ({ id: t.o.id, line: lineOf(t, X.lens) })), lens: X.lens, kinds: { ...X.kinds }, sel: X.sel ? [X.sel.me.id, X.sel.o.id] : null, settled: X.M.settled, tweening: !!X.tweening, people: X.M.P.length, label: X.focus && X.lab ? { ...X.lab } : null,
     at: (id) => { const p = X.M.byId.get(id); return p ? [p.x * X.view.k + X.view.x, p.y * X.view.k + X.view.y] : null; }, box: box() } : null);
 }

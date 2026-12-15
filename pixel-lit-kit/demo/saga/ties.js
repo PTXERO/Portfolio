@@ -37,7 +37,7 @@ const trim = (e) => { while (e.length > 5 && (e[e.length - 1] === 0 || e[e.lengt
 const PLACED = new Set(['words', 'talk']), WHO = new Set(['side', 'badmouth', 'heard', 'caught', 'peace']), TALES = new Set(['tale', 'boast', 'grudge', 'slight']);
 
 export function ties(sim, scope = {}) {
-  const S = sim.S, C = sim.C, T = S.t, kin = C.kin;
+  const S = sim.S, C = sim.C, T = S.t, kin = (a, b) => C.kin(a, b) || C.kin(b, a);      // (both ways: C.kin(a, b) misses a's child where a's own parents are not on record)
   const living = S.people.filter((p) => !p.gone), byId = new Map(living.map((p) => [p.id, p]));
   // who is in it
   let folk, sc;

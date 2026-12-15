@@ -31,7 +31,8 @@
 //    construction too: 'rest' is what the domains leave.)
 // 7. The dice (test/fixtures/rnd-stream.json): seeds 3 and 7 over 60 days draw as recorded, decision by decision.
 // 8. The bench seam: saga-bench --hash-only with opts.prof on every world agrees across its stride patterns, save and
-//    load and fork, and with the reference taken on build 59 (test/fixtures/hashes-b59.json: grudges over words held
+//    load and fork, and with the reference taken on build 59 (test/fixtures/hashes-b59.json, made again by its hotfix: a small
+//    child and the mother and father raising them hold each other dear; and before it grudges over words held
 //    in bounds, so the worlds live otherwise; before it hashes-b58.json: build 57's roofs with the weather true
 //    to the hour, no storm in a frost and no peace in the middle of a talk; hashes-b53.json: build 51's worlds, every
 //    life the same, with the land's sleep kept in the save, S.naps; with it taken out, BENCH_STRIP=naps, they equal

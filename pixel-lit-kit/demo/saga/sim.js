@@ -53,6 +53,22 @@ function grownUp(S) {
   if (!S.frRec) { S.frRec = 1; const P = new Map(); for (const p of S.people) P.set(p.id, p);
     for (const p of S.people) { if (p.gone) continue; for (const k in p.rel) { const r = p.rel[k], q = P.get(+k); if (r.a > 0.3 && !r.goodWhy && q && !kinOf(p, q)) r.goodWhy = [Math.round(S.t * 100) / 100, 'old', 0, 0]; } } }
   for (const n of S.nodes) if (n.type === 'bush' && n.born == null) n.born = S.t - (3 + (Math.imul(n.id, 0x9e3779b1) >>> 12) % 1000 / 1000 * 10) * YEAR;
+  // (hotfix 59: a young child and the mother and father raising them hold each other dear; a world kept before that is
+  // given it once, as it is opened: see dear below)
+  if (!S.dear) { S.dear = 1; const P = new Map(); for (const p of S.people) P.set(p.id, p); for (const c of S.people) if (!c.gone && c.age < YOUNG) dear(c, (id) => P.get(id)); }
+}
+// (hotfix 59) A child under YOUNG (12) and each living mother or father of the same village (the ones raising them, fed,
+// carried and housed together) hold each other at DEAR (0.65, "close to") at the least: set at the birth, kept up each
+// day and on opening an older world, and nothing a day brings takes it lower (sim like). Past YOUNG it is theirs to keep.
+export const YOUNG = 12, DEAR = 0.65;
+export const raising = (a, b) => a.village === b.village && ((b.age < YOUNG && (b.mother === a.id || b.father === a.id)) || (a.age < YOUNG && (a.mother === b.id || a.father === b.id)));
+function hold(a, b, touch) {
+  const r = a.rel[b.id]; if (r && r.a >= DEAR) return;
+  if (!r) a.rel[b.id] = shapeRel({ a: DEAR }); else { r.a = DEAR; r.badWhy = undefined; r.gWhy = undefined; }
+  if (touch) touch(a);
+}
+function dear(c, get, touch) {
+  for (const id of [c.mother, c.father]) { if (!id) continue; const q = get(id); if (!q || q.gone || q.village !== c.village) continue; hold(q, c, touch); hold(c, q, touch); }
 }
 const kinOf = (a, b) => a.mother && (a.mother === b.mother || a.mother === b.id || b.mother === a.id) || a.father && (a.father === b.father || a.father === b.id || b.father === a.id) || false;
 // opts.prof: time each domain inside stepMs (C.prof, see stats.js); off by default, and the world is the same either way.
@@ -181,7 +197,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const r = a.rel[b.id] || (a.rel[b.id] = shapeRel({ a: kin(a, b) ? 0.35 : 0 })), was = r.a; relTouch(a);
     const words = delta < 0 && why === WORDS;
     if (words && was >= BAD && was + delta < BAD) { let n = 0; for (const k in a.rel) if (a.rel[k].a < BAD && ++n >= GCAP) { delta *= 0.5; break; } }
-    r.a = clamp(r.a + delta, -1, 1); if (words && r.a < WFLOOR) r.a = Math.min(was, WFLOOR); if (words) for (const f of wordRecs) f(a, b, was, r.a);
+    r.a = clamp(r.a + delta, -1, 1); if (delta < 0 && r.a < DEAR && raising(a, b)) r.a = Math.max(r.a, Math.min(was, DEAR));
+    if (words && r.a < WFLOOR) r.a = Math.min(was, WFLOOR); if (words) for (const f of wordRecs) f(a, b, was, r.a);
     if (why && delta < 0 && !words) r.tr = Math.round(S.t * 100) / 100;
     if (r.badWhy && r.a >= 0) { r.badWhy = undefined; r.gWhy = undefined; }
     else if (why && r.a < BAD && was >= BAD && !r.badWhy) { r.badWhy = [Math.round(S.t * 100) / 100, why[0], why[1] || 0, why[0] === 'words' ? talkPlace(a, b) : why[2] || 0]; for (const f of badRecs) f(a, b, r.badWhy); }
@@ -2127,7 +2144,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const fam = f && f.epithet && !f.epithet.startsWith('the') ? f.epithet : (f ? f.family : m.family);
       const c = newPerson({ age: 0, name: named ? named.name : '', mother: m.id, father: f ? f.id : 0, family: fam, village: m.village, g: f ? inherit(m.g, f.g) : inherit(m.g, randomGenes()), x: m.x, z: m.z });
       if (named) c.named = named.tale;
-      c.home = m.home; m.kids.push(c.id); const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c);
+      c.home = m.home; m.kids.push(c.id); const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c); dear(c, C.living, relTouch);
     }
     m.preg = null; m.lk++; v.pop = C.members(v).length;
     const e = emit('birth', (twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}${named ? `, named after the ${named.name} of ${named.title}` : ''}`) + (first ? `: the first child born in ${v.name}.` : '.'),
@@ -2163,7 +2180,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const r = role(p); if (r !== p.role) { p.role = r; p.lk++; }
     for (const k in p.work) p.work[k] *= 0.985;
     for (const k in p.gripe) { p.gripe[k] *= 0.985; if (p.gripe[k] < 0.02) delete p.gripe[k]; }
-    cool(p);
+    cool(p); if (p.age < YOUNG) dear(p, C.living, relTouch);
     if (p.coat > 0) { p.coat -= 1 / 800; if (p.coat <= 0) { p.coat = 0; p.lk++; note(p, 'My coat has fallen to rags.'); } }
     // wounds heal; sickness runs its course, and a deep wound left untended can fester (sick.js)
     let healer = null; const heals = () => (healer ??= !!v && C.adults(v).some((q) => q.skill.heal > 4));     // (asked only of the hurt)

@@ -9,7 +9,8 @@
 //                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
-//     (test/fixtures/hashes-b59.json is the reference taken on build 59, whose grudges over words are held in bounds
+//     (test/fixtures/hashes-b59.json is the reference taken on build 59's hotfix, whose small children and the parents
+//     raising them hold each other dear, and whose grudges over words are held in bounds
 //     (words alone take a regard no lower than -0.5, and do not hold back a grudge's cooling) and whose friendships
 //     keep their reasons in the save, so the worlds live otherwise; hashes-b58.json is build 58's (build 57's roofs, the weather
 //     true to the hour); hashes-b53.json is the one taken on build 53: build 51's worlds with the land's sleep kept
