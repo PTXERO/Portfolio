@@ -717,7 +717,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // (build 58) the work itself: the labour of a plan's own steps, which a task hastened and a village blessed go through
   // faster. Never a wait, a rest, a talk, a meal or a prayer, the fishing (the fish bite when they bite), a hunt, a sick
   // one's tending, a watch kept, a telling, a look about. What the work takes and gives (its fx steps) is never changed.
-  const WORK = C.WORK = new Set(['lift', 'dig', 'pick', 'hammer', 'carve', 'reap', 'raise', 'limb', 'cook', 'buck', 'weave', 'thresh', 'sow', 'mine', 'chop', 'bind']);
+  const WORK = C.WORK = new Set(['lift', 'dig', 'pick', 'hammer', 'carve', 'reap', 'raise', 'limb', 'cook', 'buck', 'weave', 'thresh', 'sow', 'mine', 'chop', 'bind', 'daub', 'thatch', 'strip', 'split', 'nail']);      // (daub and thatch: a building's walls and roof; strip, split, nail: build 57's roofing)
   const BLESS_K = C.BLESS_K = 1.15;                                         // (a blessed village's work goes 15% faster: a step takes its time / 1.15)
   const blessedNow = (p) => { const v = village(p.village); return !!v && !!v.bless && S.ms < v.bless.until; };
   C.blessedNow = blessedNow;

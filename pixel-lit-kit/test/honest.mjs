@@ -2645,8 +2645,11 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // round), read at that instant against who was about when it fell
     // (build 57) a fallen star dug out in steps: when each stage of the work began (by whom), and what it came to
     const begun57 = new Map();
-    const sdig = F.stardig; if (sdig) F.stardig = (p, id, stage, ...rest) => { const r = sdig(p, id, stage, ...rest); if (r !== false) begun57.set(`${id}:${stage}`, [p.id, S.t]); return r; };
-    const sdug = F.stardug; if (sdug) F.stardug = (p, id, level, ...rest) => { const b = begun57.get(`${id}:${level - 1}`), need = (level === 1 ? C.STAR.dig : C.STAR.loose) / 3600, n = S.nodes.find((o) => o.id === id); let res = null;
+    const sdig = F.stardig; if (sdig) F.stardig = (p, id, stage, ...rest) => { const r = sdig(p, id, stage, ...rest); if (r !== false) begun57.set(`${id}:${stage}`, [p.id, S.t, C.blessedNow ? C.blessedNow(p) : false]); return r; };
+    const sdug = F.stardug; if (sdug) F.stardug = (p, id, level, ...rest) => { const b = begun57.get(`${id}:${level - 1}`), k = p.task && p.task.hx ? p.task.hx[2] : 1,
+      // (build 58: work begun in a blessed village takes its time / BLESS_K, and a task hastened does what was left of its
+      // labour in the share of the time its record says, t.hx[2], half at the least)
+      need = (level === 1 ? C.STAR.dig : C.STAR.loose) / (b && b[2] ? C.BLESS_K : 1) * k / 3600, n = S.nodes.find((o) => o.id === id); let res = null;
       if (!n) res = ['gone', 'the lump is not where it fell'];
       else if (!b || b[0] !== p.id) res = ['not-begun', `${p.name} did not begin that stage of the digging`];
       else if (S.t - b[1] < need * 0.9) res = ['quick', `that stage took ${(S.t - b[1]).toFixed(2)} h of the ${need.toFixed(2)} its work wants`];

@@ -606,7 +606,7 @@ async function live(browser) {
     check('live: the top bar shows the Influence counter (3 free for visiting today), and fits a phone', /3/.test(ic.text) && ic.right <= ic.you && ic.sw <= ic.w, `"${ic.text}" ${ic.sw}/${ic.w}`);
     await page.click('#tabs [data-v="powers"]'); await sleep(800);
     const pw = await page.evaluate(() => ({ text: document.querySelector('#sh-body').innerText.replace(/\s+/g, ' '), tiles: document.querySelectorAll('#sheet button.ptile').length, costs: document.querySelectorAll('#sheet button.ptile .cost').length, purse: !!document.querySelector('#sheet .ipurse') }));
-    check('live: the powers show what each costs in Influence, and how much you have', pw.tiles === 9 && pw.costs === 9 && pw.purse && /3 Influence/.test(pw.text), pw.text.slice(0, 110));
+    check('live: the powers show what each costs in Influence, and how much you have', pw.tiles === 11 && pw.costs === 11 && pw.purse && /3 Influence/.test(pw.text), pw.text.slice(0, 110));
     await page.screenshot({ path: path.join(OUT, 'VX-shared-powers-phone.png') });
     await page.keyboard.press('Escape'); await sleep(400);
     // follow somebody: kept in this browser; then the optional account takes it along
