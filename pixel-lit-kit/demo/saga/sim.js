@@ -59,8 +59,9 @@ function grownUp(S) {
   if (!S.dear) { S.dear = 1; const P = new Map(); for (const p of S.people) P.set(p.id, p); for (const c of S.people) if (!c.gone && c.age < YOUNG) dear(c, (id) => P.get(id)); }
 }
 // (hotfix 59) A child under YOUNG (12) and each living mother or father of the same village (the ones raising them, fed,
-// carried and housed together) hold each other at DEAR (0.65, "close to") at the least: set at the birth, kept up each
-// day and on opening an older world, and nothing a day brings takes it lower (sim like). Past YOUNG it is theirs to keep.
+// carried and housed together) hold each other at DEAR (0.65, "close to") at the least: set as they are born or come with
+// their family (newPerson), kept up each day and on opening an older world, and nothing a day brings takes it lower (sim
+// like). Past YOUNG it is theirs to keep.
 export const YOUNG = 12, DEAR = 0.65;
 export const raising = (a, b) => a.village === b.village && ((b.age < YOUNG && (b.mother === a.id || b.father === a.id)) || (a.age < YOUNG && (a.mother === b.id || a.father === b.id)));
 function hold(a, b, touch) {
@@ -146,7 +147,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       x: o.x ?? 0, z: o.z ?? 0, heading: 0, act: 'idle', leg: null, task: null, carry: null, in: 0, io: null, asleep: false, wake: 0, wseq: 0,
       wounds: [], marks: [], sick: null, preg: null, coat: 0, renown: 0, epithet: '', why: [], say: '', work: {}, role: '', hungry: 0, dry: 0, last: '', lk: 0, proj: 0 });
     if (age >= ADULT) { const a = pick(S, SKILLS), b = pick(S, SKILLS); p.skill[a] += 3; p.skill[b] += 2; }
-    S.people.push(p); byId.set(p.id, p); return p;
+    S.people.push(p); byId.set(p.id, p); if (age < YOUNG && (p.mother || p.father)) dear(p, C.living, relTouch);      // (hotfix 59: born, or come with their family: held dear from the first)
+    return p;
   }
   C.newPerson = newPerson; C.randomGenes = randomGenes;
 
@@ -2151,7 +2153,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const fam = f && f.epithet && !f.epithet.startsWith('the') ? f.epithet : (f ? f.family : m.family);
       const c = newPerson({ age: 0, name: named ? named.name : '', mother: m.id, father: f ? f.id : 0, family: fam, village: m.village, g: f ? inherit(m.g, f.g) : inherit(m.g, randomGenes()), x: m.x, z: m.z });
       if (named) c.named = named.tale;
-      c.home = m.home; m.kids.push(c.id); const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c); dear(c, C.living, relTouch);
+      c.home = m.home; m.kids.push(c.id); const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c);
     }
     m.preg = null; m.lk++; v.pop = C.members(v).length;
     const e = emit('birth', (twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}${named ? `, named after the ${named.name} of ${named.title}` : ''}`) + (first ? `: the first child born in ${v.name}.` : '.'),
