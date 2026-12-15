@@ -243,7 +243,7 @@ function landRules2(seed, scale = 120) {
     }
     return null;
   }
-  return { seed, scale, gen: 2, tile, kindOf, growth, meadow, wetOf, node, RC };
+  return { seed, scale, gen: 2, tile, kindOf, growth, meadow, wetOf, node, RC, water, height };
 }
 // Returns the land layers plus where the trees, bushes, rocks and herds start. (The valley's own rule at its rim: nothing
 // grows on its outermost tiles, and past them it reads water, so the valley is the very one it was before build 53.)

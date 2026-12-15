@@ -43,11 +43,13 @@ export function row(sim, p) {
 export const everyone = (sim) => sim.S.people.filter((p) => !p.gone).map((p) => row(sim, p)).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id));
 // A person's page. The living: their own line now, the reason recorded when they chose, what else they weighed, their
 // mind's last lines, how they are. The dead: when and of what, as the record has it.
+// (build 63) a child named for a dead relative: whom, and the line said of it
+function namedFor(sim, p) { const nf = p.namedFor, r = nf && anyone(sim, nf.id); return r ? { id: r.id, text: `Named for ${p.sex === 'f' ? 'her' : 'his'} ${nf.kin} ${r.name} ${r.family}.` } : null; }
 export function person(sim, id) {
   const S = sim.S, p = anyone(sim, id); if (!p) return null;
   const dead = isDead(sim, p), v = village(sim, p.village), life = sim.story.life(id), fam = sim.story.family(id);
   const base = { id, name: p.name, family: p.family, full: `${p.name} ${p.family}`, epithet: p.epithet || '', sex: p.sex, dead, left: !!p.left, colors: colorsOf(p), village: v ? { id: v.id, name: v.name } : null, life, fam, age: ageWords(p),
-    hero: S.tales.filter((t) => t.truth && t.truth.hero === id && !t.lost).map((t) => ({ id: t.id, title: sim.title(t) })) };
+    hero: S.tales.filter((t) => t.truth && t.truth.hero === id && !t.lost).map((t) => ({ id: t.id, title: sim.title(t) })), namedFor: namedFor(sim, p) };
   if (dead) {
     const d = life && life.death;
     return { ...base, sub: p.left ? `Left the valley, ${sim.calendar(p.died).label}` : `Died ${sim.calendar(p.died).label}, aged ${Math.floor(p.age)}`, death: d, cause: p.left ? '' : p.cause || '', grave: d && d.grave ? d.grave : null };
@@ -91,7 +93,7 @@ export function villagePage(sim, id) {
     { icon: 'bounty', head: `Food for ${days < 1 ? 'less than a day' : many(Math.floor(days), 'day')}`, text: fam ? sim.said(fam) : '' },
     { icon: 'heal', head: sick.length ? `${many(sick.length, 'person', 'people')} sick` : 'Nobody is sick', text: sick.slice(0, 6).map((p) => p.name).join(', ') },
   ];
-  return { id, name: v.name, pop: v.pop, x: v.x, z: v.z, head: head ? row(sim, head) : null, facts, hist,
+  return { id, name: v.name, pop: v.pop, x: v.x, z: v.z, head: head ? row(sim, head) : null, facts, hist, named: v.named && v.named.line ? v.named.line : '',
     founded: hist && hist.founded ? hist.founded : null, people: S.people.filter((p) => p.village === id && !p.gone).map((p) => row(sim, p)).sort((a, b) => (a.name < b.name ? -1 : 1)),
     ways: sim.story.customs().filter((c) => c.keep.some((k) => k.v === id)), blessing: sim.story.blessing(id) };
 }

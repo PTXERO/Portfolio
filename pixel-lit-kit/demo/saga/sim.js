@@ -9,6 +9,7 @@ import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './cl
 import { installLore } from './lore.js?b=62';
 import { installLegends, num } from './legends.js?b=62';
 import { installTown } from './town.js?b=62';
+import { installNames } from './names.js?b=62';
 import { installWork } from './work.js?b=62';
 import { installWild } from './wild.js?b=62';
 import { installSick, ILL } from './sick.js?b=62';
@@ -107,6 +108,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   C.known = installKnown(C);                                               // (build 54: second generation only)
   C.living = (id) => byId.get(id) || null;
   C.anyone = (id) => byId.get(id) || S.dead[id] || null;
+  installNames(C);                                                         // (build 63: names, in the second land)
   C.members = (v) => S.people.filter((p) => p.village === v.id && !p.gone);
   C.adults = (v) => S.people.filter((p) => p.village === v.id && p.age >= ADULT && !p.gone);
   Object.assign(C, installLore(C));
@@ -141,13 +143,17 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   const names = () => new Set(S.people.map((p) => p.name));
   function newPerson(o) {
     const age = o.age ?? 0;
-    const p = shapePerson({ id: S.next++, name: o.name || givenName(S, names()), family: o.family || houseName(S), sex: o.sex || (chance(S, 0.5) ? 'f' : 'm'), born: S.t - age * YEAR, age,
+    // (build 63: in the second land a name is the village's own, and no full name comes twice: names.js)
+    // (the first land draws its names as it always did, in the same order: name, family, then sex)
+    const two = (S.gen || 1) >= 2, name1 = two ? '' : o.name || givenName(S, names()), fam = two ? o.family || C.newFamily(o.village, [], o.stranger) : o.family || houseName(S), sex = o.sex || (chance(S, 0.5) ? 'f' : 'm');
+    const p = shapePerson({ id: S.next++, name: two ? o.name || C.firstName(o.village, fam, o.stranger) : name1, family: fam, sex, born: S.t - age * YEAR, age,
       mother: o.mother || 0, father: o.father || 0, spouse: 0, kids: [], home: 0, village: o.village, joined: S.t, g: o.g || randomGenes(),
       skill: Object.fromEntries(SKILLS.map((k) => [k, age >= ADULT ? rnd(S) * 3 : 0])), need: { food: 0.85, thirst: 0.8, rest: 0.85, warm: 0.8, social: 0.6, joy: 0.6 }, nt: S.ms, th: [], mood: 0.6, rel: {}, mem: [], mind: [], lore: {}, gripe: {}, seen: null,
       x: o.x ?? 0, z: o.z ?? 0, heading: 0, act: 'idle', leg: null, task: null, carry: null, in: 0, io: null, asleep: false, wake: 0, wseq: 0,
       wounds: [], marks: [], sick: null, preg: null, coat: 0, renown: 0, epithet: '', why: [], say: '', work: {}, role: '', hungry: 0, dry: 0, last: '', lk: 0, proj: 0 });
     if (age >= ADULT) { const a = pick(S, SKILLS), b = pick(S, SKILLS); p.skill[a] += 3; p.skill[b] += 2; }
-    S.people.push(p); byId.set(p.id, p); if (age < YOUNG && (p.mother || p.father)) dear(p, C.living, relTouch);      // (hotfix 59: born, or come with their family: held dear from the first)
+    if (o.namedFor) p.namedFor = o.namedFor;
+    S.people.push(p); byId.set(p.id, p); if (two) C.nameEntered(p); if (age < YOUNG && (p.mother || p.father)) dear(p, C.living, relTouch);      // (hotfix 59: born, or come with their family: held dear from the first)
     return p;
   }
   C.newPerson = newPerson; C.randomGenes = randomGenes;
@@ -2118,7 +2124,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const notable = p.renown >= 2 || o.tale || p.id === v?.head;
     const e = emit('death', text, { who: [p.id], v: p.village, x: p.x, z: p.z, because: [ev, ...(o.because || [])], w: p.age < WALKS ? 2 : 3, d: o.taboo ? { taboo: o.taboo } : undefined,
       place: o.place ?? (p.age >= HELPS ? `${p.name}'s Rest` : null), tale: notable || o.taboo ? { kind: 'death', tone: 'sorrow', hero: p.id, x: o.verb || `died ${cause}` } : null });
-    S.dead[p.id] = { id: p.id, name: p.name, family: p.family, sex: p.sex, born: p.born, died: S.t, age: p.age, mother: p.mother, father: p.father, spouse: p.spouse, kids: p.kids, village: p.village, epithet: p.epithet, cause, g: p.g, renown: p.renown, role: p.role, dead: true, ev: e };
+    S.dead[p.id] = { id: p.id, name: p.name, family: p.family, sex: p.sex, born: p.born, died: S.t, age: p.age, mother: p.mother, father: p.father, spouse: p.spouse, kids: p.kids, village: p.village, epithet: p.epithet, cause, g: p.g, renown: p.renown, role: p.role, dead: true, ev: e, ...(p.namedFor ? { namedFor: p.namedFor } : null) };
     if (p.age >= WALKS) { const b = p.in && building(p.in), at = b ? door(b) : [p.x, p.z]; S.bodies.push({ id: p.id, x: at[0], z: at[1], v: p.village, t: S.t }); }
     C.sickDeath(p, e, cause);
     if (p.carry && p.carry[0] === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } }
@@ -2148,15 +2154,24 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   }
 
   function birth(m) {
-    const v = village(m.village), f = C.anyone(m.preg.father), twins = chance(S, 0.03), born = [], named = twins ? null : C.namesake(m, f && C.living(f.id)), first = !v.firsts.birth;
+    const v = village(m.village), f = C.anyone(m.preg.father), twins = chance(S, 0.03), born = [], first = !v.firsts.birth; let named = twins ? null : C.namesake(m, f && C.living(f.id));
     for (let i = 0; i < (twins ? 2 : 1); i++) {
-      const fam = f && f.epithet && !f.epithet.startsWith('the') ? f.epithet : (f ? f.family : m.family);
-      const c = newPerson({ age: 0, name: named ? named.name : '', mother: m.id, father: f ? f.id : 0, family: fam, village: m.village, g: f ? inherit(m.g, f.g) : inherit(m.g, randomGenes()), x: m.x, z: m.z });
+      let fam = f && f.epithet && !f.epithet.startsWith('the') ? f.epithet : (f ? f.family : m.family), sex = '', name = named ? named.name : '', kin = null;
+      if ((S.gen || 1) >= 2) {
+        // (build 63) a family name of a father's deed only where nobody but his own children has it already; a tale's name only
+        // where nobody of the family has had it; and, now and then, the name of a dead relative of the child's sex
+        if (f && fam === f.epithet && fam !== f.family && C.nameLedger().fam.has(fam) && !S.people.concat(Object.values(S.dead)).every((r) => r.family !== fam || r.father === f.id)) fam = f.family;
+        sex = chance(S, 0.5) ? 'f' : 'm';
+        if (name && C.nameHolders(name, fam).length) name = '';
+        if (!name) { kin = C.namedForKin(m, f, sex, fam); if (kin) name = kin.name; }
+      }
+      const c = newPerson({ age: 0, name, mother: m.id, father: f ? f.id : 0, family: fam, village: m.village, g: f ? inherit(m.g, f.g) : inherit(m.g, randomGenes()), x: m.x, z: m.z, ...(sex ? { sex } : null), ...(kin ? { namedFor: kin.namedFor } : null) });
+      if (named && c.name !== named.name) named = null;
       if (named) c.named = named.tale;
       c.home = m.home; m.kids.push(c.id); const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c);
     }
     m.preg = null; m.lk++; v.pop = C.members(v).length;
-    const e = emit('birth', (twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}${named ? `, named after the ${named.name} of ${named.title}` : ''}`) + (first ? `: the first child born in ${v.name}.` : '.'),
+    const e = emit('birth', (twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}${named ? `, named after the ${named.name} of ${named.title}` : ''}${born[0].namedFor ? `, named for ${born[0].sex === 'f' ? 'her' : 'his'} ${born[0].namedFor.kin} ${born[0].name}` : ''}`) + (first ? `: the first child born in ${v.name}.` : '.'),
       { who: [m.id, ...(f ? [f.id] : []), ...born.map((c) => c.id)], v: m.village, x: m.x, z: m.z, w: first ? 3 : 2, tale: first ? { kind: 'firstborn', tone: 'wonder', hero: born[0].id, x: v.name } : null });
     v.firsts.birth = v.firsts.birth || e;
     for (const q of [m, f && C.living(f.id)]) if (q) { const x = { k: 'birth', text: twins ? `${m.name} bore twins.` : `${born[0].name} is born.`, e, t: S.t, v: m.village }; if (q === m) { think(q, 'child', 0.22, 60 * DAY, e); note(q, twins ? 'Twins!' : x.text); } else if (knowsNow(q, m.village, m.x, m.z)) hearNews(q, x); else (q.news || (q.news = [])).push(x); }
@@ -2598,7 +2613,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   C.awayPlan = awayPlan;
   FX.away = (p) => {
     const v = village(p.village);
-    const gone = (q) => { S.dead[q.id] = { id: q.id, name: q.name, family: q.family, sex: q.sex, born: q.born, died: S.t, age: q.age, mother: q.mother, father: q.father, spouse: q.spouse, kids: q.kids, village: q.village, epithet: q.epithet, cause: 'left', g: q.g, renown: q.renown, role: q.role, dead: true, left: true }; C.halt(q); q.gone = true; q.wake = 0; q.carry = null; };
+    const gone = (q) => { S.dead[q.id] = { id: q.id, name: q.name, family: q.family, sex: q.sex, born: q.born, died: S.t, age: q.age, mother: q.mother, father: q.father, spouse: q.spouse, kids: q.kids, village: q.village, epithet: q.epithet, cause: 'left', g: q.g, renown: q.renown, role: q.role, dead: true, left: true, ...(q.namedFor ? { namedFor: q.namedFor } : null) }; C.halt(q); q.gone = true; q.wake = 0; q.carry = null; };
     gone(p);
     // (the last of them on their feet over the edge: the little ones too small to walk go with them)
     if (!S.people.some((q) => !q.gone && q.away === p.away && q.age >= WALKS)) for (const q of S.people) if (!q.gone && q.away === p.away) gone(q);

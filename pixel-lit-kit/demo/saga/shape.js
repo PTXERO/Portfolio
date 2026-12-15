@@ -30,7 +30,7 @@ function lay(s) {
     // immunities, the last case and its event, the day last tended
     soak: s.soak, soakHow: s.soakHow, chl: s.chl, chn: s.chn, chilled: s.chilled, ex: s.ex, exn: s.exn, inc: s.inc, imm: s.imm, lastCase: s.lastCase, lastIll: s.lastIll, tended: s.tended,
     // family and village: promised, widowed, named for a tale, taken in, settling a new village, walking out (build 34)
-    betrothed: s.betrothed, widowed: s.widowed, named: s.named, guardian: s.guardian, settling: s.settling, court: s.court,
+    betrothed: s.betrothed, widowed: s.widowed, named: s.named, namedFor: s.namedFor, guardian: s.guardian, settling: s.settling, court: s.court,
     // and the rest: blows struck, a thief found out, nights sat up with the sick, a healer's tale told, dead or gone
     blows: s.blows, thief: s.thief, sat: s.sat, healTale: s.healTale, gone: s.gone,
     // lying sick: when they last drank and which of their household saw it (ids), and who last brought them water and when ([id, t])
@@ -115,6 +115,9 @@ function layVillage(s) {
     peaceT: s.peaceT,
     // (build 58) a blessing on it: its line, from and until (ms)
     bless: s.bless,
+    // (build 63, the second land) its people's way with names (its syllables, drawn from its mother village's), and what
+    // the village itself was named for
+    tongue: s.tongue, named: s.named,
   };
 }
 

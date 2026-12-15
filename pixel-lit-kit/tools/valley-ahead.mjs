@@ -5,7 +5,8 @@
 // counted by the trip's own record of it, and a wound gone bad by the bite it came from).
 //
 // It fails (exit 1) if any two settlements standing at the same time are closer than the least distance the sim founds a
-// daughter village at (C.APART), so a seed can be checked before the owner begins a new age with it:
+// daughter village at (C.APART), so a seed can be checked before the owner begins a new age with it (build 63: and its
+// names: no full name given twice but for a child named for a dead relative, and no two villages of one name):
 //
 //   node tools/valley-ahead.mjs [--seeds=7,11,42] [--days=1825] [--jobs=3] [--json=out.json]
 //
@@ -23,6 +24,11 @@ async function one(seed) {
   const { createSim, MS } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href);
   const w = createSim({ seed, gen: 2 }), S = w.S, C = w.C; w.listen && w.listen(false);
   const APART = C.APART || 0, t0 = process.cpuUsage();
+  // (build 63) the honesty checker's own readings of a village's name and of a name come again (test/honest.mjs), at the
+  // moment each village first stands and each person first comes
+  const H = await import(pathToFileURL(path.join(KIT, 'test/honest.mjs')).href), nameBad = [], seenP = new Set(S.people.map((p) => p.id)), fullP = new Map();
+  for (const p of S.people) fullP.set(`${p.name} ${p.family}`, [...(fullP.get(`${p.name} ${p.family}`) || []), p]);
+  const anyP = (id) => (id ? S.people.find((q) => q.id === id) || S.dead[id] || null : null);
   const vill = new Map(), close = [], trips = new Map(), field = new Map(), camp = new Map(), deaths = {}, seenDead = new Set();
   let pitched = 0, struck = 0, vPitched = 0, vStruck = 0;
   const villTents = new Map(), bites = new Map(), wolfEv = new Set(); let lastEv = -1;
@@ -43,10 +49,12 @@ async function one(seed) {
       if (v.pop > 0 && !vill.has(v.id)) {
         const others = [...vill.values()].filter((u) => { const x = S.villages.find((q) => q.id === u.id); return x && x.pop > 0; });
         const near = others.length ? Math.min(...others.map((u) => dist(u, v))) : null;
+        for (const r of [H.chkTownUnique(S), v.named ? H.chkTownNamed(S, v) : null]) if (r) nameBad.push(`${v.name}: ${r[1]}`);
         vill.set(v.id, { id: v.id, name: v.name, x: v.x, z: v.z, day: Math.floor(S.t / 24), parent: v.parent || 0, near: near == null ? null : Math.round(near) });
         for (const u of others) if (dist(u, v) < APART) close.push([u.name, v.name, Math.round(dist(u, v) * 10) / 10, Math.floor(S.t / 24)]);
       }
     }
+    for (const p of S.people) { if (seenP.has(p.id)) continue; seenP.add(p.id); const k = `${p.name} ${p.family}`, prior = fullP.get(k) || []; for (const r of [H.chkShared(S, p, prior), H.chkNamedFor(S, p, anyP)]) if (r) nameBad.push(`${k}: ${r[1]}`); fullP.set(k, [...prior, p]); }
     for (const t of S.trips || []) if (!trips.has(t.id)) trips.set(t.id, { kind: t.kind, day: Math.floor(S.t / 24) });
     const now = new Set((S.far?.tents || []).map((x) => x.id));
     for (const x of S.far?.tents || []) if (!field.has(x.id)) { field.set(x.id, x.k); pitched++; }
@@ -72,8 +80,20 @@ async function one(seed) {
   // holds nine in ten of its buildings)
   const foot = live.map((v) => { const ds = S.buildings.filter((b) => b.v === v.id && b.kind !== 'hearth' && !b.gave).map((b) => Math.hypot(b.x + b.w / 2 - v.x, b.z + b.d / 2 - v.z) + Math.max(b.w, b.d) / 2).sort((x, y) => x - y); return [v.name, ds.length ? Math.round(ds[ds.length - 1]) : 0, ds.length ? Math.round(ds[Math.floor(ds.length * 0.9)] || ds[ds.length - 1]) : 0, Math.round((S.t - (v.founded || 0)) / 24 / 365 * 10) / 10]; });
   const kinds = {}; for (const t of trips.values()) { const k = t.kind === 'far' ? 'far' : 'ground'; kinds[k] = (kinds[k] || 0) + 1; }
+  // (build 63) names: every person the world has had, living, dead and gone; full names given twice (and whether each
+  // repeat was a child named for a dead relative); first names borne in more than one family; family names; what is
+  // left of each standing village's syllables; and each village's name with what it was named for
+  const all = new Map(); for (const p of S.people) all.set(p.id, p); for (const k in S.dead) if (!all.has(+k)) all.set(+k, S.dead[k]);
+  const full = new Map(), firstFams = new Map(), fams = new Set();
+  for (const r of all.values()) { const k = `${r.name} ${r.family}`; full.set(k, [...(full.get(k) || []), r]); if (!firstFams.has(r.name)) firstFams.set(r.name, new Set()); firstFams.get(r.name).add(r.family); fams.add(r.family); }
+  let again = 0, kinAgain = 0; for (const l of full.values()) if (l.length > 1) { again += l.length - 1; kinAgain += l.slice(1).filter((r) => r.namedFor && l.some((q) => q.id === r.namedFor.id)).length; }
+  const usedFirst = new Set([...all.values()].map((r) => r.name)), namedFor = [...all.values()].filter((r) => r.namedFor).length;
+  const pools = S.villages.filter((v) => v.tongue).map((v) => { const T = v.tongue, made = T.gA.length * T.gB.length; let used = 0; for (const a of T.gA) for (const b of T.gB) if (usedFirst.has(a.charAt(0).toUpperCase() + a.slice(1) + b)) used++; return [v.name, made, made - used, T.hA.length * T.hB.length, T.shift || 'the first party\'s']; });
+  const names = { bad: nameBad.slice(0, 10), badN: nameBad.length, people: all.size, unique: full.size, repeats: again, repeatsNamedFor: kinAgain, namedFor, firstNames: firstFams.size, firstAcross: [...firstFams.values()].filter((f) => f.size > 1).length, families: fams.size, pools,
+    villages: S.villages.map((v) => [v.name, v.named ? v.named.line : '', v.parent ? (S.villages.find((u) => u.id === v.parent) || {}).name || '' : '']), villageNamesUnique: new Set(S.villages.map((v) => v.name.toLowerCase())).size === S.villages.length,
+    sample: [...all.values()].filter((r) => r.namedFor).slice(0, 3).map((r) => `${r.name} ${r.family}, named for ${r.sex === 'f' ? 'her' : 'his'} ${r.namedFor.kin}`) };
   const cpu = process.cpuUsage(t0);
-  return {
+  return { names,
     seed, days: DAYS, apart: APART,
     founded: [...vill.values()].filter((v) => v.parent), first: [...vill.values()].filter((v) => !v.parent).map((v) => v.name),
     standing: live.map((v) => [v.name, Math.round(v.x), Math.round(v.z), v.pop]), nn, close, foot, N: S.N,
@@ -97,6 +117,16 @@ for (const r of out) {
   console.log(`  tents: past the rim ${r.tents.field.pitched} pitched, ${r.tents.field.struck} struck or fallen (${r.tents.standing.field} standing); in villages ${r.tents.village.pitched} pitched, ${r.tents.village.struck} struck (${r.tents.standing.village} standing)`);
   console.log(`  living: ${r.alive}; by year: ${r.years.map((y) => `y${y.year} ${y.alive} in ${y.villages}`).join(', ')}`);
   console.log(`  deaths by cause: ${Object.entries(r.deaths).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`);
+  if (r.names) {
+    const n = r.names;
+    console.log(`  names: ${n.people} people on record, ${n.unique} full names (${n.repeats} given again, ${n.repeatsNamedFor} of them a child named for a dead relative); ${n.namedFor} named for a relative; ${n.firstNames} first names, ${n.firstAcross} of them in more than one family; ${n.families} family names`);
+    console.log(`  first names left to each village's syllables (of those its syllables make; family names they make; its sound change): ${n.pools.map((x) => `${x[0]} ${x[2]} of ${x[1]}, ${x[3]}, ${x[4]}`).join('; ')}`);
+    console.log(`  villages and their names: ${n.villages.map((x) => `${x[0]}${x[2] ? ` (from ${x[2]})` : ''}: ${x[1] || '(no reason kept)'}`).join(' | ')}`);
+    if (n.sample.length) console.log(`  named for kin, e.g.: ${n.sample.join('; ')}`);
+    if (n.badN) { bad++; console.log(`  FAIL: ${n.badN} names the honesty checker finds untrue: ${n.bad.join('; ')}`); }
+    if (!n.villageNamesUnique) { bad++; console.log('  FAIL: two villages share a name'); }
+    if (n.repeats > n.repeatsNamedFor) { bad++; console.log(`  FAIL: ${n.repeats - n.repeatsNamedFor} full names given again with no relative named for`); }
+  }
   if (r.close.length) { bad++; console.log(`  FAIL: settlements closer than ${r.apart} m: ${r.close.map((c) => `${c[0]} and ${c[1]} ${c[2]} m (day ${c[3]})`).join('; ')}`); }
   else console.log(`  ok: no two settlements closer than ${r.apart} m`);
 }

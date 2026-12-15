@@ -103,9 +103,11 @@ function famSum(p) {
   const kids = kidsOf(p).length; if (kids) bits.push(kids === 1 ? 'one child' : `${num(kids)} children`);
   return bits.length ? bits.flatMap((b, i) => [i ? ' · ' : '', b]) : ['No family on record.'];
 }
+// (build 63) a child named for a dead relative: the relative, as the card names them
+function kinNamed(p) { const nf = p.namedFor, r = nf && sim.person(nf.id); return r ? `<p class="fam">Named for ${p.sex === 'f' ? 'her' : 'his'} ${esc(nf.kin)} ${pA(r.id, `${r.name} ${r.family}`)}.</p>` : ''; }
 function toldOf(p) {
   const about = S.tales.filter((t) => t.truth.hero === p.id), namedFor = p.named ? S.tales.find((t) => t.id === p.named) : null;
-  return (about.length ? `<p class="fam">${S.dead[p.id] ? 'Remembered in' : `There is a tale of ${p.sex === 'f' ? 'her' : p.sex === 'm' ? 'him' : 'them'}:`} ${about.map((t) => A(`t${t.id}`) + (t.lost ? ' (lost)' : '')).join(', ')}.</p>` : '') + (namedFor ? `<p class="fam">Named after the ${esc(p.name)} of ${A(`t${namedFor.id}`)}.</p>` : '');
+  return (about.length ? `<p class="fam">${S.dead[p.id] ? 'Remembered in' : `There is a tale of ${p.sex === 'f' ? 'her' : p.sex === 'm' ? 'him' : 'them'}:`} ${about.map((t) => A(`t${t.id}`) + (t.lost ? ' (lost)' : '')).join(', ')}.</p>` : '') + (namedFor ? `<p class="fam">Named after the ${esc(p.name)} of ${A(`t${namedFor.id}`)}.</p>` : '') + kinNamed(p);
 }
 const lifeHtml = (p) => { const bio = lifeOf(p).slice(-14).reverse(); return bio.length ? `<ol class="chron">${bio.map((e) => evLi(e)).join('')}</ol>` : '<p class="muted">Nothing on record yet.</p>'; };
 const loreLi = ([t, L]) => { const from = L[3] ? sim.person(L[3]) : null; return `<li><span>${A(`t${t.id}`)}<small>${L[4] === 0 ? 'was there' : from ? `had it from ${esc(from.name)}` : t.far ? 'brought it from over the hills' : 'heard it told'}${L[0] ? ` · tells it: “${esc(sim.taleText(t, L[0]))}”` : ''}</small></span><b>${L[5] ? `told ${L[5]}×` : `heard ${L[2]}×`}</b></li>`; };
@@ -201,6 +203,8 @@ function registerVillage() {
     links: ({ rec: v }) => [v.head ? `p${v.head}` : null, ...S.buildings.filter((b) => b.v === v.id && b.kind === 'hearth').map((b) => `b${b.id}`)].filter(Boolean),
     open: ['began', 'stories'],                                                     // (its history stands open: book_village.js)
   });
+  // (build 63) what the village was named for, as the facts of its ground were when its people set out for it
+  UI.section('village', 'named', 5, { label: 'Its name', row: true, when: (c) => !!(c.rec.named && c.rec.named.line), sum: (c) => c.rec.named.line });
   UI.section('village', 'stores', 10, {
     label: 'Stores', when: (c) => c.rec.pop > 0, live: true,
     sum: (c) => { const st = Object.entries(c.rec.stock).filter((x) => x[1] >= 1).sort((a, b) => b[1] - a[1]); return st.length ? st.slice(0, 4).map(([k, n]) => STOCK_WORD(k, n)).join(' · ') + (st.length > 4 ? ' …' : '') : 'Nothing in store.'; },

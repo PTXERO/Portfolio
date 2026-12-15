@@ -83,7 +83,7 @@ function family(A, p) {
   if (f.mother) add(f.mother, 'mother'); if (f.father) add(f.father, 'father');
   for (const s of f.spouses) add(s, s.rel); for (const c of f.children) add(c, c.rel); for (const s of f.siblings) add(s, s.rel);
   if (f.guardian) add(f.guardian, 'guardian');
-  return html`<section class="sect"><h2>Family</h2>${rows.length ? html`<div class="card">${rows}</div>` : html`<p class="note">No family is on record for ${p.name}.</p>`}
+  return html`<section class="sect"><h2>Family</h2>${p.namedFor ? html`<p class="note">${p.namedFor.text}</p>` : ''}${rows.length ? html`<div class="card">${rows}</div>` : html`<p class="note">No family is on record for ${p.name}.</p>`}
     <div class="btnrow"><button class="btn ghost" data-act="tree" data-id="${p.id}">${IC.tree}Family tree</button>${followBtn(A, 'family', p.family, 'btn ghost')}</div></section>`;
 }
 function lifeSoFar(p) {
@@ -150,7 +150,7 @@ export function villageView(A, id) {
         <div class="btnrow">${followBtn(A, 'village', id)}<button class="btn ghost" data-act="showAt" data-x="${v.x}" data-z="${v.z}">${IC.pin}Show on the valley</button></div>
         ${v.blessing ? html`<div class="card pad blessed"><p><b>${px('blessing')} ${v.name} is blessed</b></p><p>Until ${A.read.time12((v.blessing.until / 3600000) % 24)}${east(A)} the work of ${v.name}'s people goes 15% faster.</p>${because('Why?', `A blessing was laid on ${v.name} at ${A.read.time12((v.blessing.from / 3600000) % 24)}${east(A)} by ${caller(A, v.blessing.e) === 'you' ? 'your hand' : `a viewer's hand (${caller(A, v.blessing.e)})`}: a power. It lasts six hours and cannot be laid twice at once.`)}</div>` : ''}
         ${v.facts.length ? html`<section class="sect"><h2>How ${v.name} is doing</h2><div class="card health" id="vv-facts">${v.facts.map((x) => html`<div>${px(x.icon)}<span><b>${x.head}</b><span>${x.text}</span></span></div>`)}</div></section>` : ''}
-        ${f ? html`<section class="sect"><h2>How it began</h2><div class="card pad"><p>${f.text}</p><p class="muted small">${f.date}</p>${f.why && f.why.text ? because('Why?', f.why.text, f.why.date || '') : f.led ? because('Why?', f.led.text) : ''}</div></section>` : ''}
+        ${f || v.named ? html`<section class="sect"><h2>How it began</h2><div class="card pad">${v.named ? html`<p>${v.named}</p>` : ''}${f ? html`<p>${f.text}</p><p class="muted small">${f.date}</p>${f.why && f.why.text ? because('Why?', f.why.text, f.why.date || '') : f.led ? because('Why?', f.led.text) : ''}` : ''}</div></section>` : ''}
         ${v.ways.length ? html`<section class="sect"><h2>Village ways</h2><div class="card">${v.ways.map((c) => html`<button class="rowlink" data-act="custom" data-key="${c.key}"><span class="tx"><b>${c.name || cap(c.what)}</b><span>${c.text}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
         <section class="sect"><h2>Who lives here</h2><div class="card">${v.people.map((r) => personRow(r))}</div></section>
         <div class="btnrow"><button class="btn ghost" data-act="villageStories" data-id="${id}">${IC.stories}Stories of ${v.name}</button></div></div>`;

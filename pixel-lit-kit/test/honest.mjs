@@ -68,6 +68,7 @@ const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileU
 // (build 54: the second land's known pieces, and the words numbers are written in)
 const LAND = fs.existsSync(path.join(DIR, 'land.js')) ? await import(pathToFileURL(path.join(DIR, 'land.js')).href) : null;
 const { num: NUM } = await import(pathToFileURL(path.join(DIR, 'legends.js')).href);
+const WORLD63 = await import(pathToFileURL(path.join(DIR, 'world.js')).href);      // (build 63: the land's own rules, to read a village's ground)
 const ROOFS = fs.existsSync(path.join(DIR, 'roofs.js')) ? await import(pathToFileURL(path.join(DIR, 'roofs.js')).href) : null;      // (build 57: thatch or shingles)
 const RC = fs.existsSync(path.join(DIR, 'realclock.js')) ? await import(pathToFileURL(path.join(DIR, 'realclock.js')).href) : null;      // (build 55: the Turning)
 const say = (...a) => { if (MAIN && !arg.quiet) console.log(...a); };
@@ -270,6 +271,10 @@ rule('far-said', { kind: 'say', sev: 'false', tpl: 'Scouting past the rim to the
 // (build 62) tents: a night out past the rim, a camp, a village tent struck or patched, and a house for a household under canvas
 rule('tent-said', { kind: 'say', sev: 'false', tpl: 'Making camp for the night, out past the rim. / Pitching a tent for the night, out past the rim. / The tent is up(, by the camp). / Asleep in a tent, out past the rim to the {S}. / Striking the tent at first light. / Striking the tent and rolling it up. / Striking my tent: the camp is broken up (I am not well enough to stay at the camp). / Patching the tent: the canvas has begun to sag and wear.', claim: 'I am out past the rim; making camp or pitching, I have no tent standing out here yet; the tent is up, it stands, mine; asleep, in my own tent beside me, on that side of the valley; striking, my tent stands (for the camp, its camp is broken up, or I am sick or badly hurt); patching, my tent has sagged and is not yet patched' });
 rule('tent-why', { kind: 'why', sev: 'false', tpl: 'pitch a tent for the night · the night came on the {Nth} day out from {V}, just past the rim (a short walk, a long walk past the rim) / the night came on with the cart (sledge) loaded, {how far} from {V} / pitch a tent at the camp · I am to stay at the logging camp {how far} until it is broken up, and the light was going / strike the tent · the camp past the rim was broken up / I was not well enough to stay on at the camp', claim: 'as it is weighed: past the rim and the light going (sunset less 40 minutes, or before sunrise); {Nth}: whole days since the trip set out, counted from the first; {V} the trip\'s village; how far: metres past the rim of where I stand (the camp, for the camp), under 25 just past, under 60 a short walk, else a long walk; the cart holds logs; the camp is mine and stands; struck: my tent stands and its camp is broken up (not well enough: I am sick, or badly hurt)' });
+rule('town-unique', { kind: 'event', sev: 'false', tpl: '(the map, the cards, the chronicle) {V}', claim: 'no two villages of the valley share a name (letter case aside), the empty and the gone counted (build 63)' });
+rule('town-named', { kind: 'event', sev: 'false', tpl: '(the village card) Named for the ford over the river, and for the deer that graze there. (and: where the river runs into the lake / the river / the lake / the reeds by the water / the hill it stands on / the hollow it lies in / the woods round it / the open meadow / the stone nearby / the dark soil the scout turned there / its place north of {V} / {V}, where its founders came from / the embers of its first fire, lit where the first party stopped; there was a {V} in the valley already)', claim: 'read by the checker when the village first stands: each is so of its ground (river: the nearest river within 8 m of its fire; where it runs into the lake: a river within 6 m and the lake reaching to it; ford: a shallow tile within 8 m that is the river\'s own bed; lake: within 1.6 of its reach; reeds: three reed beds within 10 m; hill or hollow: the fire 0.03 above or below the ground 14 m round it; woods: 12 trees within 9 m; open meadow: fewer than 3 trees, on meadow; stone: 4 rock tiles within 12 m; deer: a herd that grazes within 20 m; the dark soil: the soil there 0.6 or better); north of {V}: that way from {V}, its mother village, as the compass\'s eight winds go; {V}: its mother village; the first fire: the first village; and the name is made of the parts said; "already": a village of that name stands in the valley' });
+rule('name-shared', { kind: 'event', sev: 'false', tpl: '(a person\'s name) {P} {F}', claim: 'no full name (first and family name) is borne by two people of the valley, the living, the dead and those who left counted, unless the later was named for a dead relative of that name and everyone who bore it before was dead by the time the later was born (build 63: a first name alone may come again in another family)' });
+rule('named-for', { kind: 'event', sev: 'false', tpl: '(the person card, the chronicle) Named for her grandmother {P} {F}. / born to {Q} and {R}, named for his uncle {P}', claim: 'the relative is dead (not gone from the valley), died before the child was born, bears the child\'s first name and is of the child\'s sex, and is that to the child: a grandparent (a parent\'s parent), a great-grandparent, an aunt or uncle (another child of a parent\'s mother or father) or an older brother or sister (another child of the mother), as the records of births have it' });
 rule('canvas-why', { kind: 'why', sev: 'false', tpl: 'strike {P}\'s old tent · {P}\'s household moved into the new hut / nobody sleeps in it any more / patch {P}\'s tent · the canvas of {P}\'s tent has sagged and worn thin in N days / (a hut\'s carrying or building) · {P}\'s household still sleeps under canvas, and ... / (a hut\'s last step) · ..., with a clay hearth: no stone was left to break within reach of {V}', claim: 'clay hearth: no rock with stone in it stands within 62 m of {V}\'s fire (as the quarry looks), and {V} is mine; struck: nobody sleeps in that tent now; patched: someone sleeps in it, it is not patched, and it was pitched N whole days ago (20 or more); under canvas: {P} lives, the hut is theirs, their home is a tent, and their village has three huts or more standing' });
 rule('leave-said', { kind: 'say', sev: 'false', tpl: 'Leaving {V} for the ground {W}: {reasons}. / Leaving {V} for new ground: my mother goes. / Leaving {V} for good: {why}. / Leaving {V} for {U}: {why}. (and the reason: go and settle / leave the valley / go and live elsewhere · {reasons})', claim: 'I am one of those leaving by that line (settling with the party, walking out of the valley, gone to live in {U}), and the reasons are mine as that line keeps them' });
 rule('stay-said', { kind: 'mind', sev: 'false', tpl: 'Staying in {V}: {why}.', claim: 'thought as the party leaves: I am of {V} and not of the party, and the reason is mine as the line of the leaving keeps it, and holds (as journey-why)' });
@@ -3080,8 +3085,24 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
     event('fog-known', CHRON, '(the clouds)', res, null);
   }
+  // (build 63) names: each village as it first stands, and each person as they first come into the world
+  const seen63 = new Set(), full63 = new Map(), vill63 = new Set(); let init63 = false;
+  const any63 = (id) => (id ? S.people.find((q) => q.id === id) || S.dead[id] || null : null);
+  function look63() {
+    if (!init63) { init63 = true; for (const q of S.people) { seen63.add(q.id); const k = `${q.name} ${q.family}`; full63.set(k, [...(full63.get(k) || []), q]); } for (const id in S.dead) if (!seen63.has(+id)) { seen63.add(+id); const q = S.dead[id], k = `${q.name} ${q.family}`; full63.set(k, [...(full63.get(k) || []), q]); } for (const v of S.villages) vill63.add(v.id); }
+    for (const v of S.villages) if (!vill63.has(v.id)) { vill63.add(v.id); event('town-unique', CHRON63, v.name, chkTownUnique(S), null); if (v.named) event('town-named', CHRON63, v.named.line, chkTownNamed(S, v), null); }
+    for (const q of S.people) {
+      if (seen63.has(q.id)) continue; seen63.add(q.id);
+      const k = `${q.name} ${q.family}`, prior = full63.get(k) || [];
+      event('name-shared', q, k, chkShared(S, q, prior), null);
+      if (q.namedFor) event('named-for', q, C.namedForLine ? C.namedForLine(q) : k, chkNamedFor(S, q, any63), null);
+      full63.set(k, [...prior, q]);
+    }
+  }
+  const CHRON63 = { name: '(the map and cards)', family: '', age: 30, id: 0 };
   function look() {
     for (const q of S.people) if (!q.gone) hook(q);
+    if ((S.gen || 1) >= 2) look63();
     if ((S.gen || 1) >= 2 && LAND && LAND.knownMask && S.known) look54();
     if (ROOFS && (S.gen || 1) >= 2 && Math.floor(S.t / 24) !== day57) { day57 = Math.floor(S.t / 24); roofCards(); }
     if (C.grudgeActs && Math.floor(S.t / 24) !== day50) { day50 = Math.floor(S.t / 24); grudgeLines(); if (C.frRecs) friendLines(); }      // (build 51: once a day)
@@ -4258,8 +4279,96 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         } finally { S.buildings = keepB; }
       } else ok('tent-why: somebody grown to try it on', false, 'nobody');
     }
+    { // (build 63) names, on records made up for the test
+      const Sx = { villages: [{ id: 1, name: 'Emberwick' }, { id: 2, name: 'Hartford' }], dead: {} };
+      const u1 = chkTownUnique(Sx); Sx.villages.push({ id: 3, name: 'hartford' }); const u2 = chkTownUnique(Sx);
+      ok('town-unique: Emberwick and Hartford pass; a second "hartford" fails', u1 === null && u2?.[0] === 'same-name', JSON.stringify([u1, u2]));
+      const gm = { id: 10, name: 'Maewen', family: 'Ashbrook', sex: 'f', born: 0, mother: 0, father: 0 }, mum = { id: 11, name: 'Ria', family: 'Ashbrook', sex: 'f', born: 20, mother: 10, father: 0 }, kid = { id: 12, name: 'Maewen', family: 'Ashbrook', sex: 'f', born: 50, mother: 11, father: 0 };
+      const Sd = { dead: { 10: { ...gm, died: 40 } } }, anyx = (id) => ({ 10: gm, 11: mum, 12: kid })[id] || null;
+      const s1 = chkShared(Sd, kid, [gm]), s2 = chkShared(Sd, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, [gm]), s3 = chkShared({ dead: {} }, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, [gm]);
+      ok('name-shared: Maewen Ashbrook again with no relative named for fails; named for her grandmother Maewen Ashbrook, dead, passes; with the grandmother alive it fails', s1?.[0] === 'unexplained' && s2 === null && s3?.[0] === 'alive', JSON.stringify([s1, s2, s3]));
+      const n1 = chkNamedFor(Sd, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, anyx), n2 = chkNamedFor(Sd, { ...kid, namedFor: { id: 10, kin: 'aunt' } }, anyx), n3 = chkNamedFor({ dead: { 10: { ...gm, died: 60 } } }, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, anyx), n4 = chkNamedFor(Sd, { ...kid, sex: 'm', namedFor: { id: 10, kin: 'grandmother' } }, anyx);
+      ok('named-for: "her grandmother Maewen" passes; "her aunt", a grandmother dead after the birth, or a boy named for her, fail', n1 === null && n2?.[0] === 'kin' && n3?.[0] === 'after' && n4?.[0] === 'sex', JSON.stringify([n1, n2, n3, n4]));
+      const S = createSim({ seed: 11, gen: 2 }).S;      // (a world of the second land, just begun: its first village)
+      ok('town-named: a world of the second land begins with a village named for something', !!(S.villages[0] && S.villages[0].named), S.villages[0] ? S.villages[0].name : 'none');
+      if (S.villages[0] && S.villages[0].named) {
+        const v0 = S.villages[0], t1 = chkTownNamed(S, v0), keep = v0.named;
+        v0.named = { ...keep, from: [['lake', 'the lake']], parts: ['Ember', 'wick'], line: 'Named for the lake.' }; const R = landOf63(S), wet = R.water(v0.x + 0.5, v0.z + 0.5)[1] < 1.6, t2 = chkTownNamed(S, v0);
+        v0.named = { ...keep, line: 'Named for the ford over the river.' }; const t3 = chkTownNamed(S, v0); v0.named = keep;
+        ok('town-named: the first village\'s "the embers of its first fire" passes; "the lake" fails where no lake reaches it; a line not of the facts kept fails', t1 === null && (wet ? t2 === null : t2?.[0] === 'not-so') && t3?.[0] === 'line', JSON.stringify([t1, wet, t2, t3]));
+      }
+    }
     return out;
   }
+}
+
+// --- (build 63) names --------------------------------------------------------------------------------------------------
+// The checker's own reading of a village's ground, fact by fact (names.js makes the name; this reads the land itself).
+const FACT63 = { mouth: 'where the river runs into the lake', ford: 'the ford over the river', river: 'the river', lake: 'the lake', marsh: 'the reeds by the water', hill: 'the hill it stands on', hollow: 'the hollow it lies in', woods: 'the woods round it', open: 'the open meadow', rock: 'the stone nearby', deer: 'the deer that graze there', soil: 'the dark soil the scout turned there', fire: 'the embers of its first fire, lit where the first party stopped' };
+const WINDS63 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const rules63 = new Map();
+function landOf63(S) { const k = `${S.seed}:${S.N}:${S.gen}`; if (!rules63.has(k)) rules63.set(k, WORLD63.landRules(S.seed, S.N, S.gen)); return rules63.get(k); }
+function chkTownUnique(S) { const seen = new Map(); for (const v of S.villages) { const k = v.name.toLowerCase(); if (seen.has(k)) return ['same-name', `${seen.get(k)} and ${v.name} (ids ${v.id}) share a name`]; seen.set(k, v.name); } return null; }
+function chkTownNamed(S, v) {
+  const n = v.named; if (!n || !n.from || !n.from.length) return null;
+  const R = landOf63(S), N = S.N, L = S.land, cx = v.x + 0.5, cz = v.z + 0.5, [rv, lk] = R.water ? R.water(cx, cz) : [1e9, 1e9], d = (a, b, x, z) => Math.hypot(a - x, b - z);
+  const mum = v.parent ? S.villages.find((u) => u.id === v.parent) : null;
+  for (const f of n.from) {
+    const [k, words] = f;
+    if (k === 'wind' || k === 'mother') {
+      if (!mum || mum.id !== f[3]) return ['no-mother', `${v.name} was not founded from the village said`];
+      if (k === 'mother' && words !== `${mum.name}, where its founders came from`) return ['words', `"${words}"`];
+      if (k === 'wind') { const w = WINDS63[(Math.round(Math.atan2(cx - mum.x - 0.5, -(cz - mum.z - 0.5)) / (Math.PI / 4)) + 8) % 8]; if (words !== `its place ${w} of ${mum.name}`) return ['wind', `${v.name} lies ${w} of ${mum.name}, and the line says "${words}"`]; }
+      continue;
+    }
+    if (FACT63[k] !== words) return ['words', `"${words}" is not what ${k} is said as`];
+    let ok = true;
+    if (k === 'fire') ok = !v.parent && S.villages[0] === v;
+    else if (k === 'mouth') ok = rv < 6 && lk < 1.4;
+    else if (k === 'river') ok = rv < 8;
+    else if (k === 'lake') ok = lk < 1.6;
+    else if (k === 'ford') { ok = false; for (let b = v.z - 8; b <= v.z + 8 && !ok; b++) for (let a = v.x - 8; a <= v.x + 8; a++) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === 1 && R.water(a + 0.5, b + 0.5)[0] < 0) { ok = true; break; } }
+    else if (k === 'marsh') ok = S.nodes.filter((o) => o.type === 'reed' && d(o.x, o.z, cx, cz) < 10).length >= 3;
+    else if (k === 'hill' || k === 'hollow') { const h0 = R.height(cx, cz); let m = 0; for (let i = 0; i < 16; i++) m += R.height(cx + Math.cos(i * Math.PI / 8) * 14, cz + Math.sin(i * Math.PI / 8) * 14) / 16; ok = k === 'hill' ? h0 - m > 0.03 : m - h0 > 0.03; }
+    else if (k === 'woods') ok = S.trees.filter((t) => !t.stump && !t.gone && d(t.x, t.z, cx, cz) < 9).length >= 12;
+    else if (k === 'open') ok = S.trees.filter((t) => !t.stump && !t.gone && d(t.x, t.z, cx, cz) < 9).length < 3 && R.meadow(cx, cz);
+    else if (k === 'rock') { let r = 0; for (let b = v.z - 12; b <= v.z + 12; b++) for (let a = v.x - 12; a <= v.x + 12; a++) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === 4) r++; ok = r >= 4; }
+    else if (k === 'deer') ok = S.animals.some((a) => a.type === 'deer' && !a.gone && a.hx != null && d(a.hx, a.hz, cx, cz) < 20);
+    else if (k === 'soil') ok = L.fert[v.z * N + v.x] / 255 >= 0.6;
+    else return ['unknown', `no such fact as ${k}`];
+    if (!ok) return ['not-so', `${v.name}: "${words}" is not so of its ground`];
+  }
+  const ws = n.from.map((f) => f[1]), line = `Named for ${ws.length > 1 ? `${ws[0]}, and for ${ws[1]}` : ws[0]}${n.again ? `; there was a ${n.again} in the valley already.` : '.'}`;
+  if (n.line !== line) return ['line', `the line "${n.line}" is not the facts kept: "${line}"`];
+  if (n.again ? !(v.name === `${v.name.split(' ')[0]} ${n.again}` && S.villages.some((u) => u !== v && u.name === n.again)) : v.name !== n.parts.join('')) return ['parts', `${v.name} is not made of ${n.again ? `another ${n.again}` : n.parts.join(' + ')}`];
+  return null;
+}
+// What r is to child c, by the records of births: the words that are true
+function kinOf63(c, r, any) {
+  const out = [], w = (she, he) => (r.sex === 'f' ? she : he), par = [any(c.mother), any(c.father)].filter(Boolean);
+  for (const p of par) {
+    for (const g of [any(p.mother), any(p.father)].filter(Boolean)) { if (g.id === r.id) out.push(w('grandmother', 'grandfather')); for (const gg of [any(g.mother), any(g.father)].filter(Boolean)) if (gg.id === r.id) out.push(w('great-grandmother', 'great-grandfather')); }
+    if (r.id !== p.id && ((p.mother && r.mother === p.mother) || (p.father && r.father === p.father))) out.push(w('aunt', 'uncle'));
+  }
+  if (c.mother && r.id !== c.id && r.mother === c.mother) out.push(w('sister', 'brother'));
+  return out;
+}
+function chkNamedFor(S, c, any) {
+  const nf = c.namedFor; if (!nf) return null; const r = any(nf.id);
+  if (!r) return ['no-such', `no record of ${nf.id}`];
+  if (!S.dead[r.id] || S.dead[r.id].left) return ['not-dead', `${r.name} ${r.family} is not dead`];
+  if (S.dead[r.id].died > c.born + 1e-6) return ['after', `${r.name} died after ${c.name} was born`];
+  if (r.name !== c.name) return ['other-name', `${c.name} is not ${r.name}`];
+  if (r.sex !== c.sex) return ['sex', `${r.name} is not of ${c.name}'s sex`];
+  if (!kinOf63(c, r, any).includes(nf.kin)) return ['kin', `${r.name} is not ${c.name}'s ${nf.kin} (${kinOf63(c, r, any).join(', ') || 'no kin'})`];
+  return null;
+}
+// A full name come again: the later one (c) named for one of those who bore it, all of them dead when c was born
+function chkShared(S, c, prior) {
+  if (!prior.length) return null;
+  if (!c.namedFor || !prior.some((r) => r.id === c.namedFor.id)) return ['unexplained', `${c.name} ${c.family} was borne before (${prior.map((r) => r.id).join(', ')}), and ${c.name} was not named for ${prior.length > 1 ? 'one of them' : 'them'}`];
+  const alive = prior.find((r) => !S.dead[r.id] || S.dead[r.id].left || S.dead[r.id].died > c.born + 1e-6);
+  return alive ? ['alive', `${c.name} ${c.family} was borne by ${alive.id}, not dead when the later was born`] : null;
 }
 
 // One run: a world (lived first, if warm), watched for so many days, a look every few minutes.
@@ -4287,7 +4396,7 @@ function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
 
 // what test/scenes.mjs uses: the rules and the checker for one world
 const hardBreaks = (run) => Object.entries(run.rules).filter(([k, r]) => RULES[k].hard && (r.bad || r.badEvents)).map(([k, r]) => ({ rule: k, sev: RULES[k].sev, n: r.bad + r.badEvents, ex: r.ex }));
-export { RULES, RETIRED, watch, warmWorld, hardBreaks, SIMHASH, CACHE, EVERY };
+export { RULES, RETIRED, watch, warmWorld, hardBreaks, SIMHASH, CACHE, EVERY, chkTownUnique, chkTownNamed, chkShared, chkNamedFor };
 
 if (MAIN) await cli();
 async function cli() {

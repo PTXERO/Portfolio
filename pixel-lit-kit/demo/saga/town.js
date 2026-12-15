@@ -47,10 +47,12 @@ export function installTown(C) {
   C.distWater = dW;
 
   // --- founding -------------------------------------------------------------------
-  function newVillage(x, z, parent = null) {
-    const v = shapeVillage({ id: S.next++, name: townName(S, !S.villages.length), x, z, sx: x + 2.5, sz: z + 0.5, founded: S.t, parent: parent ? parent.id : null,
+  function newVillage(x, z, parent = null, trip = null) {
+    const two = (S.gen || 1) >= 2;
+    const v = shapeVillage({ id: S.next++, name: two ? '' : townName(S, !S.villages.length), x, z, sx: x + 2.5, sz: z + 0.5, founded: S.t, parent: parent ? parent.id : null,
       stock: { wood: 0, stone: 0, ore: 0, thatch: 0, grain: 0, seed: 0, sheaf: 0, stew: 0, bread: 0, berries: 0, meat: 0, fish: 0, water: 0, wool: 0, cloth: 0, tools: 0, coats: 0 }, fuel: 0, pop: 0, head: 0, jobs: [], customs: [], cond: {}, has: {}, rel: {}, gather: null, alert: 0,
       px: x + 6, pz: z + 5, graves: 0, harvested: 0, color: S.villages.length % 6, attacks: 0, firsts: {} });
+    if (two) C.nameVillage(v, parent, trip);                                  // (build 63: named for its ground: names.js)
     while (S.villages.some((u) => u !== v && u.name === v.name)) v.name = townName(S, false);
     S.villages.push(v); return v;
   }
@@ -241,7 +243,8 @@ export function installTown(C) {
 
   function begin() {
     // The party: three couples (one with a child, one with a babe in arms, one expecting), a young woman, a young man and an elder.
-    const houses = [houseName(S), houseName(S), houseName(S), houseName(S)], folk = [], heads = [];
+    const two = (S.gen || 1) >= 2, houses = two ? [] : [houseName(S), houseName(S), houseName(S), houseName(S)], folk = [], heads = [];
+    if (two) for (let i = 0; i < 5; i++) houses.push(C.newFamily(0, houses));      // (build 63: five families, no two alike)
     const mk = (o) => { const p = C.newPerson({ village: 0, ...o }); folk.push(p); return p; };
     for (let i = 0; i < 3; i++) {
       const a = mk({ sex: 'f', age: between(S, 19, 33), family: houses[i] }), b = mk({ sex: 'm', age: between(S, 20, 36), family: houses[i] });
@@ -249,7 +252,7 @@ export function installTown(C) {
       if (i < 2) { const c = mk({ age: i ? between(S, 0.3, 0.9) : between(S, 5, 12), family: houses[i], mother: a.id, father: b.id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = b.id; }
       else a.preg = { father: b.id, due: S.t + between(S, 25, 70) * DAY, told: true };
     }
-    const w = mk({ sex: 'f', age: between(S, 17, 24), family: houses[3] }), m = mk({ sex: 'm', age: between(S, 17, 26), family: houseName(S) }), e = mk({ age: between(S, 56, 63), family: houses[3] });
+    const w = mk({ sex: 'f', age: between(S, 17, 24), family: houses[3] }), m = mk({ sex: 'm', age: between(S, 17, 26), family: two ? houses[4] : houseName(S) }), e = mk({ age: between(S, 56, 63), family: houses[3] });
     e.skill.lore = 7; w.hh = e.hh = w.id; m.hh = m.id; heads.push(w, m); like(w, e, 0.5, null, ['house']); like(e, w, 0.5, null, ['house']);
     for (const p of folk) for (const q of folk) if (p !== q && !p.rel[q.id]) like(p, q, 0.15);
     // Whoever the others follow chooses where to stop, by what that person knows how to value.
@@ -1201,7 +1204,7 @@ export function installTown(C) {
     const weigh = new Map(); for (const q of out) { const R = reasons(q, v, t, lead, party); weigh.set(q, R.reduce((n, r) => n + r[2], 0) + 0.5 * Math.max(0, lead.rel[q.id]?.a ?? 0)); }
     for (const q of out.filter((r) => weigh.get(r) > 0).sort((a, b) => weigh.get(b) - weigh.get(a) || a.id - b.id)) { if (grown() >= cap) break; if (party.includes(q)) continue; take(q); kin(q); }
     if (grown() < 4) return end(`Too few would go with ${nm(lead)} to the ground ${t.where}, and ${v.name} stayed as it was.`);
-    const u = newVillage(site.x, site.z, v); u.why = v.cond.crowd || v.cond.famine || 0; u.came = t.id; v.lastSplit = S.t; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo')));
+    const u = newVillage(site.x, site.z, v, t); u.why = v.cond.crowd || v.cond.famine || 0; u.came = t.id; v.lastSplit = S.t; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo')));
     const share = party.length / v.pop; for (const k in v.stock) { const n = Math.floor(v.stock[k] * share * 0.9); v.stock[k] -= n; u.stock[k] = n; }
     const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone); for (const a of flock.slice(0, Math.floor(flock.length * share))) { C.halt(a); a.v = u.id; a.x = site.x + 2; a.z = site.z + 2; }
     // each one's reasons, as the party stands: the children go with their own
