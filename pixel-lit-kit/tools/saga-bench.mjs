@@ -90,7 +90,9 @@ export async function loadSim(dir = SIM_DIR) {
 // carts and logging camps change every second land from its second year, hashes-b59-gen2.json staying build 59's; and build
 // 59's hotfix, on build 60, made hashes-b60-gen2.json again, as a small child and the parents raising them hold each other dear;
 // build 62 again, test/fixtures/hashes-b62-gen2.json, as nights away are spent in tents, households under canvas are housed
-// first and daughter villages stand 75 m apart, hashes-b60-gen2.json staying build 61's)
+// first and daughter villages stand 75 m apart, hashes-b60-gen2.json staying build 61's; build 63 again,
+// test/fixtures/hashes-b63-gen2.json, as names are drawn apart from the world's dice and a village goes on lean rations
+// to reach its harvest, hashes-b62-gen2.json staying build 62's)
 const GEN = +(process.env.BENCH_GEN || 1), G = GEN > 1 ? { gen: GEN } : {};
 export const GEN2RUNS = '1:0:60,7:0:60,11:0:60,42:0:60,7:0:190';
 export function fixtureText(M, seed, warm, plus = 0, cache = CACHE, src = M.HASH) {
