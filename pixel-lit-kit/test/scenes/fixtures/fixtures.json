@@ -1,12 +1,4 @@
 {
- "g2seed7d150@6.5": {
-  "scenes": [
-   "far-wood"
-  ],
-  "lived": "0.50 h",
-  "by": "build 59, sim hash e0880df686",
-  "sha1": "22bc23174eff31cce3fc8e71291f59b705c6c305"
- },
  "g2seed7d150@9": {
   "scenes": [
    "far-wood"
