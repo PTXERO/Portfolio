@@ -704,16 +704,18 @@ export function storyOf(S, o = {}) {
 
   // ---- dates in words --------------------------------------------------------------------------------------------------------
   // ago(t, now): { rel, full }: 'today', 'yesterday', '12 days ago', 'earlier this season', 'last autumn', 'last year',
-  // '3 years ago', by the valley's own calendar; full is the date as the Chronicle writes it.
+  // '3 years ago', by the valley's own calendar; full is the date as the Chronicle writes it. (Hotfix 59: years are whole
+  // years gone by, as ages are counted, not the turns of the calendar between: born late in Year 2, it is 'last year'
+  // early in Year 4, beside 'age 1'.)
   function ago(t, now = S.t) {
-    const a = calendarOf(t), b = calendarOf(now), d = b.day - a.day, s = (b.year * 4 + b.season) - (a.year * 4 + a.season), full = label(t);
+    const a = calendarOf(t), b = calendarOf(now), d = b.day - a.day, s = (b.year * 4 + b.season) - (a.year * 4 + a.season), full = label(t), y = Math.floor((now - t) / YEAR);
     let rel;
     if (d < 0) rel = 'not yet';
     else if (d === 0) rel = 'today'; else if (d === 1) rel = 'yesterday';
     else if (d <= 30 || s === 0) rel = `${d} days ago`;
     else if (s <= 4) rel = `last ${SEASONS[a.season].toLowerCase()}`;
-    else if (b.year - a.year <= 1) rel = 'last year';
-    else rel = `${b.year - a.year} years ago`;
+    else if (y < 2) rel = 'last year';
+    else rel = `${y} years ago`;
     return { rel, full };
   }
 
@@ -1667,4 +1669,4 @@ export function storyOf(S, o = {}) {
   return { stories, digest, lines, gloss, ago, cause, hastened, blessing, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) || C.kin(b, a) }); }

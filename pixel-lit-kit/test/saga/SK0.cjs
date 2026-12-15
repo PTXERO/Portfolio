@@ -207,14 +207,15 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib'), { path
           last = S.t;
         }
       }
-      // every sick, ill and outbreak entry: a cause, a true why, a 'because' of real entries, at most three
+      // every sick, ill and outbreak entry: a cause, a true why, a 'because' of real entries, at most three (since build 49 a
+      // foul water's lines, why the water carried it and that nobody knew, are no entries: honest.mjs sick-foul holds them)
       for (const e of S.events) {
         if (e.id < first || !['sick', 'ill', 'outbreak'].includes(e.type)) continue;
         seen.entries++;
         if (!e.d?.src || !e.d.why) { bad.push(`entry without a cause: ${e.id} "${e.text}"`); continue; }
         const b = C.sickBecause(e); if (!b) { bad.push(`no because for ${e.id}`); continue; }
         seen.because++;
-        if (b.lines.length < 1 || b.lines.length > 3 || b.lines[0].text !== e.d.why || b.lines.some((l) => !C.eventById(l.ev)?.d?.why || C.eventById(l.ev).d.why !== l.text)) bad.push(`because of ${e.id}: ${JSON.stringify(b.lines)}`);
+        if (b.lines.length < 1 || b.lines.length > 3 || b.lines[0].text !== e.d.why || b.lines.some((l) => !l.foul && !l.knew && (!C.eventById(l.ev)?.d?.why || C.eventById(l.ev).d.why !== l.text))) bad.push(`because of ${e.id}: ${JSON.stringify(b.lines)}`);
       }
       // nobody twice in one outbreak; a closed outbreak has no open row for one still sick with it
       for (const ob of S.outbreaks) { const ids = (ob.cases || []).map((r) => r[0]); if (new Set(ids).size !== ids.length) bad.push(`outbreak ${ob.id}: someone twice`); if (ob.t1) for (const r of ob.cases || []) if (r[5] === 0) { const q = C.living(r[0]); if (q?.sick && q.sick.ob === ob.id) bad.push(`outbreak ${ob.id} closed with ${q.name} still sick`); } }

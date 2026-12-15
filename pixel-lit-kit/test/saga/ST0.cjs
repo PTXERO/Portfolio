@@ -261,8 +261,13 @@ const DAY = 24, YEAR = 365 * DAY;
     // 9. dates in words
     if (name === 'year 10') {
       const rel = (t) => st.ago(t).rel, d0 = cal.day * DAY + 12;
-      const got = [rel(S.t), rel(d0 - DAY), rel(d0 - 12 * DAY), rel(d0 - 100 * DAY), rel(d0 - 365 * DAY), rel(d0 - 500 * DAY), rel(d0 - 3 * 365 * DAY)].join(' / ');
+      const got = [rel(S.t), rel(d0 - DAY), rel(d0 - 12 * DAY), rel(d0 - 100 * DAY), rel(d0 - 365 * DAY), rel(d0 - 500 * DAY), rel(d0 - 3 * 365 * DAY - DAY)].join(' / ');
       T.check('dates read in words beside the full date', got === 'today / yesterday / 12 days ago / last summer / last autumn / last year / 3 years ago' && st.ago(d0 - 12 * DAY).full === sim.calendar(d0 - 12 * DAY).label, got);
+      // (hotfix 59) years are whole years gone by, as ages count them: late in one year to early in the year after next is
+      // 'last year' (under two years), and 'N years ago' only once N whole years have gone by
+      const Y0 = (cal.year - 1) * YEAR, late = Y0 - 2 * YEAR + YEAR - 10 * DAY, early = Y0 + 20 * DAY, Y = (t, now) => st.ago(t, now).rel;
+      const yr = [Y(late, early), Y(early - 2 * YEAR + DAY, early), Y(early - 2 * YEAR, early), Y(early - 3 * YEAR + DAY, early), Y(early - 3 * YEAR - DAY, early)].join(' / ');
+      T.check('years ago are whole years gone by, as ages are', yr === 'last year / last year / 2 years ago / 2 years ago / 3 years ago', yr);
     }
   }
   // 7. the same input, the same output

@@ -9,7 +9,8 @@
 //                             [--json=out.json]
 //   node tools/saga-bench.mjs --hash-only [--roundtrip] [--runs=1:0:60,7:912:60,...] [--frames=2] [--jobs=4]
 //                             [--out=hashes.json] [--ref=hashes.json] [--prof]
-//     (test/fixtures/hashes-b59.json is the reference taken on build 59, whose grudges over words are held in bounds
+//     (test/fixtures/hashes-b59.json is the reference taken on build 59's hotfix, whose small children and the parents
+//     raising them hold each other dear, and whose grudges over words are held in bounds
 //     (words alone take a regard no lower than -0.5, and do not hold back a grudge's cooling) and whose friendships
 //     keep their reasons in the save, so the worlds live otherwise; hashes-b58.json is build 58's (build 57's roofs, the weather
 //     true to the hour); hashes-b53.json is the one taken on build 53: build 51's worlds with the land's sleep kept
@@ -85,7 +86,9 @@ export async function loadSim(dir = SIM_DIR) {
 // build 57 again, as a household of the second land now chooses thatch or shingles and keeps why (roofs.js: the hut's
 // roof and its record are in the save, and a worn roof is done again), hashes-b55-gen2.json stays as build 55's;
 // build 59 again, as grudges over words are held in bounds and friendships keep their reasons, hashes-b58-gen2.json
-// stays as build 58's and hashes-b57-gen2.json as build 57's)
+// stays as build 58's and hashes-b57-gen2.json as build 57's; build 60 again, test/fixtures/hashes-b60-gen2.json, as scouts,
+// carts and logging camps change every second land from its second year, hashes-b59-gen2.json staying build 59's; and build
+// 59's hotfix, on build 60, made hashes-b60-gen2.json again, as a small child and the parents raising them hold each other dear)
 const GEN = +(process.env.BENCH_GEN || 1), G = GEN > 1 ? { gen: GEN } : {};
 export const GEN2RUNS = '1:0:60,7:0:60,11:0:60,42:0:60,7:0:190';
 export function fixtureText(M, seed, warm, plus = 0, cache = CACHE, src = M.HASH) {

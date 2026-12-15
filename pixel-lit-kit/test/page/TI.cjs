@@ -1,15 +1,22 @@
-// TI on the page (build 59): "Their ties", the web of who is who to whom, on valley.html, on a phone (375x812 touch 2x).
+// TI on the page (build 59, hotfix 59): the social web, who is who to whom, on valley.html, on a phone (375x812 touch 2x).
 // A world of ten years (test/fixtures/saga-b24-y10, kept before friendships kept their reasons) is lived on here for
 // twenty days, so that friendships made in them have their reasons on record, and bound in My valley, held still.
-//   card     a person's page has a "Their ties" button; it opens the web focused on them (never the whole valley first)
+//   card     a person's page has "<name>'s social web" near the top, and the short card a tap opens does not (it keeps
+//            Follow, Watch and Open <name>'s page); it opens the web focused on them (never the whole valley first), its
+//            header "Social web"
+//   label    the one in focus has their name clear below the ring round them, not over it
 //   focus    the one focused sits in the middle with their ties round them; only strong ties are drawn (family always,
 //            friends over 50, grudges under -50); the rest are faded and pushed out; the list says the same in words
 //            (no regard numbers, "age N", dates as "N days ago" that give the date on a tap)
 //   reason   a friendship made in those twenty days reads its real reason, as sim.story.friends tells it
 //   search   the name box finds people; Enter (or a tap) focuses one
-//   filter   Family / Friends / Grudges / All ties take lines away and bring them back; All ties draws the weak ones too
+//   filter   Family / Friends / Grudges take lines away and bring them back; "Faint ties too" is a switch of its own (not a
+//            fourth chip), and draws the weak ones too
+//   baby     a small child's family reads what is true and plain ("Uya is a baby; Cobin cares for them."), never "distant
+//            from" a mother or father; and from the mother's side "Cobin cares for Uya, a baby."
+//   born     "Born N years ago" agrees with the younger's age: N years ago at age N, last year at age 1, sooner at age 0
 //   line     a tap on a line (in focus) opens that tie in the list; a tap on a person focuses them
-//   valley   Whole valley zooms out to every village; a village chip flies there; followed people are offered first
+//   valley   The valley's social web zooms out to every village; a village chip flies there; followed people are offered first
 //   close    Back is always there and closes it; the person's page is under it again
 //   a11y     buttons 44 px high or more (the dates in a sentence excepted); nothing scrolls sideways at 375 px
 // No page errors. Run: node test/page/TI.cjs   (OUT=<dir> for the screenshots; default test/page/out/)
@@ -39,8 +46,9 @@ async function world() {
   const L = s.S.people.filter((p) => !p.gone); let best = null, recorded = 0, all = 0;
   for (const p of L) for (const k in p.rel) { const r = p.rel[k], q = L.find((x) => x.id === +k); if (!q || !(r.a > 0.3) || s.C.kin(p, q) || p.spouse === q.id) continue; all++;
     if (r.goodWhy && r.goodWhy[1] !== 'old' && r.goodWhy[0] >= t0) { recorded++; if (!best || r.a > best.a) best = { p: p.id, q: q.id, a: r.a, why: r.goodWhy[1], row: s.C.story.friends(p.id).find((f) => f.with === q.id) }; } }
+  const baby = L.filter((c) => c.age < 2 && [c.mother, c.father].some((id) => L.some((q) => q.id === id && q.village === c.village))).sort((x, y) => x.age - y.age)[0];
   WORLD = s.save();
-  return { best, recorded, all };
+  return { best, recorded, all, baby: baby && { id: baby.id, name: baby.name, age: baby.age, mother: baby.mother, father: baby.father } };
 }
 
 (async () => {
@@ -66,14 +74,26 @@ async function world() {
     const me = W.best.p, friend = W.best.q;
 
     // --- card ---
+    const meName = await page.evaluate((id) => window.valley.sim.S.people.find((p) => p.id === id).name, me);
+    await page.evaluate((id) => window.valley.acts.peek({ dataset: { id } }), me); await sleep(500);
+    const pk = await page.evaluate((id) => { const vis = (e) => e.offsetParent !== null; const B = [...document.querySelectorAll('button')].filter(vis);
+      return { ties: B.filter((b) => b.dataset.act === 'ties').length, open: B.filter((b) => b.dataset.act === 'person' && +b.dataset.id === id).map((b) => [b.textContent.trim(), Math.round(b.getBoundingClientRect().width)]), watch: B.filter((b) => b.dataset.act === 'watch').length, follow: B.filter((b) => /follow/i.test(b.textContent)).length,
+        rows: [...document.querySelectorAll('.btnrow')].filter(vis).map((r) => [...r.querySelectorAll('button')].filter(vis).length) }; }, me);
+    check('card: the short card keeps Follow, Watch and Open their page, and has no social web button; no button left alone half-width', pk.ties === 0 && pk.open.length === 1 && pk.watch === 1 && pk.follow >= 1 && pk.rows.every((n) => n >= 1), JSON.stringify(pk));
+    await shot('peek');
+    await page.evaluate(() => window.valley.closeSheet && window.valley.closeSheet()); await sleep(300);
     await page.evaluate((id) => window.valley.acts.person({ dataset: { id } }), me); await sleep(500);
     const btn = page.locator(`#panel [data-act="ties"][data-id="${me}"]`);
-    check('card: a person\'s page has "Their ties"', await btn.count() === 1 && (await btn.textContent()).trim() === 'Their ties', String(await btn.count()));
-    await btn.scrollIntoViewIfNeeded(); await shot('card');
+    const bpos = await btn.evaluate((b) => { const r = b.getBoundingClientRect(), d = document.querySelector('#pv-doing'); return { top: Math.round(r.top), before: !!d && !!(b.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) }; }).catch(() => null);
+    check('card: a person\'s page has "<name>\'s social web", near the top (above what they are doing)', await btn.count() === 1 && (await btn.textContent()).trim() === `${meName}'s social web` && bpos && bpos.before, `${await btn.count()} ${await btn.count() ? (await btn.textContent()).trim() : ''} ${JSON.stringify(bpos)}`);
+    await shot('card');
     await btn.click(); await page.waitForFunction(() => window.valley.tiesNow && window.valley.tiesNow(), null, { timeout: 8000 }); await still();
     let t = await now();
     const head = await page.evaluate(() => ({ name: document.querySelector('#xname')?.textContent.trim(), close: !!document.querySelector('#xclose') && document.querySelector('#xclose').getBoundingClientRect().top >= 0, hidden: document.querySelector('#ties').hidden }));
     check('focus: it opens focused on them (not the whole valley), their name and Back in view', !head.hidden && t.focus === me && head.close && /\S/.test(head.name || ''), JSON.stringify(head));
+    const kick = await page.evaluate(() => document.querySelector('#xkick').textContent.trim() + ' | ' + document.querySelector('#ties').getAttribute('aria-label'));
+    check('focus: its header says "Social web"', kick === 'Social web | Social web', kick);
+    check('label: the name of the one in focus sits clear below the ring round them', t.label && t.label.top >= t.label.ring + 1, JSON.stringify(t.label));
     const pos = await page.evaluate((id) => { const T = window.valley.tiesNow(), [x, y] = T.at(id), b = T.box; return { x, y, b }; }, me);
     check('focus: the one focused is in the middle of what is left of the picture', Math.abs(pos.x - (pos.b.left + pos.b.right) / 2) < 30 && Math.abs(pos.y - (pos.b.top + pos.b.bottom) / 2) < 40, JSON.stringify(pos));
     const drawn = t.ring.filter((r) => r.line), weak = t.ring.filter((r) => !r.line);
@@ -107,10 +127,34 @@ async function world() {
 
     // --- filter ---
     const nf = async () => (await now()).ring.filter((r) => r.line).length;
+    const ctl = await page.evaluate(() => ({ chips: [...document.querySelectorAll('#xchips .chip')].map((c) => c.textContent.trim()), sw: (() => { const e = document.querySelector('#xfaint'); return e && { role: e.getAttribute('role'), on: e.getAttribute('aria-checked'), chip: e.classList.contains('chip'), text: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) }; })() }));
+    check('filter: three kind chips (Family, Friends, Grudges), and "Faint ties too" a switch of its own, off, not a chip', ctl.chips.join() === 'Family,Friends,Grudges' && ctl.sw && ctl.sw.role === 'switch' && ctl.sw.on === 'false' && !ctl.sw.chip && ctl.sw.text === 'Faint ties too', JSON.stringify(ctl));
     const n0 = await nf(); await page.click('#xchips [data-v="family"]'); await still(); const n1 = await nf(); const k1 = (await now()).kinds.family;
-    await page.click('#xchips [data-v="family"]'); await still(); await page.click('#xchips [data-v="all"]'); await still(); const n2 = await nf(), lens = (await now()).lens;
-    check('filter: Family off takes its lines away; All ties draws the weak ones too', k1 === false && n1 <= n0 && lens === 'all' && n2 >= n0, `${n0} -> family off ${n1}; all ${n2}`);
-    await page.click('#xchips [data-v="all"]'); await still();
+    await page.click('#xchips [data-v="family"]'); await still(); await page.click('#xfaint'); await still(); const n2 = await nf(), lens = (await now()).lens, on = await page.getAttribute('#xfaint', 'aria-checked');
+    const pressed = await page.evaluate(() => [...document.querySelectorAll('#xchips .chip')].map((c) => c.getAttribute('aria-pressed')).join());
+    await shot('chips');
+    check('filter: Family off takes its lines away; "Faint ties too" draws the weak ones too, and leaves the kind chips as they were', k1 === false && n1 <= n0 && lens === 'all' && on === 'true' && pressed === 'true,true,true' && n2 >= n0, `${n0} -> family off ${n1}; faint ${n2}; ${on} ${pressed}`);
+    await page.click('#xfaint'); await still();
+
+    // --- baby ---
+    if (W.baby) {
+      await page.evaluate((id) => window.valley.acts.xFocus({ dataset: { id } }), W.baby.id); await still();
+      const fam = await page.evaluate(() => [...document.querySelectorAll('#xsheet .xrow.fam')].map((r) => ({ tag: r.querySelector('.xtag').textContent.trim(), say: r.querySelector('.xsay').innerText.replace(/\s+/g, ' ').trim(), age: r.querySelector('small').textContent })));
+      const par = fam.filter((r) => r.tag === 'Mother' || r.tag === 'Father');
+      check('baby: a baby\'s mother and father read "<baby> is a baby; <parent> cares for them.", never "distant from"', par.length > 0 && par.every((r) => new RegExp(`^${W.baby.name} is a baby; \\S+ cares for them\\.`).test(r.say)) && !fam.some((r) => /distant/.test(r.say)), JSON.stringify(fam));
+      // born: "Born N years ago" against the younger's age (the baby's), on every family row of theirs
+      const myAge = await page.evaluate(() => { const s = document.querySelector('#xsheet .xhead small'); return s ? s.textContent : ''; });
+      const age = /under a year/.test(myAge) ? 0 : +(myAge.match(/age (\d+)/) || [])[1];
+      const born = fam.filter((r) => / Born /.test(` ${r.say}`) && (r.tag === 'Mother' || r.tag === 'Father')).map((r) => (r.say.match(/Born (.*)\.$/) || [])[1]);
+      const fits = (w) => (/^(\d+) years ago$/.test(w) ? +w.split(' ')[0] === age : w === 'last year' ? age === 1 : age === 0);
+      check('born: "Born ..." beside a baby agrees with their age (whole years, as ages count them)', born.length > 0 && born.every(fits), `age ${age} (${myAge}); ${born.join(' / ')}`);
+      await sleep(150); await shot('baby');
+      const mom = W.baby.mother || W.baby.father;
+      await page.evaluate((id) => window.valley.acts.xFocus({ dataset: { id } }), mom); await still();
+      const kid = await page.evaluate((id) => { const r = [...document.querySelectorAll('#xsheet .xrow.fam')].find((x) => x.querySelector(`[data-id="${id}"]`)); return r ? r.querySelector('.xsay').innerText.replace(/\s+/g, ' ').trim() : null; }, W.baby.id);
+      check('baby: from the mother\'s or father\'s side, "<parent> cares for <baby>, a baby."', !!kid && new RegExp(`^\\S+ cares for ${W.baby.name}, a baby\\.`).test(kid), kid);
+      await page.evaluate((id) => window.valley.acts.xFocus({ dataset: { id } }), me); await still();
+    } else check('baby: a baby with a mother or father in the village to look at', false, 'none in this world');
 
     // --- search ---
     const other = await page.evaluate((m) => { const P = window.valley.sim.S.people.filter((p) => !p.gone && p.id !== m); return P[Math.floor(P.length / 2)]; }, me).then((p) => p && { id: p.id, name: p.name });
@@ -129,7 +173,8 @@ async function world() {
     await page.evaluate((id) => window.valley.follows.has('person', id) || window.valley.follows.toggle('person', String(id)), friend);
     await page.click('#xvalley'); await still(); t = await now();
     const vv = await page.evaluate(() => ({ pressed: document.querySelector('#xvalley').getAttribute('aria-pressed'), secs: [...document.querySelectorAll('#xsheet h3')].map((h) => h.textContent), chips: [...document.querySelectorAll('#xsheet [data-act="xVillage"]')].length }));
-    check('valley: Whole valley zooms out; the people you follow come first, then the villages', !t.focus && vv.secs[0] && /follow/i.test(vv.secs.join(' ')) && vv.chips > 0, JSON.stringify(vv));
+    const vname = await page.evaluate(() => document.querySelector('#xname').textContent.trim());
+    check('valley: The valley\'s social web zooms out; the people you follow come first, then the villages', !t.focus && vname === 'The valley\'s social web' && vv.secs[0] && /follow/i.test(vv.secs.join(' ')) && vv.chips > 0, `${vname} ${JSON.stringify(vv)}`);
     await look('valley'); await shot('valley');
     await page.click('#xsheet [data-act="xVillage"]'); await still(); check('valley: a village chip flies there', !(await now()).tweening);
 

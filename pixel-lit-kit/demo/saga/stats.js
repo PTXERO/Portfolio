@@ -49,7 +49,7 @@ export const DIGEST_KEYS = ['t', 'rng', 'people', 'animals', 'buildings', 'land.
 // sequence number of a waking, and every reason kept for a card: why, whyT, swhy, dwhy and any key ending in Why).
 export const DIGEST_SKIP = ['naps', 'version', 'ver', 'seq', 'next', 'hourAt', 'fireAt', 'ms', 'loreRev', 'yards', 'groves', 'bushRoom', '.wseq', '.why', '.whyT', '.swhy', '.dwhy', '.*Why'];
 // The rest of the world, outside the projection (covered whole by sim.hash()).
-export const DIGEST_OUT = ['seed', 'N', 'frRec', 'land.fert', 'land.occ', 'land.burnt', 'land.trail', 'land.road', 'land.paved', 'sites', 'trees', 'nodes', 'items', 'packs', 'lamps', 'dead', 'bodies', 'villages', 'graves', 'fires',
+export const DIGEST_OUT = ['seed', 'N', 'frRec', 'dear', 'land.fert', 'land.occ', 'land.burnt', 'land.trail', 'land.road', 'land.paved', 'sites', 'trees', 'nodes', 'items', 'packs', 'lamps', 'dead', 'bodies', 'villages', 'graves', 'fires',
   'events', 'tales', 'places', 'rumours', 'wars', 'courts', 'hist', 'weather', 'tension', 'lastInc', 'gods', 'ills', 'outbreaks', 'cond', 'blaze', 'cart', 'winterEv', 'firsts', 'hand', 'shel', 'trips'];
 const DEEP = new Set(DIGEST_SKIP.filter((k) => k[0] === '.' && k[1] !== '*').map((k) => k.slice(1)));
 const SUFFIX = DIGEST_SKIP.filter((k) => k.startsWith('.*')).map((k) => k.slice(2));
