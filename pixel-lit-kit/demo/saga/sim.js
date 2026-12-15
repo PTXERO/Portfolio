@@ -4,23 +4,23 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=62';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=62';
-import { installLore } from './lore.js?b=62';
-import { installLegends, num } from './legends.js?b=62';
-import { installTown } from './town.js?b=62';
-import { installNames } from './names.js?b=62';
-import { installWork } from './work.js?b=62';
-import { installWild } from './wild.js?b=62';
-import { installSick, ILL } from './sick.js?b=62';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=62';
-import { installStats, profiler, within, hashText } from './stats.js?b=62';
-import { installNaps, installKnown } from './land.js?b=62';
-import { installStory } from './story.js?b=62';
-import { installRoofs } from './roofs.js?b=62';
-import { installFar } from './far.js?b=62';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=63';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=63';
+import { installLore } from './lore.js?b=63';
+import { installLegends, num } from './legends.js?b=63';
+import { installTown } from './town.js?b=63';
+import { installNames } from './names.js?b=63';
+import { installWork } from './work.js?b=63';
+import { installWild } from './wild.js?b=63';
+import { installSick, ILL } from './sick.js?b=63';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=63';
+import { installStats, profiler, within, hashText } from './stats.js?b=63';
+import { installNaps, installKnown } from './land.js?b=63';
+import { installStory } from './story.js?b=63';
+import { installRoofs } from './roofs.js?b=63';
+import { installFar } from './far.js?b=63';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=62';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=63';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];

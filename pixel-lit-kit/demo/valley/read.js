@@ -3,12 +3,12 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=62';
-import { NAME } from '../saga/town.js?b=62';
-import { ILL } from '../saga/sick.js?b=62';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=62';
-import { roofLines } from '../saga/roofs.js?b=62';
-import { cap, many } from './dom.js?b=62';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=63';
+import { NAME } from '../saga/town.js?b=63';
+import { ILL } from '../saga/sick.js?b=63';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=63';
+import { roofLines } from '../saga/roofs.js?b=63';
+import { cap, many } from './dom.js?b=63';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
