@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../../life/props.js?b=62';
+import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine, shrineParts, SHRINE, roughStone, stoneRing, hewn, ROCK } from '../../life/props.js?b=62';
 import { makeFire, makeStone } from '../../models.js?b=62';
 import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../../foliage.js?b=62';
 
 // Props, buildings, plants and animals for Emberwick Saga. Same rules as every
 // model in the kit: plain geometry, flat colours, a `kind` per mesh.
 // One world unit is one map tile. Doors face +Z.
-export { makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine, makeFire, makeStone };   // makeFire(PALETTE), makeStone(PALETTE, seed)
+export { makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine, shrineParts, SHRINE, roughStone, stoneRing, hewn, ROCK, makeFire, makeStone };   // makeFire(PALETTE), makeStone(PALETTE, seed)
 
 export const PALETTE = {
   ...BASE,
@@ -429,14 +429,71 @@ export function makeGrave(variant = 0) {
   else { put(root, box(0.34, 0.42, 0.1, P.stone), 0, 0.21, -0.2); put(root, cyl(0.17, 0.17, 0.1, P.stone, 8), 0, 0.42, -0.2).rotation.x = Math.PI / 2; put(root, box(0.16, 0.03, 0.02, P.stoneDark), 0, 0.34, -0.14); put(root, box(0.2, 0.03, 0.02, P.stoneDark), 0, 0.26, -0.14); }
   return { object: root };
 }
-// A tall carved standing stone with a painted band.
+// A standing stone (build 62): a menhir, raised where a village wants its old deeds to stand in stone (town.js, 'glory'),
+// and the stone its people later cut those deeds into (town.js C.inspired: the Carver). An undressed slab, broader than it
+// is deep, tapering, its top broken off at a slant, leaning a little back; its faces rough (life/props.js roughStone: the
+// facets in greys and ochre-stained stone, lichen on them, moss low down). The parts:
+//   body   the stone, its foot at y = 0 (it stands 0.08 into the ground)
+//   marks  what was cut and painted on its broad face: a cup and ring, cup marks, a tally of notches, and a band of ochre
+//          rubbed round it, worn away in places (each a plate a hair proud of the face, found on it by a ray)
+//   bed    the earth heaped about its foot, packing stones half sunk in it, moss on them and grass round the edge
+// all three turned TURN about the upright, so that its broad face looks out toward the lens and a narrow side shows.
+// { snow: true } lays snow on its broken top and on the bed.
+const MENHIR_TURN = 0.5, STONE_H = 2.3;
+function menhirRings(seed) {
+  // (w, d: the width and depth at each ring; the top ring slants, high at one shoulder; the whole leans back toward -x)
+  const plan = [[-0.08, 0.86, 0.46], [0.3, 0.84, 0.46], [0.78, 0.78, 0.43], [1.28, 0.7, 0.39], [1.62, 0.62, 0.35], [1.92, 0.52, 0.31]];
+  const rings = plan.map(([y, w, d], i) => stoneRing(y, w, d, i, seed, { jitter: i ? 0.1 : 0.05, lift: i ? 0.03 : 0, dx: -0.06 * Math.max(0, y), dz: -0.015 * Math.max(0, y), round: 0.6 }));
+  // (the break slants down toward the front and one side, toward the lens, so that what lies on it, snow, is seen)
+  const top = rings[rings.length - 1].map((p, j) => V3(p.x, STONE_H - 0.08 - 0.32 * (p.x + 0.06 * STONE_H) / 0.5 - 0.5 * p.z + 0.04 * Math.sin(j * 2.3 + seed), p.z));
+  rings.push(top);
+  return { rings, crown: V3(-0.08 - 0.06 * STONE_H, STONE_H - 0.02, -0.05) };
+}
+export function menhir({ seed = 3, snow = false } = {}) {
+  const { rings, crown } = menhirRings(seed), body = createHeap();
+  roughStone(body, rings, crown, { seed, moss: 0.34, mossShare: 0.5, lichen: 0.2, warm: 0.18, snow });
+  const bodyMesh = body.mesh();
+  // marks, laid on the face where a ray from in front (+z) or from the side (+x) meets it
+  const ray = new THREE.Raycaster(), hits = (x, y, dir = V3(0, 0, -1)) => { ray.set(dir.z ? V3(x, y, 2) : V3(2, y, x), dir); const h = ray.intersectObject(bodyMesh, false)[0]; return h ? { p: h.point, n: h.face.normal.clone() } : null; };
+  bodyMesh.updateMatrixWorld(true);
+  const marks = createHeap(), CUT = ROCK.cut;
+  // a plate on the face about the point where the ray at (x, y) lands, w wide and h tall, square to the face
+  const spot = (x, y, w, h, color, dir, lift = 0.012) => {
+    const at = hits(x, y, dir); if (!at) return;
+    const n = at.n, side = V3(0, 1, 0).cross(n).normalize(), up = V3().crossVectors(n, side).normalize(), c = at.p.clone().addScaledVector(n, lift), in_ = at.p.clone().addScaledVector(n, -1);
+    const A = c.clone().addScaledVector(side, -w / 2).addScaledVector(up, -h / 2), B = c.clone().addScaledVector(side, w / 2).addScaledVector(up, -h / 2), C = c.clone().addScaledVector(side, w / 2).addScaledVector(up, h / 2), D = c.clone().addScaledVector(side, -w / 2).addScaledVector(up, h / 2);
+    marks.tri(A, B, C, color, in_).tri(A, C, D, color, in_);
+  };
+  // a ring of short strokes about (x, y) on the front face, radius r; a stroke as thick as two texels or so
+  const circle = (x, y, r, n) => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * TAU; spot(x + Math.cos(t) * r, y + Math.sin(t) * r, 0.06, 0.06, CUT); } };
+  // the band of ochre, rubbed on all round at about the height of a man's chest, the paint gone here and there
+  const OCHRE = ['#9c4a2c', '#b45f34', '#a86a3e'];
+  for (let i = 0; i < 12; i++) {
+    const x = -0.36 + i * 0.065, y = 1.05 - 0.06 * x + 0.04 * (h3(i, 1, seed) - 0.5); if (h3(i, 2, seed) < 0.22) continue;
+    spot(x, y, 0.08, 0.16 + 0.08 * h3(i, 3, seed), OCHRE[i % 3], V3(0, 0, -1), 0.01);
+  }
+  for (let i = 0; i < 6; i++) { const z = -0.16 + i * 0.06, y = 1.07 + 0.04 * (h3(i, 4, seed) - 0.5); if (h3(i, 5, seed) < 0.25) continue; spot(z, y, 0.07, 0.15 + 0.07 * h3(i, 6, seed), OCHRE[(i + 1) % 3], V3(-1, 0, 0), 0.01); }
+  // a cup and ring high on the face, a tally of notches down its edge, and cups below the band
+  circle(0.06, 1.52, 0.15, 12); spot(0.06, 1.52, 0.07, 0.07, CUT);
+  for (let i = 0; i < 5; i++) spot(-0.26, 1.78 - i * 0.1, 0.12, 0.05, CUT);
+  for (const [x, y] of [[-0.14, 0.72], [0.02, 0.62], [0.16, 0.74], [-0.02, 0.44]]) spot(x, y, 0.075, 0.075, CUT);
+  // the bed: earth heaped about the foot, packing stones half sunk, moss at the foot and tufts of grass round the edge
+  const bed = createHeap(), EARTH = snow ? P.snow : '#4a3a2e', EARTH2 = snow ? '#d6dde2' : '#5a4636', m = 11, centre = V3(-0.02, 0.12, 0);
+  const rim = Array.from({ length: m }, (_, i) => { const t = i / m * TAU, r = 0.66 + 0.12 * (h3(i, 7, seed) - 0.5); return V3(Math.cos(t) * r, 0.04, Math.sin(t) * r * 0.85); });
+  rim.forEach((p, i) => bed.tri(centre, rim[(i + 1) % m], p, i % 3 ? EARTH : EARTH2, V3(0, -1, 0)));
+  for (let i = 0; i < 7; i++) { const t = i / 7 * TAU + 0.4, r = 0.5 + 0.06 * h3(i, 8, seed); bed.ball(V3(Math.cos(t) * r, 0.04, Math.sin(t) * r * 0.85), 0.12, 0.08, 0.1, i % 3 ? ROCK.mid : ROCK.dark, { detail: 0, rough: 0.35, seed: i + 5 }); if (snow && i % 2) bed.ball(V3(Math.cos(t) * r, 0.1, Math.sin(t) * r * 0.85), 0.09, 0.03, 0.07, P.snow, { detail: 0 }); }
+  for (let i = 0; i < 6; i++) { const t = i / 6 * TAU + 1.1; bed.ball(V3(Math.cos(t) * 0.42 - 0.03, 0.06, Math.sin(t) * 0.25), 0.1, 0.06, 0.08, i % 2 ? ROCK.moss : ROCK.mossDark, { detail: 0, rough: 0.3, seed: 20 + i }); }
+  for (let i = 0; i < 14; i++) {
+    const t = i / 14 * TAU + 0.2, r = 0.66 + 0.1 * h3(i, 9, seed), x = Math.cos(t) * r, z = Math.sin(t) * r * 0.85, g = P.blades[1 + (i % 3)], tall = 0.1 + 0.07 * h3(i, 10, seed);
+    bed.tri(V3(x - 0.05, 0, z), V3(x + 0.05, 0, z + 0.01), V3(x + 0.01, tall, z + 0.005), g, V3(x, 0.03, z - 0.1)).tri(V3(x, 0, z - 0.04), V3(x + 0.01, 0, z + 0.05), V3(x - 0.01, tall * 0.8, z), g, V3(x - 0.1, 0.03, z));
+  }
+  const turn = (mesh) => { mesh.rotation.y = MENHIR_TURN; return mesh; };
+  return { body: turn(bodyMesh), marks: turn(marks.mesh()), bed: turn(bed.mesh()) };
+}
+// A tall carved standing stone: the stone, its marks, its bed.
 export function makeMonument() {
-  const root = new THREE.Group();
-  put(root, cyl(0.62, 0.7, 0.16, P.stoneDark, 8), 0, 0.08, 0);
-  const stone = put(root, cyl(0.24, 0.38, 2.3, P.stone, 5), 0, 1.3, 0); stone.rotation.y = 0.3;
-  put(root, cyl(0.335, 0.35, 0.2, '#c9453d', 5), 0, 1.0, 0).rotation.y = 0.3; put(root, cyl(0.305, 0.315, 0.07, '#d9a441', 5), 0, 1.24, 0).rotation.y = 0.3;
-  put(root, part(new THREE.ConeGeometry(0.24, 0.3, 5), P.stone), 0, 2.6, 0).rotation.y = 0.3;
-  for (const y of [1.6, 1.85, 2.1]) put(root, box(0.16 - (y - 1.6) * 0.1, 0.05, 0.03, P.stoneDark), 0, y, 0.27 - (y - 1.6) * 0.045);
+  const root = new THREE.Group(), { body, marks, bed } = menhir();
+  root.add(body, marks, bed);
   return { object: root };
 }
 // Watchtower on a 1x1 base with a brazier on the platform.

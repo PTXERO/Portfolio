@@ -30,7 +30,9 @@ const { execFileSync } = require('child_process'), { pathToFileURL } = require('
 const root = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = path.join(__dirname, 'out');
 const REV26 = process.env.GR_REV || '9a4ca58', MEADOW = [22, 73], LOOKS = [0, 3];
 // test/validate.cjs's golden frames from build 18 to build 27, and as it keeps them now
-const B18 = { index: { day: '651ff02b', night: 'faa21ea7', dusk: '786d9f52' }, life: { f0: '666e537c', f1: 'ac890b2b' }, characters: { f0: '2bc41ef2', f1: '54ea6473' } };
+// (since build 62 Emberwick's first frame has build 62's shrine in it, on both sides: build 26's grass drawn with it hashes
+// 2d699801, where it hashed 666e537c with the old shrine; its frame a second on is as it was)
+const B18 = { index: { day: '651ff02b', night: 'faa21ea7', dusk: '786d9f52' }, life: { f0: '2d699801', f1: 'ac890b2b' }, characters: { f0: '2bc41ef2', f1: '54ea6473' } };
 const GOLDEN = Function(`return (${fs.readFileSync(path.join(root, 'test/validate.cjs'), 'utf8').match(/const GOLDEN = (\{[\s\S]*?\n\});/)[1]})`)();
 const results = [], check = (name, pass, detail = '') => { results.push(!!pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  (${detail})`); };
 const T0 = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1), pct = (n, d) => `${(100 * n / d).toFixed(3)}%`;
