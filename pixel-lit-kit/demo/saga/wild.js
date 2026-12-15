@@ -323,23 +323,28 @@ export function installWild(C) {
     const head = C.living(v.head), days = v.pop > 0 ? C.foodDays(v) * v.pop / (v.pop + count) : 99;
     // (build 63, the second land) and against the days to the next harvest it can count on: a store fresh from the harvest has
     // the whole winter to last, and new mouths taken in on it in the autumn starved a young village by the spring
-    const hv = (S.gen || 1) >= 2 && v.pop >= 6 ? toHarvest(v) : 0, short = hv > 0 && days < hv + 14;
-    if (short) {
-      if (head) C.note(head, `Sent ${count > 1 ? 'a family' : 'a stranger'} on their way. With ${num(count)} more to feed the store would last ${num(Math.round(days))} days, and the next harvest is ${num(hv)} days off.`);
-      return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(days)} days, and the next harvest is ${num(hv)} days off.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2, d: { days: Math.round(days), next: hv } });
+    // (they come with food of their own, a few days' worth each, and grown ones bring their hands: the village's own take from
+    // the water and the woods these thirty days, a day, for each grown pair of hands; and the store may go on lean rations)
+    const two = (S.gen || 1) >= 2, carried = two ? count * 12 : 0, adults = two ? (count > 1 ? 2 : 1) : 0;
+    const hv = two && v.pop >= 6 ? toHarvest(v) : 0, R = hv > 0 ? reckon(v, count, carried, adults, hv) : null;
+    if (R && R.lean < hv + 14) {
+      if (head) C.note(head, `Sent ${count > 1 ? 'a family' : 'a stranger'} on their way. With ${num(count)} more to feed the store would last ${num(Math.round(R.lean))} days even on lean rations, and the next harvest is ${num(hv)} days off.`);
+      return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild with ${num(carried)} measures of food and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(R.lean)} days even on lean rations, and the next harvest is ${num(hv)} days off.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2, d: { days: Math.round(R.lean), next: hv, ...R } });
     }
     if (v.pop >= 6 && days < (C.says(v, 'stranger') ? 30 : 45)) {              // a village that says "feed the stranger first" takes them in on less
       if (head) C.note(head, `Sent ${count > 1 ? 'a family' : 'a stranger'} on their way. With ${num(count)} more to feed the store would last ${num(Math.round(days))} days.`);
       return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(days)} days.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2 });
     }
-    const two = (S.gen || 1) >= 2, fam = two ? C.newFamily(0, [], true) : houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, ...(two ? { stranger: true } : null), x: clamp(x + between(S, -1, 1), 0.05, N - 0.05), z: clamp(z + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
+    const fam = two ? C.newFamily(0, [], true) : houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, ...(two ? { stranger: true } : null), x: clamp(x + between(S, -1, 1), 0.05, N - 0.05), z: clamp(z + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
     const a = one({ age: between(S, 18, 38) }); a.hh = a.id; if (count > 1) { const b = one({ age: between(S, 18, 38), sex: a.sex === 'f' ? 'm' : 'f' }); a.spouse = b.id; b.spouse = a.id; b.hh = a.id; like(a, b, 0.7, null, ['house']); like(b, a, 0.7, null, ['house']); if (count > 2) { const c = one({ age: between(S, 4, 12), mother: (a.sex === 'f' ? a : b).id, father: (a.sex === 'f' ? b : a).id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; } }
     for (const p of folk) plan(p, 'settle', [['go', ...C.yardAt(v, between(S, -1, 1), 1)], ['fx', 'join', v.id]], 'Looking for a fire to sit at.');
+    if (carried) { v.stock.grain += carried; note(a, `Put our ${num(carried)} measures of food into ${v.name}'s store.`); }
     if (chance(S, 0.5)) C.farTale(a);                                        // and, as often as not, a tale from wherever they came from
     v.pop = C.members(v).length;
     const first = count === 1 && !v.firsts.stranger;                         // the first stranger a village takes in is a tale; the ones after are neighbours
-    const e = emit('stranger', count > 1 ? `${a.name} ${fam} and ${count - 1 > 1 ? 'family' : C.living(a.spouse).name} came out of the wild and asked ${v.name} for a place at the fire.` : `A stranger, ${a.name} ${fam}, came out of the wild and asked ${v.name} for a place at the fire.`, { who: folk.map((p) => p.id), v: v.id, x, z, because: [god], w: 3, tale: first ? { kind: 'stranger', tone: 'wonder', hero: a.id, x: v.name } : null });
+    const e = emit('stranger', count > 1 ? `${a.name} ${fam} and ${count - 1 > 1 ? 'family' : C.living(a.spouse).name} came out of the wild${carried ? ` with ${num(carried)} measures of food` : ''} and asked ${v.name} for a place at the fire.` : `A stranger, ${a.name} ${fam}, came out of the wild${carried ? ` with ${num(carried)} measures of food` : ''} and asked ${v.name} for a place at the fire.`, { who: folk.map((p) => p.id), v: v.id, x, z, because: [god], w: 3, tale: first ? { kind: 'stranger', tone: 'wonder', hero: a.id, x: v.name } : null });
     if (first) v.firsts.stranger = e;
+    if (R && R.full < hv + 14) C.lean(v, `with ${count > 1 ? `${num(count)} more` : 'one more'} taken in, the store would last ${num(Math.round(R.full))} days at full bowls, and the next harvest is ${num(hv)} days off`);
     return e;
   }
   function starfall(x, z, v, god = 0) {
@@ -506,6 +511,27 @@ export function installWild(C) {
   // season has not come; once it is all in, next year's
   const toHarvest = (v) => { const d = calendar().doy, hv = harvestIn(); if (hv > 0) return hv; return S.buildings.some((b) => b.v === v.id && b.kind === 'field' && (b.stage === 'grow' || b.stage === 'ripe')) ? 0 : 365 + HARVEST - d; };
   C.toHarvest = toHarvest;
+  // (build 63) The head's reckoning of the store against the next harvest with n more taken in: the store and what they carry,
+  // and for each grown pair of hands what one brought in a day from the water and the woods these thirty days (v.take: the
+  // fish, meat and berries brought to the store, day by day), over the eaters at full bowls (3.05 a day) and at lean ones.
+  const LEAN = 0.7;
+  const takeRate = (v) => { const t = v.take; if (!t) return 0; const hands = Math.max(1, C.adults(v).length); return t.d.reduce((a, b) => a + b, 0) / 30 / hands; };
+  function reckon(v, n, carried, adults, hv) {
+    const food = C.foodOf(v) + carried, eat = (C.eaters(v) + n) * 3.05, hands = Math.round(takeRate(v) * adults * hv);
+    return { food: Math.round(food), hands, full: food / eat, lean: (food + hands) / (eat * LEAN) };
+  }
+  C.reckon = reckon; C.LEAN = LEAN;
+  // what is brought to the store from the water and the woods, kept by the day for thirty days
+  C.took = (v, res, k) => { if ((S.gen || 1) < 2 || !(res === 'fish' || res === 'meat' || res === 'berries') || !(k > 0)) return; const d = Math.floor(S.t / 24), t = v.take || (v.take = { day: d, d: new Array(30).fill(0) }); while (t.day < d) { t.day++; t.d[t.day % 30] = 0; } t.d[d % 30] += k; };
+  // Lean rations: a bowl two thirds full from the store and the pot, said in the chronicle, until the store will last to the
+  // harvest at full bowls with a month to spare, or the harvest comes in
+  C.lean = (v, why) => { if (v.cond.ration) return; v.cond.ration = emit('ration', `${v.name} went on lean rations: ${why}.`, { v: v.id, w: 2, d: { next: toHarvest(v), days: Math.round(C.foodDays(v)) } }); };
+  C.rationDaily = (v) => {
+    if ((S.gen || 1) < 2 || !v.pop) return;
+    const hv = toHarvest(v), full = C.foodDays(v);
+    if (!v.cond.ration && hv > 0 && full < hv + 14 && full * (1 / LEAN) >= 20) C.lean(v, `the store would last ${num(Math.round(full))} days at full bowls, and the next harvest is ${num(hv)} days off`);
+    else if (v.cond.ration && (hv === 0 || full >= hv + 30)) { emit('ration-end', `${v.name} is back on full bowls: ${hv === 0 ? 'the harvest is coming in' : `the store will last ${num(Math.round(full))} days, and the next harvest is ${num(hv)} days off`}.`, { v: v.id, because: [v.cond.ration], w: 1, d: { next: hv, days: Math.round(full) } }); v.cond.ration = 0; }
+  };
   // (the road into a village: the made road's tile furthest from its fire within 30 m, if it has one)
   const roadEnd = (v) => { let b = null, bd = 0; for (let dz = -30; dz <= 30; dz++) for (let dx = -30; dx <= 30; dx++) { const x = Math.floor(v.x) + dx, z = Math.floor(v.z) + dz; if (!T.inside(x, z) || !L.road[z * N + x]) continue; const d = dx * dx + dz * dz; if (d <= 900 && d > bd) { bd = d; b = [x + 0.5, z + 0.5]; } } return b; };
   function household(v, god) {

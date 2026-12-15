@@ -29,6 +29,7 @@ async function one(seed) {
   const H = await import(pathToFileURL(path.join(KIT, 'test/honest.mjs')).href), nameBad = [], seenP = new Set(S.people.map((p) => p.id)), fullP = new Map();
   for (const p of S.people) fullP.set(`${p.name} ${p.family}`, [...(fullP.get(`${p.name} ${p.family}`) || []), p]);
   const anyP = (id) => (id ? S.people.find((q) => q.id === id) || S.dead[id] || null : null);
+  const hungerBy = {}, rations = []; let lastR = S.events.length ? S.events[S.events.length - 1].id : 0, refusedN = 0, takenN = 0;
   const vill = new Map(), close = [], trips = new Map(), field = new Map(), camp = new Map(), deaths = {}, seenDead = new Set();
   let pitched = 0, struck = 0, vPitched = 0, vStruck = 0;
   const villTents = new Map(), bites = new Map(), wolfEv = new Set(); let lastEv = -1;
@@ -50,7 +51,8 @@ async function one(seed) {
         const others = [...vill.values()].filter((u) => { const x = S.villages.find((q) => q.id === u.id); return x && x.pop > 0; });
         const near = others.length ? Math.min(...others.map((u) => dist(u, v))) : null;
         for (const r of [H.chkTownUnique(S), v.named ? H.chkTownNamed(S, v) : null]) if (r) nameBad.push(`${v.name}: ${r[1]}`);
-        vill.set(v.id, { id: v.id, name: v.name, x: v.x, z: v.z, day: Math.floor(S.t / 24), parent: v.parent || 0, near: near == null ? null : Math.round(near) });
+        const mum = v.parent ? S.villages.find((u) => u.id === v.parent) : null;
+        vill.set(v.id, { id: v.id, name: v.name, x: v.x, z: v.z, day: Math.floor(S.t / 24), parent: v.parent || 0, near: near == null ? null : Math.round(near), mum: mum ? mum.name : '', fromMum: mum ? Math.round(dist(mum, v)) : null });
         for (const u of others) if (dist(u, v) < APART) close.push([u.name, v.name, Math.round(dist(u, v) * 10) / 10, Math.floor(S.t / 24)]);
       }
     }
@@ -65,7 +67,9 @@ async function one(seed) {
     for (let i = S.events.length - 1; i >= 0 && S.events[i].id > lastEv; i--) { const e = S.events[i]; if (e.type === 'attack' || /wol/i.test(e.text)) wolfEv.add(e.id); }
     if (S.events.length) lastEv = Math.max(lastEv, S.events[S.events.length - 1].id);
     for (const p of S.people) if (!p.gone && p.wounds && p.wounds.some((x) => wolfEv.has(x.ev))) bites.set(p.id, 1);
-    for (const id of Object.keys(S.dead)) if (!seenDead.has(id)) { seenDead.add(id); const k = causeOf(S.dead[id]); deaths[k] = (deaths[k] || 0) + 1; }
+    for (const id of Object.keys(S.dead)) if (!seenDead.has(id)) { seenDead.add(id); const k = causeOf(S.dead[id]); deaths[k] = (deaths[k] || 0) + 1; if (k === 'hunger') { const y = 1 + Math.floor(S.dead[id].died / (365 * 24)); hungerBy[y] = (hungerBy[y] || 0) + 1; } }
+    for (let i = S.events.length - 1; i >= 0 && S.events[i].id > lastR; i--) { const e = S.events[i]; if (e.type === 'ration') rations.push(Math.floor(e.t / 24)); if (e.type === 'refused' && /came out of the wild/.test(e.text)) refusedN++; if (e.type === 'stranger') takenN++; }
+    if (S.events.length) lastR = Math.max(lastR, S.events[S.events.length - 1].id);
   };
   look();
   const end = S.ms + DAYS * 24 * MS, years = [];
@@ -86,14 +90,15 @@ async function one(seed) {
   const all = new Map(); for (const p of S.people) all.set(p.id, p); for (const k in S.dead) if (!all.has(+k)) all.set(+k, S.dead[k]);
   const full = new Map(), firstFams = new Map(), fams = new Set();
   for (const r of all.values()) { const k = `${r.name} ${r.family}`; full.set(k, [...(full.get(k) || []), r]); if (!firstFams.has(r.name)) firstFams.set(r.name, new Set()); firstFams.get(r.name).add(r.family); fams.add(r.family); }
-  let again = 0, kinAgain = 0; for (const l of full.values()) if (l.length > 1) { again += l.length - 1; kinAgain += l.slice(1).filter((r) => r.namedFor && l.some((q) => q.id === r.namedFor.id)).length; }
+  let again = 0, kinAgain = 0; for (const l0 of full.values()) if (l0.length > 1) { const l = l0.slice().sort((a, b) => a.born - b.born || a.id - b.id); again += l.length - 1; kinAgain += l.slice(1).filter((r) => r.namedFor && l.some((q) => q.id === r.namedFor.id)).length; }
   const usedFirst = new Set([...all.values()].map((r) => r.name)), namedFor = [...all.values()].filter((r) => r.namedFor).length;
   const pools = S.villages.filter((v) => v.tongue).map((v) => { const T = v.tongue, made = T.gA.length * T.gB.length; let used = 0; for (const a of T.gA) for (const b of T.gB) if (usedFirst.has(a.charAt(0).toUpperCase() + a.slice(1) + b)) used++; return [v.name, made, made - used, T.hA.length * T.hB.length, T.shift || 'the first party\'s']; });
   const names = { bad: nameBad.slice(0, 10), badN: nameBad.length, people: all.size, unique: full.size, repeats: again, repeatsNamedFor: kinAgain, namedFor, firstNames: firstFams.size, firstAcross: [...firstFams.values()].filter((f) => f.size > 1).length, families: fams.size, pools,
     villages: S.villages.map((v) => [v.name, v.named ? v.named.line : '', v.parent ? (S.villages.find((u) => u.id === v.parent) || {}).name || '' : '']), villageNamesUnique: new Set(S.villages.map((v) => v.name.toLowerCase())).size === S.villages.length,
     sample: [...all.values()].filter((r) => r.namedFor).slice(0, 3).map((r) => `${r.name} ${r.family}, named for ${r.sex === 'f' ? 'her' : 'his'} ${r.namedFor.kin}`) };
   const cpu = process.cpuUsage(t0);
-  return { names,
+  const daughters = [...vill.values()].filter((v) => v.parent);
+  return { names, firstDaughter: daughters.length ? { name: daughters[0].name, year: +(daughters[0].day / 365).toFixed(1), mum: daughters[0].mum, fromMum: daughters[0].fromMum } : null, hungerBy, rations, strangers: { taken: takenN, refused: refusedN },
     seed, days: DAYS, apart: APART,
     founded: [...vill.values()].filter((v) => v.parent), first: [...vill.values()].filter((v) => !v.parent).map((v) => v.name),
     standing: live.map((v) => [v.name, Math.round(v.x), Math.round(v.z), v.pop]), nn, close, foot, N: S.N,
@@ -115,6 +120,8 @@ for (const r of out) {
   console.log(`  nearest neighbour, m: ${r.nn.map((x) => `${x[0]} ${x[1] ?? '-'}`).join(', ')}`);
   console.log(`  scout trips: ${Object.entries(r.trips).map(([k, n]) => `${n} ${k === 'far' ? 'past the rim' : 'to new ground in the valley'}`).join(', ') || 'none'}`);
   console.log(`  tents: past the rim ${r.tents.field.pitched} pitched, ${r.tents.field.struck} struck or fallen (${r.tents.standing.field} standing); in villages ${r.tents.village.pitched} pitched, ${r.tents.village.struck} struck (${r.tents.standing.village} standing)`);
+  console.log(`  first daughter settlement: ${r.firstDaughter ? `${r.firstDaughter.name}, year ${r.firstDaughter.year}, ${r.firstDaughter.fromMum} m from ${r.firstDaughter.mum}` : 'none in these years'}`);
+  console.log(`  hunger deaths by year: ${Object.entries(r.hungerBy || {}).map(([y, n]) => `y${y} ${n}`).join(', ') || 'none'}; lean rations begun ${(r.rations || []).length} times${(r.rations || []).length ? ` (days ${r.rations.slice(0, 8).join(', ')})` : ''}; strangers taken in ${r.strangers?.taken ?? '-'}, sent on ${r.strangers?.refused ?? '-'}`);
   console.log(`  living: ${r.alive}; by year: ${r.years.map((y) => `y${y.year} ${y.alive} in ${y.villages}`).join(', ')}`);
   console.log(`  deaths by cause: ${Object.entries(r.deaths).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`);
   if (r.names) {

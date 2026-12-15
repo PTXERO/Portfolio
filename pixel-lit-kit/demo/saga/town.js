@@ -931,7 +931,7 @@ export function installTown(C) {
       if (p.coat <= 0 && W.base < 8) gripe(p, 'cold', 0.08);
     }
     C.roofDaily(v);
-    if ((S.gen || 1) >= 2) tentsDaily(v, wet);
+    if ((S.gen || 1) >= 2) { tentsDaily(v, wet); C.rationDaily(v); }
     if (cal.doy >= 330 || cal.doy <= 95) { const fields = S.buildings.filter((b) => b.v === v.id && b.kind === 'field').length; if (fields < fieldsWanted(v)) for (const p of farmers) { gripe(p, 'seed', 0.5); if (p.gripe.seed >= 1) note(p, `${fields} fields will not feed ${v.pop} of us. We need ${fieldsWanted(v)}.`); } }
     // feast days
     const fest = C.festivalToday(v);

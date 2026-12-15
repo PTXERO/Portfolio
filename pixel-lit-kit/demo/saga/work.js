@@ -457,7 +457,7 @@ export function installWork(C) {
   // Carrying something home: straight to a building that is waiting for it if there is one, otherwise to the store. Wood
   // goes to the store first while it holds less than the fire's keep (fireKeep): the fire is not left cold for a wall.
   function bring(p) {
-    if (!p.carry) return; const v = village(p.village), res = p.carry[0], task = p.task;
+    if (!p.carry) return; const v = village(p.village), res = p.carry[0], task = p.task; C.took(v, res, p.carry[1]);
     const b = (res === 'wood' || res === 'stone' || res === 'thatch') && (res !== 'wood' || v.stock.wood >= fireKeep(v)) && best(S.buildings.filter((x) => x.v === v.id && x.prog < 1 && !x.gave && (needOf(x)[res] || 0) > (x.got[res] || 0)), (x) => ((needBy(x, x.step)[res] || 0) > (x.got[res] || 0) ? 30 : 0) - dist(x.x, x.z, p.x, p.z));
     if (b) { const to = pileAt(b); task.steps.push(['go', to[0], to[1] + 0.3], ['do', 3, 'lift'], ['fx', 'deliver', b.id]); p.say = `Taking this straight to ${whose(b)}.`; }
     else { const to = spot(v, FOODISH[res] ? 'food' : res); task.steps.push(['go', to[0], to[1]], ['do', 3, 'lift'], ['fx', 'give']); }

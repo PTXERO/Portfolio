@@ -1132,7 +1132,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (!f && where === 'pot' && EAT.some((k) => st[k] >= 1)) { note(p, 'The pot is empty.'); p.say = 'The pot is empty.'; p.task.steps.splice(p.task.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store', 1]); return; }
     if (!f) f = EAT.find((k) => st[k] >= 1);
     if (!f) { note(p, 'There is nothing left in the store.'); think(p, 'hungry', -0.12, 20, v.cond.famine); return false; }
-    st[f]--; p.meal = f;
+    st[f] -= bowl(v); p.meal = f;
   };
   // At the pot (it is in plain sight from where it is served): a bowl is taken out there and then, if there is a bowl in it,
   // and "Taking a bowl from the pot." is said while it is lifted out; so the line is never said over a pot with less than a
@@ -1140,11 +1140,13 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // lifting is not done, and they go on to the store for something that needs no cooking. (A plan made by an older build
   // says the line with an fx say step and serves after the lifting: see FX.say, and FX.serve's task.bowl.)
   const BOWL = 'Taking a bowl from the pot.';
+  // (build 63, the second land) on lean rations a bowl is two thirds of one (wild.js C.lean)
+  const bowl = (v) => ((S.gen || 1) >= 2 && v.cond.ration ? C.LEAN : 1);
   FX.ladle = (p) => {
     const v = village(p.village), st = v.stock, t = p.task; look(p, v, true);
     let k = t.i + 1; const lift = [];
     for (; k < t.steps.length; k++) { const s = t.steps[k]; if (s[0] === 'do' && s[2] === 'lift') lift.push(s); else if (!(s[0] === 'fx' && s[1] === 'serve' && s[2] === 'pot')) break; }
-    if (st.stew >= 1) { st.stew--; p.meal = 'stew'; t.bowl = 1; p.say = BOWL; t.steps.splice(t.i + 1, k - t.i - 1, ...lift); return; }
+    if (st.stew >= 1) { st.stew -= bowl(v); p.meal = 'stew'; t.bowl = 1; p.say = BOWL; t.steps.splice(t.i + 1, k - t.i - 1, ...lift); return; }
     t.steps.splice(t.i + 1, k - t.i - 1);
     if (!EAT.some((x) => st[x] >= 1)) { note(p, 'There is nothing left in the store.'); think(p, 'hungry', -0.12, 20, v.cond.famine); return false; }
     note(p, 'The pot is empty.'); p.say = 'The pot is empty.'; t.steps.splice(t.i + 1, 0, ['go', ...C.yardAt(v, ((p.id % 5) - 2) * 0.35, 0.2)], ['fx', 'serve', 'store', 1]);
@@ -1152,6 +1154,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   FX.ate = (p) => {
     const v = village(p.village), f = p.meal || 'grain'; settle(p); p.meal = null; C.sickAte(p, f);
     p.need.food = Math.min(1, p.need.food + 0.3 + 0.08 * FOODS[f]);
+    if ((S.gen || 1) >= 2 && v.cond.ration) { think(p, 'lean', -0.05, 20, v.cond.ration); note(p, 'A thin bowl. We are on lean rations till the harvest.'); }
     if (f === 'stew') { if (v.porridge > 0.75) { if (v.stock.grain > 40) gripe(p, 'bread', 0.035); } else think(p, 'meal', 0.04, 14); }
     else if (f === 'bread') think(p, 'meal', 0.04, 14);
     // ("Nobody had cooked." only when the pot is empty and none has been cooked since sunrise: those eating by the fire see a pot made)

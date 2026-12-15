@@ -276,6 +276,7 @@ rule('town-named', { kind: 'event', sev: 'false', tpl: '(the village card) Named
 rule('name-shared', { kind: 'event', sev: 'false', tpl: '(a person\'s name) {P} {F}', claim: 'no full name (first and family name) is borne by two people of the valley, the living, the dead and those who left counted, unless the later was named for a dead relative of that name and everyone who bore it before was dead by the time the later was born (build 63: a first name alone may come again in another family)' });
 rule('named-for', { kind: 'event', sev: 'false', tpl: '(the person card, the chronicle) Named for her grandmother {P} {F}. / born to {Q} and {R}, named for his uncle {P}', claim: 'the relative is dead (not gone from the valley), died before the child was born, bears the child\'s first name and is of the child\'s sex, and is that to the child: a grandparent (a parent\'s parent), a great-grandparent, an aunt or uncle (another child of a parent\'s mother or father) or an older brother or sister (another child of the mother), as the records of births have it' });
 rule('stranger-winter', { kind: 'event', sev: 'false', tpl: '(chronicle) A stranger came out of the wild and asked {V} for a place at the fire. {P} sent them on: with N more mouths the store would have lasted D days, and the next harvest is H days off.', claim: 'H is the days to the 150th day of the year; from then to the 240th it is said only once no field of {V} still has corn growing or ripe in it, and is then the days to the 150th day of the next year; and D (the store over its eaters with the new mouths, 3.05 a day each, as the checker counts it) falls short of H and fourteen more (build 63)' });
+rule('ration', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} went on lean rations: the store would last D days at full bowls, and the next harvest is H days off. / {V} is back on full bowls: the harvest is coming in / the store will last D days, and the next harvest is H days off. (and a meal on them: "A thin bowl. We are on lean rations till the harvest.")', claim: 'begun only while the store, at 3.05 a day for each eater, falls short of the next harvest (as stranger-winter counts it) and fourteen days more; ended only once the harvest is coming in or the store will last to it with thirty days to spare; and while they last, a bowl from the store or the pot is two thirds of one (build 63)' });
 rule('canvas-why', { kind: 'why', sev: 'false', tpl: 'strike {P}\'s old tent · {P}\'s household moved into the new hut / nobody sleeps in it any more / patch {P}\'s tent · the canvas of {P}\'s tent has sagged and worn thin in N days / (a hut\'s carrying or building) · {P}\'s household still sleeps under canvas, and ... / (a hut\'s last step) · ..., with a clay hearth: no stone was left to break within reach of {V}', claim: 'clay hearth: no rock with stone in it stands within 62 m of {V}\'s fire (as the quarry looks), and {V} is mine; struck: nobody sleeps in that tent now; patched: someone sleeps in it, it is not patched, and it was pitched N whole days ago (20 or more); under canvas: {P} lives, the hut is theirs, their home is a tent, and their village has three huts or more standing' });
 rule('leave-said', { kind: 'say', sev: 'false', tpl: 'Leaving {V} for the ground {W}: {reasons}. / Leaving {V} for new ground: my mother goes. / Leaving {V} for good: {why}. / Leaving {V} for {U}: {why}. (and the reason: go and settle / leave the valley / go and live elsewhere · {reasons})', claim: 'I am one of those leaving by that line (settling with the party, walking out of the valley, gone to live in {U}), and the reasons are mine as that line keeps them' });
 rule('stay-said', { kind: 'mind', sev: 'false', tpl: 'Staying in {V}: {why}.', claim: 'thought as the party leaves: I am of {V} and not of the party, and the reason is mine as the line of the leaving keeps it, and holds (as journey-why)' });
@@ -3092,8 +3093,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function look63() {
     if (!init63) { init63 = true; for (const q of S.people) { seen63.add(q.id); const k = `${q.name} ${q.family}`; full63.set(k, [...(full63.get(k) || []), q]); } for (const id in S.dead) if (!seen63.has(+id)) { seen63.add(+id); const q = S.dead[id], k = `${q.name} ${q.family}`; full63.set(k, [...(full63.get(k) || []), q]); } for (const v of S.villages) vill63.add(v.id); }
     for (let i = S.events.length - 1; i >= 0 && S.events[i].id > ev63; i--) {
-      const e = S.events[i]; if (e.type !== 'refused' || !e.d || e.d.next == null) continue; const v = S.villages.find((u) => u.id === e.v); if (!v) continue;
-      event('stranger-winter', CHRON63, e.text, chkStrangerWinter(S, e, C.calendar().doy, S.buildings.filter((b) => b.v === v.id && b.kind === 'field'), C.eaters(v), C.foodOf(v)), null);
+      const e = S.events[i]; if (!e.d || e.d.next == null || !['refused', 'ration', 'ration-end'].includes(e.type)) continue; const v = S.villages.find((u) => u.id === e.v); if (!v) continue;
+      const fl = S.buildings.filter((b) => b.v === v.id && b.kind === 'field');
+      if (e.type === 'refused') event('stranger-winter', CHRON63, e.text, chkStrangerWinter(S, e, C.calendar().doy, fl, C.eaters(v), C.foodOf(v)), null);
+      else event('ration', CHRON63, e.text, chkRation(e, C.calendar().doy, fl, C.eaters(v), C.foodOf(v)), null);
     }
     if (S.events.length) ev63 = Math.max(ev63, S.events[S.events.length - 1].id);
     for (const v of S.villages) if (!vill63.has(v.id)) { vill63.add(v.id); event('town-unique', CHRON63, v.name, chkTownUnique(S), null); if (v.named) event('town-named', CHRON63, v.named.line, chkTownNamed(S, v), null); }
@@ -4295,8 +4298,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       ok('name-shared: Maewen Ashbrook again with no relative named for fails; named for her grandmother Maewen Ashbrook, dead, passes; with the grandmother alive it fails', s1?.[0] === 'unexplained' && s2 === null && s3?.[0] === 'alive', JSON.stringify([s1, s2, s3]));
       const n1 = chkNamedFor(Sd, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, anyx), n2 = chkNamedFor(Sd, { ...kid, namedFor: { id: 10, kin: 'aunt' } }, anyx), n3 = chkNamedFor({ dead: { 10: { ...gm, died: 60 } } }, { ...kid, namedFor: { id: 10, kin: 'grandmother' } }, anyx), n4 = chkNamedFor(Sd, { ...kid, sex: 'm', namedFor: { id: 10, kin: 'grandmother' } }, anyx);
       ok('named-for: "her grandmother Maewen" passes; "her aunt", a grandmother dead after the birth, or a boy named for her, fail', n1 === null && n2?.[0] === 'kin' && n3?.[0] === 'after' && n4?.[0] === 'sex', JSON.stringify([n1, n2, n3, n4]));
-      const sw = (t) => ({ type: 'refused', text: `A stranger came out of the wild and asked Emberwick for a place at the fire. Ash sent them on: with one more mouth ${t}` });
-      const w1 = chkStrangerWinter(null, sw('the store would have lasted 100 days, and the next harvest is 315 days off.'), 200, [], 9, 3050), w2 = chkStrangerWinter(null, sw('the store would have lasted 100 days, and the next harvest is 315 days off.'), 200, [{ stage: 'ripe' }], 9, 3050), w3 = chkStrangerWinter(null, sw('the store would have lasted 400 days, and the next harvest is 315 days off.'), 200, [], 9, 12200);
+      const sw = (t) => ({ type: 'refused', d: { hands: 0 }, text: `A stranger came out of the wild with twelve measures of food and asked Emberwick for a place at the fire. Ash sent them on: with one more mouth ${t}` });
+      const w1 = chkStrangerWinter(null, sw('the store would have lasted 100 days even on lean rations, and the next harvest is 315 days off.'), 200, [], 9, 2123), w2 = chkStrangerWinter(null, sw('the store would have lasted 100 days even on lean rations, and the next harvest is 315 days off.'), 200, [{ stage: 'ripe' }], 9, 2123), w3 = chkStrangerWinter(null, sw('the store would have lasted 400 days even on lean rations, and the next harvest is 315 days off.'), 200, [], 9, 8528);
+      const r1 = chkRation({ type: 'ration', text: 'Emberwick went on lean rations: the store would last 100 days at full bowls, and the next harvest is 315 days off.' }, 200, [], 10, 3050), r2 = chkRation({ type: 'ration', text: '' }, 200, [], 10, 30500), r3 = chkRation({ type: 'ration-end', text: 'Emberwick is back on full bowls: the harvest is coming in.' }, 200, [], 10, 3050);
+      ok('ration: lean rations on a store of 100 days, the harvest 315 off, pass; on a store of 1000 days fail; "the harvest is coming in" with the corn all in fails', r1 === null && r2?.[0] === 'enough' && r3?.[0] === 'not-in', JSON.stringify([r1, r2, r3]));
       ok('stranger-winter: sent on in the autumn with the corn all in and 100 days of store passes; with corn still ripe in a field, or a store of 400 days, it fails', w1 === null && w2?.[0] === 'next-harvest' && w3?.[0] === 'enough', JSON.stringify([w1, w2, w3]));
       const S = createSim({ seed: 11, gen: 2 }).S;      // (a world of the second land, just begun: its first village)
       ok('town-named: a world of the second land begins with a village named for something', !!(S.villages[0] && S.villages[0].named), S.villages[0] ? S.villages[0].name : 'none');
@@ -4354,12 +4359,24 @@ function chkTownNamed(S, v) {
 }
 // A stranger sent on for the winter: the days to the next harvest as the checker reads the calendar and the fields
 function chkStrangerWinter(S, e, doy, fields, eaters, food) {
-  const m = e.text.match(/the store would have lasted (\d+) days, and the next harvest is (.+?) days off\.$/); if (!m) return null;
-  const H = doy < 150 ? 150 - doy : doy >= 240 ? 365 + 150 - doy : fields.some((b) => b.stage === 'grow' || b.stage === 'ripe') ? 0 : 365 + 150 - doy;
-  if (!H || NUM(H) !== m[2]) return ['next-harvest', `the next harvest is ${H} days off`];
-  const n = /one more mouth/.test(e.text) ? 1 : +(e.text.match(/with (\d+) more mouths/) || [])[1], D = food / ((eaters + n) * 3.05);
-  if (Math.abs(D - +m[1]) > 1) return ['days', `the store would have lasted ${D.toFixed(1)} days`];
+  const m = e.text.match(/with (\d+|[a-z -]+) measures of food and asked .* the store would have lasted (\d+) days even on lean rations, and the next harvest is (.+?) days off\.$/); if (!m) return null;
+  const H = harvest63(doy, fields);
+  if (!H || NUM(H) !== m[3]) return ['next-harvest', `the next harvest is ${H} days off`];
+  const n = /one more mouth/.test(e.text) ? 1 : +(e.text.match(/with (\d+) more mouths/) || [])[1], carried = n * 12, hands = (e.d && e.d.hands) || 0;
+  if (NUM(carried) !== m[1]) return ['carried', `they came with ${carried}`];
+  const D = (food + carried + hands) / ((eaters + n) * 3.05 * 0.7);
+  if (Math.abs(D - +m[2]) > 1) return ['days', `the store would have lasted ${D.toFixed(1)} days`];
   return D < H + 14 ? null : ['enough', `${D.toFixed(1)} days was enough to reach the harvest`];
+}
+// the days to the next harvest: to the 150th day of the year; from then to the 240th none while corn stands in a field of the
+// village, else to the 150th day of the next year
+function harvest63(doy, fields) { return doy < 150 ? 150 - doy : doy >= 240 ? 365 + 150 - doy : fields.some((b) => b.stage === 'grow' || b.stage === 'ripe') ? 0 : 365 + 150 - doy; }
+// Lean rations begun or ended: the store's days at full bowls against the next harvest, as the checker counts them
+function chkRation(e, doy, fields, eaters, food) {
+  const H = harvest63(doy, fields), D = food / (eaters * 3.05);
+  if (e.type === 'ration') { if (!H) return ['harvest-in', 'the harvest is coming in']; if (D >= H + 14 + 1) return ['enough', `the store lasts ${D.toFixed(1)} days at full bowls, the harvest ${H} days off`]; const m = e.text.match(/ (\d+|[a-z -]+) days at full bowls, and the next harvest is (.+?) days off\.$/); if (m && NUM(H) !== m[2]) return ['next-harvest', `the next harvest is ${H} days off`]; return null; }
+  if (e.type === 'ration-end') { if (/the harvest is coming in/.test(e.text)) return H ? ['not-in', `the next harvest is ${H} days off`] : null; return D + 1 >= H + 30 ? null : ['short', `the store lasts ${D.toFixed(1)} days, the harvest ${H} days off`]; }
+  return null;
 }
 // What r is to child c, by the records of births: the words that are true
 function kinOf63(c, r, any) {
