@@ -36,7 +36,9 @@
 //                          set against ensemble.json: within the chaos, or which headline statistics moved; about five
 //                          minutes on four cores)
 // --dir is the sim that makes the measuring fixtures, golden.json, ensemble.json, ensemble-calib.json and rnd-stream.json
-// (default demo/saga): they record the world of build WORLD (59, the last build to remake them, and its hotfix again: a small child
+// (default demo/saga): they record the world of build WORLD (59; golden.json's G3 digests from day 15 were made again by
+// build 64 for its words alone: G3's lines call a place a settlement, and its world at day 25 saved by build 64 is build 63's
+// byte for byte once the words are put back as tools/saga-bench.mjs BENCH_WORDS=63 puts them; the last build to remake them, and its hotfix again: a small child
 // and the mother and father raising them hold each other dear; before the hotfix: words alone take a regard
 // no lower than -0.5, words do not hold back a grudge's cooling, and one holding four grudges takes up another over
 // words at half the pace, so the worlds live otherwise; before it build 58: build 57's roofs and the weather true to the hour's warmth, no storm in a frost, and no peace made in the middle of a talk; before it build 51: grudges, a fight's chance rising with them, and G3 moved to seed 43, the first after 36 whose span still has a birth and a death; before it build 45: keeping apart from the

@@ -107,7 +107,7 @@ const FREEZE = () => {
   const y3 = zlib.gunzipSync(fs.readFileSync(path.join(root, 'test/fixtures/saga-b24-y3.json.gz'))).toString('utf8'), skips = {};
   worlds.y3 = y3;
   for (const n of SKIPS) {
-    const h = createSim({ state: y3 }), d = createSim({ state: y3 }); let fell = h.S.weather.kind === 'snow';
+    const h = createSim({ state: y3 }), d = createSim({ state: y3 }); h.takeUp(); d.takeUp(); let fell = h.S.weather.kind === 'snow';
     for (let i = 0; i < n * 24; i++) { h.stepMs(MS); const W = h.S.weather; if (W.kind === 'snow') fell = true; else if (W.base >= 0) fell = false; }
     for (let i = 0; i < n; i++) d.stepMs(24 * MS);
     const W = h.S.weather; skips[n] = { fell, white: fell && W.base < 0, hash: d.hash(), hourHash: h.hash(), label: `${h.calendar().label}, ${(h.S.t % 24).toFixed(2)} h, ${W.kind}, warmth ${W.base.toFixed(1)}` };
@@ -159,6 +159,7 @@ const FREEZE = () => {
         Object.assign(out, { n: roofs.length, snowy: roofs.filter((e) => (e.look || '').endsWith('snow')).length, ground: +wv.snow.toFixed(2) });
         // the truth, in this engine: the kept world lived the same days an hour at a time (the snow) and in day strides
         const { createSim, MS } = await import(`./demo/saga/sim.js${stamp}`), text = await (await fetch('/hl/y3')).text(), h = createSim({ state: text }), d = createSim({ state: text });
+        h.takeUp(); d.takeUp();                                                    // (build 64: a world kept by an older build has its standings taken up as it opens)
         let fell = h.S.weather.kind === 'snow';
         for (let i = 0; i < n * 24; i++) { h.stepMs(MS); const W = h.S.weather; if (W.kind === 'snow') fell = true; else if (W.base >= 0) fell = false; }
         for (let i = 0; i < n; i++) d.stepMs(24 * MS);
