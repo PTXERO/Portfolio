@@ -326,6 +326,9 @@ export class Valley extends DurableObject {
   // (each turn of the hour lands exactly on the hour, for the tally). Returns what it did.
   async live(budget) {
     const S = this.sim.S, t0 = Date.now(), m0 = S.ms; let hours = 0, kept = false;
+    // (build 64.1) an open valley that was already running when build 64 came, and so never brought back, takes its
+    // standings up here once instead, and is kept at once with them
+    if (this.v.state !== 'growing' && S.lvAt == null && this.sim.takeUp()) { console.log(`valley ${this.v.epoch}: standings taken up at ${S.ms}`); await this.keep(false, true); }
     if (this.real && this.v.state === 'growing') this.v.lead = Math.max(this.v.lead, RC.aligned(this.now(), this.v.opens));      // (the date it opens on moves on while it grows)
     let goal = this.goal(t0);
     while (S.ms < goal) {
