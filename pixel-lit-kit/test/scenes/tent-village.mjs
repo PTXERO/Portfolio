@@ -1,7 +1,8 @@
 // A tent pitched and struck in a village of the second land (build 62): a household finds itself without a roof, so a
 // tent is marked out for it and pitched (pegs driven, the canvas pulled up), and the household sleeps in it. Once the
-// household is back under a roof of its own, the tent stands empty: the morning round marks it to be struck, with the
-// reason, and somebody pulls the pegs and rolls up the canvas.
+// household is back under a roof (its own hut, standing empty, which it takes again at the morning round, or put back by
+// the scene), the tent stands empty: it is marked to be struck, with the reason, and somebody pulls the pegs and rolls up
+// the canvas.
 export default {
   name: 'tent-village',
   about: 'canvas-why and the tent of a village: pitched for a household with no roof, lived in, then struck by hand when nobody sleeps in it any more, with the reason given.',
@@ -35,7 +36,7 @@ export default {
       ['a household was put out of doors and a tent marked out for it', !!m.p && !!m.tent, `${m.p} tent ${m.tent}`],
       ['the tent was pitched, pegs driven (the pitch act)', m.pitchAct > 0 && /pitched a tent/.test(m.built), `${m.pitchAct} looks pitching; ${m.built}`],
       ['the household slept in it', m.livedIn > 0, `${m.livedIn} looks living in it`],
-      ['once empty, it was marked to be struck with the reason', m.marked === 'nobody sleeps in it any more', m.marked || 'not marked'],
+      ['once empty, it was marked to be struck with the reason (nobody sleeps in it, or the household moved under a roof)', /^nobody sleeps in it any more$|'s household moved into /.test(m.marked), m.marked || 'not marked'],
       ['somebody struck it, pegs pulled and canvas rolled (the strike act)', !!m.struck && m.strikeAct > 0, `${m.strikeAct} looks striking; struck ${m.struck ? api.clockText(m.struck) : 'never'}`],
       ['canvas-why read the reason, and found nothing false', api.rule('canvas-why').looks >= 1 && api.rule('canvas-why').bad === 0, JSON.stringify(api.rule('canvas-why'))],
     ];
