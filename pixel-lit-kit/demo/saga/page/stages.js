@@ -3,10 +3,10 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF } from './props.js?b=59';
-import { seenOnly } from '../../../src/bake.js?b=59';
-import { BUILD } from '../build.js?b=59';
-import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=59';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF } from './props.js?b=60';
+import { seenOnly } from '../../../src/bake.js?b=60';
+import { BUILD } from '../build.js?b=60';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=60';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#7c6747', '#574631'], LEAF = '#4a3426', WETCLAY = '#6e4434', CUT = '#c9a877';

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../../life/props.js?b=59';
-import { makeFire, makeStone } from '../../models.js?b=59';
-import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../../foliage.js?b=59';
+import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine } from '../../life/props.js?b=60';
+import { makeFire, makeStone } from '../../models.js?b=60';
+import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../../foliage.js?b=60';
 
 // Props, buildings, plants and animals for Emberwick Saga. Same rules as every
 // model in the kit: plain geometry, flat colours, a `kind` per mesh.
@@ -669,4 +669,59 @@ export function makeStar(dug = 0) {
   for (const [x, y, z, s] of [[0.1, 0.3, 0.08, 0.1], [-0.14, 0.2, 0.12, 0.08], [0.3, 0.08, -0.2, 0.07], [-0.36, 0.07, -0.1, 0.06], [0.05, 0.1, 0.4, 0.05]]) put(root, part(new THREE.IcosahedronGeometry(s, 0), P.star, 'glow'), x, y, z);
   for (const [x, z] of [[0.45, 0.25], [-0.3, 0.4], [-0.2, -0.42]]) put(root, part(new THREE.IcosahedronGeometry(0.07, 0), P.azure, 'metal'), x, 0.06, z);
   return { object: root };
+}
+
+// --- past the rim (build 60) --------------------------------------------------------------------------------------------
+// A lean-to at a logging camp: two forked posts, a ridge pole, poles leaned against it and boughs laid over them, open to
+// the fire on the +Z side; a bed of bracken under it.
+export function makeLeanTo() {
+  const root = new THREE.Group();
+  for (const s of [-1, 1]) { const p = put(root, cyl(0.045, 0.055, 1.15, P.timberDark, 6), s * 0.75, 0.57, 0.25); p.rotation.z = s * 0.05; }
+  const ridge = put(root, cyl(0.04, 0.04, 1.7, P.timber, 6), 0, 1.12, 0.25); ridge.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 7; i++) { const x = -0.72 + i * 0.24, pole = put(root, cyl(0.03, 0.035, 1.38, P.timberLight, 5), x, 0.58, -0.2); pole.rotation.x = -0.62; }
+  for (let i = 0; i < 6; i++) { const x = -0.6 + i * 0.24, b = put(root, part(lump(0.26, 1, 0.45, i + 3), P.pine[1 + (i % 3)]), x, 0.66 - (i % 2) * 0.05, -0.18); b.scale.set(1.1, 0.42, 1.9); b.rotation.x = -0.62; }
+  put(root, box(1.3, 0.06, 0.7, '#7a6a3c'), 0, 0.03, -0.05);
+  return { object: root };
+}
+// A rough fire ringed with stones, lit (frames 0-5, the tongues never twice the same) or cold (frame 6: ash and black ends).
+export function makeCampFire() {
+  const root = new THREE.Group(), lit = put(root, new THREE.Group()), cold = put(root, new THREE.Group()), tongues = [];
+  for (let i = 0; i < 7; i++) { const a = i * TAU / 7; put(root, part(lump(0.09, 0, 0.35, i), '#6e6a66'), Math.cos(a) * 0.34, 0.05, Math.sin(a) * 0.3); }
+  for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + 0.3, l = put(root, cyl(0.04, 0.04, 0.5, P.timberDark, 5), Math.cos(a) * 0.08, 0.07, Math.sin(a) * 0.08); l.rotation.z = Math.PI / 2 - 0.25; l.rotation.y = a; }
+  put(lit, cyl(0.16, 0.2, 0.04, '#e2551c', 8, 'glow'), 0, 0.06, 0);
+  [[0, 0, 0.13, 0.5, P.ember], [0.06, 0.05, 0.07, 0.34, P.flame], [-0.07, 0.02, 0.07, 0.3, P.flame], [0.02, -0.06, 0.06, 0.26, '#ff5a1e']].forEach(([x, z, r, h, c], i) => { const m = put(lit, part(new THREE.ConeGeometry(r, h, 5), c, 'glow'), x, h / 2 + 0.06, z); tongues.push([m, h, i]); });
+  put(cold, cyl(0.2, 0.22, 0.03, '#5a5552', 8), 0, 0.04, 0);
+  const pose = (_, t) => {
+    const f = Math.round(t * 7) % 7; lit.visible = f < 6; cold.visible = f === 6; const a = (f / 6) * TAU;
+    for (const [m, h, i] of tongues) { const k = 1 + 0.25 * Math.sin(a + i * 1.7); m.scale.set(1, k, 1); m.position.y = h * k / 2 + 0.06; m.rotation.y = a * (i % 2 ? 1 : -1); }
+  };
+  pose(null, 0);
+  return { object: root, frames: 7, pose };
+}
+// Logs stacked at a camp: frames from a few to a full stack.
+export function makeLogStack() {
+  const root = new THREE.Group(), frames = [];
+  for (let f = 0; f < 4; f++) {
+    const g = put(root, new THREE.Group()), rows = f + 1;
+    for (let r = 0; r < rows; r++) for (let i = 0; i < 4 - (r % 2); i++) { const l = put(g, cyl(0.1, 0.1, 1.2, i % 2 ? P.timber : P.timberLight, 7), -0.33 + i * 0.22 + (r % 2) * 0.11, 0.1 + r * 0.18, 0); l.rotation.x = Math.PI / 2; put(g, cyl(0.085, 0.085, 0.01, '#c9a877', 7), -0.33 + i * 0.22 + (r % 2) * 0.11, 0.1 + r * 0.18, 0.605).rotation.x = Math.PI / 2; }
+    frames.push(g);
+  }
+  return states(root, frames);
+}
+// A handcart for logs (kind 0) or a sledge for the snow (kind 1), empty (frame 0) or loaded (frame 1). The shafts point
+// along +Z, toward whoever pulls it; it is drawn behind them.
+export function makeLogCart(kind = 0) {
+  const root = new THREE.Group(), load = put(root, new THREE.Group());
+  const bed = kind ? 0.2 : 0.42;
+  put(root, box(0.62, 0.06, 1.1, P.timberLight), 0, bed, 0);
+  for (const s of [-1, 1]) {
+    put(root, box(0.05, 0.16, 1.1, P.timber), s * 0.31, bed + 0.1, 0);
+    if (kind) { const r = put(root, box(0.06, 0.06, 1.3, P.timberDark), s * 0.27, 0.04, 0.05); r.rotation.x = -0.05; put(root, box(0.05, 0.14, 0.05, P.timberDark), s * 0.27, 0.12, 0.3); put(root, box(0.05, 0.14, 0.05, P.timberDark), s * 0.27, 0.12, -0.35); }
+    else { const w = put(root, cyl(0.32, 0.32, 0.06, P.timberDark, 10), s * 0.38, 0.32, -0.1); w.rotation.z = Math.PI / 2; put(root, cyl(0.07, 0.07, 0.08, P.iron, 6, 'metal'), s * 0.38, 0.32, -0.1).rotation.z = Math.PI / 2; }
+    const sh = put(root, box(0.04, 0.04, 0.8, P.timber), s * 0.24, bed + (kind ? 0.12 : -0.02), 0.85); sh.rotation.x = kind ? -0.15 : 0.32;
+  }
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 3 - r; i++) { const l = put(load, cyl(0.09, 0.09, 1.05, i % 2 ? P.timber : P.timberLight, 7), -0.18 + i * 0.18 + r * 0.09, bed + 0.12 + r * 0.16, -0.02); l.rotation.x = Math.PI / 2; }
+  const pose = (_, t) => { load.visible = Math.round(t * 2) % 2 === 1; };
+  pose(null, 0);
+  return { object: root, frames: 2, pose };
 }

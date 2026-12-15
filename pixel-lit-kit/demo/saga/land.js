@@ -4,7 +4,7 @@
 // again (a few hundred are remembered for whoever keeps looking at the same ground).
 //
 // Inside the valley each piece also sleeps (naps, below). Pure data and functions with no rendering, like world.js.
-import { landRules, regrowRect, WATER, GRASS } from './world.js?b=59';
+import { landRules, regrowRect, WATER, GRASS } from './world.js?b=60';
 
 export const CH = 20;                  // a piece of land is 20 metres (tiles) square; the valley of 120 is six by six
 export const MARGIN = 10;              // a villager this near a piece (metres from its edge) keeps it awake
@@ -87,6 +87,28 @@ export function installKnown(C) {
   // the party that chose a place had looked over the land round it
   const told = (folk, x, z) => { const h = Math.floor(S.t); for (let c = 0; c < count; c++) { const cx = (c % n) * CH + CH / 2, cz = ((c / n) | 0) * CH + CH / 2; if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= TOLD + CH / 2) for (const p of folk.slice(0, KNOW)) put(c, p.id, h); } };
   return { been, told, on: true };
+}
+
+// --- the land past the rim (build 60) ------------------------------------------------------------------------------------
+// A world of the second land keeps what its scouts have seen beyond the valley's rim (S.far, far.js): each piece they
+// walked or looked over from where they stood is remembered, like the valley's own pieces, by the last few living people
+// who were there or heard it told at the fire (FAR_KNOW of them), and forgotten when none of them is alive and there
+// within FORGET hours. What grows there is still worked out from position alone (landOf); only what was cut is kept.
+export const FAR_KNOW = 6;
+export const farKey = (cx, cz) => `${cx},${cz}`;
+// is the far piece record r known now? alive(id): is that person living
+export function farKnownOf(S, r, alive) { for (let k = 0; k < r.who.length; k++) if (S.t - r.when[k] < FORGET && alive(r.who[k])) return true; return false; }
+// every far piece known now, as a Set of farKey (empty in a world of the first generation, or one nobody has scouted from)
+export function farKnownSet(S) {
+  const out = new Set(); if (!knownGen(S) || !S.far || !S.far.pc) return out;
+  const alive = aliveIn(S); for (const k in S.far.pc) if (farKnownOf(S, S.far.pc[k], alive)) out.add(k);
+  return out;
+}
+// is the piece (cx, cz) known now, inside the valley or past its rim (far: farKnownSet, mask: knownMask, for many asks)
+export function pieceKnownAt(S, cx, cz, mask = null, far = null) {
+  const n = Math.ceil(S.N / CH);
+  if (cx >= 0 && cz >= 0 && cx < n && cz < n) return mask ? !!mask[cz * n + cx] : knownAt(S, cx * CH + 1, cz * CH + 1);
+  return (far || farKnownSet(S)).has(farKey(cx, cz));
 }
 
 // --- land that sleeps ----------------------------------------------------------------------------------------------------

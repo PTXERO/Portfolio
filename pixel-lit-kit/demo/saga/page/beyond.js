@@ -7,12 +7,16 @@
 // valley, it is not drawn at all and costs nothing. What grows there is drawn with the valley's trees (statics.js), and
 // what a tap there says is told here: land nobody living has been to, and in the valley, land that sleeps.
 import * as THREE from 'three';
-import { createGround, softener } from '../../../src/index.js?b=59';
-import { WATER, SHALLOW, SAND, ROCK } from '../world.js?b=59';
-import { CH, pieceOf, MARGIN } from '../land.js?b=59';
-import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx } from './hub.js?b=59';
-import { ground, BLADES, FLOWERS } from './groundview.js?b=59';
-import { landNow } from './statics.js?b=59';
+import { createGround, softener } from '../../../src/index.js?b=60';
+import { WATER, SHALLOW, SAND, ROCK } from '../world.js?b=60';
+import { CH, pieceOf, MARGIN, farKey, farKnownSet } from '../land.js?b=60';
+import { farTrees, grownOf } from '../far.js?b=60';
+import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx, wx, time, registerStatic, light } from './hub.js?b=60';
+import * as P from './props.js?b=60';
+import { sheet, place, kill } from './sheets.js?b=60';
+import { people as copy } from './news.js?b=60';
+import { ground, BLADES, FLOWERS } from './groundview.js?b=60';
+import { landNow } from './statics.js?b=60';
 
 const SLOTS = 8, W = SLOTS * CH, MR = 4, PAD = 3, SIDE = CH + 2 * PAD;       // pieces across the wrapped map; tiles; map pixels to a tile; tiles of margin a piece is softened with
 const SHARED = ['uBlade', 'uFlower', 'uFlowerCount', 'uSoil', 'uPress', 'uSnow', 'uMaxH', 'uCols', 'uTuftField', 'uTuftTone'];
@@ -92,7 +96,13 @@ function landLine(x, z) {
   if (!S) return null;
   if (x < 0 || z < 0 || x >= N || z >= N) {
     const L = landNow(), [k] = L.tileAt(x, z), what = k === WATER ? 'Water' : k === SHALLOW ? 'Shallow water' : k === SAND ? 'Sand' : k === ROCK ? 'Rock' : 'Grass';
-    return `${what}, past the rim of the valley. No one living has been here, or heard of it from anyone who has: the land goes on as it was born, and nobody can go there yet.`;
+    // (build 60) known past the rim: who walked it first, and what stood there when last looked at
+    const r = S.far && S.far.pc && S.far.pc[farKey(pieceOf(x), pieceOf(z))];
+    if (r && farKnownSet(S).has(farKey(r.cx, r.cz))) {
+      const by = sim.person(r.by), here = farTrees(S, L.piece(r.cx, r.cz), r), cut = here.filter((t) => t.cut).length, grown = grownOf(here).length;
+      return `${what}, past the rim of the valley. ${by ? by.name : 'A scout'} first walked here ${sinceWords(r.t)}. ${grown ? `${grown} grown ${grown === 1 ? 'tree stands' : 'trees stand'} on this piece` : 'No grown tree stands on this piece'}${cut ? `; ${cut} ${cut === 1 ? 'was' : 'were'} felled and ${cut === 1 ? 'is' : 'are'} growing back` : ''}.`;
+    }
+    return `${what}, past the rim of the valley. No one living has been here, or heard of it from anyone who has: the land goes on as it was born.`;
   }
   const n = sim.napAt ? sim.napAt(x, z) : null; if (!n) return null;
   // (land asleep is the server's own saving of work, invisible on the ground: a tap says nothing of it)
@@ -103,7 +113,37 @@ function sinceWords(t) {
   try { const w = sim.story && sim.story.ago ? sim.story.ago(t) : null; if (w && w.full) return `${w.full} (${w.rel})`; } catch { /* the plain words below */ }
   return days < 1 ? 'earlier today' : days === 1 ? 'yesterday' : `${days} days ago`;
 }
+// --- what people have made past the rim (build 60): a camp's lean-to, its stacked logs, the fires of a camp and of scouts
+// sleeping rough, and the handcart or sledge behind whoever pulls one ------------------------------------------------------
+// A fire is lit when it was lit within the last twelve hours (a camp's at dusk, a scout's camp as they lay down: far.js);
+// its ashes lie cold for three days after.
+function fires(S) {
+  const out = [], F = S.far; if (!F) return out;
+  for (const c of F.camps) if (c.fire && S.t - c.fire < 72) out.push({ key: `c${c.id}:${c.fire}`, x: c.x, z: c.z + 0.6, lit: S.t - c.fire < 12 && !c.shut });
+  for (const t of S.trips || []) if (t.kind === 'far') for (const [x, z, h] of t.camps) if (S.t - h < 72 && S.t >= h) out.push({ key: `t${t.id}:${h}`, x, z, lit: S.t - h < 12 });
+  return out;
+}
+let fireList = [], fireAt = -1;
+const firesNow = () => { if (fireAt !== S.t) { fireList = fires(S); fireAt = S.t; } return fireList; };
+const carts = new Map();
+function pulled() {
+  if (!S) return; const seen = new Set();
+  for (const p of copy.values()) {
+    if (p.carry !== 'cart' && p.carry !== 'sledge') continue; seen.add(p.id);
+    const k = `${p.id}:${p.carry}`; let e = carts.get(p.id);
+    if (e && e.k !== k) { kill(e.s); e = null; }
+    if (!e) { const sl = p.carry === 'sledge' ? 1 : 0; e = { k, s: place(sheet(`logcart${sl}`, () => P.makeLogCart(sl), 8), p.x, p.z) }; carts.set(p.id, e); }
+    const at = sim.pos(p), h = p.heading || 0, bx = at[0] - Math.sin(h) * 1.25, bz = at[1] - Math.cos(h) * 1.25;
+    e.s.position.set(wx(bx), 0, wx(bz)); e.s.face(h); e.s.frame(p.load > 0 ? 1 : 0); e.s.off = !!p.in;
+  }
+  for (const [id, e] of carts) if (!seen.has(id)) { kill(e.s); carts.delete(id); }
+}
 export function installPage() {
   frame(101, 'beyond', step);
+  frame(55, 'carts', pulled);
   teller(95, landLine);
+  registerStatic('leanto', { each: (S) => (S.far?.camps || []).filter((c) => c.lean), place: (c) => [c.x, c.z - 1.1], key: (c) => c.id, make: () => ['leanto', P.makeLeanTo] });
+  registerStatic('logstack', { each: (S) => (S.far?.camps || []).filter((c) => c.logs >= 1), place: (c) => [c.x + 0.9, c.z - 0.5], key: (c) => c.id, make: () => ['logstack', P.makeLogStack], frame: (c) => (c.logs < 5 ? 0 : c.logs < 12 ? 1 : c.logs < 25 ? 2 : 3) });
+  registerStatic('campfire', { each: firesNow, place: (f) => [f.x, f.z], key: (f) => f.key, make: () => ['campfire', P.makeCampFire], dirs: 1, opts: { glow: 1.8 }, frame: (f) => (f.lit ? Math.floor(time * 7) % 6 : 6) });
+  light('campfire', (v, add) => { for (const f of firesNow()) if (f.lit) { const k = (1 + 1.6 * v.dark) * (0.8 + 0.2 * Math.sin(time * 11 + f.x)); add([wx(f.x), 0.8, wx(f.z), 1.4 * k, 0.6 * k, 0.16 * k, 6]); } });
 }

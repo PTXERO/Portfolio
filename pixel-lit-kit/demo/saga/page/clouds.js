@@ -11,9 +11,9 @@
 // nobody standing on known ground is ever under it. What the picture shows is read back the same way for the tests
 // (fogAt).
 import * as THREE from 'three';
-import { knownMask, CH, pieceOf } from '../land.js?b=59';
-import { S, N, HALF, stage, view, frame, time, sx, teller } from './hub.js?b=59';
-import { airNow } from './weatherview.js?b=59';
+import { knownMask, farKnownSet, farKey, CH, pieceOf } from '../land.js?b=60';
+import { S, N, HALF, stage, view, frame, time, sx, teller } from './hub.js?b=60';
+import { airNow } from './weatherview.js?b=60';
 
 const MW = 32, H = 7.5;                                  // pieces across the map of what is known round the picture; the sheet's height (m)
 let mesh = null, mask = null, ox = NaN, oz = NaN, known = null, knownAt = -1, drift = new THREE.Vector2(), shownKey = '', uni = null;
@@ -63,14 +63,16 @@ function make() {
 }
 // What is known, as the picture draws it: worked out afresh twice a second of the picture (and whenever another world is
 // bound), from the world's own record.
-function knownNow() { if (!known || time - knownAt > 0.5 || time < knownAt) { known = knownMask(S); knownAt = time; } return known; }
+// (build 60: and the pieces past the rim that scouts walked or told of, land.js farKnownSet)
+let farKn = new Set(), farStr = '';
+function knownNow() { if (!known || time - knownAt > 0.5 || time < knownAt) { known = knownMask(S); farKn = farKnownSet(S); farStr = [...farKn].sort().join(';'); knownAt = time; } return known; }
+const knownPiece = (kn, n, px, pz) => (px < 0 || pz < 0 || px >= n || pz >= n ? farKn.has(farKey(px, pz)) : !!kn[pz * n + px]);
 const nK = () => Math.ceil(N / CH);
-// Is the ground at tile (x, z) under cloud? Off the valley, always (nobody living has been past its rim); in it, when
-// its piece is not known.
+// Is the ground at tile (x, z) under cloud? When its piece is not known: in the valley, nobody living remembers it; past
+// its rim, nobody living walked it or heard it told of by one who did (build 60).
 export function fogAt(x, z) {
   if (!S) return false; const cx = pieceOf(x), cz = pieceOf(z), n = nK();
-  if (cx < 0 || cz < 0 || cx >= n || cz >= n) return true;
-  return !knownNow()[cz * n + cx];
+  return !knownPiece(knownNow(), n, cx, cz);
 }
 function step() {
   if (!S || !stage) return;
@@ -80,14 +82,14 @@ function step() {
   // is any unknown land in reach of the picture? (a box round the view, in pieces)
   const ex = Math.abs(r.x) * hw + Math.abs(g.x) * hh, ez = Math.abs(r.z) * hw + Math.abs(g.z) * hh;
   let any = false;
-  for (let qz = pieceOf(fz - ez); qz <= pieceOf(fz + ez) && !any; qz++) for (let qx = pieceOf(fx - ex); qx <= pieceOf(fx + ex); qx++) if (qx < 0 || qz < 0 || qx >= n || qz >= n || !kn[qz * n + qx]) { any = true; break; }
+  for (let qz = pieceOf(fz - ez); qz <= pieceOf(fz + ez) && !any; qz++) for (let qx = pieceOf(fx - ex); qx <= pieceOf(fx + ex); qx++) if (!knownPiece(kn, n, qx, qz)) { any = true; break; }
   mesh.visible = any; if (!any) return;
   // the map of the pieces round the picture: 255 unknown, 0 known (made again when the picture moves on a piece or the
   // knowledge changes)
-  const key = `${a},${b},${kn.join('')}`;
+  const key = `${a},${b},${kn.join('')},${farStr}`;
   if (key !== shownKey) {
     shownKey = key; const d = mask.image.data;
-    for (let j = 0; j < MW; j++) for (let i = 0; i < MW; i++) { const px = a + i, pz = b + j, u = px < 0 || pz < 0 || px >= n || pz >= n || !kn[pz * n + px] ? 255 : 0, o = (j * MW + i) * 4; d[o] = d[o + 1] = d[o + 2] = u; d[o + 3] = 255; }
+    for (let j = 0; j < MW; j++) for (let i = 0; i < MW; i++) { const px = a + i, pz = b + j, u = knownPiece(kn, n, px, pz) ? 0 : 255, o = (j * MW + i) * 4; d[o] = d[o + 1] = d[o + 2] = u; d[o + 3] = 255; }
     mask.needsUpdate = true; ox = a; oz = b;
   }
   uni.uOrigin.value.set(ox, oz); uni.uHalf.value = HALF;
@@ -105,12 +107,12 @@ function step() {
 // Whether the sheet was drawn on the last frame (for the tests).
 export const cloudsShown = () => !!(mesh && mesh.visible);
 // Another world bound: what was known there is not known here.
-export function forgetClouds() { known = null; shownKey = ''; if (mesh) mesh.visible = false; }
+export function forgetClouds() { known = null; farKn = new Set(); farStr = ''; shownKey = ''; if (mesh) mesh.visible = false; }
 // What a tap on cloud says (before the land beyond's own line): the truth of it, in the world's own terms.
 function cloudLine(x, z) {
   if (!S || !fogAt(x, z)) return null;
   if (x >= 0 && z >= 0 && x < N && z < N) return 'Cloud lies over this ground: nobody living remembers it. Nobody has walked here, or within ten metres of it, for two years, or those who did are dead. It clears when somebody walks this way.';
-  return 'Cloud lies over this land past the rim of the valley. No one living has been here, or heard of it from anyone who has, and nobody can go there yet.';
+  return 'Cloud lies over this land past the rim of the valley. No one living has been here, or heard of it from anyone who has. It clears when a scout walks it.';
 }
 export function installPage() {
   frame(103, 'clouds', step);

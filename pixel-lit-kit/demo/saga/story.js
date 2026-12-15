@@ -72,12 +72,12 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=59';
-import { SEASONS } from './world.js?b=59';
-import { NAME } from './town.js?b=59';
-import { ILL } from './sick.js?b=59';
-import { MOTIVE, STAGE } from './legends.js?b=59';
-import { warmWords } from './ties.js?b=59';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=60';
+import { SEASONS } from './world.js?b=60';
+import { NAME } from './town.js?b=60';
+import { ILL } from './sick.js?b=60';
+import { MOTIVE, STAGE } from './legends.js?b=60';
+import { warmWords } from './ties.js?b=60';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -92,7 +92,7 @@ const GATHERED = new Set(['hunger', 'blame', 'quarrel', 'raids', 'tale', 'wolves
 const BASE = {
   founding: 100, abandoned: 100, war: 80, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
   hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, scouting: 30, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
-  custom: 26, lost: 26, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
+  custom: 26, lost: 26, camp: 22, farwood: 20, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
   scarcity: 12, blight: 12, frost: 10, trade: 10, accident: 10, tale: 8, festival: 8, storm: 6, bounty: 6, trader: 6,
 };
 // Roles a gloss may name, as the sim keeps them (sim.js ROLE): the words for one of them.
@@ -158,6 +158,8 @@ export function storyOf(S, o = {}) {
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
+        // (build 60: a trip out past the rim, the waiting for it and its telling: one story)
+        case 'farscout': case 'fartold': case 'farwait': if (e.d && e.d.trip) { k = 'scouting'; s = `far:${e.d.trip}`; f = e.type === 'farscout' ? 1 : 0; } break;
         case 'exodus': if (e.d && e.d.trip && tripV.has(e.d.trip)) { k = 'founding'; s = `founding:${tripV.get(e.d.trip)}`; break; } { const v = S.villages.find((u) => u.parent === e.v && u.founded >= e.t - 1 && u.founded - e.t < 3 * DAY); if (v) { k = 'founding'; s = `founding:${v.id}`; } break; }
         case 'omen': if (!e.because.length && e.x != null) { k = 'power'; s = `power:${e.id}`; f = 1; } else if (c0 && (kind[b0] === 'power' || kind[b0] === 'death' || kind[b0] === 'starfall')) join(); break;
         case 'belief': case 'fire': case 'stranger': case 'refused': case 'plenty': if (c0 && kind[b0] === 'power') join(); break;
@@ -1348,6 +1350,20 @@ export function storyOf(S, o = {}) {
       let n = 0; for (const q of S.people) if (!q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id) n++;
       const worth = 40 + 2 * n;
       out.push({ key: `telling:${v.id}:${tg.t}`, kind: 'telling', text: `${p.name} is telling ${title(tale)}`, who: p.id, tale: tale.id, at: null, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null });
+    }
+    // (build 60) out past the rim now: a scouting trip on the land, and a logging camp with its cutters
+    if (S.far) {
+      for (const t of S.trips || []) {
+        if (t.kind !== 'far' || t.st !== 'fout') continue;
+        const by = t.by.map((id) => ix.folk.get(id)).filter((q) => q && !q.gone && !q.lost && q.far), v = S.villages.find((u) => u.id === t.v); if (!by.length || !v) continue;
+        const asleep = by.every((q) => q.asleep), worth = 30;
+        out.push({ key: `farnow:${t.id}`, kind: 'scouting', text: `${list(by.map((q) => q.name))} ${by.length > 1 ? 'are' : 'is'} out past the rim to the ${t.side} of ${v.name}, ${asleep ? 'asleep by a fire' : 'looking at the land'}`, who: by[0].id, at: { x: by[0].x, z: by[0].z }, v: v.id, worth, score: worth, t: S.t, until: null, lead: null });
+      }
+      for (const cm of S.far.camps || []) {
+        if (cm.shut) continue; const v = S.villages.find((u) => u.id === cm.v); if (!v) continue;
+        const on = S.people.filter((q) => !q.gone && q.camp === cm.id && q.far), worth = 24; if (!on.length) continue;
+        out.push({ key: `campnow:${cm.id}`, kind: 'camp', text: `${list(on.map((q) => q.name))} ${on.length > 1 ? 'are' : 'is'} at the logging camp of ${v.name} past the rim, with ${Math.floor(cm.logs)} ${Math.floor(cm.logs) === 1 ? 'log' : 'logs'} stacked`, who: on[0].id, at: { x: cm.x, z: cm.z }, v: v.id, worth, score: worth, t: S.t, until: null, lead: null });
+      }
     }
     if (from < S.t) for (const st of stories({ from, words: 'just now' }).stories) {
       const living = st.who.find((x) => { const q = ix.folk.get(x); return !!q && !q.gone && !S.dead[x]; }) ?? null;

@@ -259,6 +259,13 @@ rule('scout-told', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came bac
 rule('scout-said', { kind: 'say', sev: 'false', tpl: 'Walking out to look at the ground {W}: {why}. / Walking back to {V} to tell of the ground {W}. / Telling of the ground {W}: {what was seen}. / {P} is back from the ground {W}. Going to hear what she saw.', claim: 'I am on that trip to that ground (out, or seen it and walking back); its first reason as the Chronicle gave it; telling: the telling of that ground at my fire is mine and on, in the words of what was seen; going to hear: {P} walked out to that ground and is telling of it now, and I am going to listen' });
 rule('scout-why', { kind: 'why', sev: 'false', tpl: 'go and look at new ground · {reasons} / tell of the new ground · I walked out to the ground {W} and saw {what} / go and listen · {P} walked out to look at new ground and is telling of it', claim: 'as it is weighed: my trip, with the reasons the Chronicle gave; what I saw there, in those words; {P} is the scout and is telling of it now' });
 rule('journey-why', { kind: 'event', sev: 'false', tpl: '(the journey, each who went and each who stayed) my husband {P} goes / I have only a tent in {V} / I cannot abide {P}, and she stays / the store at {V} holds N days\' food / the harvest at {V} fell short twice in two years / {P} leads it, and he is my friend / I heard {P} tell of ... / I know the tale of {T} / lightning had struck our household N times in D days / I have been sick at heart in {V} N times over, ... // I lead {V}, and my place is here / I am too old to begin again at a new fire / {P} and I are not on good terms / the party was full without me / nothing calls me away from {V}', claim: 'each reason, as the line of the leaving is written, holds of the one it is given for: kin named go with them (husband, wife, sister, brother, son, daughter, mother, father, as they are); their roof is as said, and as full; the one they cannot abide stays; hunger, the store\'s days and the short harvests as the village has them; the leader is their friend; they heard the telling; they carry that tale; the lightning\'s count as the line of it has it; sick at heart that often, with nobody of their own; and of those who stay: the head, the head\'s husband or wife, 46 or older, sick, at odds with the leader, a full party, or no reason at all of these' });
+// (build 60) past the rim: scouts out over the rim, the telling, the wait, the wood hauled home and the logging camp
+rule('far-went', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and {Q} packed food and set out from {V} to look at the land past the rim to the {S}: only N grown trees stand within easy reach of {V} / no grown tree stands within easy reach of {V}(, and {V} is short of roofs)(, and {V} is going hungry).', claim: 'as it is written: each named is setting out on that trip now; N is the count of grown or dead standing trees within 48 m of {V} (not taboo to cut); short of roofs, crowding is on; going hungry, hunger is on' });
+rule('far-told', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came back from past the rim to the {S} and told of it at the fire in {V}: {what was seen}. N heard it.', claim: '{P} went on that trip and is home; what was seen is the trip\'s own words; N is how many sat listening at the end (awake, held by the telling, within 9 m)' });
+rule('far-wait', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} waits for {P}, out past the rim to the {S} for N days.', claim: 'none of them has come home; N whole days since they set out' });
+rule('camp-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} set up a logging camp in the wood past the rim to the {S}: the winter wants N logs laid by and the pile at {V} holds M, with no grown tree (only K grown trees) within easy reach; {P} found the wood past the rim.', claim: 'N is what the fire wants laid by now and 30 over; M is the pile; K counted as for far-went; {P} first walked that wood' });
+rule('farfell-why', { kind: 'why', sev: 'false', tpl: 'fetch a cartload of wood from past the rim · no grown tree stands within easy reach of {V}, and {P} found a (thick) wood past the rim to the {S} / fetch a cartload of wood from across the valley · no grown tree stands within easy reach of {V}, and the nearest grown tree stands across the valley', claim: 'as the job is posted: no grown standing tree within 48 m of {V}; {P} first walked the wood the cart goes to, and it lies on that side; or a grown tree still stands in the valley past easy reach' });
+rule('far-said', { kind: 'say', sev: 'false', tpl: 'Out past the rim to the {S}, looking at the land. / Sleeping rough by the fire, out past the rim. / Hauling N logs home on the cart (sledge). / Hauling N logs home from the camp on the cart (sledge).', claim: 'I am out past the rim on that side, on a scouting trip; asleep, past the rim; my cart or sledge holds N logs' });
 rule('leave-said', { kind: 'say', sev: 'false', tpl: 'Leaving {V} for the ground {W}: {reasons}. / Leaving {V} for new ground: my mother goes. / Leaving {V} for good: {why}. / Leaving {V} for {U}: {why}. (and the reason: go and settle / leave the valley / go and live elsewhere · {reasons})', claim: 'I am one of those leaving by that line (settling with the party, walking out of the valley, gone to live in {U}), and the reasons are mine as that line keeps them' });
 rule('stay-said', { kind: 'mind', sev: 'false', tpl: 'Staying in {V}: {why}.', claim: 'thought as the party leaves: I am of {V} and not of the party, and the reason is mine as the line of the leaving keeps it, and holds (as journey-why)' });
 rule('founded-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} led N people out of {V} to new ground and lit the first fire of {U} there.', claim: 'N people became of {U} as its fire was lit; {U} stands on the ground a trip walked out to, and a party left {V} for it' });
@@ -492,6 +499,10 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   }
   function chkOthers(p) { const v = vil(p); if (!v) return null; const o = atFire(v, p, true); if (o.length >= 2) return null; return [o.length ? 'one-other' : 'nobody', o.length ? `only ${o[0].name} at the fire (${doingOf(o[0])})` : 'nobody else at the fire']; }
   function chkByFire(p) {
+    if (p.far) {      // (build 60: out past the rim, the fire is the camp's: the scouts' last, or the logging camp's)
+      const t = trip43(p.farT), c = t && t.camps && t.camps[t.camps.length - 1], cm = (S.far?.camps || []).find((x) => x.id === p.camp), d = c ? dist(p, [c[0], c[1]]) : cm ? dist(p, [cm.x, cm.z]) : 1e9;
+      return d > 4.6 ? ['not-at-fire', `${p.name} was ${f1(d)} m from the camp's fire, ${doingOf(p)}`] : null;
+    }
     const v = vil(p); if (!v) return null; const ph = phase(p);
     if (!(v.fuel > 0)) return ['fire-out', `the fire was out${S.weather.temp < 8 ? `, ${f1(S.weather.temp)} degrees` : ''}; ${p.name} ${ph === 'go' ? 'walking there' : doingOf(p)}`];
     if ((ph === 'do' || ph === 'sleep') && !p.in && dist(p, hearth(v)) > 4.6) return ['not-at-fire', `${p.name} was ${f1(dist(p, hearth(v)))} m from the fire, ${doingOf(p)}`];
@@ -924,6 +935,65 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (m[4] !== t.said) return ['not-what-was-seen', t.said];
     return wordNum(m[5]) === ears ? null : ['wrong-count', `${ears} sat listening`];
   }
+  // (build 60) past the rim: the lines of the trips out there, as written
+  const outRim = (x, z) => x < 0 || z < 0 || x > S.N || z > S.N;
+  const reach60 = (v) => (C.farReach ? C.farReach(v) : 0);
+  function reachWords60(v, words) {
+    const m = words.match(/^(?:only (\S+) grown trees? stands? within easy reach of (.+)|no grown tree stands within easy reach of (.+))$/); if (!m) return null;
+    const n = reach60(v), said = m[1] != null ? wordNum(m[1]) : 0, V = m[2] ?? m[3];
+    return V !== v.name ? ['which-village', v.name] : said !== n ? ['wrong-count', `${n} grown trees stand within 48 m of ${v.name}`] : null;
+  }
+  function farWentRes(e) {
+    const t = trip43(e.d && e.d.trip), v = S.villages.find((u) => u.id === e.v); if (!t || !v || t.kind !== 'far') return ['no-trip', 'no trip on record'];
+    const m = e.text.match(/^(.+?) packed food and set out from (.+?) to look at the land past the rim to the (\S+): (.+)\.$/); if (!m) return ['unknown-form', e.text];
+    if (m[2] !== v.name || m[3] !== t.side) return ['where', `${v.name}, ${t.side}`];
+    for (const id of e.who) { const q = anyone43(id); if (!q || !q.task || q.task.k !== 'far') return ['not-going', q ? `${q.name} is ${doingOf(q)}` : `#${id}`]; }
+    for (const w of m[4].split(', and ')) {
+      if (w === `${v.name} is short of roofs`) { if (!v.cond.crowd) return ['not-crowded', `${v.name} is not crowded`]; continue; }
+      if (w === `${v.name} is going hungry`) { if (!v.cond.famine) return ['not-hungry', `${v.name} is not going hungry`]; continue; }
+      const r = reachWords60(v, w); if (r) return r; if (r === null && !/within easy reach/.test(w)) return ['unknown-reason', w];
+    }
+    return null;
+  }
+  function farToldRes(e, ears) {
+    const t = trip43(e.d && e.d.trip), v = S.villages.find((u) => u.id === e.v), p = anyone43(e.who[0]); if (!t || !v || !p) return ['no-trip', 'no trip on record'];
+    const m = e.text.match(/^(\S+) came back from past the rim to the (\S+) and told of it at the fire in (.+?): (.+)\. (\S+) heard it\.$/); if (!m) return ['unknown-form', e.text];
+    if (!t.by.includes(p.id) || !t.saw) return ['not-seen', `${p.name} did not walk out there`];
+    if (p.far || p.lost) return ['not-home', `${p.name} is out past the rim`];
+    if (m[2] !== t.side || m[3] !== v.name) return ['where', `${t.side}, ${v.name}`];
+    if (m[4] !== t.said) return ['not-what-was-seen', t.said];
+    return wordNum(m[5]) === ears ? null : ['wrong-count', `${ears} sat listening`];
+  }
+  function farWaitRes(e) {
+    const t = trip43(e.d && e.d.trip); if (!t) return ['no-trip', 'no trip on record'];
+    const m = e.text.match(/for (\S+) days\.$/), n = Math.floor((S.t - t.t0) / 24);
+    if (!m || wordNum(m[1]) !== n) return ['wrong-days', `${n} days`];
+    const home = t.by.map(anyone43).find((q) => q && !q.gone && !q.lost && !q.far); return home ? ['came-home', `${home.name} is home`] : null;
+  }
+  function campRes(e) {
+    const m = e.text.match(/^(.+?) set up a logging camp in the wood past the rim to the (\S+): the winter wants (\S+) logs laid by and the pile at (.+?) holds (\S+), with (.+?) within easy reach; (\S+) found the wood past the rim\.$/); if (!m) return ['unknown-form', e.text];
+    const v = S.villages.find((u) => u.id === e.v), cm = (S.far?.camps || []).find((c) => c.id === e.d.camp); if (!v || !cm) return ['no-camp', 'no camp on record'];
+    const want = Math.round(C.woodFor() + 30), have = Math.floor(v.stock.wood), n = reach60(v), said = m[6] === 'no grown tree' ? 0 : wordNum((m[6].match(/^only (\S+)/) || [])[1]);
+    if (wordNum(m[3]) !== want) return ['want', `${want}`]; if (wordNum(m[5]) !== have) return ['pile', `${have}`]; if (said !== n) return ['wrong-count', `${n}`];
+    const r = S.far.pc[cm.k], by = r && anyone43(r.by); return !by || by.name !== m[7] ? ['not-the-scout', by ? by.name : 'nobody'] : null;
+  }
+  function farfellWhyRes(v, j) {
+    if (j.near) {
+      const m = j.why.match(/^no grown tree stands within easy reach of (.+?), and the nearest grown tree stands across the valley$/); if (!m) return ['unknown-form', j.why];
+      const n = reach60(v); if (m[1] !== v.name) return ['which-village', v.name]; if (n) return ['wrong-count', `${n} grown trees stand within 48 m`];
+      return S.trees.some((t) => !t.stump && (t.dead || t.age >= 10) && !C.taboo(v, 'chop', t.x, t.z)) ? null : ['no-tree', 'no grown tree stands in the valley'];
+    }
+    const m = j.why.match(/^no grown tree stands within easy reach of (.+?), and (\S+) found an? (?:thick )?wood past the rim to the (\S+)$/); if (!m) return ['unknown-form', j.why];
+    if (m[1] !== v.name) return ['which-village', v.name]; const n = reach60(v); if (n) return ['wrong-count', `${n} grown trees stand within 48 m`];
+    const r = S.far.pc[j.j || j.id], by = r && anyone43(r.by); return !r ? ['no-wood', `no record of ${j.j || j.id}`] : !by || by.name !== m[2] ? ['not-the-scout', by ? by.name : 'nobody'] : C.farSides(r.cx * 20 + 10, r.cz * 20 + 10) !== m[3] ? ['which-side', C.farSides(r.cx * 20 + 10, r.cz * 20 + 10)] : null;
+  }
+  const RE_FAR60 = /^(?:Out past the rim to the (\S+), looking at the land|(Sleeping rough by the fire, out past the rim)|Hauling (\S+) logs home(?: from the camp)? on the (cart|sledge))\.$/;
+  function chkFar60(p, m) {
+    if (m[1] != null) { const t = trip43(p.farT); return !p.far || !t || t.kind !== 'far' ? ['not-on-a-trip', `${p.name} is ${doingOf(p)}`] : !outRim(...C.pos(p)) && !(p.task && p.task.steps.slice(p.task.i).some((s) => s[0] === 'far')) ? ['not-past-the-rim', `${p.name} at ${f1(p.x)},${f1(p.z)}`] : t.side !== m[1] ? ['which-side', t.side] : null; }
+    if (m[2] != null) return !p.asleep ? null : !p.far ? ['not-past-the-rim', `${p.name} is ${doingOf(p)}`] : null;
+    if (!p.carry || p.carry[0] !== m[4]) return null;      // (a line left from a load put down)
+    return wordNum(m[3]) === p.carry[1] ? null : ['wrong-count', `${p.carry[1]} logs on the ${p.carry[0]}`];
+  }
   // a line of somebody leaving, against the line of their leaving (read while they are on the way: a settle or away plan)
   const RE_LEAVE43 = /^Leaving (.+?) for (?:the ground (.+?)|(new ground)|(good)|(.+?)): (.+)\.$/;
   function leaveRes(p, m) {
@@ -1161,6 +1231,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     [/ taught us /, 'a lesson in the past: taught-us checks I was at it'],
     [/ came and saw to me\./, 'a tending in the past: heal-reach checks the healer was with me'],
     [/'s (hut|house|tent|field|store|oven|well|loom|smithy|pen|shrine|tower)/, 'a possessive place ("Asa\'s house") names an owner, not someone to be near'],    [/ at the new ground\.$| is back from the ground |^Staying in | told of the ground |^Back from the ground |^I told of the ground /, '(build 43) a trip to new ground: the scout named as they tell of it, wherever the listener is on the way (scout-said checks they are telling of it now); a telling in the past; staying, with a reason (stay-said checks it)'],
+    [/ told of the land past the rim: | is back from past the rim\. | found (?:a |a thick |the )wood past the rim|^The wolves took |^\S+ did not wake from the cold|^\S+ fell among the rocks/, '(build 60) past the rim: a telling in the past; the scout named as they tell of it; one lost out there, told of by the one who saw it'],
   ];
   const REMOTE = new RegExp(REMOTE_WHY.map(([re]) => re.source).join('|'));
   const COVERED = /^((?:Nothing pressing\. )?Calling on |Playing with |Playing by |A good talk with |Words with |Listening to |\S+ is telling |\S+ is teaching (?:by the fire|at the hearth))|(by the fire|at the fire|at the hearth) with |^(?:Lying in the grass at the edge of the green|Sitting by the water|Passing the time at the well|Looking over the corn|Seeing what is left in the store|Standing at the edge of the wood) with |^Waiting for \S+ at (?:his|her) door\.$|^Waited, but \S+ did not come\.$|^\S+ was not at home\.$|^\S+ (?:had to go|went off|went in)\.$|^Waiting for .+ to play\.$|^Going over by \S+(?: \S+)? to play on\.$|^\S+ is coming home\.$|^\S+ (?:was asleep|could not come out|was busy|was out, and busy|was out in the (?:rain|snow)|had gone off|had gone in)\.$|^Had (?:a good talk|a word|words) with | had (?:a word|words) with me\b|^Fetching water for \S+\.$|^Giving \S+ water\.$|^Brought \S+ water\.$|^\S+ brought me water\.$/;
@@ -1285,6 +1356,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     { id: 'roof-said', re: RE_ROOF, f: (p, m) => chkRoofLit(p, m[1]) }, { id: 'moved-said', re: RE_MOVED, f: (p, m) => chkMoved(p, m) },
     { id: 'calm-out', re: RE_CALM, f: (p, m) => chkCalm(p, m[1]) }, { id: 'warn-line', re: RE_WARN, f: (p, m) => chkWarn(p, m, false) }, { id: 'heal-line', re: RE_EASED, f: (p, m) => chkEased(p, m, false) },      // (build 42)
     { id: 'scout-said', re: RE_SCOUT43, f: chkScout43 }, { id: 'leave-said', re: RE_LEAVE43, f: leaveRes },      // (build 43)
+    { id: 'far-said', re: RE_FAR60, f: chkFar60 },      // (build 60)
     { id: 'leave-said', re: /^Waiting for (\S+) at the new ground\.$/, f: (p, m) => { if (!(p.task && p.task.k === 'settle')) return null; const u = S.villages.find((x) => x.id === p.settling), t = u && u.came && trip43(u.came), l = t && anyone43(t.lead); return !u ? ['not-leaving', `${p.name} is settling nowhere`] : !l || l.name !== m[1] ? ['not-lead', `${l ? l.name : 'nobody'} leads them`] : l.settling !== u.id ? ['arrived', `${l.name} is no longer on the way`] : dist(p, [u.x + 0.5, u.z + 0.5]) > 8 ? ['not-there', `${p.name} is ${f1(dist(p, [u.x + 0.5, u.z + 0.5]))} m from the new ground`] : null; } },
   ];
 
@@ -2367,13 +2439,16 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     'go and look at new ground': ['scout'], 'go and live elsewhere': ['settle'],
     // (build 57) a roof done again
     'see to the old thatch': ['reroof'], 'plan shingles for the roof': ['reroof'],
+    // (build 60) past the rim
+    'go out past the rim to look at the land': ['far'], 'go on looking at the land past the rim': ['far'], 'walk back in over the rim': ['far'], 'tell of the land past the rim': ['tell'],
+    'sleep at the camp': ['far'], 'fell a tree at the camp': ['far'], 'walk home from the camp': ['far'], 'put the logs on the pile': ['farhaul'],
   };
   const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^bury /.test(label) ? ['bury'] : /^sit apart from /.test(label) ? ['social', 'warm'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^say sorry to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
 
   // ---- deeds, watched as they happen (each wrapper reads, then calls the real one with the same arguments) ----
   if (hooks) {
-    const F = C.FX, post = C.postJobs; C.postJobs = (v) => { const r = post(v); for (const j of v.jobs) jobK.set(j.label, j.k); return r; };
+    const F = C.FX, post = C.postJobs; C.postJobs = (v) => { const r = post(v); for (const j of v.jobs) { jobK.set(j.label, j.k); if (j.k === 'farfell' && j.why) event('farfell-why', CHRON, `${v.name}: ${j.label} · ${j.why}`, farfellWhyRes(v, j), null); } return r; };
     for (const v of S.villages) if (v.jobs) for (const j of v.jobs) jobK.set(j.label, j.k);
     // (build 57) each roof choice, as it is made: its clauses against the world, and the order of the needs
     const choose57 = C.chooseRoof; if (choose57) C.chooseRoof = (p, v, h = null, ...rest) => { const r = choose57(p, v, h, ...rest), [a, b] = roofRes(p, v, h, r); event('roof-why', p, `${p.name}: ${r.roof}: ${r.why}`, a, null); event('roof-needs', p, `${p.name}: ${r.roof}: ${r.why}`, b, null); return r; };
@@ -2402,6 +2477,21 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         if (e.type === 'scout') event('scout-went', anyone43(e.who[0]) || CHRON, e.text, scoutRes(e), null);
         if (e.type === 'exodus' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null);
       }
+      return r;
+    };
+    // (build 60) past the rim: the scouts set going, waited for, the camp set up (each line as it is written)
+    const farHour = C.farHour; if (farHour) C.farHour = (...a) => {
+      const first = S.next, r = farHour(...a);
+      for (const e of S.events.filter((x) => x.id >= first)) {
+        if (e.type === 'farscout') event('far-went', anyone43(e.who[0]) || CHRON, e.text, farWentRes(e), null);
+        if (e.type === 'farwait') event('far-wait', CHRON, e.text, farWaitRes(e), null);
+        if (e.type === 'camp' && e.d && e.d.camp) event('camp-why', CHRON, e.text, campRes(e), null);
+      }
+      return r;
+    };
+    const fartold = F.fartold; if (fartold) F.fartold = (p, id, ...rest) => {
+      const ears = S.people.filter((q) => !q.gone && !q.asleep && q.task && q.task.k === 'listen' && q.task.held === p.id && dist(q, p) < 9).length, first = S.next, r = fartold(p, id, ...rest);
+      for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'fartold') event('far-told', p, e.text, farToldRes(e, ears), null);
       return r;
     };
     const scouted = F.scouted; if (scouted) F.scouted = (p, id, ...rest) => {
@@ -2902,7 +2992,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); for (let cz = Math.max(0, Math.floor((z - 30) / CH)); cz <= Math.min(n - 1, Math.floor((z + 30) / CH)); cz++) for (let cx = Math.max(0, Math.floor((x - 30) / CH)); cx <= Math.min(n - 1, Math.floor((x + 30) / CH)); cx++) { const k = cz * n + cx; let m = seen54.get(k); if (!m) seen54.set(k, (m = new Map())); m.set(q.id, S.t); } }
     if (h === hour54) return; hour54 = h;
     const mask = LAND.knownMask(S), alive = new Set(S.people.filter((q) => !q.gone).map((q) => q.id)); let res = null;
-    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); if (!mask[Math.floor(z / CH) * n + Math.floor(x / CH)]) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud`]; break; } }
+    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); if (x < 0 || z < 0 || x >= N || z >= N) { if (!q.far && !LAND.pieceKnownAt(S, Math.floor(x / CH), Math.floor(z / CH))) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud, past the rim`]; break; } continue; }      // (build 60: past the rim, one out there walks into land nobody knows yet)
+      if (!mask[Math.floor(z / CH) * n + Math.floor(x / CH)]) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud`]; break; } }
     for (let c = 0; c < n * n && !res; c++) {
       if (!mask[c]) continue; let why = false;
       for (let k = 0; k < LAND.KNOW && !why; k++) { const id = S.known.who[c * LAND.KNOW + k]; if (id > 0 && alive.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET) { const t = seen54.get(c)?.get(id); if ((t != null && S.t - t < LAND.FORGET) || (founders54.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET)) why = true; } }

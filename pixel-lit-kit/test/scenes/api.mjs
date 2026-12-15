@@ -51,7 +51,7 @@ export const BASES = {
     build: 'build 21 (bd86ca0), sim hash 17690ac7ba', sha1: '5e930ca30e9b387d8d99afbc3cb0a369bcfac27f',
   },
 };
-const KEY = /^(?:seed(\d+)|([a-z]\w*))(?:@(\d+(?:\.\d+)?))?$/;
+const KEY = /^(?:(g2)?seed(\d+)(?:d(\d+))?|([a-z]\w*))(?:@(\d+(?:\.\d+)?))?$/;      // (g2seed7d120: seed 7 on the second land, lived 120 days unwatched)
 export const fixtureKey = (sc) => `${typeof sc.base === 'number' ? `seed${sc.base}` : sc.base}${sc.at != null ? `@${sc.at}` : ''}`;
 export const fixtureFile = (key) => path.join(FIXTURES, `${key}.save.gz`);
 const readSave = (f) => zlib.gunzipSync(fs.readFileSync(f)).toString('utf8');
@@ -69,10 +69,10 @@ export function world(sc) {
 export function makeFixture(key) {
   const m = key.match(KEY); if (!m) throw new Error(`not a fixture key: ${key}`);
   let w;
-  if (m[1]) w = createSim({ seed: +m[1] });
-  else { const f = fixtureFile(m[2]); if (!BASES[m[2]] || !fs.existsSync(f)) throw new Error(`no kept world ${m[2]} to make ${key} from (fixtures/${m[2]}.save.gz; see BASES and --rebase)`); w = createSim({ state: readSave(f) }); }
+  if (m[2]) { w = createSim(m[1] ? { seed: +m[2], gen: 2 } : { seed: +m[2] }); if (m[3]) for (let d = 0; d < +m[3]; d++) w.stepMs(MS * 24); }
+  else { const f = fixtureFile(m[4]); if (!BASES[m[4]] || !fs.existsSync(f)) throw new Error(`no kept world ${m[4]} to make ${key} from (fixtures/${m[4]}.save.gz; see BASES and --rebase)`); w = createSim({ state: readSave(f) }); }
   const from = w.S.t;
-  if (m[3] != null) liveTo(w, +m[3]);
+  if (m[5] != null) liveTo(w, +m[5]);
   return { text: w.save(), lived: w.S.t - from };
 }
 function liveTo(w, h) {

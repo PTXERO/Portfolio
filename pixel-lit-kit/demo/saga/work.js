@@ -1,10 +1,10 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=59';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=59';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=59';
-import { NAME } from './town.js?b=59';
-import { num } from './legends.js?b=59';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=60';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=60';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=60';
+import { NAME } from './town.js?b=60';
+import { num } from './legends.js?b=60';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -70,6 +70,7 @@ export function installWork(C) {
     // that would see the fire through, and is short only of what the building wants as well, is said as it is: "at")
     const fire = C.woodFor(), wantWood = fire + lack.wood, have = st.wood + pending;
     if (have < wantWood) add('fell', clamp(0.34 + 0.62 * (1 - have / wantWood)), v.x, v.z, 'fell a tree', { n: 1 + Math.ceil(pop / 8), skill: 'wood', adult: true, why: lack.wood > st.wood ? 'the builders are waiting on timber' : `the woodpile is ${st.wood < fire ? 'down to' : 'at'} ${Math.floor(st.wood)}` });
+    if (S.gen >= 2) C.farJobs(v, add, have, wantWood);                 // (build 60: wood from past the rim, the camp there)
     if (have < wantWood && (v.deadwood ?? 8) >= 1) add('sticks', clamp(0.3 + 0.5 * (1 - have / wantWood)), v.x, v.z, 'gather firewood', { n: 2, light: true, why: 'there is dead wood lying under the trees for the taking' });
     const wantStone = 2 + lack.stone + (v.pave ? 3 : 0); if (st.stone < wantStone) add('quarry', clamp(0.3 + 0.5 * (1 - st.stone / wantStone)), v.x, v.z, 'break stone', { res: 'rock', n: 1 + Math.ceil(pop / 10), skill: 'mine', adult: true, why: lack.stone ? 'the builders are waiting on stone' : 'there is no stone put by' });
     if (lack.thatch > st.thatch) add('reeds', clamp(0.4 + 0.5 * (1 - st.thatch / lack.thatch)), v.x, v.z, 'cut reeds for thatch', { n: 2, light: true, why: 'a roof is waiting on thatch' });
@@ -131,7 +132,7 @@ export function installWork(C) {
     for (const u of S.villages) {
       if (u.id === v.id || u.pop < 1) continue; const r = v.rel[u.id] ?? 0;
       if (u.cond.famine && days > 40 && r > -0.2 && !v.cond.famine) { if (C.giftOpen(v, u)) add('gift', 0.7, v.x, v.z, `carry food to hungry ${u.name}`, { id: u.id, adult: true, why: `${u.name} is starving and we are not` }); }      // (only while some is still wanted: see giftOpen)
-      else if (r > -0.25 && day % 20 === v.id % 20 && tradeGoods(v, u)) add('trade', 0.42, v.x, v.z, `carry goods to ${u.name}`, { id: u.id, adult: true, why: 'we have more than we need of one thing and too little of another' });
+      else if (r > -0.25 && day % 20 === v.id % 20 && tradeGoods(v, u)) add('trade', 0.42, v.x, v.z, `carry goods to ${u.name}`, { id: u.id, adult: true, why: tradeWhy(v, u, tradeGoods(v, u)) });
       else if (r < -0.45 && v.cond.famine && C.foodOf(u) > 200 && dark && !C.warned(v, u)) add('raid', 0.75, v.x, v.z, `take food from ${u.name}`, { id: u.id, night: true, adult: true, why: 'we are starving and they are not' });
     }
     // An offer of peace (build 33): at war, with no raid or blow between the two for thirty days, by daylight, not going
@@ -258,9 +259,16 @@ export function installWork(C) {
   const KEPT = 'The wood left at the store is kept for tonight\'s fire.';      // (said when the keep stops a take: wood only)
   // What the fire wants laid by now: a little in summer, more through the autumn, most in winter, and more again in a cold valley.
   C.woodFor = () => { const doy = C.sun().doy, reserve = doy >= 180 && doy < 300 ? 8 + (doy - 180) / 120 * 40 : doy >= 300 || doy < 20 ? 25 : 6; return 4 + (S.weather.base < 8 ? 4 : 1.6) * reserve; };
-  const surplus = (v, res) => (v.stock[res] || 0) - 4 - v.pop * SURPLUS[res];
+  // (build 60, the second land: wood is spare only beyond what the fire wants laid by now, C.woodFor, and four)
+  const surplus = (v, res) => (v.stock[res] || 0) - 4 - (res === 'wood' && S.gen >= 2 ? C.woodFor() : v.pop * SURPLUS[res]);
   function tradeGoods(v, u) { const give = best(Object.keys(SURPLUS).filter((r) => surplus(v, r) >= 4 && surplus(u, r) < 0), (r) => surplus(v, r)), take = best(Object.keys(SURPLUS).filter((r) => r !== give && surplus(u, r) >= 3 && surplus(v, r) < 0), (r) => surplus(u, r)); return give && take ? [give, take] : null; }
   Object.assign(C, { surplus, SURPLUS });
+  // (build 60) why goods go: wood beyond what the fire needs says where it came from, a camp's haul or not
+  const tradeWhy = (v, u, g) => {
+    if (g[0] !== 'wood' || !(S.gen >= 2)) return 'we have more than we need of one thing and too little of another';
+    const cm = (S.far?.camps || []).find((c) => c.v === v.id && (c.home || 0) >= 1 && S.t - c.t0 < YEAR);
+    return `${cm ? 'the camp at the far wood brought' : `${v.name} has`} more wood than the fire needs; ${u.name} is short of wood, and has ${g[1]} to spare`;
+  };
 
   // Where on the bank this village goes for water and fish: found once, a few spots spread along the shore. [x, z, waterX, waterZ]
   function shores(v) {
@@ -359,6 +367,7 @@ export function installWork(C) {
         if (step[3] === 'nail') { const half = Math.max(10, Math.round(secs / 2)); return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', half, 'split'], ['do', half, 'nail'], fx]; }
         return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', secs, step[3]], fx];
       }
+      case 'farfell': case 'farhaul': case 'camp': return C.farJob(p, v, job);
       case 'fell': {
         const ok = (o) => !o.stump && !C.taboo(v, 'chop', o.x, o.z), t = nearest(S.trees, 48, (o) => o.dead && ok(o)) || nearest(S.trees, 48, (o) => o.age >= 30 && ok(o)) || nearest(S.trees, 48, (o) => o.age >= 10 && ok(o)); if (!t) { noTrees(v); return null; }
         t.res = S.t + 1; const side = p.x <= t.x ? -1 : 1;

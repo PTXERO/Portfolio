@@ -71,6 +71,8 @@ export const ACTS = {
   lift: [4, 2.6, null, null], rock: [2, 2.6, null, 'baby'], sit: [2, 5.0, null, null], sleep: [2, 4.0, null, null], tell: [4, 2.6, null, null],
   carry_log: [4, 0, null, 'log'], carry_stone: [4, 0, null, 'stone'], carry_sack: [4, 0, null, 'sack'], carry_bundle: [4, 0, null, 'bundle'],
   carry_bucket: [4, 0, null, 'bucket'], carry_baby: [4, 0, null, 'baby'], carry_body: [4, 0, null, 'body'],
+  // (build 60) pulling a handcart or a sledge of logs: leaned into it, both hands back on the shafts
+  carry_pull: [4, 0, null, null],
   // through a low door, played once from the first frame to the last (and backwards on the way out)
   duck: [6, 0, null, null], duck_baby: [6, 0, null, 'baby'],
   // a loop of -1 is no loop: the frames are spread once over however long the deed takes
@@ -89,7 +91,7 @@ export const ACTS = {
 // Heavy work and close work: the cloak comes off for it, however cold the day, and goes back on afterwards.
 const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend']);
 // How each thing a person can have in their arms is carried.
-export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body' };
+export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack' };
 // The older plan kinds, for anything that still asks by them.
 export const ACT_OF = { build: 'hammer', settle: 'hammer', chop: 'chop', mine: 'mine', fish: 'fish', hunt: 'hunt', sow: 'sow', plant: 'dig', bury: 'dig', harvest: 'reap', bake: 'cook', weave: 'weave', smith: 'hammer', shear: 'tend', stoke: 'tend', heal: 'tend', mourn: 'pray', guard: 'guard', douse: 'throw', fight: 'fight', eat: 'eat' };
 
@@ -392,6 +394,7 @@ export function equip(model) {
       armL.shoulder.rotation.x *= 0.6; armL.shoulder.rotation.z = 0.45;
     },
     carry_baby() { cradle(); head.rotation.x += 0.15; },
+    carry_pull() { chest.rotation.x += 0.3; head.rotation.x -= 0.22; heavy(); for (const arm of [armL, armR]) handC(arm, arm.side * (d.sx + 0.04), -0.02 * k, -(d.tr * 0.6 + 0.16 * k), 0.3); },
     // --- through a door lower than they are: half down on the first step, then bent double and creeping under the lintel ---
     duck() {
       const c = q < 0.17 ? 0.55 : 1;

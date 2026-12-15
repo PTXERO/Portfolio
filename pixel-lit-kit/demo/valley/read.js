@@ -3,12 +3,12 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=59';
-import { NAME } from '../saga/town.js?b=59';
-import { ILL } from '../saga/sick.js?b=59';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=59';
-import { roofLines } from '../saga/roofs.js?b=59';
-import { cap, many } from './dom.js?b=59';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=60';
+import { NAME } from '../saga/town.js?b=60';
+import { ILL } from '../saga/sick.js?b=60';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=60';
+import { roofLines } from '../saga/roofs.js?b=60';
+import { cap, many } from './dom.js?b=60';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -193,7 +193,7 @@ export function happening(sim, rate = 1) {
   const c = list.find((x) => x.who && alive(sim, x.who)) || list[0] || null;
   if (c) {
     const p = c.who ? alive(sim, c.who) : null, st = c.kind === 'telling' ? null : c;
-    return { key: c.key, text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && c.kind === 'telling' && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
+    return { key: c.key, text: `${c.text.replace(/\.$/, '')}.`, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', at: c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null), lead: st ? st.lead : null, v: c.v };
   }
   // nothing on record this hour: somebody who is up and about, in their own words
   const up = sim.S.people.filter((p) => !p.gone && !p.asleep && !p.in && p.age >= ADULT && p.say && p.why[0]);
@@ -237,7 +237,7 @@ export function happenings(sim, rate = 1, most = 4) {
   for (const c of sim.story.watch({ hours }).filter(fresh(sim, rate))) {
     const p = c.who ? alive(sim, c.who) : null, at = c.at || (p ? { x: sim.pos(p)[0], z: sim.pos(p)[1] } : null); if (!at) continue;
     const v = village(sim, c.v);
-    out.push({ key: c.key, text: `${c.text.replace(/\.$/, '')}.`, at, who: p ? row(sim, p) : null, why: p && c.kind === 'telling' && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', where: v ? v.name : '' });
+    out.push({ key: c.key, text: `${c.text.replace(/\.$/, '')}.`, at, who: p ? row(sim, p) : null, why: p && (c.kind === 'telling' || /^(farnow|campnow):/.test(c.key)) && p.why[0] && p.why[0][2] ? cap(p.why[0][2]) : '', where: v ? v.name : '' });
     if (out.length >= most) break;
   }
   return out;

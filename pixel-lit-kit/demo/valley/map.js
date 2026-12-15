@@ -4,8 +4,9 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many } from './dom.js?b=59';
-import { knownPieces, knownMask, CH } from '../saga/land.js?b=59';
+import { $, html, IC, setHtml, many } from './dom.js?b=60';
+import { knownPieces, knownMask, farKnownSet, landOf, CH } from '../saga/land.js?b=60';
+import { farTrees, grownOf } from '../saga/far.js?b=60';
 
 // (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
 // piece of land round it that nobody knows, shaded plain with a few clouds (build 54), and widened to take
@@ -14,10 +15,31 @@ import { knownPieces, knownMask, CH } from '../saga/land.js?b=59';
 const UNKNOWN = '#3b332c';
 // The square of land the map shows, in tiles: [x0, z0, side]
 function extent(A) {
-  const S = A.sim.S, [a, b, c, d] = knownPieces(S), f = A.W.stage.focus, half = S.N / 2, fx = f.x + half, fz = f.z + half;
+  const S = A.sim.S, [a, b, c, d] = farBox(S, knownPieces(S)), f = A.W.stage.focus, half = S.N / 2, fx = f.x + half, fz = f.z + half;
   let x0 = Math.min(a * CH - CH, fx - CH), z0 = Math.min(b * CH - CH, fz - CH), x1 = Math.max(c * CH + CH, fx + CH), z1 = Math.max(d * CH + CH, fz + CH);
   const side = Math.max(x1 - x0, z1 - z0); x0 = (x0 + x1 - side) / 2; z0 = (z0 + z1 - side) / 2;
   return [x0, z0, side];
+}
+// (build 60) and the land past the rim that scouts walked or told of: the map widens to take it in
+function farBox(S, box) {
+  let [a, b, c, d] = box; for (const k of farKnownSet(S)) { const [cx, cz] = k.split(',').map(Number); a = Math.min(a, cx); b = Math.min(b, cz); c = Math.max(c, cx + 1); d = Math.max(d, cz + 1); }
+  return [a, b, c, d];
+}
+// a far piece, a tile a pixel, as read.js land draws the valley's (water, sand, rock, grass by its soil, woods where a grown
+// tree stands now); kept until what stands there changes
+const farPaint = new Map();
+function farCanvas(S, cx, cz) {
+  const k = `${cx},${cz}`, rec = S.far.pc[k], key = `${rec ? rec.cut.length : 0}:${Math.floor(S.t / 2190)}`; let e = farPaint.get(k);
+  if (e && e.key === key && e.seed === S.seed) return e.c;
+  const L = landOf(S.seed, S.N, S.gen || 1), p = L.piece(cx, cz), d = new Uint8ClampedArray(CH * CH * 4), wood = new Uint8Array(CH * CH);
+  for (const t of grownOf(farTrees(S, p, rec))) wood[(Math.floor(t.z) - p.z0) * CH + Math.floor(t.x) - p.x0] = 1;
+  for (let i = 0; i < CH * CH; i++) {
+    const kd = p.kind[i], f = p.fert[i] / 255; let c = kd === 0 ? [34, 78, 110] : kd === 1 ? [62, 122, 140] : kd === 2 ? [176, 152, 106] : kd === 4 ? [112, 110, 116] : [70 - f * 20, 112 + f * 30, 60];
+    if (wood[i] && kd === 3) c = [34, 74, 44];
+    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
+  }
+  const c = document.createElement('canvas'); c.width = c.height = CH; c.getContext('2d').putImageData(new ImageData(d, CH, CH), 0, 0);
+  if (farPaint.size > 300) farPaint.clear(); farPaint.set(k, { key, seed: S.seed, c }); return c;
 }
 let base = null;                                                                 // the land drawn once: { key, canvas }
 function landCanvas(A) {
@@ -54,6 +76,22 @@ function paint(A, cv) {
   for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) if (!known[cz * n + cx]) g.fillRect((cx * CH - T.x0) * K, (cz * CH - T.z0) * K, CH * K, CH * K);
   // (owner: the land nobody knows stays plain grey, with no specks of cloud on it)
   g.strokeStyle = 'rgba(240,226,200,.35)'; g.lineWidth = Math.max(1, K / 2); g.strokeRect((a * CH - T.x0) * K, (b * CH - T.z0) * K, (c - a) * CH * K, (d - b) * CH * K);
+  // (build 60) past the rim: the pieces somebody living walked or heard told of, drawn as they are; the scouts' walks (a
+  // dashed line, from where they went out over the rim to where they are or came back), the fires they slept by, and the
+  // logging camps
+  const S = A.sim.S;
+  if (S.far) {
+    for (const k of farKnownSet(S)) { const [cx, cz] = k.split(',').map(Number); g.drawImage(farCanvas(S, cx, cz), (cx * CH - T.x0) * K, (cz * CH - T.z0) * K, CH * K, CH * K); }
+    g.setLineDash([2 * K, 2 * K]); g.lineWidth = Math.max(1.5, K * 0.75); g.strokeStyle = '#f1d58a';
+    for (const t of S.trips || []) {
+      if (t.kind !== 'far' || !t.walked.length || (t.end && S.t - t.end > 120 * 24)) continue;
+      const pts = t.walked.slice(), lead = A.sim.person(t.by[0]); if (t.st === 'fout' && lead && lead.far) { const q = A.sim.pos(lead); pts.push([q[0], q[1]]); }
+      g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo : g.moveTo).call(g, (x - T.x0) * K, (z - T.z0) * K)); g.stroke();
+    }
+    g.setLineDash([]);
+    for (const t of S.trips || []) if (t.kind === 'far' && !(t.end && S.t - t.end > 120 * 24)) for (const [x, z] of t.camps) { g.fillStyle = '#20140c'; g.fillRect((x - T.x0) * K - 3, (z - T.z0) * K - 3, 6, 6); g.fillStyle = '#ff9a3a'; g.fillRect((x - T.x0) * K - 2, (z - T.z0) * K - 2, 4, 4); }
+    for (const cm of S.far.camps) { g.fillStyle = '#20140c'; g.fillRect((cm.x - T.x0) * K - 4, (cm.z - T.z0) * K - 4, 8, 8); g.fillStyle = cm.shut ? '#9a8a70' : '#e0b84a'; g.fillRect((cm.x - T.x0) * K - 3, (cm.z - T.z0) * K - 3, 6, 6); }
+  }
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const d of A.read.dots(A.sim)) {
     const fol = A.follows.has('person', d.id), r = fol ? 3 : 2, [a, b] = T.to(d.x, d.z), x = Math.round(a * M), y = Math.round(b * M);
@@ -79,7 +117,7 @@ export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
   A.openSheet({ title: 'The known world', kind: 'map',
     body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'village')}, ${many(n, 'person', 'people')}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
-      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span></div>
+      <div class="maplegend"><span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);

@@ -4,21 +4,22 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=59';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=59';
-import { installLore } from './lore.js?b=59';
-import { installLegends, num } from './legends.js?b=59';
-import { installTown } from './town.js?b=59';
-import { installWork } from './work.js?b=59';
-import { installWild } from './wild.js?b=59';
-import { installSick, ILL } from './sick.js?b=59';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=59';
-import { installStats, profiler, within, hashText } from './stats.js?b=59';
-import { installNaps, installKnown } from './land.js?b=59';
-import { installStory } from './story.js?b=59';
-import { installRoofs } from './roofs.js?b=59';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=60';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=60';
+import { installLore } from './lore.js?b=60';
+import { installLegends, num } from './legends.js?b=60';
+import { installTown } from './town.js?b=60';
+import { installWork } from './work.js?b=60';
+import { installWild } from './wild.js?b=60';
+import { installSick, ILL } from './sick.js?b=60';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=60';
+import { installStats, profiler, within, hashText } from './stats.js?b=60';
+import { installNaps, installKnown } from './land.js?b=60';
+import { installStory } from './story.js?b=60';
+import { installRoofs } from './roofs.js?b=60';
+import { installFar } from './far.js?b=60';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=59';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=60';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -346,6 +347,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (p.in || byFire) n.warm = Math.min(1, n.warm + dt * 0.6);
     else if (temp < 12) n.warm = Math.max(0, n.warm - dt * (12 - temp) / 70 * (p.coat > 0 ? 0.4 : 1) * (S.weather.kind === 'clear' ? 1 : 1.5) * (p.asleep ? 1.3 : 1));
     else n.warm = Math.min(1, n.warm + dt * 0.3);
+    if (p.far) { n.food = Math.max(n.food, 0.3); n.thirst = Math.max(n.thirst, 0.35); n.warm = Math.max(n.warm, 0.3); }      // (build 60: out past the rim they eat from the pack, drink from the streams and sleep by a fire)
   }
   const carer = (p) => C.living(p.mother) || C.living(p.guardian) || C.living(p.father);
   C.settle = settle; C.carer = carer;
@@ -353,7 +355,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // --- moving: a walk is a line and two moments. Where someone is right now is worked out, not stored. ---
   const speed = (p, mode) => 1.3 * (p.age < 5 ? 0.5 : p.age < ADULT ? 0.8 : p.age > ELDER + 10 ? 0.65 : p.age > ELDER ? 0.8 : 1) * (p.marks.includes('leg') || p.marks.includes('foot') ? 0.6 : 1) * (p.sick ? 0.7 : 1)
     * (p.carry ? (HEAVY[p.carry[0]] ? 0.78 : 0.94) : 1) * (mode === 'run' && !(p.carry && HEAVY[p.carry[0]]) ? 2.5 : mode === 'sneak' ? 0.3 : 1);
-  const HEAVY = { wood: 1, stone: 1, ore: 1, water: 1, body: 1, sheaf: 1 };
+  const HEAVY = { wood: 1, stone: 1, ore: 1, water: 1, body: 1, sheaf: 1, cart: 1, sledge: 1 };
+  const FARRY = { cart: 1, sledge: 1, pack: 1 };                           // (build 60: what is carried out past the rim and back)
   function locate(o) { const g = o.leg; if (g) { const f = clamp((S.ms - g[2]) / (g[5] - g[2])); o.x = g[0] + (g[3] - g[0]) * f; o.z = g[1] + (g[4] - g[1]) * f; } return o; }
   // Feet wear the ground exactly where they fall.
   function tread(x0, z0, x1, z1) {
@@ -716,6 +719,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const up = p.asleep; leave(p); settle(p); halt(p); p.asleep = false;
     if (p.io) { p.in = p.io[1] > 0 ? p.io[0] : 0; p.io = null; }
     if (up) wokeIn(p);
+    if (p.far && !p.lost && !steps.some((x) => x[0] === 'far')) steps = [['far', p.far[1], p.far[2]], ['fx', 'farin', p.far[0]], ...steps];      // (build 60: out past the rim, any other plan begins with the walk back in)
     p.task = shapeTask({ k, steps: p.in && !stay ? [['out'], ...steps] : steps, i: 0, path: null, pi: 0, t0: 0, t1: 0 }); p.say = say; if (say) note(p, say); p.act = 'idle';
     if (deciding === p) { if (!made) made = p.task; } else setWhy(p, planWhy || setBy(k, say));
     planWhy = null;
@@ -757,6 +761,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
         { const nx = task.steps[task.i + 1]; if (nx && nx[0] === 'fx' && nx[1] === 'call' && nx[6] && rewait(p, task, nx)) { task.t0 = task.t1 = 0; task.i++; continue; } }      // (a wait at a friend's door, taken up again: see rewait)
         p.act = st[2] || 'work'; wake(p, 0, task.t1); if (carers.has(p.id)) playBy(p); return;      // (a carer settling beside a little one at play: "by Mother" now)
       }
+      // (build 60) a straight walk over land the valley's paths do not reach: out past the rim
+      if (kind === 'far') { task.i++; if (startLeg(p, st[1], st[2], st[3])) return; continue; }
       if (kind === 'face') { p.heading = Math.atan2(st[1] - p.x, st[2] - p.z); task.i++; continue; }
       if (kind === 'in') {
         const b = building(st[1]);
@@ -881,6 +887,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const v = village(p.village);
     if (!v || p.age < WALKS) { if (p.age >= WALKS) { p.task = shapeTask({ k: 'idle', steps: [['do', 600, 'idle']], i: 0, path: null, pi: 0, t0: 0, t1: 0 }); setWhy(p, [['take it easy', 0, '']]); advance(p); } return; }
     settle(p);
+    if ((p.far || (p.carry && FARRY[p.carry[0]])) && C.farDecide(p)) return;      // (build 60: out past the rim, or home with a load from there)
     if (p.away) return awayPlan(p, v);                                     // (build 41: a household the lightning drove away is leaving)
     if (S.ms - (v.jobsAt || 0) > 600000) C.postJobs(v);                   // what needs doing is looked at afresh every ten minutes
     const seen = look(p, v), n = p.need, c = sun(), h = c.h, dark = c.dark, late = h >= Math.max(c.down + 1.5, 20.5) || h < c.up - 0.4, opts = [];
@@ -2211,6 +2218,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     if (p.gone) return; settle(p); if (p.age < WALKS) return;
     if (!p.wake || p.wake < S.ms) { C.stalls++; drop(p); return; }
     const v = village(p.village), k = p.task?.k; if (!v) return;
+    if (p.far) return;                                                     // (build 60: out past the rim: nothing at home calls them back, and the pack feeds them)
     const g = v.gather; if (g && S.t >= g.at && S.t < g.at + 1 && k !== 'feast' && k !== 'tell' && k !== 'listen' && k !== 'fight' && k !== 'flee' && k !== 'douse' && k !== 'stoke' && !p.sick) return drop(p);
     const n = p.need; if (k !== 'eat' && k !== 'drink' && k !== 'sleep' && k !== 'fight' && k !== 'flee' && k !== 'warm' && (n.thirst < 0.08 || n.warm < 0.1 || (n.food < 0.08 && (p.seen?.food ?? 1) > 0))) drop(p);
     // (a line that said nothing was pressing, when something now is, says no more than where they are going: words only)
@@ -2318,7 +2326,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     plan(p, 'shelter', [...look, ['go', ...door(roof), 'run'], ['in', roof.id], ['fx', 'company', 'storm'], ['do', 1200, 'sit']], shelSay(p, roof));
   }
   // Sent in: those of the villages vs, at what was seen (how, x, z, its event).
-  const KEEPS = new Set(['away', 'fight', 'flee', 'douse', 'bury', 'settle', 'shelter']);
+  const KEEPS = new Set(['away', 'fight', 'flee', 'douse', 'bury', 'settle', 'shelter', 'far']);
   C.shelter = (how, x, z, ev, vs) => {
     if (!vs.length) return;
     const sh = S.shel || (S.shel = { vs: [], t: S.t, x, z, ev, how, until: S.t, n: 0, in: [] });
@@ -2599,6 +2607,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   within(C, 'work', installWork);
   within(C, 'town', installRoofs);
   within(C, 'wild', installWild);
+  within(C, 'work', installFar);                                           // (build 60, the second land: past the rim)
   within(C, 'sickness', installSick);
   installStats(C);
   installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
@@ -2667,7 +2676,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     const t = p.task, nx = t && t.steps[t.i + 1], v = village(p.village), g = p.g;
     return { id: p.id, name: p.name, x: p.x, z: p.z, heading: p.heading, act: p.act, leg: p.leg && p.leg.slice(), io: p.io && p.io.slice(), in: p.in, asleep: p.asleep,
       carry: p.carry ? p.carry[0] : null, task: t ? { k: t.k, t0: t.t0, t1: t.t1, next: nx ? nx[0] : null } : null, lk: p.lk, sick: !!p.sick, age: p.age, sex: p.sex, kids: p.kids.slice(),
-      g: { skin: g.skin, hair: g.hair, red: g.red, style: g.style, tall: g.tall, bulk: g.bulk, eye: g.eye }, family: p.family, village: p.village, color: v ? v.color : -1, head: !!v && v.head === p.id, role: p.role, coat: p.coat };
+      g: { skin: g.skin, hair: g.hair, red: g.red, style: g.style, tall: g.tall, bulk: g.bulk, eye: g.eye }, family: p.family, village: p.village, color: v ? v.color : -1, head: !!v && v.head === p.id, role: p.role, coat: p.coat, ...(p.far ? { far: 1 } : null), ...(p.lost ? { lost: 1 } : null), ...(p.carry && (p.carry[0] === 'cart' || p.carry[0] === 'sledge') && p.carry[1] > 0 ? { load: p.carry[1] } : null) };
   };
   const shotAnimal = (a) => ({ id: a.id, type: a.type, x: a.x, z: a.z, heading: a.heading, act: a.act, leg: a.leg && a.leg.slice(), born: a.born, gone: !!a.gone });
   const picture = () => ({ k: 'picture', ms: S.ms, people: S.people.map(shotPerson), animals: S.animals.map(shotAnimal) });

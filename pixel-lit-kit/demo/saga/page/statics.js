@@ -2,17 +2,18 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=59';
-import { landOf, CH, pieceOf } from '../land.js?b=59';
-import { HELPS } from '../sim.js?b=59';
-import { needBy, stepsOf } from '../build.js?b=59';
-import { roofAge, MOSSY } from '../roofs.js?b=59';
-import { PILE, pileAt, yardSpot } from '../work.js?b=59';
-import * as P from './props.js?b=59';
-import * as G from './stages.js?b=59';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=59';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=59';
-import { snow, snowFell } from './weatherview.js?b=59';
+import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=60';
+import { landOf, CH, pieceOf } from '../land.js?b=60';
+import { farTrees } from '../far.js?b=60';
+import { HELPS } from '../sim.js?b=60';
+import { needBy, stepsOf } from '../build.js?b=60';
+import { roofAge, MOSSY } from '../roofs.js?b=60';
+import { PILE, pileAt, yardSpot } from '../work.js?b=60';
+import * as P from './props.js?b=60';
+import * as G from './stages.js?b=60';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=60';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=60';
+import { snow, snowFell } from './weatherview.js?b=60';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#7c6845', '#726042', '#84714e', '#6b6547', '#776345', '#806d4a'], CANVAS = ['#8c7a5a', '#836656', '#6c7766'];
 // (build 57) A hut wears the roof its household chose (roofs.js): 0 thatch, 1 thatch two years old and more, greyed and
@@ -157,7 +158,10 @@ export function syncStatics(inView, budget = Infinity) {
   for (const t of nearOf('trees', box)) { if (inView(t.x, t.z, 5)) tree(t, `t${t.id}`); }
   for (const n of nearOf('nodes', box)) { if (inView(n.x, n.z, 3)) node(n, `n${n.id}`); }
   for (const p of farPieces(box)) {
-    for (const t of p.trees) if (inView(t.x, t.z, 5)) tree(t, `F${t.id}`);
+    // (build 60: what was felled there stands as a stump, then grows again: far.js farTrees, from the piece's record)
+    const rec = S.far && S.far.pc && S.far.pc[`${p.cx},${p.cz}`];
+    if (rec && rec.cut.length) { const now = farTrees(S, p, rec); p.trees.forEach((t, i) => { if (!inView(t.x, t.z, 5)) return; const f = now[i]; if (!f.cut) { tree(t, `F${t.id}`); return; } tree({ id: t.id, x: t.x, z: t.z, kind: t.kind, age: f.age, stump: f.age <= 0 ? 1 : 0 }, `F${t.id}`); }); }
+    else for (const t of p.trees) if (inView(t.x, t.z, 5)) tree(t, `F${t.id}`);
     for (const n of p.nodes) if (inView(n.x, n.z, 3)) node(n, `F${n.id}`);
   }
   const night = view.dark > DUSK, snowy = roofsWhite(); if (night) awakeIn(S.people, awake); else awake.clear();
@@ -205,7 +209,7 @@ export function syncStatics(inView, budget = Infinity) {
   lampsShown.length = 0; for (const l of S.lamps) if (inView(l.x, l.z, 3)) { const e = keep(`l${l.id}:${l.kind}`, () => [prop(`lamp${l.kind}`, () => P.makeLamp(l.kind), l.x, l.z, 4, { glow: 2.1 }).row(l.id % 4)]); if (e) lampsShown.push([l, e.sprites[0]]); }
   if (S.cart && inView(S.cart.x, S.cart.z, 3)) keep('cart', () => [prop('cart', P.makeCart, S.cart.x, S.cart.z, 8).face(0.8)]);
   // and the kinds later page modules register (hub.registerStatic), keyed apart from these
-  for (const [kind, r] of STATIC) for (const o of r.each(S)) { const [x, z] = r.place(o); if (inView(x, z, 3)) keep(`+${kind}:${r.key(o)}`, () => { const [k, make] = r.make(o); return [prop(k, make, x, z, r.dirs ?? 4)]; }, r.frame ? (s) => show(s[0], r.frame(o)) : null); }
+  for (const [kind, r] of STATIC) for (const o of r.each(S)) { const [x, z] = r.place(o); if (inView(x, z, 3)) keep(`+${kind}:${r.key(o)}`, () => { const [k, make] = r.make(o); return [prop(k, make, x, z, r.dirs ?? 4, r.opts || {})]; }, r.frame ? (s) => show(s[0], r.frame(o)) : null); }
   for (const [k, e] of statics) if (e.stamp !== stamp) { for (const s of e.sprites) kill(s); statics.delete(k); e.gone = true; }
   woods = woods.filter((e) => !e.gone);
 }
