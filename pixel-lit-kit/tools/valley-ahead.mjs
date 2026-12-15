@@ -36,7 +36,7 @@ async function one(seed) {
     }
     if (/wound-rot/.test(c)) return bites.get(d.id) ? 'wolves (a bite gone bad)' : 'a wound gone bad';
     if (/^of (?:fever|cough|flux|chill|spotted|the )/.test(c) && !/cold/.test(c)) return `sickness (${c.slice(3)})`;
-    return c.replace(/^(?:of|in|under|by|through) (?:the |a )?/, '') || 'unknown';
+    return c === 'in the water' ? 'drowned' : c === 'through the ice' ? 'drowned through the ice' : c === 'in the cradle' ? 'in the cradle' : c.replace(/^(?:of|in|under|by) (?:the |a )?/, '') || 'unknown';
   };
   const look = () => {
     for (const v of S.villages) {
@@ -71,7 +71,7 @@ async function one(seed) {
   // a settlement's footprint: how far from its fire its houses and fields reach (the farthest corner; and the radius that
   // holds nine in ten of its buildings)
   const foot = live.map((v) => { const ds = S.buildings.filter((b) => b.v === v.id && b.kind !== 'hearth' && !b.gave).map((b) => Math.hypot(b.x + b.w / 2 - v.x, b.z + b.d / 2 - v.z) + Math.max(b.w, b.d) / 2).sort((x, y) => x - y); return [v.name, ds.length ? Math.round(ds[ds.length - 1]) : 0, ds.length ? Math.round(ds[Math.floor(ds.length * 0.9)] || ds[ds.length - 1]) : 0, Math.round((S.t - (v.founded || 0)) / 24 / 365 * 10) / 10]; });
-  const kinds = {}; for (const t of trips.values()) kinds[t.kind] = (kinds[t.kind] || 0) + 1;
+  const kinds = {}; for (const t of trips.values()) { const k = t.kind === 'far' ? 'far' : 'ground'; kinds[k] = (kinds[k] || 0) + 1; }
   const cpu = process.cpuUsage(t0);
   return {
     seed, days: DAYS, apart: APART,
@@ -93,7 +93,7 @@ for (const r of out) {
   console.log(`  settlements founded: ${r.founded.length}${r.founded.length ? ` (${r.founded.map((v) => `${v.name} day ${v.day}, ${v.near ?? '-'} m from the nearest`).join('; ')})` : ''}; standing: ${r.standing.map((v) => `${v[0]} (${v[3]})`).join(', ')}`);
   console.log(`  footprint (farthest building or field from the fire / nine in ten within), m: ${r.foot.map((x) => `${x[0]} ${x[1]}/${x[2]} (${x[3]} y old)`).join(', ')}; the valley is ${r.N} m across`);
   console.log(`  nearest neighbour, m: ${r.nn.map((x) => `${x[0]} ${x[1] ?? '-'}`).join(', ')}`);
-  console.log(`  scout trips: ${Object.entries(r.trips).map(([k, n]) => `${n} ${k === 'far' ? 'past the rim' : k === 'scout' ? 'to new ground in the valley' : k}`).join(', ') || 'none'}`);
+  console.log(`  scout trips: ${Object.entries(r.trips).map(([k, n]) => `${n} ${k === 'far' ? 'past the rim' : 'to new ground in the valley'}`).join(', ') || 'none'}`);
   console.log(`  tents: past the rim ${r.tents.field.pitched} pitched, ${r.tents.field.struck} struck or fallen (${r.tents.standing.field} standing); in villages ${r.tents.village.pitched} pitched, ${r.tents.village.struck} struck (${r.tents.standing.village} standing)`);
   console.log(`  living: ${r.alive}; by year: ${r.years.map((y) => `y${y.year} ${y.alive} in ${y.villages}`).join(', ')}`);
   console.log(`  deaths by cause: ${Object.entries(r.deaths).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`);
