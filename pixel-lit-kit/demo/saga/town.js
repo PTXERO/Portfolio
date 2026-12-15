@@ -314,7 +314,7 @@ export function installTown(C) {
   // (build 62, the second land) a tent nobody sleeps in is to be struck: a job for the village (work.js), with the reason;
   // one nobody gets to in TENT.FALL days falls in where it stands and is gone
   function toStrike(h, why) { if (h.strike) return; h.strike = S.t; h.sw = why; C.buildRev++; const v = village(h.v); if (v) C.postJobs(v); }
-  C.strikeTent = (p, h) => { if (!h || h.kind !== 'tent') return false; strike(h); note(p, 'Struck the old tent and rolled up the canvas.'); C.learn(p, null, 'haul', 0.05); return true; };
+  C.strikeTent = (p, h) => { if (!h || h.kind !== 'tent') return false; const v = village(h.v); strike(h); if (v) C.postJobs(v); note(p, 'Struck the old tent and rolled up the canvas.'); C.learn(p, null, 'haul', 0.05); return true; };
   // once a day (townDaily): the tents of a village of the second land. An empty one is to be struck. A household under
   // canvas in a village that has grown past its first roofs (DEVELOPED huts standing) wants a house of its own first of
   // all: the wish for one grows as a household with no roof's does, and it may mark out ground whatever else is being
@@ -325,7 +325,7 @@ export function installTown(C) {
     const dev = C.developed(v);
     for (const h of S.buildings.filter((b) => b.v === v.id && b.kind === 'tent' && b.prog >= 1)) {
       const n = dwellers(h);
-      if (h.strike) { if (n) { h.strike = 0; h.sw = ''; } else if (S.t - h.strike > TENT.FALL * DAY) { strike(h); continue; } }
+      if (h.strike) { if (n) { h.strike = 0; h.sw = ''; } else if (S.t - h.strike > TENT.FALL * DAY) { strike(h); C.postJobs(v); continue; } }
       if (!n) { toStrike(h, 'nobody sleeps in it any more'); continue; }
       // a hut standing empty (its owner dead, gone, or under another roof) is better than canvas: the household moves in
       const head = S.people.find((q) => !q.gone && q.home === h.id && q.age >= ADULT && q.village === v.id), fam = head ? household(head) : [];

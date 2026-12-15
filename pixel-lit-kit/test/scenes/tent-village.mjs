@@ -10,6 +10,7 @@ export default {
   at: 9,
   setup(api) {
     const S = api.w.S, C = api.w.C, v = api.village();
+    api.clock(9.95);      // (the hour's own round lived while staging: the valley's bridge line of that hour was made before the checker watched its fords)
     const p = api.people((q) => q.village === v.id && q.age >= 18 && C.home(q) && C.home(q).kind === 'hut' && !q.sick)[0];
     const hut = p && C.home(p), fam = p ? C.household(p) : [];
     const my = Object.assign(api.my, { p: p ? p.id : 0, hut: hut ? hut.id : 0, tent: 0, pitchAct: 0, strikeAct: 0, livedIn: 0, back: 0, marked: '', struck: 0, built: '' });
