@@ -3,12 +3,13 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=66';
-import { NAME } from '../saga/town.js?b=66';
-import { ILL } from '../saga/sick.js?b=66';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=66';
-import { roofLines } from '../saga/roofs.js?b=66';
-import { cap, many } from './dom.js?b=66';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=67';
+import { boxOf } from '../saga/world.js?b=67';
+import { NAME } from '../saga/town.js?b=67';
+import { ILL } from '../saga/sick.js?b=67';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=67';
+import { roofLines } from '../saga/roofs.js?b=67';
+import { cap, many } from './dom.js?b=67';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -275,14 +276,15 @@ export function happenings(sim, rate = 1, most = 4) {
   }
   return out;
 }
-// The land as colours, a tile a pixel (N by N, RGBA): water, shallows, sand, rock, grass by how rich the soil is, woods,
+// The land as colours, a tile a pixel (W by H, RGBA, over the land's box [X0, Z0, W, H]: the valley's N by N until the
+// land grows, world.js boxOf): water, shallows, sand, rock, grass by how rich the soil is, woods,
 // roads and trodden paths, fields and what is built. Snow in winter. `key` says when it is worth making again.
 const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'];
 export const villageColor = (v) => VCOL[(v.color ?? 0) % VCOL.length];
 export function land(sim) {
-  const S = sim.S, N = S.N, L = S.land, d = new Uint8ClampedArray(N * N * 4), winter = Math.floor((S.t % YEAR) / (YEAR / 4)) === 3, wood = new Uint8Array(N * N), yards = new Set(S.buildings.filter((b) => b.kind === 'store' || b.kind === 'hearth').map((b) => b.id));
-  for (const t of S.trees) if (!t.stump && t.age >= 10) wood[Math.floor(t.z) * N + Math.floor(t.x)] = 1;
-  for (let i = 0; i < N * N; i++) {
+  const S = sim.S, [X0, Z0, W, H] = boxOf(S), L = S.land, d = new Uint8ClampedArray(W * H * 4), winter = Math.floor((S.t % YEAR) / (YEAR / 4)) === 3, wood = new Uint8Array(W * H), yards = new Set(S.buildings.filter((b) => b.kind === 'store' || b.kind === 'hearth').map((b) => b.id));
+  for (const t of S.trees) if (!t.stump && t.age >= 10) { const x = Math.floor(t.x) - X0, z = Math.floor(t.z) - Z0; if (x >= 0 && z >= 0 && x < W && z < H) wood[z * W + x] = 1; }
+  for (let i = 0; i < W * H; i++) {
     const k = L.kind[i]; let c;
     if (k === 0) c = [34, 78, 110]; else if (k === 1) c = [62, 122, 140]; else if (k === 2) c = [176, 152, 106]; else if (k === 4) c = [112, 110, 116];
     else {
@@ -295,9 +297,9 @@ export function land(sim) {
     }
     d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
   }
-  return { N, rgba: d };
+  return { N: S.N, X0, Z0, W, H, rgba: d };
 }
-export const landKey = (sim) => `${sim.S.seed}|${sim.S.N}|${Math.floor(sim.S.t / 12)}`;
+export const landKey = (sim) => `${sim.S.seed}|${boxOf(sim.S).join()}|${Math.floor(sim.S.t / 12)}`;
 // where everybody who walks is, with their village's colour: [x, z, colour, followed-or-not is the page's to say]
 export function dots(sim) {
   const S = sim.S, out = [];

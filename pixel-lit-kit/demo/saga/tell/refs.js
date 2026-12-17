@@ -3,11 +3,12 @@
 // wherever it runs, and the page asks them through the one route (demo/saga/tell.js, page/route.js).
 //   toldShell(env) -> a shell (page/shell.js createShell) with worldRefs() and telling(): the one a teller holds, bound to
 //                     the world it tells of
-import { BUILD } from '../build.js?b=66';
-import { NAME } from '../town.js?b=66';
-import { num as words } from '../legends.js?b=66';
-import { createShell } from '../page/shell.js?b=66';
-import { customKey, refOf } from '../page/refs.js?b=66';
+import { boxOf } from '../world.js?b=67';
+import { BUILD } from '../build.js?b=67';
+import { NAME } from '../town.js?b=67';
+import { num as words } from '../legends.js?b=67';
+import { createShell } from '../page/shell.js?b=67';
+import { customKey, refOf } from '../page/refs.js?b=67';
 
 // --- the world's own refs: what build 25's world holds, read through the bound sim -----------------------------------
 // A list of records found by id: an index made once and kept while the list is the same list, at the same length, with
@@ -107,7 +108,7 @@ export function registerWorldRefs(refs, getSim) {
   refs.refKind('weather', 'wx', { get: (id) => (id === '0' ? S()?.weather || null : null), name: () => 'the weather', short: () => [] });
   // a ground tile, gd<x>.<z>: made of the tile's place, so it is the same tile in every save of this world
   refs.refKind('ground', 'gd', {
-    get: (id) => { const s = S(), m = /^(\d+)\.(\d+)$/.exec(id); if (!s || !m) return null; const x = +m[1], z = +m[2]; return x < s.N && z < s.N ? { x, z, i: z * s.N + x } : null; },
+    get: (id) => { const s = S(), m = /^(-?\d+)\.(-?\d+)$/.exec(id); if (!s || !m) return null; const x = +m[1], z = +m[2], [X0, Z0, W, H] = boxOf(s); return x >= X0 && z >= Z0 && x < X0 + W && z < Z0 + H ? { x, z, i: (z - Z0) * W + x - X0 } : null; },      // (build 67: anywhere in the land's box, world.js boxOf)
     name: () => 'the ground here', short: () => [], at: (g) => [g.x + 0.5, g.z + 0.5],
   });
   return refOf;

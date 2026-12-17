@@ -5,8 +5,8 @@
 // dead, drank where), never dice thrown over a village. Whether an exposure takes is decided by a threshold hashed
 // from the person and their count of past infections, so a world with nobody sick draws exactly what it would have
 // drawn without any of this; rnd(S) decides only what follows a real cause: a sick person's course (a chill going to the chest, death), a wound festering, and what the storyteller sends.
-import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=66';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=66';
+import { rnd, best, dist, clamp, SHALLOW } from './world.js?b=67';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=67';
 
 // The kinds, in the villagers' own words. air/touch: dose per weighted hour together; body: weighted hours a body
 // gives whoever carries and buries it; water: dose per drink per unit of fouling. inc/pre/post/dur in days.
@@ -41,6 +41,7 @@ const dayWord = (n) => (n === 1 ? 'a day' : `${n} days`);
 
 export function installSick(C) {
   const { S, emit, nm, note, think, calendar, village } = C, L = S.land, N = S.N;
+  const { X0: BX0, Z0: BZ0, W: BW, H: BH, X1: BX1, Z1: BZ1 } = C.T, IX = (x, z) => (z - BZ0) * BW + x - BX0;      // (build 67: the land's box, world.js boxOf)
   S.ills ??= []; S.outbreaks ??= [];
   const expNeg = (x) => { let y = 1 + x / 16; y *= y; y *= y; y *= y; y *= y; return 1 / y; };      // (1 + x/16)^-16 ~ e^-x, + - * / only
   const r3 = (x) => Math.round(x * 1000) / 1000 + 0;
@@ -347,8 +348,8 @@ export function installSick(C) {
   function upstream(sx, sz, x, z, near) { const d = dist(sx, sz, x, z); if (d < near) return 1 - d / (near * 1.5); if (sz > z + 3 || z - sz > 45 || Math.abs(sx - x) > 20) return 0; return 0.6 * (1 - (z - sz) / 60); }
   const wet = new Map();                                                    // (whether water lies within 6 m of a cell: the land's kinds never change)
   const byWater = (x, z) => {
-    const cx = Math.floor(x), cz = Math.floor(z), key = cz * N + cx; let r = wet.get(key);
-    if (r === undefined) { r = false; for (let dz = -6; dz <= 6 && !r; dz++) for (let dx = -6; dx <= 6; dx++) { const tx = cx + dx, tz = cz + dz; if (tx >= 0 && tz >= 0 && tx < N && tz < N && L.kind[tz * N + tx] <= SHALLOW) { r = true; break; } } wet.set(key, r); }
+    const cx = Math.floor(x), cz = Math.floor(z), key = IX(cx, cz); let r = wet.get(key);
+    if (r === undefined) { r = false; for (let dz = -6; dz <= 6 && !r; dz++) for (let dx = -6; dx <= 6; dx++) { const tx = cx + dx, tz = cz + dz; if (C.T.inside(tx, tz) && L.kind[IX(tx, tz)] <= SHALLOW) { r = true; break; } } wet.set(key, r); }
     return r;
   };
   const wellAt = (x, z, r) => S.buildings.find((b) => b.kind === 'well' && b.prog >= 1 && dist(b.x + 0.5, b.z + 0.5, x, z) < r);

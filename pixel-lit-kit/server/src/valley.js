@@ -33,13 +33,13 @@
 // of the day's caps the valley rests (fails closed) until 00:00 UTC, and says so with an `x-resting` header the front
 // remembers on every path.
 import { DurableObject } from 'cloudflare:workers';
-import { createSim } from '../../demo/saga/sim.js?b=66';
-import { MS } from '../../demo/saga/clock.js?b=66';
-import { tally, nextHour } from '../../demo/saga/tally.js?b=66';
-import { hashText } from '../../demo/saga/stats.js?b=66';
-import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=66';
-import * as RC from '../../demo/saga/realclock.js?b=66';
-import { ties } from '../../demo/saga/ties.js?b=66';
+import { createSim } from '../../demo/saga/sim.js?b=67';
+import { MS } from '../../demo/saga/clock.js?b=67';
+import { tally, nextHour } from '../../demo/saga/tally.js?b=67';
+import { hashText } from '../../demo/saga/stats.js?b=67';
+import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=67';
+import * as RC from '../../demo/saga/realclock.js?b=67';
+import { ties } from '../../demo/saga/ties.js?b=67';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
 import { Pools } from './pools.js';
@@ -282,13 +282,17 @@ export class Valley extends DurableObject {
     const text = await gunzip(new Blob(parts));
     this.sim = createSim({ state: text }); this.sim.listen(false);
     const h = hashText(text), again = this.sim.hash();
-    this.restored = { at: Date.now(), ms: this.sim.S.ms, hash: again, kept: sm.hash, ok: h === sm.hash && again === sm.hash };
+    // (build 67: a world kept by build 65.1 with settlements past the rim takes them up as it opens, sim.js createSim: the
+    // world opened is then the one kept, taken up, and is kept again at once below)
+    const took = this.sim.rimTaken;
+    this.restored = { at: Date.now(), ms: this.sim.S.ms, hash: again, kept: sm.hash, ok: h === sm.hash && (again === sm.hash || !!took), ...(took ? { rimTaken: took } : null) };
     this.snapMeta = sm; this.snapParts = parts;
     console.log(`valley ${this.v.epoch} brought back at ${this.sim.S.ms}: ${this.restored.ok ? 'the same world' : 'NOT the same world'}`);
     // (build 64) a world kept before standings were kept (an open valley of build 63) takes them up once, now, and is
     // kept again at once with them, so that the world every page is sent has them (standing.js takeUp; a growing valley
     // takes them up as it opens)
     if (this.v.state !== 'growing' && this.sim.S.lvAt == null && this.sim.takeUp()) { console.log(`valley ${this.v.epoch}: standings taken up at ${this.sim.S.ms}`); await this.keep(false, true); }
+    if (took) { console.log(`valley ${this.v.epoch}: settlements past the rim taken up as lived land at ${this.sim.S.ms}: ${JSON.stringify(took)}`); await this.keep(false, true); }
   }
   // A new valley from a fresh seed (or the one given), lived ahead to its lead before anybody sees it.
   // (build 55) Of the second land (gen 2) unless asked otherwise, and on the real clock unless CLOCK is "pace": then it is
@@ -329,6 +333,9 @@ export class Valley extends DurableObject {
     // (build 64.1) an open valley that was already running when build 64 came, and so never brought back, takes its
     // standings up here once instead, and is kept at once with them
     if (this.v.state !== 'growing' && S.lvAt == null && this.sim.takeUp()) { console.log(`valley ${this.v.epoch}: standings taken up at ${S.ms}`); await this.keep(false, true); }
+    // (build 67) and a world of the second land still holding settlements past the rim as records (build 65.1) takes them up
+    // here once, as lived land (town.js rimTakeUp), and is kept at once with them
+    if ((S.gen || 1) >= 2 && this.sim.takeUpRim) { const took = this.sim.takeUpRim(); if (took) { console.log(`valley ${this.v.epoch}: settlements past the rim taken up as lived land at ${S.ms}: ${JSON.stringify(took)}`); await this.keep(false, true); } }
     if (this.real && this.v.state === 'growing') this.v.lead = Math.max(this.v.lead, RC.aligned(this.now(), this.v.opens));      // (the date it opens on moves on while it grows)
     let goal = this.goal(t0);
     while (S.ms < goal) {
@@ -914,6 +921,15 @@ export class Valley extends DurableObject {
       return { ok: true, ms: this.sim.S.ms, hash: this.sim.hash(), tally: tally(this.sim.S) };
     }
     if (op === 'save' && this.env.DEV === '1') return { ok: true, ms: this.sim.S.ms, text: this.sim.save() };
+    // (DEV only: build 67's measures of the object's memory, server/test/cost.mjs and the handover: a world kept elsewhere,
+    // fetched from the address given, opened here as a world brought back is, paused, and kept)
+    if (op === 'load' && this.env.DEV === '1') {
+      const r = await fetch(String(args.url)); if (!r.ok) return { ok: false, why: `fetch ${r.status}` };
+      const text = await r.text(); this.sim = createSim({ state: text }); this.sim.listen(false);
+      this.v.state = 'paused'; this.v.anchorMs = this.sim.S.ms; this.keepMeta('valley', this.v);
+      const kept = await this.keep(false, true);
+      return { ok: true, ms: this.sim.S.ms, people: this.sim.S.people.length, kept: !!kept, size: text.length, box: this.sim.S.land.box || null };
+    }
     if (op === 'stream') { const n = Number.isInteger(args.n) ? Math.max(1, Math.min(500, args.n)) : 50; return { ok: true, rows: this.sql.exec('SELECT ms, kind, data FROM stream WHERE epoch = ? ORDER BY ms DESC, kind LIMIT ?', this.v.epoch, n).toArray() }; }
     return { ok: false, why: 'unknown' };
   }

@@ -4,27 +4,28 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=66';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=66';
-import { installLore } from './lore.js?b=66';
-import { installLegends, num } from './legends.js?b=66';
-import { installTown } from './town.js?b=66';
-import { installNames } from './names.js?b=66';
-import { installWork } from './work.js?b=66';
-import { installWild } from './wild.js?b=66';
-import { installSick, ILL } from './sick.js?b=66';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=66';
-import { installStats, profiler, within, hashText } from './stats.js?b=66';
-import { installNaps, installKnown } from './land.js?b=66';
-import { installStory } from './story.js?b=66';
-import { installRoofs } from './roofs.js?b=66';
-import { installFar } from './far.js?b=66';
-import { installStanding } from './standing.js?b=66';
-import { installWorks } from './works.js?b=66';
-import { installRim } from './rim.js?b=66';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, boxOf, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=67';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=67';
+import { installLore } from './lore.js?b=67';
+import { installLegends, num } from './legends.js?b=67';
+import { installTown } from './town.js?b=67';
+import { installNames } from './names.js?b=67';
+import { installWork } from './work.js?b=67';
+import { installWild } from './wild.js?b=67';
+import { installSick, ILL } from './sick.js?b=67';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=67';
+import { installStats, profiler, within, hashText } from './stats.js?b=67';
+import { installNaps, installKnown } from './land.js?b=67';
+import { installStory } from './story.js?b=67';
+import { installRoofs } from './roofs.js?b=67';
+import { installFar } from './far.js?b=67';
+import { installStanding } from './standing.js?b=67';
+import { installWorks } from './works.js?b=67';
+import { installRim } from './rim.js?b=67';
+import { growLand, liveRect, holds } from './grow.js?b=67';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=66';
-export { LEVELS, room, lvOf } from './standing.js?b=66';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=67';
+export { LEVELS, room, lvOf } from './standing.js?b=67';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -40,16 +41,24 @@ const pack = (S) => JSON.stringify(S, (k, v) => {
   const name = v.constructor.name, r = name[0] === 'U' ? runs(v) : null;                  // only where no number is below nought
   return r && r.length < v.length ? { __t: name, n: v.length, r } : { __t: name, d: Array.from(v) };
 });
-const unpack = (text) => JSON.parse(text, (k, v) => {
-  if (!v || !v.__t) return v; if (!v.r) return new globalThis[v.__t](v.d);
+// (build 67: read without a reviver, the typed arrays put back after, bottom up as a reviver would: JSON.parse with a
+// reviver keeps a second tree of the source's every value while it reads, and a grown world's save is many megabytes)
+const typed = (v) => {
+  if (!v.r) return new globalThis[v.__t](v.d);
   const a = new globalThis[v.__t](v.n); for (let i = 0, o = 0; i < v.r.length; i++) { const x = v.r[i]; if (x < 0) { a.fill(v.r[++i], o, o - x); o -= x; } else a[o++] = x; }
   return a;
-});
+};
+const revive = (v) => {
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; if (x && typeof x === 'object') v[i] = revive(x); } return v; }
+  for (const k in v) { const x = v[k]; if (x && typeof x === 'object') v[k] = revive(x); }
+  return v.__t ? typed(v) : v;
+};
+const unpack = (text) => { const v = JSON.parse(text); return v && typeof v === 'object' ? revive(v) : v; };
 
 // A world kept by an older build is given what newer ones have: roads to lay, lamps to set, and for every animal a
 // sex and a day it was born (worked out from its number, so the same world always gets the same answer).
 function grownUp(S) {
-  const N = S.N; if (!S.land.road) S.land.road = new Uint8Array(N * N); if (!S.land.paved) S.land.paved = new Uint8Array(TRAIL * TRAIL * N * N); if (!S.lamps) S.lamps = [];
+  const [, , BW, BH] = boxOf(S), A = BW * BH; if (!S.land.road) S.land.road = new Uint8Array(A); if (!S.land.paved) S.land.paved = new Uint8Array(TRAIL * TRAIL * A); if (!S.lamps) S.lamps = [];
   for (const a of S.animals) if (a.born == null) { const h = Math.imul(a.id, 0x9e3779b1) >>> 0; a.born = S.t - (1.2 + (h >>> 8) % 1000 / 1000 * (a.type === 'sheep' ? 5 : a.type === 'deer' ? 7 : 4)) * YEAR; a.sex = a.type === 'wolf' ? ((h >>> 3) & 1 ? 'f' : 'm') : (h >>> 3) % 3 ? 'f' : 'm'; }
   for (const t of S.trees) if (t.span == null) lifeOf(t);
   // (build 33: the hour the truth came out about a naming, read from its line, so that blame held since is known to rest on it)
@@ -88,10 +97,56 @@ const kinOf = (a, b) => a.mother && (a.mother === b.mother || a.mother === b.id 
 // the default); 2, the second (world.js landRules2: rivers that join and end in lakes, woods thick by the water, open
 // meadows), and with it the known land kept piece by piece (land.js installKnown) and bridges built where people keep
 // wading (town.js). Kept with the world as S.gen only when 2, so a world of the first generation is as it always was.
-export function createSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepYears = 1, gen = 1 } = {}) {
+// (build 67) The world, and the land it lives on growing: createSim builds the sim (makeSim) and, whenever the world asks for
+// more land than its box holds (S.grow, a rectangle: a party making for ground past it, town.js), grows the land between two
+// moments (grow.js growLand) and builds the sim again on the grown world, as a world is built when it is opened, then lives
+// on. The handle it gives (sim) stays the same object throughout: what it holds is the sim built last. While the page
+// listens it is told ('grown', with the new box) and handed a fresh picture.
+export function createSim(opts = {}) {
+  let inner = makeSim(opts), rimTaken = null, rebuilt = null; const api = {}, held = [];
+  opts = { ...opts, state: null };      // (build 67: the text a world was opened from is not held: in a grown world it is the largest thing in memory)
+  const stepMs = (ms) => {
+    const S = inner.S, target = S.ms + Math.max(0, Math.round(ms));
+    for (let n = 0; ; n++) { if (S.grow && n < 64) regrow(); else if (S.grow) S.grow = undefined; inner.stepMs(target - S.ms); if (!S.grow) break; }
+  };
+  const takeNews = () => { const o = inner.news(); if (!held.length) return o; const all = held.splice(0); for (const m of o) all.push(m); return all; };
+  function bind() {
+    for (const k of Object.keys(api)) delete api[k];
+    Object.defineProperties(api, Object.getOwnPropertyDescriptors(inner));
+    api.stepMs = stepMs; api.step = (seconds) => stepMs(seconds * 1000); api.news = takeNews; api.rimTaken = rimTaken;
+    api.takeUpRim = () => (rimHeld(inner.S) ? (api.rimTaken = rimTaken = takeUpRim()) : null);      // (the server's live(), for a world that has them still)
+    api.onRebuilt = (fn) => { rebuilt = fn; };      // (tests that listen in on the world's inner calls: told when it is made anew over grown land)
+  }
+  function regrow() {
+    const S = inner.S, want = S.grow, listening = inner.listening, was = boxOf(S); S.grow = undefined;
+    const left = inner.news(); for (const m of left) held.push(m);
+    const added = growLand(S, want); if (!added) return;
+    inner = makeSim({ ...opts, state: S, seed: S.seed });
+    inner.C.grown(added, was);
+    if (listening) { held.push({ k: 'grown', box: added.box.slice(), ms: S.ms }); inner.listen(true); }
+    bind(); if (rebuilt) rebuilt(api);
+  }
+  // (build 67) a world of the second land kept by build 65.1 with settlements past the rim kept as records takes them up as
+  // it opens: the land grows to hold each, and each becomes lived land (town.js rimTakeUp). What was done: api.rimTaken.
+  function takeUpRim() {
+    const S = inner.S; let want = null;
+    const rims = S.rim || [], goneTo = new Set(rims.map((R) => R.trip)), spots = [...rims.filter((R) => R.lit || R.folk.length || S.people.some((q) => !q.gone && q.settling === R.id)), ...(S.trips || []).filter((t) => t.rim && !goneTo.has(t.id) && !t.end)];
+    for (const R of spots) {
+      const w = liveRect(R.x, R.z); want = want ? [Math.min(want[0], w[0]), Math.min(want[1], w[1]), Math.max(want[2], w[2]), Math.max(want[3], w[3])] : w;
+    }
+    if (want && !holds(boxOf(S), want)) { S.grow = want; regrow(); }
+    return inner.C.rimTakeUp();
+  }
+  bind();
+  const rimHeld = (S) => (S.gen || 1) >= 2 && ((S.rim && S.rim.length) || (S.trips || []).some((t) => t.rim));
+  if (rimHeld(inner.S) && !opts.rimAsIs) api.rimTaken = rimTaken = takeUpRim();
+  if (inner.S.grow) stepMs(0);
+  return api;
+}
+function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepYears = 1, gen = 1 } = {}) {
   const fresh = !state;
   let S;
-  if (state) { S = typeof state === 'string' ? unpack(state) : state; shapeWorld(S); if (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
+  if (state) { S = typeof state === 'string' ? unpack(state) : state; shapeWorld(S); if (!S.land.box && (!S.land.trail || S.land.trail.length !== (TRAIL * S.N) ** 2)) S.land.trail = retrail(S.land.trail, S.N); grownUp(S); }
   else {
     const g = generate(seed, N, gen);
     S = { version: 3, seed, rng: (seed * 7919 + 13) | 0, ms: 6 * MS, t: 6, N, next: 1, seq: 0, hourAt: 7 * MS, fireAt: 0,
@@ -162,6 +217,21 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     return p;
   }
   C.newPerson = newPerson; C.randomGenes = randomGenes;
+  // (build 67) one who went over the rim (build 65.1, rim.js: kept since as a record, S.dead cause 'rim') living again, as
+  // they are: the same person, their name, kin, looks and renown, of village vid at x, z; what they had learnt there is not
+  // on record, and is drawn as a newcomer's is (newPerson). The take-up only: town.js rimTakeUp.
+  C.revive = (d, vid, x, z) => {
+    const age = Math.max(0, (S.t - d.born) / YEAR);
+    const p = shapePerson({ id: d.id, name: d.name, family: d.family, sex: d.sex, born: d.born, age,
+      mother: d.mother || 0, father: d.father || 0, spouse: d.spouse || 0, kids: (d.kids || []).slice(), home: 0, village: vid, joined: S.t, g: d.g || randomGenes(),
+      skill: Object.fromEntries(SKILLS.map((k) => [k, age >= ADULT ? rnd(S) * 3 : 0])), need: { food: 0.85, thirst: 0.8, rest: 0.85, warm: 0.8, social: 0.6, joy: 0.6 }, nt: S.ms, th: [], mood: 0.6, rel: {}, mem: [], mind: [], lore: {}, gripe: {}, seen: null,
+      x, z, heading: 0, act: 'idle', leg: null, task: null, carry: null, in: 0, io: null, asleep: false, wake: 0, wseq: 0,
+      wounds: [], marks: [], sick: null, preg: null, coat: 1, renown: d.renown || 0, epithet: d.epithet || '', why: [], say: '', work: {}, role: d.role || '', hungry: 0, dry: 0, last: '', lk: 0, proj: 0 });
+    if (age >= ADULT) { const a = pick(S, SKILLS), b = pick(S, SKILLS); p.skill[a] += 3; p.skill[b] += 2; }
+    if (d.namedFor) p.namedFor = d.namedFor;
+    delete S.dead[d.id]; let i = S.people.length; while (i > 0 && S.people[i - 1].id > p.id) i--; S.people.splice(i, 0, p); byId.set(p.id, p);      // (in the order of their ids, as the living are kept)
+    return p;
+  };
 
   // --- minds ----------------------------------------------------------------------
   // A thought colours the mood for a while. A note is what crosses the mind, in order. A gripe is a lived
@@ -374,11 +444,11 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   // Feet wear the ground exactly where they fall.
   function tread(x0, z0, x1, z1) {
     C.naps.seen(x0, z0); C.naps.seen(x1, z1);                           // (build 53: whoever walks wakes the land near them)
-    const d = dist(x0, z0, x1, z1), n = Math.max(1, Math.ceil(d * TRAIL / 0.9)), M = TRAIL * N, step = S.weather.kind === 'clear' ? 2 : 3; let was = -1;      // one pass bends the grass; wet ground cuts up faster
+    const d = dist(x0, z0, x1, z1), n = Math.max(1, Math.ceil(d * TRAIL / 0.9)), M = TRAIL * T.W, FX0 = TRAIL * T.X0, FZ0 = TRAIL * T.Z0, step = S.weather.kind === 'clear' ? 2 : 3; let was = -1;      // one pass bends the grass; wet ground cuts up faster
     for (let k = 0; k <= n; k++) {
       const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (!T.inside(x, z)) continue;
       const i = T.idx(x, z); if (L.kind[i] !== GRASS) continue;
-      const j = Math.floor(z * TRAIL) * M + Math.floor(x * TRAIL); if (j === was) continue; was = j;
+      const j = (Math.floor(z * TRAIL) - FZ0) * M + Math.floor(x * TRAIL) - FX0; if (j === was) continue; was = j;
       const w = L.trail[j]; if (w < 250) { const to = Math.min(250, w + step); L.trail[j] = to; C.stir(i); if ((w >> 3) !== (to >> 3)) C.dirty.add(i); }
     }
   }
@@ -1549,7 +1619,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     else if (kind === 'lesson') { const t = C.living(ref); s = t && t.task && t.task.k === 'teach' ? `Listening to ${callName(p, t)} teach.` : `${t ? callName(p, t) : 'The teacher'} has stopped teaching.`; }
     else if (kind === 'tale' && v && v.telling && v.telling.report) { const t = C.living(ref), tg = v.telling; s = t && tg.by === ref && tg.until > S.t ? `Listening to ${callName(p, t)} tell ${tg.why.slice(8)}.` : 'The telling was over when I got there.'; }      // (build 43: one back from new ground, telling of it)
     else if (kind === 'tale') { const t = C.living(ref), tg = v && v.telling, tale = tg && C.taleOf(tg.tale); s = t && tale && tg.by === ref && tg.until > S.t ? `Listening to ${callName(p, t)} tell ${C.title(tale)}.` : 'The tale was over when I got there.'; }
-    else if (kind === 'guest') { const u = village(ref); s = u ? `Come to ${u.name} for the festival.` : null; }
+    else if (kind === 'guest') { const u = village(ref); s = u ? `Come to ${u.name} for the ${C.gatherWord(u)}.` : null; }
     if (s == null) return;
     p.say = s; if (s.includes(' with ')) noteCompany(p, s);
     if ((kind === 'fire' || kind === 'eat') && v) keepApart(p, v);
@@ -2285,7 +2355,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
     for (const x of S.buildings) { if (x.v !== v.id || x.prog < 1 || !SHELTERS.has(x.kind)) continue; const d = door(x), dd = dist(p.x, p.z, d[0], d[1]); if (dd < bd && dist(d[0], d[1], wolf.x, wolf.z) > 3) { bd = dd; b = x; } }
     if (b) return plan(p, 'flee', [['go', ...door(b), 'run'], ['in', b.id], ['fx', 'company', 'shelter'], ['do', 1500, 'sit']], 'Wolves! Running for shelter.');
     const dx = p.x - wolf.x, dz = p.z - wolf.z, d = Math.hypot(dx, dz) || 1;
-    let x = p.x + (dx / d) * 25, z = p.z + (dz / d) * 25; if (!T.inside(x, z)) { x = clamp(x, 2, S.N - 3); z = clamp(z, 2, S.N - 3); }
+    let x = p.x + (dx / d) * 25, z = p.z + (dz / d) * 25; if (!T.inside(x, z)) { x = clamp(x, T.X0 + 2, T.X1 - 3); z = clamp(z, T.Z0 + 2, T.Z1 - 3); }
     plan(p, 'flee', [['go', x, z, 'run'], ['fx', 'company', 'shelter'], ['do', 900, 'idle']], 'Wolves! Running away from them.');
     if (p.task && p.task.k === 'flee') setWhy(p, [['run from the wolves', 0, 'there was nowhere near to get in']]);
   }
@@ -2466,7 +2536,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
           else { planWhy = [['heed the heron', 0, why]]; plan(p, 'warned', [...look, ['do', 20, 'idle']], `${said}: ${hz.was}.${p.age >= HELPS ? ' Nothing left to gather near.' : ''}`); }
           continue;
         }
-        if (grown && hz.k === 'wolves') { const d = Math.max(1, dist(hz.x, hz.z, v.x + 0.5, v.z + 0.5)), r = Math.min(6, d * 0.5), gx = clamp(v.x + 0.5 + (hz.x - v.x - 0.5) / d * r + ((p.id % 3) - 1), 2, S.N - 3), gz = clamp(v.z + 0.5 + (hz.z - v.z - 0.5) / d * r, 2, S.N - 3);
+        if (grown && hz.k === 'wolves') { const d = Math.max(1, dist(hz.x, hz.z, v.x + 0.5, v.z + 0.5)), r = Math.min(6, d * 0.5), gx = clamp(v.x + 0.5 + (hz.x - v.x - 0.5) / d * r + ((p.id % 3) - 1), T.X0 + 2, T.X1 - 3), gz = clamp(v.z + 0.5 + (hz.z - v.z - 0.5) / d * r, T.Z0 + 2, T.Z1 - 3);
           planWhy = [['keep watch for the wolves', 0, why]]; plan(p, 'warned', [...look, ['go', gx, gz, 'run'], ['face', hz.x, hz.z], ['do', 1800, 'guard'], ['fx', 'guard']], `${said}: ${hz.was}. Keeping watch.`); continue; }
         if (grown && hz.k === 'fire') { planWhy = [['go and fight the fire', 0, why]]; plan(p, 'warned', [...look, ['go', hz.fx + 0.5, hz.fz + 1.2, 'run'], ['face', hz.fx + 0.5, hz.fz + 0.5], ['do', 60, 'throw'], ['fx', 'douse', hz.fx, hz.fz]], `${said}: ${hz.was}. Going to fight it.`); continue; }
         const roof = roofFor(p, v, 0); planWhy = [[`go in from the ${hz.k === 'fire' ? 'fire' : 'wolves'}`, 0, why]];
@@ -2572,7 +2642,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const roof = roofFor(p, v, b.id), say = `Lightning struck the roof over us at ${hhmm(at)} and set it alight. Getting out.`;
       planWhy = [['get out from under a burning roof', 0, `lightning struck the roof over me at ${hhmm(at)} and set it alight`]];
       if (roof) plan(p, 'flee', [['go', ...door(roof), 'run'], ['in', roof.id], ['fx', 'company', p.shel ? 'storm' : 'indoors'], ['do', 1200, 'sit']], say);
-      else { const d = door(b); plan(p, 'flee', [['go', clamp(d[0] + 4, 2, S.N - 3), clamp(d[1] + 3, 2, S.N - 3), 'run'], ['do', 600, 'idle']], say); }
+      else { const d = door(b); plan(p, 'flee', [['go', clamp(d[0] + 4, T.X0 + 2, T.X1 - 3), clamp(d[1] + 3, T.Z0 + 2, T.Z1 - 3), 'run'], ['do', 600, 'idle']], say); }
     }
   };
   // Struck again and again: a household whose home or people the lightning has struck three times within a season (91
@@ -2670,6 +2740,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       if (unsettled()) settleLines();                                      // whoever sat down or got up at a fire or a door: the lines there worked out again
       if (news.on) { if (kind === 2) for (const p of S.people) news.touch.push(p, 0); if (news.acts.length || news.touch.length) flush(); }      // (the hour's round: ages, looks, sickness, for everyone)
       if (C.sweep) { C.sweep = false; if (news.on) { for (const p of S.people) if (p.gone) news.out.push({ k: 'gone', of: 'p', who: p.id }); for (const a of S.animals) if (a.gone) news.out.push({ k: 'gone', of: 'a', who: a.id }); } S.people = S.people.filter((p) => !p.gone); const gone = S.animals.filter((a) => a.gone); if (gone.length) { for (const a of gone) aniById.delete(a.id); S.animals = S.animals.filter((a) => !a.gone); } }
+      if (S.grow) return;                                                  // (build 67: the land is to grow first: createSim)
     }
     setNow(target);
   }

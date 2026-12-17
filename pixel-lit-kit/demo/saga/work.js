@@ -1,11 +1,11 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=66';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=66';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=66';
-import { NAME } from './town.js?b=66';
-import { num } from './legends.js?b=66';
-import { TENT } from './far.js?b=66';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=67';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=67';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=67';
+import { NAME } from './town.js?b=67';
+import { num } from './legends.js?b=67';
+import { TENT } from './far.js?b=67';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -22,6 +22,7 @@ const SURPLUS = { wood: 2.2, thatch: 1.5, stone: 0.8, wool: 0.4, cloth: 0.3, too
 
 export function installWork(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe, building, settle } = C, L = S.land, N = S.N, aniById = C.aniById;
+  const { X0: BX0, Z0: BZ0, W: BW, H: BH, X1: BX1, Z1: BZ1 } = C.T, IX = (x, z) => (z - BZ0) * BW + x - BX0;      // (build 67: the land's box, world.js boxOf)
   const item = (id) => S.items.find((x) => x.id === id), node = (id) => S.nodes.find((x) => x.id === id);
   const unitem = (it) => { S.items.splice(S.items.indexOf(it), 1); C.treeRev++; };
   const learn = (p, skill, cat, hours) => { if (skill) p.skill[skill] = Math.min(10, p.skill[skill] + hours * 0.006 * (0.6 + 0.8 * p.g.wit) * (1 - p.skill[skill] / 12)); p.work[cat] = (p.work[cat] || 0) + hours; };
@@ -217,7 +218,7 @@ export function installWork(C) {
       b.step--; g.fell++; const m = def.steps[b.step][2];
       for (const r in m) if (DECAYS.has(r)) { b.got[r] = Math.max(0, (b.got[r] || 0) - m[r]); g.rot[r] += m[r]; rot[r] = (rot[r] || 0) + m[r]; }
       b.prog = b.step / def.steps.length; g.next = S.t + DECAY; C.buildRev++; C.treeRev++;
-      for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add((b.z + dz) * N + b.x + dx);
+      for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add(IX(b.x + dx, (b.z + dz)));
       const left = ['stone', 'wood', 'thatch'].map((r) => [r, Math.floor(loose(b, r))]).filter((x) => x[1] >= 1).map(([r, n]) => `${num(n)} ${r}`);
       const e = emit('decay', `At ${name}, given up by ${v.name}, what was done of "${def.steps[b.step][0]}" fell in${b.step ? `; ${num(b.step)} of its ${num(def.steps.length)} steps still ${b.step === 1 ? 'stands' : 'stand'}` : ': nothing of it stands now'}${left.length ? `. ${left.join(' and ')} lie loose for the taking` : ''}.`, { v: v.id, x: cx, z: cz, because: [g.e], w: 0, d: { b: b.id, step: b.step, rot } });
       C.sky('decay', cx, cz); return e;
@@ -293,7 +294,7 @@ export function installWork(C) {
   function shores(v) {
     if (!v.shore) v.shore = [];
     while (v.shore.length < 6 && !v.noShore) {
-      const s = T.near(v.x, v.z, 40, (x, z) => { const k = L.kind[z * N + x]; return (k === SAND || k === GRASS) && L.occ[z * N + x] <= 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => T.kindAt(x + a, z + b) === WATER || T.kindAt(x + a, z + b) === SHALLOW) && !v.shore.some((q) => Math.abs(q[0] - x) + Math.abs(q[1] - z) < 3); }, 2);
+      const s = T.near(v.x, v.z, 40, (x, z) => { const k = L.kind[IX(x, z)]; return (k === SAND || k === GRASS) && L.occ[IX(x, z)] <= 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => T.kindAt(x + a, z + b) === WATER || T.kindAt(x + a, z + b) === SHALLOW) && !v.shore.some((q) => Math.abs(q[0] - x) + Math.abs(q[1] - z) < 3); }, 2);
       if (!s) { v.noShore = true; break; }
       const w = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => T.kindAt(s[0] + a, s[1] + b) <= SHALLOW); v.shore.push([s[0], s[1], s[0] + w[0], s[1] + w[1]]);
     }
@@ -361,7 +362,7 @@ export function installWork(C) {
   };
   function noTrees(v) { if (v.cond.bare && S.t - v.cond.bareAt < YEAR) return; v.cond.bareAt = S.t; v.cond.bare = emit('scarcity', `${v.name} has cut down every tree within easy reach.`, { v: v.id, w: 3 }); if (!v.customs.some((c) => c.k === 'plant')) { v.customs.push({ k: 'plant', since: S.t, text: 'A sapling is planted for every child born.' }); v.plantDue = 6; emit('custom', `${v.name} resolved to plant a sapling for every child born.`, { v: v.id, because: [v.cond.bare], w: 2 }); } }
   function graveSpot(v) {
-    if (v.gx == null) { const s = C.ringSite(v, 'pen', 7, 22) || [v.x + 8, v.z - 8]; v.gx = s[0]; v.gz = s[1]; for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 4; dx++) if (T.inside(s[0] + dx, s[1] + dz) && L.occ[(s[1] + dz) * N + s[0] + dx] === 0) L.occ[(s[1] + dz) * N + s[0] + dx] = -1; }
+    if (v.gx == null) { const s = C.ringSite(v, 'pen', 7, 22) || [v.x + 8, v.z - 8]; v.gx = s[0]; v.gz = s[1]; for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 4; dx++) if (T.inside(s[0] + dx, s[1] + dz) && L.occ[IX(s[0] + dx, (s[1] + dz))] === 0) L.occ[IX(s[0] + dx, (s[1] + dz))] = -1; }
     const i = v.graves; return [v.gx + (i % 4), v.gz + Math.floor(i / 4) % 3];
   }
   // Where a builder stands: along the front and at the sides, never behind where nobody could see the work.
@@ -434,8 +435,8 @@ export function installWork(C) {
       case 'guard': { const w = ['do', 1800, 'guard'], f = ['fx', 'guard'], s = C.claim(p, `guard:${v.id}`, C.row(job.x, job.z, 1, 0, 1, 3)); return [go(s ? s[1] : job.x + (p.id % 3) - 1, s ? s[2] : job.z), w, f, w, f]; }
       case 'douse': { const s = C.claim(p, `douse:${v.id}`, C.row(job.x + 0.5, job.z + 1.2, 1, 0, 0.7, 5)); return [go(s ? s[1] : job.x + 0.5, s ? s[2] : job.z + 1.2, 'run'), ['face', job.x + 0.5, job.z + 0.5], ['do', 60, 'throw'], ['fx', 'douse', job.x, job.z]]; }
       case 'teach': return [go(...C.seat(p, v, 2.6)), ['face', v.x + 0.5, v.z + 0.5], ['fx', 'lesson'], ['do', 2700, 'tell'], ['fx', 'teach']];
-      case 'plant': { const s = T.near(v.x + between(S, -14, 14), v.z + between(S, -14, 14), 6, (x, z) => L.kind[z * N + x] === GRASS && L.occ[z * N + x] === 0 && L.wear[z * N + x] < 30, 0); if (!s) return null; return [go(s[0] + 0.5, s[1] + 0.8), ['face', s[0] + 0.5, s[1] + 0.5], ['do', 600, 'dig'], ['fx', 'plant', s[0] + 0.5, s[1] + 0.5]]; }
-      case 'pave': { const r = v.pave; if (!r || L.road[r.z * N + r.x] >= r.level || v.stock.stone < 1) return null; return [at('stone'), lift, ['fx', 'take', 'stone', 1], go(r.x + 0.5, r.z + 0.5), ['do', quick(v, p, 'build', r.level > 1 ? 4200 : 2400), 'dig'], ['fx', 'pave', r.x, r.z, r.level]]; }
+      case 'plant': { const s = T.near(v.x + between(S, -14, 14), v.z + between(S, -14, 14), 6, (x, z) => L.kind[IX(x, z)] === GRASS && L.occ[IX(x, z)] === 0 && L.wear[IX(x, z)] < 30, 0); if (!s) return null; return [go(s[0] + 0.5, s[1] + 0.8), ['face', s[0] + 0.5, s[1] + 0.5], ['do', 600, 'dig'], ['fx', 'plant', s[0] + 0.5, s[1] + 0.5]]; }
+      case 'pave': { const r = v.pave; if (!r || L.road[IX(r.x, r.z)] >= r.level || v.stock.stone < 1) return null; return [at('stone'), lift, ['fx', 'take', 'stone', 1], go(r.x + 0.5, r.z + 0.5), ['do', quick(v, p, 'build', r.level > 1 ? 4200 : 2400), 'dig'], ['fx', 'pave', r.x, r.z, r.level]]; }
       case 'lamp': { const l = v.lampAt; if (!l || v.stock.wood - fireKeep(v) < 1) return null; return [at('wood'), lift, ['fx', 'take', 'wood', 1, 1], go(l.x + 0.1, l.z + 0.45), ['face', l.x, l.z], ['do', quick(v, p, 'craft', l.kind ? 900 : 1500), l.kind ? 'hammer' : 'raise'], ['fx', 'lamp', l.id || 0, l.x, l.z, l.kind]]; }
       case 'light': {
         const left = S.lamps.filter((l) => l.v === v.id && !l.lit && !(l.res > S.t)); if (!left.length || !(v.fuel > 0)) return null;
@@ -499,7 +500,7 @@ export function installWork(C) {
     b.prog = Math.min(0.99, (b.step + Math.min(1, b.work / steps[b.step][1])) / steps.length);
   };
   function complete(b, v, p) {
-    b.prog = 1; b.work = 0; b.t = S.t; C.buildRev++; v.has[b.kind] = (v.has[b.kind] || 0) + 1; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add((b.z + dz) * N + b.x + dx);
+    b.prog = 1; b.work = 0; b.t = S.t; C.buildRev++; v.has[b.kind] = (v.has[b.kind] || 0) + 1; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add(IX(b.x + dx, (b.z + dz)));
     const top = C.living(+best(Object.keys(b.by), (k) => b.by[k])) || p, n = Object.keys(b.by).length, first = !v.firsts[b.kind]; v.firsts[b.kind] = v.firsts[b.kind] || 1;
     for (const q of S.people) if (q.proj === b.id) q.proj = 0;
     if (b.kind === 'store') { C.settleYard(v, b); C.treeRev++; }
@@ -568,7 +569,7 @@ export function installWork(C) {
   FX.sowBed = (p, id) => {
     const b = building(id); if (!b || b.stage !== 'fallow' || !p.carry || p.carry[0] !== 'seed' || p.carry[1] < 6) return false;
     p.carry[1] -= 6; if (p.carry[1] <= 0) p.carry = null; b.sown++; const v = village(b.v); v.sownBeds = (v.sownBeds || 0) + 1; learn(p, 'farm', 'farm', 0.2); C.treeRev++;
-    if (b.sown >= b.w * b.d) { let f = 0; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) f += L.fert[(b.z + dz) * N + b.x + dx]; const doy = C.sun().doy, late = doy > 50 && doy < 300 ? Math.max(0.4, 1 - (doy - 50) / 110) : 1; Object.assign(b, { stage: 'grow', grow: 0, weeds: 0, reaped: 0, blight: 0, next: 0, health: (0.5 + 0.5 * f / (b.w * b.d * 255)) * late }); note(p, 'That is the whole field sown.'); }
+    if (b.sown >= b.w * b.d) { let f = 0; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) f += L.fert[IX(b.x + dx, (b.z + dz))]; const doy = C.sun().doy, late = doy > 50 && doy < 300 ? Math.max(0.4, 1 - (doy - 50) / 110) : 1; Object.assign(b, { stage: 'grow', grow: 0, weeds: 0, reaped: 0, blight: 0, next: 0, health: (0.5 + 0.5 * f / (b.w * b.d * 255)) * late }); note(p, 'That is the whole field sown.'); }
   };
   FX.weed = (p, id) => { const b = building(id); if (!b || b.stage !== 'grow') return false; b.weeds = Math.max(0, b.weeds - 0.11); learn(p, 'farm', 'farm', 0.17); };
   FX.reapBed = (p, id) => {
@@ -601,13 +602,13 @@ export function installWork(C) {
   };
   FX.smith = (p) => { const v = village(p.village), st = v.stock; if (st.ore < 1 || st.wood < 1) return false; if (st.wood - fireKeep(v) < 1) { note(p, KEPT); return false; } st.ore--; st.wood--; st.tools += 1 + (p.skill.craft > 6 ? 1 : 0); learn(p, 'craft', 'craft', 1.5); };
   FX.weave = (p) => { const st = village(p.village).stock; learn(p, 'craft', 'craft', 1.5); if (st.cloth >= 2) { st.cloth -= 2; st.coats++; } else if (st.wool >= 2) { st.wool -= 2; st.cloth++; } else return false; };
-  FX.pave = (p, x, z, level) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'stone' || L.road[z * N + x] >= level) return false; p.carry = null; C.layRoad(v, x, z, level, p); learn(p, 'build', 'build', 0.4); note(p, level > 1 ? 'Cobbles set. That will outlast me.' : 'Gravel down. No more mud here.'); };
+  FX.pave = (p, x, z, level) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'stone' || L.road[IX(x, z)] >= level) return false; p.carry = null; C.layRoad(v, x, z, level, p); learn(p, 'build', 'build', 0.4); note(p, level > 1 ? 'Cobbles set. That will outlast me.' : 'Gravel down. No more mud here.'); };
   FX.lamp = (p, id, x, z, kind) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; p.carry = null; const l = v.lampAt; if (!l || Math.abs(l.x - x) > 0.01 || Math.abs(l.z - z) > 0.01) return false; if (C.setLamp(v, l, p) === false) return false; learn(p, 'craft', 'build', 0.3); };
   // (a lamp is lit with a brand from the fire and burns what it was made of when it was set: nothing is taken from the
   // store, so no lighting leaves the fire's last log nibbled below a whole one, which no take can lift)
   FX.lit = (p, id) => { const v = village(p.village), l = S.lamps.find((x) => x.id === id); if (!l || l.lit) return false; l.lit = S.t; l.res = 0; C.treeRev++; if (!v.firsts.lit) v.firsts.lit = emit('lamp', `${nm(p)} lit the lights along the path at ${v.name} as the sun went down.`, { who: [p.id], v: v.id, x: l.x, z: l.z, w: 1 }); };
   FX.shear = (p, id) => { const v = village(p.village), a = aniById.get(id); if (!a || a.gone || a.shorn) return false; a.shorn = true; a.held = 0; v.stock.wool += 2; learn(p, 'herd', 'herd', 0.3); };
-  FX.stoke = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; const was = v.fuel; v.fuel += p.carry[1] * 6; p.carry = null; if (was <= 0) { C.dirty.add(v.z * N + v.x); C.stirFire(v); note(p, 'The fire is lit.'); } C.look(p, v, true); };
+  FX.stoke = (p) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; const was = v.fuel; v.fuel += p.carry[1] * 6; p.carry = null; if (was <= 0) { C.dirty.add(IX(v.x, v.z)); C.stirFire(v); note(p, 'The fire is lit.'); } C.look(p, v, true); };
   FX.lift = (p, id) => { const b = S.bodies.find((x) => x.id === id); if (!b) return false; C.sickBody(p, b); b.held = p.id; b.x = -99; p.carry = ['body', 1, id]; };
   FX.bury = (p, id, gx, gz) => {
     const i = S.bodies.findIndex((x) => x.id === id), v = village(p.village), d = S.dead[id]; p.carry = null; if (i < 0) return;
@@ -676,7 +677,7 @@ export function installWork(C) {
     }
   };
   FX.guard = (p) => { learn(p, null, 'guard', 0.5); p.renown += 0.004; };
-  FX.douse = (p, x, z) => { const water = village(p.village).has.well || T.near(x, z, 10, (a, b) => T.kindAt(a, b) <= SHALLOW); const before = S.fires.length; S.fires = S.fires.filter((f) => !(Math.abs(f.x - x) <= 1 && Math.abs(f.z - z) <= 1 && chance(S, water ? 0.6 : 0.3))); if (S.fires.length < before) { p.renown += 0.1; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (T.inside(x + dx, z + dz)) C.dirty.add((z + dz) * N + x + dx); } if (chance(S, 0.02)) C.wound(p, between(S, 0.2, 0.6), 'fighting the fire', S.blaze?.ev); };
+  FX.douse = (p, x, z) => { const water = village(p.village).has.well || T.near(x, z, 10, (a, b) => T.kindAt(a, b) <= SHALLOW); const before = S.fires.length; S.fires = S.fires.filter((f) => !(Math.abs(f.x - x) <= 1 && Math.abs(f.z - z) <= 1 && chance(S, water ? 0.6 : 0.3))); if (S.fires.length < before) { p.renown += 0.1; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (T.inside(x + dx, z + dz)) C.dirty.add(IX(x + dx, (z + dz))); } if (chance(S, 0.02)) C.wound(p, between(S, 0.2, 0.6), 'fighting the fire', S.blaze?.ev); };
   // A lesson by the fire: the children within call come and sit, and stay to the end (they are kept: C.hold). Those still
   // sitting there when it ends are given a skill and a tale, and nobody else: one who never came, or came too late, or was
   // called away, was not taught. If the teacher is called away first, the children are told so and get up.

@@ -19,9 +19,9 @@
 // longer by its own rule (a middle syllable of its own), and family names joined with its own joining syllable.
 //
 // The draws here are their own (S.nameN counts them), so a name never moves anything else in the world.
-import { dist, landRules, SHALLOW, ROCK } from './world.js?b=66';
-import { farTrees } from './far.js?b=66';
-import { CH, farKey } from './land.js?b=66';
+import { dist, landRules, SHALLOW, ROCK } from './world.js?b=67';
+import { farTrees } from './far.js?b=67';
+import { CH, farKey } from './land.js?b=67';
 
 const GIVEN_A = ['A', 'Bra', 'Ce', 'Da', 'E', 'Fe', 'Ga', 'Ha', 'I', 'Jo', 'Ka', 'Li', 'Mae', 'No', 'O', 'Pe', 'Ro', 'So', 'Ta', 'U', 'Ve', 'Wre', 'Y', 'Ze', 'Bri', 'Co', 'Du', 'Fa', 'Gwe', 'He', 'Ke', 'Lo', 'Mi', 'Ne', 'Pi', 'Ru', 'Si', 'To', 'Ty', 'Ael', 'Ei', 'Oa'];
 const GIVEN_B = ['ric', 'dric', 'ra', 'la', 'rel', 'bin', 'wen', 've', 'ry', 'na', 'len', 'rin', 'da', 'mund', 'sa', 'ren', 'ka', 'vin', 'lia', 'gar', 'nna', 'wyn', 'ris', 'bel', 'ston', 'ya', 'mer', 'lin', 'dor', 'tha', 'sel', 'ran'];
@@ -66,6 +66,7 @@ const low = (s) => s.toLowerCase();
 
 export function installNames(C) {
   const { S } = C, N = S.N;
+  const { X0: BX0, Z0: BZ0, W: BW, H: BH, X1: BX1, Z1: BZ1 } = C.T, IX = (x, z) => (z - BZ0) * BW + x - BX0;      // (build 67: the land's box, world.js boxOf)
   const on = () => (S.gen || 1) >= 2;
   // the name draws: a number from the world's seed and the count of draws so far
   const draw = () => { let h = (Math.imul((S.seed | 0) ^ 0x5bd1e995, 0x9e3779b1) + Math.imul((S.nameN = (S.nameN || 0) + 1), 0x85ebca6b)) | 0; h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -163,7 +164,7 @@ export function installNames(C) {
     const Rl = rules(), cx = x + 0.5, cz = z + 0.5, L = S.land, out = [], has = (k) => out.some((f) => f[0] === k);
     const [rv, lk] = Rl.water ? Rl.water(cx, cz) : [1e9, 1e9];
     if (rv < NAMING.mouthRiver && lk < NAMING.mouthLake) out.push(['mouth']);
-    let ford = false; for (let b = z - NAMING.ford; b <= z + NAMING.ford && !ford; b++) for (let a = x - NAMING.ford; a <= x + NAMING.ford; a++) { if (a < 0 || b < 0 || a >= N || b >= N || L.kind[b * N + a] !== SHALLOW) continue; if (Rl.water && Rl.water(a + 0.5, b + 0.5)[0] < 0) { ford = true; break; } }
+    let ford = false; for (let b = z - NAMING.ford; b <= z + NAMING.ford && !ford; b++) for (let a = x - NAMING.ford; a <= x + NAMING.ford; a++) { if (!C.T.inside(a, b) || L.kind[IX(a, b)] !== SHALLOW) continue; if (Rl.water && Rl.water(a + 0.5, b + 0.5)[0] < 0) { ford = true; break; } }
     if (ford) out.push(['ford']);
     if (rv < NAMING.river && !has('mouth') && !ford) out.push(['river']);
     if (lk < NAMING.lake && !has('mouth')) out.push(['lake']);
@@ -172,7 +173,7 @@ export function installNames(C) {
     if (Rl.height) { const h0 = Rl.height(cx, cz); let m = 0; for (let k = 0; k < 16; k++) m += Rl.height(cx + Math.cos(k * Math.PI / 8) * NAMING.ring, cz + Math.sin(k * Math.PI / 8) * NAMING.ring) / 16; if (h0 - m > NAMING.hill) out.push(['hill']); else if (m - h0 > NAMING.hill) out.push(['hollow']); }
     let trees = 0; for (const t of S.trees) if (!t.stump && !t.gone && dist(t.x, t.z, cx, cz) < NAMING.woods[0]) trees++;
     if (trees >= NAMING.woods[1]) out.push(['woods']); else if (trees < NAMING.open && Rl.meadow && Rl.meadow(cx, cz)) out.push(['open']);
-    let rock = 0; for (let b = z - NAMING.rock[0]; b <= z + NAMING.rock[0]; b++) for (let a = x - NAMING.rock[0]; a <= x + NAMING.rock[0]; a++) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === ROCK) rock++;
+    let rock = 0; for (let b = z - NAMING.rock[0]; b <= z + NAMING.rock[0]; b++) for (let a = x - NAMING.rock[0]; a <= x + NAMING.rock[0]; a++) if (C.T.inside(a, b) && L.kind[IX(a, b)] === ROCK) rock++;
     if (rock >= NAMING.rock[1]) out.push(['rock']);
     if (S.animals.some((a) => a.type === 'deer' && !a.gone && a.hx != null && dist(a.hx, a.hz, cx, cz) < NAMING.deer)) out.push(['deer']);
     if (trip && trip.saw && trip.saw.soil >= NAMING.soil) out.push(['soil']);

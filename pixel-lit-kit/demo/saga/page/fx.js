@@ -2,13 +2,13 @@
 // the aim where a power of the weather would land. Since build 35 the strokes from the sky the simulation sends (news.js):
 // a bolt of lightning (drawn by weatherview.js), a falling star's streak and landing, and a bloom.
 import * as THREE from 'three';
-import { WALKS } from '../sim.js?b=66';
-import { sim, N, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=66';
-import { folk } from './folk.js?b=66';
-import { people, sky } from './news.js?b=66';
-import { strike } from './weatherview.js?b=66';
-import { unlanded, setResync } from './statics.js?b=66';
-import { FLOWERS } from './groundview.js?b=66';
+import { WALKS } from '../sim.js?b=67';
+import { sim, N, tix, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=67';
+import { folk } from './folk.js?b=67';
+import { people, sky } from './news.js?b=67';
+import { strike } from './weatherview.js?b=67';
+import { unlanded, setResync } from './statics.js?b=67';
+import { FLOWERS } from './groundview.js?b=67';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;
@@ -51,8 +51,8 @@ function fall(x, z) {
   const head = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, color: new THREE.Color(4, 3.8, 3.2), depthTest: false, transparent: true, blending: THREE.AdditiveBlending }));
   const rings = [0, 1].map((k) => { const m = new THREE.LineLoop(circle(0, 20), additive(2.6, 2.1, 1.1)); m.position.set(gx, 0.03, gz); m.visible = false; return m; });
   for (const o of [tail, head, ...rings]) { o.frustumCulled = false; o.renderOrder = 997; stage.scene.add(o); }
-  const key = `${x},${z}`; unlanded.add(key); hold(Math.floor(z) * N + Math.floor(x), Infinity);
-  STARS.push({ x: gx, z: gz, tile: Math.floor(z) * N + Math.floor(x), key, t0: time, from, to, tail, head, rings, landed: false });
+  const key = `${x},${z}`; unlanded.add(key); hold(tix(x, z), Infinity);
+  STARS.push({ x: gx, z: gz, tile: tix(x, z), key, t0: time, from, to, tail, head, rings, landed: false });
 }
 function stars() {
   for (let i = STARS.length - 1; i >= 0; i--) {
@@ -73,7 +73,7 @@ function stars() {
 // back into the grass, which keeps its richer green.
 function bloom(x, z) {
   const gx = wx(x), gz = wx(z), cx = Math.floor(x), cz = Math.floor(z), tiles = [];
-  for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = cx + dx, tz = cz + dz, i = tz * N + tx; if (tx < 0 || tz < 0 || tx >= N || tz >= N || !sim.dirty.has(i)) continue; const at = time + 0.1 + Math.hypot(dx, dz) / 8 * SPREAD; hold(i, at); tiles.push([tx, tz, at]); }
+  for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = cx + dx, tz = cz + dz, i = tix(tx, tz); if (i < 0 || !sim.dirty.has(i)) continue; const at = time + 0.1 + Math.hypot(dx, dz) / 8 * SPREAD; hold(i, at); tiles.push([tx, tz, at]); }
   const SPROUT = ['#3f8a34', '#58a843', '#7cc455'], fl = [], sp = [];
   for (const [tx, tz, at] of tiles) for (let k = 0; k < 6; k++) {
     const h = hash(tx * 7919 + tz * 104729 + k * 31), u = hash(h * 1e6 + 1), w = hash(h * 1e6 + 2);

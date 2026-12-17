@@ -47,6 +47,9 @@ export function advance(dt) { time += dt; frames++; }
 // --- small things everybody needs ------------------------------------------------------------------------------------
 export const TAU = Math.PI * 2, clamp = (x) => Math.max(0, Math.min(1, x));
 export const wx = (x) => x - HALF, sx = (x) => x + HALF;                          // tile to world, world to tile
+// (build 67) the land's box of tiles (world.js boxOf: the valley's N by N until the land grows): a tile's place in it, by
+// its metres, as the world's own arrays and sim.dirty count it; -1 outside
+export const tix = (x, z) => { const b = S.land.box, X0 = b ? b[0] : 0, Z0 = b ? b[1] : 0, W = b ? b[2] : N, H = b ? b[3] : N, tx = Math.floor(x) - X0, tz = Math.floor(z) - Z0; return tx >= 0 && tz >= 0 && tx < W && tz < H ? tz * W + tx : -1; };
 export const village = (id) => S.villages.find((u) => u.id === id);
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'];        // a village's colour (v.color), on the map and in the books
 export const hash = (i) => { let h = Math.imul(i, 374761393) ^ 668265263; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

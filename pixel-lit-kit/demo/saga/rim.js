@@ -32,11 +32,11 @@
 // hour, and comes home with the count as it is that year and a gift of its way of life's good (fish, wool, grain, wood or
 // stone: two for each grown one there, twenty at most), which goes into the store at home. The counts the page shows for
 // a settlement past the rim are that last word, said as such.
-import { dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=66';
-import { DAY, YEAR, ADULT, WALKS } from './clock.js?b=66';
-import { num } from './legends.js?b=66';
-import { CH, farKey } from './land.js?b=66';
-import { farTrees, grownOf } from './far.js?b=66';
+import { dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=67';
+import { DAY, YEAR, ADULT, WALKS } from './clock.js?b=67';
+import { num } from './legends.js?b=67';
+import { CH, farKey } from './land.js?b=67';
+import { farTrees, grownOf } from './far.js?b=67';
 
 export const RIM = { REACH: 160, STAND: 40, VISIT: [100, 280], GIFT: 2, GIFT_MAX: 20, LEAD_WAIT: 12 };
 // the ways of life and goods a settlement can want, as said
@@ -71,6 +71,20 @@ export function rimLife(seed, rid, folk, years) {
     born += kids.length; live = next.concat(kids);
   }
   return { live, born, died };
+}
+// (build 67) the same reckoning, keeping who bore each one born there (the take-up makes them living people: town.js
+// rimTakeUp): { live: [{ id (0: born there), sex, age, y (the year born there, 0: came), mum (her entry, or null) }], died:
+// [{ id, y, e }] }. Its counts are rimLife's to the one (the same draws in the same order).
+export function rimLifeKin(seed, rid, folk, years) {
+  let live = folk.map(([id, sex, age]) => ({ id, sex, age, y: 0, mum: null })); const died = [];
+  for (let y = 1; y <= years; y++) {
+    const next = [];
+    live.forEach((q, i) => { q.age += 1; if (h01(seed, rid, y, i + 1) < dieOdds(q.age)) died.push({ id: q.id, y, e: q }); else next.push(q); });
+    const man = next.some((q) => q.sex === 'm' && q.age >= ADULT), kids = [];
+    next.forEach((q, i) => { if (man && q.sex === 'f' && q.age >= 18 && q.age < 42 && h01(seed, rid, y, 1000 + i) < BEAR) kids.push({ id: 0, sex: h01(seed, rid, y, 2000 + i) < 0.5 ? 'f' : 'm', age: 0, y, mum: q }); });
+    live = next.concat(kids);
+  }
+  return { live, died };
 }
 // the good a settlement past the rim sends with a visitor, and how much (two for each grown one there, twenty at most)
 export const giftOf = (R, live) => { const k = R.spec ? R.spec.k : 'fields'; return [SPEC[k].good, Math.min(RIM.GIFT_MAX, RIM.GIFT * live.filter((q) => q[2] >= ADULT).length)]; };
@@ -110,7 +124,7 @@ export function installRim(C) {
   function valleyFacts(x, z, g, stone) {
     return { water: g.water <= HAS.water, flock: g.wood < HAS.open, fields: g.soil >= HAS.soil, wood: g.wood >= HAS.wood, stone: stone ? rockNear(x, z) >= HAS.stone : false };
   }
-  function rockNear(x, z) { let n = 0; for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === ROCK) n++; return n; }
+  function rockNear(x, z) { let n = 0; for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (T.inside(a, b) && L.kind[T.idx(a, b)] === ROCK) n++; return n; }
   const farFacts = (r, site) => ({ water: r.water >= HAS.farWater && site.wet <= HAS.water, flock: r.good >= HAS.farGood && r.wood < HAS.open, fields: r.good >= HAS.farGood && site.soil >= HAS.soil, wood: r.wood >= HAS.farWood, stone: r.rock >= HAS.farRock });
   // the reason ground gives to a settlement's wants (the first want it meets), or null. where: 'valley' or the far piece's
   // first seer (rim)
@@ -154,26 +168,30 @@ export function installRim(C) {
   // where the valley's edge is crossed for ground past the rim: open ground just inside the rim, toward it
   function exitFor(x, z) { const ix = clamp(x, 2, N - 3), iz = clamp(z, 2, N - 3), s = T.near(Math.floor(ix), Math.floor(iz), 14, (a, b) => T.open(a, b)); return s ? [s[0] + 0.5, s[1] + 0.5] : null; }
   const memo = new Map();
-  // The ground past the rim a party from v could make for now, best first: a far piece one of its people remembers, with
-  // grass to stand on, 75 m from every fire, not held by another party, within reach of a walk; weighed as the valley's is
-  // (its good soil, its wood, open water) and by what the settlement wants. -> { x, z, rim: { k, cx, cz, side, m, ex, ez,
-  // seer }, spec } or null
-  function rimGround(v) {
+  // (build 67: the land has no edge, and ground past the edge of the land lived on is ordinary ground, chosen by the same
+  // weighing as any: town.js freeGround weighs these beside the places in the land's box, and the box grows to hold the
+  // one chosen: grow.js.) The ground beyond the box a party from v could make for: on each far piece one of its people
+  // remembers a scout seeing (far.js S.far.pc), with grass to stand on, the site its grass nearest the middle (nearest the
+  // open water when water is wanted), 75 m from every fire, not held by another party, within a party's walk of home; with
+  // what town.js groundOf reads off ground (the grown trees within 14 m, the walk to water, the soil; no deer are counted
+  // where none is lived yet) and the reason the settlement's wants find there. -> [{ x, z, far (the piece's key), g, spec }]
+  function farPlaces(v) {
     const day = Math.floor(S.t / DAY), tn = (S.trips || []).reduce((n, t) => n + (!t.kind && !t.end ? t.id : 0), 0), key = `${day}:${S.villages.length}:${rims().length}:${tn}`, m = memo.get(v.id);
     if (m && m.key === key) return m.s;
-    const W = wants(v); let top = null;
+    const W = wants(v), out = [];
     for (const r of C.farKnown(v)) {
-      const good = r.good, grass = LAND().piece(r.cx, r.cz).kind.reduce((n, k) => n + (k === GRASS ? 1 : 0), 0); if (grass < RIM.STAND) continue;
+      const grass = LAND().piece(r.cx, r.cz).kind.reduce((n, k) => n + (k === GRASS ? 1 : 0), 0); if (grass < RIM.STAND) continue;
       const site = siteIn(r, W.some((w) => w.k === 'water') && r.water >= HAS.farWater); if (!site) continue;
-      if (!apartAll(site.x, site.z) || C.groundHeld(site, v) || dist(site.x, site.z, v.x, v.z) > RIM.REACH) continue;
-      const ex = exitFor(site.x, site.z); if (!ex) continue;
-      const seer = C.anyone(r.by)?.name ?? null, spec = seer ? specOf(v, W, farFacts(r, site), seer) : null;
-      const score = Math.min(good, 300) / 150 + Math.min(r.wood, 60) / 40 + (site.wet <= HAS.water ? 0.6 : 0) + (spec ? spec.w : 0) - dist(site.x, site.z, v.x, v.z) / 120;
-      if (!top || score > top[0] + 1e-9) top = [score, { x: site.x, z: site.z, rim: { k: farKey(r.cx, r.cz), cx: r.cx, cz: r.cz, side: sideOf(site.x + 0.5, site.z + 0.5), m: Math.round(past(site.x + 0.5, site.z + 0.5)), ex: ex[0], ez: ex[1], seer: r.by }, spec }];
+      if (T.inside(site.x, site.z) || !apartAll(site.x, site.z) || C.groundHeld(site, v) || dist(site.x, site.z, v.x, v.z) > RIM.REACH) continue;
+      const seer = C.anyone(r.by)?.name ?? null, spec = seer ? specOf(v, W, farFacts(r, site), seer) : null, look = C.rimLook(site);
+      out.push({ x: site.x, z: site.z, far: farKey(r.cx, r.cz), g: { wood: look.wood, far: 0, water: look.water, game: 0, soil: look.soil }, spec });
     }
-    const s = top ? top[1] : null;
-    if (memo.size > 64) memo.clear(); memo.set(v.id, { key, s }); return s;
+    if (memo.size > 64) memo.clear(); memo.set(v.id, { key, s: out }); return out;
   }
+  C.farPlaces = farPlaces;
+  // (build 65.1's ground past the rim as a settlement kept by record: none is made in build 67; kept for the page's reading
+  // of a world taken up from it, town.js rimTakeUp)
+  const rimGround = () => null;
   C.rimGround = rimGround;
   // the ground of a trip past the rim is still free for its party: 75 m from every fire, not held by another party
   C.rimFree = (t) => apartAll(t.x, t.z) && !C.groundHeld(t, village(t.v));
@@ -185,8 +203,10 @@ export function installRim(C) {
     let wood = 0; const seen = new Set();
     for (let b = Math.floor((z - 14) / CH); b <= Math.floor((z + 14) / CH); b++) for (let a = Math.floor((x - 14) / CH); a <= Math.floor((x + 14) / CH); a++) {
       if (seen.has(`${a},${b}`)) continue; seen.add(`${a},${b}`);
+      if (T.inside(a * CH, b * CH)) continue;                                // (build 67: ground in the land's box is read off what stands on it)
       for (const tr of grownOf(farTrees(S, LAND().piece(a, b), S.far.pc[farKey(a, b)]))) if (Math.abs(tr.x - x) < 14 && Math.abs(tr.z - z) < 14) wood++;
     }
+    for (const o of S.trees) if (!o.stump && !o.dead && o.age >= 10 && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
     let stone = 0; for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (tileAt(a, b)[0] === ROCK) stone++;
     return { soil, water, wood, stone, game: 0, far: null };
   };
@@ -197,132 +217,13 @@ export function installRim(C) {
     return C.specValley(v, t.x, t.z, C.groundOf(v, t.x, t.z), W);
   };
 
-  // --- the party past the rim -------------------------------------------------------------------------------------------
-  // A settlement past the rim, made as the party sets out (it is no settlement until its fire is lit)
-  C.rimNew = (t, v) => {
-    const all = S.rim || (S.rim = []);
-    const R = { id: S.next++, name: '', named: null, tongue: null, parent: v.id, trip: t.id, k: t.rim.k, side: t.rim.side, x: t.x, z: t.z, ex: t.rim.ex, ez: t.rim.ez, m: t.rim.m,
-      t: S.t, lit: 0, ev: 0, went: 0, spec: t.spec || null, folk: [], stock: { wood: 0, stone: 0, ore: 0, thatch: 0, grain: 0, seed: 0, sheaf: 0, stew: 0, bread: 0, berries: 0, meat: 0, fish: 0, water: 0, wool: 0, cloth: 0, tools: 0, coats: 0 }, customs: [], known: null, vAt: 0, gone: 0 };
-    C.nameRim(R, v, t); all.push(R); return R;
-  };
-  // the steps out to it: to the rim, over it, and on to the ground
-  const outSteps = (p, R, j) => [...(p.far ? [] : [['go', R.ex + j, R.ez], ['fx', 'rimpast']]), ['far', R.x + 0.5 + j, R.z + 1.5 + (p.id % 3) * 0.6], ['fx', 'rimsettle', R.id]];
-  C.rimOut = outSteps;
-  // over the rim: out of the valley now (so that whatever stops them, they walk back in here first: sim.js, far.js)
-  FX.rimpast = (p) => { p.far = [0, Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100]; };
-  // one of the party comes to the ground: of the new settlement now, gone from the valley's living (as one who walked away)
-  function leave(q, R) {
-    const from = village(q.village);
-    S.dead[q.id] = { id: q.id, name: q.name, family: q.family, sex: q.sex, born: q.born, died: S.t, age: q.age, mother: q.mother, father: q.father, spouse: q.spouse, kids: q.kids, village: q.village, epithet: q.epithet, cause: 'rim', g: q.g, renown: q.renown, role: q.role, dead: true, left: true, rim: R.id, ...(q.namedFor ? { namedFor: q.namedFor } : null) };
-    C.halt(q); q.gone = true; q.wake = 0; q.carry = null; q.far = null; q.settling = undefined; C.unlist(q.id);
-    R.folk.push([q.id, q.sex, Math.floor(q.age)]); C.sweep = true; if (from) { from.pop = C.members(from).length; C.postJobs(from); }      // (what needs doing, without them)
-  }
-  FX.rimsettle = (p, rid) => {
-    const R = rimById(rid); if (!R || p.settling !== rid) { p.far = null; return false; }
-    leave(p, R);
-    const t = tripOf(R.trip), ex = C.eventById(R.went);
-    if (!R.lit && t && (p.id === t.lead || (ex && S.t - ex.t >= RIM.LEAD_WAIT))) light(R, p, t, ex);
-    // (the last of them on their feet come to it: the little ones too small to walk come with them)
-    if (!S.people.some((q) => !q.gone && q.settling === rid && q.age >= WALKS)) for (const q of S.people.slice()) if (!q.gone && q.settling === rid) leave(q, R);
-    if (R.lit && t && !S.people.some((q) => !q.gone && q.settling === rid)) t.end = S.t;
-  };
-  // the first fire past the rim: the founding's line, with the reason the way of life gave, if any
-  function light(R, p, t, ex) {
-    const from = village(R.parent), n = ex ? ex.who.length : R.folk.length, V = from ? from.name : 'the valley', to = R.spec ? `, ${R.spec.to}` : '';
-    R.lit = S.t;
-    const said = p.id === t.lead ? `${nm(p)} led ${num(n)} people out of ${V} over the rim to the ${R.side} and lit the first fire of ${R.name} there${to}.` : `${nm(p)} lit the first fire of ${R.name} past the rim to the ${R.side}, and ${num(n)} people of ${V} came out to it${to}.`;
-    R.ev = emit('rimfound', said, { who: [p.id], v: R.parent, x: R.x + 0.5, z: R.z + 0.5, because: [R.went], w: 5, d: { rim: R.id, trip: t.id, n, spec: R.spec ? R.spec.k : null } });
-  }
-  // (one of the party turned aside on the way: on again, by the reason of their own the leaving's line keeps)
-  const KEEPR = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tended', 'heal', 'far', 'warned']);
-  function regather(R) {
-    const ex = C.eventById(R.went); if (!ex) return;
-    for (const q of S.people) {
-      if (q.gone || q.settling !== R.id || q.age < WALKS || q.asleep || (q.task && KEEPR.has(q.task.k)) || q.need.food < 0.12 || q.need.thirst < 0.12 || q.need.warm < 0.15) continue;
-      const g = ex.d.go.find((x) => x[0] === q.id); if (!g) continue;
-      C.planWhy([['go and settle', 0, C.past(g[1])]]);
-      plan(q, 'settle', outSteps(q, R, 0), q.age >= ADULT ? `Leaving ${village(ex.v)?.name ?? 'home'} for the ground ${tripOf(R.trip)?.where ?? `past the rim to the ${R.side}`}: ${g[1]}.` : `Leaving ${village(ex.v)?.name ?? 'home'} for new ground: ${g[1]}.`);
-    }
-  }
-
-  // --- word coming back: a kin visit once a year --------------------------------------------------------------------------
-  // who of the parent settlement goes, and why: kin of one who went (their own words), else a friend of one
-  function visitor(R, v) {
-    const went = new Set(R.folk.map((f) => f[0])), rel = (q) => {
-      for (const id of went) {
-        const r = C.anyone(id); if (!r) continue;
-        if (q.spouse === id) return [3, `my ${r.sex === 'f' ? 'wife' : 'husband'} ${r.name} went to ${R.name}`];
-        if (q.mother === id || q.father === id) return [2.5, `my ${r.sex === 'f' ? 'mother' : 'father'} ${r.name} went to ${R.name}`];
-        if (r.mother === q.id || r.father === q.id) return [2.5, `my ${r.sex === 'f' ? 'daughter' : 'son'} ${r.name} went to ${R.name}`];
-        if (C.kin(q, r)) return [2, `${r.name}, my kin, went to ${R.name}`];
-      }
-      for (const id of went) { const r = C.anyone(id), a = q.rel[id]?.a ?? 0; if (r && a > C.FR) return [1 + a, `my friend ${r.name} went to ${R.name}`]; }
-      return null;
-    };
-    let top = null;
-    for (const q of C.adults(v)) {
-      if (q.age >= 60 || q.sick || q.far || q.lost || q.settling || q.preg || q.wounds.some((w) => w.sev > 0.4) || (q.task && KEEPR.has(q.task.k)) || q.asleep || q.need.food < 0.3 || q.need.thirst < 0.3) continue;
-      const r = rel(q); if (r && (!top || r[0] > top[0] || (r[0] === top[0] && q.id < top[1].id))) top = [r[0], q, r[1]];
-    }
-    return top ? [top[1], top[2]] : null;
-  }
-  function visit(R, v, c) {
-    const vz = visitor(R, v); if (!vz) { R.vAt = S.t - YEAR + 30 * DAY; return; }      // (nobody to go this summer: looked for again in thirty days)
-    const [p, why] = vz; R.vAt = S.t;
-    C.planWhy([['visit kin past the rim', 0, C.past(why)]]);
-    const j = (p.id % 3) * 0.7 - 0.7;
-    plan(p, 'far', [['do', 6, 'lift'], ['fx', 'farpack'], ['go', R.ex + j, R.ez], ['fx', 'rimpast'], ['far', R.x + 1.5 + j, R.z + 2], ['fx', 'rimvisit', R.id], ['do', 3000, 'sit'], ['fx', 'rimgift', R.id], ['far', R.ex + j, R.ez], ['fx', 'farin', 0], ['go', v.sx, v.sz], ['fx', 'rimback', R.id]],
-      `Walking out over the rim to ${R.name}: ${why}.`);
-    if (p.task && p.task.k === 'far') { note(p, `Going to ${R.name}, past the rim to the ${R.side}: ${why}.`); }
-  }
-  const yearsOf = (R) => Math.max(0, Math.floor((S.t - R.lit) / YEAR));
-  const lifeNow = (R) => rimLife(S.seed, R.id, R.folk, yearsOf(R));
-  FX.rimvisit = (p, rid) => {
-    const R = rimById(rid); if (!R || !R.lit) return false;
-    const L0 = lifeNow(R); p.say = `Visiting ${R.name}, past the rim. ${cap(num(L0.live.length))} ${L0.live.length === 1 ? 'lives' : 'live'} here now.`;
-  };
-  FX.rimgift = (p, rid) => {
-    const R = rimById(rid); if (!R || !R.lit) return false;
-    const [good, n] = giftOf(R, lifeNow(R).live); if (n >= 1) p.carry = [good, n];
-    p.say = `Walking home from ${R.name}${n >= 1 ? ` with ${num(n)} ${goodWords(good)}` : ''}.`;
-  };
-  // home: the gift into the store, and the word told: how many live there now, born and died since word last came
-  FX.rimback = (p, rid) => {
-    const R = rimById(rid), v = village(p.village); if (!R || !R.lit || !v) return false;
-    const L0 = lifeNow(R), was = R.known, wasDied = new Set((was ? was.died : []).map((d) => `${d[0]}:${d[1]}`)), dead = L0.died.filter((d) => !wasDied.has(`${d[0]}:${d[1]}`)), born = L0.born - (was ? was.born : 0);
-    let gift = null; if (p.carry && p.carry[1] >= 1) { const [good, n] = p.carry; v.stock[good] = (v.stock[good] || 0) + n; gift = [good, n]; p.carry = null; C.treeRev++; }
-    const named = dead.filter((d) => d[0]).map((d) => nameOf(d[0])), n = L0.live.length;
-    const news = [born ? `${num(born)} ${born === 1 ? 'was' : 'were'} born there` : '', dead.length ? `${num(dead.length)} died there${named.length ? ` (${list(named)} among them)` : ''}` : ''].filter(Boolean);
-    const gw = gift ? ` They sent ${num(gift[1])} ${goodWords(gift[0])} back with ${p.sex === 'f' ? 'her' : 'him'}${R.spec ? `: ${R.name} was founded ${R.spec.to}` : ''}.` : '';
-    const ev = emit('rimnews', `${nm(p)} came back to ${v.name} from ${R.name}, past the rim to the ${R.side}: ${num(n)} ${n === 1 ? 'person lives' : 'people live'} there now${news.length ? `; since ${was ? 'word last came' : 'its fire was lit'}, ${list(news)}` : ''}.${gw}`, { who: [p.id], v: v.id, x: R.ex, z: R.ez, because: [R.ev], w: 2, d: { rim: R.id, n, born, died: dead, gift, years: yearsOf(R) } });
-    R.known = { t: S.t, n, born: L0.born, died: L0.died, by: p.id, ev, gift, years: yearsOf(R) };
-    note(p, `Back from ${R.name}. ${cap(num(n))} ${n === 1 ? 'lives' : 'live'} there now.`); C.look(p, v, true);
-  };
-
-  // --- each hour: parties on the way, fires lit late, visits set going ----------------------------------------------------
-  C.rimHour = (c) => {
-    if (!S.rim || !S.rim.length) return;
-    for (const R of S.rim) {
-      if (R.gone) continue;
-      const v = village(R.parent), t = tripOf(R.trip);
-      if (!R.lit) {
-        const on = S.people.some((q) => !q.gone && q.settling === R.id);
-        if (on) regather(R);
-        const ex = C.eventById(R.went), first = R.folk.length ? C.anyone(R.folk[0][0]) : null;
-        if (first && ex && S.t - ex.t >= RIM.LEAD_WAIT && t) light(R, first, t, ex);          // (the leader never came: the first there lit it)
-        else if (!on && !R.folk.length) { R.gone = S.t; if (t) t.end = S.t; }           // (nobody came to it)
-        continue;
-      }
-      // (one of the party who turned aside, asleep or at something that kept them as the fire was lit, sets off again as
-      // soon as they are free; the little ones of a party all of whose walkers have come go to them: one trip at a time,
-      // so the settlement they came from sends no other party while anyone of this one is still on the way)
-      const late = S.people.filter((q) => !q.gone && q.settling === R.id);
-      if (late.length) { if (late.some((q) => q.age >= WALKS)) regather(R); else { for (const q of late) leave(q, R); if (t) t.end = S.t; } }
-      if (!v || !v.pop || c.h < 7 || c.h > 10 || S.weather.kind !== 'clear') continue;
-      const doy = C.sun().doy; if (doy < RIM.VISIT[0] || doy > RIM.VISIT[1] || S.t - (R.vAt || R.lit) < YEAR) continue;
-      visit(R, v, c);
-    }
-  };
+  // --- the party past the rim, the fire lit there, and word coming back once a year (build 65.1) ----------------------
+  // Gone in build 67: the land has no rim. Ground past the valley is made for as any ground (farPlaces, above), the land
+  // grows to hold it (grow.js) and the settlement founded there is lived tile by tile like any other; a world kept by
+  // build 65.1 takes its settlements past the rim up as lived land as it opens (town.js rimTakeUp). Kin visit and send
+  // gifts between settlements as they do anywhere (works.js). Nothing is reckoned any more: rimLife and rimLifeKin are
+  // kept for the take-up and for reading the lines a world of build 65.1 already holds.
+  C.rimHour = () => {};
   // (for the page, the counts and the tests)
   C.rimById = rimById;
   C.rimSetts = () => lit();

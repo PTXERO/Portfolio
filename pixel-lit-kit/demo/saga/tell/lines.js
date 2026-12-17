@@ -9,12 +9,12 @@
 //   list(kind) a pickable kind's instances, as refs ('Pick from what is in view')
 //   colorsOf(p) the colours of somebody's face and clothes, for the small face on their card
 //   belt()     the weather's powers: each with its allowance left and what the last press came to
-import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=66';
-import { BUILD, needBy, stepsOf } from '../build.js?b=66';
-import { roofLines } from '../roofs.js?b=66';
-import { NAME } from '../town.js?b=66';
-import { GRASS } from '../world.js?b=66';
-import { sim, S, village, years } from './base.js?b=66';
+import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=67';
+import { BUILD, needBy, stepsOf } from '../build.js?b=67';
+import { roofLines } from '../roofs.js?b=67';
+import { NAME } from '../town.js?b=67';
+import { GRASS, boxOf } from '../world.js?b=67';
+import { sim, S, village, years } from './base.js?b=67';
 
 const at = [0, 0, -1];
 // --- animals ----------------------------------------------------------------------------------------------------------
@@ -94,9 +94,9 @@ export const roofOf = (b) => roofLines(b, S.t);
 
 // --- the path underfoot -----------------------------------------------------------------------------------------------
 function pathLine(x, z) {
-  const N = S.N, L = S.land;
-  if (x >= 0 && z >= 0 && x < N && z < N) {
-    const i = Math.floor(z) * N + Math.floor(x), r = L.road[i], w = L.wear[i];
+  const L = S.land, [X0, Z0, W, H] = boxOf(S);
+  if (x >= X0 && z >= Z0 && x < X0 + W && z < Z0 + H) {
+    const i = (Math.floor(z) - Z0) * W + Math.floor(x) - X0, r = L.road[i], w = L.wear[i];
     if (r) return r > 1 ? 'A cobbled road: dressed stone, firm in any weather. People walk three tenths faster on it than over grass, and choose it when they can.' : 'A gravelled path: a quarter faster than walking over grass, and no mud when it rains.';
     if (L.kind[i] === GRASS && w >= 200) return 'A path beaten bare by feet: a fifth faster than the grass beside it, except when rain turns it to mud.';
     if (L.kind[i] === GRASS && w > 40) return 'A line worn in the grass. If people keep walking it, it will become a path; if they stop, the grass will have it back by the end of a summer.';

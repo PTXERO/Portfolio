@@ -22,12 +22,12 @@
 //     line), name, open (the last hour it was opened), fed (the winter its hay was first fed out) }
 //   v.wk   the common work under way (its building id), or 0; v.lvW the work that gave the standing
 //   v.deb  the last debate: { t, k, out, why, next (not again before), ev, open: { by, k, t } while one is under way }
-import { best, dist, between } from './world.js?b=66';
-import { DAY, YEAR, ADULT, HELPS, calendarOf } from './clock.js?b=66';
-import { BUILD, stepsOf, needBy } from './build.js?b=66';
-import { num } from './legends.js?b=66';
-import { CAP, PILE, pileAt, yardSpot } from './work.js?b=66';
-import { LEVELS, lvOf, room } from './standing.js?b=66';
+import { best, dist, between } from './world.js?b=67';
+import { DAY, YEAR, ADULT, HELPS, calendarOf } from './clock.js?b=67';
+import { BUILD, stepsOf, needBy } from './build.js?b=67';
+import { num } from './legends.js?b=67';
+import { CAP, PILE, pileAt, yardSpot } from './work.js?b=67';
+import { LEVELS, lvOf, room } from './standing.js?b=67';
 
 // The works, by way of life: what each is called, what it keeps, the household's share, the rite at its dedication, and
 // the line its room is given by (plan 3.2, 3.6). All three meet the Hamlet's need: food for 30 through a winter.

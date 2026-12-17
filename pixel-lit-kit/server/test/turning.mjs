@@ -20,7 +20,7 @@ import path from 'path';
 import zlib from 'zlib';
 import { pathToFileURL } from 'url';
 
-const imp = (f) => import(pathToFileURL(path.join(KIT, f)).href + '?b=66');
+const imp = (f) => import(pathToFileURL(path.join(KIT, f)).href + '?b=67');
 const RC = await imp('demo/saga/realclock.js');
 const { createSim } = await imp('demo/saga/sim.js');
 const { hashText } = await imp('demo/saga/stats.js');

@@ -44,7 +44,12 @@ const old = (f) => Buffer.from(execFileSync('git', ['show', `${REV26}:${sub ? `$
 // (build 36's page asks groundview.js for softly(), which brings the ground up to date a little each frame after a moment
 // from the worker; build 26's groundview has none, so it is given one that does nothing: the meadow is drawn at rest)
 const shim = (buf, name, code) => (new RegExp(`export function ${name}\\b`).test(buf.toString('utf8')) ? buf : Buffer.concat([buf, Buffer.from(`\n${code}\n`)]));
-const B26 = { 'src/grass.js': old('src/grass.js'), 'demo/saga/page/groundview.js': shim(old('demo/saga/page/groundview.js'), 'softly', 'export function softly() {}') };
+// (build 67's page draws the ground near the camera in a window it moves over the land, and asks groundview.js where the
+// window is (win), for one tile's look past it (tileLook) and for the pieces changed past it (outside); build 26's ground
+// is the whole valley, so its window is the valley, nothing lies past it in the land, and nothing is ever asked of it)
+const GV26 = [['softly', 'export function softly() {}'], ['win', 'export const win = () => [0, 0, 120];'], ['outside', 'export const outside = new Map();'], ['tileLook', 'export function tileLook() { return null; }']]
+  .reduce((buf, [name, code]) => (new RegExp(`export (function|const) ${name}\\b`).test(buf.toString('utf8')) ? buf : Buffer.concat([buf, Buffer.from(`\n${code}\n`)])), old('demo/saga/page/groundview.js'));
+const B26 = { 'src/grass.js': old('src/grass.js'), 'demo/saga/page/groundview.js': GV26 };
 
 // ---- serving: this tree, or this tree with build 26's grass ----
 let meadow = '';

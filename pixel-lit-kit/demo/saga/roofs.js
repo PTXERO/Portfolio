@@ -11,10 +11,10 @@
 // head of the village, somebody well thought of, or a neighbour already under shingles), does a household choose them.
 // Going from thatch to shingles later is a project of its own.
 // Nothing here runs in a world of the first land: its huts are thatched as they always were, bit for bit.
-import { best } from './world.js?b=66';
-import { YEAR, ADULT } from './clock.js?b=66';
-import { REROOF, stepsOf, needBy } from './build.js?b=66';
-import { num } from './legends.js?b=66';
+import { best } from './world.js?b=67';
+import { YEAR, ADULT } from './clock.js?b=67';
+import { REROOF, stepsOf, needBy } from './build.js?b=67';
+import { num } from './legends.js?b=67';
 
 export const THATCH_LIFE = 4, MOSSY = 2, SPLITTER = 4.5, SHINGLE_WOOD = 14, STRAW_AT_HAND = 7, RENOWNED = 3;
 // How good a hand is at riving wood into shingles: the better of their work with an axe and their craft.
@@ -134,7 +134,7 @@ export function installRoofs(C) {
     }
     if (r.step < steps.length) return;
     b.roof = r.roof; b.rw = { t: r.t, by: r.owner, why: r.why, k: r.k, re: 1 }; b.rt = S.t; b.re = undefined; C.buildRev++; C.treeRev++;
-    for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add((b.z + dz) * S.N + b.x + dx);
+    for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) C.dirty.add(C.T.idx(b.x + dx, b.z + dz));
     for (const q of S.people) if (q.proj === b.id) q.proj = 0;
     const top = C.living(+best(Object.keys(r.by), (x) => r.by[x])) || p, n = Object.keys(r.by).length, o = C.living(b.owner);
     const did = r.roof === 'shingle' ? 'shingled' : 're-thatched', others = n > 1 ? `${n - 1} other${n > 2 ? 's' : ''}` : '';

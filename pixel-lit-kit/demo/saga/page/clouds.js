@@ -11,9 +11,9 @@
 // nobody standing on known ground is ever under it. What the picture shows is read back the same way for the tests
 // (fogAt).
 import * as THREE from 'three';
-import { knownMask, farKnownSet, farKey, CH, pieceOf } from '../land.js?b=66';
-import { S, N, HALF, stage, view, frame, time, sx, teller } from './hub.js?b=66';
-import { airNow } from './weatherview.js?b=66';
+import { knownMask, farKnownSet, farKey, CH, pieceOf, pieceBox } from '../land.js?b=67';
+import { S, N, HALF, stage, view, frame, time, sx, teller } from './hub.js?b=67';
+import { airNow } from './weatherview.js?b=67';
 
 const MW = 32, H = 7.5;                                  // pieces across the map of what is known round the picture; the sheet's height (m)
 let mesh = null, mask = null, ox = NaN, oz = NaN, known = null, knownAt = -1, drift = new THREE.Vector2(), shownKey = '', uni = null;
@@ -65,9 +65,11 @@ function make() {
 // bound), from the world's own record.
 // (build 60: and the pieces past the rim that scouts walked or told of, land.js farKnownSet)
 let farKn = new Set(), farStr = '';
-function knownNow() { if (!known || time - knownAt > 0.5 || time < knownAt) { known = knownMask(S); farKn = farKnownSet(S); farStr = [...farKn].sort().join(';'); knownAt = time; } return known; }
-const knownPiece = (kn, n, px, pz) => (px < 0 || pz < 0 || px >= n || pz >= n ? farKn.has(farKey(px, pz)) : !!kn[pz * n + px]);
-const nK = () => Math.ceil(N / CH);
+// (build 67: the record is kept over the land's box, which grows with the land lived on: PB, its pieces)
+let PB = [0, 0, 0, 0];
+function knownNow() { if (!known || time - knownAt > 0.5 || time < knownAt) { known = knownMask(S); PB = pieceBox(S); farKn = farKnownSet(S); farStr = `${PB.join()}|${[...farKn].sort().join(';')}`; knownAt = time; } return known; }
+const knownPiece = (kn, n, px, pz) => { const [a, b, w, h] = PB; return px < a || pz < b || px >= a + w || pz >= b + h ? farKn.has(farKey(px, pz)) : !!kn[(pz - b) * w + px - a]; };
+const nK = () => 0;
 // Is the ground at tile (x, z) under cloud? When its piece is not known: in the valley, nobody living remembers it; past
 // its rim, nobody living walked it or heard it told of by one who did (build 60).
 export function fogAt(x, z) {
@@ -111,8 +113,9 @@ export function forgetClouds() { known = null; farKn = new Set(); farStr = ''; s
 // What a tap on cloud says (before the land beyond's own line): the truth of it, in the world's own terms.
 function cloudLine(x, z) {
   if (!S || !fogAt(x, z)) return null;
-  if (x >= 0 && z >= 0 && x < N && z < N) return 'Cloud lies over this ground: nobody living remembers it. Nobody has walked here, or within ten metres of it, for two years, or those who did are dead. It clears when somebody walks this way.';
-  return 'Cloud lies over this land past the rim of the valley. No one living has been here, or heard of it from anyone who has. It clears when a scout walks it.';
+  const [a, b, w, h] = pieceBox(S), cx = pieceOf(x), cz = pieceOf(z);
+  if (cx >= a && cz >= b && cx < a + w && cz < b + h) return 'Cloud lies over this ground: nobody living remembers it. Nobody has walked here, or within ten metres of it, for two years, or those who did are dead. It clears when somebody walks this way.';
+  return `Cloud lies over this land ${S.land.box ? 'past the edge of the land lived on' : 'past the rim of the valley'}. No one living has been here, or heard of it from anyone who has. It clears when a scout walks it.`;
 }
 export function installPage() {
   frame(103, 'clouds', step);

@@ -7,20 +7,20 @@
 // valley, it is not drawn at all and costs nothing. What grows there is drawn with the valley's trees (statics.js), and
 // what a tap there says is told here: land nobody living has been to, and in the valley, land that sleeps.
 import * as THREE from 'three';
-import { createGround, softener } from '../../../src/index.js?b=66';
-import { WATER, SHALLOW, SAND, ROCK } from '../world.js?b=66';
-import { CH, pieceOf, MARGIN, farKey, farKnownSet } from '../land.js?b=66';
-import { farTrees, grownOf, tentWear, WEAR_WORDS } from '../far.js?b=66';
-import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx, wx, time, registerStatic, light } from './hub.js?b=66';
-import * as P from './props.js?b=66';
-import { sheet, place, kill } from './sheets.js?b=66';
-import { people as copy } from './news.js?b=66';
-import { ground, BLADES, FLOWERS } from './groundview.js?b=66';
-import { landNow } from './statics.js?b=66';
+import { createGround, softener } from '../../../src/index.js?b=67';
+import { WATER, SHALLOW, SAND, ROCK, boxOf } from '../world.js?b=67';
+import { CH, pieceOf, MARGIN, farKey, farKnownSet } from '../land.js?b=67';
+import { farTrees, grownOf, tentWear, WEAR_WORDS } from '../far.js?b=67';
+import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx, wx, time, registerStatic, light } from './hub.js?b=67';
+import * as P from './props.js?b=67';
+import { sheet, place, kill } from './sheets.js?b=67';
+import { people as copy } from './news.js?b=67';
+import { ground, BLADES, FLOWERS, win, tileLook, outside } from './groundview.js?b=67';
+import { landNow } from './statics.js?b=67';
 
 const SLOTS = 8, W = SLOTS * CH, MR = 4, PAD = 3, SIDE = CH + 2 * PAD;       // pieces across the wrapped map; tiles; map pixels to a tile; tiles of margin a piece is softened with
 const SHARED = ['uBlade', 'uFlower', 'uFlowerCount', 'uSoil', 'uPress', 'uSnow', 'uMaxH', 'uCols', 'uTuftField', 'uTuftTone'];
-let far = null, mask = null, tint = null, slot = null, shown = '', soft = null, look = null, earth = null, a = null, b = null;
+let boxKey = '', far = null, mask = null, tint = null, slot = null, shown = '', soft = null, look = null, earth = null, a = null, b = null;
 const mod = (v, m) => ((v % m) + m) % m;
 function make() {
   const map = () => { const t = new THREE.DataTexture(new Uint8ClampedArray(W * MR * W * MR * 4), W * MR, W * MR); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
@@ -33,10 +33,19 @@ function make() {
 }
 // One piece painted into its place in the wrapped map, as groundview.js paintTile and soften paint the valley's tiles
 // that nobody has walked, built on or burnt.
+// (build 67: a piece of the land's box the ground's window does not hold is painted from the box's own tiles, as the
+// window paints them without the footprints: lived land, with its fields, roofs and burnt ground)
+const one = new Float32Array(8);
 function paint(L, cx, cz) {
-  const x0 = cx * CH - PAD, z0 = cz * CH - PAD;
+  const x0 = cx * CH - PAD, z0 = cz * CH - PAD, [BX, BZ, BW, BH] = boxOf(S);
   for (let z = 0; z < SIDE; z++) for (let x = 0; x < SIDE; x++) {
-    const tx = x0 + x, tz = z0 + z, [k, fert] = L.tileAt(tx, tz), j = z * SIDE + x, i = tz * N + tx;
+    const tx = x0 + x, tz = z0 + z, j = z * SIDE + x;
+    if (tx >= BX && tz >= BZ && tx < BX + BW && tz < BZ + BH) {
+      tileLook((tz - BZ) * BW + tx - BX, tx, tz, one);
+      look[j * 3] = one[0]; look[j * 3 + 1] = one[1]; look[j * 3 + 2] = one[2]; earth[j * 4] = one[3]; earth[j * 4 + 1] = one[4]; earth[j * 4 + 2] = one[5]; earth[j * 4 + 3] = one[6];
+      continue;
+    }
+    const [k, fert] = L.tileAt(tx, tz), i = tz * N + tx;
     let r = 0, g = 0, w = 0, tr = 0, tg = 0, tb = 0, ta = 0;
     if (k === WATER) { w = 255; tr = 30; tg = 74; tb = 104; ta = 1; } else if (k === SHALLOW) { w = 255; tr = 58; tg = 118; tb = 136; ta = 1; }
     else if (k === SAND) { r = 14; tr = 176; tg = 152; tb = 106; ta = 1; } else if (k === ROCK) { r = 26; tr = 112; tg = 110; tb = 116; ta = 1; }
@@ -72,7 +81,10 @@ function step() {
   const L = landNow(), r = stage.right, g = ground2, hw = stage.width * stage.texel / 2 + 4, hh = stage.height * stage.texel / 2 / Math.max(0.2, stage.back.y) + 8;
   const ex = Math.abs(r.x) * hw + Math.abs(g.x) * hh, ez = Math.abs(r.z) * hw + Math.abs(g.z) * hh, fx = sx(stage.focus.x), fz = sx(stage.focus.z);
   const ax = pieceOf(fx - ex), bx = pieceOf(fx + ex), az = pieceOf(fz - ez), bz = pieceOf(fz + ez), want = [];
-  for (let cz = az; cz <= bz; cz++) for (let cx = ax; cx <= bx; cx++) if (!L.home(cx, cz)) want.push([cx, cz]);
+  const [gx, gz, gn] = win(), bk = boxOf(S).join(), held = (cx, cz) => cx * CH >= gx && cz * CH >= gz && cx * CH < gx + gn && cz * CH < gz + gn;
+  if (bk !== boxKey) { boxKey = bk; if (slot) slot.fill(NaN); }                      // (the box grew: what it now holds is lived land)
+  for (const [k, [cx, cz]] of outside) { outside.delete(k); if (slot && slot[mod(cz, SLOTS) * SLOTS + mod(cx, SLOTS)] === cx * 65536 + cz) slot[mod(cz, SLOTS) * SLOTS + mod(cx, SLOTS)] = NaN; }
+  for (let cz = az; cz <= bz; cz++) for (let cx = ax; cx <= bx; cx++) if (!held(cx, cz)) want.push([cx, cz]);
   if (!want.length) { if (far) far.object.visible = false; return; }
   if (!far) make();
   const pcx = pieceOf(fx), pcz = pieceOf(fz), fit = want.filter(([cx, cz]) => Math.abs(cx - pcx) < SLOTS / 2 && Math.abs(cz - pcz) < SLOTS / 2);
@@ -88,21 +100,23 @@ function step() {
   far.object.visible = true;
 }
 // Another world bound: whatever was painted was another land.
-export function forget() { if (slot) slot.fill(NaN); shown = ''; if (far) far.object.visible = false; }
+export function forget() { if (slot) slot.fill(NaN); shown = ''; boxKey = ''; outside.clear(); if (far) far.object.visible = false; }
 export const farGround = () => far;
 
 // --- what a tap on the land says (after everything standing there, the path, and the teller's own) ---------------------
 function landLine(x, z) {
   if (!S) return null;
-  if (x < 0 || z < 0 || x >= N || z >= N) {
-    const L = landNow(), [k] = L.tileAt(x, z), what = k === WATER ? 'Water' : k === SHALLOW ? 'Shallow water' : k === SAND ? 'Sand' : k === ROCK ? 'Rock' : 'Grass';
+  const [BX, BZ, BW, BH] = boxOf(S);
+  if (x < BX || z < BZ || x >= BX + BW || z >= BZ + BH) {
+    // (build 67: once the land has grown past the valley, its rim is the edge of the land lived on)
+    const rimW = S.land.box ? 'past the edge of the land lived on' : 'past the rim of the valley', L = landNow(), [k] = L.tileAt(x, z), what = k === WATER ? 'Water' : k === SHALLOW ? 'Shallow water' : k === SAND ? 'Sand' : k === ROCK ? 'Rock' : 'Grass';
     // (build 60) known past the rim: who walked it first, and what stood there when last looked at
     const r = S.far && S.far.pc && S.far.pc[farKey(pieceOf(x), pieceOf(z))];
     if (r && farKnownSet(S).has(farKey(r.cx, r.cz))) {
       const by = sim.person(r.by), here = farTrees(S, L.piece(r.cx, r.cz), r), cut = here.filter((t) => t.cut).length, grown = grownOf(here).length;
-      return `${what}, past the rim of the valley. ${by ? by.name : 'A scout'} first walked here ${sinceWords(r.t)}. ${grown ? `${grown} grown ${grown === 1 ? 'tree stands' : 'trees stand'} on this piece` : 'No grown tree stands on this piece'}${cut ? `; ${cut} ${cut === 1 ? 'was' : 'were'} felled and ${cut === 1 ? 'is' : 'are'} growing back` : ''}.`;
+      return `${what}, ${rimW}. ${by ? by.name : 'A scout'} first walked here ${sinceWords(r.t)}. ${grown ? `${grown} grown ${grown === 1 ? 'tree stands' : 'trees stand'} on this piece` : 'No grown tree stands on this piece'}${cut ? `; ${cut} ${cut === 1 ? 'was' : 'were'} felled and ${cut === 1 ? 'is' : 'are'} growing back` : ''}.`;
     }
-    return `${what}, past the rim of the valley. No one living has been here, or heard of it from anyone who has: the land goes on as it was born.`;
+    return `${what}, ${rimW}. No one living has been here, or heard of it from anyone who has: the land goes on as it was born.`;
   }
   const n = sim.napAt ? sim.napAt(x, z) : null; if (!n) return null;
   // (land asleep is the server's own saving of work, invisible on the ground: a tap says nothing of it)

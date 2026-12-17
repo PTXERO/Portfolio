@@ -4,9 +4,9 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many, glyph } from './dom.js?b=66';
-import { knownPieces, knownMask, farKnownSet, landOf, CH } from '../saga/land.js?b=66';
-import { farTrees, grownOf } from '../saga/far.js?b=66';
+import { $, html, IC, setHtml, many, glyph } from './dom.js?b=67';
+import { knownPieces, knownMask, farKnownSet, landOf, pieceBox, CH } from '../saga/land.js?b=67';
+import { farTrees, grownOf } from '../saga/far.js?b=67';
 
 // (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
 // piece of land round it that nobody knows, shaded plain with a few clouds (build 54), and widened to take
@@ -14,11 +14,17 @@ import { farTrees, grownOf } from '../saga/far.js?b=66';
 // its people know, and they do not know it.
 const UNKNOWN = '#3b332c';
 // The square of land the map shows, in tiles: [x0, z0, side]
+// (build 67: the land lived on grows without end, and the map with it: knownPieces is the land's whole box. On a phone
+// the map is pinched to zoom and dragged to pan (view: how far in, and the middle it is moved to; 1 and none, the whole))
+const view = { zoom: 1, cx: null, cz: null };
 function extent(A) {
   const S = A.sim.S, [a, b, c, d] = farBox(S, knownPieces(S)), f = A.W.stage.focus, half = S.N / 2, fx = f.x + half, fz = f.z + half;
   let x0 = Math.min(a * CH - CH, fx - CH), z0 = Math.min(b * CH - CH, fz - CH), x1 = Math.max(c * CH + CH, fx + CH), z1 = Math.max(d * CH + CH, fz + CH);
   const side = Math.max(x1 - x0, z1 - z0); x0 = (x0 + x1 - side) / 2; z0 = (z0 + z1 - side) / 2;
-  return [x0, z0, side];
+  if (view.zoom <= 1) return [x0, z0, side];
+  const e = side / view.zoom, mx = Math.max(x0 + e / 2, Math.min(x0 + side - e / 2, view.cx ?? x0 + side / 2)), mz = Math.max(z0 + e / 2, Math.min(z0 + side - e / 2, view.cz ?? z0 + side / 2));
+  view.cx = mx; view.cz = mz;
+  return [mx - e / 2, mz - e / 2, e];
 }
 // (build 60) and the land past the rim that scouts walked or told of: the map widens to take it in
 function farBox(S, box) {
@@ -44,10 +50,10 @@ function farCanvas(S, cx, cz) {
 let base = null;                                                                 // the land drawn once: { key, canvas }
 function landCanvas(A) {
   const key = A.read.landKey(A.sim);
-  if (base && base.key === key) return base.canvas;
-  const { N, rgba } = A.read.land(A.sim), c = document.createElement('canvas'); c.width = c.height = N;
-  c.getContext('2d').putImageData(new ImageData(rgba, N, N), 0, 0);
-  base = { key, canvas: c }; return c;
+  if (base && base.key === key) return base;
+  const { X0, Z0, W, H, rgba } = A.read.land(A.sim), c = document.createElement('canvas'); c.width = W; c.height = H;
+  c.getContext('2d').putImageData(new ImageData(rgba, W, H), 0, 0);
+  base = { key, canvas: c, X0, Z0, W, H }; return base;
 }
 // The map's turn: the picture's right is the map's right. to(x, z) -> where a tile lies in the map's square, 0 to 1 each
 // way; from(u, v) -> the tile under a spot of the square.
@@ -60,20 +66,22 @@ function turn(A) {
   };
 }
 function paint(A, cv) {
-  const T = turn(A), K = Math.max(1, Math.min(4, Math.floor(600 / T.N))), M = Math.round(T.N * K), g = cv.getContext('2d');
+  // (pixels to a tile: whole ones up to four while the map is small, and under one once it is larger than the canvas's
+  // 600: the canvas never grows past that, however far the land has grown)
+  const T = turn(A), K = T.N > 600 ? 600 / T.N : Math.max(1, Math.min(4, Math.floor(600 / T.N))), M = Math.round(T.N * K), g = cv.getContext('2d');
   if (cv.width !== M) cv.width = cv.height = M;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1b1310'; g.fillRect(0, 0, M, M);
   g.imageSmoothingEnabled = false;
   g.translate(M / 2, M / 2); g.rotate(T.th); g.scale(T.k, T.k); g.translate(-M / 2, -M / 2);
   g.fillStyle = UNKNOWN; g.fillRect(0, 0, M, M);                                 // the land nobody knows
-  const [a, b, c, d] = knownPieces(A.sim.S), V = T.valley;                        // the land they know: the valley
-  g.drawImage(landCanvas(A), 0, 0, V, V, (0 - T.x0) * K, (0 - T.z0) * K, V * K, V * K);
+  const [a, b, c, d] = knownPieces(A.sim.S), V = T.valley, lc = landCanvas(A);    // the land they know: the land lived on (its box)
+  g.drawImage(lc.canvas, 0, 0, lc.W, lc.H, (lc.X0 - T.x0) * K, (lc.Z0 - T.z0) * K, lc.W * K, lc.H * K);
   // (build 54) in a world of the second land, the valley's pieces nobody living remembers are as unknown as the land past
   // its rim (land.js knownMask: the picture's clouds read the same), and every unknown piece in the map's square wears a
   // cloud of its own
-  const known = knownMask(A.sim.S), n = Math.ceil(V / CH), puff = (cx, cz) => { for (let k = 0; k < 1; k++) { const h = Math.imul(cx * 73856093 ^ cz * 19349663 ^ (k + 1) * 83492791, 2654435761) >>> 0, x = (cx * CH + 4 + (h & 15) - T.x0) * K, z = (cz * CH + 4 + ((h >>> 4) & 15) - T.z0) * K, r = (4 + ((h >>> 8) & 3)) * K; g.fillStyle = 'rgba(216,212,207,.11)'; g.fillRect(Math.round(x - r), Math.round(z - r / 2), Math.round(2 * r), Math.round(r)); g.fillRect(Math.round(x - r / 2), Math.round(z - r), Math.round(r), Math.round(2 * r)); } };
+  const known = knownMask(A.sim.S), [pa, pb, pw, ph] = pieceBox(A.sim.S), puff = (cx, cz) => { for (let k = 0; k < 1; k++) { const h = Math.imul(cx * 73856093 ^ cz * 19349663 ^ (k + 1) * 83492791, 2654435761) >>> 0, x = (cx * CH + 4 + (h & 15) - T.x0) * K, z = (cz * CH + 4 + ((h >>> 4) & 15) - T.z0) * K, r = (4 + ((h >>> 8) & 3)) * K; g.fillStyle = 'rgba(216,212,207,.11)'; g.fillRect(Math.round(x - r), Math.round(z - r / 2), Math.round(2 * r), Math.round(r)); g.fillRect(Math.round(x - r / 2), Math.round(z - r), Math.round(r), Math.round(2 * r)); } };
   g.fillStyle = UNKNOWN;
-  for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) if (!known[cz * n + cx]) g.fillRect((cx * CH - T.x0) * K, (cz * CH - T.z0) * K, CH * K, CH * K);
+  for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) if (!known[j * pw + i]) g.fillRect(((pa + i) * CH - T.x0) * K, ((pb + j) * CH - T.z0) * K, CH * K, CH * K);
   // (owner: the land nobody knows stays plain grey, with no specks of cloud on it)
   g.strokeStyle = 'rgba(240,226,200,.35)'; g.lineWidth = Math.max(1, K / 2); g.strokeRect((a * CH - T.x0) * K, (b * CH - T.z0) * K, (c - a) * CH * K, (d - b) * CH * K);
   // (build 60) past the rim: the pieces somebody living walked or heard told of, drawn as they are; the scouts' walks (a
@@ -119,14 +127,33 @@ function list(A) {
 export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
   A.openSheet({ title: 'The known world', kind: 'map',
-    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'settlement')}, ${many(n, 'person', 'people')}${A.read.rims(sim).length ? `; past the rim, ${many(A.read.rims(sim).length, 'settlement')} known by word only` : ''}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
+    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'settlement')}, ${many(n, 'person', 'people')}${A.read.rims(sim).length ? `; past the rim, ${many(A.read.rims(sim).length, 'settlement')} known by word only` : ''}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div><div class="mapzoom"><button type="button" id="mapin" aria-label="Zoom the map in">+</button><button type="button" id="mapout" aria-label="Zoom the map out">−</button></div></div>
       <div class="maplegend">${STANDINGS.map(([k, w]) => html`<span>${glyph(k)}${w}</span>`)}<span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${A.read.rims(sim).length ? html`<span><i class="r"></i>Past the rim, known by word</span>` : ''}${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);
+      // (build 67) the land grows without end: a finger drags the map, two pinch it, a wheel turns it in and out, and the
+      // map's own + and - buttons do the same; a tap that did not drag flies the picture there
+      const redraw = () => { paint(A, cv); setHtml($('#mapmarks', root), marks(A)); }, pts = new Map(); let dragged = false, g0 = null;
+      const spot = (e) => { const r = cv.getBoundingClientRect(); return turn(A).from((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
+      const zoomTo = (z, at) => { const before = at ? spot(at) : null; view.zoom = Math.max(1, Math.min(12, z)); if (view.zoom === 1) { view.cx = view.cz = null; } else if (before) { const T = turn(A); view.cx = (view.cx ?? T.x0 + T.N / 2); view.cz = (view.cz ?? T.z0 + T.N / 2); const after = spot(at); view.cx += before[0] - after[0]; view.cz += before[1] - after[1]; } redraw(); };
+      cv.style.touchAction = 'none';
+      cv.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragged = false; g0 = { zoom: view.zoom, d: pts.size === 2 ? Math.hypot(...(([p, q]) => [p.x - q.x, p.y - q.y])([...pts.values()])) : 0, at: spot(e) }; cv.setPointerCapture?.(e.pointerId); });
+      cv.addEventListener('pointermove', (e) => {
+        const p = pts.get(e.pointerId); if (!p || !g0) return;
+        if (pts.size === 2) { const [u, w] = [...pts.values()]; p.x = e.clientX; p.y = e.clientY; const d = Math.hypot(u.x - w.x, u.y - w.y); if (g0.d > 10) { dragged = true; zoomTo(g0.zoom * d / g0.d, { clientX: (u.x + w.x) / 2, clientY: (u.y + w.y) / 2 }); } return; }
+        if (!dragged && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
+        dragged = true; if (view.zoom <= 1) return;
+        const now = spot(e); view.cx += g0.at[0] - now[0]; view.cz += g0.at[1] - now[1]; redraw();
+      });
+      const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2 && g0) g0.d = 0; };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo(view.zoom * (e.deltaY < 0 ? 1.25 : 0.8), e); }, { passive: false });
+      for (const [sel, f] of [['#mapin', 1.6], ['#mapout', 1 / 1.6]]) $(sel, root)?.addEventListener('click', (e) => { e.stopPropagation(); zoomTo(view.zoom * f); });
       // anywhere on the map: the picture flies to that spot
       wrap.addEventListener('click', (e) => {
-        if (e.target.closest('[data-act]')) return;
+        if (e.target.closest('[data-act]') || e.target.closest('.mapzoom')) return;
+        if (dragged) { dragged = false; return; }
         const r = cv.getBoundingClientRect(), [x, z] = turn(A).from((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
         fly(A, x, z);
       });

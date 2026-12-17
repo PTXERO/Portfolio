@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine, shrineParts, SHRINE, roughStone, stoneRing, hewn, ROCK } from '../../life/props.js?b=66';
-import { makeFire, makeStone } from '../../models.js?b=66';
-import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../../foliage.js?b=66';
+import { PALETTE as BASE, makeTent, makeBush, makeSheep, SHEEP_CLIPS, makeShrine, shrineParts, SHRINE, roughStone, stoneRing, hewn, ROCK } from '../../life/props.js?b=67';
+import { makeFire, makeStone } from '../../models.js?b=67';
+import { createHeap, leaves, crownShade, timber, snowOn, boughs, spire, growBroadleaf, growConifer } from '../../foliage.js?b=67';
 
 // Props, buildings, plants and animals for Emberwick Saga. Same rules as every
 // model in the kit: plain geometry, flat colours, a `kind` per mesh.

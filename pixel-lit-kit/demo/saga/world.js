@@ -271,15 +271,22 @@ export function generate(seed, N = 120, gen = 1) {
 }
 
 // --- tiles -----------------------------------------------------------------------
+// (build 67, the second land: the land has no edge, and the ground lived on tile by tile grows with the people on it.
+// The grid of tiles kept (S.land's arrays) is a box of the land, [x0, z0, W, H] in the world's own metres (S.land.box),
+// that grows outward by whole pieces as people go further (land.js growBox). Every place keeps the metres it always had:
+// the valley is still [0, N) both ways, and land to its west or north lies at metres below nought. A world whose land has
+// never grown, and every world of the first land, has the valley's own box, [0, 0, N, N], and is read exactly as before.)
+export const boxOf = (S) => S.land.box || [0, 0, S.N, S.N];
 export function tiles(S) {
-  const N = S.N, L = S.land;
-  const inside = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
-  const idx = (x, z) => Math.floor(z) * N + Math.floor(x);
+  const L = S.land, [X0, Z0, W, H] = boxOf(S), X1 = X0 + W, Z1 = Z0 + H, N = W, AREA = W * H;
+  const inside = (x, z) => x >= X0 && z >= Z0 && x < X1 && z < Z1;
+  const idx = (x, z) => (Math.floor(z) - Z0) * W + Math.floor(x) - X0;
+  const xOf = (i) => (i % W) + X0, zOf = (i) => ((i / W) | 0) + Z0;
   const kindAt = (x, z) => (inside(x, z) ? L.kind[idx(x, z)] : WATER);
   // (build 54: a finished bridge's deck, L.road 3, is laid over water and walked like gravel: see town.js bridges)
   const open = (x, z) => inside(x, z) && (L.kind[idx(x, z)] !== WATER || L.road[idx(x, z)] === 3) && L.occ[idx(x, z)] <= 0;
   // Some ground is simply nicer to walk on (firm, dry, level). It is fixed per patch, so routes meander around the same soft spots.
-  const rough = (i) => { const h = Math.imul((((i / N) | 0) >> 2) * 131 + ((i % N) >> 2) + 7, 2246822519) >>> 0, h2 = Math.imul(i + 3, 3266489917) >>> 0; return 0.8 + ((h >>> 9) & 255) / 255 * 0.5 + ((h2 >>> 11) & 255) / 255 * 0.12; };
+  const SN = S.N, rough = (i) => { const x = xOf(i), z = zOf(i), h = Math.imul((z >> 2) * 131 + (x >> 2) + 7, 2246822519) >>> 0, h2 = Math.imul(z * SN + x + 3, 3266489917) >>> 0; return 0.8 + ((h >>> 9) & 255) / 255 * 0.5 + ((h2 >>> 11) & 255) / 255 * 0.12; };
   // What a step on a tile costs somebody choosing a way: the time it takes, and less again where there is a path to
   // follow (nobody wades through long grass beside a road).
   // (Worked out for every tile at once, and again only when the ground has changed: see flush.)
@@ -287,7 +294,7 @@ export function tiles(S) {
   // is what draws scattered walkers onto one line instead of side by side.)
   let costs = null;
   const price = (i) => { const k = L.kind[i], r = L.road[i], w = r ? 0 : L.wear[i], f = firmOf(w), g = trodOf(w); return (k === SHALLOW && r !== 3 ? 4 : k === ROCK ? 1.5 : 1) * rough(i) * (r === 2 ? 0.29 : r === 1 || r === 3 ? 0.36 : (1 - 0.2 * g - 0.3 * f) / (1 + 0.2 * f)); };
-  const layer = () => { if (!costs) { costs = new Float32Array(N * N); for (let j = 0; j < N * N; j++) costs[j] = price(j); } return costs; };
+  const layer = () => { if (!costs) { costs = new Float32Array(AREA); for (let j = 0; j < AREA; j++) costs[j] = price(j); } return costs; };
   const cost = (i) => layer()[i];
   // What a straight walk costs: the same sum, along the line.
   function lineCost(ax, az, bx, bz) { const d = dist(ax, az, bx, bz), n = Math.max(1, Math.ceil(d * 2)); let c = 0; for (let q = 0; q < n; q++) { const f = (q + 0.5) / n, x = ax + (bx - ax) * f, z = az + (bz - az) * f; c += inside(x, z) ? cost(idx(x, z)) : 1; } return c * d / n; }
@@ -298,7 +305,7 @@ export function tiles(S) {
     return true;
   }
   // A* over the tile grid. Worn paths are cheaper, so traffic gathers into roads.
-  const g = new Float32Array(N * N), from = new Int32Array(N * N), stamp = new Uint32Array(N * N); let gen = 0;
+  const g = new Float32Array(AREA), from = new Int32Array(AREA), stamp = new Uint32Array(AREA); let gen = 0;
   // (the open list: a binary heap of [cost, tile] kept in two flat arrays, hn long, so that a search makes no garbage.
   // It moves entries exactly as a heap of pairs swapped one step at a time would, so routes come out the same.)
   let hf = new Float64Array(4096), hi = new Int32Array(4096), hn = 0;
@@ -314,8 +321,8 @@ export function tiles(S) {
   // The tile-level route between two tiles is remembered until the ground changes (flush): most walks repeat.
   const routes = new Map();
   function route(start, goal) {
-    if (!(start >= 0 && start < N * N && goal >= 0 && goal < N * N)) return null;      // one end is off the map: there is no way
-    const key = start * N * N + goal; let r = routes.get(key); if (r !== undefined) return r;
+    if (!(start >= 0 && start < AREA && goal >= 0 && goal < AREA)) return null;      // one end is off the map: there is no way
+    const key = start * AREA + goal; let r = routes.get(key); if (r !== undefined) return r;
     const gx = goal % N, gz = (goal / N) | 0; gen++; hn = 0;
     // (open() and cost() read straight from the ground's arrays as they stand, the tiles here being whole numbers: this
     // loop is most of the work of finding a way, and it asks the same questions in the same order)
@@ -326,7 +333,7 @@ export function tiles(S) {
       const i = pop(); if (i === goal) { hit = true; break; }
       const x = i % N, z = (i / N) | 0, gi = g[i];
       for (let dz = -1; dz <= 1; dz++) {
-        const nz = z + dz; if (nz < 0 || nz >= N) continue;
+        const nz = z + dz; if (nz < 0 || nz >= H) continue;
         for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dz) continue; const nx = x + dx; if (nx < 0 || nx >= N) continue;
           const j = nz * N + nx; if ((K[j] === WATER && RD[j] !== 3) || O[j] > 0) continue;
@@ -340,7 +347,7 @@ export function tiles(S) {
     }
     r = null;
     if (hit) {                                                            // the tiles where the route turns, from the start to the goal
-      const out = []; let i = goal, ddx = 0, ddz = 0, first = true, left = N * N;
+      const out = []; let i = goal, ddx = 0, ddz = 0, first = true, left = AREA;
       while (from[i] >= 0 && left-- > 0) { const p = from[i], ex = (p % N) - (i % N), ez = ((p / N) | 0) - ((i / N) | 0); if (first || ex !== ddx || ez !== ddz) { out.push(i); ddx = ex; ddz = ez; first = false; } i = p; }
       r = from[i] < 0 ? out.reverse() : null;                             // a trail that never gets back to the start is no route
       if (r) r.cost = g[goal];
@@ -349,14 +356,14 @@ export function tiles(S) {
     routes.set(key, r); return r;
   }
   // Nobody walks off the edge of the world: a place outside it is taken to mean the nearest place inside.
-  const keep = (a) => (a < 0.05 ? 0.05 : a > N - 0.05 ? N - 0.05 : a);
+  const keepX = (a) => (a < X0 + 0.05 ? X0 + 0.05 : a > X1 - 0.05 ? X1 - 0.05 : a), keepZ = (a) => (a < Z0 + 0.05 ? Z0 + 0.05 : a > Z1 - 0.05 ? Z1 - 0.05 : a);
   // Is there a worn way (a tile read at 40 or more) within a metre or so of the straight line?
   const PATHY = 40;
   function wornNear(ax, az, bx, bz) {
     const d = dist(ax, az, bx, bz), n = Math.max(1, Math.ceil(d * 2));
     for (let s = 0; s <= n; s++) {
       const x = Math.floor(ax + (bx - ax) * s / n), z = Math.floor(az + (bz - az) * s / n);
-      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const tx = x + a, tz = z + b; if (tx >= 0 && tz >= 0 && tx < N && tz < N && L.wear[tz * N + tx] >= PATHY) return true; }
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const tx = x + a, tz = z + b; if (tx >= X0 && tz >= Z0 && tx < X1 && tz < Z1 && L.wear[(tz - Z0) * W + tx - X0] >= PATHY) return true; }
     }
     return false;
   }
@@ -364,25 +371,25 @@ export function tiles(S) {
   // middle of its worn footprints, the deepest counting most), so that walkers keep to one line and it deepens instead
   // of spreading; on grass nobody walks, a little off the middle, the same for everyone.
   function turnAt(x, z) {
-    const tx = Math.floor(x), tz = Math.floor(z), i = tz * N + tx;
+    const tx = Math.floor(x), tz = Math.floor(z), i = (tz - Z0) * W + tx - X0;
     if (L.wear[i] > PATHY) {
-      const M = TRAIL * N, t = L.trail; let sw = 0, sx = 0, sz = 0;
-      for (let cz = tz * TRAIL - 1; cz <= tz * TRAIL + TRAIL; cz++) for (let cx = tx * TRAIL - 1; cx <= tx * TRAIL + TRAIL; cx++) {
-        if (cx < 0 || cz < 0 || cx >= M || cz >= M) continue; const w = t[cz * M + cx] - 16; if (w <= 0) continue;
+      const M = TRAIL * W, MH = TRAIL * H, t = L.trail; let sw = 0, sx = 0, sz = 0;
+      for (let cz = (tz - Z0) * TRAIL - 1; cz <= (tz - Z0) * TRAIL + TRAIL; cz++) for (let cx = (tx - X0) * TRAIL - 1; cx <= (tx - X0) * TRAIL + TRAIL; cx++) {
+        if (cx < 0 || cz < 0 || cx >= M || cz >= MH) continue; const w = t[cz * M + cx] - 16; if (w <= 0) continue;
         const k = w * w; sw += k; sx += k * (cx + 0.5); sz += k * (cz + 0.5);
       }
-      if (sw > 0) { const px = sx / sw / TRAIL, pz = sz / sw / TRAIL; if (open(px, pz)) return [px, pz]; }
+      if (sw > 0) { const px = sx / sw / TRAIL + X0, pz = sz / sw / TRAIL + Z0; if (open(px, pz)) return [px, pz]; }
     }
-    const h = Math.imul(i + 1, 2654435761) >>> 0; return [x + ((h & 255) / 255 - 0.5) * 0.6, z + (((h >>> 8) & 255) / 255 - 0.5) * 0.6];
+    const h = Math.imul(tz * SN + tx + 1, 2654435761) >>> 0; return [x + ((h & 255) / 255 - 0.5) * 0.6, z + (((h >>> 8) & 255) / 255 - 0.5) * 0.6];
   }
   function path(ax, az, bx, bz) {
-    bx = keep(bx); bz = keep(bz);
+    bx = keepX(bx); bz = keepZ(bz);
     // A short walk over open ground goes straight there; so does a longer one where no worn way runs near the line (the
     // first feet across fresh grass go the direct way). Otherwise the way is thought out, and the straight line kept
     // only if it is as good going as the way found, to within a fiftieth.
     const d = dist(ax, az, bx, bz), straight = d < 14 && clear(ax, az, bx, bz);
     if (straight && (d < 2.5 || !wornNear(ax, az, bx, bz))) return [bx, bz];
-    const start = idx(keep(ax), keep(az)); let goal = idx(bx, bz); const exact = open(bx, bz);
+    const start = idx(keepX(ax), keepZ(az)); let goal = idx(bx, bz); const exact = open(bx, bz);
     if (!exact) {                                                         // aim beside a blocked target
       let found = -1;
       for (let r = 1; r < 5 && found < 0; r++) for (let dz = -r; dz <= r && found < 0; dz++) for (let dx = -r; dx <= r; dx++) if (open(bx + dx, bz + dz)) { found = idx(bx + dx, bz + dz); break; }
@@ -392,7 +399,7 @@ export function tiles(S) {
     if (straight && !r.length) return [bx, bz];
     const n = r.length, pts = new Array(n * 2);
     // (each turning point put on the worn line through its tile; the last is where the walk is going, if it can be stood on)
-    for (let k = 0; k < n; k++) { const [x, z] = k < n - 1 ? turnAt(r[k] % N + 0.5, ((r[k] / N) | 0) + 0.5) : [r[k] % N + 0.5, ((r[k] / N) | 0) + 0.5]; pts[k * 2] = x; pts[k * 2 + 1] = z; }
+    for (let k = 0; k < n; k++) { const [x, z] = k < n - 1 ? turnAt(xOf(r[k]) + 0.5, zOf(r[k]) + 0.5) : [xOf(r[k]) + 0.5, zOf(r[k]) + 0.5]; pts[k * 2] = x; pts[k * 2 + 1] = z; }
     if (exact && n) { pts[n * 2 - 2] = bx; pts[n * 2 - 1] = bz; } else if (exact) return [bx, bz];
     if (straight) { let c = 0, px = ax, pz = az; for (let k = 0; k < n; k++) { c += lineCost(px, pz, pts[k * 2], pts[k * 2 + 1]); px = pts[k * 2]; pz = pts[k * 2 + 1]; } if (lineCost(ax, az, bx, bz) <= 1.02 * c) return [bx, bz]; }
     // Cut corners where the short way is open, no more than six metres, and hardly worse going than the way round; but a
@@ -424,7 +431,7 @@ export function tiles(S) {
     }
     return null;
   }
-  return { N, inside, idx, kindAt, open, clear, path, near, flush, cost, lineCost };
+  return { N: S.N, X0, Z0, W, H, X1, Z1, AREA, xOf, zOf, inside, idx, kindAt, open, clear, path, near, flush, cost, lineCost };
 }
 
 // --- names -----------------------------------------------------------------------

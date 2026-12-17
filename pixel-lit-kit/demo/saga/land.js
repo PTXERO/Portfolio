@@ -4,7 +4,7 @@
 // again (a few hundred are remembered for whoever keeps looking at the same ground).
 //
 // Inside the valley each piece also sleeps (naps, below). Pure data and functions with no rendering, like world.js.
-import { landRules, regrowRect, WATER, GRASS } from './world.js?b=66';
+import { landRules, regrowRect, boxOf, WATER, GRASS } from './world.js?b=67';
 
 export const CH = 20;                  // a piece of land is 20 metres (tiles) square; the valley of 120 is six by six
 export const MARGIN = 10;              // a villager this near a piece (metres from its edge) keeps it awake
@@ -45,31 +45,36 @@ export function landOf(seed, N, gen = 1) {
 // fire, recorded as each of them having been there that hour). The picture's clouds and the map show exactly this.
 export const KNOW = 4, FORGET = 2 * 365 * 24, TOLD = 26;
 const knownGen = (S) => (S.gen || 1) >= 2;
-// is piece c (of the valley's n x n) known now? alive(id): is that person living
+// (build 67: the pieces of the land's box, land.js and world.js boxOf: [px0, pz0, nw, nh], the box's first piece each way
+// and how many pieces it is across and down; the valley's own n x n from nought until the land grows)
+export const pieceBox = (S) => { const [x0, z0, w, h] = boxOf(S); return [Math.floor(x0 / CH), Math.floor(z0 / CH), Math.ceil(w / CH), Math.ceil(h / CH)]; };
+// is piece c (of the box's nw x nh) known now? alive(id): is that person living
 export function pieceKnown(S, c, alive) {
   const K = S.known; if (!K) return true;
   for (let k = 0; k < KNOW; k++) { const id = K.who[c * KNOW + k]; if (id > 0 && S.t - K.when[c * KNOW + k] < FORGET && alive(id)) return true; }
   return false;
 }
 const aliveIn = (S) => { const m = new Map(); for (const p of S.people) if (!p.gone) m.set(p.id, 1); return (id) => m.has(id); };
-// The known pieces as a mask over [cx0, cz0, cx1, cz1] (the last exclusive), and that box: the valley's pieces.
-export function knownPieces(S) { const n = Math.ceil(S.N / CH); return [0, 0, n, n]; }
+// The known pieces as a mask over [cx0, cz0, cx1, cz1] (the last exclusive), and that box: the pieces of the land's box
+// (the valley's, until the land grows).
+export function knownPieces(S) { const [a, b, w, h] = pieceBox(S); return [a, b, a + w, b + h]; }
 export function knownMask(S) {
-  const n = Math.ceil(S.N / CH), out = new Uint8Array(n * n);
+  const [, , w, h] = pieceBox(S), out = new Uint8Array(w * h);
   if (!knownGen(S) || !S.known) { out.fill(1); return out; }
-  const alive = aliveIn(S); for (let c = 0; c < n * n; c++) out[c] = pieceKnown(S, c, alive) ? 1 : 0;
+  const alive = aliveIn(S); for (let c = 0; c < w * h; c++) out[c] = pieceKnown(S, c, alive) ? 1 : 0;
   return out;
 }
 export function knownAt(S, x, z, mask = null) {
-  if (!(x >= 0 && z >= 0 && x < S.N && z < S.N)) return false;
+  const [x0, z0, W, H] = boxOf(S);
+  if (!(x >= x0 && z >= z0 && x < x0 + W && z < z0 + H)) return false;
   if (!knownGen(S) || !S.known) return true;
-  const n = Math.ceil(S.N / CH), c = pieceOf(z) * n + pieceOf(x);
+  const [a, b, w] = pieceBox(S), c = (pieceOf(z) - b) * w + pieceOf(x) - a;
   return mask ? !!mask[c] : pieceKnown(S, c, aliveIn(S));
 }
 // The record kept as the world goes (second generation only): been(p, x, z) at each end of every walk. Who first knew a
 // piece and since when is not kept; who knows it now is.
 export function installKnown(C) {
-  const S = C.S, N = S.N, n = Math.ceil(N / CH), count = n * n;
+  const S = C.S, [PX, PZ, n, nh] = pieceBox(S), count = n * nh;
   if (!knownGen(S)) return { been: () => {}, told: () => {}, on: false };
   if (!S.known || !S.known.who || S.known.who.length !== count * KNOW) S.known = { who: new Int32Array(count * KNOW), when: new Int32Array(count * KNOW) };
   const K = S.known;
@@ -81,11 +86,11 @@ export function installKnown(C) {
     K.who[slot] = id; K.when[slot] = h;
   }
   const been = (p, x, z) => {
-    const h = Math.floor(S.t), a = Math.max(0, pieceOf(x - MARGIN)), b = Math.min(n - 1, pieceOf(x + MARGIN)), e = Math.max(0, pieceOf(z - MARGIN)), f = Math.min(n - 1, pieceOf(z + MARGIN));
+    const h = Math.floor(S.t), a = Math.max(0, pieceOf(x - MARGIN) - PX), b = Math.min(n - 1, pieceOf(x + MARGIN) - PX), e = Math.max(0, pieceOf(z - MARGIN) - PZ), f = Math.min(nh - 1, pieceOf(z + MARGIN) - PZ);
     for (let q = e; q <= f; q++) for (let r = a; r <= b; r++) put(q * n + r, p.id, h);
   };
   // the party that chose a place had looked over the land round it
-  const told = (folk, x, z) => { const h = Math.floor(S.t); for (let c = 0; c < count; c++) { const cx = (c % n) * CH + CH / 2, cz = ((c / n) | 0) * CH + CH / 2; if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= TOLD + CH / 2) for (const p of folk.slice(0, KNOW)) put(c, p.id, h); } };
+  const told = (folk, x, z) => { const h = Math.floor(S.t); for (let c = 0; c < count; c++) { const cx = (c % n + PX) * CH + CH / 2, cz = (((c / n) | 0) + PZ) * CH + CH / 2; if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= TOLD + CH / 2) for (const p of folk.slice(0, KNOW)) put(c, p.id, h); } };
   return { been, told, on: true };
 }
 
@@ -106,8 +111,8 @@ export function farKnownSet(S) {
 }
 // is the piece (cx, cz) known now, inside the valley or past its rim (far: farKnownSet, mask: knownMask, for many asks)
 export function pieceKnownAt(S, cx, cz, mask = null, far = null) {
-  const n = Math.ceil(S.N / CH);
-  if (cx >= 0 && cz >= 0 && cx < n && cz < n) return mask ? !!mask[cz * n + cx] : knownAt(S, cx * CH + 1, cz * CH + 1);
+  const [a, b, n, nh] = pieceBox(S);
+  if (cx >= a && cz >= b && cx < a + n && cz < b + nh) return mask ? !!mask[(cz - b) * n + cx - a] : knownAt(S, cx * CH + 1, cz * CH + 1);
   return (far || farKnownSet(S)).has(farKey(cx, cz));
 }
 
@@ -121,38 +126,38 @@ export function pieceKnownAt(S, cx, cz, mask = null, far = null) {
 // every tile's reading already its cells'), so the world lives the same, to the bit, as when every tile was passed over.
 // A watcher's camera wakes nothing: only the world's own people and acts do.
 export function installNaps(C) {
-  const S = C.S, N = S.N, L = S.land, n = Math.ceil(N / CH), count = n * n;
+  const S = C.S, L = S.land, [X0, Z0, W, H] = boxOf(S), [PX, PZ, n, nh] = pieceBox(S), count = n * nh;
   if (!S.naps || !S.naps.since || S.naps.since.length !== count) S.naps = { since: new Int32Array(count).fill(-1) };
   const since = S.naps.since, still = new Uint8Array(count), near = new Uint8Array(count);
   for (let c = 0; c < count; c++) still[c] = since[c] >= 0 ? 1 : 0;           // (asleep is always still: see day)
   const dec = new Uint8Array(256);
   // something has touched tile i: its piece is no longer still, and if it slept it is awake
-  const stir = (i) => { const c = (((i / N) | 0) / CH | 0) * n + ((i % N) / CH | 0); still[c] = 0; since[c] = -1; };
+  const stir = (i) => { const c = (((i / W) | 0) / CH | 0) * n + ((i % W) / CH | 0); still[c] = 0; since[c] = -1; };
   // somebody's walk ends (or begins) at (x, z): every piece within MARGIN of it is awake (its ground stays still: being
   // near does not change it); so a piece sleeps only while nobody comes near, not merely nobody at the day's end
-  const seen = (x, z) => { const a = Math.max(0, pieceOf(x - MARGIN)), b = Math.min(n - 1, pieceOf(x + MARGIN)), e = Math.max(0, pieceOf(z - MARGIN)), f = Math.min(n - 1, pieceOf(z + MARGIN)); for (let q = e; q <= f; q++) for (let p = a; p <= b; p++) since[q * n + p] = -1; };
+  const seen = (x, z) => { const a = Math.max(0, pieceOf(x - MARGIN) - PX), b = Math.min(n - 1, pieceOf(x + MARGIN) - PX), e = Math.max(0, pieceOf(z - MARGIN) - PZ), f = Math.min(nh - 1, pieceOf(z + MARGIN) - PZ); for (let q = e; q <= f; q++) for (let p = a; p <= b; p++) since[q * n + p] = -1; };
   // The day's pass (wild.js): the grass takes back a tau-th of the wear and ash cools by a step, piece by piece where
   // anything can change; then which pieces sleep. Returns the tiles whose reading changed (as regrow does).
   function day(tau, dirty) {
     const changed = [];
     if (tau) for (let w = 0; w < 256; w++) dec[w] = w - ((w + tau - 1) / tau | 0);
-    for (let cz = 0, c = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++, c++) {
+    for (let cz = 0, c = 0; cz < nh; cz++) for (let cx = 0; cx < n; cx++, c++) {
       if (still[c]) continue;
-      const x0 = cx * CH, z0 = cz * CH, x1 = Math.min(N, x0 + CH), z1 = Math.min(N, z0 + CH);
-      let fading = regrowRect(L, N, tau, dirty, x0, z0, x1, z1, changed, dec);
-      for (let z = z0; z < z1; z++) for (let i = z * N + x0, e = z * N + x1; i < e; i++) if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; dirty.add(i); } else fading = true; }
+      const x0 = cx * CH, z0 = cz * CH, x1 = Math.min(W, x0 + CH), z1 = Math.min(H, z0 + CH);      // (the grid's own tiles)
+      let fading = regrowRect(L, W, tau, dirty, x0, z0, x1, z1, changed, dec);
+      for (let z = z0; z < z1; z++) for (let i = z * W + x0, e = z * W + x1; i < e; i++) if (L.burnt[i]) { L.burnt[i] -= 1; if (L.burnt[i] < 8) { L.burnt[i] = 0; dirty.add(i); } else fading = true; }
       if (!fading) still[c] = 1;
     }
     // who is near which piece (where each living person stands, and where a walk in hand ends)
     near.fill(0);
-    const mark = (x, z) => { const a = Math.max(0, pieceOf(x - MARGIN)), b = Math.min(n - 1, pieceOf(x + MARGIN)), e = Math.max(0, pieceOf(z - MARGIN)), f = Math.min(n - 1, pieceOf(z + MARGIN)); for (let q = e; q <= f; q++) for (let p = a; p <= b; p++) near[q * n + p] = 1; };
+    const mark = (x, z) => { const a = Math.max(0, pieceOf(x - MARGIN) - PX), b = Math.min(n - 1, pieceOf(x + MARGIN) - PX), e = Math.max(0, pieceOf(z - MARGIN) - PZ), f = Math.min(nh - 1, pieceOf(z + MARGIN) - PZ); for (let q = e; q <= f; q++) for (let p = a; p <= b; p++) near[q * n + p] = 1; };
     for (const p of S.people) { if (p.gone) continue; mark(p.x, p.z); if (p.leg) mark(p.leg[3], p.leg[4]); }
     const hour = Math.floor(S.t);
     for (let c = 0; c < count; c++) { if (near[c] || !still[c]) since[c] = -1; else if (since[c] < 0) since[c] = hour; }
     return changed;
   }
   // a piece's state, for whoever tells of it: { piece, asleep, since (hours), still }
-  const at = (x, z) => { const cx = pieceOf(x), cz = pieceOf(z); if (cx < 0 || cz < 0 || cx >= n || cz >= n) return null; const c = cz * n + cx; return { cx, cz, asleep: since[c] >= 0, since: since[c], still: !!still[c] }; };
+  const at = (x, z) => { const cx = pieceOf(x), cz = pieceOf(z); if (cx < PX || cz < PZ || cx >= PX + n || cz >= PZ + nh) return null; const c = (cz - PZ) * n + cx - PX; return { cx, cz, asleep: since[c] >= 0, since: since[c], still: !!still[c] }; };
   const counts = () => { let asleep = 0, quiet = 0; for (let c = 0; c < count; c++) { if (since[c] >= 0) asleep++; if (still[c]) quiet++; } return { pieces: count, asleep, still: quiet }; };
   return { stir, seen, day, at, counts, n };
 }

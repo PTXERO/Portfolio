@@ -20,10 +20,10 @@
 //     ([[kind, words]]), side, ex, ez (where they go out over the rim), route ([[x, z]]), walked ([[x, z]]: the map's
 //     line), camps ([[x, z, hour]]), seen ([keys]), t, t0, home, said, ev, told, heard, lost ([[id, cause, hour, x, z,
 //     witness]]), end }
-import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=66';
-import { DAY, YEAR, ADULT } from './clock.js?b=66';
-import { num } from './legends.js?b=66';
-import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=66';
+import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=67';
+import { DAY, YEAR, ADULT } from './clock.js?b=67';
+import { num } from './legends.js?b=67';
+import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=67';
 
 export const REACH = 48;                       // a woodcutter looks for a tree this far either way of the village (work.js fell)
 export const REGROW = [12, 3];                 // years until a felled far tree stands grown again: a pine from seed, an oak from its stool
@@ -55,7 +55,9 @@ export function farTrees(S, p, rec) {
 export const grownOf = (list) => list.filter((t) => !t.cut && t.age >= 10);
 
 export function installFar(C) {
-  const { S, T, FX, emit, nm, village, plan, note } = C, N = S.N, L = S.land, n = Math.ceil(N / CH);
+  const { S, T, FX, emit, nm, village, plan, note } = C, N = S.N, L = S.land;
+  // (build 67: the rim is the edge of the land's box, world.js boxOf: the valley's own rim until the land grows)
+  const { X0: BX0, Z0: BZ0, X1: BX1, Z1: BZ1 } = T, PX0 = Math.floor(BX0 / CH), PZ0 = Math.floor(BZ0 / CH), PX1 = Math.ceil(BX1 / CH), PZ1 = Math.ceil(BZ1 / CH);
   const on = (S.gen || 1) >= 2;
   C.farHour = () => {}; C.farDaily = () => {}; C.farDecide = () => false; C.farJobs = () => {}; C.farJob = () => null; C.farReach = () => 0;
   if (!on) return;
@@ -63,7 +65,7 @@ export function installFar(C) {
   const F = S.far; let land = null;
   if (!F.tents) F.tents = [];                       // (build 62; a world saved before it pitched none)
   const LAND = () => land || (land = landOf(S.seed, N, 2));
-  const home = (cx, cz) => cx >= 0 && cz >= 0 && cx < n && cz < n;
+  const home = (cx, cz) => cx >= PX0 && cz >= PZ0 && cx < PX1 && cz < PZ1;
   const trips = () => S.trips || (S.trips = []);
   const tripOf = (id) => trips().find((t) => t.id === id) || null;
   const campOf = (id) => F.camps.find((c) => c.id === id) || null;
@@ -93,8 +95,8 @@ export function installFar(C) {
   function known(v) { const ids = C.members(v).map((q) => q.id), out = []; for (const k in F.pc) { const r = F.pc[k]; if (farKnownOf(S, r, alive) && knownBy(r, ids)) out.push(r); } return out; }
   const centre = (r) => [r.cx * CH + CH / 2, r.cz * CH + CH / 2];
   // how far past the rim a piece lies (m), and on which side of the valley
-  const past = (x, z) => Math.max(0 - x, x - N, 0 - z, z - N, 0);
-  const sideOf = (x, z) => { const d = [-x, x - N, -z, z - N], k = d.indexOf(Math.max(...d)); return ['west', 'east', 'north', 'south'][k]; };
+  const past = (x, z) => Math.max(BX0 - x, x - BX1, BZ0 - z, z - BZ1, 0);
+  const sideOf = (x, z) => { const d = [BX0 - x, x - BX1, BZ0 - z, z - BZ1], k = d.indexOf(Math.max(...d)); return ['west', 'east', 'north', 'south'][k]; };
   const farWords = (m) => (m < 25 ? 'just past the rim' : m < 60 ? 'a short walk past the rim' : 'a long walk past the rim');
   // (a far wood a village knows: the piece with the most grown trees standing, nearest first among equals)
   const woodScore = (v, r) => r.wood - dist(...centre(r), v.x, v.z) / 12;
@@ -143,12 +145,12 @@ export function installFar(C) {
 
   // --- the route: out over the rim on the side the village knows least of, piece to piece and back ---------------------
   function route(v, t) {
-    const sides = [['west', v.x], ['east', N - v.x], ['north', v.z], ['south', N - v.z]].map(([s, d]) => {
+    const sides = [['west', v.x - BX0], ['east', BX1 - v.x], ['north', v.z - BZ0], ['south', BZ1 - v.z]].map(([s, d]) => {
       let k = 0; for (let a = -3; a <= 3; a++) for (let b = 1; b <= 4; b++) { const [cx, cz] = sidePiece(s, v, a, b); if (F.pc[farKey(cx, cz)]) k++; }
       return [s, d + k * 9 + rnd(S) * 12];
     });
     const side = sides.sort((a, b) => a[1] - b[1])[0][0];
-    const [ix, iz] = side === 'west' ? [2, v.z] : side === 'east' ? [N - 3, v.z] : side === 'north' ? [v.x, 2] : [v.x, N - 3];
+    const [ix, iz] = side === 'west' ? [BX0 + 2, v.z] : side === 'east' ? [BX1 - 3, v.z] : side === 'north' ? [v.x, BZ0 + 2] : [v.x, BZ1 - 3];
     const ex = T.near(Math.floor(ix), Math.floor(iz), 14, (x, z) => T.open(x, z)) || [Math.floor(ix), Math.floor(iz)];
     t.side = side; t.ex = ex[0] + 0.5; t.ez = ex[1] + 0.5;
     const deep = 4 + Math.floor(rnd(S) * 4), pts = []; let lat = 0;
@@ -161,7 +163,7 @@ export function installFar(C) {
   // the piece a steps along the rim and b out past it, on that side, from where (o.x, o.z) is
   function sidePiece(side, o, a, b) {
     const px = pieceOf(o.x), pz = pieceOf(o.z);
-    return side === 'west' ? [-b, pz + a] : side === 'east' ? [n - 1 + b, pz + a] : side === 'north' ? [px + a, -b] : [px + a, n - 1 + b];
+    return side === 'west' ? [PX0 - b, pz + a] : side === 'east' ? [PX1 - 1 + b, pz + a] : side === 'north' ? [px + a, PZ0 - b] : [px + a, PZ1 - 1 + b];
   }
 
   // --- the scouts' plans ------------------------------------------------------------------------------------------------
@@ -436,7 +438,7 @@ export function installFar(C) {
     const pc = LAND().piece(r.cx, r.cz), g = grownOf(farTrees(S, pc, r)); r.wood = g.length; if (!g.length) return null;
     return [r, g];
   }
-  const rimOf = (v, x, z) => { const ix = clamp(x, 2, N - 3), iz = clamp(z, 2, N - 3), s = T.near(Math.floor(ix), Math.floor(iz), 14, (a, b) => T.open(a, b)); return s ? [s[0] + 0.5, s[1] + 0.5] : null; };
+  const rimOf = (v, x, z) => { const ix = clamp(x, BX0 + 2, BX1 - 3), iz = clamp(z, BZ0 + 2, BZ1 - 3), s = T.near(Math.floor(ix), Math.floor(iz), 14, (a, b) => T.open(a, b)); return s ? [s[0] + 0.5, s[1] + 0.5] : null; };
   const sledge = () => S.weather.kind === 'snow' || (C.sun().doy >= 330 || C.sun().doy < 50) && S.weather.base < 1;
   const scoutName = (r) => C.anyone(r.by)?.name ?? 'a scout';
   const woodWhere = (v, r) => `the wood past the rim to the ${sideOf(...centre(r))} of ${v.name}`;

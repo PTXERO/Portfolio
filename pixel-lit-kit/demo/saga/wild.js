@@ -1,13 +1,15 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, SHALLOW, GRASS } from './world.js?b=66';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=66';
-import { num } from './legends.js?b=66';
-import { shapeAnimal } from './shape.js?b=66';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=67';
+import { newGrounds, GROW } from './grow.js?b=67';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=67';
+import { num } from './legends.js?b=67';
+import { shapeAnimal } from './shape.js?b=67';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
+  const { X0: BX0, Z0: BZ0, W: BW, H: BH, X1: BX1, Z1: BZ1 } = C.T, IX = (x, z) => (z - BZ0) * BW + x - BX0;      // (build 67: the land's box, world.js boxOf)
 
   // --- weather --------------------------------------------------------------------
   // Each dawn sets the day's warmth; each hour the sky may change. Long settled spells are what make droughts.
@@ -25,7 +27,7 @@ export function installWild(C) {
   function wet() {
     const W = S.weather; W.wet = true;
     if (S.cond?.drought && W.kind !== 'snow') { emit('rain', 'Rain at last. The drought is broken.', { because: [S.cond.drought], w: 2 }); S.cond.drought = 0; for (const v of S.villages) v.cond.drought = 0; }
-    if (S.fires.length) { for (const f of S.fires) C.dirty.add(f.z * N + f.x); S.fires = S.fires.filter(() => chance(S, 0.15)); }
+    if (S.fires.length) { for (const f of S.fires) C.dirty.add(IX(f.x, f.z)); S.fires = S.fires.filter(() => chance(S, 0.15)); }
     if (W.kind === 'storm' && chance(S, 0.5) && S.villages.length) { const v = pick(S, S.villages), t = best(S.trees.filter((x) => !x.stump && dist(x.x, x.z, v.x, v.z) < 30 && dist(x.x, x.z, v.x, v.z) > 8), () => rnd(S)); if (t) { const e = emit('storm', `Lightning struck a tree near ${v.name}.`, { v: v.id, x: t.x, z: t.z, w: 2 }); ignite(t.x, t.z, e); C.omen('lightning', t.x, t.z, e); } }
   }
   function weatherHourly() {
@@ -47,7 +49,7 @@ export function installWild(C) {
   C.weatherDaily = weatherDaily;
 
   // --- fire -----------------------------------------------------------------------
-  function ignite(x, z, ev) { x = Math.floor(x); z = Math.floor(z); if (!T.inside(x, z) || S.fires.some((f) => f.x === x && f.z === z)) return; S.fires.push({ x, z, h: 5, ev }); C.dirty.add(z * N + x); if (!S.blaze || S.blaze.done) S.blaze = { ev, n: 0, x, z, huts: 0 }; if (!S.fireAt) C.fireAt(S.ms + 1200000); for (const v of S.villages) if (v.pop && dist(v.x, v.z, x, z) < 26) C.postJobs(v); }
+  function ignite(x, z, ev) { x = Math.floor(x); z = Math.floor(z); if (!T.inside(x, z) || S.fires.some((f) => f.x === x && f.z === z)) return; S.fires.push({ x, z, h: 5, ev }); C.dirty.add(IX(x, z)); if (!S.blaze || S.blaze.done) S.blaze = { ev, n: 0, x, z, huts: 0 }; if (!S.fireAt) C.fireAt(S.ms + 1200000); for (const v of S.villages) if (v.pop && dist(v.x, v.z, x, z) < 26) C.postJobs(v); }
   // Every twenty minutes while anything is alight.
   C.burn = () => {
     const out = () => { if (S.blaze && !S.blaze.done) { S.blaze.done = true; if (S.blaze.n >= 6 || S.blaze.huts) emit('fire', `The fire is out. It took ${S.blaze.n} trees${S.blaze.huts ? ` and ${S.blaze.huts} building${S.blaze.huts > 1 ? 's' : ''}` : ''}.`, { x: S.blaze.x, z: S.blaze.z, because: [S.blaze.ev], w: 4, place: S.blaze.n > 20 ? 'the Burnt Wood' : 'Cinder Field', tale: { kind: 'fire', tone: 'sorrow', name: '', n: S.blaze.n, all: true } }); } };
@@ -56,18 +58,18 @@ export function installWild(C) {
     for (const f of S.fires) {
       f.h -= (damp ? 3 : 1) / 3;
       if (!damp && S.fires.length + next.length < 90) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-        const x = f.x + dx, z = f.z + dz; if (!T.inside(x, z) || L.burnt[z * N + x] || S.fires.some((g) => g.x === x && g.z === z) || next.some((g) => g.x === x && g.z === z)) continue;
-        const fuel = S.trees.some((t) => !t.stump && Math.floor(t.x) === x && Math.floor(t.z) === z) || (L.occ[z * N + x] > 0 && S.buildings.some((b) => b.id === L.occ[z * N + x] && b.kind !== 'hearth' && b.kind !== 'well' && b.kind !== 'monument' && b.kind !== 'shrine' && b.kind !== 'oven'));
-        if (fuel && chance(S, dry * C.roofCatch(L.occ[z * N + x] > 0 && S.buildings.find((b) => b.id === L.occ[z * N + x])))) next.push({ x, z, h: 4, ev: f.ev });      // (build 57: thatch catches more readily than shingles)
+        const x = f.x + dx, z = f.z + dz; if (!T.inside(x, z) || L.burnt[IX(x, z)] || S.fires.some((g) => g.x === x && g.z === z) || next.some((g) => g.x === x && g.z === z)) continue;
+        const fuel = S.trees.some((t) => !t.stump && Math.floor(t.x) === x && Math.floor(t.z) === z) || (L.occ[IX(x, z)] > 0 && S.buildings.some((b) => b.id === L.occ[IX(x, z)] && b.kind !== 'hearth' && b.kind !== 'well' && b.kind !== 'monument' && b.kind !== 'shrine' && b.kind !== 'oven'));
+        if (fuel && chance(S, dry * C.roofCatch(L.occ[IX(x, z)] > 0 && S.buildings.find((b) => b.id === L.occ[IX(x, z)])))) next.push({ x, z, h: 4, ev: f.ev });      // (build 57: thatch catches more readily than shingles)
       }
       if (f.h <= 0) {
-        const i = f.z * N + f.x; L.burnt[i] = 200; L.fert[i] = Math.min(255, L.fert[i] + 30); C.stir(i); C.dirty.add(i);
+        const i = IX(f.x, f.z); L.burnt[i] = 200; L.fert[i] = Math.min(255, L.fert[i] + 30); C.stir(i); C.dirty.add(i);
         const before = S.trees.length; S.trees = S.trees.filter((t) => !(Math.floor(t.x) === f.x && Math.floor(t.z) === f.z)); if (S.blaze) S.blaze.n += before - S.trees.length; if (before !== S.trees.length) C.treeRev++;
         const b = L.occ[i] > 0 && S.buildings.find((x) => x.id === L.occ[i]);
         if (b && b.kind !== 'hearth') { const v = village(b.v), inside = S.people.filter((p) => p.in === b.id || (p.io && p.io[0] === b.id)); C.razed(b); if (S.blaze) S.blaze.huts++; emit('fire', `The ${b.kind} in ${v.name} burned down.`, { v: v.id, x: b.x, z: b.z, because: [f.ev], w: 3 }); for (const p of C.members(v)) if (p.home === b.id) { p.home = 0; think(p, 'burnt out', -0.2, 30 * DAY, f.ev); gripe(p, 'roof', 1.2, f.ev); } for (const p of inside) { if (chance(S, 0.25)) C.wound(p, between(S, 0.3, 0.9), 'in the fire', f.ev, 'arm'); if (!p.gone) C.drop(p); } }
       }
     }
-    S.fires = S.fires.filter((f) => f.h > 0).concat(next); for (const f of next) C.dirty.add(f.z * N + f.x);
+    S.fires = S.fires.filter((f) => f.h > 0).concat(next); for (const f of next) C.dirty.add(IX(f.x, f.z));
     for (const p of S.people) if (!p.gone && !p.in && p.age >= WALKS && p.task?.k !== 'douse' && p.task?.k !== 'flee') { C.locate(p); if (S.fires.some((f) => Math.abs(f.x + 0.5 - p.x) < 1.5 && Math.abs(f.z + 0.5 - p.z) < 1.5)) { const v = village(p.village); plan(p, 'flee', [['go', v.x + between(S, -2, 2), v.z + 3, 'run'], ['do', 120, 'idle']], 'Fire!'); } }
     if (S.fires.length) C.fireAt(S.ms + 1200000); else out();
   };
@@ -95,7 +97,7 @@ export function installWild(C) {
     }
     if (lost) { S.trees = S.trees.filter((t) => !t.gone); C.treeRev++; }
     // A grown tree now and then seeds a sapling nearby.
-    if (growing && S.trees.length < 2600) for (let i = 0, n = S.trees.length; i < n; i++) { const t = S.trees[i]; if (t.age < 30 || t.dead || !chance(S, 0.0004)) continue; const x = t.x + between(S, -3.5, 3.5), z = t.z + between(S, -3.5, 3.5), j = T.idx(x, z); if (!T.inside(x, z) || L.kind[j] !== GRASS || L.occ[j] !== 0 || L.wear[j] > 50 || S.trees.some((o) => Math.abs(o.x - x) < 1.1 && Math.abs(o.z - z) < 1.1)) continue; S.trees.push(lifeOf({ id: S.next++, x, z, kind: t.kind, age: 0.5 })); }
+    if (growing && S.trees.length < (S.land.box ? Math.round(2600 * BW * BH / (S.N * S.N)) : 2600)) for (let i = 0, n = S.trees.length; i < n; i++) { const t = S.trees[i]; if (t.age < 30 || t.dead || !chance(S, 0.0004)) continue; const x = t.x + between(S, -3.5, 3.5), z = t.z + between(S, -3.5, 3.5), j = T.idx(x, z); if (!T.inside(x, z) || L.kind[j] !== GRASS || L.occ[j] !== 0 || L.wear[j] > 50 || S.trees.some((o) => Math.abs(o.x - x) < 1.1 && Math.abs(o.z - z) < 1.1)) continue; S.trees.push(lifeOf({ id: S.next++, x, z, kind: t.kind, age: 0.5 })); }
     // Bushes: a young one bears nothing for two years; an old one dies back; birds carry the seed of the rest.
     if (S.bushRoom == null) S.bushRoom = Math.ceil(S.nodes.filter((n) => n.type === 'bush').length * 1.3) + 4;
     { let bushes = 0, gone = false;
@@ -110,7 +112,7 @@ export function installWild(C) {
     for (const b of S.buildings) {
       if (b.kind !== 'field' || b.prog < 1) continue; const v = village(b.v);
       if (b.stage === 'grow') {
-        const water = moist === 1 ? 1 : v.has.well || C.distWater[(b.z + 1) * N + b.x + 1] < 5 ? 0.8 : 0.45; const was = b.grow;
+        const water = moist === 1 ? 1 : v.has.well || C.distWater[IX(b.x + 1, (b.z + 1))] < 5 ? 0.8 : 0.45; const was = b.grow;
         if (W.base > 4) b.grow += water / 122; b.weeds = Math.min(1, b.weeds + 0.012);
         b.health = Math.max(0.1, b.health - 0.0035 * b.weeds - (water < 0.5 ? 0.005 : 0) - (b.blight ? 0.011 : 0));
         if (b.grow >= 1) { b.stage = 'ripe'; b.ripe = S.t; b.reaped = 0; b.next = 0; C.treeRev++; emit('ripe', `The corn stands ripe at ${v.name}.`, { v: v.id, x: b.x, z: b.z, w: 1 }); }
@@ -137,7 +139,7 @@ export function installWild(C) {
     const changed = C.naps.day(tau, C.dirty);
     if (changed.length) T.flush(changed);
     // Deer drift in from beyond the hills while the woods have room for them: the valley is a small part of their range.
-    if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < 14) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
+    if (doy >= 20 && doy <= 250 && S.groves?.length && chance(S, 0.3)) { const deer = S.animals.filter((a) => a.type === 'deer' && !a.gone); if (deer.length < C.deerRoom()) { const g = pick(S, S.groves); spawn('deer', g[0] + between(S, -3, 3), g[1] + between(S, -3, 3), { hx: g[0], hz: g[1] }); } }
     const stale = S.items.filter((it) => it.type === 'carcass' && S.t - it.t > (W.base < 3 ? 6 : 2) * DAY); if (stale.length) { S.items = S.items.filter((it) => !stale.includes(it)); C.treeRev++; }
     if (doy === 274) S.winterEv = emit('season', `Winter closed in on year ${cal.year}.`, { w: 1 });
     C.treeRev++;
@@ -158,7 +160,7 @@ export function installWild(C) {
     rest(a, mum.act === 'graze' && ageOf(a) * 12 > 1 ? 'graze' : 'idle', 15, 70); return true;
   }
   function amble(a, x, z, run = false) {
-    x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3); const d = dist(a.x, a.z, x, z); if (d < 0.3) return false;
+    x = clamp(x, BX0 + 2, BX1 - 3); z = clamp(z, BZ0 + 2, BZ1 - 3); const d = dist(a.x, a.z, x, z); if (d < 0.3) return false;
     if (a.type !== 'wolf' && (!T.open(x, z) || !T.open((a.x + x) / 2, (a.z + z) / 2) || T.kindAt(x, z) === SHALLOW)) return false;
     a.heading = Math.atan2(x - a.x, z - a.z); a.leg = [a.x, a.z, S.ms, x, z, S.ms + Math.max(200, Math.round(d / (run ? RUN[a.type] : PACE[a.type]) * 1000))]; a.act = run ? 'run' : 'walk'; C.wakeAnimal(a, a.leg[5]); return true;
   }
@@ -169,6 +171,17 @@ export function installWild(C) {
     rest(a, 'idle', 5, 20); return false;
   }
   Object.assign(C, { spawn, spawnPack, flee, ageOf });
+  // (build 67, the second land) New ground laid down as the land grew (grow.js): deer on its meadows (three to each, as on
+  // the valley's at the first fire; the meadows join the groves deer drift back to), and a wolf pack in its thickest wood.
+  C.grown = (added, was) => {
+    const g = newGrounds(S, landRules(S.seed, S.N, S.gen || 1), added, was), mm = g.meadows.slice(0, Math.max(1, Math.round(added.tiles / 2400)));
+    if (!S.groves) S.groves = [];
+    for (const m of mm) { S.groves.push([m.x, m.z]); for (let i = 0; i < 3; i++) spawn('deer', m.x + between(S, -2, 2), m.z + between(S, -2, 2), { hx: m.x, hz: m.z }); }
+    if (g.den) spawnPack(g.den[0], g.den[1], 3);
+    added.groves = mm.length; added.den = g.den;
+  };
+  // (how many deer the land holds: fourteen in the valley; as the land grows, two for each meadow they keep to)
+  C.deerRoom = () => (S.land.box ? Math.max(14, GROW.DEER * (S.groves || []).length) : 14);
   // Somebody has just walked a stretch: any deer close by bolt.
   C.passing = (p) => { for (const a of S.animals) if (a.type === 'deer' && !a.gone && a.act !== 'run') { C.locate(a); if (Math.abs(a.x - p.x) < 6 && Math.abs(a.z - p.z) < 6) flee(a, p.x, p.z); } };
   function sheep(a) {
@@ -315,9 +328,9 @@ export function installWild(C) {
   };
 
   // --- incidents: what the storyteller (or a god) can send -----------------------------
-  const edge = (v) => { const s = T.near(v.x + (v.x < N / 2 ? -1 : 1) * 38, v.z + between(S, -20, 20), 14, (x, z) => T.open(x, z) && L.kind[z * N + x] !== SHALLOW); return s || [v.x + 10, v.z + 10]; };
+  const edge = (v) => { const s = T.near(v.x + (v.x < BX0 + BW / 2 ? -1 : 1) * 38, v.z + between(S, -20, 20), 14, (x, z) => T.open(x, z) && L.kind[IX(x, z)] !== SHALLOW); return s || [v.x + 10, v.z + 10]; };
   // The edge of the land nearest (x, z): open ground a few steps in from the nearest side.
-  const rim = (x, z) => { const d = [x, N - 1 - x, z, N - 1 - z], k = d.indexOf(Math.min(...d)), bx = k === 0 ? 3 : k === 1 ? N - 4 : x, bz = k === 2 ? 3 : k === 3 ? N - 4 : z; return T.near(bx, bz, 12, (a, b) => T.open(a, b)) || [Math.floor(bx), Math.floor(bz)]; };
+  const rim = (x, z) => { const d = [x - BX0, BX1 - 1 - x, z - BZ0, BZ1 - 1 - z], k = d.indexOf(Math.min(...d)), bx = k === 0 ? BX0 + 3 : k === 1 ? BX1 - 4 : x, bz = k === 2 ? BZ0 + 3 : k === 3 ? BZ1 - 4 : z; return T.near(bx, bz, 12, (a, b) => T.open(a, b)) || [Math.floor(bx), Math.floor(bz)]; };
   function arrive(v, x, z, count, god = 0) {
     // Whoever the village looks to counts the new mouths against the store before saying yes.
     const head = C.living(v.head), days = v.pop > 0 ? C.foodDays(v) * v.pop / (v.pop + count) : 99;
@@ -335,7 +348,7 @@ export function installWild(C) {
       if (head) C.note(head, `Sent ${count > 1 ? 'a family' : 'a stranger'} on their way. With ${num(count)} more to feed the store would last ${num(Math.round(days))} days.`);
       return emit('refused', `${count > 2 ? 'A family' : count > 1 ? 'A couple' : 'A stranger'} came out of the wild and asked ${v.name} for a place at the fire. ${head ? head.name : 'The village'} sent them on: with ${count > 1 ? count + ' more mouths' : 'one more mouth'} the store would have lasted ${Math.round(days)} days.`, { who: head ? [head.id] : [], v: v.id, x, z, because: [god], w: 2 });
     }
-    const fam = two ? C.newFamily(0, [], true) : houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, ...(two ? { stranger: true } : null), x: clamp(x + between(S, -1, 1), 0.05, N - 0.05), z: clamp(z + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
+    const fam = two ? C.newFamily(0, [], true) : houseName(S), folk = [], one = (o) => { const p = C.newPerson({ village: v.id, ...(two ? { stranger: true } : null), x: clamp(x + between(S, -1, 1), BX0 + 0.05, BX1 - 0.05), z: clamp(z + between(S, -1, 1), BZ0 + 0.05, BZ1 - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.35, thirst: 0.4, rest: 0.5 }); folk.push(p); return p; };
     const a = one({ age: between(S, 18, 38) }); a.hh = a.id; if (count > 1) { const b = one({ age: between(S, 18, 38), sex: a.sex === 'f' ? 'm' : 'f' }); a.spouse = b.id; b.spouse = a.id; b.hh = a.id; like(a, b, 0.7, null, ['house']); like(b, a, 0.7, null, ['house']); if (count > 2) { const c = one({ age: between(S, 4, 12), mother: (a.sex === 'f' ? a : b).id, father: (a.sex === 'f' ? b : a).id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; } }
     for (const p of folk) plan(p, 'settle', [['go', ...C.yardAt(v, between(S, -1, 1), 1)], ['fx', 'join', v.id]], 'Looking for a fire to sit at.');
     if (carried) { v.stock.grain += carried; note(a, `Put our ${num(carried)} measures of food into ${v.name}'s store.`); }
@@ -349,7 +362,7 @@ export function installWild(C) {
   }
   function starfall(x, z, v, god = 0) {
     x = Math.floor(x); z = Math.floor(z); if (!T.open(x, z)) { const s = T.near(x, z, 8, (a, b) => T.open(a, b)); if (!s) return 0; [x, z] = s; }
-    S.nodes.push({ id: S.next++, type: 'ore', x: x + 0.5, z: z + 0.5, n: 30, star: true }); L.burnt[z * N + x] = 255; C.stir(z * N + x); C.dirty.add(z * N + x); C.treeRev++; C.sky('star', x + 0.5, z + 0.5);
+    S.nodes.push({ id: S.next++, type: 'ore', x: x + 0.5, z: z + 0.5, n: 30, star: true }); L.burnt[IX(x, z)] = 255; C.stir(IX(x, z)); C.dirty.add(IX(x, z)); C.treeRev++; C.sky('star', x + 0.5, z + 0.5);
     // Who goes to it: somebody awake and out of doors who saw it come down (within 30 m), or was woken or brought out by the
     // crash (within 60 m); the boldest and nearest of them. The chronicle names them when they get there (FX.star).
     const sees = (p) => { const a = C.pos(p), d = Math.hypot(a[0] - x - 0.5, a[1] - z - 0.5); return d <= 60 && (d <= 30 || p.asleep || p.in) ? d : -1; };
@@ -407,7 +420,7 @@ export function installWild(C) {
   function due() { let at = 0; for (const k in HAND) { const h = S.hand[k]; if (h && h.q.length) { const t = Math.max(S.ms, h.last + HAND[k][1] * 1000); if (!at || t < at) at = t; } } for (const v of S.villages) if (v.bless && (!at || v.bless.until < at)) at = Math.max(S.ms, v.bless.until); if (!at) S.hand.at = 0; else if (at !== S.hand.at) C.handAt(at); }
   C.god = (kind, x, z, w = 0) => {
     if (!HAND[kind]) return 0;
-    x = clamp(x, 2, N - 3); z = clamp(z, 2, N - 3);
+    x = clamp(x, BX0 + 2, BX1 - 3); z = clamp(z, BZ0 + 2, BZ1 - 3);
     const h = fill(handOf(kind), kind);
     if (h.m < 0.5 && !(h.calm > S.t)) { h.n = 0; h.from = S.t; }      // (build 42: within a calm, pointing again goes on with the gathering it calmed)                                  // (the last pointing has faded: this one begins a new gathering)
     h.n++; h.m += 1; h.x = x; h.z = z; h.tp = S.t;
@@ -463,14 +476,14 @@ export function installWild(C) {
     h.a -= 1; h.last = S.ms; S.gods++;
     const v = best(S.villages.filter((u) => u.pop > 0), (u) => -dist(u.x, u.z, x, z)), near = v && dist(v.x, v.z, x, z) < 45 ? ` near ${v.name}` : '';
     let e = 0;
-    if (kind === 'rain') { const falls = fallsAs({ kind: 'rain', temp: S.weather.temp }); e = emit('omen', `${falls === 'snow' ? 'Snow' : 'Rain'} came out of a clear sky${near}.`, { v: v?.id, x, z, w: 2 }); const was = S.weather.kind; S.weather.kind = falls; if (was === 'clear') C.rainCame(); S.weather.wet = true; S.weather.dry = 0; for (const f of S.fires) C.dirty.add(f.z * N + f.x); S.fires = []; if (S.cond?.drought) { emit('rain', 'The drought is broken.', { because: [S.cond.drought, e], w: 2 }); S.cond.drought = 0; for (const u of S.villages) u.cond.drought = 0; } for (const b of S.buildings) if (b.kind === 'field' && b.stage === 'grow') b.health = Math.min(1.3, b.health + 0.04); }
+    if (kind === 'rain') { const falls = fallsAs({ kind: 'rain', temp: S.weather.temp }); e = emit('omen', `${falls === 'snow' ? 'Snow' : 'Rain'} came out of a clear sky${near}.`, { v: v?.id, x, z, w: 2 }); const was = S.weather.kind; S.weather.kind = falls; if (was === 'clear') C.rainCame(); S.weather.wet = true; S.weather.dry = 0; for (const f of S.fires) C.dirty.add(IX(f.x, f.z)); S.fires = []; if (S.cond?.drought) { emit('rain', 'The drought is broken.', { because: [S.cond.drought, e], w: 2 }); S.cond.drought = 0; for (const u of S.villages) u.cond.drought = 0; } for (const b of S.buildings) if (b.kind === 'field' && b.stage === 'grow') b.health = Math.min(1.3, b.health + 0.04); }
     else if (kind === 'lightning') {
       const top = C.tallest(x, z), sx = top ? top.x : x, sz = top ? top.z : z, hit = top?.p;
       const what = !top ? 'the open ground' : top.tree ? treeWord(top.tree) : top.b ? (top.b.kind === 'monument' ? 'a standing stone' : top.b.kind === 'tent' ? 'a tent' : `the roof of ${top.b.kind === 'oven' ? 'an oven' : `a ${top.b.kind}`}`) : hit.name;
       e = emit('omen', `Out of nowhere, lightning struck ${what}${near}.`, { who: hit ? [hit.id] : [], v: v?.id, x: sx, z: sz, w: 2, d: { struck: top ? (top.tree ? `t${top.tree.id}` : top.b ? `b${top.b.id}` : `p${hit.id}`) : '', h: top ? top.h : 0 } });
       const lit = !!top && !!(top.tree || (top.b && top.b.kind !== 'monument' && top.b.kind !== 'well' && top.b.kind !== 'oven')); if (lit) ignite(sx, sz, e);
       C.sky('bolt', sx, sz); if (hit) C.wound(hit, between(S, 0.6, 1.05), 'by lightning', e, 'chest');
-      const i = Math.floor(sz) * N + Math.floor(sx); L.burnt[i] = 255; C.stir(i); C.dirty.add(i);
+      const i = IX(Math.floor(sx), Math.floor(sz)); L.burnt[i] = 255; C.stir(i); C.dirty.add(i);
       // (build 41) nobody under a roof is struck: a roof set alight sends those under it out, unhurt by the bolt; a home or a
       // person struck counts against the household (three in a season and they leave); and they look up, and go in
       if (top && top.b && lit && C.alight(top.b)) C.roofAlight(top.b, S.t);      // (only if it caught: in the rain it may not)
@@ -485,7 +498,7 @@ export function installWild(C) {
     // (build 40: the good year feeds the hungry, in any season: the hungriest village within 60 m of the spot, if any is
     // short (its store under 20 days); with none, the land at the spot is made richer, as before)
     else if (kind === 'bounty' && (e = plenty(x, z))) { /* fed */ }
-    else if (kind === 'bounty') { e = emit('omen', `The land${near} turned suddenly generous.`, { v: v?.id, x, z, w: 2 }); for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = Math.floor(x) + dx, tz = Math.floor(z) + dz; if (T.inside(tx, tz) && L.kind[tz * N + tx] === GRASS) { L.fert[tz * N + tx] = Math.min(255, L.fert[tz * N + tx] + 50); C.dirty.add(tz * N + tx); } } for (const n of S.nodes) if (n.type === 'bush' && dist(n.x, n.z, x, z) < 14) n.n = n.max; for (const b of S.buildings) if (b.kind === 'field' && dist(b.x, b.z, x, z) < 12 && b.stage === 'grow') { b.health = Math.min(1.4, b.health + 0.3); b.grow = Math.min(0.99, b.grow + 0.1); } C.treeRev++; C.sky('bloom', x, z); }
+    else if (kind === 'bounty') { e = emit('omen', `The land${near} turned suddenly generous.`, { v: v?.id, x, z, w: 2 }); for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = Math.floor(x) + dx, tz = Math.floor(z) + dz; if (T.inside(tx, tz) && L.kind[IX(tx, tz)] === GRASS) { L.fert[IX(tx, tz)] = Math.min(255, L.fert[IX(tx, tz)] + 50); C.dirty.add(IX(tx, tz)); } } for (const n of S.nodes) if (n.type === 'bush' && dist(n.x, n.z, x, z) < 14) n.n = n.max; for (const b of S.buildings) if (b.kind === 'field' && dist(b.x, b.z, x, z) < 12 && b.stage === 'grow') { b.health = Math.min(1.4, b.health + 0.3); b.grow = Math.min(0.99, b.grow + 0.1); } C.treeRev++; C.sky('bloom', x, z); }
     else if (kind === 'star') { const n0 = S.nodes.length; e = starfall(x, z, near ? v : null, emit('omen', `The ${skyWord()} sky tore open${near}.`, { v: v?.id, x, z, w: 1 })); if (e && S.nodes.length > n0) S.nodes[S.nodes.length - 1].hand = e; }      // (build 40: its lump is for a smith: see town.js FX.star)
     // (what they make of it: once a gathering, not at every act of it, so that a hundred presses are not a hundred arguments)
     if (e && h.om !== h.from) { h.om = h.from; C.omen(kind, x, z, e); }
@@ -533,7 +546,7 @@ export function installWild(C) {
     else if (v.cond.ration && (hv === 0 || full >= hv + 30)) { emit('ration-end', `${v.name} is back on full bowls: ${hv === 0 ? 'the harvest is coming in' : `the store will last ${num(Math.round(full))} days, and the next harvest is ${num(hv)} days off`}.`, { v: v.id, because: [v.cond.ration], w: 1, d: { next: hv, days: Math.round(full) } }); v.cond.ration = 0; }
   };
   // (the road into a village: the made road's tile furthest from its fire within 30 m, if it has one)
-  const roadEnd = (v) => { let b = null, bd = 0; for (let dz = -30; dz <= 30; dz++) for (let dx = -30; dx <= 30; dx++) { const x = Math.floor(v.x) + dx, z = Math.floor(v.z) + dz; if (!T.inside(x, z) || !L.road[z * N + x]) continue; const d = dx * dx + dz * dz; if (d <= 900 && d > bd) { bd = d; b = [x + 0.5, z + 0.5]; } } return b; };
+  const roadEnd = (v) => { let b = null, bd = 0; for (let dz = -30; dz <= 30; dz++) for (let dx = -30; dx <= 30; dx++) { const x = Math.floor(v.x) + dx, z = Math.floor(v.z) + dz; if (!T.inside(x, z) || !L.road[IX(x, z)]) continue; const d = dx * dx + dz * dz; if (d <= 900 && d > bd) { bd = d; b = [x + 0.5, z + 0.5]; } } return b; };
   function household(v, god) {
     const n = 2 + Math.floor(rnd(S) * 4), corn = Math.round(between(S, 30, 70)), hv = harvestIn(), fam = (S.gen || 1) >= 2 ? C.newFamily(0, [], true) : houseName(S), head = C.living(v.head);      // (build 63: strangers' own way with names: names.js)
     const road = roadEnd(v), came = road ? 'came up the road' : 'came in from the edge of the land', d0 = lasts(v, n, corn), kin = n === 2 ? 'a man and a woman' : `a couple and ${n === 3 ? 'a child' : `${num(n - 2)} children`}`, hvw = hv ? `the harvest is ${num(hv)} days off` : 'it is harvest now';
@@ -548,7 +561,7 @@ export function installWild(C) {
       return emit('refused', `${asked} ${head ? head.name : v.name} turned them away: with them the store would last ${num(d.days)} days, and ${hvw}${noRoof}. No settlement near could take them in.`, { who: head ? [head.id] : [], v: v.id, because: [god], w: 2, d });
     }
     const [sx, sz] = edge(v), folk = [];
-    const one = (o) => { const p = C.newPerson({ village: to.id, ...((S.gen || 1) >= 2 ? { stranger: true } : null), x: clamp(sx + between(S, -1, 1), 0.05, N - 0.05), z: clamp(sz + between(S, -1, 1), 0.05, N - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.5, thirst: 0.45, rest: 0.5 }); folk.push(p); return p; };
+    const one = (o) => { const p = C.newPerson({ village: to.id, ...((S.gen || 1) >= 2 ? { stranger: true } : null), x: clamp(sx + between(S, -1, 1), BX0 + 0.05, BX1 - 0.05), z: clamp(sz + between(S, -1, 1), BZ0 + 0.05, BZ1 - 0.05), family: fam, ...o }); p.skill[pick(S, ['farm', 'heal', 'craft', 'hunt', 'build', 'lore'])] = between(S, 6, 9); p.home = 0; p.coat = 1; Object.assign(p.need, { food: 0.5, thirst: 0.45, rest: 0.5 }); folk.push(p); return p; };
     const a = one({ age: between(S, 20, 40) }), b = one({ age: between(S, 20, 40), sex: a.sex === 'f' ? 'm' : 'f' }); a.hh = b.hh = a.id; a.spouse = b.id; b.spouse = a.id; like(a, b, 0.7, null, ['house']); like(b, a, 0.7, null, ['house']);
     const mum = a.sex === 'f' ? a : b, dad = a.sex === 'f' ? b : a;
     for (let i = 2; i < n; i++) { const c = one({ age: between(S, 3, 14), mother: mum.id, father: dad.id }); a.kids.push(c.id); b.kids.push(c.id); c.hh = a.id; }
@@ -573,7 +586,7 @@ export function installWild(C) {
     const e = emit('omen', `The land about ${u.name} turned suddenly generous, out of season. ${u.name}'s store was down to ${num(Math.round(d0))} days' food.`, { v: u.id, x: u.sx, z: u.sz, w: 2 });
     let bushes = 0; for (const n of S.nodes) if (n.type === 'bush' && dist(n.x, n.z, u.x, u.z) < 20 && n.n < n.max) { n.n = n.max; bushes++; }
     for (const b of S.buildings) if (b.kind === 'field' && b.v === u.id && b.stage === 'grow') b.health = Math.min(1.4, b.health + 0.2);
-    for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = Math.floor(u.sx) + dx, tz = Math.floor(u.sz) + dz; if (T.inside(tx, tz) && L.kind[tz * N + tx] === GRASS) { L.fert[tz * N + tx] = Math.min(255, L.fert[tz * N + tx] + 40); C.dirty.add(tz * N + tx); } }
+    for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) { const tx = Math.floor(u.sx) + dx, tz = Math.floor(u.sz) + dz; if (T.inside(tx, tz) && L.kind[IX(tx, tz)] === GRASS) { L.fert[IX(tx, tz)] = Math.min(255, L.fert[IX(tx, tz)] + 40); C.dirty.add(IX(tx, tz)); } }
     u.stock.berries += give; C.treeRev++; C.sky('bloom', u.sx, u.sz);
     const d1 = C.foodDays(u);
     emit('plenty', `${bushes ? `The bushes about ${u.name} bore again, and n` : 'N'}uts and berries ${Math.round(d1) - Math.round(d0) >= 1 ? `enough for ${num(Math.round(d1) - Math.round(d0))} days` : 'enough to tide it over'} were found heaped at its store. ${u.name}'s store holds ${num(Math.round(d1))} days' food now; it held ${num(Math.round(d0))}.`, { v: u.id, x: u.sx, z: u.sz, because: [e], w: 2, d: { d0: Math.round(d0), d1: Math.round(d1), give } });
@@ -633,7 +646,7 @@ export function installWild(C) {
     C.rimHour(c);                                                                 // (build 65.1: parties past the rim, its fires, word coming back: rim.js)
     for (const v of S.villages) {
       if (!v.pop) continue;
-      if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - 1); if (v.fuel <= 0) { C.dirty.add(v.z * N + v.x); C.fireOut(v); } }      // (gone out: "by the fire" is no longer so, and those warming at it think again)
+      if (v.fuel > 0) { v.fuel = Math.max(0, v.fuel - 1); if (v.fuel <= 0) { C.dirty.add(IX(v.x, v.z)); C.fireOut(v); } }      // (gone out: "by the fire" is no longer so, and those warming at it think again)
       if (v.gather && S.t >= v.gather.until) { if (v.gather.kind === 'wedding') C.marry(v); v.gather = null; }
       // (guests asked to a festival set out in time to be there when it begins: an hour's walk at the most, so the hour it begins)
       const g = v.gather; if (g && g.guests && g.guests.length) for (let i = g.guests.length - 1; i >= 0; i--) { const u = S.villages.find((x) => x.id === g.guests[i]); const walk = u ? dist(u.sx, u.sz, v.x, v.z) / 3600 : 0; if (u && S.t + walk < g.at - 0.25) continue; g.guests.splice(i, 1); if (u && u.pop > 3 && !(u.gather && u.gather.until > S.t)) C.guests(u, v); }      // (not when they keep a feast of their own that evening)

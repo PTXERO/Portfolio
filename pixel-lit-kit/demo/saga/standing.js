@@ -22,8 +22,8 @@
 // (owner, answer 6) A culture comes from work and land "and more": the founders' origin, their tales, tastes and
 // beliefs. Those are not read yet. heritage(v) is the hook for them: whatever it returns is kept beside the lean (as
 // lean.heritage) and may later settle a settlement with no one way; it must never overrule the hours on record.
-import { calendarOf, ADULT } from './clock.js?b=66';
-import { SHALLOW } from './world.js?b=66';
+import { calendarOf, ADULT } from './clock.js?b=67';
+import { SHALLOW } from './world.js?b=67';
 
 export const LEVELS = [
   { key: 'camp', word: 'Camp', room: 16 },
@@ -59,6 +59,7 @@ export const tenths = (h) => Object.fromEntries(ORDER.map((k) => [k, h.total > 0
 
 export function installStanding(C) {
   const S = C.S, L = S.land, N = S.N;
+  const { X0: BX0, Z0: BZ0, W: BW, H: BH, X1: BX1, Z1: BZ1 } = C.T, IX = (x, z) => (z - BZ0) * BW + x - BX0;      // (build 67: the land's box, world.js boxOf)
   const year = (t) => calendarOf(t).year;
   // (the land a way of life needs, as it stands now)
   const wet = new Map();
@@ -66,9 +67,9 @@ export function installStanding(C) {
   function waterNear(v) {
     const key = `${v.id}:${v.x},${v.z}`; if (wet.has(key)) return wet.get(key);
     const cx = v.x + 0.5, cz = v.z + 0.5, R = LEAN.water; let best = Infinity;
-    for (let z = Math.max(0, Math.floor(cz - R)); z <= Math.min(N - 1, Math.ceil(cz + R)); z++)
-      for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(N - 1, Math.ceil(cx + R)); x++)
-        if (L.kind[z * N + x] <= SHALLOW) { const d = (x + 0.5 - cx) ** 2 + (z + 0.5 - cz) ** 2; if (d < best) best = d; }
+    for (let z = Math.max(BZ0, Math.floor(cz - R)); z <= Math.min(BZ1 - 1, Math.ceil(cz + R)); z++)
+      for (let x = Math.max(BX0, Math.floor(cx - R)); x <= Math.min(BX1 - 1, Math.ceil(cx + R)); x++)
+        if (L.kind[IX(x, z)] <= SHALLOW) { const d = (x + 0.5 - cx) ** 2 + (z + 0.5 - cz) ** 2; if (d < best) best = d; }
     const m = best <= R * R ? Math.round(Math.sqrt(best)) : null;
     wet.set(key, m); return m;
   }

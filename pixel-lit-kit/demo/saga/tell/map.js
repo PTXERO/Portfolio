@@ -2,11 +2,11 @@
 // (land), what moves on it (dots), the names to letter (names), and the stories of a span of years with a pin each
 // (pins: the panel's words for the pin chosen, of the pin state the page holds), as build 31's map read them off the
 // world; the page asks for them through the route (tell.js map) and draws. Nothing here writes to the world.
-import { sim, S } from './base.js?b=66';
-import { esc } from './cards.js?b=66';
-import { dateOf, timeHtml, placeHtml, told, written, rowWhy } from './book_chronicle.js?b=66';
-import { YEAR, SEASON, WALKS } from '../sim.js?b=66';
-import { WATER, SHALLOW, SAND, ROCK, trodden } from '../world.js?b=66';
+import { sim, S } from './base.js?b=67';
+import { esc } from './cards.js?b=67';
+import { dateOf, timeHtml, placeHtml, told, written, rowWhy } from './book_chronicle.js?b=67';
+import { YEAR, SEASON, WALKS } from '../sim.js?b=67';
+import { WATER, SHALLOW, SAND, ROCK, trodden, boxOf } from '../world.js?b=67';
 
 const SHOWN = 20, MORE = 4;
 const count = (n) => n.toLocaleString('en');
@@ -15,27 +15,34 @@ const vOf = (id) => S.villages.find((v) => v.id === id);
 // the land's colours, a byte each of red, green, blue and alpha per tile (build 25's, word for word); key: when it is to
 // be asked for again (every twelve hours, and for another world)
 export function land() {
-  const st = S, N = st.N, L = st.land, d = new Uint8ClampedArray(N * N * 4), winter = Math.floor((st.t % YEAR) / SEASON) === 3, tree = new Uint8Array(N * N), yards = new Set(st.buildings.filter((b) => b.kind === 'store' || b.kind === 'hearth').map((b) => b.id));
-  for (const t of st.trees) if (t.age >= 10) tree[Math.floor(t.z) * N + Math.floor(t.x)] = 1;
-  for (let i = 0; i < N * N; i++) {
-    const kind = L.kind[i]; let r, g, b;
+  // (build 67: the land lived on is a box of tiles that grows (world.js boxOf); the map is a square about it, N tiles a
+  // side from its corner at [ox, oz], the ground outside the box dark, as nobody lives there)
+  const st = S, L = st.land, [X0, Z0, W, H] = boxOf(st), N = Math.max(W, H), ox = X0 - ((N - W) >> 1), oz = Z0 - ((N - H) >> 1);
+  const d = new Uint8ClampedArray(N * N * 4), winter = Math.floor((st.t % YEAR) / SEASON) === 3, tree = new Uint8Array(W * H), yards = new Set(st.buildings.filter((b) => b.kind === 'store' || b.kind === 'hearth').map((b) => b.id));
+  for (const t of st.trees) if (t.age >= 10) { const x = Math.floor(t.x) - X0, z = Math.floor(t.z) - Z0; if (x >= 0 && z >= 0 && x < W && z < H) tree[z * W + x] = 1; }
+  for (let o = 0; o < N * N; o++) {
+    const x = (o % N) + ox - X0, z = ((o / N) | 0) + oz - Z0;
+    if (x < 0 || z < 0 || x >= W || z >= H) { d[o * 4] = 23; d[o * 4 + 1] = 17; d[o * 4 + 2] = 12; d[o * 4 + 3] = 255; continue; }
+    const i = z * W + x, kind = L.kind[i]; let r, g, b;
     if (kind === WATER) [r, g, b] = [34, 78, 110]; else if (kind === SHALLOW) [r, g, b] = [62, 122, 140]; else if (kind === SAND) [r, g, b] = [176, 152, 106]; else if (kind === ROCK) [r, g, b] = [112, 110, 116];
-    else { const f = L.fert[i] / 255; [r, g, b] = winter ? [150 + f * 30, 160 + f * 30, 165 + f * 20] : [70 - f * 20, 112 + f * 30, 60]; if (tree[i]) [r, g, b] = winter ? [70, 92, 84] : [34, 74, 44]; if (L.burnt[i] > 40) [r, g, b] = [40, 36, 34]; if (L.road?.[i]) [r, g, b] = L.road[i] > 1 ? [150, 150, 156] : [172, 160, 138]; else if (trodden(L, N, i) > 90) [r, g, b] = [134, 108, 76]; if (L.occ[i] < -1 && !yards.has(-L.occ[i])) [r, g, b] = [150, 126, 64]; if (L.occ[i] > 0) [r, g, b] = [200, 180, 150]; }
-    d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
+    else { const f = L.fert[i] / 255; [r, g, b] = winter ? [150 + f * 30, 160 + f * 30, 165 + f * 20] : [70 - f * 20, 112 + f * 30, 60]; if (tree[i]) [r, g, b] = winter ? [70, 92, 84] : [34, 74, 44]; if (L.burnt[i] > 40) [r, g, b] = [40, 36, 34]; if (L.road?.[i]) [r, g, b] = L.road[i] > 1 ? [150, 150, 156] : [172, 160, 138]; else if (trodden(L, W, i) > 90) [r, g, b] = [134, 108, 76]; if (L.occ[i] < -1 && !yards.has(-L.occ[i])) [r, g, b] = [150, 126, 64]; if (L.occ[i] > 0) [r, g, b] = [200, 180, 150]; }
+    d[o * 4] = r; d[o * 4 + 1] = g; d[o * 4 + 2] = b; d[o * 4 + 3] = 255;
   }
-  return { N, rgba: d };
+  return { N, at: [ox, oz], rgba: d };
 }
 // when the land is to be asked for again: [seed, every twelve hours]
-export const landKey = () => `${S.seed}|${S.N}|${Math.floor(S.t / 12)}`;
+export const landKey = () => `${S.seed}|${boxOf(S).join()}|${Math.floor(S.t / 12)}`;
+// the map's square: N tiles a side from [ox, oz] (land(), above)
+const frameOf = () => { const [X0, Z0, W, H] = boxOf(S), N = Math.max(W, H); return { N, at: [X0 - ((N - W) >> 1), Z0 - ((N - H) >> 1)] }; };
 // what moves on it: fires, wolves, and the walking people with their village's colour: [x, z] / [x, z, colour, id]
 export function dots() {
   const at = [0, 0, -1], people = [];
   for (const p of S.people) { if (p.age < WALKS) continue; const v = vOf(p.village); sim.pos(p, at); people.push([at[0], at[1], v ? v.color : 0, p.id]); }
-  return { N: S.N, fires: S.fires.map((f) => [f.x, f.z]), wolves: S.animals.filter((a) => a.type === 'wolf').map((a) => [a.x, a.z]), people };
+  return { ...frameOf(), fires: S.fires.map((f) => [f.x, f.z]), wolves: S.animals.filter((a) => a.type === 'wolf').map((a) => [a.x, a.z]), people };
 }
 // the names to letter: the villages (with whether anybody lives there, and when it was founded) and the places
 export function names() {
-  return { N: S.N, villages: S.villages.map((v) => ({ id: v.id, name: v.name, x: v.x, z: v.z, pop: v.pop, founded: v.founded ?? null })), places: S.places.map((pl) => ({ id: pl.id, name: pl.name, x: pl.x, z: pl.z, t: pl.t ?? null })) };
+  return { ...frameOf(), villages: S.villages.map((v) => ({ id: v.id, name: v.name, x: v.x, z: v.z, pop: v.pop, founded: v.founded ?? null })), places: S.places.map((pl) => ({ id: pl.id, name: pl.name, x: pl.x, z: pl.z, t: pl.t ?? null })) };
 }
 
 // --- the pins (build 31): req holds the page's pin state: all, year, gap, sel (a pin's key), lines, more, un, open (the

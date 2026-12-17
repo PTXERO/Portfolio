@@ -17,9 +17,9 @@
 // villages), listed without a pin. Asked only while the big map shows.
 // Since build 37 the map asks for what it draws (page/route.js askNow, of the world the picture shows): the land's colours,
 // what moves on it, the names, the pins of a span and the words for the pin chosen (demo/saga/tell/map.js); it draws them.
-import * as hub from './hub.js?b=66';
-import { VCOL } from './hub.js?b=66';
-import { askNow } from './route.js?b=66';
+import * as hub from './hub.js?b=67';
+import { VCOL } from './hub.js?b=67';
+import { askNow } from './route.js?b=67';
 
 const LINES = 60;                                                                // the lines of a pin's story unfolded at a time (the Chronicle's)
 const told = (o) => askNow({ q: 'map', ...o });
@@ -31,7 +31,7 @@ const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.creat
 // focusOn(x, z), open(ref) (a card on the stack)
 export function createMap(ctx) {
   const { canvas, free } = ctx, state = hub.state;
-  let named = null, lastN = 1;                                                      // the names as last asked for, and the land's size
+  let named = null, lastN = 1, O = [0, 0];                                         // the names as last asked for, and the land's size; (build 67) the map's corner in tiles: it is a square about the land lived on, which grows
   const N = () => lastN;
   const ui = { big: false };
   const phone = { get matches() { return !document.body.classList.contains('lay-board'); } };
@@ -74,7 +74,7 @@ export function createMap(ctx) {
     return no ? { p, front, no } : null;
   }
   // a pin's box on the map: about its place, and whole inside the map where the place is at the land's edge
-  const boxAt = (p, k) => [Math.max(1, Math.min(map.width - PIN_W - 1, Math.round(p.x * k) - (PIN_W - 1) / 2)), Math.max(1, Math.min(map.height - PIN_H - 1, Math.round(p.z * k) - (PIN_H - 1) / 2))];
+  const boxAt = (p, k) => [Math.max(1, Math.min(map.width - PIN_W - 1, Math.round((p.x - O[0]) * k) - (PIN_W - 1) / 2)), Math.max(1, Math.min(map.height - PIN_H - 1, Math.round((p.z - O[1]) * k) - (PIN_H - 1) / 2))];
   function drawPins(c, k) {
     const one = (p, no, on) => {
       const [x, y] = boxAt(p, k);
@@ -135,7 +135,7 @@ export function createMap(ctx) {
   let base = null, baseAt = '';
   function drawMap() {
     const c = map.getContext('2d'), at = told({ op: 'key' });
-    named = told({ op: 'names' }); const n = lastN = named.N, k = map.width / n;
+    named = told({ op: 'names' }); const n = lastN = named.N, k = map.width / n, [ox, oz] = O = named.at || [0, 0];
     if (!base || baseAt !== at) {
       const got = told({ op: 'land' });
       base = base && base.width === n ? base : Object.assign(document.createElement('canvas'), { width: n, height: n }); baseAt = at;
@@ -144,13 +144,13 @@ export function createMap(ctx) {
     }
     c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, map.width, map.height);
     const dots = told({ op: 'dots' });
-    for (const [x, z] of dots.fires) { c.fillStyle = '#ff7a2a'; c.fillRect(x * k - 1, z * k - 1, 3, 3); }
-    for (const [x, z] of dots.wolves) { c.fillStyle = '#e5484d'; c.fillRect(x * k - 1, z * k - 1, 2, 2); }
-    for (const [x, z, col, id] of dots.people) { c.fillStyle = id === state.sel ? '#fff' : VCOL[col]; c.fillRect(x * k - 1, z * k - 1, id === state.sel ? 3 : 2, id === state.sel ? 3 : 2); }
+    for (const [x, z] of dots.fires) { c.fillStyle = '#ff7a2a'; c.fillRect((x - ox) * k - 1, (z - oz) * k - 1, 3, 3); }
+    for (const [x, z] of dots.wolves) { c.fillStyle = '#e5484d'; c.fillRect((x - ox) * k - 1, (z - oz) * k - 1, 2, 2); }
+    for (const [x, z, col, id] of dots.people) { c.fillStyle = id === state.sel ? '#fff' : VCOL[col]; c.fillRect((x - ox) * k - 1, (z - oz) * k - 1, id === state.sel ? 3 : 2, id === state.sel ? 3 : 2); }
     const N = n;
     // what the picture is showing just now: as much of the land as lies in the part of the window the panel leaves free
     const stg = window.saga.stage, f = stg.focus, fr = free(), per = stg.texel * stg.width / (parseFloat(canvas.style.width) || 1), vw = fr.w * per, vd = fr.h * per / stg.back.y;
-    const fx = Math.round((f.x + N / 2 - vw / 2) * k), fz = Math.round((f.z + N / 2 - vd / 2) * k), fw = Math.max(5, Math.round(vw * k)), fh = Math.max(5, Math.round(vd * k));
+    const fx = Math.round((hub.sx(f.x) - ox - vw / 2) * k), fz = Math.round((hub.sx(f.z) - oz - vd / 2) * k), fw = Math.max(5, Math.round(vw * k)), fh = Math.max(5, Math.round(vd * k));
     c.fillStyle = '#17110c'; c.fillRect(fx - 1, fz - 1, fw + 2, 3); c.fillRect(fx - 1, fz + fh - 2, fw + 2, 3); c.fillRect(fx - 1, fz - 1, 3, fh + 2); c.fillRect(fx + fw - 2, fz - 1, 3, fh + 2);
     c.fillStyle = '#fff3d6'; c.fillRect(fx, fz, fw, 1); c.fillRect(fx, fz + fh - 1, fw, 1); c.fillRect(fx, fz, 1, fh); c.fillRect(fx + fw - 1, fz, 1, fh);
     // names in the page's own lettering, on whole pixels, with a one-pixel dark edge so they read over any ground; then
@@ -174,8 +174,8 @@ export function createMap(ctx) {
   SHIFTS.sort((a, b) => far(a) - far(b));
   let lettered = { key: '', list: [] };
   function lettering() {
-    const st = named || (named = told({ op: 'names' })), c = map.getContext('2d'), k = map.width / st.N, big = ui.big;
-    const key = [big, map.width, pin.all ? 'all' : pin.year, big ? pin.list.map((p) => p.key).join(',') : '', st.villages.map((v) => `${v.id}${v.pop > 0 ? '' : 'x'}:${v.name}`).join(','), st.places.map((pl) => pl.name).join(','), big && pin.ans ? JSON.stringify(pin.ans.late) : ''].join('|');
+    const st = named || (named = told({ op: 'names' })), c = map.getContext('2d'), k = map.width / st.N, big = ui.big; O = st.at || [0, 0];
+    const key = [big, map.width, st.N, O.join(), pin.all ? 'all' : pin.year, big ? pin.list.map((p) => p.key).join(',') : '', st.villages.map((v) => `${v.id}${v.pop > 0 ? '' : 'x'}:${v.name}`).join(','), st.places.map((pl) => pl.name).join(','), big && pin.ans ? JSON.stringify(pin.ans.late) : ''].join('|');
     if (lettered.key === key) return lettered.list;
     c.font = FONT;
     const boxes = big ? pin.list.map((p) => { const [x, y] = boxAt(p, k); return [x - 2, y - 2, x + PIN_W + 2, y + PIN_H + 2]; }) : [], taken = [];
@@ -184,7 +184,7 @@ export function createMap(ctx) {
     const over = (r, b) => Math.max(0, Math.min(r[2], b[2]) - Math.max(r[0], b[0])) * Math.max(0, Math.min(r[3], b[3]) - Math.max(r[1], b[1]));
     const one = (ref, text, x, z, color, must) => {
       const m = c.measureText(text), w = Math.round(m.width), up = Math.ceil(m.actualBoundingBoxAscent || 12) + 2, down = Math.ceil(m.actualBoundingBoxDescent || 1) + 2, rect = (X, Y) => [X - 3, Y - up, X + w + 3, Y + down];
-      let x0 = Math.max(2, Math.min(map.width - w - 2, Math.round(x * k - w / 2))), y0 = Math.max(12, Math.round(z * k));
+      let x0 = Math.max(2, Math.min(map.width - w - 2, Math.round((x - O[0]) * k - w / 2))), y0 = Math.max(12, Math.round((z - O[1]) * k));
       if (big && !clear(rect(x0, y0))) {
         const spots = SHIFTS.map(([dx, dy]) => [x0 + dx, y0 + dy]); let to = spots.find(([X, Y]) => clear(rect(X, Y)));
         if (!to && !must) return null;
@@ -209,9 +209,9 @@ export function createMap(ctx) {
     const on = pins.find((p) => { const [x, y] = boxAt(p, k); return mx >= x - 1 && mx <= x + PIN_W && my >= y - 1 && my <= y + PIN_H; }); if (on) return take(on);
     const hit = names().reverse().find(([, x0, y0, w]) => mx >= x0 - 3 && mx <= x0 + w + 3 && my >= y0 - 15 && my <= y0 + 4);
     if (hit) { if (phone.matches && ui.big) showMap(false); ctx.open(hit[0]); return; }
-    let best = null, bd = REACH; for (const p of pins) { const dd = Math.hypot(p.x * k - mx, p.z * k - my); if (dd <= bd) { best = p; bd = dd; } }
+    let best = null, bd = REACH; for (const p of pins) { const dd = Math.hypot((p.x - O[0]) * k - mx, (p.z - O[1]) * k - my); if (dd <= bd) { best = p; bd = dd; } }
     if (best) return take(best);
-    const n = N(); ctx.focusOn(mx / map.width * n, my / map.height * n); if (phone.matches) showMap(false);
+    const n = N(); ctx.focusOn(mx / map.width * n + O[0], my / map.height * n + O[1]); if (phone.matches) showMap(false);
   });
   // each second (the small map on a wide window; the big one while it shows)
   function update() { if (ui.big || !phone.matches) drawMap(); if (ui.big) paint(); }

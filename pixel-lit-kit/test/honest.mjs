@@ -66,6 +66,7 @@ const { BUILD, stepsOf } = await import(pathToFileURL(path.join(DIR, 'build.js')
 const TIES = fs.existsSync(path.join(DIR, 'ties.js')) ? (await import(pathToFileURL(path.join(DIR, 'ties.js')).href)).ties : null;
 const FAR651 = fs.existsSync(path.join(DIR, 'far.js')) ? await import(pathToFileURL(path.join(DIR, 'far.js')).href) : null;      // (build 65.1: the trees past the rim)
 const RIM651 = fs.existsSync(path.join(DIR, 'rim.js')) ? await import(pathToFileURL(path.join(DIR, 'rim.js')).href) : null;      // (build 65.1: a settlement past the rim's life, reckoned)
+const GROW67 = fs.existsSync(path.join(DIR, 'grow.js')) ? await import(pathToFileURL(path.join(DIR, 'grow.js')).href) : null;      // (build 67: the land lived on grows)
 const TENT62 = fs.existsSync(path.join(DIR, 'far.js')) ? (await import(pathToFileURL(path.join(DIR, 'far.js')).href)).tentWear || null : null;      // (build 62)
 const ILL = fs.existsSync(path.join(DIR, 'sick.js')) ? (await import(pathToFileURL(path.join(DIR, 'sick.js')).href)).ILL : null;
 // (build 54: the second land's known pieces, and the words numbers are written in)
@@ -289,7 +290,11 @@ rule('hold-why', { kind: 'event', sev: 'false', tpl: '(a thought) Not carrying w
 rule('share-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} carried the {F}s\' share of corn to the granary at {V}( for them: none of the {F}s could carry it, and she is their kin/friend): thirty measures. N of M households have given.', claim: 'the carrier is of that household, or none of it is able (grown, under 70, not sick) and the carrier is their kin, or their friend; the measures are a share; N and M are the shares given and the households asked' });
 rule('kin-gift-spare', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} set out from {U} with stone for the granary at {V}', claim: 'what was taken was spare at {U} by its own needs order, as the checker reckons it: its store less the fire\'s wood for the season and tonight, less what its own building sites still want' });
 rule('kin-gift-why', { kind: 'event', sev: 'false', tpl: '(chronicle) ...: {V} was founded from {U}, and the granary had waited on stone for N days.', claim: 'one was founded from the other as said; their regard is over 0.3 and they are not at war; the work had waited N whole days, ten or more, on that material' });
-// (build 65.1) settlements past the rim, and the way of life as a reason to found
+// (build 67) the land has no rim: ground beyond the land lived on is made for as any ground, and the land grows to hold it
+rule('ground-far', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} walked out from {V} to look at the ground west of {V}: ... (ground beyond the land lived on)', claim: 'the land lived on holds the ground and LIVE metres every way about it before the scout walks out (grow.js); the ground is on the far piece the trip names; it lies within 160 m of {V} and 75 m from every settlement that stands' });
+rule('land-grew', { kind: 'event', sev: 'false', tpl: '(the land) the box of land lived on grew', claim: 'it grew outward only, by whole pieces, and no further than it takes to hold, LIVE metres every way, the ground that a party of a settlement is making for (a trip under way to ground beyond it)' });
+// (build 65.1) settlements past the rim, and the way of life as a reason to found (build 67: none is made in a world of
+// build 67, whose land grows instead: these hold for the lines a world kept by build 65.1 already has)
 rule('rim-went', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and N others packed what they could carry and left {V} for the ground past the rim to the {SIDE}, to found a new settlement there(, to fish the open water {Q} saw there).', claim: 'the ground lies past the rim on the side said (the edge it lies furthest past), on a piece the valley\'s far scouts recorded, 75 m from every lit fire in the valley and past it; no other trip of {V} is under way; and the purpose, if said, is the ground\'s (spec-why), {Q} being the one who first saw that piece' });
 rule('rim-founded', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} led N people out of {V} over the rim to the {SIDE} and lit the first fire of {U} there(, to ...). / {P} lit the first fire of {U} past the rim to the {SIDE}, and N people of {V} came out to it(, to ...).', claim: 'the settlement stands where the trip went; N is how many set out with the party; the leader lit it if the first form; {U}\'s name is no other settlement\'s, in the valley or past it; {P} has come to it; the side and the purpose are so' });
 rule('rim-news', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came back to {V} from {U}, past the rim to the {SIDE}: N people live there now; since word last came, B were born there and D died there. They sent G fish back with him: {U} was founded to fish the open water {Q} saw there.', claim: 'N, B and D are as the settlement\'s own rules (rim.js rimLife, the same reckoning for page and checker) give them for the whole years since its fire was lit, B and D since the last word; {P} is home, kin or friend of one who went; G is two for each grown one there (twenty at most), of its way of life\'s good, and went into {V}\'s store; the purpose is the one it was founded for' });
@@ -393,8 +398,11 @@ function warmWorld(seed, warm) {
 // staged scenes use (witness, whoWasAbout and incident: an incident's entries read against who was about just before it,
 // and a falling star kept for its finder's entry, read when they get there).
 function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}) {
-  const S = w.S, C = w.C, wades54 = new Map();
+  // (build 67: C is the world's inner calls, made anew when the land grows, sim.js createSim: see rewatch at the end)
+  const S = w.S, wades54 = new Map(); let C = w.C;
   const run = { seed, warm, days, stage, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0, co: 0, coNamed: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
+  // (build 67: what the checker listens with, kept to be given to the world's inner calls again when they are made anew)
+  const heard67 = [], listen67 = (name, fn) => { heard67.push([name, fn]); C[name].push(fn); };
   const clock = (t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
   const when = () => { const t = S.t, d = Math.floor(t / 24); return `day ${d} ${clock(t)} (${SEASON[Math.floor((d % 365) / 91.25)]})`; };
   const who = (p) => `${p.name} ${p.family} (${p.age < 1 ? 'baby' : Math.floor(p.age) + 'y'}, #${p.id})`;
@@ -889,8 +897,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const L = S.land, N = S.N, x = t.x, z = t.z; let wood = 0, stone = 0;
     if (t.rim) return sawWords651(sawRim651(S, x, z));      // (build 65.1: ground past the rim, read off the land there)
     for (const o of S.trees) if (!o.stump && !o.gone && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
-    for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === 4) stone++;
-    const soil = Math.round(L.fert[z * N + x] / 255 * 100) / 100, water = C.distWater[z * N + x];
+    for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (inBox67(S, a, b) && L.kind[ix67(S, a, b)] === 4) stone++;
+    const soil = Math.round(L.fert[ix67(S, x, z)] / 255 * 100) / 100, water = C.distWater[ix67(S, x, z)];
     // (the second land, build 60: deer grazing within 20 m, and a far wood the village knows within 45 m of the ground)
     const g2 = (S.gen || 1) >= 2, deer = g2 ? S.animals.filter((a) => a.type === 'deer' && !a.gone).map((a) => C.pos(a)).filter((d) => Math.abs(d[0] - x) < 20 && Math.abs(d[1] - z) < 20).length : 0, tv = S.villages.find((u) => u.id === t.v), fw = g2 && tv && C.farWoodNear ? C.farWoodNear(tv, x, z, 45) : null;
     const parts = [soil >= 0.6 ? 'good dark soil' : soil >= 0.35 ? 'fair soil' : 'thin soil', water <= 6 ? 'water close by' : water <= 14 ? 'water within a short walk' : 'water a long walk off', wood >= 30 ? 'plenty of wood' : wood >= 12 ? 'wood enough' : 'little wood', ...(stone >= 4 ? ['stone to hand'] : []), ...(deer >= 2 ? ['deer grazing near it'] : []), ...(fw ? [`the wood past the rim to the ${C.farSides(fw.cx * 20 + 10, fw.cz * 20 + 10)} close by`] : [])];
@@ -982,7 +990,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return wordNum(m[5]) === ears ? null : ['wrong-count', `${ears} sat listening`];
   }
   // (build 60) past the rim: the lines of the trips out there, as written
-  const outRim = (x, z) => x < 0 || z < 0 || x > S.N || z > S.N;
+  const outRim = (x, z) => { const [a, b, w, h] = box67(S); return x < a || z < b || x > a + w || z > b + h; };
   const reach60 = (v) => (C.farReach ? C.farReach(v) : 0);
   function reachWords60(v, words) {
     const m = words.match(/^(?:only (\S+) grown trees? stands? within easy reach of (.+)|no grown tree stands within easy reach of (.+))$/); if (!m) return null;
@@ -1116,8 +1124,11 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function leaveRes(p, m) {
     const V = m[1], ground = m[2], fresh = !!m[3], good = !!m[4], to = m[5], words = m[6], k = p.task && p.task.k;
     if (k !== 'settle' && k !== 'away') return null;      // (a line left over from a leaving done)
-    if (p.settling) {
-      const e = S.events.slice().reverse().find((x) => x.type === 'exodus' && x.who.includes(p.id) && x.d && x.d.go), g = e && e.d.go.find((x) => x[0] === p.id);
+    // (build 67: one of a party still on the first step of the walk when the leader lit the fire, a moment before, is of
+    // the new settlement already, its own came by the party's trip: the line is the party's still)
+    const lit67 = !p.settling && k === 'settle' ? S.events.slice().reverse().find((x) => x.type === 'exodus' && x.who.includes(p.id) && x.d && x.d.go && S.villages.some((u) => u.id === p.village && u.came === x.d.trip)) : null;
+    if (p.settling || lit67) {
+      const e = lit67 || S.events.slice().reverse().find((x) => x.type === 'exodus' && x.who.includes(p.id) && x.d && x.d.go), g = e && e.d.go.find((x) => x[0] === p.id);
       if (!g) return ['not-leaving', `${p.name} is on no party's line`]; const t = trip43(e.d.trip), from = S.villages.find((u) => u.id === e.v);
       if (!from || V !== from.name) return ['not-theirs', `the party left ${from ? from.name : '?'}`];
       if (ground == null && !fresh) return ['not-their-reason', `${p.name} goes with the party to the ground ${t ? t.where : '?'}`];
@@ -1517,9 +1528,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         (asks.get(p.id) || asks.set(p.id, []).get(p.id)).push({ ms: S.ms, ids });
       }
     }
-    if ((m = text.match(/^Walking to (.+) for the festival\.$/))) {
-      const host = S.villages.find((v) => v.name === m[1]), g = host && host.gather;
-      if (!g || g.kind !== 'festival') event('guest-hour', p, text, ['no-festival', `${m[1]} keeps no festival today`], e);
+    if ((m = text.match(/^Walking to (.+) for the (festival|dedication)\.$/))) {
+      // (build 67: or a dedication of a settlement's first work, to which its neighbours are asked too: works.js)
+      const host = S.villages.find((v) => v.name === m[1]), g = host && host.gather, kind = m[2] === 'dedication' ? 'raising' : 'festival';
+      if (!g || g.kind !== kind) event('guest-hour', p, text, ['no-festival', `${m[1]} keeps no ${m[2]} today`], e);
       else { event('guest-hour', p, text, S.t < g.at - 3 ? ['set-out-early', `set out at ${clock(S.t)}; the festival begins at ${clock(g.at)}`] : null, e); guests.set(p, { task: p.task, g, e, text }); }
     }
     if ((m = text.match(/^(\S+) (?:stopped to talk|and I did not see eye to eye|had (?:a word|words) with me(?: (.+))?)\.$/))) {
@@ -1915,7 +1927,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return null;
   }
   // The village's guess, as it is said.
-  const waterNear = (x, z) => { const N = S.N, K = S.land.kind; for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) { const tx = Math.floor(x) + dx, tz = Math.floor(z) + dz; if (tx >= 0 && tz >= 0 && tx < N && tz < N && K[tz * N + tx] <= 1) return true; } return false; };
+  const waterNear = (x, z) => { const N = S.N, K = S.land.kind; for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) { const tx = Math.floor(x) + dx, tz = Math.floor(z) + dz; if (inBox67(S, tx, tz) && K[ix67(S, tx, tz)] <= 1) return true; } return false; };
   function chkSay(e, ob) {
     const say = ob && ob.say; if (!say) return ['no-guess', 'no guess kept'];
     if (!/^They say /.test(say.text)) return ['not-labelled', `"${say.text}" is not said as theirs`];
@@ -2091,7 +2103,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // "(could not)", as a walk out does (court-why): the reason, that we came to blows, is as true of it, and is held to
     // the same record; the label read without the mark named nobody, "Farel (could not)")
     const label = label0.replace(/ \(could not\)$/, '');
-    const m = label.match(/^say sorry to (.+)$/), so = p.sorry, q = so && C.living(so[0]), f = so && C.eventById(so[2]);
+    // (build 67: a sorry chosen and said at once, the other close by, is let go before the list it was weighed in is kept:
+    // the sorry then stood as the mend line, said this very hour, holds it: sim.js FX.sorry)
+    const mend = !p.sorry ? S.events.slice(-40).reverse().find((e) => e.type === 'mend' && e.who[0] === p.id && Math.abs(S.t - e.t) < 1e-6 && e.d && e.d.mend && e.d.mend[0] === 'sorry') : null;
+    const m = label.match(/^say sorry to (.+)$/), so = p.sorry || (mend ? [mend.who[1], C.eventById(mend.because[0])?.t ?? S.t, mend.because[0]] : null), q = so && C.living(so[0]), f = so && C.eventById(so[2]);
     if (!m || !q || q.name !== m[1] || why !== `${q.name} and I came to blows`) return ['not-owed', `${p.name} owes ${q ? q.name : 'nobody'} a sorry`];
     return f && f.type === 'brawl' && f.who.includes(p.id) && f.who.includes(q.id) && S.t - so[1] < 96 ? null : ['no-fight', 'the fight is not on record'];
   }
@@ -2123,7 +2138,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return ev.text === want ? null : ['words', `"${want}"`];
   }
   function blessRes56(ev, o) {
-    const x = Math.min(Math.max(o.x, 2), S.N - 3), z = Math.min(Math.max(o.z, 2), S.N - 3);
+    const [BX, BZ, BW, BH] = box67(S), x = Math.min(Math.max(o.x, BX + 2), BX + BW - 3), z = Math.min(Math.max(o.z, BZ + 2), BZ + BH - 3);
     let near = null, nd = 45; for (const u of S.villages) { const d = Math.hypot(u.x - x, u.z - z); if (u.pop > 0 && d < nd) { nd = d; near = u; } }
     const v = S.villages.find((u) => u.id === ev.v), was = v && o.bless.get(v.id);
     if (!v || v !== near) return ['not-nearest', `${near ? near.name : 'no village'} is the nearest with people within 45 m of the press`];
@@ -2199,7 +2214,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   function grudgeLines() { if (!C.story || !C.story.grudges) return; for (const p of S.people) if (!p.gone) { const rows = C.story.grudges(p.id); event('grudge-line', p, rows.map((r) => r.text.join(' ')).join(' | ') || '(none)', chkGrudges(p), null); } }
   let day50 = -1;
-  if (hooks && C.grudgeActs) C.grudgeActs.push((kind, o) => {
+  if (hooks && C.grudgeActs) listen67('grudgeActs', (kind, o) => {
     if (kind === 'peace') event('mend-peace', o.p, C.eventById(o.e)?.text || '', chkPeace(o), null);
     else if (kind === 'sorry') event('mend-sorry', o.p, C.eventById(o.e)?.text || '', chkSorry(o), null);
     else if (kind === 'side') event('side-taken', o.x, `Saw ${o.p.name} and ${o.q.name} come to blows. I am on ${o.p.name}'s side.`, chkSide(o), null);
@@ -2208,8 +2223,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     else if (kind === 'wolf') event('mend-wolf', o.p, C.eventById(o.e)?.text || '', chkWolf50(o), null);
   });
   const CHRON49 = { name: '(chronicle)', family: '', age: 30, id: 0 };
-  if (hooks && C.brawlRecs) C.brawlRecs.push((p, q, id) => { const e = C.eventById(id); if (!e) return; event('fight-set', p, e.text, chkFightSet(p, q, e), null); event('fight-bad', p, e.text, chkFightBad(p, q, e), null); if (C.grudgeActs) event('fight-grudge', p, e.text, chkFightGrudge(p, q, e), null); });
-  if (hooks && C.badRecs) C.badRecs.push((a, b, r) => event('bad-began', a, `${a.name} toward ${b.name}: ${r[1]}`, chkBadBegan(a, b, r), null));
+  if (hooks && C.brawlRecs) listen67('brawlRecs', (p, q, id) => { const e = C.eventById(id); if (!e) return; event('fight-set', p, e.text, chkFightSet(p, q, e), null); event('fight-bad', p, e.text, chkFightBad(p, q, e), null); if (C.grudgeActs) event('fight-grudge', p, e.text, chkFightGrudge(p, q, e), null); });
+  if (hooks && C.badRecs) listen67('badRecs', (a, b, r) => event('bad-began', a, `${a.name} toward ${b.name}: ${r[1]}`, chkBadBegan(a, b, r), null));
   // (build 59) friend-began: what made a friendship, or warmed one again, as like() keeps it, this very hour
   const FR58 = 0.3, nowL58 = (e, type) => !!e && e.type === type && Math.abs(e.t - S.t) < 0.011;
   function chkFriendBegan(a, b, rec, first) {
@@ -2237,10 +2252,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (how === 'truth') return nowL58(l, 'truth') && l.who[0] === b.id ? null : ['no-line', `no truth come out now that ${b.name} did not steal`];
     return ['unknown-how', String(how)];
   }
-  if (hooks && C.frRecs) C.frRecs.push((a, b, rec, first) => event('friend-began', a, `${a.name} toward ${b.name}: ${rec[0]}${rec[2] ? ` (${rec[2]})` : ''}${first ? '' : ', again'}`, chkFriendBegan(a, b, rec, first), null));
+  if (hooks && C.frRecs) listen67('frRecs', (a, b, rec, first) => event('friend-began', a, `${a.name} toward ${b.name}: ${rec[0]}${rec[2] ? ` (${rec[2]})` : ''}${first ? '' : ', again'}`, chkFriendBegan(a, b, rec, first), null));
   // words-floor: words alone never take a regard under -0.5 (or lower than it stood)
   const chkWords58 = (was, now) => (now < Math.min(was, -0.5) - 1e-9 ? ['under', `${f1(was)} -> ${now}`] : null);
-  if (hooks && C.wordRecs) C.wordRecs.push((a, b, was, now) => { if (now < -0.45) event('words-floor', a, `${a.name} toward ${b.name}: ${Math.round(was * 100) / 100} -> ${Math.round(now * 100) / 100}`, chkWords58(was, now), null); });
+  if (hooks && C.wordRecs) listen67('wordRecs', (a, b, was, now) => { if (now < -0.45) event('words-floor', a, `${a.name} toward ${b.name}: ${Math.round(was * 100) / 100} -> ${Math.round(now * 100) / 100}`, chkWords58(was, now), null); });
   // friend-line: every row of a person's Friends against their regards as they stand
   function chkFriends(p) {
     const rows = C.story.friends(p.id), want = Object.keys(p.rel).filter((k) => p.rel[k].a > FR58 && S.people.some((q) => q.id === +k && !q.gone)).map(Number).sort((x, y) => x - y);
@@ -2304,7 +2319,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   };
   // an outbreak's end (the day's round): its entry and its count
   const ended = (evs) => { for (const e of evs) if (e.type === 'outbreak') { const ob = e.d && S.outbreaks.find((o) => o.id === e.d.ob), p = ob && C.anyone(ob.first); event('sick-cause', p || { name: '?', family: '', age: 30, id: 0 }, e.text, chkCause(e), null); } };
-  if (hooks && ILL && C.sickRecs) C.sickRecs.push(sickRec);
+  if (hooks && ILL && C.sickRecs) listen67('sickRecs', sickRec);
 
   // ---- war and blame (build 33): read against the record, as each line is written ----
   // (a war's raids and blows: the raid and brawl lines that carry its mark; the hour of its last harm from them)
@@ -2571,7 +2586,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
 
   // ---- deeds, watched as they happen (each wrapper reads, then calls the real one with the same arguments) ----
-  if (hooks) {
+  // (build 67: put on again when the world's inner calls are made anew, rewatch; what they remember is kept out here)
+  let settling43 = 0; const touch = new Map(), begun57 = new Map(), store67 = new Map();
+  const wrap67 = () => { if (hooks) {
+    const td67 = C.townDaily; if (td67) C.townDaily = (v, ...a) => { store67.set(v.id, [S.t, C.foodOf(v)]); return td67(v, ...a); };      // (the store before the day's spoiling: ration)
     const F = C.FX, post = C.postJobs; C.postJobs = (v) => { const r = post(v); for (const j of v.jobs) { jobK.set(j.label, j.k); if (j.k === 'farfell' && j.why) event('farfell-why', CHRON, `${v.name}: ${j.label} · ${j.why}`, farfellWhyRes(v, j), null); } return r; };
     for (const v of S.villages) if (v.jobs) for (const j of v.jobs) jobK.set(j.label, j.k);
     // (build 57) each roof choice, as it is made: its clauses against the world, and the order of the needs
@@ -2599,6 +2617,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const first = S.next, r = tripHour(...a);
       for (const e of S.events.filter((x) => x.id >= first)) {
         if (e.type === 'scout') event('scout-went', anyone43(e.who[0]) || CHRON, e.text, scoutRes(e), null);
+        if (e.type === 'scout' && e.d) { const t = trip43(e.d.trip); if (t && t.far) event('ground-far', anyone43(e.who[0]) || CHRON, e.text, chkFar67(S, t, S.villages.find((u) => u.id === t.v)), null); }
         if (e.type === 'exodus' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null);
         // (build 65.1) a party leaving for ground past the rim; and the purpose a party's way of life gave it
         if (e.type === 'exodus' && e.d) { const t = trip43(e.d.trip), m = e.text.match(/to found a new settlement there, (to .+?)\.(?: They carried|$)/);
@@ -2651,7 +2670,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'scouted') event('scout-told', p, e.text, toldRes(e, ears), null);
       return r;
     };
-    let settling43 = 0; const settle43 = F.settle; if (settle43) F.settle = (p, vid, ...rest) => {
+    const settle43 = F.settle; if (settle43) F.settle = (p, vid, ...rest) => {
       if (settling43) return settle43(p, vid, ...rest);
       const n0 = S.people.filter((q) => !q.gone && q.settling === vid).length, first = S.next; let r; settling43++; try { r = settle43(p, vid, ...rest); } finally { settling43--; }
       for (const e of S.events.filter((x) => x.id >= first)) {
@@ -2740,7 +2759,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const TALL = { hut: 3.2, store: 2.4, pen: 1.1, oven: 1.6, well: 1.4, shrine: 2.6, monument: 3.4, loom: 2.6, tower: 6, tent: 1.9 };
       const tallAt = (x, z) => { const all = []; for (const t of S.trees) if (!t.stump && !t.gone && Math.hypot(t.x - x, t.z - z) < 3) all.push({ ref: `t${t.id}`, h: (t.age < 10 ? 0.9 : t.age < 30 ? 2.2 : 4.2) * (t.dead ? 0.85 : 1), word: t.kind ? 'oak' : 'pine' }); for (const b of S.buildings) { const h = TALL[b.kind]; if (!h) continue; const dx = x - Math.max(b.x, Math.min(b.x + b.w, x)), dz = z - Math.max(b.z, Math.min(b.z + b.d, z)); if (Math.hypot(dx, dz) < 3) all.push({ ref: `b${b.id}`, h: h * (0.4 + 0.6 * Math.min(1, b.prog)), word: b.kind === 'monument' ? 'a standing stone' : b.kind === 'tent' ? 'a tent' : 'the roof of' }); } for (const q of S.people) if (!q.in && !q.gone && !(q.io && q.io[1] > 0) && dist(at(q), [x, z]) < 1.5) all.push({ ref: `p${q.id}`, h: q.age < 12 ? 1.2 : 1.7, word: q.name }); return all; };
       const struck = (first, all) => { for (const ev of S.events.filter((e) => e.id >= first && e.type === 'omen' && e.d && 'struck' in e.d)) event('god-tallest', CHRON, ev.text, struckRes(ev, all), null); };
-      const god = C.god; C.god = (kind, x, z, ...more) => { const first = S.next, all = kind === 'lightning' ? tallAt(Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))) : null, r = god(kind, x, z, ...more); if (all) struck(first, all); return r; };
+      const god = C.god; C.god = (kind, x, z, ...more) => { const first = S.next, all = kind === 'lightning' ? tallAt(Math.max(box67(S)[0] + 2, Math.min(box67(S)[0] + box67(S)[2] - 3, x)), Math.max(box67(S)[1] + 2, Math.min(box67(S)[1] + box67(S)[3] - 3, z))) : null, r = god(kind, x, z, ...more); if (all) struck(first, all); return r; };
       const due = C.handDue; C.handDue = (...a) => { const q = S.hand?.lightning?.q?.[0], first = S.next, all = q ? tallAt(q[0], q[1]) : null, r = due(...a); if (all) struck(first, all); return r; };
       const hourly = C.handHourly; C.handHourly = (...a) => { const m = C.handNow('lightning')?.m ?? 0, calm = C.handNow('lightning')?.calm, was = S.weather.kind, first = S.next, r = hourly(...a);
         for (const ev of S.events.filter((e) => e.id >= first && e.type === 'storm' && /^A storm gathered over /.test(e.text))) event('storm-gathered', { name: '(chronicle)', family: '', age: 30, id: 0 }, ev.text, m < C.HAND.lightning[2] ? ['too-little', `the measure was ${m.toFixed(2)}`] : was === 'storm' ? ['storm-already', 'the sky was a storm already'] : calm > S.t ? ['calmed', `the sky was calmed until ${hm41(calm)}`] : null, null);
@@ -2752,7 +2771,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         if ((ev.type === 'stranger' || ev.type === 'refused') && ev.d && ev.d.asked != null) event('household-store', CHRON, ev.text, householdRes(ev, before, hv), null);
         else if (ev.type === 'plenty') event('bounty-fed', CHRON, ev.text, plentyRes(ev, before, spot, C.foodDays(S.villages.find((v) => v.id === ev.v))), null); } };
       if (C.harvestIn) {
-        const god2 = C.god; C.god = (kind, x, z, ...more) => { const first = S.next, b = vills(), hv = C.harvestIn(), r = god2(kind, x, z, ...more); gifts(first, b, hv, [Math.max(2, Math.min(S.N - 3, x)), Math.max(2, Math.min(S.N - 3, z))]); return r; };
+        const god2 = C.god; C.god = (kind, x, z, ...more) => { const first = S.next, b = vills(), hv = C.harvestIn(), r = god2(kind, x, z, ...more); gifts(first, b, hv, [Math.max(box67(S)[0] + 2, Math.min(box67(S)[0] + box67(S)[2] - 3, x)), Math.max(box67(S)[1] + 2, Math.min(box67(S)[1] + box67(S)[3] - 3, z))]); return r; };
         const due2 = C.handDue; C.handDue = (...a) => { const q = S.hand?.bounty?.q?.[0], first = S.next, b = vills(), hv = C.harvestIn(), r = due2(...a); gifts(first, b, hv, q || [0, 0]); return r; };
         // a called pack's lines, at the hour's round, against the packs and the deer as the round began
         const hr = C.hourly; C.hourly = (...a) => {
@@ -2846,7 +2865,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // (build 58) a site given up, and its falling in: each line read against the world just before, and against the
     // checker's own count of every load and every hour of work on every site (FX.deliver, FX.build), not the sim's b.last
     if (C.giveUp) {
-      const touch = new Map(), seen = (b) => { if (!touch.has(b.id)) touch.set(b.id, b.last ?? S.t); };      // (a site already there when the watch began: its own b.last, which the checker cannot see behind)
+      const seen = (b) => { if (!touch.has(b.id)) touch.set(b.id, b.last ?? S.t); };      // (a site already there when the watch began: its own b.last, which the checker cannot see behind)
       for (const b of S.buildings) if (b.prog < 1) seen(b);
       for (const k of ['deliver', 'build']) { const f = C.FX[k]; C.FX[k] = (p, id, ...a) => { const b = id ? S.buildings.find((x) => x.id === id) : null, g0 = b && JSON.stringify(b.got), w0 = b && b.work, s0 = b && b.step, r = f(p, id, ...a); if (b && (JSON.stringify(b.got) !== g0 || b.work !== w0 || b.step !== s0)) touch.set(b.id, S.t); return r; }; }
       const need = (b, i) => { const o = {}, st = stepsOf(b); for (let s = 0; s <= i; s++) for (const k in st[s][2]) o[k] = (o[k] || 0) + st[s][2][k]; return o; };
@@ -2904,7 +2923,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // a falling star's finder, named in the chronicle when they get there (FX.star: a moment of its own, outside the day's
     // round), read at that instant against who was about when it fell
     // (build 57) a fallen star dug out in steps: when each stage of the work began (by whom), and what it came to
-    const begun57 = new Map();
+
     const sdig = F.stardig; if (sdig) F.stardig = (p, id, stage, ...rest) => { const r = sdig(p, id, stage, ...rest); if (r !== false) begun57.set(`${id}:${stage}`, [p.id, S.t, C.blessedNow ? C.blessedNow(p) : false]); return r; };
     const sdug = F.stardug; if (sdug) F.stardug = (p, id, level, ...rest) => { const b = begun57.get(`${id}:${level - 1}`), k = p.task && p.task.hx ? p.task.hx[2] : 1,
       // (build 58: work begun in a blessed village takes its time / BLESS_K, and a task hastened does what was left of its
@@ -2919,7 +2938,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (r === false && n && dug >= 2) res = ['not-lifted', 'it was loose and was not lifted'];
       event('star-dig', p, `${p.name} lifted the sky-iron`, res, null); return r; };
     const star = F.star; if (star) F.star = (p, ...rest) => { const first = S.next, r = star(p, ...rest); for (let i = S.events.length - 1; i >= 0 && S.events[i].id >= first; i--) followUp(S.events[i]); return r; };
-  }
+  } };
+  wrap67();
   // (who was awake, and where, just before the day's round; and one incident's witness read against it: kept apart from the
   // wrapper so the selftest can try them on incidents it stages)
   function whoWasAbout() { return new Map(S.people.filter((q) => !q.gone).map((q) => [q.id, { asleep: q.asleep, in: q.in, at: at(q) }])); }
@@ -3117,7 +3137,14 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   let moved43 = S.next - 1;
   // (build 54) the second land: bridge lines as they are written, and the known pieces against where people have been
   let ev54 = 0, hour54 = -1; const seen54 = new Map(), founders54 = new Set(S.people.map((p) => p.id));
-  const sight54 = (q, x, z) => { const CH = LAND.CH, n = Math.ceil(S.N / CH); for (let cz = Math.max(0, Math.floor((z - 30) / CH)); cz <= Math.min(n - 1, Math.floor((z + 30) / CH)); cz++) for (let cx = Math.max(0, Math.floor((x - 30) / CH)); cx <= Math.min(n - 1, Math.floor((x + 30) / CH)); cx++) { const k = cz * n + cx; let m = seen54.get(k); if (!m) seen54.set(k, (m = new Map())); m.set(q.id, S.t); } };
+  // (build 67: kept by the piece's place, anywhere: the land grows, and a piece's place in the box with it)
+  const pk54 = (cx, cz) => `${cx},${cz}`;
+  const sight54 = (q, x, z) => { const CH = LAND.CH; for (let cz = Math.floor((z - 30) / CH); cz <= Math.floor((z + 30) / CH); cz++) for (let cx = Math.floor((x - 30) / CH); cx <= Math.floor((x + 30) / CH); cx++) { const k = pk54(cx, cz); let m = seen54.get(k); if (!m) seen54.set(k, (m = new Map())); m.set(q.id, S.t); } };
+  // (build 67) the land grown (grow.js): a piece it newly holds is remembered by those the world carried over from what
+  // scouts walked and told of past the rim (S.far), which the far lines are checked by (far-went, far-told); kept as seen
+  let box54 = box67(S).join();
+  const grown54 = () => { const k = box67(S).join(); if (k === box54) return; const [oa, ob, ow, oh] = box54.split(',').map((x) => Math.floor(+x / LAND.CH)), [pa, pb, pw, ph] = LAND.pieceBox(S); box54 = k; if (!S.known) return;
+    for (let c = 0; c < pw * ph; c++) { const cx = pa + (c % pw), cz = pb + Math.floor(c / pw); if (cx >= oa && cz >= ob && cx < oa + Math.ceil(ow) && cz < ob + Math.ceil(oh)) continue; for (let k2 = 0; k2 < LAND.KNOW; k2++) { const id = S.known.who[c * LAND.KNOW + k2]; if (id > 0) { const m = seen54.get(pk54(cx, cz)) || new Map(); seen54.set(pk54(cx, cz), m); m.set(id, Math.max(m.get(id) ?? -Infinity, S.known.when[c * LAND.KNOW + k2])); } } } };
   // (build 65.1) a walker is seen where each leg of a walk begins, as it is set going (the sim marks the land a walker has
   // seen then: an errand to the valley's edge and back, at a run, can fall between two looks)
   if (C.known && C.known.on && LAND) { const been0 = C.known.been; C.known.been = (p, x, z) => { if (x === p.x && z === p.z && !p.gone && C.living(p.id) === p) sight54(p, x, z); return been0(p, x, z); }; }
@@ -3126,8 +3153,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     for (let i = S.events.length - 1; i >= 0 && S.events[i].id > ev54; i--) {
       const e = S.events[i];
       if (e.type === 'founding' && e.v != null && S.known) {      // (a party that stops looks over the ground round it: those pieces are known to it)
-        const CH = LAND.CH, n = Math.ceil(N / CH), folk = S.people.filter((q) => !q.gone && q.village === e.v);
-        for (let c = 0; c < n * n; c++) if (Math.max(Math.abs((c % n) * CH + CH / 2 - e.x), Math.abs(Math.floor(c / n) * CH + CH / 2 - e.z)) <= LAND.TOLD + CH / 2) { const m = seen54.get(c) || new Map(); seen54.set(c, m); for (const q of folk) m.set(q.id, Math.max(m.get(q.id) ?? -Infinity, e.t)); }
+        const CH = LAND.CH, [pa, pb, pw, ph] = LAND.pieceBox(S), folk = S.people.filter((q) => !q.gone && q.village === e.v);
+        for (let c = 0; c < pw * ph; c++) { const cx = pa + (c % pw), cz = pb + Math.floor(c / pw); if (Math.max(Math.abs(cx * CH + CH / 2 - e.x), Math.abs(cz * CH + CH / 2 - e.z)) <= LAND.TOLD + CH / 2) { const m = seen54.get(pk54(cx, cz)) || new Map(); seen54.set(pk54(cx, cz), m); for (const q of folk) m.set(q.id, Math.max(m.get(q.id) ?? -Infinity, e.t)); } }
       }
       if (!e.d || e.d.ford == null) continue;
       if (e.type === 'plan') {
@@ -3135,7 +3162,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         let res = null;
         if (!e.text.includes(`waded across there ${NUM(n)} times in ten days`)) res = ['wades', `the checker saw ${n} wadings there in the ten days before`];
         else if (!b) res = ['no-bridge', 'no bridge was marked for it'];
-        else { let wet = 0, ok = true; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { if (L.kind[(b.z + dz) * N + b.x + dx] <= 1) wet++; else ok = false; } if (!ok || !e.text.includes(`only ${NUM(wet)} stride`)) res = ['span', `the span marked is ${b.w * b.d} tiles, ${wet} of them water`]; }
+        else { let wet = 0, ok = true; for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) { if (L.kind[ix67(S, b.x + dx, b.z + dz)] <= 1) wet++; else ok = false; } if (!ok || !e.text.includes(`only ${NUM(wet)} stride`)) res = ['span', `the span marked is ${b.w * b.d} tiles, ${wet} of them water`]; }
         if (!res && /in the cold or wet/.test(e.text) && !(e.text.includes(` (${NUM(cold)} of them in the cold or wet)`) || (cold === n && e.text.includes(' (every one of them in the cold or wet)')))) res = ['cold', `the checker counted ${cold} of the ${n} wadings in the cold or wet there`];
         if (!res && !/in the cold or wet/.test(e.text) && cold >= 3) res = ['cold-unsaid', `${cold} of the wadings were in the cold or wet and the line does not say so`];
         if (!res) { const v = S.villages.find((u) => u.id === e.v); if (v && e.t - v.founded < 240) res = ['too-soon', `${v.name} had stood ${((e.t - v.founded) / 24).toFixed(1)} days, fewer than ten`]; }
@@ -3143,7 +3170,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       } else if (e.type === 'built') {
         const b = S.buildings.find((x) => x.kind === 'bridge' && x.ford === e.d.ford); let res = null;
         if (!b || b.prog < 1) res = ['not-built', 'no finished bridge stands at that ford'];
-        else { for (let dz = 0; dz < b.d && !res; dz++) for (let dx = 0; dx < b.w; dx++) { const i = (b.z + dz) * N + b.x + dx; if (L.road[i] !== 3 || !C.T.open(b.x + dx + 0.5, b.z + dz + 0.5)) { res = ['deck', `tile ${b.x + dx},${b.z + dz} is not walkable deck`]; break; } }
+        else { for (let dz = 0; dz < b.d && !res; dz++) for (let dx = 0; dx < b.w; dx++) { const i = ix67(S, b.x + dx, b.z + dz); if (L.road[i] !== 3 || !C.T.open(b.x + dx + 0.5, b.z + dz + 0.5)) { res = ['deck', `tile ${b.x + dx},${b.z + dz} is not walkable deck`]; break; } }
           const m = e.text.match(/^(\S+) (?:and (\w+) others? )?finished/), workers = Object.keys(b.by).length;
           if (!res && m && (m[2] ? String(workers - 1) !== m[2] : workers !== 1)) res = ['workers', `${workers} worked on it`];
           if (!res && b.step < BUILD.bridge.steps.length) res = ['steps', `only ${b.step} of its steps were done`]; }
@@ -3152,16 +3179,16 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
     if (S.events.length) ev54 = Math.max(ev54, S.events[S.events.length - 1].id);
     // where every living person stands, kept by piece (the pieces within 30 m), and once an hour the clouds checked
-    const CH = LAND.CH, n = Math.ceil(N / CH), h = Math.floor(S.t);
+    const CH = LAND.CH, [pa, pb, pw, ph] = LAND.pieceBox(S), h = Math.floor(S.t); grown54();
     for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); sight54(q, x, z); }
     if (h === hour54) return; hour54 = h;
     const mask = LAND.knownMask(S), alive = new Set(S.people.filter((q) => !q.gone).map((q) => q.id)); let res = null;
-    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); if (x < 0 || z < 0 || x >= N || z >= N) { if (!q.far && !LAND.pieceKnownAt(S, Math.floor(x / CH), Math.floor(z / CH))) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud, past the rim`]; break; } continue; }      // (build 60: past the rim, one out there walks into land nobody knows yet)
-      if (!mask[Math.floor(z / CH) * n + Math.floor(x / CH)]) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud`]; break; } }
-    for (let c = 0; c < n * n && !res; c++) {
+    for (const q of S.people) { if (q.gone) continue; const [x, z] = at(q); if (!inBox67(S, x, z)) { if (!q.far && !LAND.pieceKnownAt(S, Math.floor(x / CH), Math.floor(z / CH))) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud, past the rim`]; break; } continue; }      // (build 60: past the rim, one out there walks into land nobody knows yet)
+      if (!mask[(Math.floor(z / CH) - pb) * pw + Math.floor(x / CH) - pa]) { res = ['under-cloud', `${q.name} stands at ${x.toFixed(1)},${z.toFixed(1)} under cloud`]; break; } }
+    for (let c = 0; c < pw * ph && !res; c++) {
       if (!mask[c]) continue; let why = false;
-      for (let k = 0; k < LAND.KNOW && !why; k++) { const id = S.known.who[c * LAND.KNOW + k]; if (id > 0 && alive.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET) { const t = seen54.get(c)?.get(id); if ((t != null && S.t - t < LAND.FORGET) || (founders54.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET)) why = true; } }
-      if (!why) res = ['clear-unknown', `piece ${c % n},${Math.floor(c / n)} is clear with no living rememberer seen near it`];
+      for (let k = 0; k < LAND.KNOW && !why; k++) { const id = S.known.who[c * LAND.KNOW + k]; if (id > 0 && alive.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET) { const t = seen54.get(pk54(pa + (c % pw), pb + Math.floor(c / pw)))?.get(id); if ((t != null && S.t - t < LAND.FORGET) || (founders54.has(id) && S.t - S.known.when[c * LAND.KNOW + k] < LAND.FORGET)) why = true; } }
+      if (!why) res = ['clear-unknown', `piece ${pa + (c % pw)},${pb + Math.floor(c / pw)} is clear with no living rememberer seen near it`];
     }
     event('fog-known', CHRON, '(the clouds)', res, null);
   }
@@ -3174,7 +3201,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const e = S.events[i]; if (!e.d || e.d.next == null || !['refused', 'ration', 'ration-end'].includes(e.type)) continue; const v = S.villages.find((u) => u.id === e.v); if (!v) continue;
       const fl = S.buildings.filter((b) => b.v === v.id && b.kind === 'field');
       if (e.type === 'refused') event('stranger-winter', CHRON63, e.text, chkStrangerWinter(S, e, C.calendar().doy, fl, C.eaters(v), C.foodOf(v)), null);
-      else event('ration', CHRON63, e.text, chkRation(e, C.calendar().doy, fl, C.eaters(v), C.foodOf(v)), null);
+      // (build 67: the day's spoiling, town.js townDaily, comes after the line in the same round: the store is read as it
+      // stood just before it, when the line was said in that round)
+      else { const pre = store67.get(v.id); event('ration', CHRON63, e.text, chkRation(e, C.calendar().doy, fl, C.eaters(v), pre && pre[0] === e.t ? pre[1] : C.foodOf(v)), null); }
     }
     if (S.events.length) ev63 = Math.max(ev63, S.events[S.events.length - 1].id);
     for (const v of S.villages) if (!vill63.has(v.id)) { vill63.add(v.id); event('town-unique', CHRON63, v.name, chkTownUnique(S), null); if (v.named) event('town-named', CHRON63, v.named.line, chkTownNamed(S, v), null); }
@@ -3205,7 +3234,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const m = new Map(); for (const v of S.villages) { const n = S.people.filter((q) => q.village === v.id && !q.gone).length; if (!n) continue; let st = null; for (const b of S.buildings) if (b.v === v.id && b.kind === 'store' && b.prog >= 1 && (st == null || b.t < st)) st = b.t; m.set(v.id, { t: S.t, n, st }); }
     const did = w.takeUp(); if (did) { seen64 = m; if (hooks) look64(); } return did;
   }
+  let grew67 = box67(S).slice();
   function look() {
+    if (box67(S).join() !== grew67.join()) { const now = box67(S).slice(); event('land-grew', { name: '(the land)', family: '', age: 30, id: 0 }, `(the land) ${grew67.join(',')} to ${now.join(',')}`, chkGrew67(S, grew67, now), null); grew67 = now; }
     for (const q of S.people) if (!q.gone) hook(q);
     if ((S.gen || 1) >= 2) look63();
     if (w.standing && Math.floor(S.t / 24) !== day64) { day64 = Math.floor(S.t / 24); look64(); }
@@ -3366,7 +3397,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     return { from, to, said, mine };
   }
 
-  return { w, run, look, hook, onNote, staging, sickStaging, handStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning, takeUp64 };
+  // (build 67) the world's inner calls made anew over grown land (sim.js createSim onRebuilt): listen in on the new ones
+  const rewatch = () => { C = w.C; for (const [name, fn] of heard67) if (C[name]) C[name].push(fn); wrap67(); };
+  return { w, run, look, hook, onNote, staging, sickStaging, handStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning, takeUp64, rewatch };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
   // The same in a hooked and an unhooked run (nothing here reads the checker's hooks or draws a random number; --verify
@@ -3382,7 +3415,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // think again and the fire's lines are redone).
   function staging() {
     const d0 = Math.floor(S.t / 24) + 1, out = [], at = (d, h, fn) => out.push([(d0 + d) * 24 + h, fn]);
-    const putOut = (v) => { if (v.fuel > 0) { v.fuel = 0; C.dirty.add(v.z * S.N + v.x); C.fireOut(v); } };
+    const putOut = (v) => { if (v.fuel > 0) { v.fuel = 0; C.dirty.add(ix67(S, v.x, v.z)); C.fireOut(v); } };
     for (let d = 0; d < 5; d++) {
       at(d, 4.5, () => { for (const v of S.villages) { if (v.stock) v.stock.stew = 0; if (d % 2 === 0) { if (v.stock) v.stock.wood = 0; putOut(v); } } });
       at(d, 20, () => { for (const v of S.villages) putOut(v); });
@@ -3817,6 +3850,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       ok('guest-hour: one who sets out 5 h before it begins fails', gh.badEvents === b1 + 1 && (gh.subs['set-out-early'] || 0) === s1 + 1);
       v.gather = null; const wb1 = we.badEvents; q.why = [['join the festival', 1.6, `all ${v.name} was gathering`]];
       ok('why-everyone-there: the reason with nothing kept fails', we.badEvents === wb1 + 1);
+      // (build 67) a dedication's guests say so: walking for the dedication with one kept passes; for the dedication with a
+      // festival kept, or for the festival with a dedication kept, fails
+      const nd = () => [gh.badEvents, gh.subs['no-festival'] || 0], walk = (word) => { guests.delete(q); onNote(q, [S.ms, `Walking to ${v.name} for the ${word}.`]); guests.delete(q); };
+      v.gather = { kind: 'raising', at: S.t + 1, until: S.t + 4, work: 0, say: 'Dedicating the granary.' }; let n0 = nd(); walk('dedication'); const d1 = nd();
+      walk('festival'); const d2 = nd(); v.gather = { kind: 'festival', at: S.t + 1, until: S.t + 4.5, name: 'the Test', say: 'Keeping the Test.' }; walk('dedication'); const d3 = nd(); v.gather = null;
+      ok('guest-hour: "Walking to Lakeby for the dedication." with a dedication kept there passes; for the festival with a dedication kept, or for the dedication with a festival kept, fails (build 67)', d1[1] === n0[1] && d2[1] === d1[1] + 1 && d3[1] === d2[1] + 1, JSON.stringify([n0, d1, d2, d3]));
     }
     // why-gather-fire and gather-fire-said (build 27): a gathering's fire, weighed and said, held to a gathering and a fire
     // made up here (each put back as it was): out and about to begin passes; burning, or with fuel to outlast it, or the
@@ -4478,6 +4517,16 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const rc1 = chkRoomCard(S5, v, st5(2), null), rc2 = chkRoomCard(S5, v, st5(3), null);
       ok('room-card: a Hamlet by its own granary, raised in Year 2, passes; said Year 3 fails (build 65)', rc1 === null && rc2?.[0] === 'room-line', JSON.stringify([rc1, rc2]));
     }
+    if (GROW67) { // (build 67) ground beyond the land lived on, and the land growing, on records made up for the test
+      const S7 = { N: 120, land: { box: [-80, -20, 200, 160] }, villages: [{ id: 1, name: 'Lakeby', x: 60, z: 60, pop: 20 }, { id: 2, name: 'Fishby', x: 100, z: 20, pop: 10 }], trips: [] };
+      const t7 = { id: 9, v: 1, x: -20, z: 60, far: `${Math.floor(-20 / 20)},3`, st: 'out' };
+      const a1 = chkFar67(S7, t7, S7.villages[0]); S7.land.box = [-60, -20, 180, 160]; const a2 = chkFar67(S7, t7, S7.villages[0]); S7.land.box = [-80, -20, 200, 160];
+      const a3 = chkFar67(S7, { ...t7, far: '0,3' }, S7.villages[0]), a4 = chkFar67(S7, { ...t7, x: 30, far: '1,3' }, S7.villages[0]);
+      ok('ground-far: ground 80 m west of Lakeby with the land grown 60 m about it passes; the land not holding it, the wrong piece named, or ground 30 m from a settlement, fail (build 67)', a1 === null && a2?.[0] === 'not-lived' && a3?.[0] === 'wrong-piece' && a4?.[0] === 'too-near', JSON.stringify([a1, a2, a3, a4]));
+      const was = [0, 0, 120, 120], now = [-80, 0, 200, 140]; S7.trips = [t7];
+      const b1 = chkGrew67(S7, was, now); S7.trips = []; const b2 = chkGrew67(S7, was, now); S7.trips = [t7]; const b3 = chkGrew67(S7, was, [-100, 0, 220, 140]), b4 = chkGrew67(S7, was, [10, 0, 110, 120]);
+      ok('land-grew: the land grown to hold a party\'s ground and 60 m about it passes; grown with no party making for ground beyond it, grown further than that, or shrunk, fail (build 67)', b1 === null && b2?.[0] === 'no-reason' && b3?.[0] === 'too-much' && b4?.[0] === 'shrank', JSON.stringify([b1, b2, b3, b4]));
+    }
     if (RIM651 && FAR651) { // (build 65.1) settlements past the rim, and the way of life as a reason, on records made up for the test
       const Y = YEAR_H, D = 24, t = 3 * Y + 150 * D, N = 120, mkq = (id, o = {}) => ({ id, name: `P${id}`, village: 1, age: 30, sex: 'f', rel: {}, work: {}, kids: [], ...o });
       const people = [mkq(1, { work: { fish: 6 } }), mkq(2, { work: { fish: 5 } }), mkq(3, { work: { fish: 4, farm: 1 } }), mkq(4), mkq(5, { spouse: 2 }), mkq(6), mkq(7, { name: 'Wil' }), mkq(8, { name: 'Ada' })];
@@ -4702,14 +4751,14 @@ function chkTownNamed(S, v) {
     else if (k === 'mouth') ok = rv < 6 && lk < 1.4;
     else if (k === 'river') ok = rv < 8;
     else if (k === 'lake') ok = lk < 1.6;
-    else if (k === 'ford') { ok = false; for (let b = v.z - 8; b <= v.z + 8 && !ok; b++) for (let a = v.x - 8; a <= v.x + 8; a++) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === 1 && R.water(a + 0.5, b + 0.5)[0] < 0) { ok = true; break; } }
+    else if (k === 'ford') { ok = false; for (let b = v.z - 8; b <= v.z + 8 && !ok; b++) for (let a = v.x - 8; a <= v.x + 8; a++) if (inBox67(S, a, b) && L.kind[ix67(S, a, b)] === 1 && R.water(a + 0.5, b + 0.5)[0] < 0) { ok = true; break; } }
     else if (k === 'marsh') ok = S.nodes.filter((o) => o.type === 'reed' && d(o.x, o.z, cx, cz) < 10).length >= 3;
     else if (k === 'hill' || k === 'hollow') { const h0 = R.height(cx, cz); let m = 0; for (let i = 0; i < 16; i++) m += R.height(cx + Math.cos(i * Math.PI / 8) * 14, cz + Math.sin(i * Math.PI / 8) * 14) / 16; ok = k === 'hill' ? h0 - m > 0.03 : m - h0 > 0.03; }
     else if (k === 'woods') ok = S.trees.filter((t) => !t.stump && !t.gone && d(t.x, t.z, cx, cz) < 9).length >= 12;
     else if (k === 'open') ok = S.trees.filter((t) => !t.stump && !t.gone && d(t.x, t.z, cx, cz) < 9).length < 3 && R.meadow(cx, cz);
-    else if (k === 'rock') { let r = 0; for (let b = v.z - 12; b <= v.z + 12; b++) for (let a = v.x - 12; a <= v.x + 12; a++) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === 4) r++; ok = r >= 4; }
+    else if (k === 'rock') { let r = 0; for (let b = v.z - 12; b <= v.z + 12; b++) for (let a = v.x - 12; a <= v.x + 12; a++) if (inBox67(S, a, b) && L.kind[ix67(S, a, b)] === 4) r++; ok = r >= 4; }
     else if (k === 'deer') ok = S.animals.some((a) => a.type === 'deer' && !a.gone && a.hx != null && d(a.hx, a.hz, cx, cz) < 20);
-    else if (k === 'soil') ok = L.fert[v.z * N + v.x] / 255 >= 0.6;
+    else if (k === 'soil') ok = L.fert[ix67(S, v.x, v.z)] / 255 >= 0.6;
     else return ['unknown', `no such fact as ${k}`];
     if (!ok) return ['not-so', `${v.name}: "${words}" is not so of its ground`];
   }
@@ -4778,8 +4827,8 @@ function hours64(S, v) {
   h.total = h.farming + h.fishing + h.herding + h.hunting; return h;
 }
 function land64(S, v) {
-  const N = S.N, cx = v.x + 0.5, cz = v.z + 0.5; let best = Infinity;
-  for (let i = 0; i < N * N; i++) if (S.land.kind[i] <= WORLD63.SHALLOW) { const d = Math.hypot((i % N) + 0.5 - cx, Math.floor(i / N) + 0.5 - cz); if (d < best) best = d; }
+  const [X0, Z0, N, H] = box67(S), cx = v.x + 0.5, cz = v.z + 0.5; let best = Infinity;
+  for (let i = 0; i < N * H; i++) if (S.land.kind[i] <= WORLD63.SHALLOW) { const d = Math.hypot((i % N) + X0 + 0.5 - cx, Math.floor(i / N) + Z0 + 0.5 - cz); if (d < best) best = d; }
   return { water: best <= 60 ? Math.round(best) : null, sheep: S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone).length, fields: S.buildings.filter((b) => b.kind === 'field' && b.v === v.id).length };
 }
 const WORDS651 = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'], TENS651 = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -4792,8 +4841,35 @@ const SPEC651 = { water: ['open water to fish', 'fish the open water', 'fishers'
 const NEAR651 = { water: 'by it', flock: 'about it', fields: 'about it', wood: 'about it', stone: 'about it' };
 const kindOfNoun651 = (n) => Object.keys(SPEC651).find((k) => SPEC651[k][0] === n) || null;
 const kindOfTo651 = (n) => Object.keys(SPEC651).find((k) => SPEC651[k][1] === n) || null;
-const outRim651 = (S, x, z) => x < 0 || z < 0 || x >= S.N || z >= S.N;
-function side651(S, x, z) { const d = [-x, x - S.N, -z, z - S.N], k = d.indexOf(Math.max(...d)); return ['west', 'east', 'north', 'south'][k]; }
+// (build 67) ground beyond the land's box that a party made for (town.js found, t.far): see rule ground-far
+function chkFar67(S, t, v) {
+  const L = GROW67 ? GROW67.LIVE : 60, pk = `${Math.floor(t.x / 20)},${Math.floor(t.z / 20)}`;
+  if (!inBox67(S, t.x - L, t.z - L) || !inBox67(S, t.x + L, t.z + L)) return ['not-lived', `the land lived on, ${box67(S).join(',')}, does not hold ${L} m about ${t.x},${t.z}`];
+  if (t.far !== pk) return ['wrong-piece', `the ground ${t.x},${t.z} is on piece ${pk}, the trip names ${t.far}`];
+  if (!v || Math.hypot(t.x - v.x, t.z - v.z) > 160) return ['too-far', `${v ? Math.round(Math.hypot(t.x - v.x, t.z - v.z)) : '?'} m from the settlement`];
+  const near = S.villages.find((u) => u.pop > 0 && Math.hypot(t.x - u.x, t.z - u.z) < 75); if (near) return ['too-near', `${near.name} stands ${Math.round(Math.hypot(t.x - near.x, t.z - near.z))} m off`];
+  return null;
+}
+// (build 67) the box of land lived on, from was to now: see rule land-grew
+const GOING67 = new Set(['due', 'out', 'back', 'telling', 'told', 'went']);
+function chkGrew67(S, was, now) {
+  if (!(now[0] <= was[0] && now[1] <= was[1] && now[0] + now[2] >= was[0] + was[2] && now[1] + now[3] >= was[1] + was[3])) return ['shrank', `${was.join(',')} to ${now.join(',')}`];
+  if (now.some((n) => n % 20)) return ['not-pieces', now.join(',')];
+  let want = null;
+  for (const t of S.trips || []) {
+    if (!t.far || t.kind || !GOING67.has(t.st) || (t.st === 'went' && t.end)) continue;
+    const L = GROW67 ? GROW67.LIVE : 60, w = [t.x - L, t.z - L, t.x + L + 1, t.z + L + 1]; want = want ? [Math.min(want[0], w[0]), Math.min(want[1], w[1]), Math.max(want[2], w[2]), Math.max(want[3], w[3])] : w;
+  }
+  if (!want) return ['no-reason', 'no party is making for ground beyond the land lived on'];
+  const fit = GROW67 ? GROW67.boxFor(was, want) : null; if (fit && (now[0] < fit[0] || now[1] < fit[1] || now[0] + now[2] > fit[0] + fit[2] || now[1] + now[3] > fit[1] + fit[3])) return ['too-much', `${now.join(',')} is more than ${fit.join(',')}`];
+  return null;
+}
+// (build 67) the land's box of tiles (world.js boxOf): the valley's N by N until the land grows past it; a tile's index in it
+const box67 = (S) => S.land.box || [0, 0, S.N, S.N];
+const inBox67 = (S, x, z) => { const [a, b, w, h] = box67(S); return x >= a && z >= b && x < a + w && z < b + h; };
+const ix67 = (S, x, z) => { const [a, b, w] = box67(S); return (Math.floor(z) - b) * w + Math.floor(x) - a; };
+const outRim651 = (S, x, z) => !inBox67(S, x, z);
+function side651(S, x, z) { const [a, b, w, h] = box67(S), d = [a - x, x - (a + w), b - z, z - (b + h)], k = d.indexOf(Math.max(...d)); return ['west', 'east', 'north', 'south'][k]; }
 const piece651 = (S, x, z) => (S.far && S.far.pc ? S.far.pc[`${Math.floor(x / 20)},${Math.floor(z / 20)}`] : null) || null;
 // the walk to open water past the rim, from a tile (straight, whole metres; 99: none within 20 m), as the land is
 function wet651(LA, x, z) { let b2 = Infinity; for (let b = -20; b <= 20; b++) for (let a = -20; a <= 20; a++) { const d = a * a + b * b; if (d >= b2 || d > 400) continue; const k = LA.tileAt(x + a, z + b)[0]; if (k === WORLD63.WATER || k === WORLD63.SHALLOW) b2 = d; } return b2 === Infinity ? 99 : Math.round(Math.sqrt(b2)); }
@@ -4804,9 +4880,9 @@ function facts651(S, C, x, z) {
     const r = piece651(S, x, z); if (!r) return null; const LA = landAt651(S), soil = LA.tileAt(x, z)[1] / 255, wet = wet651(LA, x, z);
     return { water: r.water >= 30 && wet <= 6, flock: r.good >= 150 && r.wood < 12, fields: r.good >= 150 && Math.round(soil * 100) / 100 >= 0.6, wood: r.wood >= 30, stone: r.rock >= 40, seer: r.by };
   }
-  const N = S.N; let wood = 0, rock = 0; for (const o of S.trees) if (!o.stump && !o.dead && o.age >= 10 && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
-  for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (a >= 0 && b >= 0 && a < N && b < N && S.land.kind[b * N + a] === WORLD63.ROCK) rock++;
-  return { water: C.distWater[z * N + x] <= 6, flock: wood < 12, fields: S.land.fert[z * N + x] / 255 >= 0.6, wood: wood >= 30, stone: rock >= 4, seer: 0 };
+  let wood = 0, rock = 0; for (const o of S.trees) if (!o.stump && !o.dead && o.age >= 10 && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
+  for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (inBox67(S, a, b) && S.land.kind[ix67(S, a, b)] === WORLD63.ROCK) rock++;
+  return { water: C.distWater[ix67(S, x, z)] <= 6, flock: wood < 12, fields: S.land.fert[ix67(S, x, z)] / 255 >= 0.6, wood: wood >= 30, stone: rock >= 4, seer: 0 };
 }
 const mine651 = (q) => { const f = q.work.farm || 0, w = q.work.fish || 0, h = q.work.herd || 0; return w >= 3 && w > f && w > h ? 'water' : h >= 3 && h > f && h > w ? 'flock' : f >= 3 && f > w && f > h ? 'fields' : null; };
 const rock651 = (S, v) => S.nodes.reduce((n, o) => n + (o.type === 'rock' && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 ? o.n : 0), 0);
@@ -5000,7 +5076,10 @@ function runWorld(seed, days, hooks = true, warm = 0, stage = 0) {
   // (build 65.1: --load=<save> watches a kept world instead, e.g. a grown valley of the second land whose next settlement
   // must go past the rim; the run's seed and warm days are then only its label)
   const w = arg.load ? createSim({ state: fs.readFileSync(arg.load, 'utf8') }) : stage === 3 || stage === 4 || stage === 5 ? createSim({ seed, gen: 2 }) : warmWorld(seed, warm), S = w.S;
-  const { run, look, staging, sickStaging, handStaging, selftest, causes, turning, takeUp64 } = watch(w, { seed, days, hooks, warm, stage });
+  const { run, look, staging, sickStaging, handStaging, selftest, causes, turning, takeUp64, rewatch } = watch(w, { seed, days, hooks, warm, stage });
+  // (build 67: a world of the second land is made anew when its land grows, sim.js createSim: the checker listens in on
+  // the new one at once)
+  if (w.onRebuilt) w.onRebuilt(rewatch);
   const looks = Math.round(days * 24 * 60 / EVERY), t0 = Date.now(), acts = stage === 3 || stage === 4 ? [] : stage === 5 ? handStaging() : stage === 2 ? sickStaging() : stage ? staging() : [];
   // (build 55: a fourth field of 4, a gen 2 world that turns its year halfway through the days watched, at the real moment
   // whose date and hour are the valley's then: realclock.js turnTarget, as the server does it)

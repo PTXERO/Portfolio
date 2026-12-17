@@ -2,18 +2,18 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=66';
-import { landOf, CH, pieceOf } from '../land.js?b=66';
-import { farTrees, tentWear } from '../far.js?b=66';
-import { HELPS } from '../sim.js?b=66';
-import { needBy, stepsOf } from '../build.js?b=66';
-import { roofAge, MOSSY } from '../roofs.js?b=66';
-import { PILE, pileAt, yardSpot } from '../work.js?b=66';
-import * as P from './props.js?b=66';
-import * as G from './stages.js?b=66';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=66';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=66';
-import { snow, snowFell } from './weatherview.js?b=66';
+import { sim, S, N, tix, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=67';
+import { landOf, CH, pieceOf, pieceBox } from '../land.js?b=67';
+import { farTrees, tentWear } from '../far.js?b=67';
+import { HELPS } from '../sim.js?b=67';
+import { needBy, stepsOf } from '../build.js?b=67';
+import { roofAge, MOSSY } from '../roofs.js?b=67';
+import { PILE, pileAt, yardSpot } from '../work.js?b=67';
+import * as P from './props.js?b=67';
+import * as G from './stages.js?b=67';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=67';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=67';
+import { snow, snowFell } from './weatherview.js?b=67';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#7c6845', '#726042', '#84714e', '#6b6547', '#776345', '#806d4a'], CANVAS = ['#8c7a5a', '#836656', '#6c7766'];
 // (build 57) A hut wears the roof its household chose (roofs.js): 0 thatch, 1 thatch two years old and more, greyed and
@@ -129,7 +129,9 @@ let land = null;
 export const landNow = () => (land && land.seed === S.seed && land.N === N && land.gen === (S.gen || 1) ? land : (land = landOf(S.seed, N, S.gen || 1)));
 function farPieces(box) {
   const L = landNow(), out = [];
-  for (let cz = pieceOf(box[1]); cz <= pieceOf(box[3]); cz++) for (let cx = pieceOf(box[0]); cx <= pieceOf(box[2]); cx++) if (!L.home(cx, cz)) out.push(farGrown(L.piece(cx, cz)));
+  // (build 67: past the land's box, which grows with the land lived on: inside it the world's own trees stand, nearOf)
+  const [a, b, w, h] = pieceBox(S);
+  for (let cz = pieceOf(box[1]); cz <= pieceOf(box[3]); cz++) for (let cx = pieceOf(box[0]); cx <= pieceOf(box[2]); cx++) if (cx < a || cz < b || cx >= a + w || cz >= b + h) out.push(farGrown(L.piece(cx, cz)));
   return out;
 }
 // (a piece's growth given numbers of its own, from where each stands, so that it keeps its look and its key)
@@ -177,7 +179,7 @@ export function syncStatics(inView, budget = Infinity) {
         const g = b.grow || 0, growing = g < 0.1 ? 2 : g < 0.3 ? 3 : g < 0.6 ? 4 : 5;
         for (let i = 0; i < beds; i++) { const f = i >= cut ? -1 : !done ? (i < tilled ? 1 : 0) : b.stage === 'grow' ? growing : b.stage === 'ripe' ? (i < b.reaped ? 7 : 6) : b.stage === 'stubble' ? 7 : i < b.sown ? 2 : 1; show(s[i], f); swayBed(s[i], f); }
       });
-      if (e && e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add((b.z + Math.floor(i / b.w)) * N + b.x + (i % b.w)); }     // the soil under it has changed too
+      if (e && e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add(tix(b.x + (i % b.w), b.z + Math.floor(i / b.w))); }     // the soil under it has changed too
       const stooks = Math.min(beds, Math.ceil((b.sheaves || 0) / 6));
       if (stooks > 0) keep(`b${b.id}:k`, () => Array.from({ length: beds }, (_, i) => prop('stook', G.makeStook, b.x + (i % b.w) + 0.55, b.z + Math.floor(i / b.w) + 0.45, 1)), (s) => { for (let i = 0; i < beds; i++) show(s[i], i < stooks ? Math.min(2, Math.ceil(b.sheaves - 6 * i) - 1) : -1); });
       continue;
