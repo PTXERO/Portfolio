@@ -72,12 +72,12 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=65';
-import { SEASONS } from './world.js?b=65';
-import { NAME } from './town.js?b=65';
-import { ILL } from './sick.js?b=65';
-import { MOTIVE, STAGE } from './legends.js?b=65';
-import { warmWords } from './ties.js?b=65';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=66';
+import { SEASONS } from './world.js?b=66';
+import { NAME } from './town.js?b=66';
+import { ILL } from './sick.js?b=66';
+import { MOTIVE, STAGE } from './legends.js?b=66';
+import { warmWords } from './ties.js?b=66';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -91,7 +91,7 @@ const sameDay = (L) => L.every((e) => calendarOf(e.t).day === calendarOf(L[0].t)
 const GATHERED = new Set(['hunger', 'blame', 'quarrel', 'raids', 'tale', 'wolves', 'drought', 'storm', 'festival', 'trader', 'blight', 'scarcity', 'frost', 'bounty']);
 const BASE = {
   founding: 100, abandoned: 100, war: 80, feud: 75, peace: 75, winter: 70, starfall: 65, power: 60, fire: 55, death: 55, raids: 55, wolfkill: 50, healing: 50,
-  raising: 60, hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, scouting: 30, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
+  raising: 60, rimnews: 34, specgift: 16, hunger: 45, wedding: 45, courtship: 45, head: 40, exodus: 40, scouting: 30, outbreak: 35, belief: 35, drought: 32, birth: 30, adoption: 30, carving: 30, leaving: 28, stranger: 28,
   custom: 26, lost: 26, camp: 22, farwood: 20, blame: 24, legend: 22, epithet: 22, harvest: 18, wolves: 18, place: 18, road: 16, building: 14, refused: 14, quarrel: 12, lamp: 12,
   scarcity: 12, blight: 12, frost: 10, trade: 10, accident: 10, tale: 8, festival: 8, storm: 6, bounty: 6, trader: 6,
 };
@@ -117,6 +117,7 @@ export function storyOf(S, o = {}) {
     const subj = new Array(n), kind = new Array(n), flag = new Uint8Array(n), oc = new Int32Array(n).fill(-1), oh = new Uint16Array(n), dth = new Uint16Array(n);
     const leads = new Map(), heads = new Map(), builtOf = new Map(), obDead = new Map();   // (obDead: the death lines that hang on an outbreak's lines)
     const tripV = new Map(); for (const u of S.villages) if (u.came) tripV.set(u.came, u.id);      // (build 43: the trip out to new ground each village came of)
+    for (const R of S.rim || []) if (R.trip && R.lit) tripV.set(R.trip, `r${R.id}`);      // (build 65.1: and each settlement past the rim)
     for (let i = 0; i < n; i++) {
       const e = E[i], b0 = e.because.length ? at(e.because[0]) : -1, c0 = b0 >= 0 ? E[b0] : null, join = () => { k = kind[b0]; s = subj[b0]; };
       let k = e.type, s = '', f = 0;                                         // f: 1 a line that begins or counts as one of its story, 2 gathered over the span
@@ -147,6 +148,9 @@ export function storyOf(S, o = {}) {
           break;
         case 'burial': if (c0 && c0.type === 'death') join(); break;
         case 'founding': s = `founding:${e.v}`; f = 1; break;
+        case 'rimfound': if (e.d && e.d.rim) { k = 'founding'; s = `founding:r${e.d.rim}`; f = 1; } break;      // (build 65.1: a first fire past the rim)
+        case 'rimnews': s = `rimnews:${e.id}`; f = 1; break;
+        case 'specgift': s = `specgift:${e.id}`; f = 1; break;
         case 'mend': s = `mend:${e.id}`; f = 1; break;                       // (build 51: peace made, a sorry said, bad blood eased: each its own story)
         // (build 58: a task hastened, each its own story; a blessing and the line of its passing, one)
         case 'hastened': s = `hastened:${e.id}`; f = 1; break;
@@ -1117,13 +1121,14 @@ export function storyOf(S, o = {}) {
       let mine = 0; const wrote = new Map();
       for (let i = 0; i < ix.n; i++) { const e = E[i]; if (e.v !== vid) continue; mine++; const y = calendarOf(e.t).year; wrote.set(y, (wrote.get(y) || 0) + 1); const k = e.type === 'birth' ? 'births' : e.type === 'death' ? 'deaths' : e.type === 'stranger' ? 'arrivals' : ''; if (k) yr(y)[k].push(e.id); }
       for (const u of S.villages) { if (u.parent !== vid) continue; const fu = foundingOf(u.id), m = fu ? / led (\d+) people out of /.exec(fu.text) : null; if (m) yr(calendarOf(fu.t).year).left.push({ to: u.id, n: +m[1], id: fu.id }); }
+      for (const R of S.rim || []) { if (R.parent !== vid || !R.lit) continue; const ex = E[ix.at(R.went)]; if (ex) yr(calendarOf(R.lit).year).left.push({ to: null, rim: R.id, name: R.name, n: ex.who.length, id: R.ev }); }      // (build 65.1: and over the rim)
       const years = [...byYear.values()].sort((a, b) => a.year - b.year).map((y) => {
         const t = teller(), L = (ids) => ids.map((id) => E[ix.at(id)]), parts = [];
         if (y.first != null) { const on = (d) => label(d * DAY).replace(/^Year -?\d+, /, ''), a = on(y.firstDay), b = on(y.lastDay); t.marks.push({ n: y.first, what: 'heads', day: y.firstDay, on: a }, { n: y.last, what: 'heads', day: y.lastDay, on: b }); parts.push(y.firstDay === y.lastDay ? `${y.first} people at the one count kept, on ${a}` : `${y.first} people on ${a} and ${y.last} on ${b}`); }
         const b = y.births.length ? `${t.num(L(y.births), 'birth', '1')} ${y.births.length === 1 ? 'birth' : 'births'}` : '', d = y.deaths.length ? `${t.num(L(y.deaths), 'death', '1')} ${y.deaths.length === 1 ? 'death' : 'deaths'}` : '';
         if (b || d) parts.push([b, d].filter(Boolean).join(' and '));
         if (y.arrivals.length) parts.push(`strangers were taken in ${t.times(L(y.arrivals), 'stranger')}`);
-        for (const x of y.left) { t.marks.push({ n: x.n, what: 'left', id: x.id, to: x.to }); parts.push(`${x.n} left to found ${V(x.to)}`); }
+        for (const x of y.left) { t.marks.push({ n: x.n, what: 'left', id: x.id, to: x.to }); parts.push(x.rim ? `${x.n} left over the rim to found ${x.name}` : `${x.n} left to found ${V(x.to)}`); }
         return { year: y.year, first: y.first, last: y.last, low: y.low, high: y.high, kept: y.kept, firstDay: y.firstDay ?? null, lastDay: y.lastDay ?? null, births: y.births, deaths: y.deaths, arrivals: y.arrivals, left: y.left, text: `Year ${y.year}: ${parts.join('; ') || 'nothing counted'}.`, counts: t.counts, marks: t.marks };
       });
       const numbers = { now: v.pop, gives: 'The older a year, the fewer of its head counts are still on record.', rows, years };

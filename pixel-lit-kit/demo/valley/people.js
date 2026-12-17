@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a settlement's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph } from './dom.js?b=65';
-import * as tree from './tree.js?b=65';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph } from './dom.js?b=66';
+import * as tree from './tree.js?b=66';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -35,7 +35,7 @@ export function listView(A) {
     }
     return html`<div class="card">${list.map((r) => personRow(r))}</div>`;
   };
-  const count = () => { const S = A.sim.S; return pick.show === 'dead' ? many(Object.values(S.dead).filter((p) => !p.left).length, 'person', 'people') : many(S.people.filter((p) => !p.gone).length, 'person', 'people'); };
+  const count = () => { const S = A.sim.S; return pick.show === 'dead' ? many(Object.values(S.dead).filter((p) => !p.left).length, 'person', 'people') : `${many(S.people.filter((p) => !p.gone).length, 'person', 'people')}${A.read.rims(A.sim).length ? `, and ${A.read.rimCount(A.sim)} past the rim at the last word` : ''}`; };
   const controls = () => html`<div class="seg3 flush" role="group" aria-label="The living or the dead">${[['living', 'Living'], ['dead', 'Dead']].map(([k, l]) => html`<button data-act="plshow" data-v="${k}" aria-pressed="${pick.show === k}">${l}</button>`)}</div>
     <div class="sortrow"><span class="lbl" id="pl-sortl">Sort</span><div class="chips" role="group" aria-labelledby="pl-sortl">${SORTS.map(([k, l]) => html`<button class="chip" data-act="plsort" data-v="${k}" aria-pressed="${pick.sort === k}">${l}</button>`)}</div></div>`;
   const following = () => { const f = A.follows.list; if (!f.length) return html`<p class="note">You follow nobody yet. Open someone's page and press Follow: their news comes first when you return.</p>`; return html`<div class="chips" role="list">${f.map((x) => { const name = A.read.followName(A.sim, x); return name ? html`<button class="chip" role="listitem" data-act="openFollow" data-kind="${x.kind}" data-ref="${x.ref}">${name}</button>` : ''; })}</div>`; };
@@ -44,7 +44,7 @@ export function listView(A) {
     set: (o) => { if (o.show) pick.show = o.show; if (o.sort) pick.sort = o.sort; redo($('#panel')); },
     render: () => { const sim = A.sim, vs = A.read.villages(sim); return html`<div class="view"><header class="vhead"><div class="ttl"><span class="kicker">${kick(A)}</span><h1 tabindex="-1">People</h1></div></header>
       <section class="sect first" aria-label="Following"><h2>Following</h2><div id="pl-follow">${following()}</div></section>
-      <section class="sect"><h2>Settlements</h2><div class="vscroll">${vs.map((v) => html`<button class="card vcard" data-act="village" data-id="${v.id}"><span class="in">${v.st ? html`<span class="lv">${glyph(v.st.key)}<span>${v.st.card}</span></span>` : ''}<b>${v.name}</b><span>${v.line}</span>${v.st && v.st.works && v.st.works.raising ? html`<span class="raising">Raising the ${v.st.works.raising.word} · ${v.st.works.raising.step} of ${v.st.works.raising.n}</span>` : ''}</span></button>`)}</div></section>
+      <section class="sect"><h2>Settlements</h2><div class="vscroll">${vs.map((v) => html`<button class="card vcard" data-act="village" data-id="${v.id}"><span class="in">${v.st ? html`<span class="lv">${glyph(v.st.key)}<span>${v.st.card}</span></span>` : ''}<b>${v.name}</b><span>${v.line}</span>${v.st && v.st.works && v.st.works.raising ? html`<span class="raising">Raising the ${v.st.works.raising.word} · ${v.st.works.raising.step} of ${v.st.works.raising.n}</span>` : ''}</span></button>`)}${A.read.rims(sim).map((r) => html`<button class="card vcard rimcard" data-act="rim" data-id="${r.id}"><span class="in"><span class="lv"><span>Past the rim</span></span><b>${r.name}</b><span>${r.line}</span><span class="raising">From ${r.from}</span></span></button>`)}</div></section>
       <section class="sect"><h2>Everyone <span class="muted small" id="pl-n">${count()}</span></h2>
       <label class="search">${IC.search}<input type="search" id="pl-q" placeholder="Find someone by name" aria-label="Find someone by name" autocomplete="off" value="${q}"></label>
       <div id="pl-ctl">${controls()}</div>
@@ -102,7 +102,7 @@ export function personView(A, id) {
       if (p.dead) {
         const d = p.death;
         return html`<div class="view">${head}${hero}
-          <div class="card doing"><span class="kicker">In memory</span><p class="line">${d ? d.text : p.left ? `${p.name} walked out of the valley and was not seen again.` : `${p.name} died ${p.cause}.`}</p>
+          <div class="card doing"><span class="kicker">${p.rim ? 'Past the rim' : 'In memory'}</span><p class="line">${p.rim ? p.rim.text : d ? d.text : p.left ? `${p.name} walked out of the valley and was not seen again.` : `${p.name} died ${p.cause}.`}</p>${p.rim ? html`<div class="btnrow"><button class="btn ghost" data-act="rim" data-id="${p.rim.id}">${IC.pin}${p.rim.name}</button></div>` : ''}
           ${d && d.why && d.why.text ? because('Why?', d.why.text, d.why.date || '') : ''}</div>
           <div class="btnrow">${followBtn(A, 'family', p.family)}${p.grave ? html`<button class="btn ghost" data-act="showAt" data-x="${p.grave.x}" data-z="${p.grave.z}">${IC.pin}Show the grave</button>` : ''}<button class="btn ghost" data-act="share" data-kind="person" data-ref="${p.id}">${IC.share}Share</button></div>
           ${p.hero.length ? html`<section class="sect"><h2>Remembered in</h2><div class="card">${p.hero.map((t) => html`<button class="rowlink" data-act="legend" data-id="${t.id}"><span class="tx"><b>${t.title}</b><span>A tale told of ${pron(p)[1]}</span></span>${IC.chev}</button>`)}</div></section>` : ''}
@@ -186,6 +186,21 @@ export function villageView(A, id) {
   };
 }
 
+// (build 65.1) a settlement past the rim: off the picture, known only by the party that went and the word that came back
+export function rimView(A, id) {
+  return {
+    render: () => {
+      const r = A.read.rimPage(A.sim, id); if (!r) return html`<div class="view"><p class="note">No such settlement.</p></div>`;
+      return html`<div class="view"><header class="vhead"><button class="back" data-act="back" aria-label="Back">${IC.back}</button><div class="ttl"><span class="kicker">Past the rim to the ${r.side}</span><h1 tabindex="-1">${r.name}</h1></div></header>
+        <p class="sub lead">${many(r.n, 'person', 'people')}${r.from ? html` · founded from <button class="inl" data-act="village" data-id="${r.from.id}">${r.from.name}</button>` : ''}</p>
+        <div class="card pad"><p class="muted small">${r.how}</p></div>
+        ${r.news ? html`<section class="sect"><h2>The last word</h2><div class="card pad"><p>${r.news}</p></div></section>` : ''}
+        <section class="sect"><h2>How it began</h2><div class="card pad">${r.named ? html`<p>${r.named}</p>` : ''}<p>${r.lit}</p><p class="muted small">${r.founded}</p>${r.why ? because('Why there?', r.why) : ''}${r.went ? because('Why they went', r.went) : ''}</div></section>
+        <section class="sect"><h2>Who went</h2><div class="card">${r.folk.map((x) => personRow(x))}</div></section></div>`;
+    },
+  };
+}
+
 // --- what a tap on the picture opens ----------------------------------------------------------------------------------------
 export function openThing(A, th, tap) {
   if (th.kind === 'person') return peek(A, th.id);
@@ -205,6 +220,7 @@ export function openThing(A, th, tap) {
 export function install(A) {
   A.acts.person = (el) => A.push(`person:${el.dataset.id}`, personView(A, +el.dataset.id));
   A.acts.village = (el) => A.push(`village:${el.dataset.id}`, villageView(A, +el.dataset.id));
+  A.acts.rim = (el) => A.push(`rim:${el.dataset.id}`, rimView(A, +el.dataset.id));
   A.acts.tree = (el) => tree.open(A, +el.dataset.id);
   A.acts.watch = (el) => { const id = +el.dataset.id, p = A.read.alive(A.sim, id); if (!p) return; A.go('valley'); A.W.watch(id); A.toast(`Watching ${p.name}. Drag the picture to stop.`); };
   A.acts.showAt = (el) => { A.go('valley'); A.W.flyTo(+el.dataset.x, +el.dataset.z); };

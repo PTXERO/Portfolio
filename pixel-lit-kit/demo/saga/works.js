@@ -22,12 +22,12 @@
 //     line), name, open (the last hour it was opened), fed (the winter its hay was first fed out) }
 //   v.wk   the common work under way (its building id), or 0; v.lvW the work that gave the standing
 //   v.deb  the last debate: { t, k, out, why, next (not again before), ev, open: { by, k, t } while one is under way }
-import { best, dist, between } from './world.js?b=65';
-import { DAY, YEAR, ADULT, HELPS, calendarOf } from './clock.js?b=65';
-import { BUILD, stepsOf, needBy } from './build.js?b=65';
-import { num } from './legends.js?b=65';
-import { CAP, PILE, pileAt, yardSpot } from './work.js?b=65';
-import { LEVELS, lvOf, room } from './standing.js?b=65';
+import { best, dist, between } from './world.js?b=66';
+import { DAY, YEAR, ADULT, HELPS, calendarOf } from './clock.js?b=66';
+import { BUILD, stepsOf, needBy } from './build.js?b=66';
+import { num } from './legends.js?b=66';
+import { CAP, PILE, pileAt, yardSpot } from './work.js?b=66';
+import { LEVELS, lvOf, room } from './standing.js?b=66';
 
 // The works, by way of life: what each is called, what it keeps, the household's share, the rite at its dedication, and
 // the line its room is given by (plan 3.2, 3.6). All three meet the Hamlet's need: food for 30 through a winter.
@@ -45,7 +45,8 @@ export const KEEPD = 30;                     // a household's share is given onl
 export const KIN_WAIT = 10;                  // days a raising waits on a material before a kin settlement sends what it has spare
 export const HAY = [100, 200];               // the hay month: the days of the year mowing is done
 export const WINTER = (doy) => doy >= 273 || doy < 30;
-export const HUNGRY_FOR = 0.35;              // a grown one hungrier than this says the store comes first
+export const HUNGRY_FOR = 0.35;
+export const SPEC_EVERY = 90, SPEC_GIFT = 12, SPEC_LEAST = 4, SPEC_KEEP = 60;     // (build 65.1) a daughter's gift of its way of life's good: days between, most, least, days' food kept              // a grown one hungrier than this says the store comes first
 const LEVEL = 1;                             // the standing the first work gives
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ORD = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth'];
@@ -67,7 +68,7 @@ export function voiceWords(c, V, w, o, name) {
     case 'noroof': return 'We have no roof of our own. That comes first.';
     case 'hungry': return 'I am hungry now. The store comes first.';
     case 'grudge': return `Not if ${name(a)} puts it.`;
-    case 'leave': return `There is free ground ${d}. Why build for more here?`;
+    case 'leave': return `There is free ground ${d}${c[7] ? `, ${c[7]}` : ''}. Why build for more here?`;      // (build 65.1: and what the ground has for us, rim.js)
     case 'other': return `${cap1(O ? O.a : 'another work')}, not ${W.a}: ${num(a)} of every 10 of my own hours go to ${['farming', 'fishing', 'herding'][b] || 'that'}.`;
     default: return 'No say.';
   }
@@ -112,6 +113,8 @@ export function installWorks(C) {
   function mineOf(p) { let k = null, h = 0; for (const x of KINDS) { const n = p.work[SKILL[x]] || 0; if (n > h) { h = n; k = x; } } return k; }
   function pickWork(v, p) {
     const le = C.leanOf(v), land = le.land; let kind = le.kind, how = 'lean', barred = null;
+    // (build 65.1: a daughter founded for a way of life, whose own hours do not lean yet, keeps to it where the land bears it)
+    if (!kind && v.spec && LAND_OK[v.spec.k] && LAND_OK[v.spec.k](land)) { kind = v.spec.k; how = 'spec'; }
     if (!kind) { kind = mineOf(p) || 'fields'; how = 'mine'; }
     if (!LAND_OK[kind](land)) { barred = [kind, BARRED[kind](land)]; kind = KINDS.find((x) => LAND_OK[x](land)) || null; how = 'land'; }
     return kind ? { k: WORK_OF[kind], kind, how, barred, lean: le } : { k: null, kind: null, how, barred, lean: le };
@@ -177,6 +180,7 @@ export function installWorks(C) {
   function proposePlan(p, v, w) {
     const W0 = WORKS[w.k], dur = Math.round(between(S, 360, 480)), pop = C.members(v).length;
     if (w.barred) note(p, `No ${WORKS[WORK_OF[w.barred[0]]].word}: ${w.barred[1]}. ${cap1(W0.a)} it must be.`);
+    else if (w.how === 'spec') note(p, `${v.name} was founded ${v.spec.to}. ${cap1(W0.a)} it is.`);
     C.planWhy([[`put ${W0.a} to ${v.name} at the fire`, 0, C.past(`we are ${num(pop)} at one fire, and a camp is full at ${room(v)}`)]]);
     plan(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'propose', w.k, dur, w.how], ['do', dur, 'tell'], ['fx', 'proposed', w.k]], `Going to put ${W0.a} to ${v.name} at the fire.`);
   }
@@ -223,7 +227,7 @@ export function installWorks(C) {
     if (mine && mine !== kind && tot >= 5) { const n = Math.round((q.work[SKILL[mine]] || 0) / tot * 10), land = C.leanOf(v).land; if (n >= 5 && LAND_OK[mine](land) && !wanting(v, WORK_OF[mine])) return [q.id, 'o', 'other', wt, n, KINDS.indexOf(mine)]; }
     // the restless young: free ground somewhere, or none
     if (q.age < 32 && q.g.zest + q.g.nerve > 1.1 && (h.kind !== 'hut' || q.g.zest > 0.75)) {
-      const s = C.freeGround(v); if (s) return [q.id, 'l', 'leave', wt, s.x, s.z, groundWords(v, s.x, s.z)];
+      const s = C.foundGround(v); if (s) return [q.id, 'l', 'leave', wt, s.x, s.z, s.rim ? `past the rim to the ${s.rim.side}` : groundWords(v, s.x, s.z), ...(s.spec ? [s.spec.to] : [])];      // (build 65.1: or past the rim; and why)
       return [q.id, 'f', 'nofree', wt];
     }
     const small = q.kids.map(C.living).filter((c) => c && c.age < 5).length; if (small) return [q.id, 'f', 'kids', wt, small];
@@ -263,7 +267,7 @@ export function installWorks(C) {
     const W0 = WORKS[k], voices = tg.voices, other = tg.other, ears = S.people.filter((q) => !q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id);
     tg.until = Math.min(tg.until, S.t); C.settle(p);
     // (the restless can carry it only where a party could set out: found() is asked, and the trip it begins has this cause)
-    const free = !!C.freeGround(v);
+    const free = !!C.foundGround(v);
     let { out, why, w } = outcome(voices, free, k, other);
     const head = C.living(v.head) && C.living(v.head).village === v.id ? C.living(v.head) : best(C.adults(v), (q) => q.age), cnt = { f: 0, a: 0, l: 0, o: 0, n: 0 }; for (const c of voices) cnt[c[1]]++;
     const parts = [cnt.f && `${num(cnt.f)} for`, cnt.a && `${num(cnt.a)} against`, cnt.l && `${num(cnt.l)} would sooner go and find new ground`, cnt.o && `${num(cnt.o)} for ${WORKS[other].a} instead`, cnt.n && `${num(cnt.n)} had no say`].filter(Boolean);
@@ -327,6 +331,10 @@ export function installWorks(C) {
         add('kingift', 0.55, v.sx, v.sz, `carry ${res} to ${u.name}'s ${WORKS[g.kind].word}`, { id: g.id, key: `kg${g.id}${res}`, res, to: u.id, n: 1, adult: true, why: `${kinWords(kin, v, u)}, and the ${WORKS[g.kind].word} at ${u.name} has waited on ${res} for ${num(Math.floor(waited))} days` });
       }
     }
+    // (build 65.1) a daughter founded for a way of life sends some of that good to the settlement it came from, once a season,
+    // as much as it has spare by its own needs (specSpare)
+    const sg = specGift(v);
+    if (sg) add('specgift', 0.5, v.sx, v.sz, `carry ${sg.words} to ${sg.u.name}`, { key: `sg${v.id}`, to: sg.u.id, res: sg.res, n: 1, adult: true, why: `${v.name} was founded from ${sg.u.name} ${v.spec.to}, and has ${sg.res} to spare` });
     // the keeping of a raised work
     const r = raisedOf(v);
     if (r) {
@@ -362,7 +370,22 @@ export function installWorks(C) {
     return folk.some((q) => C.kin(p, q) || (p.rel[q.id]?.a ?? 0) > C.FR);
   };
   const meadow = (v, p) => [v.px + ((p.id % 5) - 2) * 1.3, v.pz + 3 + (p.id % 3) * 1.1];
+  // what a settlement has spare of its way of life's good, by its own needs: wood and stone as a kin gift reckons them;
+  // fish and grain beyond 60 days' food for all who eat there; half its wool
+  function specSpare(v, res) {
+    if (res === 'wood' || res === 'stone') return Math.max(0, spare(v, res));
+    if (res === 'wool') return Math.floor((v.stock.wool || 0) / 2);
+    return Math.max(0, Math.floor(Math.min(v.stock[res] || 0, C.foodOf(v) - SPEC_KEEP * C.eaters(v) * 3.05)));
+  }
+  C.specSpare = specSpare;
+  function specGift(v) {
+    if (!v.spec || !v.pop || S.t - (v.specAt ?? v.founded) < SPEC_EVERY * DAY) return null;
+    const u = village(v.spec.from); if (!u || !u.pop || (v.rel[u.id] ?? 0) <= 0.3 || (C.warOf && C.warOf(v.id, u.id))) return null;
+    const res = C.SPEC[v.spec.k].good, n = Math.min(SPEC_GIFT, specSpare(v, res)); if (n < SPEC_LEAST) return null;
+    return { u, res, n, words: res === 'wool' ? 'wool' : res === 'wood' ? 'logs' : res };
+  }
   C.worksJob = (p, v, job) => {
+    if (job.k === 'specgift') { const u = village(job.to); if (!u || !specGift(v)) return null; const to = yardSpot(u, PILE[job.res] || PILE.food); return [['go', ...yardSpot(v, PILE[job.res] || PILE.food)], ['do', 4, 'lift'], ['fx', 'specTake', u.id, job.res], ['go', to[0], to[1]], ['do', 3, 'lift'], ['fx', 'specGive', u.id], ['go', v.sx, v.sz]]; }
     const b = building(job.id); if (!b) return null; const W0 = W(b);
     const go = (x, z) => ['go', x, z], door = [b.x + b.w / 2, b.z + b.d + 0.45], face = ['face', b.x + b.w / 2, b.z + b.d / 2];
     switch (job.k) {
@@ -419,6 +442,17 @@ export function installWorks(C) {
     const g = b.common.gifts.find((x) => x[0] === p.village && x[1] === res); if (g) { g[2] += n; if (!g[5]) g[5] = []; if (g[3] !== p.id && !g[5].includes(p.id)) g[5].push(p.id); } else b.common.gifts.push([p.village, res, n, p.id, Math.round(S.t * 100) / 100]);
     note(p, `Carried ${res} from ${village(p.village)?.name ?? 'home'} to the ${W(b).word} at ${u.name}. Nothing is owed for it.`);
     C.learn(p, null, 'haul', 0.1); if (u) C.postJobs(u);
+  };
+  // (build 65.1) the gift taken up and carried, and set down in the other settlement's yard
+  FX.specTake = (p, uid, res) => {
+    const v = village(p.village), u = village(uid), g = v && specGift(v); if (!g || !u || g.u !== u || g.res !== res) { if (v && u) note(p, `${v.name} has no ${res} to spare for ${u.name} now: our own needs come first.`); return false; }
+    v.stock[res] -= g.n; p.carry = [res, g.n]; v.specAt = S.t; C.treeRev++;
+    emit('specgift', `${nm(p)} set out from ${v.name} with ${num(g.n)} ${g.words === 'logs' ? 'logs' : g.words === 'wool' ? 'fleeces of wool' : g.words === 'grain' ? 'measures of grain' : g.words} for ${u.name}: ${v.name} was founded from ${u.name} ${v.spec.to}, and had ${res} to spare.`, { who: [p.id], v: u.id, x: v.sx, z: v.sz, because: [v.firsts.fire], w: 1, d: { from: v.id, res, n: g.n, spare: specSpare(v, res) + g.n, k: v.spec.k } });
+  };
+  FX.specGive = (p, uid) => {
+    const u = village(uid); if (!p.carry) return false; const [res, n] = p.carry; p.carry = null;
+    if (!u) { const v = village(p.village); if (v) v.stock[res] = (v.stock[res] || 0) + n; return false; }
+    u.stock[res] = (u.stock[res] || 0) + n; C.treeRev++; note(p, `Carried ${res} from ${village(p.village)?.name ?? 'home'} to ${u.name}. Nothing is owed for it.`); C.learn(p, null, 'haul', 0.1);
   };
   FX.keepTake = (p, id) => { const b = building(id), v = village(p.village); if (!b || b.prog < 1) return false; const f = W(b).food, k = Math.min(CAP.grain, Math.floor(v.stock[f] || 0)); if (k < 1 || days(v) <= 75) return false; v.stock[f] -= k; p.carry = [f, k]; };
   FX.keepGive = (p, id) => { const b = building(id), v = village(p.village); if (!p.carry) return false; const [res, n] = p.carry; p.carry = null; if (!b || b.prog < 1) { v.stock[res] = (v.stock[res] || 0) + n; return false; } b.common.res += n; learn(p, 0.2); C.treeRev++; };

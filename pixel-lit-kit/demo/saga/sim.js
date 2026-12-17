@@ -4,26 +4,27 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=65';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=65';
-import { installLore } from './lore.js?b=65';
-import { installLegends, num } from './legends.js?b=65';
-import { installTown } from './town.js?b=65';
-import { installNames } from './names.js?b=65';
-import { installWork } from './work.js?b=65';
-import { installWild } from './wild.js?b=65';
-import { installSick, ILL } from './sick.js?b=65';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=65';
-import { installStats, profiler, within, hashText } from './stats.js?b=65';
-import { installNaps, installKnown } from './land.js?b=65';
-import { installStory } from './story.js?b=65';
-import { installRoofs } from './roofs.js?b=65';
-import { installFar } from './far.js?b=65';
-import { installStanding } from './standing.js?b=65';
-import { installWorks } from './works.js?b=65';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=66';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=66';
+import { installLore } from './lore.js?b=66';
+import { installLegends, num } from './legends.js?b=66';
+import { installTown } from './town.js?b=66';
+import { installNames } from './names.js?b=66';
+import { installWork } from './work.js?b=66';
+import { installWild } from './wild.js?b=66';
+import { installSick, ILL } from './sick.js?b=66';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=66';
+import { installStats, profiler, within, hashText } from './stats.js?b=66';
+import { installNaps, installKnown } from './land.js?b=66';
+import { installStory } from './story.js?b=66';
+import { installRoofs } from './roofs.js?b=66';
+import { installFar } from './far.js?b=66';
+import { installStanding } from './standing.js?b=66';
+import { installWorks } from './works.js?b=66';
+import { installRim } from './rim.js?b=66';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=65';
-export { LEVELS, room, lvOf } from './standing.js?b=65';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=66';
+export { LEVELS, room, lvOf } from './standing.js?b=66';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -111,6 +112,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   C.known = installKnown(C);                                               // (build 54: second generation only)
   C.living = (id) => byId.get(id) || null;
   C.anyone = (id) => byId.get(id) || S.dead[id] || null;
+  C.unlist = (id) => byId.delete(id);      // (build 65.1: one who went over the rim is no longer among the living: rim.js)
   installNames(C);                                                         // (build 63: names, in the second land)
   C.members = (v) => S.people.filter((p) => p.village === v.id && !p.gone);
   C.adults = (v) => S.people.filter((p) => p.village === v.id && p.age >= ADULT && !p.gone);
@@ -2175,7 +2177,8 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
       const c = newPerson({ age: 0, name, mother: m.id, father: f ? f.id : 0, family: fam, village: m.village, g: f ? inherit(m.g, f.g) : inherit(m.g, randomGenes()), x: m.x, z: m.z, ...(sex ? { sex } : null), ...(kin ? { namedFor: kin.namedFor } : null) });
       if (named && c.name !== named.name) named = null;
       if (named) c.named = named.tale;
-      c.home = m.home; m.kids.push(c.id); const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c);
+      // (build 65.1: a child born on the way goes with its mother's party)
+      c.home = m.home; m.kids.push(c.id); if (S.gen >= 2 && m.settling != null) c.settling = m.settling; const fl = f && C.living(f.id); if (fl) fl.kids.push(c.id); born.push(c);
     }
     m.preg = null; m.lk++; v.pop = C.members(v).length;
     const e = emit('birth', (twins ? `${nm(m)} bore twins: ${born[0].name} and ${born[1].name}` : `${born[0].name} ${born[0].family} was born to ${m.name}${f ? ` and ${f.name}` : ''}${named ? `, named after the ${named.name} of ${named.title}` : ''}${born[0].namedFor ? `, named for ${born[0].sex === 'f' ? 'her' : 'his'} ${born[0].namedFor.kin} ${born[0].name}` : ''}`) + (first ? `: the first child born in ${v.name}.` : '.'),
@@ -2639,6 +2642,7 @@ export function createSim({ seed = 1, state = null, N = 120, prof = false, cap =
   installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
   installStanding(C);                                                        // (build 64: standings and the lean, read only: standing.js)
   installWorks(C);                                                           // (build 65, the second land: the first common work, by culture: works.js)
+  installRim(C);                                                             // (build 65.1, the second land: settlements past the rim, and the way of life as a reason to found: rim.js)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
   C.roofRecords();                                                         // (build 57, the second land) huts from before roofs were chosen

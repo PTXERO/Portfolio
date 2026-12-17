@@ -22,8 +22,8 @@
 // (owner, answer 6) A culture comes from work and land "and more": the founders' origin, their tales, tastes and
 // beliefs. Those are not read yet. heritage(v) is the hook for them: whatever it returns is kept beside the lean (as
 // lean.heritage) and may later settle a settlement with no one way; it must never overrule the hours on record.
-import { calendarOf, ADULT } from './clock.js?b=65';
-import { SHALLOW } from './world.js?b=65';
+import { calendarOf, ADULT } from './clock.js?b=66';
+import { SHALLOW } from './world.js?b=66';
 
 export const LEVELS = [
   { key: 'camp', word: 'Camp', room: 16 },

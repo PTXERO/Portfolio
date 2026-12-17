@@ -8,13 +8,13 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, asked, village } from './base.js?b=65';
-import { ADULT, MS, WALKS } from '../sim.js?b=65';
-import { BUILD } from '../build.js?b=65';
-import { NAME } from '../town.js?b=65';
-import { MOTIVE, STAGE, num } from '../legends.js?b=65';
-import { ILL } from '../sick.js?b=65';
-import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf, roofOf } from './lines.js?b=65';
+import { UI, sim, S, asked, village } from './base.js?b=66';
+import { ADULT, MS, WALKS } from '../sim.js?b=66';
+import { BUILD } from '../build.js?b=66';
+import { NAME } from '../town.js?b=66';
+import { MOTIVE, STAGE, num } from '../legends.js?b=66';
+import { ILL } from '../sick.js?b=66';
+import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf, roofOf } from './lines.js?b=66';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -181,7 +181,7 @@ function registerPerson() {
   UI.card('dead', {
     head: ({ rec: p }) => ({ name: `${p.name} ${p.family}`, epithet: p.epithet || '', sub: [`${p.left ? 'Left' : 'Died'} ${when(p.died)} · ${ageOf(p)}${p.role ? ` · ${p.role}` : ''}`], pic: glyphSvg('dead') }),
     voice: ({ rec: p, via }) => { const t = S.tales.find((x) => x.truth.hero === p.id && !x.lost); return t ? UI.telling(t.id, via, p.id) : null; },
-    now: ({ rec: p }) => { const v = village(p.village); return p.left ? 'Walked away and was not seen again.' : [`Died ${p.cause}.`, p.grave && v ? [' Buried in ', UI.L(`v${v.id}`, v.name), '.'] : '']; },
+    now: ({ rec: p }) => { const v = village(p.village); const R = p.rim && (S.rim || []).find((x) => x.id === p.rim); if (R) return `Went over the rim to the ${R.side} with the party that founded ${R.name}.`; return p.left ? 'Walked away and was not seen again.' : [`Died ${p.cause}.`, p.grave && v ? [' Buried in ', UI.L(`v${v.id}`, v.name), '.'] : '']; },
     links: ({ rec: p }) => [p.grave ? `g${p.grave}` : null, `v${p.village}`, ...famRefs(p)].filter(Boolean),
     go: (c) => goRow(c),
   });

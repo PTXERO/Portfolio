@@ -4,9 +4,9 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many, glyph } from './dom.js?b=65';
-import { knownPieces, knownMask, farKnownSet, landOf, CH } from '../saga/land.js?b=65';
-import { farTrees, grownOf } from '../saga/far.js?b=65';
+import { $, html, IC, setHtml, many, glyph } from './dom.js?b=66';
+import { knownPieces, knownMask, farKnownSet, landOf, CH } from '../saga/land.js?b=66';
+import { farTrees, grownOf } from '../saga/far.js?b=66';
 
 // (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
 // piece of land round it that nobody knows, shaded plain with a few clouds (build 54), and widened to take
@@ -108,6 +108,7 @@ function marks(A) {
   const at = (x, z) => { const [a, b] = T.to(x, z); return `left:${pc(a)};top:${pc(b)}`; };
   return html`<span class="here" style="left:${pc(fa - w / 2)};top:${pc(fb - h / 2)};width:${pc(w)};height:${pc(h)}"></span>
     ${vs.map((v) => html`<button class="mk v" data-act="mapfly" data-x="${v.x}" data-z="${v.z}" style="${at(v.x, v.z)}" aria-label="${v.name}${v.st ? `, a ${v.st.word.toLowerCase()}` : ''}, ${v.line}. Show it."><i style="background:${A.read.villageColor(v)}"></i><span>${v.st ? glyph(v.st.key) : ''}${v.name}</span></button>`)}
+    ${A.read.rims(sim).map((r) => { const [a, b] = T.to(r.x, r.z), c = (u) => Math.max(0.03, Math.min(0.97, u)); return html`<button class="mk v rim" data-act="maprim" data-id="${r.id}" style="left:${pc(c(a))};top:${pc(c(b))}" aria-label="${r.name}, past the rim to the ${r.side}, ${r.line}. Nobody in the valley can see it: open what is known of it."><i></i><span>${r.name}</span></button>`; })}
     ${hap.map((c) => html`<button class="mk h" data-act="mapfly" data-x="${c.at.x}" data-z="${c.at.z}" style="${at(c.at.x, c.at.z)}" aria-label="Happening now${c.where ? ` in ${c.where}` : ''}: ${c.text} Show it."><i></i></button>`)}`;
 }
 function list(A) {
@@ -118,8 +119,8 @@ function list(A) {
 export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
   A.openSheet({ title: 'The known world', kind: 'map',
-    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'settlement')}, ${many(n, 'person', 'people')}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
-      <div class="maplegend">${STANDINGS.map(([k, w]) => html`<span>${glyph(k)}${w}</span>`)}<span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
+    body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'settlement')}, ${many(n, 'person', 'people')}${A.read.rims(sim).length ? `; past the rim, ${many(A.read.rims(sim).length, 'settlement')} known by word only` : ''}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div></div>
+      <div class="maplegend">${STANDINGS.map(([k, w]) => html`<span>${glyph(k)}${w}</span>`)}<span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${A.read.rims(sim).length ? html`<span><i class="r"></i>Past the rim, known by word</span>` : ''}${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);
@@ -144,4 +145,5 @@ export function install(A) {
   A.acts.map = () => open(A);
   A.mapAt = (x, z) => turn(A).to(x, z);                                         // (where a tile lies on the map, 0..1 each way: for the tests)
   A.acts.mapfly = (el) => fly(A, +el.dataset.x, +el.dataset.z);
+  A.acts.maprim = (el) => { A.closeSheet(); A.acts.rim(el); };      // (build 65.1: a settlement past the rim: what is known of it)
 }

@@ -20,10 +20,10 @@
 //     ([[kind, words]]), side, ex, ez (where they go out over the rim), route ([[x, z]]), walked ([[x, z]]: the map's
 //     line), camps ([[x, z, hour]]), seen ([keys]), t, t0, home, said, ev, told, heard, lost ([[id, cause, hour, x, z,
 //     witness]]), end }
-import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=65';
-import { DAY, YEAR, ADULT } from './clock.js?b=65';
-import { num } from './legends.js?b=65';
-import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=65';
+import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=66';
+import { DAY, YEAR, ADULT } from './clock.js?b=66';
+import { num } from './legends.js?b=66';
+import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=66';
 
 export const REACH = 48;                       // a woodcutter looks for a tree this far either way of the village (work.js fell)
 export const REGROW = [12, 3];                 // years until a felled far tree stands grown again: a pine from seed, an oak from its stool
@@ -114,8 +114,14 @@ export function installFar(C) {
   function reasons(v) {
     const out = [], r = reach(v), woods = known(v).filter((x) => x.wood >= 12);
     if (thin(v) && !woods.length) out.push(['wood', r ? `only ${num(r)} grown ${r === 1 ? 'tree stands' : 'trees stand'} within easy reach of ${v.name}` : `no grown tree stands within easy reach of ${v.name}`]);
-    if (v.pop >= 18 && v.cond.crowd && !known(v).some((x) => x.good >= 120)) out.push(['roofs', `${v.name} is short of roofs`]);
-    if (v.pop >= 18 && v.cond.famine && !known(v).some((x) => x.good >= 120)) out.push(['hunger', `${v.name} is going hungry`]);
+    // (build 65.1: good ground it knows of is no answer when none of it can be settled: all of it is near a fire, held by
+    // another party, or beyond a party's walk; then it looks again, rim.js)
+    const noGround = () => !known(v).some((x) => x.good >= 120) || (C.rimGround && !C.foundGround(v));
+    if (v.pop >= 18 && v.cond.crowd && noGround()) out.push(['roofs', `${v.name} is short of roofs`]);
+    if (v.pop >= 18 && v.cond.famine && noGround()) out.push(['hunger', `${v.name} is going hungry`]);
+    // (build 65.1, the second land: a settlement grown to its room, every household roofed, with no ground it could send a
+    // party to, sends scouts to find some, as pressing() would send founders: town.js)
+    if (S.gen >= 2 && C.rimGround && !out.length) { const pop = C.members(v).length; if (pop >= Math.max(18, C.room(v)) && !C.foundGround(v)) out.push(['many', `${v.name} has grown to ${num(pop)} people`]); }
     return out;
   }
   const fit = (q, v) => q.age >= 18 && q.age < 46 && !q.gone && !q.sick && !q.lost && !q.far && q.id !== v.head && !q.preg && !q.settling && !q.wounds.some((w) => w.sev > 0.4) && !q.kids.some((id) => { const k = C.living(id); return k && k.age < 2; });
@@ -590,4 +596,5 @@ export function installFar(C) {
   C.farWoodNear = (v, x, z, r) => best(known(v).filter((q) => q.wood >= 12 && Math.max(Math.abs(x - (q.cx * CH + CH / 2)), Math.abs(z - (q.cz * CH + CH / 2))) - CH / 2 <= r), (q) => q.wood) || null;
   // (for the page and the tests: what is known past the rim, the camps, the trips' lines)
   C.farSides = sideOf; C.farPast = past;
+  C.farKnown = known; C.farLand = LAND;                                       // (build 65.1: ground past the rim for a party, rim.js)
 }

@@ -3,12 +3,12 @@
 // teller's lines (tell/lines.js: what a building, an animal, a lamp or a tree is). Nothing is written to the world, and
 // no sentence about a villager is made up here: what they are doing is their own line (p.say), why is the reason the
 // simulation recorded when they chose (p.why), a story's sentence and cause are the record's (sim.story).
-import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=65';
-import { NAME } from '../saga/town.js?b=65';
-import { ILL } from '../saga/sick.js?b=65';
-import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=65';
-import { roofLines } from '../saga/roofs.js?b=65';
-import { cap, many } from './dom.js?b=65';
+import { ADULT, ELDER, WALKS, MS, YEAR } from '../saga/sim.js?b=66';
+import { NAME } from '../saga/town.js?b=66';
+import { ILL } from '../saga/sick.js?b=66';
+import { colorsOf, describe, animalLine, lampLine, treeLine, bushLine } from '../saga/tell/lines.js?b=66';
+import { roofLines } from '../saga/roofs.js?b=66';
+import { cap, many } from './dom.js?b=66';
 
 export { colorsOf };
 export const time12 = (h) => { const m = Math.floor((((h % 24) + 24) % 24) * 60 + 1e-6), hh = Math.floor(m / 60), mm = m % 60; return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
@@ -38,7 +38,7 @@ export const short = (sim, p) => { const v = village(sim, p.village); return `${
 // One row of a list of people: who, what they are, and one word for how they are.
 export function row(sim, p) {
   const dead = isDead(sim, p);
-  return { id: p.id, name: p.name, family: p.family, full: `${p.name} ${p.family}`, sub: dead ? (p.left ? 'Left the valley' : `Died ${sim.calendar(p.died).label}`) : short(sim, p), state: dead ? '' : p.sick ? 'sick' : p.asleep ? 'asleep' : '', dead, colors: colorsOf(p), village: p.village };
+  return { id: p.id, name: p.name, family: p.family, full: `${p.name} ${p.family}`, sub: dead ? (p.left ? (p.rim ? 'Went over the rim' : 'Left the valley') : `Died ${sim.calendar(p.died).label}`) : short(sim, p), state: dead ? '' : p.sick ? 'sick' : p.asleep ? 'asleep' : '', dead, colors: colorsOf(p), village: p.village };
 }
 export const everyone = (sim) => sim.S.people.filter((p) => !p.gone).map((p) => row(sim, p)).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id));
 // A person's page. The living: their own line now, the reason recorded when they chose, what else they weighed, their
@@ -52,7 +52,7 @@ export function person(sim, id) {
     hero: S.tales.filter((t) => t.truth && t.truth.hero === id && !t.lost).map((t) => ({ id: t.id, title: sim.title(t) })), namedFor: namedFor(sim, p) };
   if (dead) {
     const d = life && life.death;
-    return { ...base, sub: p.left ? `Left the valley, ${sim.calendar(p.died).label}` : `Died ${sim.calendar(p.died).label}, aged ${Math.floor(p.age)}`, death: d, cause: p.left ? '' : p.cause || '', grave: d && d.grave ? d.grave : null };
+    return { ...base, rim: rimFate(sim, p), sub: p.left ? `${p.rim ? 'Went over the rim' : 'Left the valley'}, ${sim.calendar(p.died).label}` : `Died ${sim.calendar(p.died).label}, aged ${Math.floor(p.age)}`, death: d, cause: p.left ? '' : p.cause || '', grave: d && d.grave ? d.grave : null };
   }
   const why = p.why || [], first = why[0] || null;
   return { ...base, sub: `${short(sim, p)} · ${ageWords(p)}`, head: !!v && v.head === id, traits: traitsOf(p),
@@ -85,6 +85,35 @@ export function taughtBy(sim, p) {
 const standingOf = (sim, v) => (sim.standing ? sim.standing(v) : null);
 export function villages(sim) {
   return sim.S.villages.filter((v) => v.pop > 0).map((v) => { const head = alive(sim, v.head); return { id: v.id, name: v.name, pop: v.pop, x: v.x, z: v.z, color: v.color, line: `${many(v.pop, 'person', 'people')}${head ? ` · looks to ${head.name}` : ''}`, st: standingOf(sim, v) }; });
+}
+// (build 65.1) settlements past the rim: what the valley knows of each, and how it knows it. Nothing past the rim is shown
+// in the picture; a settlement there is known by the party that went (its founding line), by what it was founded for, and
+// by the word a visitor brought back, never by more than that.
+const rimOf = (sim, id) => (sim.S.rim || []).find((R) => R.id === id && R.lit) || null;
+const himHer = (p) => (p && p.sex === 'f' ? 'she' : 'he');
+export function rims(sim) {
+  return (sim.S.rim || []).filter((R) => R.lit).map((R) => {
+    const from = village(sim, R.parent), n = R.known ? R.known.n : R.folk.length;
+    return { id: R.id, name: R.name, side: R.side, x: R.x, z: R.z, from: from ? from.name : '', n, gone: !!R.gone,
+      line: `${many(n, 'person', 'people')} ${R.known ? 'at the last word' : 'went'} · past the rim to the ${R.side}` };
+  });
+}
+export const rimCount = (sim) => rims(sim).reduce((a, r) => a + r.n, 0);
+export function rimPage(sim, id) {
+  const S = sim.S, R = rimOf(sim, id); if (!R) return null;
+  const from = village(sim, R.parent), lit = S.events.find((e) => e.id === R.ev), went = S.events.find((e) => e.id === R.went), K = R.known, by = K ? anyone(sim, K.by) : null, news = K ? S.events.find((e) => e.id === K.ev) : null;
+  const folk = R.folk.map(([pid]) => anyone(sim, pid)).filter(Boolean).map((p) => row(sim, p));
+  return { id, name: R.name, side: R.side, from: from ? { id: from.id, name: from.name } : null, founded: sim.calendar(R.lit).label, lit: lit ? sim.said(lit) : '', went: went ? sim.said(went) : '',
+    why: R.spec ? `${R.name} was founded ${R.spec.to}.` : '', named: R.named && R.named.line ? R.named.line : '', folk, n: K ? K.n : R.folk.length,
+    how: K ? `As ${by ? by.name : 'a visitor'} told it on coming back to ${from ? from.name : 'the valley'}, ${sim.calendar(K.t).label}. Nobody in the valley can see past the rim: this is the last word that came.`
+      : `${many(R.folk.length, 'person', 'people')} came out to it with the party, ${sim.calendar(R.lit).label}. No word has come back since: once a year, in the warm months, one of ${from ? from.name : 'the valley'} with kin or a friend there walks out to visit.`,
+    news: news ? sim.said(news) : '' };
+}
+// one who went over the rim: where to, and what the last word said of them
+export function rimFate(sim, p) {
+  const R = p && p.rim ? rimOf(sim, p.rim) : null; if (!R) return null;
+  const K = R.known, died = K && K.died.some((d) => d[0] === p.id), y = (t) => `Year ${Math.floor(t / YEAR) + 1}`;
+  return { id: R.id, name: R.name, text: `${p.name} went over the rim to the ${R.side} with the party that founded ${R.name}, in ${y(p.died)}.${died ? ` Word came back in ${y(K.t)} that ${himHer(p)} had died there.` : K ? ` At the last word, in ${y(K.t)}, ${himHer(p)} was living there.` : ' No word has come back since.'}` };
 }
 export function villagePage(sim, id) {
   const S = sim.S, v = village(sim, id); if (!v) return null;
@@ -126,7 +155,7 @@ export function thing(sim, ref) {
 }
 
 // --- stories -------------------------------------------------------------------------------------------------------------
-const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new settlement', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up', scouting: 'Scout', camp: 'Logging camp', raising: 'The first work', debate: 'At the fire' };
+const BADGE = { birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new settlement', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up', scouting: 'Scout', camp: 'Logging camp', raising: 'The first work', debate: 'At the fire', rimnews: 'Word from past the rim', specgift: 'A gift home' };
 export const BIG = (st) => st.w >= 3 || st.worth >= 18 || st.deaths > 0;
 // A story as a card shows it: the record's own sentence, when and where, who, its cause, the tale it became.
 export function storyCard(sim, st) {

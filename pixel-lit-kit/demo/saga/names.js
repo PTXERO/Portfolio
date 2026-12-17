@@ -19,7 +19,9 @@
 // longer by its own rule (a middle syllable of its own), and family names joined with its own joining syllable.
 //
 // The draws here are their own (S.nameN counts them), so a name never moves anything else in the world.
-import { dist, landRules, SHALLOW, ROCK } from './world.js?b=65';
+import { dist, landRules, SHALLOW, ROCK } from './world.js?b=66';
+import { farTrees } from './far.js?b=66';
+import { CH, farKey } from './land.js?b=66';
 
 const GIVEN_A = ['A', 'Bra', 'Ce', 'Da', 'E', 'Fe', 'Ga', 'Ha', 'I', 'Jo', 'Ka', 'Li', 'Mae', 'No', 'O', 'Pe', 'Ro', 'So', 'Ta', 'U', 'Ve', 'Wre', 'Y', 'Ze', 'Bri', 'Co', 'Du', 'Fa', 'Gwe', 'He', 'Ke', 'Lo', 'Mi', 'Ne', 'Pi', 'Ru', 'Si', 'To', 'Ty', 'Ael', 'Ei', 'Oa'];
 const GIVEN_B = ['ric', 'dric', 'ra', 'la', 'rel', 'bin', 'wen', 've', 'ry', 'na', 'len', 'rin', 'da', 'mund', 'sa', 'ren', 'ka', 'vin', 'lia', 'gar', 'nna', 'wyn', 'ris', 'bel', 'ston', 'ya', 'mer', 'lin', 'dor', 'tha', 'sel', 'ran'];
@@ -184,10 +186,10 @@ export function installNames(C) {
   }
   // the first part of a village's name (Ember of Emberwick), for a daughter's name to take
   const stem = (v) => (v.named && v.named.parts ? v.named.parts[0] : v.name.replace(/(wick|stead|ham|ford|holt|combe|rest|by|den|thorpe|mouth|well|brook|burn|mere|water|fen|don|hill|low|dale|wood|hurst|field|ley|stone)$/, '') || v.name);
-  const taken = (n) => S.villages.some((u) => low(u.name) === low(n));
+  const taken = (n) => S.villages.some((u) => low(u.name) === low(n)) || (S.rim || []).some((R) => R.name && low(R.name) === low(n));      // (build 65.1: and past the rim)
   // the name: the first part from one fact, the last from another (or a word for a dwelling, which claims nothing)
-  function naming(v, mum, trip) {
-    const F = facts(v.x, v.z, mum, trip), firsts = [], lasts = [];
+  function naming(v, mum, trip, F = facts(v.x, v.z, mum, trip)) {
+    const firsts = [], lasts = [];
     for (const f of F) {
       const d = FACT[f[0]];
       if (f[0] === 'wind') firsts.push([WIND[f[2]], f]);
@@ -221,4 +223,41 @@ export function installNames(C) {
     v.tongue = shifted(tongueOf(mum), mum.id, o.named.from.concat(facts(v.x, v.z, null, null)).map((f) => f[0]));
   };
   C.villageFacts = facts;
+  // (build 65.1) The facts of ground past the rim, read off the land there as facts() reads the valley's: the river and the
+  // lake, a ford, reeds, a hill or a hollow, the trees standing there now, a meadow, stone, the soil the scout turned (no
+  // deer: nobody keeps count of the deer out there)
+  function factsFar(x, z, mum, trip) {
+    const Rl = rules(), cx = x + 0.5, cz = z + 0.5, LA = C.farLand(), out = [], has = (k) => out.some((f) => f[0] === k), kindAt = (a, b) => LA.tileAt(a, b)[0];
+    const [rv, lk] = Rl.water ? Rl.water(cx, cz) : [1e9, 1e9];
+    if (rv < NAMING.mouthRiver && lk < NAMING.mouthLake) out.push(['mouth']);
+    let ford = false; for (let b = z - NAMING.ford; b <= z + NAMING.ford && !ford; b++) for (let a = x - NAMING.ford; a <= x + NAMING.ford; a++) { if (kindAt(a, b) !== SHALLOW) continue; if (Rl.water && Rl.water(a + 0.5, b + 0.5)[0] < 0) { ford = true; break; } }
+    if (ford) out.push(['ford']);
+    if (rv < NAMING.river && !has('mouth') && !ford) out.push(['river']);
+    if (lk < NAMING.lake && !has('mouth')) out.push(['lake']);
+    const pieces = [], R0 = Math.max(NAMING.reeds[0], NAMING.woods[0]);
+    for (let b = Math.floor((cz - R0) / CH); b <= Math.floor((cz + R0) / CH); b++) for (let a = Math.floor((cx - R0) / CH); a <= Math.floor((cx + R0) / CH); a++) pieces.push(LA.piece(a, b));
+    let reeds = 0; for (const p of pieces) for (const n of p.nodes) if (n.type === 'reed' && dist(n.x, n.z, cx, cz) < NAMING.reeds[0]) reeds++;
+    if (reeds >= NAMING.reeds[1]) out.push(['marsh']);
+    if (Rl.height) { const h0 = Rl.height(cx, cz); let m = 0; for (let k = 0; k < 16; k++) m += Rl.height(cx + Math.cos(k * Math.PI / 8) * NAMING.ring, cz + Math.sin(k * Math.PI / 8) * NAMING.ring) / 16; if (h0 - m > NAMING.hill) out.push(['hill']); else if (m - h0 > NAMING.hill) out.push(['hollow']); }
+    let trees = 0; for (const p of pieces) for (const t of farTrees(S, p, S.far && S.far.pc[farKey(p.cx, p.cz)])) if (!t.cut && dist(t.x, t.z, cx, cz) < NAMING.woods[0]) trees++;
+    if (trees >= NAMING.woods[1]) out.push(['woods']); else if (trees < NAMING.open && Rl.meadow && Rl.meadow(cx, cz)) out.push(['open']);
+    let rock = 0; for (let b = z - NAMING.rock[0]; b <= z + NAMING.rock[0]; b++) for (let a = x - NAMING.rock[0]; a <= x + NAMING.rock[0]; a++) if (kindAt(a, b) === ROCK) rock++;
+    if (rock >= NAMING.rock[1]) out.push(['rock']);
+    if (trip && trip.saw && trip.saw.soil >= NAMING.soil) out.push(['soil']);
+    for (const f of out) f.push(FACT[f[0]].say);
+    if (mum) {
+      const wind = C.compass(cx - mum.x - 0.5, cz - mum.z - 0.5);
+      if (WIND[wind]) out.push(['wind', `its place ${wind} of ${mum.name}`, wind, mum.id]);
+      out.push(['mother', `${mum.name}, where its founders came from`, stem(mum), mum.id]);
+    }
+    return out;
+  }
+  // a settlement past the rim's name (rim.js), made by the same rules from the ground it stands on
+  C.nameRim = (R, mum, trip) => {
+    const o = naming(R, mum, trip, factsFar(R.x, R.z, mum, trip));
+    if (!o) { let i = 1; R.name = `${mum.name} Over the Rim`; while (taken(R.name)) R.name = `${mum.name} Over the Rim ${++i}`; R.named = { from: [['mother', `${mum.name}, where its founders came from`, stem(mum), mum.id]], parts: [mum.name, ''] }; R.named.line = words(R.named); return; }
+    R.name = o.name; R.named = o.named; R.named.line = words(o.named);
+    R.tongue = shifted(tongueOf(mum), mum.id, o.named.from.map((f) => f[0]));
+  };
+  C.villageFactsFar = factsFar;
 }

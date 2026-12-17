@@ -1,12 +1,12 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=65';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=65';
-import { BUILD } from './build.js?b=65';
-import { num } from './legends.js?b=65';
-import { shapeVillage, shapeBuilding } from './shape.js?b=65';
-import { TENT, tentWear } from './far.js?b=65';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=66';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=66';
+import { BUILD } from './build.js?b=66';
+import { num } from './legends.js?b=66';
+import { shapeVillage, shapeBuilding } from './shape.js?b=66';
+import { TENT, tentWear } from './far.js?b=66';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -763,7 +763,7 @@ export function installTown(C) {
     for (const c of K) {
       if (c.t1) continue;
       const p = C.living(c.a), q = C.living(c.b);
-      if (!p || !q) { const x = p ? C.anyone(c.b) : C.anyone(c.a), left = !!x && x.cause === 'left'; endLine(c, left ? 'left' : 'dead', `${x ? x.name : 'one of them'} ${left ? 'has left the valley' : 'has died'}`, { v: (p || q)?.village }); continue; }
+      if (!p || !q) { const x = p ? C.anyone(c.b) : C.anyone(c.a), left = !!x && (x.cause === 'left' || x.cause === 'rim'); endLine(c, left ? 'left' : 'dead', `${x ? x.name : 'one of them'} ${left ? 'has left the valley' : 'has died'}`, { v: (p || q)?.village }); continue; }
       // (gone to live elsewhere since it began: one who lived apart from the first is no reason to end it; forty days
       // without a walk ends that one, if anything does)
       if (p.village !== q.village && !p.betrothed && Math.max(p.joined || 0, q.joined || 0) > c.t) { const [m, u] = (p.joined || 0) > (q.joined || 0) ? [p, village(p.village)] : [q, village(q.village)]; endLine(c, 'moved', `${m.name} has gone to live in ${u ? u.name : 'another village'}`, { v: m.village }); continue; }
@@ -815,6 +815,7 @@ export function installTown(C) {
   const footworn = (i) => { const M = TRAIL * N, row = ((i / N) | 0) * TRAIL * M + (i % N) * TRAIL; let m = 0; for (let b = 0; b < TRAIL; b++) for (let a = 0, j = row + b * M; a < TRAIL; a++, j++) if (!L.paved[j] && L.trail[j] > m) m = L.trail[j]; return m; };
   // Stone for roads is stone not kept for walls: none is laid unless plenty is still in the ground within reach.
   const rockLeft = (v) => S.nodes.reduce((n, o) => n + (o.type === 'rock' && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 ? o.n : 0), 0);
+  C.rockLeft = rockLeft;
   // The ways that matter to a village: from its fire to each of its doors, and towards the next village. Stone is
   // laid only along these, so a road is a ribbon between places and the worn ground about the fire stays a green.
   // (Kept with the village and thought out again every few days, or when something new is finished.)
@@ -1022,12 +1023,19 @@ export function installTown(C) {
     // 22 and 30)
     const deb = S.gen >= 2 && t && t.deb ? ['fire', `the restless at ${v.name} carried it at the fire`, t.deb, `the restless at ${v.name} carried it at the fire`] : null;
     const R = S.gen >= 2 ? C.room(v) : 30, lo = S.gen >= 2 ? Math.max(16, R - 8) : 22;
-    if (!deb && (pop < lo || (pop < R && (S.gen >= 2 ? !v.cond.crowd : (over || 0) < 2) && fd > 30 && !v.cond.famine))) return null;
-    if (deb) out.push(deb);
-    if (v.cond.famine) out.push(['hunger', `${v.name} is going hungry`, v.cond.famine, `${v.name} was going hungry`]);
-    if (v.cond.crowd) out.push(['roofs', `${v.name} is short of roofs`, v.cond.crowd, `${v.name} was short of roofs`]);
-    if (!v.cond.famine && fd <= 30) out.push(['store', `the store at ${v.name} holds ${num(Math.floor(fd))} days' food`, 0, `the store at ${v.name} was low`]);
-    if (!out.length) out.push(['many', `${v.name} has grown to ${num(pop)} people`, 0, `${v.name} had grown crowded`]);
+    // (build 65.1, the second land: what the settlement wants or whom it has, where the ground has it, is a reason too, from
+    // the same eight short of its room, crowded or not: rim.js; the ground a trip goes to, as it is now)
+    const sp = S.gen >= 2 && pop >= lo ? (t ? C.specNow(v, t) : foundGround(v)?.spec) || null : null;
+    const base = !!deb || !(pop < lo || (pop < R && (S.gen >= 2 ? !v.cond.crowd : (over || 0) < 2) && fd > 30 && !v.cond.famine));
+    if (!base && !sp) return null;
+    if (base) {
+      if (deb) out.push(deb);
+      if (v.cond.famine) out.push(['hunger', `${v.name} is going hungry`, v.cond.famine, `${v.name} was going hungry`]);
+      if (v.cond.crowd) out.push(['roofs', `${v.name} is short of roofs`, v.cond.crowd, `${v.name} was short of roofs`]);
+      if (!v.cond.famine && fd <= 30) out.push(['store', `the store at ${v.name} holds ${num(Math.floor(fd))} days' food`, 0, `the store at ${v.name} was low`]);
+      if (!out.length) out.push(['many', `${v.name} has grown to ${num(pop)} people`, 0, `${v.name} had grown crowded`]);
+    }
+    if (sp) out.push(['spec', sp.why, 0, C.past(sp.why)]);
     return out;
   }
   // When a village is full, the restless look for new ground: one of them walks out to see it (the scout is chosen as the
@@ -1049,10 +1057,11 @@ export function installTown(C) {
     }
     // Nobody sets out with empty sacks: they wait until the harvest is in and there is seed corn to carry, unless hunger drives them.
     const doy = calendar().doy; if (!restless && (doy < 200 || doy > 320 || v.stock.seed < 200) && !v.cond.famine) return;
-    const site = freeGround(v); if (!site) return null;
+    const site = foundGround(v); if (!site) return null;
     const lead = leader(v, null); if (!lead) return null;
     const trips = S.trips || (S.trips = []);
-    const t = { id: S.next++, v: v.id, by: lead.id, x: site.x, z: site.z, where: groundWords(v, site.x, site.z), why: null, brief: '', st: 'due', t: S.t, t0: 0, back: 0, saw: null, said: '', ev: 0, told: 0, heard: [], go: 0, u: 0, end: 0, over: crowd };
+    const t = { id: S.next++, v: v.id, by: lead.id, x: site.x, z: site.z, where: site.rim ? `past the rim to the ${site.rim.side}` : groundWords(v, site.x, site.z), why: null, brief: '', st: 'due', t: S.t, t0: 0, back: 0, saw: null, said: '', ev: 0, told: 0, heard: [], go: 0, u: 0, end: 0, over: crowd };
+    if (S.gen >= 2) { t.spec = site.spec || null; if (site.rim) t.rim = site.rim; }      // (build 65.1: the reason the way of life gave; ground past the rim)
     trips.push(t); v.trip = t.id;
     return t;
   }
@@ -1070,11 +1079,11 @@ export function installTown(C) {
   // holds two to four villages at this reach.
   const APART = 75, APART_MAX = 160;
   C.APART = APART;
-  const apart = (s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) >= APART);
+  const apart = (s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) >= APART) && (!S.rim || S.rim.every((R) => R.gone || dist(R.x, R.z, s.x, s.z) >= APART));      // (build 65.1: and from every fire past the rim)
   // (build 65) a party of another settlement making for ground, or a scout looking at it for one, holds it: no other party
   // makes for ground within APART of it (the trips still under way, and a party still walking to its new fire)
   const heldBy = (s, v) => (S.trips || []).find((t) => t.v !== v.id && !t.kind && (TRIP[t.st] || (t.st === 'went' && !t.end)) && dist(t.x, t.z, s.x, s.z) < APART) || null;
-  const settlingFrom = (v) => S.people.some((p) => p.settling && !p.gone && village(p.settling)?.parent === v.id);
+  const settlingFrom = (v) => S.people.some((p) => p.settling && !p.gone && (village(p.settling) || C.rimById(p.settling))?.parent === v.id);
   C.groundHeld = heldBy;
   let places = null;      // (every place in the valley a village could stand: grass, with water within 11 m; worked out once)
   const placesOf = () => {
@@ -1085,6 +1094,9 @@ export function installTown(C) {
   };
   const free2 = (v, s) => apart(s) && dist(s.x, s.z, v.x, v.z) <= APART_MAX && L.occ[s.z * N + s.x] === 0 && !heldBy(s, v);
   C.freeGround = (v) => freeGround(v);
+  // (build 65.1, the second land) the ground a party could make for: free ground in the valley, else past the rim (rim.js)
+  const foundGround = (v) => freeGround(v) || (S.gen >= 2 ? C.rimGround(v) : null);
+  C.foundGround = foundGround;
   C.groundFree = (v, x, z) => free2(v, { x, z }) && T.path(v.sx, v.sz, x + 0.5, z + 0.5).length > 2;
   // (build 60, the second land: the ground is weighed, not taken in the order the land first offered it: the wood about it
   // and a far wood the village knows near it, water, deer grazing, the soil; the best of those free, counted once a day)
@@ -1101,12 +1113,15 @@ export function installTown(C) {
     if (!(S.gen >= 2)) return S.sites.find((s) => free0(v, s));
     const day = Math.floor(S.t / 24), m = groundMemo.get(v.id), tn = (S.trips || []).reduce((n, t) => n + (TRIP[t.st] || (t.st === 'went' && !t.end) ? t.id : 0), 0); if (m && m.day === day && m.n === S.villages.length && m.tn === tn) return m.s;
     const ok = placesOf().filter((s) => free2(v, s)), deer = S.animals.filter((a) => a.type === 'deer' && !a.gone).map((a) => C.pos(a)), woodAt = ok.length ? woodTable() : null;
-    const rated = ok.map((q) => { const g = groundOf(v, q.x, q.z, deer, woodAt); return [g.wood / 30 + g.far / 40 + (g.water <= 6 ? 0.6 : g.water <= 14 ? 0.3 : 0) + Math.min(3, g.game) * 0.15 + g.soil, q]; }).sort((a, b) => b[0] - a[0] || a[1].z - b[1].z || a[1].x - b[1].x);
-    let s = null; for (const [, q] of rated) if (T.path(v.sx, v.sz, q.x + 0.5, q.z + 0.5).length > 2) { s = q; break; }      // (the best of them that can be walked to)
+    // (build 65.1: and what the settlement wants or whom it has, where the ground has it: rim.js)
+    const W = ok.length ? C.specWants(v) : [];
+    const rated = ok.map((q) => { const g = groundOf(v, q.x, q.z, deer, woodAt), sp = W.length ? C.specValley(v, q.x, q.z, g, W) : null; return [g.wood / 30 + g.far / 40 + (g.water <= 6 ? 0.6 : g.water <= 14 ? 0.3 : 0) + Math.min(3, g.game) * 0.15 + g.soil + (sp ? sp.w : 0), q, sp]; }).sort((a, b) => b[0] - a[0] || a[1].z - b[1].z || a[1].x - b[1].x);
+    let s = null; for (const [, q, sp] of rated) if (T.path(v.sx, v.sz, q.x + 0.5, q.z + 0.5).length > 2) { s = { x: q.x, z: q.z, spec: sp }; break; }      // (the best of them that can be walked to)
     if (groundMemo.size > 64) groundMemo.clear(); groundMemo.set(v.id, { day, n: S.villages.length, tn, s }); return s;
   };
   // what is about a piece of ground, for its weighing (second land): wood standing within 14 m, grown trees in a far wood
   // the village knows within 45 m of it, the walk to water, deer within 20 m, the soil
+  C.groundOf = (v, x, z) => groundOf(v, x, z, S.animals.filter((a) => a.type === 'deer' && !a.gone).map((a) => C.pos(a)));
   function groundOf(v, x, z, deer, woodAt = null) {
     let wood = 0; if (woodAt) wood = woodAt(x, z); else for (const o of S.trees) if (!o.stump && !o.dead && o.age >= 10 && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
     const fw = C.farWoodNear ? C.farWoodNear(v, x, z, 45) : null;
@@ -1118,6 +1133,7 @@ export function installTown(C) {
   const free = (p) => !!p && !p.gone && !p.asleep && !p.sick && p.age >= ADULT && !(p.task && KEEP.has(p.task.k)) && !(p.carry && p.carry[0] === 'body') && !(p.need.food < 0.12 && (p.seen?.food ?? 1) > 0) && p.need.thirst >= 0.12 && p.need.warm >= 0.15;      // (fed and watered first, where there is food to be had: hunger would turn them back)
   // What the scout said, seeing it: the soil, the water, the wood and the stone about the ground, as they are now.
   function look(t) {
+    if (t.rim) return C.rimLook(t);                                     // (build 65.1: ground past the rim, read off the land there)
     const x = t.x, z = t.z, soil = L.fert[z * N + x] / 255, water = C.distWater[z * N + x];
     let wood = 0; for (const o of S.trees) if (!o.stump && !o.gone && Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14) wood++;
     let stone = 0; for (let b = z - 22; b <= z + 22; b += 2) for (let a = x - 22; a <= x + 22; a += 2) if (a >= 0 && b >= 0 && a < N && b < N && L.kind[b * N + a] === ROCK) stone++;
@@ -1130,7 +1146,10 @@ export function installTown(C) {
   // The scout's walk: out to the ground, looking over it from two places, a spadeful of the soil turned, and back home.
   function scoutPlan(p, t) {
     const v = village(t.v), x = t.x + 0.5, z = t.z + 0.5, here = !!t.saw;
-    const steps = here ? [] : [['go', x, z], ['fx', 'survey', t.id], ['face', x + 3, z - 2], ['do', 240, 'survey'], ['go', x + 2.5, z + 1.5], ['face', x - 2, z + 3], ['do', 180, 'survey'], ['go', x + 1, z + 3], ['face', x + 1, z + 4], ['do', 150, 'dig'], ['fx', 'scouted', t.id]];
+    // (build 65.1: ground past the rim: out to the rim, over it and on, and back in the same way)
+    const g = t.rim ? 'far' : 'go', out = t.rim && !p.far ? [['go', t.rim.ex, t.rim.ez], ['fx', 'rimpast']] : [];
+    const steps = here ? [] : [...out, [g, x, z], ['fx', 'survey', t.id], ['face', x + 3, z - 2], ['do', 240, 'survey'], [g, x + 2.5, z + 1.5], ['face', x - 2, z + 3], ['do', 180, 'survey'], [g, x + 1, z + 3], ['face', x + 1, z + 4], ['do', 150, 'dig'], ['fx', 'scouted', t.id]];
+    if (t.rim && (!here || p.far)) steps.push(['far', t.rim.ex, t.rim.ez], ['fx', 'farin', 0]);
     steps.push(['go', v.sx, v.sz], ['fx', 'scoutback', t.id]);
     pw = [['go and look at new ground', 0, t.why.map((r) => r[1]).join(', and ')]];
     planW(p, 'scout', steps, here ? `Walking back to ${v.name} to tell of the ground ${t.where}.` : `Walking out to look at the ground ${t.where}: ${t.why[0][1]}.`);
@@ -1208,6 +1227,8 @@ export function installTown(C) {
     const a = lead && lead.id !== q.id && lead.id !== q.spouse ? q.rel[lead.id]?.a ?? 0 : 0; if (a > 0.3) add('friend', 0.3 + 0.5 * a, `${lead.name} leads it, and ${lead.sex === 'f' ? 'she' : 'he'} is my friend`);
     if (t.heard.includes(q.id) && q.id !== t.by) add('heard', 0.3, `I heard ${C.anyone(t.by)?.name ?? 'them'} tell of ${t.said}`);
     const ft = S.tales.find((x) => x.kind === 'founding' && !x.lost && q.lore[x.id]); if (ft) add('tale', 0.2, `I know the tale of ${C.title(ft)}`);
+    // (build 65.1: one whose own work is what the new ground has, the trip having gone for it)
+    if (t.spec && C.SPEC[t.spec.k].I && C.mineOf(q) === t.spec.k) add('spec', 0.7, `${C.SPEC[t.spec.k].I}, and there is ${C.SPEC[t.spec.k].noun} there`);
     return R.sort((x, y) => y[2] - x[2]);
   }
   const words = (R) => R.slice(0, 2).map((r) => r[1]).join(', and ');
@@ -1227,7 +1248,7 @@ export function installTown(C) {
   function depart(t) {
     const v = village(t.v), end = (why) => { t.st = 'off'; t.end = S.t; v.trip = 0; if (why) emit('stayed', why, { who: [t.by], v: v.id, because: [t.told], w: 1, d: { trip: t.id } }); };
     if (S.gen >= 2 ? settlingFrom(v) : S.villages.filter((u) => u.pop > 0).length >= C.CAP || S.people.some((p) => p.settling)) return end('');
-    const site = S.gen >= 2 ? (apart(t) && L.occ[t.z * N + t.x] === 0 && !heldBy(t, v) ? { x: t.x, z: t.z } : null) : S.sites.find((s) => s.x === t.x && s.z === t.z && S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && L.occ[s.z * N + s.x] === 0); if (!site) return end('');
+    const site = S.gen >= 2 ? (t.rim ? (C.rimFree(t) ? { x: t.x, z: t.z } : null) : apart(t) && L.occ[t.z * N + t.x] === 0 && !heldBy(t, v) ? { x: t.x, z: t.z } : null) : S.sites.find((s) => s.x === t.x && s.z === t.z && S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && L.occ[s.z * N + s.x] === 0); if (!site) return end('');
     const sc = C.living(t.by), heard = t.heard.map(C.living).filter((p) => p && p.village === v.id);
     const lead = sc && sc.village === v.id && !sc.sick && sc.id !== v.head && sc.spouse !== v.head ? sc : leader(v, heard); if (!lead) return end('');
     const party = [lead], take = (p) => { if (p && !party.includes(p) && p.village === v.id && p.id !== v.head) party.push(p); };
@@ -1238,9 +1259,11 @@ export function installTown(C) {
     const weigh = new Map(); for (const q of out) { const R = reasons(q, v, t, lead, party); weigh.set(q, R.reduce((n, r) => n + r[2], 0) + 0.5 * Math.max(0, lead.rel[q.id]?.a ?? 0)); }
     for (const q of out.filter((r) => weigh.get(r) > 0).sort((a, b) => weigh.get(b) - weigh.get(a) || a.id - b.id)) { if (grown() >= cap) break; if (party.includes(q)) continue; take(q); kin(q); }
     if (grown() < 4) return end(`Too few would go with ${nm(lead)} to the ground ${t.where}, and ${v.name} stayed as it was.`);
-    const u = newVillage(site.x, site.z, v, t); u.why = v.cond.crowd || v.cond.famine || 0; u.came = t.id; v.lastSplit = S.t; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo')));
+    // (build 65.1: ground past the rim: a settlement kept as a record, rim.js; no flock is driven out over the rim)
+    const u = t.rim ? C.rimNew(t, v) : newVillage(site.x, site.z, v, t); v.lastSplit = S.t;
+    if (!t.rim) { u.why = v.cond.crowd || v.cond.famine || 0; u.came = t.id; u.rel[v.id] = 0.6; v.rel[u.id] = 0.6; u.customs = JSON.parse(JSON.stringify(v.customs.filter((c) => c.k !== 'taboo'))); if (S.gen >= 2 && t.spec) u.spec = { ...t.spec }; }
     const share = party.length / v.pop; for (const k in v.stock) { const n = Math.floor(v.stock[k] * share * 0.9); v.stock[k] -= n; u.stock[k] = n; }
-    const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone); for (const a of flock.slice(0, Math.floor(flock.length * share))) { C.halt(a); a.v = u.id; a.x = site.x + 2; a.z = site.z + 2; }
+    const flock = t.rim ? [] : S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone); for (const a of flock.slice(0, Math.floor(flock.length * share))) { C.halt(a); a.v = u.id; a.x = site.x + 2; a.z = site.z + 2; }
     // each one's reasons, as the party stands: the children go with their own
     const go = [], stay = [], mine = new Map();
     for (const q of party) {
@@ -1251,11 +1274,11 @@ export function installTown(C) {
     for (const q of party) go.push([q.id, mine.get(q)]);
     for (const q of C.adults(v)) if (!party.includes(q)) { const R = out.includes(q) ? reasons(q, v, t, lead, party) : []; stay.push([q.id, stays(q, v, lead, R, out.includes(q) && weigh.get(q) > 0)]); }
     t.st = 'went'; t.u = u.id; t.lead = lead.id; v.trip = 0;
-    const ex = emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} for the ground ${t.where}, to found a new settlement there.${S.gen >= 2 ? carried(u, v) : ''}`, { who: party.map((q) => q.id), v: v.id, x: v.sx, z: v.sz, because: [t.told, u.why], w: 3, d: { trip: t.id, go, stay } });
+    const ex = emit('exodus', `${nm(lead)} and ${party.length - 1 === 1 ? 'one other' : `${num(party.length - 1)} others`} packed what they could carry and left ${v.name} for the ground ${t.where}, to found a new settlement there${S.gen >= 2 && t.spec ? `, ${t.spec.to}` : ''}.${S.gen >= 2 ? carried(u, v) : ''}`, { who: party.map((q) => q.id), v: v.id, x: v.sx, z: v.sz, because: [t.told, u.why], w: 3, d: { trip: t.id, go, stay } });
     for (const p of party) {
       p.settling = u.id; p.proj = 0; if (p.age < WALKS) continue;
       pw = [['go and settle', 0, mine.get(p)]];
-      planW(p, 'settle', [...(!p.carry && p.age >= HELPS ? [['do', 6, 'lift'], ['fx', 'pack']] : []), ['go', site.x + 0.5 + between(S, -2, 2), site.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]], p.age >= ADULT ? `Leaving ${v.name} for the ground ${t.where}: ${mine.get(p)}.` : `Leaving ${v.name} for new ground: ${mine.get(p)}.`);
+      planW(p, 'settle', [...(!p.carry && p.age >= HELPS ? [['do', 6, 'lift'], ['fx', 'pack']] : []), ...(t.rim ? C.rimOut(p, u, between(S, -2, 2)) : [['go', site.x + 0.5 + between(S, -2, 2), site.z + 2 + between(S, 0, 2)], ['fx', 'settle', u.id]])], p.age >= ADULT ? `Leaving ${v.name} for the ground ${t.where}: ${mine.get(p)}.` : `Leaving ${v.name} for new ground: ${mine.get(p)}.`);
     }
     for (const [id, why] of stay) { const q = C.living(id); if (q && t.heard.includes(id)) C.note(q, `Staying in ${v.name}: ${why}.`); }
     C.sky('road', v.sx, v.sz); u.went = ex;
@@ -1275,7 +1298,8 @@ export function installTown(C) {
         if (S.t - t.t > 6 * DAY) { off(); continue; }
         if (c.h < 7 || c.h > 14 || !free(p) || S.weather.kind === 'storm') continue;
         const why = pressing(v, t.over, t); if (!why) { off(); continue; }
-        if (!freeGround(v) || freeGround(v).x !== t.x || freeGround(v).z !== t.z) { off(); continue; }
+        const g = foundGround(v); if (!g || g.x !== t.x || g.z !== t.z) { off(); continue; }
+        if (S.gen >= 2) t.spec = C.specNow(v, t);                         // (build 65.1: the way of life's reason, as it is now)
         t.why = why.map((r) => [r[0], r[1]]); t.brief = why[0][3]; t.st = 'out'; t.t0 = S.t;
         scoutPlan(p, t);
         t.ev = emit('scout', `${nm(p)} walked out from ${v.name} to look at the ground ${t.where}: ${why.map((r) => r[1]).join(', and ')}.`, { who: [p.id], v: v.id, x: t.x + 0.5, z: t.z + 0.5, because: why.map((r) => r[2]).filter(Boolean), w: 2, d: { trip: t.id, brief: t.brief, why: t.why } });
@@ -1318,10 +1342,11 @@ export function installTown(C) {
     for (const q of halt0) C.drop(q);
     for (const q of folk) { const sp = C.living(q.spouse); if (sp && sp.hh) q.hh = sp.hh; else if (q.age < ADULT) { const par = C.living(q.father) || C.living(q.mother) || C.living(q.guardian); if (par) q.hh = par.hh || par.id; } }
     if (p.carry && p.carry[0] === 'goods') p.carry = null;
-    const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); if (halt0.length) C.stirFire(from); }      // (the old fire's company, without those who are of the new village now)
+    const from = village(v.parent); v.pop = folk.length; if (from) { from.pop = C.members(from).length; rehouse(from); if (halt0.length) C.stirFire(from); if (S.gen >= 2) C.postJobs(from); }      // (the old fire's company, without those who are of the new village now)
     const hearth = raise(v, 'hearth', v.x, v.z, false, { owner: p.id, why: 'where the party stopped' }); p.proj = hearth.id;
     v.head = p.id; p.renown += 3;
-    const said = !t ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.` : p.id === t.lead ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} to new ground and lit the first fire of ${v.name} there.` : `${nm(p)} lit the first fire of ${v.name} on new ground, and ${folk.length} people of ${from ? from.name : 'the wild'} came out to it.`;
+    const to = v.spec ? `, ${v.spec.to}` : '';                            // (build 65.1: the reason its way of life gave)
+    const said = !t ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} and chose the ground for the first fire of ${v.name}.` : p.id === t.lead ? `${nm(p)} led ${folk.length} people out of ${from ? from.name : 'the wild'} to new ground and lit the first fire of ${v.name} there${to}.` : `${nm(p)} lit the first fire of ${v.name} on new ground, and ${folk.length} people of ${from ? from.name : 'the wild'} came out to it${to}.`;
     if (C.known.on) C.known.told(folk, v.x, v.z);
     v.firsts.fire = emit('founding', said, { who: [p.id], v: v.id, x: v.x, z: v.z, because: t ? [v.went, v.why] : [v.why], w: 5, d: t ? { trip: t.id } : undefined, tale: { kind: 'founding', tone: 'wonder', hero: p.id, n: folk.length, x: v.name, heard: from ? [from.id] : [] } });
     if (t) t.end = S.t;

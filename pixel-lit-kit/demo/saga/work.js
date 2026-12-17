@@ -1,11 +1,11 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=65';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=65';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=65';
-import { NAME } from './town.js?b=65';
-import { num } from './legends.js?b=65';
-import { TENT } from './far.js?b=65';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=66';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=66';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=66';
+import { NAME } from './town.js?b=66';
+import { num } from './legends.js?b=66';
+import { TENT } from './far.js?b=66';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -33,7 +33,7 @@ export function installWork(C) {
   const whose = (b) => { const o = C.living(b.owner); return o ? `${o.name}'s ${b.kind}` : `the ${b.kind}`; };
   // (build 62) whose household, still under canvas in a village past its first roofs, a hut is for ('' if none)
   const rockNear = (v) => S.nodes.some((o) => o.type === 'rock' && o.n > 0 && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 && !C.taboo(v, 'mine', o.x, o.z));
-  const canvasOf = (b, v) => { if (!(S.gen >= 2) || !C.developed(v)) return ''; const o = C.living(b.owner), h = o && C.home(o); return h && h.kind === 'tent' ? `${o.name}'s household` : ''; };
+  const canvasOf = (b, v) => { if (!(S.gen >= 2) || !C.developed(v)) return ''; const o = C.living(b.owner), h = o && o.village === v.id && C.home(o); return h && h.kind === 'tent' ? `${o.name}'s household` : ''; };      // (build 65.1: one gone to a new village is not this village's household under canvas)
   const bed = (b, i) => [b.x + (i % b.w) + 0.5, b.z + Math.floor(i / b.w) % b.d + 0.6];
   Object.assign(C, { learn, quick, yardAt: (v, a, b) => yardAt(v, a, b), yardAlong });
 
@@ -387,7 +387,7 @@ export function installWork(C) {
         return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', secs, b.kind === 'tent' && S.gen >= 2 ? 'pitch' : step[3]], fx];      // (build 62: a tent pitched, pegs driven, in the second land)
       }
       case 'farfell': case 'farhaul': case 'camp': return C.farJob(p, v, job);
-      case 'share': case 'kingift': case 'keep': case 'mow': return C.worksJob(p, v, job);      // (build 65, the second land: works.js)
+      case 'share': case 'kingift': case 'keep': case 'mow': case 'specgift': return C.worksJob(p, v, job);      // (build 65.1: specgift)      // (build 65, the second land: works.js)
       // (build 62) a tent struck, or patched: at its door, the pegs pulled and the canvas rolled; or a needle through it
       case 'strike': { const b = building(job.id); if (!b || !b.strike || b.kind !== 'tent') return null; return [go(b.x + 1, b.z + 2.4), ['face', b.x + 1, b.z + 1], ['do', 480, 'strike'], ['fx', 'tentstrike', b.id]]; }
       case 'patch': { const b = building(job.id); if (!b || b.patch || b.kind !== 'tent') return null; return [go(b.x + 1, b.z + 2.4), ['face', b.x + 1, b.z + 1], ['do', 1200, 'sew'], ['fx', 'tentpatch', b.id]]; }

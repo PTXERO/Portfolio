@@ -33,13 +33,13 @@
 // of the day's caps the valley rests (fails closed) until 00:00 UTC, and says so with an `x-resting` header the front
 // remembers on every path.
 import { DurableObject } from 'cloudflare:workers';
-import { createSim } from '../../demo/saga/sim.js?b=65';
-import { MS } from '../../demo/saga/clock.js?b=65';
-import { tally, nextHour } from '../../demo/saga/tally.js?b=65';
-import { hashText } from '../../demo/saga/stats.js?b=65';
-import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=65';
-import * as RC from '../../demo/saga/realclock.js?b=65';
-import { ties } from '../../demo/saga/ties.js?b=65';
+import { createSim } from '../../demo/saga/sim.js?b=66';
+import { MS } from '../../demo/saga/clock.js?b=66';
+import { tally, nextHour } from '../../demo/saga/tally.js?b=66';
+import { hashText } from '../../demo/saga/stats.js?b=66';
+import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=66';
+import * as RC from '../../demo/saga/realclock.js?b=66';
+import { ties } from '../../demo/saga/ties.js?b=66';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
 import { Pools } from './pools.js';

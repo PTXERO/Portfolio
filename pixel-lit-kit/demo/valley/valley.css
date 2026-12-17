@@ -1057,3 +1057,8 @@ body.ties #ties .chip{transition:transform .12s,opacity .2s,background .2s}
 .voice.a,.voice.l{background:transparent;border:1px solid var(--line)}
 .voice b{font-size:.8125rem}
 .voice span{font:500 .9375rem/1.35 var(--serif)}
+/* (build 65.1) a settlement past the rim: off the picture, known by word only (a dashed ring on the map, a dashed card) */
+.mapwrap .mk.v.rim i{background:transparent;border-style:dashed}
+.mapwrap .mk.v.rim span{font-style:italic}
+.vcard.rimcard{border-style:dashed}
+.maplegend i.r{background:none;border:2px dashed var(--ink)}
