@@ -292,6 +292,7 @@ rule('kin-gift-spare', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} set 
 rule('kin-gift-why', { kind: 'event', sev: 'false', tpl: '(chronicle) ...: {V} was founded from {U}, and the granary had waited on stone for N days.', claim: 'one was founded from the other as said; their regard is over 0.3 and they are not at war; the work had waited N whole days, ten or more, on that material' });
 // (build 67) the land has no rim: ground beyond the land lived on is made for as any ground, and the land grows to hold it
 rule('ground-far', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} walked out from {V} to look at the ground west of {V}: ... (ground beyond the land lived on)', claim: 'the land lived on holds the ground and LIVE metres every way about it before the scout walks out (grow.js); the ground is on the far piece the trip names; it lies within 160 m of {V} and 75 m from every settlement that stands' });
+rule('split-young', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} walked out from {V} to look at the ground {W}: ... / (the fire) "{V} was founded only N months ago. No party goes out from it before it has stood a year. Better to build here." / The restless carried it', claim: '(build 68, the second land) a settlement a party founded sends no founders, nor does its fire send the restless out, until a year from its founding: a trip for founders begun from it was begun a year or more after its fire was lit; no voice at its fire under that year offers new ground instead; one who says it was founded only N days (under 45) or N months (twelfths of the year) ago says so of a settlement a party founded under a year before, in those whole days or months' });
 rule('land-grew', { kind: 'event', sev: 'false', tpl: '(the land) the box of land lived on grew', claim: 'it grew outward only, by whole pieces, and no further than it takes to hold, LIVE metres every way, the ground that a party of a settlement is making for (a trip under way to ground beyond it)' });
 // (build 65.1) settlements past the rim, and the way of life as a reason to found (build 67: none is made in a world of
 // build 67, whose land grows instead: these hold for the lines a world kept by build 65.1 already has)
@@ -2617,6 +2618,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const first = S.next, r = tripHour(...a);
       for (const e of S.events.filter((x) => x.id >= first)) {
         if (e.type === 'scout') event('scout-went', anyone43(e.who[0]) || CHRON, e.text, scoutRes(e), null);
+        if (e.type === 'scout' && e.d && C.splitWait) { const t = trip43(e.d.trip); if (t && !t.kind) event('split-young', anyone43(e.who[0]) || CHRON, e.text, chkYoung68(S, S.villages.find((u) => u.id === t.v), t.t), null); }      // (build 68)
         if (e.type === 'scout' && e.d) { const t = trip43(e.d.trip); if (t && t.far) event('ground-far', anyone43(e.who[0]) || CHRON, e.text, chkFar67(S, t, S.villages.find((u) => u.id === t.v)), null); }
         if (e.type === 'exodus' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null);
         // (build 65.1) a party leaving for ground past the rim; and the purpose a party's way of life gave it
@@ -2631,9 +2633,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (C.worksRead && (S.gen || 1) >= 2) {
       const prop = F.propose; F.propose = (p, ...a) => { const g = p.gripe.room || 0, r = prop(p, ...a), v = vil(p), tg = v && v.telling; if (r !== false && tg && tg.debate && tg.by === p.id && tg.t === S.t) event('propose-why', p, `${p.name}: "${w.voiceWords(tg.voices[0], v.name, tg.debate, null)}"`, chkPropose65(S, C, v, tg.voices[0], g), null); return r; };
       const voice = F.voice; F.voice = (q, by, ...a) => { const v = vil(q), tg = v && v.telling, n0 = tg && tg.voices ? tg.voices.length : 0, r = voice(q, by, ...a), t2 = v && v.telling;
-        if (t2 && t2.voices && t2.voices.length > n0) { const c = t2.voices[t2.voices.length - 1], line = `${q.name}: "${w.voiceWords(c, v.name, t2.debate, t2.other)}"`; if (c[2] === 'other') event('other-why', q, line, chkOther65(S, q, c, v), null); else event('voice-why', q, line, chkVoice65(S, C, q, c, v, by), null); }
+        if (t2 && t2.voices && t2.voices.length > n0) { const c = t2.voices[t2.voices.length - 1], line = `${q.name}: "${w.voiceWords(c, v.name, t2.debate, t2.other)}"`; if (c[2] === 'other') event('other-why', q, line, chkOther65(S, q, c, v), null); else if (C.splitWait && (c[2] === 'young' || (c[2] === 'leave' && young68(S, v, S.t)))) event('split-young', q, line, chkVoice65(S, C, q, c, v, by, line), null); else event('voice-why', q, line, chkVoice65(S, C, q, c, v, by), null); }
         return r; };
-      const pd = F.proposed; F.proposed = (p, ...a) => { const first = S.next, r = pd(p, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'debate') event('debate-out', p, e.text, chkDebate65(S, e), null); return r; };
+      const pd = F.proposed; F.proposed = (p, ...a) => { const first = S.next, r = pd(p, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'debate') { event('debate-out', p, e.text, chkDebate65(S, e), null); if (C.splitWait && e.d && e.d.out === 'leave') event('split-young', p, e.text, chkYoung68(S, S.villages.find((u) => u.id === e.v), e.t), null); } return r; };
       const give = F.shareGive; F.shareGive = (p, id, hh, ...a) => { const b = S.buildings.find((x) => x.id === id), v = vil(p), pre = b && b.common ? shareCtx65(S, C, p, v, hh) : null, first = S.next, r = give(p, id, hh, ...a);
         for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'share') { event('share-said', p, e.text, chkShare65(S, b, pre, e), null); if (b.kind === 'fold') event('hay-said', p, e.text, hayDay65(S.t) ? null : ['not-hay-month', `day ${doy65(S.t)} of the year`], null); }
         return r; };
@@ -4527,6 +4529,17 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const b1 = chkGrew67(S7, was, now); S7.trips = []; const b2 = chkGrew67(S7, was, now); S7.trips = [t7]; const b3 = chkGrew67(S7, was, [-100, 0, 220, 140]), b4 = chkGrew67(S7, was, [10, 0, 110, 120]);
       ok('land-grew: the land grown to hold a party\'s ground and 60 m about it passes; grown with no party making for ground beyond it, grown further than that, or shrunk, fail (build 67)', b1 === null && b2?.[0] === 'no-reason' && b3?.[0] === 'too-much' && b4?.[0] === 'shrank', JSON.stringify([b1, b2, b3, b4]));
     }
+    { // (build 68) a settlement a party founded waits a year from its founding before it sends founders, on records made up for the test
+      const D = 24, v = { id: 3, name: 'Reedford', founded: 1000, parent: 1, x: 10, z: 10, pop: 12 }, root = { id: 1, name: 'Lakeby', founded: 0, parent: null, x: 90, z: 10, pop: 30 };
+      const S8 = { gen: 2, N: 120, land: { box: [0, 0, 120, 120] }, t: 1000 + 9 * D, villages: [root, v], trips: [], events: [] }, C8 = { splitWait: () => null, freeGround: () => null };
+      const y1 = chkYoung68(S8, v, 1000 + YEAR_H), y2 = chkYoung68(S8, v, 1000 + 9 * D), y3 = chkYoung68(S8, root, 9 * D), y4 = chkYoung68({ ...S8, gen: 1 }, v, 1000 + 9 * D);
+      ok('split-young: founders sent from Reedford a year after its founding, or from the first settlement (no party founded it) or in the first land, pass; sent 9 days after its founding fails (build 68)', y1 === null && y2?.[0] === 'young' && y3 === null && y4 === null, JSON.stringify([y1, y2, y3, y4]));
+      const q = { id: 7, name: 'Ada' }, said = (days) => `Ada: "Reedford was founded only ${ago68(days)} ago. No party goes out from it before it has stood a year. Better to build here."`;
+      const w1 = chkVoice65(S8, C8, q, [7, 'f', 'young', 1, 9], v, 5, said(9)), w2 = chkVoice65(S8, C8, q, [7, 'f', 'young', 1, 9], v, 5, said(60)), w3 = chkVoice65(S8, C8, q, [7, 'f', 'young', 1, 30], v, 5, said(30));
+      const S8b = { ...S8, t: 1000 + 400 * D }, w4 = chkVoice65(S8b, C8, q, [7, 'f', 'young', 1, 400], v, 5, said(400)), w5 = chkVoice65(S8, C8, q, [7, 'l', 'leave', 1, 100, 100, 'x'], v, 5), w6 = chkVoice65(S8b, C8, q, [7, 'l', 'leave', 1, 60, 100, 'x'], v, 5);
+      ok('split-young (voice): "Reedford was founded only nine days ago" nine days after its founding passes; said two months, or thirty days, or said when it has stood 400 days, fail; "There is free ground" at its fire under the year fails, and after it passes (build 68)', w1 === null && w2?.[0] === 'words' && w3?.[0] === 'days' && w4?.[0] === 'not-young' && w5?.[0] === 'young' && w6 === null, JSON.stringify([w1, w2, w3, w4, w5, w6]));
+      ok('split-young (words): nine days, a month at 45 days, eleven months at 360 days (build 68)', ago68(9) === 'nine days' && ago68(45) === 'a month' && ago68(360) === 'eleven months', JSON.stringify([ago68(9), ago68(45), ago68(360)]));
+    }
     if (RIM651 && FAR651) { // (build 65.1) settlements past the rim, and the way of life as a reason, on records made up for the test
       const Y = YEAR_H, D = 24, t = 3 * Y + 150 * D, N = 120, mkq = (id, o = {}) => ({ id, name: `P${id}`, village: 1, age: 30, sex: 'f', rel: {}, work: {}, kids: [], ...o });
       const people = [mkq(1, { work: { fish: 6 } }), mkq(2, { work: { fish: 5 } }), mkq(3, { work: { fish: 4, farm: 1 } }), mkq(4), mkq(5, { spouse: 2 }), mkq(6), mkq(7, { name: 'Wil' }), mkq(8, { name: 'Ada' })];
@@ -4603,9 +4616,11 @@ function chkPropose65(S, C, v, c, gripe) {
   if (gripe < 1) return ['no-gripe', `the room gripe was ${gripe.toFixed(2)}`];
   return null;
 }
-function chkVoice65(S, C, q, c, v, by) {
+function chkVoice65(S, C, q, c, v, by, line = null) {
   const [, side, key, , a] = c, two = 2 * YEAR_H;
   switch (key) {
+    case 'young': { const y = young68(S, v, S.t); if (!y) return ['not-young', `${v.name} was founded ${Math.floor((S.t - v.founded) / 24)} days ago${v.parent == null && !v.came ? ', and by no party' : ''}`]; const days = Math.floor((S.t - v.founded) / 24);
+      if (a !== days) return ['days', `${v.name} has stood ${days} days; said ${a}`]; if (line != null && !line.includes(`${v.name} was founded only ${ago68(days)} ago.`)) return ['words', `founded ${ago68(days)} ago`]; return side === 'f' ? null : ['side', side]; }
     case 'grudge': { const r = q.rel[by]?.a ?? 0; return a !== by ? ['who', 'the grudge named is not the one who put it'] : r < C.BAD ? null : ['no-grudge', `${q.name}'s regard for the one who put it is ${r.toFixed(2)}`]; }
     case 'hungry': return q.need.food < 0.35 ? null : ['not-hungry', `food need ${q.need.food.toFixed(2)}`];
     case 'noroof': return homeOf65(S, q) ? ['has-roof', `${q.name} has a home`] : null;
@@ -4613,7 +4628,8 @@ function chkVoice65(S, C, q, c, v, by) {
     case 'kids': { const n = q.kids.map((id) => S.people.find((x) => x.id === id && !x.gone)).filter((k) => k && k.age < 5).length; return n === a && n > 0 ? null : ['kids', `${q.name} has ${n} living children under five; said ${a}`]; }
     case 'hungry-past': { const e = S.events.slice().reverse().find((x) => x.type === 'famine' && x.v === v.id && S.t - x.t <= two); return e && Math.floor(e.t / YEAR_H) + 1 === a ? null : ['no-famine', e ? `the last famine line was in Year ${Math.floor(e.t / YEAR_H) + 1}` : 'no famine line within two years']; }
     case 'spoil': return (q.gripe.spoil || 0) > 0.3 ? null : ['no-spoil', `spoil gripe ${(q.gripe.spoil || 0).toFixed(2)}`];
-    case 'leave': { const [x, z] = [c[4], c[5]], near = [...S.villages.filter((u) => u.pop > 0), ...(S.rim || []).filter((R) => !R.gone)].find((u) => Math.hypot(u.x - x, u.z - z) < 75); if (near) return ['not-free', `${near.name} stands ${Math.hypot(near.x - x, near.z - z).toFixed(0)} m from it`];
+    case 'leave': { if (C.splitWait && young68(S, v, S.t)) return ['young', `${v.name} was founded ${Math.floor((S.t - v.founded) / 24)} days ago, under a year: no party goes out from it yet`];
+      const [x, z] = [c[4], c[5]], near = [...S.villages.filter((u) => u.pop > 0), ...(S.rim || []).filter((R) => !R.gone)].find((u) => Math.hypot(u.x - x, u.z - z) < 75); if (near) return ['not-free', `${near.name} stands ${Math.hypot(near.x - x, near.z - z).toFixed(0)} m from it`];
       // (build 65.1) ground past the rim, said so, on its side; and what it has for them, the ground having it
       if (outRim651(S, x, z) && (S.far || /^past the rim/.test(c[6] || '')) && c[6] !== `past the rim to the ${side651(S, x + 0.5, z + 0.5)}`) return ['side', `the ground lies past the rim to the ${side651(S, x + 0.5, z + 0.5)}`];
       return c[7] ? chkSpecTo651(S, C, c[7], x, z) : null; }
@@ -4841,6 +4857,13 @@ const SPEC651 = { water: ['open water to fish', 'fish the open water', 'fishers'
 const NEAR651 = { water: 'by it', flock: 'about it', fields: 'about it', wood: 'about it', stone: 'about it' };
 const kindOfNoun651 = (n) => Object.keys(SPEC651).find((k) => SPEC651[k][0] === n) || null;
 const kindOfTo651 = (n) => Object.keys(SPEC651).find((k) => SPEC651[k][1] === n) || null;
+// (build 68) a settlement a party founded, under a year from its founding at the hour at: see rule split-young
+const young68 = (S, v, at) => !!v && (S.gen || 1) >= 2 && (v.parent != null || !!v.came) && at - (v.founded || 0) < YEAR_H;
+const ago68 = (days) => (days < 45 ? (days <= 1 ? 'a day' : `${NUM(days)} days`) : ((m) => (m === 1 ? 'a month' : `${NUM(m)} months`))(Math.floor(days * 12 / 365)));
+function chkYoung68(S, v, at) {
+  if (!v) return ['no-village', 'not of a settlement'];
+  return young68(S, v, at) ? ['young', `${v.name} was founded ${Math.floor((at - v.founded) / 24)} days before, under a year: it sends no founders yet`] : null;
+}
 // (build 67) ground beyond the land's box that a party made for (town.js found, t.far): see rule ground-far
 function chkFar67(S, t, v) {
   const L = GROW67 ? GROW67.LIVE : 60, pk = `${Math.floor(t.x / 20)},${Math.floor(t.z / 20)}`;

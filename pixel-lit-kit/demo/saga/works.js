@@ -22,12 +22,12 @@
 //     line), name, open (the last hour it was opened), fed (the winter its hay was first fed out) }
 //   v.wk   the common work under way (its building id), or 0; v.lvW the work that gave the standing
 //   v.deb  the last debate: { t, k, out, why, next (not again before), ev, open: { by, k, t } while one is under way }
-import { best, dist, between } from './world.js?b=67';
-import { DAY, YEAR, ADULT, HELPS, calendarOf } from './clock.js?b=67';
-import { BUILD, stepsOf, needBy } from './build.js?b=67';
-import { num } from './legends.js?b=67';
-import { CAP, PILE, pileAt, yardSpot } from './work.js?b=67';
-import { LEVELS, lvOf, room } from './standing.js?b=67';
+import { best, dist, between } from './world.js?b=68';
+import { DAY, YEAR, ADULT, HELPS, calendarOf } from './clock.js?b=68';
+import { BUILD, stepsOf, needBy } from './build.js?b=68';
+import { num } from './legends.js?b=68';
+import { CAP, PILE, pileAt, yardSpot } from './work.js?b=68';
+import { LEVELS, lvOf, room } from './standing.js?b=68';
 
 // The works, by way of life: what each is called, what it keeps, the household's share, the rite at its dedication, and
 // the line its room is given by (plan 3.2, 3.6). All three meet the Hamlet's need: food for 30 through a winter.
@@ -55,6 +55,8 @@ const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} a
 
 // The words of a voice, from what is kept of it: [id, side, key, weight, ...facts]. Pure: the page and the tests read it.
 //   name(id) the name of anyone; V the settlement's name; w the work's kind; o the other work's kind (or null)
+// (build 68) how long ago, in words: whole days under 45 of them, else whole months (a twelfth of the year)
+export const agoWords = (days) => (days < 45 ? (days <= 1 ? 'a day' : `${num(days)} days`) : ((m) => (m === 1 ? 'a month' : `${num(m)} months`))(Math.floor(days * 12 / 365)));
 export function voiceWords(c, V, w, o, name) {
   const [, , k, , a, b, d] = c, W = WORKS[w], O = o ? WORKS[o] : null, R = LEVELS[0].room;
   switch (k) {
@@ -64,6 +66,7 @@ export function voiceWords(c, V, w, o, name) {
     case 'hungry-past': return `${V} went hungry in Year ${a}. I would not see another winter like it.`;
     case 'spoil': return 'I have watched good food spoil in the open.';
     case 'nofree': return 'There is no free ground left in the valley. Better to build here.';
+    case 'young': return `${V} was founded only ${agoWords(a)} ago. No party goes out from it before it has stood a year. Better to build here.`;      // (build 68)
     case 'canvas': return 'We still sleep under canvas. A roof of our own comes first.';
     case 'noroof': return 'We have no roof of our own. That comes first.';
     case 'hungry': return 'I am hungry now. The store comes first.';
@@ -227,6 +230,8 @@ export function installWorks(C) {
     if (mine && mine !== kind && tot >= 5) { const n = Math.round((q.work[SKILL[mine]] || 0) / tot * 10), land = C.leanOf(v).land; if (n >= 5 && LAND_OK[mine](land) && !wanting(v, WORK_OF[mine])) return [q.id, 'o', 'other', wt, n, KINDS.indexOf(mine)]; }
     // the restless young: free ground somewhere, or none
     if (q.age < 32 && q.g.zest + q.g.nerve > 1.1 && (h.kind !== 'hut' || q.g.zest > 0.75)) {
+      // (build 68) a settlement a party founded under a year ago sends no founders (town.js found()): the restless say so
+      const yw = C.splitWait(v); if (yw) return [q.id, 'f', 'young', wt, yw.days];
       const s = C.foundGround(v); if (s) return [q.id, 'l', 'leave', wt, s.x, s.z, s.rim ? `past the rim to the ${s.rim.side}` : groundWords(v, s.x, s.z), ...(s.spec ? [s.spec.to] : [])];      // (build 65.1: or past the rim; and why)
       return [q.id, 'f', 'nofree', wt];
     }

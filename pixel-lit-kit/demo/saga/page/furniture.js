@@ -14,17 +14,17 @@
 // top is flown into the part of the picture left free if it would be hidden.
 // It schedules nothing of its own: its once-a-second writes run on the page's frame (tick), and write only what changed;
 // a book is drawn again only when the key of what it shows (its stamp) changes, and otherwise only its live marks patched.
-import { UI, state, stage, ground2, wx } from './hub.js?b=67';
-import { createCardView, kindWord } from './cards.js?b=67';
-import { createClockPane } from './clockpane.js?b=67';
-import { createBelt } from './belt.js?b=67';
-import { createMap } from './map.js?b=67';
-import { createCoach } from './coach.js?b=67';
-import { createInView } from './inview.js?b=67';
-import { away, later } from './books.js?b=67';
-import { askNow } from './route.js?b=67';
-import { SEASONS } from '../world.js?b=67';
-import { story, followStory } from './camera.js?b=67';
+import { UI, state, stage, ground2, wx } from './hub.js?b=68';
+import { createCardView, kindWord } from './cards.js?b=68';
+import { createClockPane } from './clockpane.js?b=68';
+import { createBelt } from './belt.js?b=68';
+import { createMap } from './map.js?b=68';
+import { createCoach } from './coach.js?b=68';
+import { createInView } from './inview.js?b=68';
+import { away, later } from './books.js?b=68';
+import { askNow } from './route.js?b=68';
+import { SEASONS } from '../world.js?b=68';
+import { story, followStory } from './camera.js?b=68';
 
 export const layoutOf = (w, h) => (w > h && h <= 520 ? 'side' : w >= 1100 && h >= 600 ? 'board' : 'phone');
 // build 25's tab names, as the page and its tests still ask for them (saga.panel.show): the book that carries each

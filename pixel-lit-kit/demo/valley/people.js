@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a settlement's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph } from './dom.js?b=67';
-import * as tree from './tree.js?b=67';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph } from './dom.js?b=68';
+import * as tree from './tree.js?b=68';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------

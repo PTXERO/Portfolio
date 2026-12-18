@@ -1,15 +1,15 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=67';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=67';
-import { BUILD } from './build.js?b=67';
-import { num } from './legends.js?b=67';
-import { shapeVillage, shapeBuilding } from './shape.js?b=67';
-import { TENT, tentWear } from './far.js?b=67';
-import { liveRect, holds } from './grow.js?b=67';
-import { rimLifeKin } from './rim.js?b=67';
-import { CH } from './land.js?b=67';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=68';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=68';
+import { BUILD } from './build.js?b=68';
+import { num } from './legends.js?b=68';
+import { shapeVillage, shapeBuilding } from './shape.js?b=68';
+import { TENT, tentWear } from './far.js?b=68';
+import { liveRect, holds } from './grow.js?b=68';
+import { rimLifeKin } from './rim.js?b=68';
+import { CH } from './land.js?b=68';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -61,6 +61,9 @@ export function installTown(C) {
     const v = shapeVillage({ id: S.next++, name: two ? '' : townName(S, !S.villages.length), x, z, sx: x + 2.5, sz: z + 0.5, founded: S.t, parent: parent ? parent.id : null,
       stock: { wood: 0, stone: 0, ore: 0, thatch: 0, grain: 0, seed: 0, sheaf: 0, stew: 0, bread: 0, berries: 0, meat: 0, fish: 0, water: 0, wool: 0, cloth: 0, tools: 0, coats: 0 }, fuel: 0, pop: 0, head: 0, jobs: [], customs: [], cond: {}, has: {}, rel: {}, gather: null, alert: 0,
       px: x + 6, pz: z + 5, graves: 0, harvested: 0, color: S.villages.length % 6, attacks: 0, firsts: {} });
+    // (build 68, the second land) a settlement founded by a party waits a year from its founding before it sends founders
+    // of its own, as it waits a year after each party it sends: its founding is its last split (found(), splitWait)
+    if (two && (parent || trip)) v.lastSplit = v.founded;
     if (named) Object.assign(v, named);                                       // (build 67: a settlement past the rim taken up keeps its name: rimTakeUp)
     else if (two) C.nameVillage(v, parent, trip);                             // (build 63: named for its ground: names.js)
     while (S.villages.some((u) => u !== v && u.name === v.name)) v.name = townName(S, false);
@@ -1053,12 +1056,12 @@ export function installTown(C) {
     if (S.gen >= 2) {
       // (build 65: the restless carried it at the fire, works.js: a scout walks out now, whatever the season, if there is
       // ground; the party itself still waits for the harvest and the seed as any party does, depart())
-      if (restless) { if (S.t - (v.lastSplit || 0) < YEAR || settlingFrom(v) || (S.trips || []).some((t) => t.v === v.id && TRIP[t.st])) return null; }
+      if (restless) { if (S.t - lastSplitOf(v) < YEAR || settlingFrom(v) || (S.trips || []).some((t) => t.v === v.id && TRIP[t.st])) return null; }
       else
       // (build 65, the second land) no ceiling on settlements or people: a settlement pressed (pressing()) sends founders at any
       // standing, one trip at a time from each settlement, and never toward ground within APART of where another party
       // makes for (freeGround). A year between splits, the harvest and the seed, and the party of four grown ones stand.
-      if (!pressing(v, crowd) || S.t - (v.lastSplit || 0) < YEAR || settlingFrom(v) || (S.trips || []).some((t) => t.v === v.id && TRIP[t.st])) return;
+      if (!pressing(v, crowd) || S.t - lastSplitOf(v) < YEAR || settlingFrom(v) || (S.trips || []).some((t) => t.v === v.id && TRIP[t.st])) return;
     } else {
       if (v.pop < 22 || S.villages.filter((u) => u.pop > 0).length >= C.CAP || S.people.some((p) => p.settling) || S.t - (v.lastSplit || 0) < YEAR) return;
       if (v.pop < 30 && crowd < 2 && foodDays(v) > 30) return;
@@ -1076,6 +1079,24 @@ export function installTown(C) {
     return t;
   }
   C.foundNow = (v) => found(v, 0, true) || null;
+  // (build 68, the second land) the last split of a settlement: the last party it sent, else, for one a party founded, its
+  // founding (a world kept before build 68 holds 0 there until splitTakeUp writes it: the rule holds either way)
+  const foundedBy = (v) => v.parent != null || !!v.came;
+  function lastSplitOf(v) { return v.lastSplit || (S.gen >= 2 && foundedBy(v) ? v.founded || 0 : 0); }
+  // A settlement a party founded under a year ago sends no founders (found()); what is said of it, in whole days since its
+  // fire was lit: { days, young: true } while it is so, else null (works.js: the restless at its fire say so)
+  C.splitWait = (v) => {
+    if (!(S.gen >= 2) || !foundedBy(v) || lastSplitOf(v) !== (v.founded || 0) || S.t - (v.founded || 0) >= YEAR) return null;
+    return { days: Math.max(0, Math.floor((S.t - (v.founded || 0)) / DAY)), young: true };
+  };
+  // (build 68) the take-up of a world kept before build 68: a settlement a party founded whose last split is not on record
+  // (0) has its founding written as its last split. Returns the settlements so written, or null (the server's live(), and
+  // sim.js createSim as a world is opened).
+  C.splitTakeUp = () => {
+    if (!(S.gen >= 2)) return null; const done = [];
+    for (const v of S.villages) if (foundedBy(v) && !v.lastSplit && v.founded) { v.lastSplit = v.founded; done.push(v.name); }
+    return done.length ? done : null;
+  };
   const free0 = (v, s) => S.villages.every((u) => u.pop === 0 || dist(u.x, u.z, s.x, s.z) > 30) && dist(s.x, s.z, v.x, v.z) < 75 && L.occ[IX(s.x, s.z)] === 0 && T.path(v.sx, v.sz, s.x + 0.5, s.z + 0.5).length > 2;
   // (build 62, the second land) How far apart villages stand. A village's houses and fields reach out from its fire as it
   // grows: at five years nine in ten of a village's buildings lie within some 30 m of its fire (22 to 38 m over seeds 7,
@@ -1326,7 +1347,7 @@ export function installTown(C) {
       if (!R.lit && !R.folk.length && !on.length) continue;                          // (nobody came to it, nor is on the way)
       const mum = village(R.parent), years = R.lit && R.known ? R.known.years : 0, life = rimLifeKin(S.seed, R.id, R.folk, years);
       const v = newVillage(R.x, R.z, mum, t, { name: R.name, ...(R.named ? { named: R.named } : null), ...(R.tongue ? { tongue: R.tongue } : null) });
-      v.founded = R.lit || S.t; v.came = R.trip; v.went = R.went; v.why = 0; if (R.spec) v.spec = { ...R.spec };
+      v.founded = R.lit || S.t; v.lastSplit = v.founded; v.came = R.trip; v.went = R.went; v.why = 0; if (R.spec) v.spec = { ...R.spec };
       v.customs = mum ? JSON.parse(JSON.stringify(mum.customs.filter((c) => c.k !== 'taboo'))) : []; if (mum) { v.rel[mum.id] = 0.6; mum.rel[v.id] = 0.6; }
       for (const k in R.stock) v.stock[k] = (v.stock[k] || 0) + R.stock[k];
       if (t) t.u = v.id;

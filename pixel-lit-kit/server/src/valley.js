@@ -33,13 +33,13 @@
 // of the day's caps the valley rests (fails closed) until 00:00 UTC, and says so with an `x-resting` header the front
 // remembers on every path.
 import { DurableObject } from 'cloudflare:workers';
-import { createSim } from '../../demo/saga/sim.js?b=67';
-import { MS } from '../../demo/saga/clock.js?b=67';
-import { tally, nextHour } from '../../demo/saga/tally.js?b=67';
-import { hashText } from '../../demo/saga/stats.js?b=67';
-import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=67';
-import * as RC from '../../demo/saga/realclock.js?b=67';
-import { ties } from '../../demo/saga/ties.js?b=67';
+import { createSim } from '../../demo/saga/sim.js?b=68';
+import { MS } from '../../demo/saga/clock.js?b=68';
+import { tally, nextHour } from '../../demo/saga/tally.js?b=68';
+import { hashText } from '../../demo/saga/stats.js?b=68';
+import { calendarOf, YEAR } from '../../demo/saga/clock.js?b=68';
+import * as RC from '../../demo/saga/realclock.js?b=68';
+import { ties } from '../../demo/saga/ties.js?b=68';
 import { parse, LIMITS, utcDay, hit } from './proto.js';
 import { Ledger } from './ledger.js';
 import { Pools } from './pools.js';
@@ -336,6 +336,9 @@ export class Valley extends DurableObject {
     // (build 67) and a world of the second land still holding settlements past the rim as records (build 65.1) takes them up
     // here once, as lived land (town.js rimTakeUp), and is kept at once with them
     if ((S.gen || 1) >= 2 && this.sim.takeUpRim) { const took = this.sim.takeUpRim(); if (took) { console.log(`valley ${this.v.epoch}: settlements past the rim taken up as lived land at ${S.ms}: ${JSON.stringify(took)}`); await this.keep(false, true); } }
+    // (build 68) and one whose settlements founded by a party have no last split on record writes their founding there,
+    // once, so each waits a year from its founding before it sends founders (town.js splitTakeUp), and is kept at once
+    if ((S.gen || 1) >= 2 && this.sim.takeUpSplits) { const took = this.sim.takeUpSplits(); if (took) { console.log(`valley ${this.v.epoch}: founding written as the last split of ${took.join(', ')} at ${S.ms}`); await this.keep(false, true); } }
     if (this.real && this.v.state === 'growing') this.v.lead = Math.max(this.v.lead, RC.aligned(this.now(), this.v.opens));      // (the date it opens on moves on while it grows)
     let goal = this.goal(t0);
     while (S.ms < goal) {

@@ -18,35 +18,35 @@
 // 'world' (another world bound), 'away' ({ms, from}: time went by unwatched, from the line numbered `from`), 'skip'
 // (time let pass began or ended), 'shared' (how the shared valley stands), 'god' (a press on the shared valley, applied), 'look' (the picture step changed), 'drawn'
 // (a frame of the picture was drawn: name tags are moved then), 'valley' (the other valley is on the picture).
-import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=67';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=67';
-import { createKeeper } from '../saga/keep.js?b=67';
-import * as hub from '../saga/page/hub.js?b=67';
-import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=67';
-import * as P from '../saga/page/props.js?b=67';
-import { createLook } from '../saga/page/look.js?b=67';
-import * as sheetsMod from '../saga/page/sheets.js?b=67';
-import { sheet, sheetJobs } from '../saga/page/sheets.js?b=67';
-import * as groundview from '../saga/page/groundview.js?b=67';
-import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=67';
-import * as staticsMod from '../saga/page/statics.js?b=67';
-import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=67';
-import * as houseview from '../saga/page/houseview.js?b=67';
-import * as folkMod from '../saga/page/folk.js?b=67';
-import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=67';
-import * as beastsMod from '../saga/page/beasts.js?b=67';
-import { clearBeasts } from '../saga/page/beasts.js?b=67';
-import * as fx from '../saga/page/fx.js?b=67';
-import { clearStrokes, sign } from '../saga/page/fx.js?b=67';
-import * as weatherview from '../saga/page/weatherview.js?b=67';
-import * as beyond from '../saga/page/beyond.js?b=67';
-import * as clouds from '../saga/page/clouds.js?b=67';
-import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=67';
-import * as news from '../saga/page/news.js?b=67';
-import * as camera from '../saga/page/camera.js?b=67';
-import { bindWorld as tellOf } from '../saga/tell/base.js?b=67';
-import * as lines from '../saga/tell/lines.js?b=67';
-import { createAhead } from './ahead.js?b=67';
+import { createStage, freeScratch, createDayCycle } from '../../src/index.js?b=68';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from '../saga/sim.js?b=68';
+import { createKeeper } from '../saga/keep.js?b=68';
+import * as hub from '../saga/page/hub.js?b=68';
+import { sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance, picker, setShell } from '../saga/page/hub.js?b=68';
+import * as P from '../saga/page/props.js?b=68';
+import { createLook } from '../saga/page/look.js?b=68';
+import * as sheetsMod from '../saga/page/sheets.js?b=68';
+import { sheet, sheetJobs } from '../saga/page/sheets.js?b=68';
+import * as groundview from '../saga/page/groundview.js?b=68';
+import { makeGround, paintAll, softly } from '../saga/page/groundview.js?b=68';
+import * as staticsMod from '../saga/page/statics.js?b=68';
+import { falling, syncStatics, resync, setResync, clearStatics } from '../saga/page/statics.js?b=68';
+import * as houseview from '../saga/page/houseview.js?b=68';
+import * as folkMod from '../saga/page/folk.js?b=68';
+import { folk, queue, wanted, ahead as early1, baking, bakePerson, trimSheets, setCold, clearFolk } from '../saga/page/folk.js?b=68';
+import * as beastsMod from '../saga/page/beasts.js?b=68';
+import { clearBeasts } from '../saga/page/beasts.js?b=68';
+import * as fx from '../saga/page/fx.js?b=68';
+import { clearStrokes, sign } from '../saga/page/fx.js?b=68';
+import * as weatherview from '../saga/page/weatherview.js?b=68';
+import * as beyond from '../saga/page/beyond.js?b=68';
+import * as clouds from '../saga/page/clouds.js?b=68';
+import { bindWeather, watchSky, snowFell, setSnow } from '../saga/page/weatherview.js?b=68';
+import * as news from '../saga/page/news.js?b=68';
+import * as camera from '../saga/page/camera.js?b=68';
+import { bindWorld as tellOf } from '../saga/tell/base.js?b=68';
+import * as lines from '../saga/tell/lines.js?b=68';
+import { createAhead } from './ahead.js?b=68';
 
 const BUILD = 65, DAYMS = 24 * MS, MOST = YEAR * MS;
 // the picture's modules, in the order saga.js makes them ready (page/manifest.js, without the furniture)
