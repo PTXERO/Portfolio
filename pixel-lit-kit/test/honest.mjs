@@ -301,6 +301,11 @@ rule('rim-founded', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} led N p
 rule('rim-news', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came back to {V} from {U}, past the rim to the {SIDE}: N people live there now; since word last came, B were born there and D died there. They sent G fish back with him: {U} was founded to fish the open water {Q} saw there.', claim: 'N, B and D are as the settlement\'s own rules (rim.js rimLife, the same reckoning for page and checker) give them for the whole years since its fire was lit, B and D since the last word; {P} is home, kin or friend of one who went; G is two for each grown one there (twenty at most), of its way of life\'s good, and went into {V}\'s store; the purpose is the one it was founded for' });
 rule('spec-why', { kind: 'event', sev: 'false', tpl: '(scout, voice, exodus, founding) only N grown trees stand within easy reach of {V}, and there is wood to cut there / there is open water to fish there for the N fishers of {V} / I fish, and there is open water to fish there / to fish the open water ({Q} saw there | by it)', claim: 'the want is so (trees within reach under ten more than {V}\'s people; stone under 60 left within reach; two short harvests in two years; no water within 60 m and the fishers counted), or the N grown ones whose own hours go most to that way are counted and {V} leans another way; and the ground the trip goes to has it as the checker reads the land (valley: water within 6 m, under 12 grown trees, soil 0.6, 30 trees, 4 rock tiles; past the rim: the piece\'s record and the land there); past the rim, {Q} is the one who first saw that piece' });
 rule('spec-gift', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} set out from {V} with N fish for {U}: {V} was founded from {U} to fish the open water by it, and had fish to spare.', claim: '{V} was founded from {U} for that way of life; N (four to twelve) is within what {V} has spare by its own needs (food beyond 60 days for all who eat there; half its wool; wood and stone as a kin gift reckons them); ninety days since the last; {V}\'s regard for {U} over 0.3' });
+// (build 69, the second land) the second common work: a hall, a net loft or a shearing barn; the team on the ropes; under its roof in bad weather
+rule('second-why', { kind: 'event', sev: 'false', tpl: '(the fire) {P}, putting a hall (a net loft, a shearing barn) to {V}: "We are N under R roofs, and the store holds D days\' food. A hamlet is full at 30."', claim: 'N, R and D by the checker\'s own count; {V} is a Hamlet (by its own first work, dedicated, or by a storehouse counted at the take-up) with 27 or more that has stood 120 days; every grown one has a roof; D is 30 or more; the woodpile holds at least half of what the season\'s fires want laid by; stone enough is to be had (rock within reach and stone put by); a hall where there is a shrine, a standing stone or a festival kept, a net loft where a grown one fishes at 4 or better, a shearing barn where there is a pen or a fold; the proposer\'s room gripe had grown to 1' });
+rule('heave-who', { kind: 'event', sev: 'false', tpl: '(chronicle) {A}, {B} and N others dragged the three pairs of crucks to the ground on ropes (heaved the crucks upright on ropes) for the hall at {V}.', claim: 'everyone counted was seen by the checker finishing a spell of that very act (haul, heave) at that step of that work, within 9 m of it; those named are of them; the count of the others is the rest; the step is done' });
+rule('indoors-why', { kind: 'event', sev: 'false', tpl: 'sit in the hall a while · it was raining, and the hall had a roof / tell {T} · {P} was there in the hall / Going to sit in the hall, out of the rain. / Sitting in the hall. / Keeping {F}. In the hall, out of the snow. / join the feast · all {V} was gathering in the hall, out of the rain / Going to tell {T} in the hall, out of the rain: ... / Telling {T} to N in the hall. / Told {T} in the hall.', claim: 'the settlement has raised and dedicated that second work, and it stands; the weather is what is said as it is said (rain; snow; cold: clear and under -2 degrees); one said to be in it is under its roof' });
+rule('split-sent', { kind: 'event', sev: 'false', tpl: '(the fire) "A party went out from {V} only four months ago. No other goes before a year has passed. Better to build here." / "There is free ground ..." / The restless carried it / (chronicle) {P} walked out from {V} to look at the ground', claim: '(build 69, the second land) a settlement that sent a party under a year ago sends no other: the wait said is the whole days (months) since that party left; nobody at its fire says "There is free ground" meanwhile, the restless do not carry it, and no scout walks out from it' });
 rule('raise-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} raised its granary and is a Hamlet now. Room for 30: the granary holds a winter\'s corn for 30. {P} tipped the first sack into the bins. Guests came from {U}.', claim: 'the work stands finished; {V} is a Hamlet now and was a Camp; {P} stood at the work as the rite was done; each guest settlement thinks well of {V} or gave to the work' });
 rule('reserve-open', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} opened the granary: the store was empty in the 3rd week of winter. / {V} began to feed the flock from the hay barn in the 2nd week of winter: N sheep, and hay for about D days.', claim: 'the store held under a measure of food as it was opened, and the week and season are the calendar\'s; the flock is fed out only in winter, and N and D are the flock and the hay as they were' });
 rule('steward-tally', { kind: 'event', sev: 'false', tpl: '(a thought) The granary holds N measures of grain: about D days for E. / The barn holds N bundles of hay: enough for about D days for S sheep.', claim: 'N is what is kept in the work, E who eat at that settlement, S its sheep, and D follows from them' });
@@ -1392,7 +1397,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   function chkNamed(p, m, text) {
     const tm = text.match(RE_TEND); if (tm && tm[1] === tm[2]) return chkTend(p, tm[1]);
     if (REMOTE.test(text) || COVERED.test(text) || ASKED.test(text)) return null;
-    return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.'));      // (a tale's title is no claim about where the one it names is now)
+    // (build 69: what one says aloud at a debate, 'Speaking for it: "..."', is a quote too: who it names need not be at
+    // the fire ("There is bad blood between Cose and me."), and voice-why reads every word of it as it is said)
+    if (/^Speaking (?:for|against) [^:]+: ".*"$/.test(text)) return null;
+    return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.').replace(/^(Going to tell|Telling|Told) .+? ((?:to \S+ )?in the (?:hall|net loft|shearing barn))\b/, '$1 it $2'));      // (a tale's title is no claim about where the one it names is now)
   }
   // In plain sight of p: awake, out of doors, within 30 m by day and 15 m in the dark (a centimetre inside it: one crossing
   // into sight this very millisecond has not been seen by the sim yet either; the "seen" claims are read with a centimetre
@@ -1460,6 +1468,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     { id: 'row-names', re: RE_ROW, f: (p, m) => chkDoorNames(p, m, rowPre(m)) }, { id: 'row-all', re: RE_ROW, f: (p, m) => chkDoorAll(p, m, rowPre(m)) },
     { id: 'door-near', re: /^Sitting at .+ door.*, near the (fire|hearth)\.$/, f: (p, m) => { const v = vil(p); if (!v) return ['no-village', brief(p, p)]; const sp = p.task && p.task.spot, a = sp && sp.length > 3 && sp[0].startsWith('door:') ? [sp[2], sp[3]] : at(p), d = dist(a, hearth(v));
       return d >= 6.05 ? ['far', `${p.name}'s place is ${f1(d)} m from the hearth`] : (v.fuel > 0) !== (m[1] === 'fire') ? [v.fuel > 0 ? 'fire-burns' : 'fire-out', `the fire ${v.fuel > 0 ? 'burns' : 'is out'}`] : null; } },
+    { id: 'indoors-why', re: /^(?:Sitting|Told .+) in the (hall|net loft|shearing barn)\.$/, f: (p, m) => chkIndoors69(S, vil(p), m[1], null, p) },      // (build 69)
     { id: 'indoors-line', re: /^(?:Sitting indoors|Warming up indoors|Sheltering indoors from the (?:wolves|storm|lightning))\.$/, f: (p) => (p.in && !(p.io && p.io[1] < 0) ? null : ['out-of-doors', `${doingOf(p)}${p.io ? ', in a doorway' : ''}`]) },
     { id: 'cold-line', re: /^Cold to the bone\./, f: chkCold }, { id: 'cold-fire-out', re: /^Cold, and the fire is out\./, f: chkColdOut },
     { id: 'waiting-for', re: /^Waiting for (\S+) at (?:his|her) door\.$/, f: (p, m) => { const q = named(m[1], p), t = p.task, st = t && t.steps.find((x) => x[0] === 'fx' && x[1] === 'call'); if (!q || !st) return null; return q.in === st[3] && !q.io ? ['at-home', `${brief(q, p)}, in at home`] : !q.in && !q.leg && dist(p, q) < 3.4 ? ['at-the-door', brief(q, p)] : null; } },
@@ -1504,6 +1513,11 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (C.blessAt && (m = text.match(/^A blessing came down on (.+)\. Our work goes faster until (\d\d:\d\d)\.$/))) { const v = vil(p), b = v && v.bless; event('bless-mind', p, text, !v || v.name !== m[1] ? ['not-theirs', `${p.name} is of ${v ? v.name : 'no village'}`] : !b || b.from !== S.ms ? ['no-blessing', `no blessing came down on ${v.name} now`] : p.asleep || dist(p, hearth(v)) >= 30 ? ['not-seen', `${p.name} was ${p.asleep ? 'asleep' : `${Math.round(dist(p, hearth(v)))} m from its fire`}`] : m[2] !== hm56(b.until) ? ['until', hm56(b.until)] : null, e); }
     if (C.tripHour && (m = text.match(/^Staying in (.+?): (.+)\.$/))) event('stay-said', p, text, chkStay43(p, m), e);      // (build 43)
     if (C.worksRead && /^Not carrying /.test(text)) event('hold-why', p, text, chkHold65(S, C, vil(p), text), e);      // (build 65)
+    // (build 69) under the great roof: going in to sit, a gathering kept there, a tale told there
+    if (C.worksRead && (m = text.match(/^(?:Nothing pressing\. )?Going to sit in the (hall|net loft|shearing barn), out of the (rain|snow|cold)\.$/))) event('indoors-why', p, text, chkIndoors69(S, vil(p), m[1], m[2], null), e);
+    else if (C.worksRead && (m = text.match(/ In the (hall|net loft|shearing barn), out of the (rain|snow|cold)\.$/))) event('indoors-why', p, text, chkIndoors69(S, vil(p), m[1], m[2], null), e);
+    else if (C.worksRead && (m = text.match(/^Going to tell .+? in the (hall|net loft|shearing barn)(?:, out of the (rain|snow|cold))?: /))) event('indoors-why', p, text, chkIndoors69(S, vil(p), m[1], m[2] || null, p), e);
+    else if (C.worksRead && (m = text.match(/^Telling .+ in the (hall|net loft|shearing barn)\.$/))) event('indoors-why', p, text, chkIndoors69(S, vil(p), m[1], null, p), e);
     if (C.worksRead && (m = text.match(RE_TALLY65))) event('steward-tally', p, text, chkTally65(S, C, vil(p), m), e);
     if (C.knowsSick && (m = text.match(RE_APART45))) event('apart-said', p, text, chkApart45(p, m), e);      // (build 45)
     if (C.knowsSick && (m = text.match(RE_KINBY45))) event('kin-by-sick', p, text, chkKinBy45(p, m), e);
@@ -1576,7 +1590,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if ((m = text.match(/^(\S+) has begun a tale\. Mine can wait\.$/))) { const t = named(m[1], p), v = vil(p), tg = v && v.telling; event('begun-tale', p, text, t && tg && tg.by === t.id && tg.until > S.t ? null : ['not-telling', t ? brief(t, p) : `nobody called ${m[1]}`], e); }
     if (RE_SOLO.test(text) && playing(p)) event('play-solo-said', p, text, chkSolo(p, text), e);
     // "Had a word with Asa at her work." / "Had words with Asa in passing.": the one talked to was busy, as said
-    if ((m = text.match(/^Had (?:a word|words) with (\S+) (in passing|at (?:his|her) work|as (?:he|she) (?:told a tale|listened to a tale))\.$/)) && text === p.say) { const q = named(m[1], p), busy = q && busyWas(q); event('busy-word', p, text, !q ? ['no-such-person', m[1]] : busy === BUSYSAID[m[2].replace(/\bhe\b/, 'she').replace(/\bhis\b/, 'her')] ? null : ['not-so', brief(q, p)], e); }
+    if ((m = text.match(/^Had (?:a word|words) with (\S+) (in passing|at (?:his|her) work|as (?:he|she) (?:told a tale|listened to a tale))\.$/)) && text === p.say) { const q = named(m[1], p), busy = q && busyWas(q, p); event('busy-word', p, text, !q ? ['no-such-person', m[1]] : busy === BUSYSAID[m[2].replace(/\bhe\b/, 'she').replace(/\bhis\b/, 'her')] ? null : ['not-so', brief(q, p)], e); }
     // (a talk that was seen is said in the past tense as it ends, when the other may already have gone on to something
     // else; both were free when it began, or it would not have been seen: so it is the talk said in passing that is read here)
     if ((m = text.match(/^(?:A good talk with|Words with|Had a good talk with|Had words with|Had a word with) (\S+)\.$/)) && text === p.say) { const st = p.task && p.task.steps[p.task.i], ended = st && st[0] === 'fx' && st[1] === 'talked', q = named(m[1], p), busy = !ended && q && busyOf(q); event('talk-while-busy', p, text, busy ? [busy, brief(q, p)] : null, e); }
@@ -1588,10 +1602,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
     if ((m = text.match(/^Told (.+)\. (?:(One) was|(\S+) were) listening\.$/))) {
       const n = m[2] ? 1 : WORDS.indexOf(m[3].toLowerCase()) >= 0 ? WORDS.indexOf(m[3].toLowerCase()) : +m[3];
-      const ears = S.people.filter((q) => q !== p && !q.gone && !q.in && !q.asleep && q.age >= 4 && cheb(p, q) < 7), list = ears.filter((q) => q.task && q.task.k === 'listen' && saysName(q, p));
+      const ears = S.people.filter((q) => q !== p && !q.gone && (p.in && roof69(S, vil(p))?.id === p.in ? q.in === p.in : !q.in && cheb(p, q) < 7) && !q.asleep && q.age >= 4), list = ears.filter((q) => q.task && q.task.k === 'listen' && saysName(q, p));      // (build 69: told under the great roof, to those under it)
       event('told-n-listening', p, text, n > list.length ? ['counted-bystanders', `${list.length} were listening; also counted: ${ears.filter((q) => !list.includes(q)).map((q) => `${q.name} (${doingOf(q)})`).join(', ')}`] : null, e);
     }
-    if ((m = text.match(/^Telling (.+) to (\S+) at the fire\.$/))) pending.push({ p, n: WORDS.indexOf(m[2]) >= 0 ? WORDS.indexOf(m[2]) : +m[2], text, e, t: S.ms });
+    if ((m = text.match(/^Telling (.+) to (\S+) (?:at the fire|in the (?:hall|net loft|shearing barn))\.$/))) pending.push({ p, n: WORDS.indexOf(m[2]) >= 0 ? WORDS.indexOf(m[2]) : +m[2], text, e, t: S.ms });
     if ((m = text.match(/^Asked (\S+) for a tale\.$/))) askedFor.push({ p, name: m[1], ms: S.ms, text, e });
     if (AGO.test(text) && STOREISH.test(text)) { event('ago-true', p, text, chkAgo(p, text), e); keepSaid(p, text); }
     else if (bareLook(text)) { event('ago-true', p, text, chkBare(p, p.seen ? p.seen.t : -1e9, S.t), e); keepSaid(p, text); }
@@ -1609,9 +1623,14 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // for it (talkStep), and is thought of as it ends; what they take up again after it is what they were at: the walk goes
   // on along the same way, the work is gone back to. One not just out of a talk is read as they are.)
   const kindBusy = (t) => t.k === 'tell' ? 'telling-a-tale' : t.k === 'listen' ? 'listening-to-a-tale' : !LEISURE.has(t.k) && t.k !== 'eat' ? 'working' : null;
-  function busyWas(q) {
+  function busyWas(q, by = null) {
     const t = q.task; if (!t) return busyOf(q); let i = t.i; const st = t.steps[i];
     if (st && st[0] === 'do' && (st[2] === 'talk' || st[2] === 'fight')) i++;
+    // (build 69: one stopped a stride short of where they were going has walked on and sat down by the time the other's
+    // line is read, two seconds later: the word with the one who says it (by) is then a step or two back in the same
+    // task, with nothing done since but the rest of the walk. Seen in seed 42 on day 937, where the rule read the one
+    // stopped on her way to the fire as sitting at it)
+    if (by && !(t.steps[i] && t.steps[i][0] === 'fx' && t.steps[i][1] === 'talked')) { for (let j = Math.min(t.i, t.steps.length) - 1; j >= 0; j--) { const x = t.steps[j]; if (x[0] === 'do') break; if (x[0] === 'fx' && x[1] === 'talked') { if (typeof x[2] === 'string' && x[2].includes(by.name)) i = j; break; } } }
     if (!(t.steps[i] && t.steps[i][0] === 'fx' && t.steps[i][1] === 'talked')) return busyOf(q);
     for (let k = i + 1; k < t.steps.length; k++) { const x = t.steps[k]; if (x[0] === 'fx' || x[0] === 'face') continue; if (x[0] === 'go') return 'walking-past'; break; }
     return kindBusy(t);
@@ -1717,6 +1736,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         event('why-pal-about', p, line, res, list);
         if (m[2] === 'playing') event('why-game-ending', p, line, res ? null : ending, list);
       }
+      else if ((m = why.match(/^it (?:is|was) (raining|snowing|bitter cold), and the (hall|net loft|shearing barn) (?:has|had) a roof$/))) event('indoors-why', p, line, chkIndoors69(S, vil(p), m[2], { raining: 'rain', snowing: 'snow', 'bitter cold': 'cold' }[m[1]], null), list);      // (build 69)
+      else if ((m = why.match(/^all (.+) (?:is|was) gathering in the (hall|net loft|shearing barn), out of the (rain|snow|cold)$/))) { const v = vil(p), g = v && v.gather; event('indoors-why', p, line, v && m[1] !== v.name ? ['other-village', `${p.name} lives in ${v.name}, not ${m[1]}`] : !g || S.t < g.at || S.t >= g.until ? ['no-gathering', 'the settlement keeps nothing now'] : chkIndoors69(S, v, m[2], m[3], null), list); }
       else if ((m = why.match(/^all (.+) (?:is|was) gathering$/))) { const v = vil(p), g = v && v.gather, k = label.replace(/^join the /, ''); event('why-everyone-there', p, line, v && m[1] !== v.name ? ['other-village', `${p.name} lives in ${v.name}, not ${m[1]}`] : !g ? ['no-gathering', 'the village keeps nothing now'] : g.kind !== k ? ['other-gathering', `the village keeps a ${g.kind}`] : S.t < g.at || S.t >= g.until ? ['not-now', `the ${g.kind} is from ${clock(g.at)} to ${clock(g.until)}; it is ${clock(S.t)}`] : null, list); }
       else if (/^I (?:have|had) hardly spoken to anyone$/.test(why)) { const last = [...p.mind].reverse().find((x) => TALKED.test(x[1])), ago = last ? (S.ms - last[0]) / MS : 1e9; event('why-hardly-spoken', p, line, n.social > 0.7 ? ['company-full', `company ${f1(n.social)}${last ? `; "${last[1]}" ${f1(ago)} h ago` : ''}`] : ago < 2 ? ['talked-lately', `"${last[1]}" ${f1(ago)} h ago`] : null, list); }
       else if (why === 'I could do with company') event('why-company', p, line, n.social >= 0.7 ? ['company-full', `company ${f1(n.social)}`] : null, list);
@@ -1729,6 +1750,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           : m[1] === 'burning low' ? (f >= 1.2 ? ['burning-well', `the fire had fuel ${f1(f)}`] : null)
           : f < 1.2 ? ['burning-low', `the fire had fuel ${f1(f)}, under 1.2`] : f >= need ? ['lasts-the-evening', `the fire had fuel ${f1(f)} at ${f1(c.h)} h, enough to ${need > 1.2 ? 'last until half past ten' : 'need no feeding'}`] : null, list);
       }
+      else if ((m = why.match(/^(\S+) (?:is|was) there in the (hall|net loft|shearing barn)$/))) { const q = named(m[1], p); event('indoors-why', p, line, chkThere69(S, vil(p), m[2], p, q, m[1]), list); }      // (build 69)
       else if ((m = why.match(/^(\S+) (?:is|was) there at the fire$/))) { const q = named(m[1], p), v = vil(p), h = v && hearth(v), a = q && at(q); event('why-at-fire', p, line, !q ? ['no-such-person', m[1]] : q.asleep || q.in ? ['not-about', brief(q, p)] : Math.abs(a[0] - h[0]) >= 6.6 || Math.abs(a[1] - h[1]) >= 6.6 ? ['not-at-fire', `${brief(q, p)}; ${f1(dist(q, h))} m from the hearth`] : null, list); }
       else if (label === 'sit at my own door' && why !== 'to sit a while at my own door') {
         const res = chkDoorWhy(p, why); if (res) { event('door-seen', p, line, res.seen, list); if (res.quiet !== undefined) event('quiet-door', p, line, res.quiet, list); else event('door-company', p, line, res.named, list); }
@@ -2422,7 +2444,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (part === 'name') {
       const want = {
         founded: () => f.founded.length && a.base === `the year ${and47(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`,
-        raised: () => f.raised.length && a.base === `the year ${f.raised[0][0]} raised its ${{ granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn' }[f.raised[0][1]]}`,      // (build 65)
+        raised: () => f.raised.length && a.base === `the year ${f.raised[0][0]} raised its ${{ granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn', hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[f.raised[0][1]]}`,      // (build 65)
         star: () => f.star && a.base === (f.star > 1 ? 'the year the stars fell' : 'the year the star fell'),
         raiding: () => f.raids >= 12 && a.base === 'the raiding year',
         war: () => f.wars.some(([x, y]) => a.base === `the year ${x} and ${y} went to war`),
@@ -2583,7 +2605,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     'pitch a tent for the night': ['far', 'farfell'], 'pitch a tent at the camp': ['far'], 'strike the tent': ['far'],      // (build 62) 'walk back in over the rim': ['far'], 'tell of the land past the rim': ['tell'],
     'sleep at the camp': ['far'], 'fell a tree at the camp': ['far'], 'walk home from the camp': ['far'], 'put the logs on the pile': ['farhaul'],
   };
-  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^put an? .+ to .+ at the fire$/.test(label) ? ['tell'] : label === 'dedicate the work' ? ['feast'] : /^bury /.test(label) ? ['bury'] : /^sit apart from /.test(label) ? ['social', 'warm'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^say sorry to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
+  const expectK = (label) => FIXED[label] || (/^tell /.test(label) ? ['tell'] : /^join the /.test(label) ? ['feast'] : /^feed the fire for the /.test(label) ? ['stoke'] : /^mark out ground for /.test(label) ? ['found'] : /^put an? .+ to .+ at the fire$/.test(label) ? ['tell'] : /^sit in the (?:hall|net loft|shearing barn) a while$/.test(label) ? ['idle'] : label === 'dedicate the work' ? ['feast'] : /^bury /.test(label) ? ['bury'] : /^sit apart from /.test(label) ? ['social', 'warm'] : /^call on /.test(label) ? ['idle'] : /^go over to /.test(label) ? ['idle'] : /^say sorry to /.test(label) ? ['idle'] : /^go out to /.test(label) ? ['idle'] : jobK.has(label) ? [jobK.get(label)] : kindsSeen.has(label) ? [label] : null);
   const OTHERS = new Set(['listen', 'flee', 'fight', 'settle', 'star', 'sulk']);
 
   // ---- deeds, watched as they happen (each wrapper reads, then calls the real one with the same arguments) ----
@@ -2619,6 +2641,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       for (const e of S.events.filter((x) => x.id >= first)) {
         if (e.type === 'scout') event('scout-went', anyone43(e.who[0]) || CHRON, e.text, scoutRes(e), null);
         if (e.type === 'scout' && e.d && C.splitWait) { const t = trip43(e.d.trip); if (t && !t.kind) event('split-young', anyone43(e.who[0]) || CHRON, e.text, chkYoung68(S, S.villages.find((u) => u.id === t.v), t.t), null); }      // (build 68)
+        if (e.type === 'scout' && e.d && C.sentWait && (S.gen || 1) >= 2) { const t = trip43(e.d.trip); if (t && !t.kind) event('split-sent', anyone43(e.who[0]) || CHRON, e.text, chkSent69(S, S.villages.find((u) => u.id === t.v), t.t), null); }      // (build 69)
         if (e.type === 'scout' && e.d) { const t = trip43(e.d.trip); if (t && t.far) event('ground-far', anyone43(e.who[0]) || CHRON, e.text, chkFar67(S, t, S.villages.find((u) => u.id === t.v)), null); }
         if (e.type === 'exodus' && e.d && e.d.go) for (const [q, words, res] of journey43(e)) event('journey-why', q || CHRON, `${q ? q.name : '?'}: ${words}`, res, null);
         // (build 65.1) a party leaving for ground past the rim; and the purpose a party's way of life gave it
@@ -2631,11 +2654,11 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // (build 65) the first common work: the proposal and each voice as spoken, the outcome, the shares, the kin gifts, the
     // dedication, the reserve opened, the hay
     if (C.worksRead && (S.gen || 1) >= 2) {
-      const prop = F.propose; F.propose = (p, ...a) => { const g = p.gripe.room || 0, r = prop(p, ...a), v = vil(p), tg = v && v.telling; if (r !== false && tg && tg.debate && tg.by === p.id && tg.t === S.t) event('propose-why', p, `${p.name}: "${w.voiceWords(tg.voices[0], v.name, tg.debate, null)}"`, chkPropose65(S, C, v, tg.voices[0], g), null); return r; };
+      const prop = F.propose; F.propose = (p, ...a) => { const g = p.gripe.room || 0, r = prop(p, ...a), v = vil(p), tg = v && v.telling; if (r !== false && tg && tg.debate && tg.by === p.id && tg.t === S.t) { const line = `${p.name}: "${w.voiceWords(tg.voices[0], v.name, tg.debate, null)}"`; if (WORKS65[tg.debate] && WORKS65[tg.debate][4] === 2) event('second-why', p, line, chkPropose69(S, C, v, tg.voices[0], g, tg.debate, line), null); else event('propose-why', p, line, chkPropose65(S, C, v, tg.voices[0], g), null); } return r; };
       const voice = F.voice; F.voice = (q, by, ...a) => { const v = vil(q), tg = v && v.telling, n0 = tg && tg.voices ? tg.voices.length : 0, r = voice(q, by, ...a), t2 = v && v.telling;
-        if (t2 && t2.voices && t2.voices.length > n0) { const c = t2.voices[t2.voices.length - 1], line = `${q.name}: "${w.voiceWords(c, v.name, t2.debate, t2.other)}"`; if (c[2] === 'other') event('other-why', q, line, chkOther65(S, q, c, v), null); else if (C.splitWait && (c[2] === 'young' || (c[2] === 'leave' && young68(S, v, S.t)))) event('split-young', q, line, chkVoice65(S, C, q, c, v, by, line), null); else event('voice-why', q, line, chkVoice65(S, C, q, c, v, by), null); }
+        if (t2 && t2.voices && t2.voices.length > n0) { const c = t2.voices[t2.voices.length - 1], line = `${q.name}: "${w.voiceWords(c, v.name, t2.debate, t2.other)}"`; if (c[2] === 'other') event('other-why', q, line, chkOther65(S, q, c, v), null); else if (C.sentWait && (c[2] === 'sent' || (c[2] === 'leave' && sent69(S, v, S.t)))) event('split-sent', q, line, chkVoice65(S, C, q, c, v, by, line, t2.debate), null); else if (C.splitWait && (c[2] === 'young' || (c[2] === 'leave' && young68(S, v, S.t)))) event('split-young', q, line, chkVoice65(S, C, q, c, v, by, line), null); else event('voice-why', q, line, chkVoice65(S, C, q, c, v, by, null, t2.debate), null); }
         return r; };
-      const pd = F.proposed; F.proposed = (p, ...a) => { const first = S.next, r = pd(p, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'debate') { event('debate-out', p, e.text, chkDebate65(S, e), null); if (C.splitWait && e.d && e.d.out === 'leave') event('split-young', p, e.text, chkYoung68(S, S.villages.find((u) => u.id === e.v), e.t), null); } return r; };
+      const pd = F.proposed; F.proposed = (p, ...a) => { const first = S.next, r = pd(p, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'debate') { event('debate-out', p, e.text, chkDebate65(S, e), null); if (C.splitWait && e.d && e.d.out === 'leave') event('split-young', p, e.text, chkYoung68(S, S.villages.find((u) => u.id === e.v), e.t), null); if (C.sentWait && e.d && e.d.out === 'leave') event('split-sent', p, e.text, chkSent69(S, S.villages.find((u) => u.id === e.v), e.t), null); } return r; };
       const give = F.shareGive; F.shareGive = (p, id, hh, ...a) => { const b = S.buildings.find((x) => x.id === id), v = vil(p), pre = b && b.common ? shareCtx65(S, C, p, v, hh) : null, first = S.next, r = give(p, id, hh, ...a);
         for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'share') { event('share-said', p, e.text, chkShare65(S, b, pre, e), null); if (b.kind === 'fold') event('hay-said', p, e.text, hayDay65(S.t) ? null : ['not-hay-month', `day ${doy65(S.t)} of the year`], null); }
         return r; };
@@ -2643,7 +2666,13 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'kingift') { event('kin-gift-spare', p, e.text, e.d.n <= sp ? null : ['not-spare', `${v.name} had ${sp} ${res} spare by its own needs; ${e.d.n} were taken`], null); event('kin-gift-why', p, e.text, chkKinWhy65(S, C, v, u, res, wt, e), null); }
         return r; };
       const wh = C.worksHour; C.worksHour = (...a) => { const first = S.next, r = wh(...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'standing') event('raise-said', CHRON65, e.text, chkRaise65(S, C, e), null); return r; };
-      const ded = F.dedicate; F.dedicate = (p, ...a) => { const first = S.next, r = ded(p, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'standing') event('raise-said', p, e.text, chkRaise65(S, C, e, p, dist), null); return r; };
+      const ded = F.dedicate; F.dedicate = (p, ...a) => { const brand = !!(p.carry && p.carry[0] === 'brand') && brands69.has(p.id), first = S.next, r = ded(p, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'standing') event('raise-said', p, e.text, chkRaise65(S, C, e, p, dist, brand), null); return r; };
+      // (build 69) a brand seen lifted from a fire that burns; and the team on the ropes, each seen at the act as their hours are counted
+      const bt = F.brandTake; if (bt) F.brandTake = (p, ...a) => { const v = vil(p), lit = !!v && v.fuel > 0 && dist(p, [v.x + 0.5, v.z + 0.5]) < 4, r = bt(p, ...a); if (lit && p.carry && p.carry[0] === 'brand') brands69.add(p.id); else brands69.delete(p.id); return r; };
+      const ts = C.teamStep; if (ts) C.teamStep = (b, v, p, i, hours, done) => {
+        const key = `${b.id}:${i}`, anim = stepsOf(b)[i][3];
+        if (!done) { const t = p.task, st = t && t.steps[t.i - 1], at = st && st[0] === 'do' && st[2] === anim && dist(p, [b.x + b.w / 2, b.z + b.d / 2]) < 9; if (at) { if (!ropes69.has(key)) ropes69.set(key, new Set()); ropes69.get(key).add(p.id); } return ts(b, v, p, i, hours, done); }
+        const first = S.next, r = ts(b, v, p, i, hours, done); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'heave') event('heave-who', p, e.text, chkHeave69(S, e, ropes69.get(key) || new Set(), (id) => anyone43(id)), null); return r; };
       const wd = C.worksDaily; C.worksDaily = (v, ...a) => { const food = C.foodOf(v), first = S.next, r = wd(v, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'opened') event('reserve-open', CHRON65, e.text, chkOpened65(S, v, e, food), null); return r; };
       const pj = C.postJobs; C.postJobs = (v) => { const r = pj(v); if (v.jobs) for (const j of v.jobs) if (j.k === 'mow') event('hay-said', CHRON65, `${v.name}: ${j.label} · ${j.why}`, chkMow65(S, v, j), null); return r; };
     }
@@ -3224,6 +3253,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   let day64 = -1, seen64 = null;
   const CHRON64 = { name: '(the settlement card and page)', family: '', age: 30, id: 0 };
   const CHRON65 = { name: '(the chronicle: a common work)', family: '', age: 30, id: 0 };
+  const brands69 = new Set(), ropes69 = new Map();      // (build 69) who was seen lifting a brand from a burning fire; who was seen on the ropes, by work and step
   function look64() {
     for (const v of S.villages) {
       if (!v.pop) continue; const st = w.standing(v);
@@ -3618,6 +3648,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     ok('going: on-the-way lines are read', ['Thirsty. Going to the well.', 'Nothing pressing. Walking out to the edge of the wood.', 'Wolves! Running for shelter.', 'Going to play.'].every((t) => RE_GOING.test(t)) && !['Playing on my own.', 'Ongoing to the well.', 'Drinking at the well.'].some((t) => RE_GOING.test(t)));
     ok('asks: past asks are read', 'Asa asked me to play.'.match(ASKED)?.[1] === 'Asa' && 'Asked Ivo and Pell to play.'.match(ASKED)?.[2] === 'Ivo and Pell');
     ok('by-the-fire: a quoted tale is not a claim', !SAY.find((r) => r.id === 'by-the-fire').re.test('“They were wed by the fire of Emberwick.”') && SAY.find((r) => r.id === 'by-the-fire').re.test('Sitting by the fire.'));
+    ok('named-near: what is said aloud at a debate is a quote, and one named in it need not be near; the same words unquoted are a claim (build 69)', chkNamed(p, null, `Speaking for it: "There is bad blood between ${far.name} and me. One long hearth would make us sit down together at last."`) === null && chkNamed(p, null, `There is bad blood between ${far.name} and me.`) !== null);
     ok('named-near: a quoted tale is not a claim', chkNamed(p, null, `“${far.name} came out of the wild.”`) === null && chkNamed(p, null, `${far.name} is over there.`) !== null);
     { const sv = { t: S.t - 0.2, food: 900, stew: 0, water: 1, wood: 6, grain: 0 }, me = { ...p, seen: sv };
       ok('store: a past claim from my own sighting passes when said, a wrong figure fails', chkStore(me, 'Fell a tree: the woodpile was down to 6 when I looked just now.', true) === null && (chkStore(me, 'Fell a tree: the woodpile was down to 9 when I looked just now.', true) || [])[0] === 'beyond-knowledge' && chkStore(me, 'Fell a tree: the woodpile was down to 9 when I looked just now.') === null);
@@ -3736,7 +3767,11 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         // busy-word: what one was at as a word began is what they take up after it (a walk, work), not the talk itself
         { const T = (k, after) => ({ task: { k, i: 0, t0: 0, t1: 0, steps: [['do', 5, 'talk'], ['fx', 'talked', 'x'], ['fx', 'company', 'fire'], ...after] }, leg: null });
           const bw = [tweak(near, T('social', [['go', 1, 2]]), () => busyWas(near)), tweak(near, T('social', [['face', 1, 2], ['do', 100, 'sit']]), () => busyWas(near)), tweak(near, T('fetch', [['face', 1, 2], ['do', 100, 'chop']]), () => busyWas(near))];
-          ok('busy-word: one stopped on a walk for a word was walking past; one broken off from sitting was not busy; from work, working', bw[0] === 'walking-past' && bw[1] === null && bw[2] === 'working', JSON.stringify(bw)); }
+          ok('busy-word: one stopped on a walk for a word was walking past; one broken off from sitting was not busy; from work, working', bw[0] === 'walking-past' && bw[1] === null && bw[2] === 'working', JSON.stringify(bw));
+          const on = (text, i) => ({ task: { k: 'idle', i, t0: 0, t1: 0, steps: [['do', 5, 'talk'], ['fx', 'talked', text], ['fx', 'say', 'x'], ['go', 1, 2], ['face', 1, 2], ['fx', 'company', 'fire'], ['do', 100, 'sit']] }, leg: null });
+          const bx = [tweak(near, on(`${p.name} had a word with me in passing.`, 6), () => busyWas(near, p)), tweak(near, on('Somebodyelse had a word with me in passing.', 6), () => busyWas(near, p)), tweak(near, on(`${p.name} had a word with me in passing.`, 6), () => busyWas(near))];
+          ok('busy-word: one who has walked on and sat down since the word, read by the one who had it, was walking past; a word with another, or read with nobody named, is read as she is now (build 69)', bx[0] === 'walking-past' && bx[1] !== 'walking-past' && bx[2] !== 'walking-past', JSON.stringify(bx));
+        }
         // blows-said: a talk that came to blows is not thought of as a good talk, on either side; with no blows it is
         const k = pairOf(p, near), was = blows.get(k); blows.set(k, S.ms - 4000);
         const bg = ev('blows-said', () => onNote(p, [S.ms, t])), bq = ev('blows-said', () => onNote(near, [S.ms, `${p.name} stopped to talk.`])); blows.delete(k);
@@ -4540,6 +4575,57 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       ok('split-young (voice): "Reedford was founded only nine days ago" nine days after its founding passes; said two months, or thirty days, or said when it has stood 400 days, fail; "There is free ground" at its fire under the year fails, and after it passes (build 68)', w1 === null && w2?.[0] === 'words' && w3?.[0] === 'days' && w4?.[0] === 'not-young' && w5?.[0] === 'young' && w6 === null, JSON.stringify([w1, w2, w3, w4, w5, w6]));
       ok('split-young (words): nine days, a month at 45 days, eleven months at 360 days (build 68)', ago68(9) === 'nine days' && ago68(45) === 'a month' && ago68(360) === 'eleven months', JSON.stringify([ago68(9), ago68(45), ago68(360)]));
     }
+    { // (build 69) the second common work, the team on the ropes, the great roof in bad weather, the wait after a party sent: on records made up for the test
+      const D = 24, Y = YEAR_H, t = 6 * Y + 100 * D, mkq = (id, o = {}) => ({ id, name: `P${id}`, village: 1, age: 30, home: 100 + id, kids: [], rel: {}, need: { food: 0.8 }, gripe: {}, work: {}, skill: {}, sex: 'f', ...o });
+      const people = Array.from({ length: 28 }, (_, i) => mkq(i + 1)), v = { id: 1, name: 'Lakeby', lv: 1, lvW: 400, founded: 0, x: 10, z: 10, stock: { grain: 6000, wood: 40, stone: 10 }, rel: {}, parent: null, pop: 28, customs: [], fuel: 5 };
+      const huts = people.map((q) => ({ id: q.home, kind: 'hut', v: 1, prog: 1, x: 0, z: 0, w: 2, d: 2 })), gran = { id: 400, kind: 'granary', v: 1, prog: 1, x: 12, z: 12, w: 3, d: 3, by: { 2: 5 }, common: { ded: 2 * Y + 9, name: "P1's Granary", hh: [], shares: {}, gifts: [] } };
+      const shrine = { id: 300, kind: 'shrine', v: 1, prog: 1, x: 0, z: 0, w: 1, d: 1 }, hall = { id: 500, kind: 'hall', v: 1, prog: 1, step: 10, x: 20, z: 20, w: 5, d: 3, by: {}, common: { ded: t - 5 * D, name: "P1's Hall", hh: [1, 2], shares: { 1: [1, t, 2, 0] }, gifts: [], wait: {} } };
+      const S9 = { gen: 2, N: 120, land: { box: [0, 0, 120, 120] }, t, weather: { kind: 'rain', temp: 8 }, people, villages: [v], buildings: [...huts, gran, shrine, hall], events: [], trips: [], animals: [] };
+      const C9 = { BAD: -0.3, FR: 0.3, woodFor: () => 60, fireKeep: () => 2, rockLeft: () => 200, farReach: () => 12, sentWait: () => null, splitWait: () => null, freeGround: () => null, kin: () => false };
+      const days = Math.floor(6000 / (28 * 3.05)), pc = [1, 'f', 'prop', 1, 28, 28, days];
+      const a1 = chkPropose69(S9, C9, v, pc, 1.2, 'hall'); v.lv = 0; const a2 = chkPropose69(S9, C9, v, pc, 1.2, 'hall'); v.lv = 1; v.stock.wood = 20; const a3 = chkPropose69(S9, C9, v, pc, 1.2, 'hall'); v.stock.wood = 40;
+      shrine.prog = 0.5; const a4 = chkPropose69(S9, C9, v, pc, 1.2, 'hall'); shrine.prog = 1; v.lvW = 0; const a5 = chkPropose69(S9, C9, v, pc, 1.2, 'hall'); v.lvBy = { t: 5 * Y, n: 27, st: 2 * Y }; const a6 = chkPropose69(S9, C9, v, pc, 1.2, 'hall'); v.lvBy = null; v.lvW = 400;
+      const a7 = chkPropose69(S9, C9, v, pc, 1.2, 'loft'); people[3].skill.fish = 5; const a8 = chkPropose69(S9, C9, v, pc, 1.2, 'loft'), a9 = chkPropose69(S9, C9, v, pc, 1.2, 'barn');
+      ok('second-why: a hall put to a Hamlet of 28 with its granary raised, a shrine and the wood laid by passes; a Camp, a woodpile under half, no shrine, or no first work fail; a Hamlet by a storehouse counted passes (build 69)', a1 === null && a2?.[0] === 'not-hamlet' && a3?.[0] === 'wood' && a4?.[0] === 'no-rite' && a5?.[0] === 'no-first' && a6 === null, JSON.stringify([a1, a2, a3, a4, a5, a6]));
+      ok('second-why: a net loft with nobody who fishes well fails, with a fisher at 5 passes; a shearing barn with no pen or fold fails (build 69)', a7?.[0] === 'no-fisher' && a8 === null && a9?.[0] === 'no-fold', JSON.stringify([a7, a8, a9]));
+      const q1 = people[0], q2 = people[1], q3 = people[2];
+      q1.age = 60.4; const b1 = chkVoice65(S9, C9, q1, [1, 'f', 'old', 1.5, 60], v, 5, null, 'hall'), b2 = chkVoice65(S9, C9, q1, [1, 'f', 'old', 1.5, 61], v, 5, null, 'hall'); q1.age = 40; const b3 = chkVoice65(S9, C9, q1, [1, 'f', 'old', 1, 40], v, 5, null, 'hall'); q1.age = 30;
+      const p7 = S9.people.find((u) => u.id === 7); q1.rel[7] = { a: -0.5 }; p7.rel = p7.rel || {}; p7.rel[q1.id] = { a: 0 }; const b4b = chkVoice65(S9, C9, q1, [1, 'f', 'blood', 1, 7], v, 5, null, 'hall'); p7.rel[q1.id] = { a: -0.4 }; const b4 = chkVoice65(S9, C9, q1, [1, 'f', 'blood', 1, 7], v, 5, null, 'hall'); q1.rel[7] = { a: 0.1 }; const b5 = chkVoice65(S9, C9, q1, [1, 'f', 'blood', 1, 7], v, 5, null, 'hall'), b6 = chkVoice65(S9, C9, q1, [1, 'f', 'blood', 1, 5], v, 5, null, 'hall');
+      q1.work = { build: 6, farm: 4 }; const b7 = chkVoice65(S9, C9, q1, [1, 'f', 'builder', 1, 6], v, 5, null, 'hall'), b8 = chkVoice65(S9, C9, q1, [1, 'f', 'builder', 1, 5], v, 5, null, 'hall');
+      ok('voice-why (the old, bad blood, the builders): 60 years old, a regard of -0.5 for a grown neighbour who holds -0.4 back, 6 in 10 hours building pass; said 61, 40 years old, a regard of 0.1, bad blood on one side only, the one who put it named, said 5 in 10 fail (build 69)', b1 === null && b2?.[0] === 'age' && b3?.[0] === 'not-old' && b4 === null && b4b?.[0] === 'one-sided' && b5?.[0] === 'no-bad-blood' && b6?.[0] === 'who' && b7 === null && b8?.[0] === 'hours', JSON.stringify([b1, b2, b3, b4, b5, b6, b7, b8]));
+      const c1 = chkVoice65(S9, C9, q2, [2, 'f', 'as', 1.25, 3, 'granary'], v, 5, null, 'hall'), c2 = chkVoice65(S9, C9, q3, [3, 'f', 'as', 1.25, 3, 'granary'], v, 5, null, 'hall'), c3 = chkVoice65(S9, C9, q2, [2, 'f', 'as', 1.25, 4, 'granary'], v, 5, null, 'hall'), c4 = chkVoice65(S9, C9, q2, [2, 'f', 'as', 1.25, 3, 'granary'], v, 5, null, 'loft');
+      q1.work = { wood: 5, farm: 1 }; const c5 = chkVoice65(S9, C9, q1, [1, 'a', 'wood', 1, 12, 66], v, 5, null, 'hall'), c6 = chkVoice65(S9, { ...C9, farReach: () => 80 }, q1, [1, 'a', 'wood', 1, 80, 66], v, 5, null, 'hall'), c7 = chkVoice65(S9, C9, q1, [1, 'a', 'wood', 1, 10, 66], v, 5, null, 'hall'); q1.work = {};
+      q1.gripe.tools = 0.6; const c8 = chkVoice65(S9, C9, q1, [1, 'a', 'smithy', 1], v, 5, null, 'hall'); S9.buildings.push({ id: 600, kind: 'smithy', v: 1, prog: 1 }); const c9 = chkVoice65(S9, C9, q1, [1, 'a', 'smithy', 1], v, 5, null, 'hall'); S9.buildings.pop(); q1.gripe.tools = 0;
+      ok('voice-why ("as we raised the granary", the wood short, no smithy): hours on record at the granary dedicated in Year 3 pass, no hours, Year 4, or a net loft after a granary fail; 12 grown trees for 66 logs passes, 80 trees or a wrong count fail; poor tools and no smithy passes, with a smithy fails (build 69)', c1 === null && c2?.[0] === 'no-hours' && c3?.[0] === 'first' && c4?.[0] === 'other-way' && c5 === null && c6?.[0] === 'enough' && c7?.[0] === 'count' && c8 === null && c9?.[0] === 'has-smithy', JSON.stringify([c1, c2, c3, c4, c5, c6, c7, c8, c9]));
+      const q = { id: 7, name: 'Ada' }, said = (n) => `Ada: "A party went out from Lakeby only ${ago68(n)} ago. No other goes before a year has passed. Better to build here."`;
+      v.lastSplit = t - 120 * D; const s1 = chkVoice65(S9, C9, q, [7, 'f', 'sent', 1, 120], v, 5, said(120), 'hall'), s2 = chkVoice65(S9, C9, q, [7, 'f', 'sent', 1, 30], v, 5, said(30), 'hall'), s3 = chkVoice65(S9, C9, q, [7, 'f', 'sent', 1, 120], v, 5, said(200), 'hall');
+      const s4 = chkVoice65(S9, C9, q, [7, 'l', 'leave', 1, 100, 100, 'x'], v, 5, null, 'hall'), s5 = chkSent69(S9, v, t), s6 = chkSent69(S9, v, v.lastSplit + Y + 1); v.lastSplit = t - 400 * D; const s7 = chkVoice65(S9, C9, q, [7, 'f', 'sent', 1, 400], v, 5, said(400), 'hall'), s8 = chkVoice65(S9, C9, q, [7, 'l', 'leave', 1, 100, 100, 'x'], v, 5, null, 'hall'); v.lastSplit = 0;
+      ok('split-sent: "A party went out from Lakeby only three months ago" 120 days after it left passes; said thirty days, or the wrong words, fail; "There is free ground" at that fire, the restless carrying it, or a scout walking out within the year fail, and after the year pass; said 400 days after fails (build 69)', s1 === null && s2?.[0] === 'days' && s3?.[0] === 'words' && s4?.[0] === 'sent' && s5?.[0] === 'sent' && s6 === null && s7?.[0] === 'not-sent' && s8 === null, JSON.stringify([s1, s2, s3, s4, s5, s6, s7, s8]));
+      const who = (id) => people.find((x) => x.id === id), he = (text, team) => ({ text, d: { b: 500, step: 3, anim: 'heave', team } });
+      const h1 = chkHeave69(S9, he('P1, P2 and P3 heaved the crucks upright on ropes for the hall at Lakeby.', [1, 2, 3]), new Set([1, 2, 3]), who), h2 = chkHeave69(S9, he('P1, P2 and P3 heaved the crucks upright on ropes for the hall at Lakeby.', [1, 2, 3]), new Set([1, 2]), who);
+      const h3 = chkHeave69(S9, he('P1 and P2 heaved the crucks upright on ropes for the hall at Lakeby.', [1, 2, 3]), new Set([1, 2, 3]), who), seven = new Set([1, 2, 3, 4, 5, 6, 7]);
+      const h4 = chkHeave69(S9, he('P1, P2, P3, P4, P5 and two others heaved the crucks upright on ropes for the hall at Lakeby.', [1, 2, 3, 4, 5, 6, 7]), seven, who), h5 = chkHeave69(S9, he('P1, P2, P3, P4, P5 and three others heaved the crucks upright on ropes for the hall at Lakeby.', [1, 2, 3, 4, 5, 6, 7]), seven, who), h6 = chkHeave69(S9, { ...he('P1, P2 and P3 dragged the crucks for the hall at Lakeby.', [1, 2, 3]), d: { b: 500, step: 4, anim: 'heave', team: [1, 2, 3] } }, new Set([1, 2, 3]), who);
+      ok('heave-who: three named, each seen on the ropes, passes; one of them not seen there, one counted and not named, or the others miscounted fail; seven with "and two others" passes; a step that is no heave fails (build 69)', h1 === null && h2?.[0] === 'not-seen' && h3?.[0] === 'names' && h4 === null && h5?.[0] === 'count' && h6?.[0] === 'step', JSON.stringify([h1, h2, h3, h4, h5, h6]));
+      v.lv = 2; v.lvW2 = 500; const pin = { id: 9, name: 'Wil', in: 500, io: null }, pout = { id: 9, name: 'Wil', in: 0, io: null };
+      const i1 = chkIndoors69(S9, v, 'hall', 'rain', null), i2 = chkIndoors69({ ...S9, weather: { kind: 'clear', temp: 8 } }, v, 'hall', 'rain', null), i3 = chkIndoors69(S9, v, 'net loft', 'rain', null), i4 = chkIndoors69(S9, v, 'hall', null, pin), i5 = chkIndoors69(S9, v, 'hall', null, pout);
+      const i6 = chkIndoors69({ ...S9, weather: { kind: 'clear', temp: -6 } }, v, 'hall', 'cold', null), i7 = chkIndoors69({ ...S9, weather: { kind: 'clear', temp: 1 } }, v, 'hall', 'cold', null), i8 = chkIndoors69({ ...S9, weather: { kind: 'snow', temp: -1 } }, v, 'hall', 'snow', null); hall.common.ded = 0; const i9 = chkIndoors69(S9, v, 'hall', 'rain', null); hall.common.ded = t - 5 * D;
+      const tl = { id: 8, name: 'Ada', in: 500, io: null }, th1 = chkThere69(S9, v, 'hall', tl, pin, 'Wil'), th2 = chkThere69(S9, v, 'hall', tl, pout, 'Wil'), th3 = chkThere69(S9, v, 'hall', tl, { ...pin, asleep: true }, 'Wil'), th4 = chkThere69(S9, v, 'hall', { ...tl, in: 0 }, pin, 'Wil'), th5 = chkThere69(S9, v, 'hall', tl, null, 'Wil'), th6 = chkThere69(S9, v, 'hall', { ...tl, in: 0, io: [500, -1] }, pin, 'Wil');
+      ok('indoors-why ("Wil was there in the hall"): Wil awake under the hall with the teller passes, and with the teller in its doorway going out; Wil out of doors, Wil asleep, the teller out of doors, or nobody of that name fail (build 69)', th1 === null && th6 === null && th2?.[0] === 'not-under-it' && th3?.[0] === 'asleep' && th4?.[0] === 'not-under-it' && th5?.[0] === 'no-such-person', JSON.stringify([th1, th2, th3, th4, th5]));
+      ok('indoors-why: "in the hall, out of the rain" in rain, with the hall raised and dedicated, passes; in clear weather, called a net loft, or the hall not dedicated, fail; one under its roof passes and one out of doors fails; "out of the cold" at -6 passes and at 1 degree fails; snow passes (build 69)', i1 === null && i2?.[0] === 'weather' && i3?.[0] === 'word' && i4 === null && i5?.[0] === 'not-under-it' && i6 === null && i7?.[0] === 'weather' && i8 === null && i9?.[0] === 'no-roof', JSON.stringify([i1, i2, i3, i4, i5, i6, i7, i8, i9]));
+      const ht = (n) => `Not carrying our share of firewood to the hall yet: the woodpile holds ${n}, and two are kept back for tonight's fire.`; v.stock.wood = 3.5; const k1 = chkHold65(S9, C9, v, ht('three')), k2 = chkHold65(S9, C9, v, ht('four')); v.stock.wood = 40; const k3 = chkHold65(S9, C9, v, ht('forty'));
+      const se = { d: { n: 2, given: 1, all: 2 }, text: 'P1 carried the P1s\' share of firewood to the hall at Lakeby: two logs. One of two households has given.' }, k4 = chkShare65(S9, hall, { mine: true }, se), k5 = chkShare65(S9, hall, { mine: true }, { ...se, d: { n: 30, given: 1, all: 2 } });
+      ok('hold-why, share-said (firewood for the first fire): "the woodpile holds three, and two are kept back" with 3.5 logs passes; said four, or said with forty logs, fails; a share of two logs passes, of thirty fails (build 69)', k1 === null && k2?.[0] === 'wood' && k3?.[0] === 'wood' && k4 === null && k5?.[0] === 'measures', JSON.stringify([k1, k2, k3, k4, k5]));
+      const re = (rite) => ({ v: 1, text: `Lakeby raised its hall and is a Village now. Room for 48: the hall seats 48 round its long hearth.${rite}`, d: { b: 500, was: 1, guests: [], brand: /brand/.test(rite) ? 1 : 0 } }), BR = ' P1 carried a brand from the fire to its long hearth and lit it.';
+      const r1 = chkRaise65(S9, C9, re(BR), null, null, true), r2 = chkRaise65(S9, C9, re(BR), null, null, false), r3 = chkRaise65(S9, C9, re(' P1 lit its long hearth.'), null, null, false); v.lv = 1; const r4 = chkRaise65(S9, C9, re(BR), null, null, true); v.lv = 2;
+      const r5 = chkRaise65(S9, C9, { ...re(BR), text: re(BR).text.replace('Room for 48', 'Room for 30') }, null, null, true);
+      ok('raise-said: a hall raised, a Village now with room for 48, a brand seen lifted from the burning fire and carried, passes; the brand said and not seen fails; "lit its long hearth" with no brand passes; a Hamlet still, or room for 30, fail (build 69)', r1 === null && r2?.[0] === 'brand' && r3 === null && r4?.[0] === 'standing' && r5?.[0] === 'room', JSON.stringify([r1, r2, r3, r4, r5]));
+      const st9 = (y) => ({ word: 'Village', room: 48, card: 'Village · 28 of 48', lives: '28 live here.', head: 'A village.', roomLine: `Room for 48: the hall seats 48 round its long hearth. P1's Hall was raised in Year ${y}.`, lean: { kind: null } });
+      const rc1 = chkRoomCard(S9, v, st9(year64(t - 5 * D)), null), rc2 = chkRoomCard(S9, v, st9(year64(t - 5 * D) + 1), null); hall.prog = 0.9; const rc3 = chkRoomCard(S9, v, st9(year64(t - 5 * D)), null); hall.prog = 1;
+      ok('room-card: "Village · 28 of 48" by its own hall, raised in Year 7, passes; said Year 8, or the hall not finished, fail (build 69)', rc1 === null && rc2?.[0] === 'room-line' && rc3?.[0] === 'raised', JSON.stringify([rc1, rc2, rc3]));
+      const dv = (why) => ({ id: 7, t, text: `P1 put a hall to Lakeby at the fire: two for and one against. It was set aside: ${ASIDE65[why]}.`, d: { work: 'hall', other: null, voices: [[1, 'f', 'prop', 1], [2, 'f', 'old', 1.5], [3, 'a', 'wood', 3]], out: 'aside', why } });
+      const d1 = chkDebate65(S9, dv('wood')), d2 = chkDebate65(S9, dv('smithy'));
+      ok('debate-out: a hall set aside, the woodcutter\'s voice the heaviest against, "the woodcutters think the wood too short for it" passes; said for the smithy fails (build 69)', d1 === null && d2?.[0] === 'reason', JSON.stringify([d1, d2]));
+    }
     if (RIM651 && FAR651) { // (build 65.1) settlements past the rim, and the way of life as a reason, on records made up for the test
       const Y = YEAR_H, D = 24, t = 3 * Y + 150 * D, N = 120, mkq = (id, o = {}) => ({ id, name: `P${id}`, village: 1, age: 30, sex: 'f', rel: {}, work: {}, kids: [], ...o });
       const people = [mkq(1, { work: { fish: 6 } }), mkq(2, { work: { fish: 5 } }), mkq(3, { work: { fish: 4, farm: 1 } }), mkq(4), mkq(5, { spouse: 2 }), mkq(6), mkq(7, { name: 'Wil' }), mkq(8, { name: 'Ada' })];
@@ -4592,7 +4678,71 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
 
 // --- (build 65) the first common work ---------------------------------------------------------------------------------
 // [word, food, room line, share, the measures a share is]
-const WORKS65 = { granary: ['granary', 'grain', "the granary holds a winter's corn for 30", 30], smokehouse: ['smokehouse', 'fish', "the smokehouse smokes a winter's fish for 30", 20], fold: ['hay barn and fold', 'hay', 'the barn holds hay to keep a flock of 60 through the winter', 40] };
+// (build 69: and the second works, whose share is two logs of firewood; the fifth is the standing the work gives)
+const WORKS65 = { granary: ['granary', 'grain', "the granary holds a winter's corn for 30", 30, 1], smokehouse: ['smokehouse', 'fish', "the smokehouse smokes a winter's fish for 30", 20, 1], fold: ['hay barn and fold', 'hay', 'the barn holds hay to keep a flock of 60 through the winter', 40, 1],
+  hall: ['hall', 'wood', 'the hall seats 48 round its long hearth', 2, 2], loft: ['net loft', 'wood', 'the net loft seats 48 round its long hearth', 2, 2], barn: ['shearing barn', 'wood', 'the shearing barn seats 48 round its long hearth', 2, 2] };
+const KIND69 = { hall: 'hall', 'net loft': 'loft', 'shearing barn': 'barn' }, WAY69 = { granary: 'fields', smokehouse: 'water', fold: 'flock', hall: 'fields', loft: 'water', barn: 'flock' }, ELDER69 = 55, DEEP69 = -2;
+const need69 = (k) => { const o = {}; for (const s of BUILD[k].steps) for (const r in s[2]) if (r !== 'share') o[r] = (o[r] || 0) + s[2][r]; return o; };
+// the second work of a settlement, standing finished and dedicated (its great roof), or null
+const roof69 = (S, v) => { const b = v && v.lvW2 ? S.buildings.find((x) => x.id === v.lvW2) : null; return b && WORKS65[b.kind] && WORKS65[b.kind][4] === 2 && b.prog >= 1 && b.common && b.common.ded ? b : null; };
+const wx69 = (S) => (S.weather.kind === 'rain' ? 'rain' : S.weather.kind === 'snow' ? 'snow' : S.weather.kind === 'clear' && S.weather.temp < DEEP69 ? 'cold' : null);
+// said of the great roof: it stands and is this settlement's and is called so; the weather said is so (wx null: none said); p (if given) is under it
+function chkIndoors69(S, v, word, wx, p) {
+  const b = roof69(S, v); if (!b) return ['no-roof', `${v ? v.name : 'nowhere'} has no second work raised and dedicated`];
+  if (WORKS65[b.kind][0] !== word) return ['word', `its second work is a ${WORKS65[b.kind][0]}; said ${word}`];
+  if (wx && wx69(S) !== wx) return ['weather', `the weather was ${S.weather.kind} at ${S.weather.temp.toFixed(1)} degrees; said ${wx}`];
+  if (p && !(p.in === b.id && !(p.io && p.io[1] < 0))) return ['not-under-it', `${p.name} was ${p.in ? 'under another roof' : 'out of doors'}`];
+  return null;
+}
+// "{Q} was there in the hall", weighed by a teller under that roof: {Q} is awake and under it, and so is the teller
+function chkThere69(S, v, word, p, q, said) {
+  if (!q) return ['no-such-person', said];
+  if (q.asleep) return ['asleep', `${q.name} is asleep`];
+  // (the teller weighed it under the roof: the list is read a moment later, when one who chose something else has
+  // already stepped to its door on the way out, so the teller is asked to be inside or in that doorway, the one named
+  // to be staying)
+  const b = roof69(S, v); return chkIndoors69(S, v, word, null, q) || (b && (p.in === b.id || (p.io && p.io[0] === b.id)) ? null : ['not-under-it', `${p.name}, who weighed it, was ${p.in ? 'under another roof' : 'out of doors'}`]);
+}
+// a settlement that sent a party under a year before the hour at (and is not one a party founded still in its own first year)
+const sent69 = (S, v, at) => !!v && (S.gen || 1) >= 2 && !!v.lastSplit && at - v.lastSplit < YEAR_H && at >= v.lastSplit && !((v.parent != null || !!v.came) && v.lastSplit === v.founded);
+function chkSent69(S, v, at) {
+  if (!v) return ['no-village', 'not of a settlement'];
+  return sent69(S, v, at) ? ['sent', `${v.name} sent a party ${Math.floor((at - v.lastSplit) / 24)} days before, under a year: it sends no other yet`] : null;
+}
+function chkPropose69(S, C, v, c, gripe, k, line) {
+  if (!c || c[2] !== 'prop') return ['words', 'the first voice is not the proposal'];
+  const pop = folk65(S, v).length, homes = S.buildings.filter((b) => b.v === v.id && BUILD[b.kind] && BUILD[b.kind].home && b.prog >= 1 && !b.strike).length, d = Math.floor(food65(v) / (eaters65(S, v) * 3.05));
+  if (c[4] !== pop) return ['count', `${pop} live in ${v.name}; said ${c[4]}`];
+  if (c[5] !== homes) return ['roofs', `${v.name} has ${homes} finished homes; said ${c[5]}`];
+  if (c[6] !== d) return ['days', `the store holds ${d} days' food by the checker's count; said ${c[6]}`];
+  if (line != null && !/A hamlet is full at 30\."$/.test(line)) return ['words', 'a hamlet is full at 30'];
+  if ((v.lv || 0) !== 1) return ['not-hamlet', `${v.name} is at standing ${v.lv || 0}`];
+  const first = v.lvW ? S.buildings.find((x) => x.id === v.lvW) : null;
+  if (!(first && first.prog >= 1 && first.common && first.common.ded) && !(v.lvBy && v.lvBy.st != null)) return ['no-first', `${v.name} has no first work raised, nor a storehouse counted as one`];
+  if (pop < 27) return ['few', `${v.name} is only ${pop}`];
+  if (S.t - v.founded < 120 * 24) return ['young', `${v.name} has stood ${Math.floor((S.t - v.founded) / 24)} days`];
+  const roofless = folk65(S, v).filter((q) => q.age >= ADULT && !homeOf65(S, q)); if (roofless.length) return ['roofless', `${roofless.map((q) => q.name).join(', ')} ha${roofless.length === 1 ? 's' : 've'} no roof`];
+  if (d < 30) return ['hungry', `only ${d} days' food`];
+  if (gripe < 1) return ['no-gripe', `the room gripe was ${gripe.toFixed(2)}`];
+  const fire = Math.ceil(C.woodFor()); if (Math.floor(v.stock.wood || 0) * 2 < fire) return ['wood', `the woodpile holds ${Math.floor(v.stock.wood || 0)}; the season's fires want ${fire} laid by`];
+  const need = need69(k), rock = C.rockLeft(v) + Math.floor(v.stock.stone || 0); if (rock < (need.stone || 0)) return ['stone', `${rock} stone to be had; the work wants ${need.stone}`];
+  const has = (kind) => S.buildings.some((b) => b.v === v.id && b.kind === kind && b.prog >= 1 && !b.gave);
+  if (k === 'hall' && !(has('shrine') || has('monument') || (v.customs || []).some((x) => x.k === 'festival'))) return ['no-rite', `${v.name} has no shrine, no standing stone and no festival`];
+  if (k === 'loft' && !folk65(S, v).some((q) => q.age >= ADULT && (q.skill?.fish || 0) >= 4)) return ['no-fisher', 'nobody there fishes at 4 or better'];
+  if (k === 'barn' && !(has('pen') || has('fold'))) return ['no-fold', `${v.name} has no pen or fold`];
+  return null;
+}
+// the line of a team step: who was counted, against who the checker saw on the ropes
+function chkHeave69(S, e, seen, who) {
+  const d = e.d, b = S.buildings.find((x) => x.id === d.b); if (!b || !d.team || !d.team.length) return ['no-team', 'nobody is on record'];
+  const st = stepsOf(b)[d.step]; if (!st || st[3] !== d.anim || (d.anim !== 'haul' && d.anim !== 'heave')) return ['step', `step ${d.step} of the ${b.kind} is not a ${d.anim}`];
+  if (!e.text.includes(d.anim === 'haul' ? ' dragged ' : ' heaved ')) return ['words', d.anim];
+  const not = d.team.filter((id) => !seen.has(id)); if (not.length) return ['not-seen', `${not.map((id) => who(id)?.name ?? id).join(', ')} ${not.length === 1 ? 'was' : 'were'} not seen at the ${d.anim} there`];
+  const shown = d.team.slice(0, d.team.length > 6 ? 5 : 6), rest = d.team.length - shown.length;
+  for (const id of shown) { const q = who(id); if (!q || !e.text.includes(q.name)) return ['names', `${q ? q.name : id} is not named`]; }
+  if (rest ? !e.text.includes(` and ${NUM(rest)} others `) : / others? /.test(e.text)) return ['count', `${d.team.length} were on the ropes, ${shown.length} named`];
+  return null;
+}
 const FOOD65 = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'], WALKS65 = 1.2;
 const RE_TALLY65 = /^The (granary|smokehouse) holds (\d+|[a-z-]+) measures of (grain|fish): about (\S+) days for (\S+?)(?:, not counting the babes in arms)?\.$|^The barn holds (\S+) bundles of hay: enough for about (\S+) days for (one sheep|\S+ sheep)\.$/;
 const NUMW65 = (w) => { if (/^\d+$/.test(w)) return +w; const W = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'], T = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']; const k = W.indexOf(w); if (k >= 0) return k; if (w === 'a hundred') return 100; const m = w.match(/^([a-z]+)(?:-([a-z]+))?$/); const t = m ? T.indexOf(m[1]) : -1; return t >= 2 ? t * 10 + (m[2] ? W.indexOf(m[2]) : 0) : NaN; };
@@ -4616,9 +4766,21 @@ function chkPropose65(S, C, v, c, gripe) {
   if (gripe < 1) return ['no-gripe', `the room gripe was ${gripe.toFixed(2)}`];
   return null;
 }
-function chkVoice65(S, C, q, c, v, by, line = null) {
+function chkVoice65(S, C, q, c, v, by, line = null, work = null) {
   const [, side, key, , a] = c, two = 2 * YEAR_H;
   switch (key) {
+    // (build 69) a hamlet's own voices on its second work, and the wait after a party sent
+    case 'sent': { if (!sent69(S, v, S.t)) return ['not-sent', `${v.name} sent no party within the year${v.lastSplit ? ` (the last ${Math.floor((S.t - v.lastSplit) / 24)} days ago)` : ''}`]; const days = Math.floor((S.t - v.lastSplit) / 24);
+      if (a !== days) return ['days', `the party left ${days} days ago; said ${a}`]; if (line != null && !line.includes(`A party went out from ${v.name} only ${ago68(days)} ago. No other goes before a year has passed.`)) return ['words', `a party went out ${ago68(days)} ago`]; return side === 'f' ? null : ['side', side]; }
+    case 'old': return Math.floor(q.age) !== a ? ['age', `${q.name} is ${Math.floor(q.age)}; said ${a}`] : q.age < ELDER69 ? ['not-old', `${q.name} is ${Math.floor(q.age)}`] : side === 'f' ? null : ['side', side];
+    case 'blood': { const x = S.people.find((u) => u.id === a && !u.gone), r = q.rel[a]?.a ?? 0; return !x || x.village !== v.id || x.age < ADULT ? ['who', 'the one named is not a grown one of the settlement'] : a === by ? ['who', 'the one named is the one who put it'] : r >= C.BAD ? ['no-bad-blood', `${q.name}'s regard for ${x.name} is ${r.toFixed(2)}`] : (x.rel[q.id]?.a ?? 0) >= C.BAD ? ['one-sided', `"between" them, but ${x.name}'s regard for ${q.name} is ${(x.rel[q.id]?.a ?? 0).toFixed(2)}`] : null; }
+    case 'builder': { const t = top69(q); return t && t[0] === 'build' && t[1] === a && a >= 3 ? null : ['hours', `${q.name}'s hours go most to ${t ? `${t[0]}, ${t[1]} in 10` : 'nothing on record'}; said building, ${a} in 10`]; }
+    case 'wood': { const t = top69(q), reach = C.farReach(v), logs = work ? need69(work).wood || 0 : c[5]; return !t || t[0] !== 'wood' ? ['hours', `${q.name}'s hours go most to ${t ? t[0] : 'nothing on record'}`] : a !== reach || c[5] !== logs ? ['count', `${reach} grown trees within easy reach, ${logs} logs wanted; said ${a} and ${c[5]}`] : reach < logs ? (side === 'a' ? null : ['side', side]) : ['enough', `${reach} trees stand for ${logs} logs`]; }
+    case 'smithy': return S.buildings.some((b) => b.v === v.id && b.kind === 'smithy' && b.prog >= 1 && !b.gave) ? ['has-smithy', `${v.name} has a smithy`] : (q.gripe.tools || 0) >= 0.5 ? null : ['no-gripe', `tools gripe ${(q.gripe.tools || 0).toFixed(2)}`];
+    case 'as': { const f = v.lvW ? S.buildings.find((x) => x.id === v.lvW) : null; if (!f || f.prog < 1 || !f.common || !f.common.ded) return ['no-first', `${v.name} raised no first work of its own`];
+      if (c[5] !== f.kind || a !== year64(f.common.ded)) return ['first', `its first work is the ${f.kind}, dedicated in Year ${year64(f.common.ded)}; said ${c[5]}, Year ${a}`];
+      if (!((f.by || {})[q.id] > 0)) return ['no-hours', `${q.name} has no hours on record at the ${f.kind}`];
+      if (work && WAY69[work] !== WAY69[f.kind]) return ['other-way', `a ${work} is not of the ${f.kind}'s way of life`]; return side === 'f' ? null : ['side', side]; }
     case 'young': { const y = young68(S, v, S.t); if (!y) return ['not-young', `${v.name} was founded ${Math.floor((S.t - v.founded) / 24)} days ago${v.parent == null && !v.came ? ', and by no party' : ''}`]; const days = Math.floor((S.t - v.founded) / 24);
       if (a !== days) return ['days', `${v.name} has stood ${days} days; said ${a}`]; if (line != null && !line.includes(`${v.name} was founded only ${ago68(days)} ago.`)) return ['words', `founded ${ago68(days)} ago`]; return side === 'f' ? null : ['side', side]; }
     case 'grudge': { const r = q.rel[by]?.a ?? 0; return a !== by ? ['who', 'the grudge named is not the one who put it'] : r < C.BAD ? null : ['no-grudge', `${q.name}'s regard for the one who put it is ${r.toFixed(2)}`]; }
@@ -4628,10 +4790,14 @@ function chkVoice65(S, C, q, c, v, by, line = null) {
     case 'kids': { const n = q.kids.map((id) => S.people.find((x) => x.id === id && !x.gone)).filter((k) => k && k.age < 5).length; return n === a && n > 0 ? null : ['kids', `${q.name} has ${n} living children under five; said ${a}`]; }
     case 'hungry-past': { const e = S.events.slice().reverse().find((x) => x.type === 'famine' && x.v === v.id && S.t - x.t <= two); return e && Math.floor(e.t / YEAR_H) + 1 === a ? null : ['no-famine', e ? `the last famine line was in Year ${Math.floor(e.t / YEAR_H) + 1}` : 'no famine line within two years']; }
     case 'spoil': return (q.gripe.spoil || 0) > 0.3 ? null : ['no-spoil', `spoil gripe ${(q.gripe.spoil || 0).toFixed(2)}`];
-    case 'leave': { if (C.splitWait && young68(S, v, S.t)) return ['young', `${v.name} was founded ${Math.floor((S.t - v.founded) / 24)} days ago, under a year: no party goes out from it yet`];
+    case 'leave': { if (C.sentWait && sent69(S, v, S.t)) return ['sent', `${v.name} sent a party ${Math.floor((S.t - v.lastSplit) / 24)} days ago, under a year: no other goes out yet`];
+      if (C.splitWait && young68(S, v, S.t)) return ['young', `${v.name} was founded ${Math.floor((S.t - v.founded) / 24)} days ago, under a year: no party goes out from it yet`];
       const [x, z] = [c[4], c[5]], near = [...S.villages.filter((u) => u.pop > 0), ...(S.rim || []).filter((R) => !R.gone)].find((u) => Math.hypot(u.x - x, u.z - z) < 75); if (near) return ['not-free', `${near.name} stands ${Math.hypot(near.x - x, near.z - z).toFixed(0)} m from it`];
       // (build 65.1) ground past the rim, said so, on its side; and what it has for them, the ground having it
-      if (outRim651(S, x, z) && (S.far || /^past the rim/.test(c[6] || '')) && c[6] !== `past the rim to the ${side651(S, x + 0.5, z + 0.5)}`) return ['side', `the ground lies past the rim to the ${side651(S, x + 0.5, z + 0.5)}`];
+      // (build 69: since build 67 the land has no rim, and ground beyond the land lived on is named as any ground is, "north-east
+      // of Emberwick": a voice that still says "past the rim" must have its side right, but one that does not is not asked to
+      // say it. Up to now the rule asked it of every voice wherever scouts had been out, which no build since 67 can say)
+      if (outRim651(S, x, z) && (GROW67 ? /^past the rim/.test(c[6] || '') : (S.far || /^past the rim/.test(c[6] || ''))) && c[6] !== `past the rim to the ${side651(S, x + 0.5, z + 0.5)}`) return ['side', `the ground lies past the rim to the ${side651(S, x + 0.5, z + 0.5)}`];
       return c[7] ? chkSpecTo651(S, C, c[7], x, z) : null; }
     case 'nofree': return C.freeGround(v) ? ['free', 'the valley has free ground for a party from here'] : null;
     case 'crowd': { const pop = folk65(S, v).length; return a === pop ? null : ['count', `${pop} live there; said ${a}`]; }
@@ -4639,6 +4805,8 @@ function chkVoice65(S, C, q, c, v, by, line = null) {
     default: return ['unknown', key];
   }
 }
+// what one's own hours of late went to most, of all their work, and how many tenths of them
+function top69(q) { let k = null, h = 0, tot = 0; for (const x in q.work || {}) { const n = q.work[x] || 0; tot += n; if (n > h) { h = n; k = x; } } return k && tot >= 2 ? [k, Math.round(h / tot * 10)] : null; }
 function chkOther65(S, q, c, v) {
   const SK = ['farm', 'fish', 'herd'], k = SK[c[5]], tot = (q.work.farm || 0) + (q.work.fish || 0) + (q.work.herd || 0) + (q.work.hunt || 0), n = tot > 0 ? Math.round((q.work[k] || 0) / tot * 10) : 0;
   if (tot < 5) return ['few-hours', `${tot.toFixed(1)} hours on record`];
@@ -4647,7 +4815,7 @@ function chkOther65(S, q, c, v) {
   const land = land64(S, v); if (k === 'farm' ? !land.fields : k === 'fish' ? land.water == null : land.sheep < 20) return ['land', `the land at ${v.name} does not bear it`];
   return null;
 }
-const ASIDE65 = { canvas: 'most would see their own roofs first', noroof: 'most would see their own roofs first', hungry: 'the hungry would see the store filled first', grudge: 'some would not follow the one who put it', leave: 'most would sooner go and find new ground', few: 'too few spoke for it' };
+const ASIDE65 = { canvas: 'most would see their own roofs first', noroof: 'most would see their own roofs first', hungry: 'the hungry would see the store filled first', grudge: 'some would not follow the one who put it', leave: 'most would sooner go and find new ground', few: 'too few spoke for it', wood: 'the woodcutters think the wood too short for it', smithy: 'some would have a smithy first' };
 function debateOut65(voices, other) {
   const w = { f: 0, a: 0, l: 0, o: 0, n: 0 }; for (const c of voices) w[c[1]] += c[3];
   const al = w.a + w.l;
@@ -4659,7 +4827,7 @@ function debateOut65(voices, other) {
 function chkDebate65(S, e) {
   const d = e.d; if (!d || !d.voices) return ['no-record', 'the voices were not kept'];
   const cnt = { f: 0, a: 0, l: 0, o: 0, n: 0 }; for (const c of d.voices) cnt[c[1]]++;
-  const W = { granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold' };
+  const W = { granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' };
   for (const [k, words] of [['f', 'for'], ['a', 'against'], ['l', 'would sooner go and find new ground'], ['o', `for ${W[d.other]} instead`], ['n', 'had no say']]) if (cnt[k] && !e.text.includes(`${NUM(cnt[k])} ${words}`)) return ['counts', `${cnt[k]} ${words}`];
   const want = debateOut65(d.voices, d.other);
   if (want === 'leave?') { if (d.out === 'leave') return S.trips && S.trips.some((t) => t.deb === e.id) ? null : ['no-scout', 'the restless carried it, but no scout set out']; if (d.out === 'aside' && d.why === 'leave') return null; return ['outcome', `the restless outweighed, said ${d.out}`]; }
@@ -4672,6 +4840,8 @@ function chkHold65(S, C, v, text) {
   let m;
   if ((m = text.match(/^Not carrying wood to the .+ yet: the woodpile holds (\S+), and (\S+) (?:is|are) kept back for tonight's fire\.$/))) { const n = Math.floor(v.stock.wood), k = C.fireKeep(v); return NUMW65(m[1]) === n && NUMW65(m[2]) === k && v.stock.wood - k < 1 ? null : ['wood', `the woodpile holds ${n}, ${k} kept back`]; }
   if ((m = text.match(/^Not carrying (wood|stone|thatch) to the .+ yet: there is no \1 put by\.$/))) return (v.stock[m[1]] || 0) < 1 ? null : ['has-it', `${Math.floor(v.stock[m[1]])} ${m[1]} put by`];
+  // (build 69) a share of firewood for the first fire of a second work: given from what the woodpile holds beyond tonight's fire
+  if ((m = text.match(/^Not carrying (?:our|a) share of firewood to the (hall|net loft|shearing barn) yet: the woodpile holds (\S+), and (\S+) (?:is|are) kept back for tonight's fire\.$/))) { const n = Math.floor(v.stock.wood), k = C.fireKeep(v); return NUMW65(m[2]) === n && NUMW65(m[3]) === k && v.stock.wood - k < WORKS65[KIND69[m[1]]][3] ? null : ['wood', `the woodpile holds ${n}, ${k} kept back, and a share is ${WORKS65[KIND69[m[1]]][3]}`]; }
   if ((m = text.match(/^Not carrying (?:our|a) share of (corn|fish|hay) to the (granary|smokehouse|hay barn and fold) yet: (.+)\.$/))) {
     const kind = { granary: 'granary', smokehouse: 'smokehouse', 'hay barn and fold': 'fold' }[m[2]], K = WORKS65[kind], why = m[3];
     if (kind === 'fold') return hayDay65(S.t) ? ['hay-month', `day ${doy65(S.t)} is in the hay month`] : /^the hay is mown only in the hay month, from the second week of summer$/.test(why) ? null : ['words', why];
@@ -4718,11 +4888,15 @@ function chkKinWhy65(S, C, v, u, res, w0, e) {
   const d = Math.floor((S.t - w0) / 24); if (d < 10 || d !== e.d.waited) return ['waited', `it had waited ${d} days`];
   return null;
 }
-function chkRaise65(S, C, e, p = null, dist = null) {
+function chkRaise65(S, C, e, p = null, dist = null, brand = false) {
   const d = e.d, b = S.buildings.find((x) => x.id === d.b), v = S.villages.find((x) => x.id === e.v), K = b && WORKS65[b.kind];
   if (!b || !K || b.prog < 1) return ['not-built', 'the work does not stand finished'];
-  if ((v.lv || 0) !== 1 || d.was !== 0) return ['standing', `${v.name} is at standing ${v.lv}, was ${d.was}`];
-  if (!e.text.includes(`Room for 30: ${K[2]}.`)) return ['room', 'the room line is not the work\'s'];
+  // (build 69: a second work makes a Hamlet a Village, with room for 48; a brand said carried was seen lifted from a burning fire)
+  const L = K[4] || 1, [LW, LR] = LV64[L];
+  if ((v.lv || 0) !== L || d.was !== L - 1) return ['standing', `${v.name} is at standing ${v.lv}, was ${d.was}`];
+  if (!e.text.includes(`${v.name} raised its ${K[0]} and is a ${LW} now. Room for ${LR}: ${K[2]}.`)) return ['room', 'the room line is not the work\'s'];
+  if (L >= 2 && (v.lvW2 !== b.id || !b.common || !b.common.ded)) return ['not-kept', 'the work is not kept as its second work, dedicated'];
+  if (/carried a brand from the fire/.test(e.text) !== !!brand || (L >= 2 && !!d.brand !== !!brand)) return ['brand', brand ? 'a brand was carried, and it is not said' : 'no brand was seen lifted from a burning fire and carried'];
   if (p && dist && dist(p, [b.x + b.w / 2, b.z + b.d / 2]) > 3.5) return ['rite-far', `${p.name} was ${dist(p, [b.x + b.w / 2, b.z + b.d / 2]).toFixed(1)} m from the work`];
   for (const id of d.guests || []) { const u = S.villages.find((x) => x.id === id); if (!u || !(((u.rel[v.id] ?? 0) > 0.3) || b.common.gifts.some((g) => g[0] === id))) return ['guest', `${u ? u.name : id} neither thinks well of ${v.name} nor gave`]; }
   return null;
@@ -5039,7 +5213,17 @@ function chkRoomCard(S, v, st, seen) {
   if (st.word !== W || st.room !== R) return ['standing', `${v.name} is a ${W} with room for ${R}; said ${st.word}, ${st.room}`];
   if (st.card !== `${W} · ${pop} of ${R}`) return ['count', `${pop} live in ${v.name} now; the card says "${st.card}"`];
   if (st.lives !== `${pop} ${pop === 1 ? 'lives' : 'live'} here.`) return ['count', `${pop} live in ${v.name} now; said "${st.lives}"`];
-  if (lv > 1) return ['raised', `${v.name} is said to be a ${W}, but nothing can have been raised`];
+  if (lv > 2) return ['raised', `${v.name} is said to be a ${W}, but nothing can have been raised`];
+  // (build 69) a Village by its second work: it stands finished and dedicated, and the line is its
+  if (lv === 2) {
+    const b = roof69(S, v), K = b && WORKS65[b.kind];
+    if (!K) return ['raised', `${v.name} is a ${W} by a second work that does not stand finished and dedicated`];
+    const want = `Room for ${R}: ${K[2]}. ${b.common.name} was raised in Year ${year64(b.common.ded)}.`;
+    if (st.roomLine !== want) return ['room-line', `should be "${want}"`];
+    const way = st.lean && st.lean.kind ? Object.values(WAYS64).find((x) => x[0] === st.lean.kind) : null;
+    if (st.head !== `A ${W.toLowerCase()}${way ? ` of ${way[2]}` : ''}.`) return ['head', `"${st.head}" for a ${W}${way ? ` of ${way[2]}` : ''}`];
+    return null;
+  }
   // (build 65) a standing raised by the settlement's own first work: the work stands finished and dedicated, and the line is its
   if (v.lvW) {
     const b = S.buildings.find((x) => x.id === v.lvW), K = b && WORKS65[b.kind];

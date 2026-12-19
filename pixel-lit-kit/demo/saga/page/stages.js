@@ -3,10 +3,10 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=68';
-import { seenOnly } from '../../../src/bake.js?b=68';
-import { BUILD } from '../build.js?b=68';
-import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=68';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=69';
+import { seenOnly } from '../../../src/bake.js?b=69';
+import { BUILD } from '../build.js?b=69';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=69';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#7c6747', '#574631'], LEAF = '#4a3426', WETCLAY = '#6e4434', CUT = '#c9a877';
@@ -568,6 +568,103 @@ function fold(S) {
   S.add(scaled(at(blob(0.5, P.grain, 3, 1, 0.25), bc, 0.3, -0.5), 1.3, 0.7, 1.4), 5, '');
   S.add(set(scaled(at(blob(0.55, '#c8a95a', 6, 1, 0.25), bc, 0.55, 0.3), 1.25, 1.1, 1.3), scaled(at(blob(0.2, P.grainDark, 7, 1, 0.3), bc + 0.4, 0.06, 1.1), 1.3, 0.35, 1)), 5, 'whole');
 }
+// (build 69, the second land) The second common works: a roof where 48 can sit together round a long hearth.
+// What all three share: ropes run out over the front of the ground while a team drags the great timbers to it, and the
+// timbers stand half raised, leaning on their ropes, while a line heaves them up; a stack of the households' firewood at
+// the door; and, once the first fire is lit, smoke from the roof and (lit) the doorway warm from within.
+const SOOT = '#1d1815';      // the smoke hole on a ridge
+const ropes = (xs, z0, z1, y0 = 0.06, y1 = 0.06) => set(...xs.map((x) => beam(x, y0, z0, x, y1, z1, 0.035, ROPE)));
+// A great timber out in front of the ground, on its way to it: lying across the way it is dragged, two ropes run from it
+// toward the work, between the two files of the team that lean into them (work.js ropeAt: the team stands out from the
+// front, two abreast, facing the work). There from the step before the haul is done until the haul is.
+const dragged = (S, stage, zf, len = 2.3, tone = P.timberDark) => S.add(set(at(box(len, 0.17, 0.17, tone), 0, 0.1, zf + 3.0), at(box(0.2, 0.19, 0.19, CUT), len / 2 - 0.1, 0.1, zf + 3.0), beam(-0.14, 0.2, zf + 3.0, -0.14, 0.72, zf + 0.7, 0.035, ROPE), beam(0.14, 0.2, zf + 3.0, 0.14, 0.72, zf + 0.7, 0.035, ROPE)), stage, 'whole', stage + 1);
+function firstFire(S, n, x, z, smokeY, smokeX = 0) {
+  // the households' firewood, stacked by the door log by log; then the smoke of the first fire
+  const logs = []; for (let i = 0; i < 6; i++) logs.push([x + (i % 3) * 0.16, 0.07 + Math.floor(i / 3) * 0.13, z]);
+  for (const [lx, ly, lz] of logs) S.add(set(at(box(0.13, 0.12, 0.5, P.timber), lx, ly, lz), at(box(0.1, 0.09, 0.02, CUT), lx, ly, lz + 0.255)), n);
+  S.add(set(...[[0, 0.15], [0.1, 0.42], [-0.06, 0.72]].map(([dx, y], i) => scaled(at(blob(0.17 + 0.05 * i, '#9a9a96', 21 + i, 1, 0.3), smokeX + dx, smokeY + y, 0), 1, 0.8, 1))), n, 'whole');
+}
+const doorGlow = (S, n, w, h, y0, z) => { if (S.look.lit) S.add(at(box(w, h, 0.03, '#ffb15e', 'glow'), 0, y0 + h / 2, z), n, 'whole'); };
+// A hall: a stone footing, three pairs of crucks dragged to it and heaved upright, wall plates and rafters, wattle and
+// daub, a deep thatch with a smoke hole, two carved door posts.
+function hall(S) {
+  const hw = 2.3, hd = 1.3, Y = 0.16, H = 1.0, RY = 2.45, xs = [-1.8, 0, 1.8];
+  marker(S, hw, hd, 0, 2); floor(S, 2 * hw, 2 * hd, 0);
+  S.add(at(box(2 * hw, Y, 0.2, P.stoneDark), 0, Y / 2, -hd + 0.1), 2); S.add(at(box(0.2, Y, 2 * hd, P.stoneDark), -hw + 0.1, Y / 2, 0), 2);
+  S.add(at(box(0.2, Y, 2 * hd, P.stone), hw - 0.1, Y / 2, 0), 2);
+  S.add(set(at(box(hw - 0.45, Y, 0.2, P.stone), -(hw + 0.45) / 2, Y / 2, hd - 0.1), at(box(hw - 0.45, Y, 0.2, P.stone), (hw + 0.45) / 2, Y / 2, hd - 0.1)), 2);
+  // the crucks: dragged in and lying on the ground, their ropes run out over the front; then leaning, half raised; then upright
+  for (const x of xs) S.add(set(at(box(0.16, 0.16, 2.3, P.timberDark), x - 0.12, 0.24, 0.1), at(box(0.16, 0.16, 2.3, P.timber), x + 0.12, 0.24, -0.1)), 3, 'leaves', 4);
+  dragged(S, 2, hd);
+  for (const x of xs) S.add(set(beam(x, Y, -hd + 0.15, x, 1.75, 0.55, 0.15, P.timberDark), beam(x, Y, hd - 0.15, x, 1.4, 0.95, 0.15, P.timber), beam(x, 1.7, 0.6, x, 0.1, 2.9, 0.035, ROPE)), 4, 'half');
+  for (const x of xs) S.add(set(beam(x, Y, -hd + 0.15, x, RY, 0, 0.15, P.timberDark), beam(x, Y, hd - 0.15, x, RY, 0, 0.15, P.timber), at(box(0.1, 0.1, 1.3, P.timber), x, 1.75, 0)), 4, 'whole');
+  S.add(at(box(2 * 1.8 + 0.3, 0.1, 0.1, P.timberDark), 0, RY - 0.02, 0), 4, 'whole');
+  // wall plates, then the rafters between the crucks
+  S.add(at(box(2 * hw - 0.1, 0.09, 0.1, P.timber), 0, Y + H, -hd + 0.12), 5); S.add(at(box(2 * hw - 0.1, 0.09, 0.1, P.timber), 0, Y + H, hd - 0.12), 5);
+  for (const x of [-1.2, -0.6, 0.6, 1.2]) S.add(set(beam(x, Y + H, -hd + 0.12, x, RY - 0.05, 0, 0.07, P.timberLight), beam(x, Y + H, hd - 0.12, x, RY - 0.05, 0, 0.07, P.timberLight)), 5);
+  // wattle between the posts (back and far side first), then the daub over it
+  const D = [0, 0.8, 0.92];
+  walls(S, 6, weave, 0.06, hw - 0.06, hd - 0.06, H, 0, D, { y0: Y, until: 7, inset: 0.02 });
+  walls(S, 7, solid(P.daub), 0.08, hw - 0.04, hd - 0.04, H, 0, D, { y0: Y });
+  { const j = createHeap(); for (const x of [-2.26, -1.5, -0.75, 0.75, 1.5, 2.26]) block(j, x, Y + H / 2, hd - 0.03, 0.08, H, 0.03, P.timber); for (const z of [-1.26, -0.42, 0.42, 1.26]) block(j, hw - 0.03, Y + H / 2, z, 0.03, H, 0.08, P.timber); S.add(j.seen(), 7, 'whole'); }
+  // the thatch: half laid from the far end, then whole, deep at the eaves, with the smoke hole on its ridge
+  roofing(S, 8, { xv: hw + 0.25, ze: hd + 0.32, ye: Y + H + 0.02, yr: RY + 0.14, tones: roofTones(P.thatch), infill: { x: hw - 0.04, z: hd - 0.04, y: Y + H, color: P.daub, post: P.timber } });
+  S.add(at(box(0.5, 0.1, 0.3, SOOT), 0.6, RY + 0.17, 0), 8, 'whole');
+  S.add(at(box(0.74, 0.9, 0.04, P.door), 0, Y + 0.45, hd - 0.02), 8, 'whole');
+  // a bench under the eaves, and the two carved door posts, painted in bands
+  S.add(set(at(box(1.1, 0.06, 0.24, P.timberLight), -1.45, 0.3, hd + 0.22), at(box(0.07, 0.28, 0.2, P.timber), -1.9, 0.14, hd + 0.22), at(box(0.07, 0.28, 0.2, P.timber), -1.0, 0.14, hd + 0.22)), 9);
+  for (const sx of [-1, 1]) S.add(set(at(box(0.14, 1.25, 0.14, P.timberDark), sx * 0.5, Y + 0.62, hd + 0.06), at(box(0.16, 0.1, 0.16, P.cloth[0]), sx * 0.5, Y + 0.95, hd + 0.06), at(box(0.16, 0.08, 0.16, P.cloth[2]), sx * 0.5, Y + 0.62, hd + 0.06), at(blob(0.11, P.timberLight, 3 + sx, 0, 0.3), sx * 0.5, Y + 1.3, hd + 0.06)), 9, sx > 0 ? 'whole' : '');
+  firstFire(S, 10, 1.1, hd + 0.4, RY + 0.15, 0.6);
+  doorGlow(S, 10, 0.7, 0.86, Y, hd + 0.005);
+}
+// A net loft by the water: great straight posts dragged to it and heaved upright, planked walls and a loft under a
+// shingled roof, and the net frames outside with the first nets knotted on them.
+function loft(S) {
+  const hw = 1.8, hd = 1.3, Y = 0.16, H = 1.35, RY = 2.5, ps = [[-1.7, -1.2], [0, -1.2], [1.7, -1.2], [-1.7, 1.2], [0, 1.2], [1.7, 1.2]];
+  marker(S, hw, hd, 0, 2); floor(S, 2 * hw, 2 * hd, 0);
+  S.add(at(box(2 * hw, Y, 0.2, P.stoneDark), 0, Y / 2, -hd + 0.1), 2); S.add(at(box(0.2, Y, 2 * hd, P.stoneDark), -hw + 0.1, Y / 2, 0), 2);
+  S.add(at(box(0.2, Y, 2 * hd, P.stone), hw - 0.1, Y / 2, 0), 2); S.add(at(box(2 * hw, Y, 0.2, P.stone), 0, Y / 2, hd - 0.1), 2);
+  for (const x of [-1.2, -0.6, 0, 0.6, 1.2, 1.5]) S.add(at(box(0.15, 0.15, 2.2, x % 1.2 ? P.timber : P.timberDark), x, 0.24, 0), 3, 'leaves', 4);
+  dragged(S, 2, hd, 2.2, P.timber);
+  for (const [x, z] of ps) S.add(set(beam(x, Y, z, x, 1.25, z + 0.9, 0.15, P.timber), beam(x, 1.2, z + 0.9, x, 0.1, z > 0 ? 2.9 : 2.6, 0.035, ROPE)), 4, 'half');
+  for (const [x, z] of farFirst(ps.slice())) S.add(at(box(0.15, H + 0.35, 0.15, z < 0 ? P.timberDark : P.timber), x, Y + (H + 0.35) / 2, z), 4, 'whole');
+  S.add(set(at(box(2 * hw - 0.1, 0.09, 0.1, P.timber), 0, Y + H, -1.2), at(box(2 * hw - 0.1, 0.09, 0.1, P.timber), 0, Y + H, 1.2), ...[-1.7, 0, 1.7].map((x) => at(box(0.1, 0.1, 2.4, P.timberDark), x, Y + 0.85, 0))), 5);
+  for (const x of [-1.7, -0.85, 0, 0.85, 1.7]) S.add(set(beam(x, Y + H, -1.2, x, RY, 0, 0.07, P.timberLight), beam(x, Y + H, 1.2, x, RY, 0, 0.07, P.timberLight)), 5);
+  const D = [0, 0.8, 0.95];
+  walls(S, 6, solid(P.timberLight), 0.07, hw - 0.04, hd - 0.04, H, 0, D, { y0: Y });
+  { const j = createHeap(); for (let x = -1.6; x < 1.7; x += 0.24) if (Math.abs(x) > 0.44) block(j, x, Y + H / 2, hd - 0.03, 0.022, H, 0.012, P.timberDark); for (let z = -1.1; z < 1.2; z += 0.24) block(j, hw - 0.03, Y + H / 2, z, 0.012, H, 0.022, P.timberDark); block(j, 0, Y + 0.85, hd - 0.03, 2 * hw - 0.1, 0.05, 0.02, P.timberDark); S.add(j.seen(), 6, 'whole'); }
+  S.add(at(box(0.74, 0.92, 0.04, P.door), 0, Y + 0.46, hd - 0.02), 6, 'whole');
+  roofing(S, 7, { cz: 0, xv: hw + 0.2, ze: hd + 0.2, ye: Y + H, yr: RY + 0.05, t: 0.07, pitch: 0.12, shingle: 0.22, tones: roofTones(SHINGLE, true), infill: { x: hw - 0.05, z: hd - 0.05, y: Y + H, color: P.timberLight, post: P.timber } });
+  S.add(at(box(0.5, 0.1, 0.3, SOOT), 0.5, RY + 0.1, 0), 7, 'whole');
+  // a bench under the eaves; then the net frames out in front, and the nets knotted on them
+  S.add(set(at(box(1.0, 0.06, 0.24, P.timberLight), -1.1, 0.3, hd + 0.22), at(box(0.07, 0.28, 0.2, P.timber), -1.5, 0.14, hd + 0.22), at(box(0.07, 0.28, 0.2, P.timber), -0.7, 0.14, hd + 0.22)), 8);
+  for (const x of [0.85, 1.55]) S.add(set(pole(x, 0, hd + 0.75, x, 1.1, hd + 0.75, 0.035, P.timber)), 9, 'early');
+  S.add(pole(0.85, 1.05, hd + 0.75, 1.55, 1.05, hd + 0.75, 0.03, P.timberLight), 9, 'early');
+  { const net = new THREE.Group(); for (let i = 0; i < 5; i++) net.add(at(box(0.02, 0.8, 0.015, ROPE), 0.93 + i * 0.14, 0.62, hd + 0.75)); for (let k = 0; k < 4; k++) net.add(at(box(0.68, 0.02, 0.015, ROPE), 1.2, 0.3 + k * 0.22, hd + 0.75)); S.add(net, 9, 'whole'); }
+  firstFire(S, 10, -0.2, hd + 0.5, RY + 0.15, 0.5);
+  doorGlow(S, 10, 0.7, 0.88, Y, hd + 0.005);
+}
+// A shearing barn: dry-stone walls raised course by course to the eaves, tie beams dragged to it and heaved up onto the
+// walls, rafters and a deep thatch, and great doors in the long side.
+function barn(S) {
+  const hw = 2.3, hd = 1.3, H = 1.2, RY = 2.4, D = [0, 1.3, 1.05], ties = [-1.7, -0.6, 0.6, 1.7];
+  marker(S, hw, hd, 0, 2); floor(S, 2 * hw, 2 * hd, 0);
+  const course = (st, y0, h, tone) => walls(S, st, (w, hh, d) => { const g = set(box(w, hh, d, tone)); const n = Math.max(1, Math.round(Math.max(w, d) / 0.45)); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n - 0.5; g.add(at(box(w > d ? 0.2 : w + 0.012, 0.08, w > d ? d + 0.012 : 0.2, i % 2 ? P.stone : P.stoneDark), w > d ? u * w : 0, ((i * 7) % 3 - 1) * hh * 0.25, w > d ? 0 : u * d)); } return g; }, 0.22, hw, hd, h, 0, [0, 1.3, y0 + h > 1.05 ? Math.max(0.01, 1.05 - y0) : h + 0.01], { y0 });
+  course(2, 0, 0.4, P.stoneDark); course(3, 0.4, 0.4, P.stone); course(4, 0.8, 0.4, P.stoneDark);
+  for (const [i, x] of ties.entries()) S.add(at(box(0.16, 0.16, 2.3, i % 2 ? P.timber : P.timberDark), 1.0 + i * 0.22, 0.09, 2.2, 0, PI / 2 - 0.08 * i, 0), 5, 'leaves', 6);
+  dragged(S, 4, hd, 2.3, P.timber);
+  for (const x of ties) S.add(set(beam(x, 0.1, 1.9, x, H + 0.1, -hd + 0.1, 0.15, P.timber), beam(x, H + 0.2, -hd, x - 0.02, 0.1, -hd - 0.9, 0.035, ROPE)), 6, 'half');
+  for (const x of ties) S.add(at(box(0.15, 0.15, 2 * hd, P.timber), x, H + 0.07, 0), 6, 'whole');
+  S.add(at(box(2 * hw - 0.3, 0.09, 0.09, P.timberDark), 0, RY - 0.05, 0), 7);
+  for (const x of [-2.1, -1.7, -1.15, -0.6, 0, 0.6, 1.15, 1.7, 2.1]) S.add(set(beam(x, H + 0.1, -hd + 0.1, x, RY - 0.05, 0, 0.07, P.timberLight), beam(x, H + 0.1, hd - 0.1, x, RY - 0.05, 0, 0.07, P.timberLight)), 7);
+  roofing(S, 8, { xv: hw + 0.25, ze: hd + 0.32, ye: H + 0.12, yr: RY + 0.16, tones: roofTones(P.thatch), infill: { x: hw - 0.1, z: hd - 0.1, y: H, color: P.stoneDark } });
+  S.add(at(box(0.5, 0.1, 0.3, SOOT), -0.7, RY + 0.19, 0), 8, 'whole');
+  // the great doors, one leaf then both, with their cross bars; and the threshing floor's flags at the threshold
+  for (const sx of [-1, 1]) S.add(set(at(box(0.62, 1.0, 0.05, P.timberLight), sx * 0.325, 0.52, hd - 0.02), at(box(0.62, 0.06, 0.065, P.timberDark), sx * 0.325, 0.8, hd - 0.02), at(box(0.62, 0.06, 0.065, P.timberDark), sx * 0.325, 0.28, hd - 0.02), at(box(0.7, 0.05, 0.065, P.timberDark), sx * 0.325, 0.54, hd - 0.02, 0, 0, sx * 0.72)), 9, sx > 0 ? 'whole' : '');
+  S.add(at(box(1.5, 0.03, 0.4, P.stone), 0, 0.015, hd + 0.25), 9, 'whole');
+  firstFire(S, 10, 1.2, hd + 0.45, RY + 0.2, -0.7);
+  doorGlow(S, 10, 1.26, 0.98, 0.02, hd + 0.02);
+}
 // Sprite sizes: the cell each kind is baked in (24 pixels to the tile, one direction).
 // A baked cell reaches only an eighth of its height below the model's origin, so a cell has to be eight times the
 // number of pixel rows the near corner of the ground plan comes down the screen: that, not the width, sets these.
@@ -575,6 +672,7 @@ export const BUILDING = {
   tent: { cell: 152 }, hearth: { cell: 80 }, hut: { cell: 144 }, store: { cell: 184 }, pen: { cell: 272 }, well: { cell: 80 }, oven: { cell: 88, glow: 1.8 },
   smithy: { cell: 144, glow: 2 }, loom: { cell: 144 }, shrine: { cell: 120, glow: 2 }, tower: { cell: 112, glow: 2 }, monument: { cell: 112 }, bridge: { cell: 80 },
   granary: { cell: 216 }, smokehouse: { cell: 216 }, fold: { cell: 272 },
+  hall: { cell: 328, glow: 1.6 }, loft: { cell: 296, glow: 1.6 }, barn: { cell: 328, glow: 1.6 },
 };
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
@@ -598,6 +696,9 @@ export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a
     case 'granary': granary(S); break;
     case 'smokehouse': smokehouse(S); break;
     case 'fold': fold(S); break;
+    case 'hall': hall(S); break;
+    case 'loft': loft(S); break;
+    case 'barn': barn(S); break;
     default: marker(S, 0.45, 0.45, 0, 99);
   }
   return S.done();

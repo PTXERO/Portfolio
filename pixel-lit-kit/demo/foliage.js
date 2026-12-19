@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { seenOnly, castOnly } from '../src/bake.js?b=68';
+import { seenOnly, castOnly } from '../src/bake.js?b=69';
 
 // Foliage: what the trees and bushes of the demo pages are made of.
 //

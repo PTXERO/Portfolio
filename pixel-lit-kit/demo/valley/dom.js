@@ -76,6 +76,11 @@ const GLY = {
   camp: { k: { a: '#e8dcc0', b: '#b9ad94', f: '#ff8a2a', y: '#ffd060', s: '#6c7079' }, r: ['.....a.....', '....aab....', '...aaabb...', '..aaaabbb..', '.aaaaabbbb.', 'aaaaa.bbbbb', '...........', '....y......', '...yfy.....', '..sffsf....', '..sssss....'] },
   hamlet: { k: { t: '#bd9a60', d: '#8a6a3c', w: '#6b4a30', s: '#a4a8b0', g: '#d9b44a' }, r: ['.....t.....', '....ttt....', '...ttdtt...', '..tttdttt..', '.ttttdtttt.', '.wwwwwwwww.', '.wwgwwwgww.', '.wwwwwwwww.', '..s..s..s..', '.sss.s.sss.', '...........'] },
   village: { k: { t: '#bd9a60', d: '#8a6a3c', w: '#9b8b72', o: '#7a5232', f: '#ffb15e', s: '#6c7079' }, r: ['....ttt....', '...ttttt...', '..ttdtdtt..', '.ttttttttt.', 'ttdttttdttt', '.owwwwwwwo.', '.owwwffwwo.', '.owwwffwwo.', 'sssssffssss', '...........', '...........'] },
+  // (build 69) a Village's own second work, in place of the plain hall: a hall, a net loft (shingled, its nets on a frame
+  // beside it), a shearing barn (dry stone, great doors)
+  hall: { k: { t: '#bd9a60', d: '#8a6a3c', w: '#9b8b72', o: '#7a5232', f: '#ffb15e', s: '#6c7079' }, r: ['....ttt....', '...ttttt...', '..ttdtdtt..', '.ttttttttt.', 'ttdttttdttt', '.owwwwwwwo.', '.owwwffwwo.', '.owwwffwwo.', 'sssssffssss', '...........', '...........'] },
+  loft: { k: { g: '#8a7a66', d: '#5f5346', w: '#b08a58', p: '#8a6a3c', o: '#7a5232', f: '#ffb15e', s: '#6c7079', n: '#d8c9a0' }, r: ['...ggg.....', '..ggggg....', '.ggdgdgg...', 'ggggggggg..', '.owpwpwo.o.', '.owpwpwonon', '.owwffwo.n.', '.owwffwonon', 'ssssffss.o.', '...........', '...........'] },
+  barn: { k: { t: '#bd9a60', d: '#8a6a3c', s: '#a4a8b0', S: '#7d828c', o: '#7a5232', b: '#5c3d24' }, r: ['...........', '...ttttt...', '..ttttttt..', '.ttdtttdtt.', 'ttttttttttt', '.sSsSsSsSs.', '.SsooboosS.', '.sSoobooSs.', '.SsooboosS.', '...........', '...........'] },
   town: { k: { o: '#7a5232', l: '#a07a4e', d: '#4a3222', m: '#5a4a36' }, r: ['l.l.l.l.l.l', 'o.o.o.o.o.o', 'ooooooooooo', 'ooooooooooo', 'oo.......oo', 'oo.......oo', 'oo.......oo', 'ooo.....ooo', 'ooooo.ooooo', 'mmmmm.mmmmm', '...........'] },
 };
 export function glyph(key, cls = 'glyph') {
@@ -83,6 +88,8 @@ export function glyph(key, cls = 'glyph') {
   g.r.forEach((row, y) => [...row].forEach((ch, x) => { if (g.k[ch]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${g.k[ch]}"/>`; }));
   return raw(`<svg class="px ${cls}" data-k="${GLY[key] ? key : 'camp'}" viewBox="0 0 11 11" aria-hidden="true">${r}</svg>`);
 }
+// (build 69) a settlement's glyph: its standing's, or its own second work's once it has raised one
+export const stGlyph = (st, cls) => glyph(st && st.works && st.works.raised2 && GLY[st.works.raised2.k] ? st.works.raised2.k : st ? st.key : 'camp', cls);
 // a pixel portrait from somebody's own colours (tell/lines.js colorsOf: the colours the sprite is drawn in)
 export function face(c) {
   const m = c.kid ? ['........', '..hhhh..', '.hhhhhh.', '.hssssh.', '.sesses.', '.ssssss.', '..tttt..', '.tttttt.'] : ['..hhhh..', '.hhhhhh.', '.hsssshh', '.sesses.', '.ssssss.', '..ssss..', '.tttttt.', 'tttttttt'];

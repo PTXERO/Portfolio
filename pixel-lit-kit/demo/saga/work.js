@@ -1,11 +1,11 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=68';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=68';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=68';
-import { NAME } from './town.js?b=68';
-import { num } from './legends.js?b=68';
-import { TENT } from './far.js?b=68';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=69';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=69';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=69';
+import { NAME } from './town.js?b=69';
+import { num } from './legends.js?b=69';
+import { TENT } from './far.js?b=69';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -32,6 +32,14 @@ export function installWork(C) {
   const mishap = (p, skill, base) => chance(S, base * (1.3 - 0.1 * p.skill[skill]) * (p.need.rest < 0.25 ? 2 : 1));
   const spot = (v, res) => yardSpot(v, PILE[res] || PILE.food);
   const whose = (b) => { const o = C.living(b.owner); return o ? `${o.name}'s ${b.kind}` : `the ${b.kind}`; };
+  // (build 69) a team step of a second work (a haul on ropes, a heave): the line stands out from the front of the work, two
+  // abreast along the ropes, each at the next place free; and more hands are wanted at it than at a plain step
+  const TEAM = { haul: 6, heave: 8 };
+  function ropeAt(b, p) {
+    const on = new Set(); for (const q of S.people) if (q !== p && !q.gone && q.task && q.task.k === 'build' && q.task.j === b.id) { const st = q.task.steps.find((x) => x[0] === 'fx' && x[1] === 'rope'); if (st) on.add(st[3]); }
+    let i = 0; while (on.has(i) && i < 11) i++;
+    return [i, b.x + b.w / 2 + (i % 2 ? 0.42 : -0.42), b.z + b.d + 0.9 + Math.floor(i / 2) * 0.7];
+  }
   // (build 62) whose household, still under canvas in a village past its first roofs, a hut is for ('' if none)
   const rockNear = (v) => S.nodes.some((o) => o.type === 'rock' && o.n > 0 && Math.abs(o.x - v.x) < 62 && Math.abs(o.z - v.z) < 62 && !C.taboo(v, 'mine', o.x, o.z));
   const canvasOf = (b, v) => { if (!(S.gen >= 2) || !C.developed(v)) return ''; const o = C.living(b.owner), h = o && o.village === v.id && C.home(o); return h && h.kind === 'tent' ? `${o.name}'s household` : ''; };      // (build 65.1: one gone to a new village is not this village's household under canvas)
@@ -69,7 +77,7 @@ export function installWork(C) {
         const urgent = (now[res] || 0) > (b.got[res] || 0); if (urgent) short = true; if (res === 'share') continue; lack[res] += want;
         if (spareOf(res) >= 1) add('supply', common ? (urgent ? 0.72 : 0.5) : canvas ? (urgent ? 0.93 : 0.8) : urgent ? 0.88 : 0.6, b.x, b.z, `carry ${res} to ${name}`, { id: b.id, key: b.id + res, res, n: Math.min(3, Math.ceil(want / CAP[res])), light: res === 'thatch', owner: b.owner, gripe: b.gripe, ...(common ? { common } : {}), why: canvas ? `${canvas} still sleeps under canvas, and ${name} ${urgent ? `cannot go on without ${res}` : `will need ${res} soon`}` : urgent ? `${name} cannot go on without ${res}` : `${name} will need ${res} soon` });
       }
-      if (!short) add('build', b.kind === 'hearth' ? 1.4 : b.kind === 'tent' ? 1.15 : canvas ? 0.95 : common ? 0.8 : 0.92, b.x + def.w / 2, b.z + def.d, b.kind === 'hearth' ? 'ring the fire with stones' : `${step[0]}: ${name}`, { id: b.id, n: def.w * def.d >= 6 ? 4 : def.w * def.d >= 4 ? 3 : 2, skill: b.kind === 'field' ? 'farm' : 'build', owner: b.owner, gripe: b.gripe, ...(common ? { common } : {}), why: (canvas ? `${canvas} still sleeps under canvas, and ${name} is ready for the next stage` : `${name} is ready for the next stage`) + (b.clay && b.step === 6 ? `, with a clay hearth: ${b.cw}` : '') });
+      if (!short) add('build', b.kind === 'hearth' ? 1.4 : b.kind === 'tent' ? 1.15 : canvas ? 0.95 : common ? (TEAM[step[3]] ? 0.86 : 0.8) : 0.92, b.x + def.w / 2, b.z + def.d, b.kind === 'hearth' ? 'ring the fire with stones' : `${step[0]}: ${name}`, { id: b.id, n: TEAM[step[3]] || (def.w * def.d >= 6 ? 4 : def.w * def.d >= 4 ? 3 : 2), skill: b.kind === 'field' ? 'farm' : 'build', owner: b.owner, gripe: b.gripe, ...(common ? { common } : {}), why: (canvas ? `${canvas} still sleeps under canvas, and ${name} is ready for the next stage` : `${name} is ready for the next stage`) + (b.clay && b.step === 6 ? `, with a clay hearth: ${b.cw}` : '') });
     }
     // (build 62, the second land) tents: one nobody sleeps in struck and rolled up; one worn thin patched
     if (S.gen >= 2) for (const b of S.buildings) {
@@ -384,6 +392,9 @@ export function installWork(C) {
         const b = building(job.id), o = b && (job.re ? b.re : b.prog < 1 && !b.gave && b); if (!o) return null; const step = stepsOf(o)[o.step], sk = b.kind === 'field' ? 'farm' : 'build', rate = pace(v, p, sk), left = Math.max(0.01, step[1] - o.work);
         const secs = Math.max(20, Math.min(1500, Math.round(left / rate * 3600) + 2)), s = standAt(b, p, o.step), fx = ['fx', 'build', b.id, secs / 3600 * rate, secs / 3600, ...(job.re ? [1] : [])];
         // (build 57) shingles are split from a log on the block, then nailed on, turn and turn about: half the time each
+        // (build 69) a team on the ropes, out from the front of the work and facing it: on a haul the load lies behind them and
+        // they lean into the ropes over their shoulders; on a heave they lean back on ropes run up to the timber
+        if (TEAM[step[3]] && !job.re) { const r = ropeAt(b, p); return [go(r[1], r[2]), ['face', r[1], b.z + b.d / 2], ['fx', 'rope', b.id, r[0]], ['do', secs, step[3]], fx]; }
         if (step[3] === 'nail') { const half = Math.max(10, Math.round(secs / 2)); return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', half, 'split'], ['do', half, 'nail'], fx]; }
         return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', secs, b.kind === 'tent' && S.gen >= 2 ? 'pitch' : step[3]], fx];      // (build 62: a tent pitched, pegs driven, in the second land)
       }
@@ -484,15 +495,22 @@ export function installWork(C) {
   FX.deliver = (p, id, re) => { const b = building(id), v = village(p.village); if (!p.carry) return; const [res, n] = p.carry; p.carry = null; C.treeRev++; const o = b && (re ? b.re : b.prog < 1 && !b.gave && b); if (!o) { v.stock[res] = (v.stock[res] || 0) + n; return; } const need = (needOf(o)[res] || 0) - (o.got[res] || 0), k = Math.min(n, Math.max(0, need)); o.got[res] = (o.got[res] || 0) + k; if (k > 0 && !re) b.last = S.t; v.stock[res] += n - k; learn(p, null, 'haul', 0.1); };
   FX.tentstrike = (p, id) => { const b = building(id); if (!b || !b.strike) { note(p, 'Somebody has struck it already.'); return false; } C.strikeTent(p, b); };
   FX.tentpatch = (p, id) => { const b = building(id); if (!b || b.patch) return false; b.patch = S.t; C.buildRev++; note(p, `Patched ${whose(b)} where the canvas had worn thin.`); };
+  // (the place on the rope taken: the step itself is the mark the next hand reads, ropeAt)
+  FX.rope = () => {};
   FX.build = (p, id, eff, hours, re) => {
     const b = building(id), v = village(p.village); if (re) return b && b.re ? C.reroofWork(p, b, eff, hours) : undefined; if (!b || b.prog >= 1 || b.gave) return;
     const steps = stepsOf(b), sk = b.kind === 'field' ? 'farm' : 'build';
     // (build 65: a common work's step is not worked until what it wants is there: a hand that set out before the last step
     // was reached does not do it without the households' shares)
     if (BUILD[b.kind].common) { const need = needBy(b, b.step); for (const r in need) if ((b.got[r] || 0) < need[r]) return false; }
+    // (build 69: a step for a team on the ropes is worked only by a hand that was on the ropes for it; one who set out for
+    // the haul and finds the heave begun, or the ropes done with, has not done the step that is there now)
+    if (b.common && b.common.team) { const st = p.task && p.task.steps[p.task.i - 1], did = st && st[0] === 'do' ? st[2] : null, want = steps[b.step][3]; if ((TEAM[want] || TEAM[did]) && did !== want) return false; }
     b.work += eff; b.last = S.t; b.by[p.id] = (b.by[p.id] || 0) + hours; learn(p, sk, sk, hours);
+    if (b.common && b.common.team && TEAM[steps[b.step][3]]) C.teamStep(b, v, p, b.step, hours, 0);      // (build 69: who was on the ropes)
     while (b.step < steps.length && b.work >= steps[b.step][1] - 1e-6) {
-      const done = steps[b.step]; b.work -= done[1]; b.step++; C.treeRev++; C.flash.push({ b: b.id, step: b.step });
+      const done = steps[b.step]; if (b.common && b.common.team && TEAM[done[3]]) C.teamStep(b, v, p, b.step, 0, 1);
+      b.work -= done[1]; b.step++; C.treeRev++; C.flash.push({ b: b.id, step: b.step });
       note(p, b.step < steps.length ? `Done: ${done[0]}. Next, ${steps[b.step][0]}.` : `Done: ${done[0]}.`);
       if (b.step < steps.length) { const need = needBy(b, b.step); for (const r in need) if ((b.got[r] || 0) < need[r]) b.work = 0; }
     }

@@ -99,6 +99,44 @@ export const BUILD = {
     ['roof the barn', 30, { thatch: 26, wood: 10 }, 'thatch'],
     ['weave the hurdles of the fold', 26, { wood: 18 }, 'weave'],
     ['bring in the hay', 1, { share: 1 }, 'fork']] },
+  // (build 69, the second land) The second common works, one to a culture (plan 3.3 and 3.6): a Hamlet raises one to become
+  // a Village, room for 48: a roof under which 48 can sit together round a long hearth. A hall on three pairs of crucks,
+  // dragged to the ground by a team on ropes and heaved upright by a line; a net loft on straight posts, planked and
+  // shingled, with a loft for the nets; a shearing barn walled in dry stone to the eaves. No step wants more than 36 of one
+  // thing. The last step is each household's share of firewood for the long hearth's first fire (works.js).
+  hall: { w: 5, d: 3, block: 1, gap: 2, common: 2, steps: [
+    ['clear and mark out the ground', 4, {}, 'dig'],
+    ['lay the stone footing', 24, { stone: 30 }, 'lift'],
+    ['drag the three pairs of crucks to the ground', 30, { wood: 24 }, 'haul'],
+    ['heave the crucks upright on ropes', 12, {}, 'heave'],
+    ['fix the wall plates and the rafters', 20, { wood: 20 }, 'hammer'],
+    ['weave the wattle walls', 24, { wood: 12 }, 'weave'],
+    ['daub the walls with clay', 20, {}, 'daub'],
+    ['thatch the roof', 30, { thatch: 36 }, 'thatch'],
+    ['build the benches and the long hearth, and carve the door posts', 20, { wood: 10, stone: 8 }, 'carve'],
+    ['firewood for the first fire', 1, { share: 1 }, 'lift']] },
+  loft: { w: 4, d: 3, block: 1, gap: 2, common: 2, steps: [
+    ['mark out the ground by the water', 4, {}, 'dig'],
+    ['lay the stone footing', 22, { stone: 22 }, 'lift'],
+    ['drag the great posts to the ground', 26, { wood: 24 }, 'haul'],
+    ['heave the posts upright on ropes', 12, {}, 'heave'],
+    ['fix the wall plates, the loft beams and the rafters', 20, { wood: 20 }, 'hammer'],
+    ['plank the walls and the loft floor', 30, { wood: 24 }, 'hammer'],
+    ['split and nail the shingles', 30, { wood: 28 }, 'nail'],
+    ['build the benches and the long hearth', 16, { stone: 8 }, 'lift'],
+    ['twist reed cord and knot the first nets on their frames', 12, { thatch: 6 }, 'weave'],
+    ['firewood for the first fire', 1, { share: 1 }, 'lift']] },
+  barn: { w: 5, d: 3, block: 1, gap: 2, common: 2, steps: [
+    ['clear and mark out the ground', 4, {}, 'dig'],
+    ['lay the first course of dry stone', 24, { stone: 30 }, 'lift'],
+    ['raise the dry-stone walls to the sills', 24, { stone: 30 }, 'lift'],
+    ['raise the dry-stone walls to the eaves', 24, { stone: 30 }, 'lift'],
+    ['drag the tie beams to the ground', 20, { wood: 18 }, 'haul'],
+    ['heave the tie beams up onto the walls', 12, {}, 'heave'],
+    ['fix the rafters', 16, { wood: 12 }, 'hammer'],
+    ['thatch the roof', 30, { thatch: 36 }, 'thatch'],
+    ['hang the great doors, lay the threshing floor and the long hearth', 20, { wood: 10, stone: 30 }, 'hammer'],
+    ['firewood for the first fire', 1, { share: 1 }, 'lift']] },
 };
 // (build 65) the last step of a common work takes a share from each household asked (b.common.hh, fixed as the step is
 // reached); until then it is counted as one

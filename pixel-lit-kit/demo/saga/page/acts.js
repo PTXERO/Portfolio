@@ -25,6 +25,9 @@ const THINGS = {
   saw: ['R', () => set(at(box(0.05, 0.05, 0.27, PALE), 0, 0, -0.085), at(box(0.05, 0.05, 0.27, PALE), 0, 0.66, -0.085), at(box(0.05, 0.7, 0.05, PALE), 0, 0.33, -0.2), at(box(0.035, 0.66, 0.08, IRON, 'metal'), 0, 0.33, 0.035))],
   pick: ['R', () => set(shaft(0.68), at(box(0.08, 0.09, 0.32, DARK, 'metal'), 0, 0.63, 0), at(box(0.06, 0.07, 0.16, IRON, 'metal'), 0, 0.6, 0.22, 0.35), at(box(0.06, 0.07, 0.16, IRON, 'metal'), 0, 0.6, -0.22, -0.35))],
   hammer: ['R', () => set(shaft(0.38), at(box(0.13, 0.13, 0.26, DARK, 'metal'), 0, 0.33, 0))],
+  // (build 69) a rope's end for a team on the ropes, and a brand lifted burning from the fire
+  rope: ['R', () => shaft(1.7, 0.02, '#cdb98a')],
+  brand: ['R', () => set(shaft(0.5, 0.03, BARK), at(lump(0.05, '#ff6a2a', 1, 1.2, 1), 0, 0.5, 0), at(lump(0.075, '#ffb347', 0.9, 1.6, 0.9), 0, 0.6, 0), at(lump(0.04, '#fff0b0', 1, 1.4, 1), 0, 0.6, 0))],
   mallet: ['R', () => set(shaft(0.34), at(box(0.15, 0.15, 0.26, PALE), 0, 0.29, 0))],
   spade: ['R', () => { const clod = at(lump(0.085, SOIL, 1.2, 0.7, 1), 0, 0.9, 0.06); return named(set(shaft(0.8), at(box(0.15, 0.04, 0.045, WOOD), 0, 0.02, 0), at(box(0.19, 0.26, 0.035, IRON, 'metal'), 0, 0.9, 0), clod), { clod }); }],
   sickle: ['R', () => set(shaft(0.17), at(part(new THREE.TorusGeometry(0.16, 0.036, 4, 7, PI * 1.15), IRON, 'metal'), 0, 0.32, 0.01, 0, -PI / 2, -PI / 2))],
@@ -99,11 +102,15 @@ export const ACTS = {
   // (build 65) the first works: the first sack tipped into the granary's bins, fish hung on the smokehouse racks, hay mown
   // with the scythe, and forked into the barn
   pour: [4, 2.2, 'grainsack', null], hang: [4, 1.9, 'fish', null], mow: [4, 1.6, 'scythe', null], fork: [4, 1.5, 'fork', null],
+  // (build 69) the second works: a team on ropes dragging a great timber along the ground (leaned right into it, the rope
+  // over the shoulder), a line heaving one upright (leaned back on the rope, hand over hand), and a brand from the
+  // fire carried burning, held up and out
+  haul: [4, 1.6, 'rope', null], heave: [4, 1.8, 'rope', null], carry_brand: [4, 0, 'brand', null],
 };
 // Heavy work and close work: the cloak comes off for it, however cold the day, and goes back on afterwards.
-const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend', 'pitch', 'strike', 'pour', 'hang', 'mow', 'fork']);
+const BARE = new Set(['chop', 'limb', 'buck', 'mine', 'hammer', 'dig', 'weave', 'daub', 'raise', 'thatch', 'carve', 'sow', 'reap', 'bind', 'thresh', 'lift', 'throw', 'split', 'nail', 'strip', 'fight', 'dance', 'cook', 'tend', 'pitch', 'strike', 'pour', 'hang', 'mow', 'fork', 'haul', 'heave']);
 // How each thing a person can have in their arms is carried.
-export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack', hay: 'carry_bundle' };
+export const CARRY = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', thatch: 'carry_bundle', food: 'carry_sack', water: 'carry_bucket', baby: 'carry_baby', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack', hay: 'carry_bundle', brand: 'carry_brand' };
 // The older plan kinds, for anything that still asks by them.
 export const ACT_OF = { build: 'hammer', settle: 'hammer', chop: 'chop', mine: 'mine', fish: 'fish', hunt: 'hunt', sow: 'sow', plant: 'dig', bury: 'dig', harvest: 'reap', bake: 'cook', weave: 'weave', smith: 'hammer', shear: 'tend', stoke: 'tend', heal: 'tend', mourn: 'pray', guard: 'guard', douse: 'throw', fight: 'fight', eat: 'eat' };
 
@@ -437,6 +444,16 @@ export function equip(model) {
     },
     carry_baby() { cradle(); head.rotation.x += 0.15; },
     carry_pull() { chest.rotation.x += 0.3; head.rotation.x -= 0.22; heavy(); for (const arm of [armL, armR]) handC(arm, arm.side * (d.sx + 0.04), -0.02 * k, -(d.tr * 0.6 + 0.16 * k), 0.3); },
+    carry_brand() { hold('brand', 0.04); handC(armR, -(d.sx + 0.12 * k), d.torsoH * 0.78, d.tr + 0.2 * k, 0.4); point(gripR, [-0.12, 1, 0.2 + 0.04 * s]); armL.shoulder.rotation.x *= 0.6; head.rotation.x -= 0.05; },
+    // --- a team on the ropes ---
+    haul() {      // dragging a great timber: the back to it, leaned right over, the rope over the right shoulder, short hard steps
+      body(0.1 + 0.03 * u, 0.78 + 0.08 * u, 0.1 * s, 0.05); feet(0.22 * s, -0.22 * s, 0.08); head.rotation.x = -0.3;
+      hold('rope', 0.04); hand(armR, [-0.13, 0.92, 0.3], 0.5); point(gripR, [-0.02, -0.22, -1], [0, 1, 0]); hand(armL, [0.02, 0.84, 0.36], 0.4);
+    },
+    heave() {     // raising one on a rope: faced to it, the feet braced, leaned back and pulling hand over hand
+      const pull = 1 - u; body(0.1 + 0.08 * pull, -0.16 - 0.3 * pull, 0, -0.04 * pull); feet(0.24, -0.14, 0.12); head.rotation.x = -0.25 + 0.15 * pull;
+      const rope = hold('rope', 0.3); hand(armR, mix3([-0.08, 1.02, 0.5], [-0.1, 0.9, 0.24], pull), 0.4); point(gripR, [0, 0.5, 1], [0, 1, -0.5]); onto(armL, rope, 0.62);
+    },
     // --- through a door lower than they are: half down on the first step, then bent double and creeping under the lintel ---
     duck() {
       const c = q < 0.17 ? 0.55 : 1;

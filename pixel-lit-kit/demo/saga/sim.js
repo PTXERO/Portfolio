@@ -4,28 +4,28 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, boxOf, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=68';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=68';
-import { installLore } from './lore.js?b=68';
-import { installLegends, num } from './legends.js?b=68';
-import { installTown } from './town.js?b=68';
-import { installNames } from './names.js?b=68';
-import { installWork } from './work.js?b=68';
-import { installWild } from './wild.js?b=68';
-import { installSick, ILL } from './sick.js?b=68';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=68';
-import { installStats, profiler, within, hashText } from './stats.js?b=68';
-import { installNaps, installKnown } from './land.js?b=68';
-import { installStory } from './story.js?b=68';
-import { installRoofs } from './roofs.js?b=68';
-import { installFar } from './far.js?b=68';
-import { installStanding } from './standing.js?b=68';
-import { installWorks } from './works.js?b=68';
-import { installRim } from './rim.js?b=68';
-import { growLand, liveRect, holds } from './grow.js?b=68';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, boxOf, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=69';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=69';
+import { installLore } from './lore.js?b=69';
+import { installLegends, num } from './legends.js?b=69';
+import { installTown } from './town.js?b=69';
+import { installNames } from './names.js?b=69';
+import { installWork } from './work.js?b=69';
+import { installWild } from './wild.js?b=69';
+import { installSick, ILL } from './sick.js?b=69';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=69';
+import { installStats, profiler, within, hashText } from './stats.js?b=69';
+import { installNaps, installKnown } from './land.js?b=69';
+import { installStory } from './story.js?b=69';
+import { installRoofs } from './roofs.js?b=69';
+import { installFar } from './far.js?b=69';
+import { installStanding } from './standing.js?b=69';
+import { installWorks } from './works.js?b=69';
+import { installRim } from './rim.js?b=69';
+import { growLand, liveRect, holds } from './grow.js?b=69';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=68';
-export { LEVELS, room, lvOf } from './standing.js?b=68';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=69';
+export { LEVELS, room, lvOf } from './standing.js?b=69';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
@@ -826,7 +826,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
   // (build 58) the work itself: the labour of a plan's own steps, which a task hastened and a village blessed go through
   // faster. Never a wait, a rest, a talk, a meal or a prayer, the fishing (the fish bite when they bite), a hunt, a sick
   // one's tending, a watch kept, a telling, a look about. What the work takes and gives (its fx steps) is never changed.
-  const WORK = C.WORK = new Set(['lift', 'dig', 'pick', 'hammer', 'carve', 'reap', 'raise', 'limb', 'cook', 'buck', 'weave', 'thresh', 'sow', 'mine', 'chop', 'bind', 'daub', 'thatch', 'strip', 'split', 'nail']);      // (daub and thatch: a building's walls and roof; strip, split, nail: build 57's roofing)
+  const WORK = C.WORK = new Set(['lift', 'dig', 'pick', 'hammer', 'carve', 'reap', 'raise', 'limb', 'cook', 'buck', 'weave', 'thresh', 'sow', 'mine', 'chop', 'bind', 'daub', 'thatch', 'strip', 'split', 'nail', 'haul', 'heave']);      // (daub and thatch: a building's walls and roof; strip, split, nail: build 57's roofing)
   const BLESS_K = C.BLESS_K = 1.15;                                         // (a blessed village's work goes 15% faster: a step takes its time / 1.15)
   const blessedNow = (p) => { const v = village(p.village); return !!v && !!v.bless && S.ms < v.bless.until; };
   C.blessedNow = blessedNow;
@@ -998,7 +998,11 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
       const before = S.t < g.at, out = !(v.fuel > 0), why = `the ${g.kind} is ${before ? 'about to begin' : 'on'} and the fire ${out ? 'is out' : 'will not last it'}`;
       add(1.75, `feed the fire for the ${g.kind}`, () => { if (!gatherFire(v, g, p)) return false; plan(p, 'stoke', [['go', ...C.yardAt(v, 0.8, 0.3)], ['do', 4, 'lift'], ['fx', 'take', 'wood', 1], ['go', ...seat(p, v, 1.2)], ['face', v.x + 0.5, v.z + 0.5], ['do', 40, 'tend'], ['fx', 'stoke']], `The ${g.kind} is ${before ? 'about to begin' : 'on'}, and the fire ${out ? 'is out' : 'will not last it'}. Seeing to it.`); }, why);
     }
-    if (g && !storm && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), `all ${v.name} is gathering`);
+    // (build 69, the second land) A feast or a festival in rain, snow or deep cold is kept under the settlement's great
+    // roof, once it has one, while there is a place there (it seats 48): the reason and the line say so.
+    const gin = g && (S.gen || 1) >= 2 && (g.kind === 'feast' || g.kind === 'festival') && !storm && S.t >= g.at && S.t < g.until ? C.indoors(v) : null;
+    if (gin && (p.in === gin.b.id || !C.roofFull(gin.b, p))) add(1.6, `join the ${g.kind}`, () => { const inside = p.in === gin.b.id, act = [['do', between(S, 240, 600), 'cheer'], ['fx', 'feast']]; plan(p, 'feast', inside ? act : [['go', ...door(gin.b)], ['in', gin.b.id], ...act], `${g.say} In the ${gin.word}, ${gin.out}.`, inside); }, `all ${v.name} is gathering in the ${gin.word}, ${gin.out}`);
+    else if (g && !storm && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), `all ${v.name} is gathering`);
     // (late is the small hours too: before dawn the day is not done, it has not begun; and one already at home is not going there)
     const bedSay = () => { const inside = p.in === hm.id; if (!late) return inside ? 'Worn out. Lying down.' : 'Worn out. Going to lie down.'; if (h < c.up - 0.4) return inside ? 'It is still dark. Sleeping till it is light.' : 'It is still dark. Going home to sleep till it is light.'; return inside ? 'The day is done. Time to sleep.' : 'The day is done. Going home to sleep.'; };
     // (sick: the worse, the more they lie abed; when the sickness weighs most it is what the choice says, naming the illness)
@@ -1131,6 +1135,10 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
     // (how many sit there is counted again as the card is written: taking another choice may already have called somebody away)
     const sitWhy = () => { const k = seatedN(v, p); return k ? `${num(k)} ${k > 1 ? 'are' : 'is'} sitting ${where}` : press ? ONLY : hurt(p) ? 'I am hurt' : 'nothing presses'; };
     const dry = S.weather.kind === 'clear';      // (out of doors to sit only in dry weather: see 'sit with the others')
+    // (build 69, the second land) Under the great roof in rain, snow or deep cold, once the settlement has raised one,
+    // while there is a place (it seats 48): the choice, its reason and its line all say the weather that is so.
+    const ind = (S.gen || 1) >= 2 && p.age >= WALKS ? C.indoors(v) : null;
+    if (ind && (p.in === ind.b.id || !C.roofFull(ind.b, p))) opt(0.6 + 0.45 * (1 - n.social), `sit in the ${ind.word} a while`, () => { const inside = p.in === ind.b.id, sit = [['fx', 'company', 'roof'], ['do', between(S, 900, 2400), 'sit']]; plan(p, 'idle', inside ? sit : [['go', ...door(ind.b)], ['in', ind.b.id], ...sit], inside ? '' : `${np}Going to sit in the ${ind.word}, ${ind.out}.`, inside); }, `${ind.why === 'rain' ? 'it is raining' : ind.why === 'snow' ? 'it is snowing' : 'it is bitter cold'}, and the ${ind.word} has a roof`);
     if (dry) opt(0.55 + 0.45 * (1 - n.social), v.fuel > 0 ? 'sit by the fire a while' : 'sit at the hearth a while', () => { const s = seat(p, v, 2.3); plan(p, 'idle', [['go', ...s], ['face', fx, fz], ['fx', 'company', 'fire'], ['do', between(S, 600, 1800), 'sit']], sitOn(p, s, `${np}Going to sit ${where} a while.`)); }, sitWhy);
     // (whether it is quiet at my door is said only of a door I can see, or hear from inside it: who is there, by name,
     // when somebody is; with my door out of sight, no more than that I mean to sit there a while)
@@ -1259,7 +1267,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
   }
   const DRA = [0, 0, -1], DRB = [0, 0, -1], near10 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= 100;
   C.drankNow = drankNow;
-  FX.give = (p) => { const v = village(p.village); if (p.carry) { const [res, k] = p.carry; if (res === 'pot') { v.stock.meat += p.carry[2]; v.stock.fish += p.carry[3]; v.stock.grain += p.carry[4]; } else if (res === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } } else v.stock[res] = (v.stock[res] || 0) + k; p.carry = null; look(p, v, true); } };
+  FX.give = (p) => { const v = village(p.village); if (p.carry) { const [res, k] = p.carry; if (res === 'pot') { v.stock.meat += p.carry[2]; v.stock.fish += p.carry[3]; v.stock.grain += p.carry[4]; } else if (res === 'body') { const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } } else if (res === 'brand') C.brandOut(p); else v.stock[res] = (v.stock[res] || 0) + k; p.carry = null; look(p, v, true); } };
   FX.setDown = (p) => { if (!p.carry || p.carry[0] !== 'body') return; const b = S.bodies.find((x) => x.id === p.carry[2]); if (b) { b.held = 0; b.x = p.x; b.z = p.z; } p.carry = null; };      // (where they stand, to come back for)
   FX.play = (p) => { settle(p); p.need.joy = clamp(p.need.joy + 0.12); p.need.social = clamp(p.need.social + 0.1); };
 
@@ -1609,6 +1617,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
     else if (kind === 'drink') s = ref === 'well' ? 'Drinking at the well.' : 'Drinking at the water.';
     else if (ROWS[kind]) { s = rowLine(p, kind); stirDoor(p); }
     else if (kind === 'grave') { const d = C.anyone(ref); s = d ? `At ${d.name}'s grave.` : 'At the graves.'; }
+    else if (kind === 'roof') { const b = p.in ? building(p.in) : null; if (!b || !C.WORKS[b.kind]) return; s = `Sitting in the ${C.WORKS[b.kind].word}.`; }      // (build 69: under the great roof)
     else if (kind === 'shelter') s = p.in ? 'Sheltering indoors from the wolves.' : 'Keeping away from the wolves.';
     else if (kind === 'storm') { s = p.in ? `Sheltering indoors from the ${S.weather.kind === 'storm' ? 'storm' : 'lightning'}.` : 'Out of doors, with nowhere to go in.'; C.shelIn(p); }      // (build 41)
     else if (kind === 'door') { s = doorLine(p); stirDoor(p); seenHome(p); }

@@ -22,8 +22,8 @@
 // (owner, answer 6) A culture comes from work and land "and more": the founders' origin, their tales, tastes and
 // beliefs. Those are not read yet. heritage(v) is the hook for them: whatever it returns is kept beside the lean (as
 // lean.heritage) and may later settle a settlement with no one way; it must never overrule the hours on record.
-import { calendarOf, ADULT } from './clock.js?b=68';
-import { SHALLOW } from './world.js?b=68';
+import { calendarOf, ADULT } from './clock.js?b=69';
+import { SHALLOW } from './world.js?b=69';
 
 export const LEVELS = [
   { key: 'camp', word: 'Camp', room: 16 },
@@ -104,7 +104,10 @@ export function installStanding(C) {
     const head = `A ${L0.word.toLowerCase()}${le.kind ? ` of ${KINDS[le.kind].folk}` : ''}.`;
     let roomLine; const r = C.raisedOf ? C.raisedOf(v) : null;
     // (build 65, the second land: a standing raised by the settlement's own first work, works.js)
-    if (lv >= 1 && r && v.lvW === r.id && r.common.ded) roomLine = `Room for ${L0.room}: ${C.WORKS[r.kind].roomLine}. ${r.common.name} was raised in Year ${year(r.common.ded)}.`;
+    // (build 69: or by its second, the roof a Village sits under)
+    const r2 = lv >= 2 && C.raised2Of ? C.raised2Of(v) : null;
+    if (r2) roomLine = `Room for ${L0.room}: ${C.WORKS[r2.kind].roomLine}. ${r2.common.name} was raised in Year ${year(r2.common.ded)}.`;
+    else if (lv >= 1 && r && v.lvW === r.id && r.common.ded) roomLine = `Room for ${L0.room}: ${C.WORKS[r.kind].roomLine}. ${r.common.name} was raised in Year ${year(r.common.ded)}.`;
     else if (lv === 1 && by && by.st != null) roomLine = `Room for ${L0.room}: when standings were first kept, in Year ${year(by.t)}, it had ${by.n} people and a storehouse finished in Year ${year(by.st)}, which was counted as its granary.`;
     else if (lv === 0 && by && by.st != null) roomLine = `Room for ${L0.room}: when standings were first kept, in Year ${year(by.t)}, it had a storehouse but only ${by.n} ${by.n === 1 ? 'person' : 'people'}, too few to count it a hamlet.`;
     else if (lv === 0 && by) roomLine = `Room for ${L0.room}: when standings were first kept, in Year ${year(by.t)}, it had no storehouse.`;

@@ -1,22 +1,22 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=68';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=68';
-import { BUILD } from './build.js?b=68';
-import { num } from './legends.js?b=68';
-import { shapeVillage, shapeBuilding } from './shape.js?b=68';
-import { TENT, tentWear } from './far.js?b=68';
-import { liveRect, holds } from './grow.js?b=68';
-import { rimLifeKin } from './rim.js?b=68';
-import { CH } from './land.js?b=68';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=69';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=69';
+import { BUILD } from './build.js?b=69';
+import { num } from './legends.js?b=69';
+import { shapeVillage, shapeBuilding } from './shape.js?b=69';
+import { TENT, tentWear } from './far.js?b=69';
+import { liveRect, holds } from './grow.js?b=69';
+import { rimLifeKin } from './rim.js?b=69';
+import { CH } from './land.js?b=69';
 
-export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold' };
+export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
 // What moves somebody to build, said in their own words and in the chronicle's.
 const MOTIVE = { ford: 'I am sick of wading the river', tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };
 const BECAUSE = { ford: 'tired of wading the river', tent: 'needing a roof for the night', roof: 'tired of sleeping under canvas', seed: 'wanting seed in the ground', sheep: 'tired of chasing strays', bread: 'sick of porridge', spoil: 'after watching good food rot', water: 'tired of the long walk for water', wolves: 'after the wolves came', cold: 'after shivering through the cold', tools: 'for want of good tools', dead: 'for the dead', glory: 'so the old deeds would not be forgotten' };
-const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8, granary: 8, smokehouse: 9, fold: 11 };
+const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8, granary: 8, smokehouse: 9, fold: 11, hall: 9, loft: 10, barn: 12 };
 // How much each thing about a piece of ground matters, for each kind of building, to this particular person.
 const WEIGH = {
   tent: (p) => ({ fire: 1.6, kin: 0.6 * (0.5 + p.g.warm), dry: 0.6, open: 0.5 }),
@@ -35,6 +35,10 @@ const WEIGH = {
   granary: () => ({ fire: 0.8, store: 1.0, dry: 1.3, path: 0.8, homes: 0.4 }),
   smokehouse: () => ({ water: 1.4, away: 0.8, fire: 0.5, path: 0.6 }),
   fold: () => ({ pen: 1.2, open: 0.9, own: 0.5, dry: 0.6 }),
+  // (build 69, the second land: the second common works)
+  hall: () => ({ fire: 1.1, homes: 0.8, dry: 1.0, path: 0.8, open: 0.4 }),
+  loft: () => ({ water: 1.4, fire: 0.7, path: 0.6, dry: 0.4 }),
+  barn: () => ({ pen: 1.2, open: 0.9, fire: 0.5, dry: 0.6 }),
 };
 const SAY = { fire: 'close to the fire', water: 'near the water', dry: 'on dry ground', kin: (c) => `beside ${c.kin}'s`, foe: (c) => `well away from ${c.foe}`, soil: 'on the best soil to be had', lean: 'on poor ground, leaving the good soil for crops', path: 'beside the path', open: 'where no trees need felling', edge: 'out at the quiet edge',
   homes: 'in the middle of the houses', own: 'near home', store: 'beside the store', pen: 'by the sheep', away: 'well clear of the thatch', wolf: 'on the side the wolves came from', graves: 'by the graves', place: (c) => `at ${c.place}` };

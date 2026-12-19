@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a settlement's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph } from './dom.js?b=68';
-import * as tree from './tree.js?b=68';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph, stGlyph } from './dom.js?b=69';
+import * as tree from './tree.js?b=69';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -44,7 +44,7 @@ export function listView(A) {
     set: (o) => { if (o.show) pick.show = o.show; if (o.sort) pick.sort = o.sort; redo($('#panel')); },
     render: () => { const sim = A.sim, vs = A.read.villages(sim); return html`<div class="view"><header class="vhead"><div class="ttl"><span class="kicker">${kick(A)}</span><h1 tabindex="-1">People</h1></div></header>
       <section class="sect first" aria-label="Following"><h2>Following</h2><div id="pl-follow">${following()}</div></section>
-      <section class="sect"><h2>Settlements</h2><div class="vscroll">${vs.map((v) => html`<button class="card vcard" data-act="village" data-id="${v.id}"><span class="in">${v.st ? html`<span class="lv">${glyph(v.st.key)}<span>${v.st.card}</span></span>` : ''}<b>${v.name}</b><span>${v.line}</span>${v.st && v.st.works && v.st.works.raising ? html`<span class="raising">Raising the ${v.st.works.raising.word} · ${v.st.works.raising.step} of ${v.st.works.raising.n}</span>` : ''}</span></button>`)}${A.read.rims(sim).map((r) => html`<button class="card vcard rimcard" data-act="rim" data-id="${r.id}"><span class="in"><span class="lv"><span>Past the rim</span></span><b>${r.name}</b><span>${r.line}</span><span class="raising">From ${r.from}</span></span></button>`)}</div></section>
+      <section class="sect"><h2>Settlements</h2><div class="vscroll">${vs.map((v) => html`<button class="card vcard" data-act="village" data-id="${v.id}"><span class="in">${v.st ? html`<span class="lv">${stGlyph(v.st)}<span>${v.st.card}</span></span>` : ''}<b>${v.name}</b><span>${v.line}</span>${v.st && v.st.works && v.st.works.raising ? html`<span class="raising">Raising the ${v.st.works.raising.word} · ${v.st.works.raising.step} of ${v.st.works.raising.n}</span>` : ''}</span></button>`)}${A.read.rims(sim).map((r) => html`<button class="card vcard rimcard" data-act="rim" data-id="${r.id}"><span class="in"><span class="lv"><span>Past the rim</span></span><b>${r.name}</b><span>${r.line}</span><span class="raising">From ${r.from}</span></span></button>`)}</div></section>
       <section class="sect"><h2>Everyone <span class="muted small" id="pl-n">${count()}</span></h2>
       <label class="search">${IC.search}<input type="search" id="pl-q" placeholder="Find someone by name" aria-label="Find someone by name" autocomplete="off" value="${q}"></label>
       <div id="pl-ctl">${controls()}</div>
@@ -141,7 +141,7 @@ export function peek(A, id) {
 
 // --- a settlement: its standing word over its name, and first what it is (build 64: read only) ------------------------------
 const ladder = (lv) => html`<div class="ladder" aria-hidden="true">${[0, 1, 2, 3].map((k) => raw(`<i${k <= lv ? ' class="on"' : ''}></i>`))}</div><div class="ladder-l" aria-hidden="true"><span>Camp</span><span>Hamlet</span><span>Village</span><span>Town</span></div>`;
-const whatItIs = (v) => { const st = v.st; if (!st || !v.pop) return ''; return html`<section class="sect" id="vv-what"><h2>What ${v.name} is</h2><div class="card pad what"><p class="lvhead">${glyph(st.key)}<span>${st.head}</span></p><p>${st.roomLine} ${st.lives}</p>${ladder(st.lv)}<p class="lean">${st.lean.line}${st.lean.landLine ? ` ${st.lean.landLine}` : ''}</p></div></section>`; };
+const whatItIs = (v) => { const st = v.st; if (!st || !v.pop) return ''; return html`<section class="sect" id="vv-what"><h2>What ${v.name} is</h2><div class="card pad what"><p class="lvhead">${stGlyph(st)}<span>${st.head}</span></p><p>${st.roomLine} ${st.lives}</p>${ladder(st.lv)}<p class="lean">${st.lean.line}${st.lean.landLine ? ` ${st.lean.landLine}` : ''}</p></div></section>`; };
 // (build 65, the second land) a settlement's first common work: the raising under way, or the work raised; the shares and
 // the kin gifts that went into it; and why this work, from the voices at the fire (works.js)
 const SIDE = { f: 'For', a: 'Against', l: 'Sooner go', o: 'The other work', n: 'No say' };
@@ -156,16 +156,23 @@ function gave(A, w) {
     ${not.length ? html`<p class="muted small">Not yet given: ${not.map((r) => r.name).join(', ')}.</p>` : ''}
     ${w.gifts.map((g) => html`<div class="gave kin"><span>${g.n} ${g.res} from ${g.name}</span><span class="muted small">a kin gift, carried by <button class="inl" data-act="person" data-id="${g.by}">${A.read.anyone(A.sim, g.by)?.name ?? 'someone'}</button>${g.also.length ? ` and ${many(g.also.length, 'other', 'others')}` : ''}. Nothing is owed for it.</span></div>`)}`;
 }
+// (build 69: and its second, a hall, a net loft or a shearing barn: the same sections, with who was on the ropes; a
+// settlement may show a raising, its second work raised and its first, each with its own "Why this work?")
 const worksOf = (A, v) => {
-  const w = v.st && v.st.works; if (!w || !v.pop || (!w.raising && !w.raised)) return '';
-  const r = w.raising, d = w.raised, deb = debateOf(A, v, (r || d).deb);
-  const why = deb ? html`<details class="why"><summary>Why this work?</summary><p>${deb.text}</p><p class="muted small">${deb.date}</p><div class="voices">${deb.rows.map((x) => html`<div class="voice ${x.k}"><b><button class="inl" data-act="person" data-id="${x.id}">${x.name}</button> · ${x.side}</b><span>“${x.words}”</span></div>`)}</div>${deb.quiet ? html`<p class="muted small">${many(deb.quiet, 'other', 'others')} listened and had no say.</p>` : ''}${deb.say ? html`<p>${deb.say}</p>` : ''}</details>` : '';
-  if (r) return html`<section class="sect" id="vv-work"><h2>Raising the ${r.word}</h2><div class="card pad work"><p><b>${r.step} of ${r.n} steps done.</b></p>
+  const w = v.st && v.st.works; if (!w || !v.pop || (!w.raising && !w.raised && !w.raised2)) return '';
+  const r = w.raising, d = w.raised, d2 = w.raised2, out = [], id = () => (out.length ? `vv-work${out.length + 1}` : 'vv-work');
+  const whyOf = (deb) => (deb ? html`<details class="why"><summary>Why this work?</summary><p>${deb.text}</p><p class="muted small">${deb.date}</p><div class="voices">${deb.rows.map((x) => html`<div class="voice ${x.k}"><b><button class="inl" data-act="person" data-id="${x.id}">${x.name}</button> · ${x.side}</b><span>“${x.words}”</span></div>`)}</div>${deb.quiet ? html`<p class="muted small">${many(deb.quiet, 'other', 'others')} listened and had no say.</p>` : ''}${deb.say ? html`<p>${deb.say}</p>` : ''}</details>` : '');
+  const who = (pid) => html`<button class="inl" data-act="person" data-id="${pid}">${A.read.anyone(A.sim, pid)?.name ?? 'someone'}</button>`;
+  if (r) out.push(html`<section class="sect" id="${id()}"><h2>Raising the ${r.word}</h2><div class="card pad work"><p><b>${r.step} of ${r.n} steps done.</b></p>
     <ol class="steps">${r.steps.map(([t, done], i) => html`<li class="${done ? 'done' : i === r.step ? 'here' : ''}">${cap(t)}</li>`)}</ol>
     ${r.wait.length ? html`<p>Waiting on ${r.wait.map(([res, d]) => `${res} (${many(d, 'day')})`).join(', ')}.</p>` : ''}${r.held ? html`<p>The households' shares wait: ${r.held}.</p>` : ''}
-    ${r.shares.length || r.gifts.length ? html`<h3 class="sub3">Who gave</h3>${gave(A, r)}` : ''}${why}</div></section>`;
-  return html`<section class="sect" id="vv-work"><h2>${d.name}</h2><div class="card pad work"><p>${cap(d.roomLine)}.</p><p>${d.tally}</p>
-    ${d.shares.length || d.gifts.length ? html`<details class="why"><summary>Who gave</summary>${gave(A, d)}</details>` : ''}${why}</div></section>`;
+    ${r.shares.length || r.gifts.length ? html`<h3 class="sub3">Who gave</h3>${gave(A, r)}` : ''}${whyOf(debateOf(A, v, r.deb))}</div></section>`);
+  if (d2) out.push(html`<section class="sect" id="${id()}"><h2>${d2.name}</h2><div class="card pad work"><p>${cap(d2.roomLine)}.</p><p>In rain, snow or deep cold, people sit here, tell their tales here and keep their feasts here, while there is a place.</p>
+    ${d2.team.length ? html`<details class="why"><summary>Who was on the ropes</summary>${d2.team.map((t) => html`<p><b>${cap(t.step)}.</b> ${t.who.map((pid, i) => html`${i ? ', ' : ''}${who(pid)}`)}.</p>`)}</details>` : ''}
+    ${d2.shares.length || d2.gifts.length ? html`<details class="why"><summary>Who gave</summary>${gave(A, d2)}</details>` : ''}${whyOf(debateOf(A, v, d2.deb))}</div></section>`);
+  if (d) out.push(html`<section class="sect" id="${id()}"><h2>${d.name}</h2><div class="card pad work"><p>${cap(d.roomLine)}.</p><p>${d.tally}</p>
+    ${d.shares.length || d.gifts.length ? html`<details class="why"><summary>Who gave</summary>${gave(A, d)}</details>` : ''}${whyOf(debateOf(A, v, d.deb))}</div></section>`);
+  return html`${out}`;
 };
 export function villageView(A, id) {
   return {

@@ -4,9 +4,9 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many, glyph } from './dom.js?b=68';
-import { knownPieces, knownMask, farKnownSet, landOf, pieceBox, CH } from '../saga/land.js?b=68';
-import { farTrees, grownOf } from '../saga/far.js?b=68';
+import { $, html, IC, setHtml, many, glyph, stGlyph } from './dom.js?b=69';
+import { knownPieces, knownMask, farKnownSet, landOf, pieceBox, CH } from '../saga/land.js?b=69';
+import { farTrees, grownOf } from '../saga/far.js?b=69';
 
 // (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
 // piece of land round it that nobody knows, shaded plain with a few clouds (build 54), and widened to take
@@ -110,12 +110,14 @@ function paint(A, cv) {
 const pc = (v) => `${(100 * v).toFixed(2)}%`;
 // (build 64) each settlement's label carries its standing's glyph and word, and the legend says what each glyph is
 const STANDINGS = [['camp', 'Camp'], ['hamlet', 'Hamlet'], ['village', 'Village'], ['town', 'Town']];
+// (build 69) and what each second work's glyph is, once a settlement has raised one
+const SECOND = [['hall', 'A hall'], ['loft', 'A net loft'], ['barn', 'A shearing barn']];
 function marks(A) {
   const sim = A.sim, T = turn(A), N = T.N, W = A.W, vs = A.read.villages(sim), hap = A.read.happenings(sim, W.state.rate);
   const f = W.stage.focus, [fa, fb] = T.to(f.x + T.valley / 2, f.z + T.valley / 2), w = T.k * W.stage.width * W.stage.texel / N, h = T.k * W.stage.height * W.stage.texel / Math.max(0.2, W.stage.back.y) / N;
   const at = (x, z) => { const [a, b] = T.to(x, z); return `left:${pc(a)};top:${pc(b)}`; };
   return html`<span class="here" style="left:${pc(fa - w / 2)};top:${pc(fb - h / 2)};width:${pc(w)};height:${pc(h)}"></span>
-    ${vs.map((v) => html`<button class="mk v" data-act="mapfly" data-x="${v.x}" data-z="${v.z}" style="${at(v.x, v.z)}" aria-label="${v.name}${v.st ? `, a ${v.st.word.toLowerCase()}` : ''}, ${v.line}. Show it."><i style="background:${A.read.villageColor(v)}"></i><span>${v.st ? glyph(v.st.key) : ''}${v.name}</span></button>`)}
+    ${vs.map((v) => html`<button class="mk v" data-act="mapfly" data-x="${v.x}" data-z="${v.z}" style="${at(v.x, v.z)}" aria-label="${v.name}${v.st ? `, a ${v.st.word.toLowerCase()}` : ''}, ${v.line}. Show it."><i style="background:${A.read.villageColor(v)}"></i><span>${v.st ? stGlyph(v.st) : ''}${v.name}</span></button>`)}
     ${A.read.rims(sim).map((r) => { const [a, b] = T.to(r.x, r.z), c = (u) => Math.max(0.03, Math.min(0.97, u)); return html`<button class="mk v rim" data-act="maprim" data-id="${r.id}" style="left:${pc(c(a))};top:${pc(c(b))}" aria-label="${r.name}, past the rim to the ${r.side}, ${r.line}. Nobody in the valley can see it: open what is known of it."><i></i><span>${r.name}</span></button>`; })}
     ${hap.map((c) => html`<button class="mk h" data-act="mapfly" data-x="${c.at.x}" data-z="${c.at.z}" style="${at(c.at.x, c.at.z)}" aria-label="Happening now${c.where ? ` in ${c.where}` : ''}: ${c.text} Show it."><i></i></button>`)}`;
 }
@@ -128,7 +130,7 @@ export function open(A) {
   const sim = A.sim, n = sim.S.people.filter((p) => !p.gone).length, vs = A.read.villages(sim);
   A.openSheet({ title: 'The known world', kind: 'map',
     body: html`<div class="mapwrap" id="mapwrap"><canvas id="mapcv" role="img" aria-label="A map of the known world, the valley: ${many(vs.length, 'settlement')}, ${many(n, 'person', 'people')}${A.read.rims(sim).length ? `; past the rim, ${many(A.read.rims(sim).length, 'settlement')} known by word only` : ''}; round it, land nobody knows."></canvas><div id="mapmarks">${marks(A)}</div><div class="mapzoom"><button type="button" id="mapin" aria-label="Zoom the map in">+</button><button type="button" id="mapout" aria-label="Zoom the map out">−</button></div></div>
-      <div class="maplegend">${STANDINGS.map(([k, w]) => html`<span>${glyph(k)}${w}</span>`)}<span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${A.read.rims(sim).length ? html`<span><i class="r"></i>Past the rim, known by word</span>` : ''}${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
+      <div class="maplegend">${STANDINGS.map(([k, w]) => html`<span>${glyph(k)}${w}</span>`)}${SECOND.filter(([k]) => vs.some((v) => v.st && v.st.works && v.st.works.raised2 && v.st.works.raised2.k === k)).map(([k, w]) => html`<span>${glyph(k)}${w}</span>`)}<span><i></i>A person</span><span><i class="h"></i>Something happening</span><span><i class="w"></i>View frame</span><span><i class="u"></i>Unknown land</span>${A.read.rims(sim).length ? html`<span><i class="r"></i>Past the rim, known by word</span>` : ''}${sim.S.far && Object.keys(sim.S.far.pc).length ? html`<span><i class="s"></i>A scout's walk</span><span><i class="c"></i>A camp</span>` : ''}</div>
       <div id="maplist">${list(A)}</div>`,
     after: (root) => {
       const cv = $('#mapcv', root), wrap = $('#mapwrap', root); paint(A, cv);

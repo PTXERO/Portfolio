@@ -3,17 +3,17 @@
 // animation shows what they are doing at this instant, and where they are, through doors too; the bubbles over their
 // heads; and what a tap on somebody chooses.
 import * as THREE from 'three';
-import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=68';
-import { ADULT, ELDER, WALKS } from '../sim.js?b=68';
-import { ACTS, equip } from './acts.js?b=68';
-import { sim, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=68';
-import { people as copy, clock } from './news.js?b=68';
-import { askNow } from './hub.js?b=68';
-import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=68';
-import { statics, VCOL, fell, setResync } from './statics.js?b=68';
-import { doorOf, doors } from './houseview.js?b=68';
-import { ground } from './groundview.js?b=68';
-import { snow } from './weatherview.js?b=68';
+import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=69';
+import { ADULT, ELDER, WALKS } from '../sim.js?b=69';
+import { ACTS, equip } from './acts.js?b=69';
+import { sim, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=69';
+import { people as copy, clock } from './news.js?b=69';
+import { askNow } from './hub.js?b=69';
+import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=69';
+import { statics, VCOL, fell, setResync } from './statics.js?b=69';
+import { doorOf, doors } from './houseview.js?b=69';
+import { ground } from './groundview.js?b=69';
+import { snow } from './weatherview.js?b=69';
 
 const wide = matchMedia('(min-width:900px)').matches, at = [0, 0, -1];
 // People: a look grown from their genes, their work, their house and the weather.
@@ -46,7 +46,7 @@ const BASE = [['walk', 4], ['run', 4], ['idle', 2], ['talk', 2], ['cheer', 2]], 
 { let c = 0; for (const [name, n] of BASE) { BASE_AT[name] = [c, n]; c += n; } }
 const basePose = (kit) => { const fns = BASE.map(([name]) => kit.pose(name)); return (object, t) => { let col = Math.round(t * BASE_COLS) % BASE_COLS; for (let i = 0; i < BASE.length; i++) { const n = BASE[i][1]; if (col < n) return fns[i](object, (col + 0.25) / n); col -= n; } }; };
 const actPose = (kit, name) => { const n = ACTS[name][0], f = kit.pose(name); return (object, t) => f(object, ((Math.round(t * n) % n) + 0.25) / n); };
-const CARRIED = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', star: 'carry_stone', grain: 'carry_sack', thatch: 'carry_bundle', sheaf: 'carry_bundle', water: 'carry_bucket', pot: 'carry_bucket', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack', hay: 'carry_bundle' };
+const CARRIED = { wood: 'carry_log', stone: 'carry_stone', ore: 'carry_stone', star: 'carry_stone', grain: 'carry_sack', thatch: 'carry_bundle', sheaf: 'carry_bundle', water: 'carry_bucket', pot: 'carry_bucket', body: 'carry_body', cart: 'carry_pull', sledge: 'carry_pull', pack: 'carry_sack', hay: 'carry_bundle', brand: 'carry_brand' };
 export const folk = new Map(), queue = [], wanted = [], CAP = wide ? 64 : 28, ACT_MAX = wide ? 96 : 36; let actTotal = 0;
 // How high somebody leaves the ground when they jump for joy, as a share of a grown body's leap: all of it from about
 // fifteen, less and less below that, and for a toddler a hop of a few fingers (rig.hop, src/character.js).

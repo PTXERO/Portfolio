@@ -21,13 +21,24 @@
 //     n, carrier, hour]]), wait { res: since }, res (the reserve kept in it), ded (dedicated, hour), st (the standing's
 //     line), name, open (the last hour it was opened), fed (the winter its hay was first fed out) }
 //   v.wk   the common work under way (its building id), or 0; v.lvW the work that gave the standing
+//
+// (build 69) The second common work, by culture: a Hamlet (its first work raised, or its storehouse counted as one when
+// standings were first kept) past its room raises a roof under which 48 can sit together round a long hearth, and stands a
+// Village: a hall (fields), a net loft (water) or a shearing barn (flock). Put, debated, pooled and dedicated as the first
+// is; the voices at the fire are a hamlet's own (the old, who get no tale at the fire in rain; those in bad blood; the
+// builders; those who worked on the first work; the woodcutters who think the wood short; those who would have a smithy
+// first). An elder's voice weighs half as much again; "as we raised the smokehouse" a quarter more. Each household's share is
+// firewood for the first fire, and at the dedication a brand is carried from the settlement's fire to the long hearth.
+// Once it stands, a settlement sits, tells and gathers under its roof in rain, snow or deep cold (C.indoors), up to the
+// 48 it seats.
+//   v.lvW2 the second work (its building id), once dedicated
 //   v.deb  the last debate: { t, k, out, why, next (not again before), ev, open: { by, k, t } while one is under way }
-import { best, dist, between } from './world.js?b=68';
-import { DAY, YEAR, ADULT, HELPS, calendarOf } from './clock.js?b=68';
-import { BUILD, stepsOf, needBy } from './build.js?b=68';
-import { num } from './legends.js?b=68';
-import { CAP, PILE, pileAt, yardSpot } from './work.js?b=68';
-import { LEVELS, lvOf, room } from './standing.js?b=68';
+import { best, dist, between } from './world.js?b=69';
+import { DAY, YEAR, ADULT, HELPS, ELDER, calendarOf } from './clock.js?b=69';
+import { BUILD, stepsOf, needBy, needOf } from './build.js?b=69';
+import { num } from './legends.js?b=69';
+import { CAP, PILE, pileAt, yardSpot } from './work.js?b=69';
+import { LEVELS, lvOf, room } from './standing.js?b=69';
 
 // The works, by way of life: what each is called, what it keeps, the household's share, the rite at its dedication, and
 // the line its room is given by (plan 3.2, 3.6). All three meet the Hamlet's need: food for 30 through a winter.
@@ -38,8 +49,22 @@ export const WORKS = {
     roomLine: "the smokehouse smokes a winter's fish for 30", rite: (n) => `${n} hung the first fish on the racks and lit the smoke` },
   fold: { kind: 'flock', word: 'hay barn and fold', Word: 'Hay Barn', a: 'a hay barn and fold', food: 'hay', share: 40, sw: 'hay', anim: 'fork', cap: 9000,
     roomLine: 'the barn holds hay to keep a flock of 60 through the winter', rite: (n) => `${n} folded the flock for its first night` },
+  // (build 69) the second works: lv 2 (a Village, room for 48). Each household's share is two logs of firewood for the first
+  // fire on the long hearth; the rite is a brand carried to it from the settlement's fire (brand: it was, and so it is said)
+  hall: { kind: 'fields', lv: 2, word: 'hall', Word: 'Hall', a: 'a hall', food: 'wood', share: 2, sw: 'firewood', anim: 'lift', cap: 0,
+    roomLine: 'the hall seats 48 round its long hearth', rite: (n, brand) => (brand ? `${n} carried a brand from the fire to its long hearth and lit it` : `${n} lit its long hearth`) },
+  loft: { kind: 'water', lv: 2, word: 'net loft', Word: 'Net Loft', a: 'a net loft', food: 'wood', share: 2, sw: 'firewood', anim: 'lift', cap: 0,
+    roomLine: 'the net loft seats 48 round its long hearth', rite: (n, brand) => (brand ? `${n} carried a brand from the fire to its long hearth and lit it` : `${n} lit its long hearth`) },
+  barn: { kind: 'flock', lv: 2, word: 'shearing barn', Word: 'Shearing Barn', a: 'a shearing barn', food: 'wood', share: 2, sw: 'firewood', anim: 'lift', cap: 0,
+    roomLine: 'the shearing barn seats 48 round its long hearth', rite: (n, brand) => (brand ? `${n} carried a brand from the fire to its long hearth and lit it` : `${n} lit its long hearth`) },
 };
 export const WORK_OF = { fields: 'granary', water: 'smokehouse', flock: 'fold' };
+export const WORK_OF2 = { fields: 'hall', water: 'loft', flock: 'barn' };                 // (build 69) the second rung's work, by way of life
+export const WORK_AT = [null, WORK_OF, WORK_OF2];
+export const lvOfWork = (k) => (WORKS[k] && WORKS[k].lv) || 1;
+export const SEATS = 48;                     // (build 69) the places round the long hearth of a second work
+export const DEEP_COLD = -2;                 // (build 69) colder than this, in clear weather, is deep cold: under the roof, if there is one
+export const TOP = 2;                        // the highest standing a work of this build gives
 export const SIDES = { f: 'for', a: 'against', l: 'sooner go', o: 'the other work', n: 'no say' };
 export const KEEPD = 30;                     // a household's share is given only while the store would still hold this many days' food after it
 export const KIN_WAIT = 10;                  // days a raising waits on a material before a kin settlement sends what it has spare
@@ -47,7 +72,6 @@ export const HAY = [100, 200];               // the hay month: the days of the y
 export const WINTER = (doy) => doy >= 273 || doy < 30;
 export const HUNGRY_FOR = 0.35;
 export const SPEC_EVERY = 90, SPEC_GIFT = 12, SPEC_LEAST = 4, SPEC_KEEP = 60;     // (build 65.1) a daughter's gift of its way of life's good: days between, most, least, days' food kept              // a grown one hungrier than this says the store comes first
-const LEVEL = 1;                             // the standing the first work gives
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ORD = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth'];
 export const ordinal = (n) => ORD[n] || `${n}th`;
@@ -58,10 +82,18 @@ const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} a
 // (build 68) how long ago, in words: whole days under 45 of them, else whole months (a twelfth of the year)
 export const agoWords = (days) => (days < 45 ? (days <= 1 ? 'a day' : `${num(days)} days`) : ((m) => (m === 1 ? 'a month' : `${num(m)} months`))(Math.floor(days * 12 / 365)));
 export function voiceWords(c, V, w, o, name) {
-  const [, , k, , a, b, d] = c, W = WORKS[w], O = o ? WORKS[o] : null, R = LEVELS[0].room;
+  const [, , k, , a, b, d] = c, W = WORKS[w], O = o ? WORKS[o] : null, L0 = LEVELS[lvOfWork(w) - 1], R = L0.room, was = L0.word.toLowerCase();
   switch (k) {
-    case 'prop': return `We are ${num(a)} under ${b === 1 ? 'one roof' : `${num(b)} roofs`}, and the store holds ${num(d)} days' food. A camp is full at ${R}.`;
-    case 'crowd': return `We are ${num(a)} at one fire, and a camp is full at ${R}.`;
+    case 'prop': return `We are ${num(a)} under ${b === 1 ? 'one roof' : `${num(b)} roofs`}, and the store holds ${num(d)} days' food. A ${was} is full at ${R}.`;
+    case 'crowd': return `We are ${num(a)} at one fire, and a ${was} is full at ${R}.`;
+    // (build 69) a hamlet's own voices, for and against its second work
+    case 'old': return `I am ${num(a)}. In rain or snow nobody sits at the fire, and no tale is told. Under a roof one would be.`;
+    case 'blood': return `There is bad blood between ${name(a)} and me. One long hearth would make us sit down together at last.`;
+    case 'builder': return `${cap1(num(a))} of every 10 of my hours of late went to building. I would raise it.`;
+    case 'as': return `I worked on the ${WORKS[b] ? WORKS[b].word : 'first work'} in Year ${a}. We raised that together, and we can raise this.`;
+    case 'sent': return `A party went out from ${V} only ${agoWords(a)} ago. No other goes before a year has passed. Better to build here.`;
+    case 'wood': return `${a ? `Only ${num(a)} grown ${a === 1 ? 'tree stands' : 'trees stand'}` : 'No grown tree stands'} within easy reach of ${V}, and ${W.a} wants ${num(b)} logs. The fire comes first.`;
+    case 'smithy': return 'We have no smithy, and I work with poor tools. A smithy comes first.';
     case 'kids': return `I have ${a === 1 ? 'a child' : `${num(a)} children`} under five. ${cap1(W.a)} would see ${a === 1 ? 'it' : 'them'} through a winter.`;
     case 'hungry-past': return `${V} went hungry in Year ${a}. I would not see another winter like it.`;
     case 'spoil': return 'I have watched good food spoil in the open.';
@@ -77,18 +109,22 @@ export function voiceWords(c, V, w, o, name) {
   }
 }
 // what the head says of how it fell (out: agreed, other, leave, aside), and why it was set aside, in words
-export const ASIDE = { canvas: 'most would see their own roofs first', noroof: 'most would see their own roofs first', hungry: 'the hungry would see the store filled first', grudge: 'some would not follow the one who put it', leave: 'most would sooner go and find new ground', few: 'too few spoke for it' };
+export const ASIDE = { canvas: 'most would see their own roofs first', noroof: 'most would see their own roofs first', hungry: 'the hungry would see the store filled first', grudge: 'some would not follow the one who put it', leave: 'most would sooner go and find new ground', few: 'too few spoke for it', wood: 'the woodcutters think the wood too short for it', smithy: 'some would have a smithy first' };
 
 export function installWorks(C) {
   const { S, FX, emit, nm, calendar, village, note, plan, gripe, building } = C, N = S.N;
   const nop = () => {}, on = (S.gen || 1) >= 2;
-  Object.assign(C, { worksDaily: nop, worksHour: nop, workOption: nop, worksJobs: nop, worksJob: () => null, workDone: nop, shareFor: () => true, workOf: () => null, shareWhy: null, worksRead: () => null, WORKS });
+  Object.assign(C, { worksDaily: nop, worksHour: nop, workOption: nop, worksJobs: nop, worksJob: () => null, workDone: nop, shareFor: () => true, workOf: () => null, shareWhy: null, worksRead: () => null, WORKS, indoors: () => null, roofOf: () => null, sentWait: () => null, teamStep: nop, brandOut: nop });
   if (!on) return;
   const W = (b) => WORKS[b.kind];
   const isWork = (b) => !!b && !!BUILD[b.kind] && !!BUILD[b.kind].common;
   // the common work under way at a settlement, or null; the one that gave it its standing
   const workOf = (v) => { const b = v.wk ? building(v.wk) : null; return b && isWork(b) && b.prog < 1 && !b.gave ? b : null; };
   const raisedOf = (v) => { const b = v.lvW ? building(v.lvW) : null; return b && isWork(b) && b.prog >= 1 ? b : null; };
+  // (build 69) the second work, raised and dedicated: the roof a Village sits under
+  const raised2Of = (v) => { const b = v.lvW2 ? building(v.lvW2) : null; return b && isWork(b) && b.prog >= 1 && b.common && b.common.ded ? b : null; };
+  const rungOf = (v) => lvOf(v) + 1;                                       // the rung its next work would give
+  const wasWord = (v) => LEVELS[lvOf(v)].word.toLowerCase();
   const doy = () => calendar().doy, day = () => Math.floor(S.t / DAY);
   const days = (v) => C.foodDays(v);
   // households: whoever shares one (p.hh, else their own id), those living there now
@@ -111,7 +147,7 @@ export function installWorks(C) {
 
   // --- which work: the settlement's way of life, else the proposer's own; the land may bar one -------------------------
   const LAND_OK = { fields: (l) => l.fields > 0, water: (l) => l.water != null, flock: (l) => l.sheep >= 20 };
-  const BARRED = { fields: () => 'it has no field of its own to fill it from', water: () => 'no water lies within 60 m of its fire', flock: (l) => `it keeps only ${num(l.sheep)} sheep, and a fold wants twenty` };
+  const BARRED = { fields: () => 'it has no field of its own to fill it from', water: () => 'no water lies within 60 m of its fire', flock: (l, k) => `it keeps only ${num(l.sheep)} sheep, and ${k === 'barn' ? 'a shearing barn' : 'a fold'} wants twenty` };
   const KINDS = ['fields', 'water', 'flock'], SKILL = { fields: 'farm', water: 'fish', flock: 'herd' };
   function mineOf(p) { let k = null, h = 0; for (const x of KINDS) { const n = p.work[SKILL[x]] || 0; if (n > h) { h = n; k = x; } } return k; }
   function pickWork(v, p) {
@@ -119,13 +155,16 @@ export function installWorks(C) {
     // (build 65.1: a daughter founded for a way of life, whose own hours do not lean yet, keeps to it where the land bears it)
     if (!kind && v.spec && LAND_OK[v.spec.k] && LAND_OK[v.spec.k](land)) { kind = v.spec.k; how = 'spec'; }
     if (!kind) { kind = mineOf(p) || 'fields'; how = 'mine'; }
-    if (!LAND_OK[kind](land)) { barred = [kind, BARRED[kind](land)]; kind = KINDS.find((x) => LAND_OK[x](land)) || null; how = 'land'; }
-    return kind ? { k: WORK_OF[kind], kind, how, barred, lean: le } : { k: null, kind: null, how, barred, lean: le };
+    const OF = WORK_AT[rungOf(v)] || WORK_OF;
+    if (!LAND_OK[kind](land)) { barred = [kind, BARRED[kind](land, OF[kind]), OF[kind]]; kind = KINDS.find((x) => LAND_OK[x](land)) || null; how = 'land'; }
+    return kind ? { k: OF[kind], kind, how, barred, lean: le } : { k: null, kind: null, how, barred, lean: le };
   }
   // What stands in the way of raising it now, in words (null: nothing)
   function wanting(v, k) {
-    const pop = C.members(v).length, R = room(v), d = days(v);
-    if (lvOf(v) >= LEVEL) return 'it has raised its first work already';
+    const pop = C.members(v).length, R = room(v), d = days(v), rung = k ? lvOfWork(k) : rungOf(v);
+    if (lvOf(v) >= TOP) return 'it has raised its second work already';
+    if (rung === 1 && lvOf(v) >= 1) return 'it has raised its first work already';
+    if (rung === 2 && lvOf(v) < 1) return 'it has not raised its first work yet';
     if (pop < R - 3) return `${v.name} is only ${num(pop)}`;
     const age = Math.floor((S.t - v.founded) / DAY); if (age < 120) return `${v.name} has stood only ${num(age)} days`;
     if (v.cond.famine) return `${v.name} is going hungry`;
@@ -134,17 +173,34 @@ export function installWorks(C) {
     if (k === 'granary' && !v.firsts.harvest) return 'no harvest has been brought in yet';
     if (k === 'smokehouse' && !C.members(v).some((q) => q.age >= ADULT && q.skill.fish >= 4)) return 'nobody here fishes well enough to keep a smokehouse';
     if (!k) return 'the land here bears no work for it';
+    if (rung === 2) {
+      // (build 69) the second work: wood laid by; stone to be had; and the culture's own (plan 3.3, 3.6)
+      const st = v.stock, fire = Math.ceil(C.woodFor()), need = needOf(k);
+      if (Math.floor(st.wood) * 2 < fire) return `the woodpile holds ${num(Math.floor(st.wood))} logs, under half of the ${num(fire)} the season's fires want laid by`;
+      const rock = C.rockLeft(v) + Math.floor(st.stone || 0); if (rock < (need.stone || 0)) return `only ${num(rock)} stone is to be had within reach of ${v.name}, and ${WORKS[k].a} wants ${num(need.stone)}`;
+      if (k === 'hall' && !(v.has.shrine || v.has.monument || v.customs.some((c) => c.k === 'festival'))) return `${v.name} has no shrine and no standing stone, and keeps no festival yet`;
+      if (k === 'loft' && !C.members(v).some((q) => q.age >= ADULT && q.skill.fish >= 4)) return 'nobody here fishes well enough to keep the nets';
+      if (k === 'barn' && !(v.has.pen || v.has.fold)) return `${v.name} has no pen or fold for its flock`;
+    }
     return null;
   }
+  // (build 69) a settlement that has itself sent a party within the year sends no other (town.js found()): what is said of
+  // it, in whole days since that party left: { days } while it is so, else null (the restless at its fire say so)
+  C.sentWait = (v) => {
+    if (!v.lastSplit || S.t - v.lastSplit >= YEAR || C.splitWait(v)) return null;
+    if ((v.parent != null || v.came) && v.lastSplit === v.founded) return null;
+    return { days: Math.max(0, Math.floor((S.t - v.lastSplit) / DAY)) };
+  };
 
   // --- the room gripe, daily; and the reserve, the shares' fixing, the waits --------------------------------------------
   C.worksDaily = (v) => {
     if (!v.pop) return;
     const R = room(v), pop = v.pop, b = workOf(v), c = calendar();
     // (a work given up: the settlement waits a year before another is put)
-    if (v.wk && !b && !raisedOf(v)) { const g = building(v.wk); if (!g || g.gave) { v.wk = 0; v.deb = { ...(v.deb || {}), next: Math.max(v.deb?.next || 0, S.t + YEAR) }; } }
-    if (lvOf(v) < LEVEL && !b) {
-      const amt = (pop >= R - 3 ? 0.04 * (pop - (R - 4)) : 0) + (v.cond.crowd ? 0.04 : 0) + (WINTER(c.doy) && days(v) < 60 ? 0.04 : 0);
+    if (v.wk && !b && (!raisedOf(v) || lvOf(v) >= 1)) { const g = building(v.wk); if (!g || g.gave) { v.wk = 0; v.deb = { ...(v.deb || {}), next: Math.max(v.deb?.next || 0, S.t + YEAR) }; } }
+    if (lvOf(v) < TOP && !b) {
+      // (build 69: a Hamlet feels its room only from three short of it; a Camp as before, crowded or thin in winter too)
+      const amt = lvOf(v) >= 1 && pop < R - 3 ? 0 : (pop >= R - 3 ? 0.04 * (pop - (R - 4)) : 0) + (v.cond.crowd ? 0.04 : 0) + (WINTER(c.doy) && days(v) < 60 ? 0.04 : 0);
       if (amt > 0) for (const p of C.adults(v)) {
         gripe(p, 'room', amt);
         if (p.gripe.room >= 1 && !(v.deb && v.deb.next > S.t)) {
@@ -162,6 +218,17 @@ export function installWorks(C) {
     }
     const r = raisedOf(v); if (r) reserveDaily(v, r, c);
   };
+  // (build 69) the roof a Village has: its second work, dedicated and not alight. And whether its people sit under it now:
+  // in rain or snow, or in deep cold (never in a storm: then everyone goes in under the nearest roof, sim.js shelter).
+  // { b, word, why ('rain', 'snow', 'cold'), out ('out of the rain' ...) } or null
+  C.roofOf = (v) => { const b = raised2Of(v); return b && !(C.alight && C.alight(b)) ? b : null; };
+  C.indoors = (v) => {
+    const b = v && C.roofOf(v); if (!b) return null; const W0 = S.weather;
+    const why = W0.kind === 'rain' ? 'rain' : W0.kind === 'snow' ? 'snow' : W0.kind === 'clear' && W0.temp < DEEP_COLD ? 'cold' : null; if (!why) return null;
+    return { b, word: WORKS[b.kind].word, why, out: `out of the ${why}` };
+  };
+  // how many are under it now, or on their way in; and whether there is a place for one more (it seats 48)
+  C.roofFull = (b, p) => { let n = 0; for (const q of S.people) if (q !== p && !q.gone && (q.in === b.id || (q.io && q.io[0] === b.id && q.io[1] > 0))) n++; return n >= SEATS; };
   // what a settlement has spare of a building material, by its own needs order: the fire's wood for the season first,
   // and whatever its own sites still want (wood, stone, thatch)
   function spare(v, res) {
@@ -173,22 +240,22 @@ export function installWorks(C) {
 
   // --- the proposal: put to the settlement at the fire at dusk ---------------------------------------------------------
   C.workOption = (p, v, add, gr, c) => {
-    if (lvOf(v) >= LEVEL || workOf(v) || (v.deb && (v.deb.next > S.t || (v.deb.open && S.t - v.deb.open.t < 3)))) return;
+    if (lvOf(v) >= TOP || workOf(v) || (v.deb && (v.deb.next > S.t || (v.deb.open && S.t - v.deb.open.t < 3)))) return;
     if (c.h < c.down - 0.75 || c.h >= 21.5 || S.weather.kind !== 'clear' || v.gather || (v.telling && v.telling.until > S.t)) return;
     const w = pickWork(v, p); if (!w.k || wanting(v, w.k)) return;
-    const pop = C.members(v).length, why = `we are ${num(pop)} at one fire, and a camp is full at ${room(v)}`;
+    const pop = C.members(v).length, why = `we are ${num(pop)} at one fire, and a ${wasWord(v)} is full at ${room(v)}`;
     add(0.6 + 0.3 * gr, `put ${WORKS[w.k].a} to ${v.name} at the fire`, () => proposePlan(p, v, w), why);
   };
   const HEAR = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'eat', 'drink', 'sleep', 'warned', 'eased', 'stoke', 'far']);
   function proposePlan(p, v, w) {
     const W0 = WORKS[w.k], dur = Math.round(between(S, 360, 480)), pop = C.members(v).length;
-    if (w.barred) note(p, `No ${WORKS[WORK_OF[w.barred[0]]].word}: ${w.barred[1]}. ${cap1(W0.a)} it must be.`);
+    if (w.barred) note(p, `No ${WORKS[w.barred[2] || WORK_OF[w.barred[0]]].word}: ${w.barred[1]}. ${cap1(W0.a)} it must be.`);
     else if (w.how === 'spec') note(p, `${v.name} was founded ${v.spec.to}. ${cap1(W0.a)} it is.`);
-    C.planWhy([[`put ${W0.a} to ${v.name} at the fire`, 0, C.past(`we are ${num(pop)} at one fire, and a camp is full at ${room(v)}`)]]);
+    C.planWhy([[`put ${W0.a} to ${v.name} at the fire`, 0, C.past(`we are ${num(pop)} at one fire, and a ${wasWord(v)} is full at ${room(v)}`)]]);
     plan(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'propose', w.k, dur, w.how], ['do', dur, 'tell'], ['fx', 'proposed', w.k]], `Going to put ${W0.a} to ${v.name} at the fire.`);
   }
   FX.propose = (p, k, dur, how) => {
-    const v = village(p.village), W0 = WORKS[k]; if (!v || workOf(v) || lvOf(v) >= LEVEL) return false;
+    const v = village(p.village), W0 = WORKS[k]; if (!v || workOf(v) || lvOf(v) >= lvOfWork(k)) return false;
     if (v.telling && v.telling.until > S.t && v.telling.by !== p.id) { note(p, `${C.living(v.telling.by)?.name ?? 'Somebody'} has the fire tonight. It can wait.`); return false; }
     const ears = [];
     for (const q of S.people) {
@@ -201,7 +268,7 @@ export function installWorks(C) {
     if (grown.length + 1 < want) { note(p, `Too few at the fire tonight to put ${W0.a} to ${v.name}: ${num(grown.length + 1)} of the ${num(C.adults(v).length)} grown ones are about. Another evening.`); return false; }
     C.settle(p);
     const pop = C.members(v).length, homes = C.homes(v).length, d = Math.floor(days(v));
-    const mine = [p.id, 'f', 'prop', weight(p, v), pop, homes, d];
+    const mine = [p.id, 'f', 'prop', weight(p, v, k), pop, homes, d];
     v.telling = { by: p.id, tale: 0, report: 0, debate: k, ver: 0, t: S.t, until: S.t + dur / 3600, why: `to put ${W0.a} to ${v.name}`, note: '', how: '', out: [], voices: [mine], other: null, lean: how };
     v.deb = { ...(v.deb || {}), open: { by: p.id, k, t: S.t } };
     const words = voiceWords(mine, v.name, k, null, nameOf);
@@ -217,27 +284,55 @@ export function installWorks(C) {
     }
   };
   const nameOf = (id) => C.anyone(id)?.name ?? 'someone';
-  const weight = (q, v) => Math.round((1 + Math.min(2, (q.renown || 0) / 5) + (q.id === v.head ? 1 : 0)) * 100) / 100;
+  // (build 69: on a second work an elder's voice weighs half as much again, plan 4.1)
+  const weight = (q, v, k) => Math.round((1 + Math.min(2, (q.renown || 0) / 5) + (q.id === v.head ? 1 : 0)) * (k && lvOfWork(k) >= 2 && q.age >= ELDER ? 1.5 : 1) * 100) / 100;
+  const AS_WE = 1.25;                          // "as we raised the smokehouse": a voice for the next work of the same way of life
+  const round2 = (x) => Math.round(x * 100) / 100;
+  // what one's own hours of late went to most, of all their work, and how many tenths of them: [skill, tenths] (or null)
+  function topWork(q) { let k = null, h = 0, tot = 0; for (const x in q.work) { const n = q.work[x] || 0; tot += n; if (n > h) { h = n; k = x; } } return k && tot >= 2 ? [k, Math.round(h / tot * 10)] : null; }
+  C.topWork = topWork;
   // One grown one's voice, from their own state as they speak: [id, side, key, weight, ...facts]
   function voiceOf(q, v, k, by) {
-    const wt = weight(q, v), W0 = WORKS[k], h = C.home(q), r = q.rel[by]?.a ?? 0, kind = W0.kind;
+    const wt = weight(q, v, k), W0 = WORKS[k], h = C.home(q), r = q.rel[by]?.a ?? 0, kind = W0.kind, rung = lvOfWork(k), OF = WORK_AT[rung];
     if (r < C.BAD && by !== q.id) return [q.id, 'a', 'grudge', wt, by];
     if (q.need.food < HUNGRY_FOR) return [q.id, 'a', 'hungry', wt];
     if (!h) return [q.id, 'a', 'noroof', wt];
     if (h.kind === 'tent' && C.developed(v)) return [q.id, 'a', 'canvas', wt];
     // the other work: their own hours lean another way, five tenths and more, and the land bears its work
     const mine = mineOf(q), tot = (q.work.farm || 0) + (q.work.fish || 0) + (q.work.herd || 0) + (q.work.hunt || 0);
-    if (mine && mine !== kind && tot >= 5) { const n = Math.round((q.work[SKILL[mine]] || 0) / tot * 10), land = C.leanOf(v).land; if (n >= 5 && LAND_OK[mine](land) && !wanting(v, WORK_OF[mine])) return [q.id, 'o', 'other', wt, n, KINDS.indexOf(mine)]; }
+    if (mine && mine !== kind && tot >= 5) { const n = Math.round((q.work[SKILL[mine]] || 0) / tot * 10), land = C.leanOf(v).land; if (n >= 5 && LAND_OK[mine](land) && !wanting(v, OF[mine])) return [q.id, 'o', 'other', wt, n, KINDS.indexOf(mine)]; }
     // the restless young: free ground somewhere, or none
     if (q.age < 32 && q.g.zest + q.g.nerve > 1.1 && (h.kind !== 'hut' || q.g.zest > 0.75)) {
       // (build 68) a settlement a party founded under a year ago sends no founders (town.js found()): the restless say so
       const yw = C.splitWait(v); if (yw) return [q.id, 'f', 'young', wt, yw.days];
+      // (build 69) nor does one that has itself sent a party within the year: said so, in place of "There is free ground"
+      const sw = C.sentWait(v); if (sw) return [q.id, 'f', 'sent', wt, sw.days];
       const s = C.foundGround(v); if (s) return [q.id, 'l', 'leave', wt, s.x, s.z, s.rim ? `past the rim to the ${s.rim.side}` : groundWords(v, s.x, s.z), ...(s.spec ? [s.spec.to] : [])];      // (build 65.1: or past the rim; and why)
       return [q.id, 'f', 'nofree', wt];
     }
-    const small = q.kids.map(C.living).filter((c) => c && c.age < 5).length; if (small) return [q.id, 'f', 'kids', wt, small];
-    const f = lastFamine(v); if (f) return [q.id, 'f', 'hungry-past', wt, f];
-    if ((q.gripe.spoil || 0) > 0.3) return [q.id, 'f', 'spoil', wt];
+    if (rung >= 2) {
+      // (build 69) a hamlet's own voices. Against: one whose own hours go most to the wood, where the grown trees within easy
+      // reach are fewer than the logs the work wants; one who works with poor tools where there is no smithy
+      const top = topWork(q), logs = needOf(k).wood || 0, reach = C.farReach(v);
+      if (top && top[0] === 'wood' && reach < logs) return [q.id, 'a', 'wood', wt, reach, logs];
+      if (!v.has.smithy && (q.gripe.tools || 0) >= 0.5) return [q.id, 'a', 'smithy', wt];
+      // For: the old; one in bad blood with another of the settlement (each holding the other under the mark: it is
+      // "between" them); one who worked on its first work of the same way of
+      // life ("as we raised the smokehouse"); one whose hours go most to building; one who counts heads (a
+      // hamlet counts them from three short of its room, where the gripe that brings its second work begins)
+      if (q.age >= ELDER) return [q.id, 'f', 'old', wt, Math.floor(q.age)];
+      // (one with more than one of these true says one of them, and which is theirs for good: by their own number, no dice)
+      const mine2 = [];
+      const foe = best(C.members(v).filter((x) => x !== q && x.id !== by && x.age >= ADULT && (q.rel[x.id]?.a ?? 0) < C.BAD && (x.rel[q.id]?.a ?? 0) < C.BAD), (x) => -(q.rel[x.id]?.a ?? 0)); if (foe) mine2.push([q.id, 'f', 'blood', wt, foe.id]);
+      const first = raisedOf(v); if (first && first.common.ded && WORKS[first.kind].kind === kind && (first.by[q.id] || 0) > 0) mine2.push([q.id, 'f', 'as', round2(wt * AS_WE), calendarOf(first.common.ded).year, first.kind]);
+      if (top && top[0] === 'build' && top[1] >= 3) mine2.push([q.id, 'f', 'builder', wt, top[1]]);
+      const pop2 = C.members(v).length; if (pop2 >= room(v) - 3) mine2.push([q.id, 'f', 'crowd', wt, pop2]);
+      if (mine2.length) return mine2[q.id % mine2.length];
+    } else {
+      const small = q.kids.map(C.living).filter((c) => c && c.age < 5).length; if (small) return [q.id, 'f', 'kids', wt, small];
+      const f = lastFamine(v); if (f) return [q.id, 'f', 'hungry-past', wt, f];
+      if ((q.gripe.spoil || 0) > 0.3) return [q.id, 'f', 'spoil', wt];
+    }
     const pop = C.members(v).length; if (pop >= room(v) - 2) return [q.id, 'f', 'crowd', wt, pop];
     return [q.id, 'n', 'none', wt];
   }
@@ -249,7 +344,7 @@ export function installWorks(C) {
     const v = village(q.village), tg = v && v.telling; if (!tg || !tg.debate || tg.by !== by || tg.until <= S.t || q.age < ADULT) return;
     if (tg.voices.some((c) => c[0] === q.id)) return;
     C.settle(q); const c = voiceOf(q, v, tg.debate, by); tg.voices.push(c);
-    if (c[1] === 'o' && !tg.other) tg.other = WORK_OF[KINDS[c[5]]];
+    if (c[1] === 'o' && !tg.other) tg.other = WORK_AT[lvOfWork(tg.debate)][KINDS[c[5]]];
     const words = voiceWords(c, v.name, tg.debate, tg.other, nameOf);
     q.say = c[1] === 'n' ? 'Listening at the fire. No say.' : `Speaking ${c[1] === 'f' ? 'for it' : c[1] === 'a' ? 'against it' : c[1] === 'l' ? 'for new ground instead' : `for ${WORKS[tg.other].a}`}: "${words}"`;
     if (c[1] !== 'n') note(q, `Spoke at the fire ${c[1] === 'f' ? 'for' : c[1] === 'a' ? 'against' : c[1] === 'l' ? 'for going instead of' : 'for the other work instead of'} ${WORKS[tg.debate].a}: "${words}"`);
@@ -296,6 +391,7 @@ export function installWorks(C) {
       if (!s) { note(p, `There is nowhere fit for ${Wo.a}.`); v.deb.next = S.t + 30 * DAY; return; }
       const b = C.raise(v, kOut, s.x, s.z, false, { owner: p.id, why: s.why.join(' and '), ev });
       b.gripe = 'room'; b.common = { k: kOut, by: p.id, deb: ev, t: S.t, hh: null, shares: {}, gifts: [], wait: {}, res: 0, ded: 0, st: 0, name: '', open: 0, fed: 0, dedAt: 0, top: 0, rite: 0, giftEv: null };
+      if (lvOfWork(kOut) >= 2) { b.common.team = {}; b.common.brand = 0; }      // (build 69: who was on the ropes at each team step; the brand carried in)
       v.wk = b.id; p.proj = b.id; C.postJobs(v);
     }
   };
@@ -323,7 +419,7 @@ export function installWorks(C) {
           const held = shareHeld(v, b);
           if (held) { holdNote(v, who, `share${hh}`, `Not carrying our share of ${W0.sw} to the ${W0.word} yet: ${held}.`); continue; }
           const label = `carry ${whose} share of ${W0.sw} to the ${W0.word}`;
-          add('share', 0.82, b.x + b.w / 2, b.z + b.d, label, { id: b.id, key: `${b.id}h${hh}`, hh, n: 1, adult: true, why: `each household gives its own share to the ${b.kind === 'fold' ? 'hay for the' : 'first filling of the'} ${W0.word}` });
+          add('share', 0.82, b.x + b.w / 2, b.z + b.d, label, { id: b.id, key: `${b.id}h${hh}`, hh, n: 1, adult: true, why: `each household gives its own share to the ${b.kind === 'fold' ? 'hay for the' : lvOfWork(b.kind) >= 2 ? 'first fire of the' : 'first filling of the'} ${W0.word}` });
         }
       }
     }
@@ -356,6 +452,8 @@ export function installWorks(C) {
   // why no household can give its share now (null: they can)
   function shareHeld(v, b) {
     const W0 = W(b), st = v.stock, c = calendar();
+    // (build 69: a share of firewood is given from what the woodpile holds beyond tonight's fire, as any wood for a site is)
+    if (lvOfWork(b.kind) >= 2) { const keep = C.fireKeep(v); return st.wood - keep < W0.share ? `the woodpile holds ${num(Math.floor(st.wood))}, and ${num(keep)} ${keep === 1 ? 'is' : 'are'} kept back for tonight's fire` : null; }
     if (b.kind === 'fold') return c.doy < HAY[0] || c.doy > HAY[1] ? `the hay is mown only in the hay month, from the ${ordinal(Math.floor((HAY[0] - 91) / 7) + 1)} week of summer` : null;
     const d = days(v), after = (C.foodOf(v) - W0.share) / (C.eaters(v) * 3.05);
     if ((st[W0.food] || 0) < W0.share) return `there ${Math.floor(st[W0.food] || 0) === 1 ? 'is one measure' : `are ${num(Math.floor(st[W0.food] || 0))} measures`} of ${W0.food} in the store, and a share is ${num(W0.share)}`;
@@ -397,6 +495,7 @@ export function installWorks(C) {
       case 'share': {
         if (!isWork(b) || b.prog >= 1 || b.gave || !b.common.hh || b.common.shares[job.hh]) return null;
         if (b.kind === 'fold') { const m = meadow(v, p); return [go(m[0], m[1]), ['face', m[0] + 1, m[1] + 1], ['do', 1500, 'mow'], ['fx', 'mown', b.id, job.hh], go(...door), face, ['do', 50, 'fork'], ['fx', 'shareGive', b.id, job.hh]]; }
+        if (lvOfWork(b.kind) >= 2) return [go(...yardSpot(v, PILE.wood)), ['do', 4, 'lift'], ['fx', 'shareTake', b.id, job.hh], go(...door), face, ['do', 30, W0.anim], ['fx', 'shareGive', b.id, job.hh]];
         return [go(...yardSpot(v, PILE.food)), ['do', 4, 'lift'], ['fx', 'shareTake', b.id, job.hh], go(...door), face, ['do', 50, W0.anim], ['fx', 'shareGive', b.id, job.hh]];
       }
       case 'kingift': {
@@ -423,10 +522,10 @@ export function installWorks(C) {
     const b = building(id), v = village(p.village); if (!p.carry) return false; const [res, n] = p.carry;
     if (!b || !isWork(b) || b.prog >= 1 || b.gave || b.common.shares[hh] || res !== W(b).food) { if (res !== 'hay') v.stock[res] = (v.stock[res] || 0) + n; p.carry = null; return false; }
     const W0 = W(b), cm = b.common, folk = houseOf(v, hh), mine = folk.includes(p), [them, whose0] = hhName(v, cm, hh), whose = mine && /household's$/.test(whose0) ? `${p.sex === 'f' ? 'her' : 'his'} own household's` : whose0;
-    p.carry = null; cm.shares[hh] = [p.id, Math.round(S.t * 100) / 100, n, mine ? 0 : hh]; cm.res += n; b.got.share = cm.hh.filter((x) => cm.shares[x]).length; b.last = S.t; C.treeRev++;
+    p.carry = null; cm.shares[hh] = [p.id, Math.round(S.t * 100) / 100, n, mine ? 0 : hh]; if (lvOfWork(b.kind) < 2) cm.res += n; b.got.share = cm.hh.filter((x) => cm.shares[x]).length; b.last = S.t; C.treeRev++;
     const given = b.got.share, all = cm.hh.length, why = mine ? '' : ` for them: none of ${them} could carry it, and ${folk.some((q) => C.kin(p, q)) ? `${p.sex === 'f' ? 'she' : 'he'} is their kin` : `${p.sex === 'f' ? 'she' : 'he'} is their friend`}`;
     note(p, `Carried ${mine ? 'our' : whose} share of ${W0.sw} to the ${W0.word}.`);
-    emit('share', `${nm(p)} carried ${whose} share of ${W0.sw} to the ${W0.word} at ${v.name}${why}: ${num(n)} ${res === 'hay' ? 'bundles of hay' : 'measures'}. ${given === all ? `Every household has given, ${num(all)} of ${num(all)}.` : `${cap1(num(given))} of ${num(all)} households ${given === 1 ? 'has' : 'have'} given.`}`, { who: [p.id], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: 1, d: { b: b.id, hh, n, mine: mine ? 1 : 0, given, all } });
+    emit('share', `${nm(p)} carried ${whose} share of ${W0.sw} to the ${W0.word} at ${v.name}${why}: ${num(n)} ${res === 'hay' ? 'bundles of hay' : res === 'wood' ? 'logs' : 'measures'}. ${given === all ? `Every household has given, ${num(all)} of ${num(all)}.` : `${cap1(num(given))} of ${num(all)} households ${given === 1 ? 'has' : 'have'} given.`}`, { who: [p.id], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: 1, d: { b: b.id, hh, n, mine: mine ? 1 : 0, given, all } });
     C.learn(p, null, 'haul', 0.1); C.postJobs(v);
   };
   FX.kinTake = (p, id, res) => {
@@ -499,21 +598,34 @@ export function installWorks(C) {
         const g = v.gather; if (!g || g.kind !== 'raising' || g.work !== b.id) continue;
         if (S.t >= g.at - 0.5 && !cm.rite) {
           const who = [C.living(cm.by), C.living(cm.top), ...C.adults(v)].find((q) => q && !q.gone && q.village === v.id && !q.asleep && !q.sick && !(q.task && HEAR.has(q.task.k) && q.task.k !== 'listen'));
+          if (who && lvOfWork(b.kind) >= 2) {
+            // (build 69) the rite of a second work: a brand taken from the settlement's fire and carried to the long hearth
+            cm.rite = who.id; C.planWhy([['dedicate the work', 0, C.past(`the ${W0.word} is done, and ${v.name} is gathering at dusk`)]]);
+            plan(who, 'feast', [['go', ...C.seat(who, v, 1.3)], ['face', v.x + 0.5, v.z + 0.5], ['do', 20, 'tend'], ['fx', 'brandTake', b.id], ['go', b.x + b.w / 2, b.z + b.d + 0.6], ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', 40, 'tend'], ['fx', 'dedicate', b.id], ['do', 30, 'cheer']], `The ${W0.word} is done. Going to carry the first fire to its long hearth.`);
+          } else
           if (who) { cm.rite = who.id; C.planWhy([['dedicate the work', 0, C.past(`the ${W0.word} is done, and ${v.name} is gathering at dusk`)]]); plan(who, 'feast', [['go', b.x + b.w / 2, b.z + b.d + 0.6], ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', 40, W0.anim === 'fork' ? 'tend' : W0.anim], ['fx', 'dedicate', b.id], ['do', 30, 'cheer']], `The ${W0.word} is done. Going to dedicate it.`); }
         }
         if (S.t >= g.until - 0.01 && !cm.ded) dedicate(v, b, null);
       }
     }
   };
-  FX.dedicate = (p, id) => { const b = building(id), v = village(p.village); if (!b || !v || b.common.ded) return; dedicate(v, b, p); };
+  FX.dedicate = (p, id) => { const b = building(id), v = village(p.village); if (p.carry && p.carry[0] === 'brand') p.carry = null; if (!b || !v || b.common.ded) return; dedicate(v, b, p); };
+  // (build 69) a brand lifted out of the settlement's fire, if it burns: carried in the hand to the long hearth
+  FX.brandTake = (p, id) => {
+    const b = building(id), v = village(p.village); if (!b || !v || !b.common || b.common.ded) return false;
+    if (v.fuel > 0 && !p.carry) { p.carry = ['brand', 1]; b.common.brand = p.id; note(p, `Took a brand from the fire for the long hearth of the ${W(b).word}.`); }
+    else note(p, v.fuel > 0 ? 'My hands are full. The long hearth will be lit there.' : 'The fire is out. The long hearth will be lit there.');
+  };
+  // (a brand not carried to a hearth burns out in the hand: it is no good put by)
+  C.brandOut = (p) => { if (p.carry && p.carry[0] === 'brand') { p.carry = null; for (const b of S.buildings) if (b.common && b.common.brand === p.id && !b.common.ded) b.common.brand = 0; return true; } return false; };
   function dedicate(v, b, p) {
-    const cm = b.common, W0 = W(b), top = C.anyone(cm.top) || C.anyone(b.owner), was = lvOf(v);
+    const cm = b.common, W0 = W(b), top = C.anyone(cm.top) || C.anyone(b.owner), was = lvOf(v), LEVEL = lvOfWork(b.kind);
     cm.ded = Math.round(S.t * 100) / 100; cm.name = top ? `${top.name}'s ${W0.Word}` : `the ${W0.Word}`;
-    v.lv = Math.max(was, LEVEL); v.lvW = b.id;
+    v.lv = Math.max(was, LEVEL); if (LEVEL >= 2) v.lvW2 = b.id; else v.lvW = b.id;
     const guests = (v.gather && v.gather.work === b.id ? v.gather.guests || [] : []).map(village).filter(Boolean), L1 = LEVELS[LEVEL];
-    const builders = Object.keys(b.by).length;
-    const text = `${v.name} raised its ${W0.word} and is a ${L1.word} now. Room for ${L1.room}: ${W0.roomLine}.${p ? ` ${W0.rite(nm(p))}.` : ''}${guests.length ? ` Guests came from ${list(guests.map((u) => u.name))}.` : ''}`;
-    cm.st = emit('standing', text, { who: [...(p ? [p.id] : []), ...(top && (!p || top.id !== p.id) ? [top.id] : [])], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: 4, d: { b: b.id, work: b.kind, lv: LEVEL, was, room: L1.room, name: cm.name, rite: p ? p.id : 0, guests: guests.map((u) => u.id), gifts: cm.gifts.length },
+    const builders = Object.keys(b.by).length, brand = !!p && cm.brand === p.id; if (!brand && cm.brand) cm.brand = 0;
+    const text = `${v.name} raised its ${W0.word} and is a ${L1.word} now. Room for ${L1.room}: ${W0.roomLine}.${p ? ` ${W0.rite(nm(p), brand)}.` : ''}${guests.length ? ` Guests came from ${list(guests.map((u) => u.name))}.` : ''}`;
+    cm.st = emit('standing', text, { who: [...(p ? [p.id] : []), ...(top && (!p || top.id !== p.id) ? [top.id] : [])], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: 4, d: { b: b.id, work: b.kind, lv: LEVEL, was, room: L1.room, name: cm.name, rite: p ? p.id : 0, guests: guests.map((u) => u.id), gifts: cm.gifts.length, ...(LEVEL >= 2 ? { brand: brand ? 1 : 0 } : {}) },
       tale: { kind: 'raising', tone: 'glory', hero: top ? top.id : p ? p.id : 0, n: builders, x: v.name, y: W0.Word } });
     for (const q of C.members(v)) { C.think(q, 'raised', 0.08, 6 * DAY, cm.st); q.gripe.room = 0; }
   }
@@ -542,16 +654,33 @@ export function installWorks(C) {
 
   // --- for the page: a settlement's work, read ---------------------------------------------------------------------------
   C.worksRead = (v) => {
-    const b = workOf(v), r = raisedOf(v), out = { raising: null, raised: null };
+    const b = workOf(v), r = raisedOf(v), r2 = raised2Of(v), out = { raising: null, raised: null };
     const gaveOf = (g) => {
       const cm = g.common, rows = [];
       for (const hh of cm.hh || []) { const s = cm.shares[hh], folk = houseOf(v, hh); rows.push({ hh, name: hhName(v, cm, hh)[0], fam: famOf(folk, hh) || (s ? C.anyone(s[0])?.family : ''), given: !!s, by: s ? s[0] : 0, n: s ? s[2] : 0, mine: s ? !s[3] : 1 }); }
       return { shares: rows, gifts: cm.gifts.map((x) => ({ from: x[0], name: village(x[0])?.name ?? 'a settlement', res: x[1], n: x[2], by: x[3], t: x[4], also: x[5] || [] })) };
     };
-    if (b) { const steps = stepsOf(b), W0 = W(b); out.raising = { id: b.id, k: b.kind, word: W0.word, a: W0.a, step: b.step, n: steps.length, steps: steps.map((s, i) => [s[0], i < b.step]), wait: Object.keys(b.common.wait).map((res) => [res, Math.floor((S.t - b.common.wait[res]) / DAY)]), held: b.step === steps.length - 1 ? shareHeld(v, b) : null, deb: b.common.deb, by: b.common.by, ...gaveOf(b) }; }
+    if (b) { const steps = stepsOf(b), W0 = W(b); out.raising = { id: b.id, k: b.kind, word: W0.word, a: W0.a, lv: lvOfWork(b.kind), step: b.step, n: steps.length, steps: steps.map((s, i) => [s[0], i < b.step]), wait: Object.keys(b.common.wait).map((res) => [res, Math.floor((S.t - b.common.wait[res]) / DAY)]), held: b.step === steps.length - 1 ? shareHeld(v, b) : null, deb: b.common.deb, by: b.common.by, ...gaveOf(b) }; }
     if (r) { const W0 = W(r); out.raised = { id: r.id, k: r.kind, word: W0.word, name: r.common.name, roomLine: W0.roomLine, res: Math.floor(r.common.res), tally: tally(v, r), deb: r.common.deb, st: r.common.st, ...gaveOf(r) }; }
+    // (build 69) the second work raised: its name, its room line, who gave, its debate; and who was on the ropes
+    if (r2) { const W0 = W(r2), tm = r2.common.team || {}; out.raised2 = { id: r2.id, k: r2.kind, word: W0.word, name: r2.common.name, roomLine: W0.roomLine, deb: r2.common.deb, st: r2.common.st, team: Object.keys(tm).map((i) => ({ step: stepsOf(r2)[+i][0], who: Object.keys(tm[i]).map(Number) })), ...gaveOf(r2) }; }
     return out;
   };
-  C.workOf = workOf; C.raisedOf = raisedOf; C.households = households;
+  // (build 69) a team step (work.js FX.build): each hand's hours on the ropes are kept by step; as the step is done, one
+  // line names those who were on them
+  const TEAMSAY = {
+    hall: { haul: 'dragged the three pairs of crucks to the ground on ropes', heave: 'heaved the crucks upright on ropes' },
+    loft: { haul: 'dragged the great posts to the ground on ropes', heave: 'heaved the posts upright on ropes' },
+    barn: { haul: 'dragged the tie beams to the ground on ropes', heave: 'heaved the tie beams up onto the walls on ropes' },
+  };
+  C.teamStep = (b, v, p, i, hours, done) => {
+    const cm = b.common, tm = cm.team[i] || (cm.team[i] = {});
+    if (!done) { tm[p.id] = Math.round(((tm[p.id] || 0) + hours) * 1000) / 1000; return; }
+    const anim = stepsOf(b)[i][3], say = TEAMSAY[b.kind] && TEAMSAY[b.kind][anim]; if (!say) return;
+    const ids = Object.keys(tm).map(Number).sort((x, y) => tm[y] - tm[x] || x - y), shown = ids.slice(0, ids.length > 6 ? 5 : 6), rest = ids.length - shown.length;
+    const names = shown.map((id) => (id === shown[0] ? nm(C.anyone(id)) : C.anyone(id)?.name ?? 'someone'));
+    emit('heave', `${list(rest ? [...names, `${num(rest)} others`] : names)} ${say} for the ${W(b).word} at ${v.name}.`, { who: shown.slice(0, 4), v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: anim === 'heave' ? 2 : 1, d: { b: b.id, step: i, anim, team: ids } });
+  };
+  C.workOf = workOf; C.raisedOf = raisedOf; C.raised2Of = raised2Of; C.households = households;
   C.voiceText = (c, V, w, o) => voiceWords(c, V, w, o, nameOf);
 }

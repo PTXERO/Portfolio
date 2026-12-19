@@ -2,13 +2,13 @@
 // the aim where a power of the weather would land. Since build 35 the strokes from the sky the simulation sends (news.js):
 // a bolt of lightning (drawn by weatherview.js), a falling star's streak and landing, and a bloom.
 import * as THREE from 'three';
-import { WALKS } from '../sim.js?b=68';
-import { sim, N, tix, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=68';
-import { folk } from './folk.js?b=68';
-import { people, sky } from './news.js?b=68';
-import { strike } from './weatherview.js?b=68';
-import { unlanded, setResync } from './statics.js?b=68';
-import { FLOWERS } from './groundview.js?b=68';
+import { WALKS } from '../sim.js?b=69';
+import { sim, N, tix, stage, ground2, view, wx, TAU, hash, time, frame, light } from './hub.js?b=69';
+import { folk } from './folk.js?b=69';
+import { people, sky } from './news.js?b=69';
+import { strike } from './weatherview.js?b=69';
+import { unlanded, setResync } from './statics.js?b=69';
+import { FLOWERS } from './groundview.js?b=69';
 
 const at = [0, 0, -1];
 export let ring = null, aim = null;

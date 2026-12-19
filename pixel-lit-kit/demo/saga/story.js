@@ -72,12 +72,14 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=68';
-import { SEASONS } from './world.js?b=68';
-import { NAME } from './town.js?b=68';
-import { ILL } from './sick.js?b=68';
-import { MOTIVE, STAGE } from './legends.js?b=68';
-import { warmWords } from './ties.js?b=68';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=69';
+import { SEASONS } from './world.js?b=69';
+import { NAME } from './town.js?b=69';
+import { stepsOf } from './build.js?b=69';
+
+import { ILL } from './sick.js?b=69';
+import { MOTIVE, STAGE, num } from './legends.js?b=69';
+import { warmWords } from './ties.js?b=69';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -160,7 +162,7 @@ export function storyOf(S, o = {}) {
         case 'giveup': s = `giveup:${e.id}`; f = 1; break;
         // (build 65: a work put at the fire, the shares and kin gifts that went into it and the standing it gave: one story)
         case 'debate': k = 'raising'; s = `raising:${e.id}`; f = 1; break;
-        case 'share': case 'kingift': case 'standing': if (c0 && c0.type === 'debate') join(); else if (e.type === 'standing') { k = 'raising'; s = `raising:${e.id}`; f = 1; } break;
+        case 'share': case 'kingift': case 'standing': case 'heave': if (c0 && c0.type === 'debate') join(); else if (e.type === 'standing') { k = 'raising'; s = `raising:${e.id}`; f = 1; } break;
         case 'decay': if (c0 && c0.type === 'giveup') join(); break;
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
@@ -1357,14 +1359,22 @@ export function storyOf(S, o = {}) {
       const p = ix.folk.get(tg.by), tale = ix.tales.get(tg.tale); if (!p || p.gone || !tale) continue;
       let n = 0; for (const q of S.people) if (!q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id) n++;
       const worth = 40 + 2 * n;
+      // (build 69) told under the settlement's great roof: said so, and the weather it is out of while that weather holds
+      const rb = tg.in && p.in === tg.in ? S.buildings.find((x) => x.id === tg.in) : null, ind = rb && o.indoors ? o.indoors(v) : null, RW = { hall: 'hall', loft: 'net loft', barn: 'shearing barn' };
+      if (rb && RW[rb.kind]) out.push({ key: `telling:${v.id}:${tg.t}`, kind: 'telling', text: `${p.name} is telling ${title(tale)} in the ${RW[rb.kind]}${ind ? `, ${ind.out}` : ''}`, who: p.id, tale: tale.id, at: { x: rb.x + rb.w / 2, z: rb.z + rb.d / 2 }, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null });
+      else
       out.push({ key: `telling:${v.id}:${tg.t}`, kind: 'telling', text: `${p.name} is telling ${title(tale)}`, who: p.id, tale: tale.id, at: null, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null });
     }
     // (build 65) a work being put at the fire this minute, and a work being dedicated at dusk
     for (const v of S.villages) {
       const tg = v.telling;
-      if (tg && tg.debate && tg.until > S.t) { const p = ix.folk.get(tg.by); if (p && !p.gone) { let n = 0; for (const q of S.people) if (!q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id) n++; const worth = 45 + 2 * n, W0 = { granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold' }[tg.debate];
+      if (tg && tg.debate && tg.until > S.t) { const p = ix.folk.get(tg.by); if (p && !p.gone) { let n = 0; for (const q of S.people) if (!q.gone && q.task && q.task.k === 'listen' && q.task.held === p.id) n++; const worth = 45 + 2 * n, W0 = { granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' }[tg.debate];
         out.push({ key: `debatenow:${v.id}:${tg.t}`, kind: 'debate', text: `${p.name} is putting ${W0} to ${v.name} at the fire`, who: p.id, at: null, v: v.id, worth, score: worth, t: tg.t, until: tg.until, lead: null }); } }
-      const g = v.gather; if (g && g.kind === 'raising' && g.at <= S.t + 0.5 && g.until > S.t) { const b = S.buildings.find((x) => x.id === g.work); if (b) { const worth = 50, W0 = { granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn' }[b.kind];
+      // (build 69) a team on the ropes this minute, at a second work: how many, and at what
+      { const b = v.wk ? S.buildings.find((x) => x.id === v.wk) : null, st = b && b.prog < 1 && !b.gave && b.common && b.common.team ? stepsOf(b)[b.step] : null;
+        if (st && (st[3] === 'haul' || st[3] === 'heave')) { const on = S.people.filter((q) => !q.gone && q.task && q.task.k === 'build' && q.task.j === b.id && q.task.steps[q.task.i] && q.task.steps[q.task.i][0] === 'do' && q.task.steps[q.task.i][2] === st[3]);
+          if (on.length) out.push({ key: `ropesnow:${b.id}:${b.step}`, kind: 'raising', text: `${on.length === 1 ? `${on[0].name} is` : `${cap(num(on.length))} are`} ${st[3] === 'haul' ? 'dragging great timbers on ropes for' : 'heaving the great timbers up on ropes at'} the ${{ hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[b.kind]} at ${v.name}`, who: on[0].id, at: { x: b.x + b.w / 2, z: b.z + b.d + 1.5 }, v: v.id, worth: 48 + on.length, score: 48 + on.length, t: S.t, until: S.t + 0.1, lead: null }); } }
+      const g = v.gather; if (g && g.kind === 'raising' && g.at <= S.t + 0.5 && g.until > S.t) { const b = S.buildings.find((x) => x.id === g.work); if (b) { const worth = 50, W0 = { granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn', hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[b.kind];
         out.push({ key: `raisingnow:${v.id}:${g.at}`, kind: 'raising', text: `${v.name} is gathered to dedicate its ${W0}`, who: b.common && b.common.rite ? b.common.rite : 0, at: { x: b.x + b.w / 2, z: b.z + b.d / 2 }, v: v.id, worth, score: worth, t: g.at, until: g.until, lead: null }); } }
     }
     // (build 60) out past the rim now: a scouting trip on the land, and a logging camp with its cutters
@@ -1444,7 +1454,7 @@ export function storyOf(S, o = {}) {
     const out = [], add = (k, worth, name, says) => out.push({ k, worth, name, says });
     if (f.founded.length) add('founded', 100 + f.founded.length, `the year ${list(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`, `${list(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`);
     // (build 65) a settlement's first work raised: "the year Emberwick raised its granary"
-    if (f.raised && f.raised.length) { const [v, w] = f.raised[0], word = { granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn' }[w] || 'first work'; add('raised', 95, `the year ${v} raised its ${word}`, f.raised.length > 1 ? `${list(f.raised.map(([u, x]) => `${u} its ${{ granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn' }[x] || 'first work'}`))} were raised` : `${v} raised its ${word}`); }
+    if (f.raised && f.raised.length) { const [v, w] = f.raised[0], word = { granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn', hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[w] || 'first work'; add('raised', 95, `the year ${v} raised its ${word}`, f.raised.length > 1 ? `${list(f.raised.map(([u, x]) => `${u} its ${{ granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn', hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[x] || 'first work'}`))} were raised` : `${v} raised its ${word}`); }
     if (f.star) add('star', 90, f.star > 1 ? 'the year the stars fell' : 'the year the star fell', f.star > 1 ? `${f.star} stars fell` : 'a star fell');
     if (f.raids >= 12 || f.wars.length) add(f.raids >= 12 ? 'raiding' : 'war', 70 + Math.min(30, f.raids / 10), f.raids >= 12 ? 'the raiding year' : `the year ${f.wars[0][0]} and ${f.wars[0][1]} went to war`,
       `${f.raids === 1 ? 'one raid' : `${f.raids} raids`} on a neighbour's store${f.wars.length ? `; ${list(f.wars.map(([a, b]) => `${a} and ${b}`))} went to war` : ''}`);
@@ -1688,4 +1698,4 @@ export function storyOf(S, o = {}) {
   return { stories, digest, lines, gloss, ago, cause, hastened, blessing, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) || C.kin(b, a), namedFor: (p) => (C.namedForLine ? C.namedForLine(p) : '') }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) || C.kin(b, a), namedFor: (p) => (C.namedForLine ? C.namedForLine(p) : ''), indoors: (v) => (C.indoors ? C.indoors(v) : null) }); }

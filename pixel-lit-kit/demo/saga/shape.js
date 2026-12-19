@@ -122,7 +122,7 @@ function layVillage(s) {
     lv: s.lv, lvBy: s.lvBy,
     // (build 65, the second land) its first common work: the one under way, the one that gave its standing, the last debate
     // at its fire, the days a holding back was said, and the day its work was last seen to (works.js)
-    wk: s.wk, lvW: s.lvW, deb: s.deb, hold: s.hold, kept: s.kept,
+    wk: s.wk, lvW: s.lvW, lvW2: s.lvW2, deb: s.deb, hold: s.hold, kept: s.kept,
     // (build 65.1, the second land) what its way of life founded it for (rim.js: { k, how, w, n, want, why, to, from }), and
     // the last time it sent some of that good back to the settlement it came from (works.js)
     spec: s.spec, specAt: s.specAt,
