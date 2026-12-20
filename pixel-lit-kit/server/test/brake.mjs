@@ -6,8 +6,8 @@ import { start, live, check, done, sleep, KIT } from './lib.mjs';
 import { pathToFileURL } from 'url';
 import path from 'path';
 
-const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=69');
-const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=69');
+const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=70');
+const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=70');
 
 const srv = await start({ vars: { LEAD_DAYS: '2', TICK_MS: '1000', BRAKE_FORCE: '3' } });
 try {

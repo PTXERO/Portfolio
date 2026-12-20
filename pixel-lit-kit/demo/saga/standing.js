@@ -6,6 +6,7 @@
 //   v.lv       the standing (0 Camp, 1 Hamlet, 2 Village, 3 Town). Kept only where it is not a Camp, so a world in which
 //              nothing was taken up saves as it always did.
 //   room(v)    16, 30, 48 or 72.
+//   foundRoom(v)  16 or 30: the room founding pressure reads (build 69.1), never more than a Hamlet's.
 //   S.lvAt     when standings were first kept in this world (ms). Absent: not yet. A world is taken up once (takeUp):
 //              the page or the server does it as a world from before standings is opened, as a grown world opens, or
 //              as a new world is begun; a world lived on its own (a test, a bench) is never taken up, and is all Camps.
@@ -22,8 +23,8 @@
 // (owner, answer 6) A culture comes from work and land "and more": the founders' origin, their tales, tastes and
 // beliefs. Those are not read yet. heritage(v) is the hook for them: whatever it returns is kept beside the lean (as
 // lean.heritage) and may later settle a settlement with no one way; it must never overrule the hours on record.
-import { calendarOf, ADULT } from './clock.js?b=69';
-import { SHALLOW } from './world.js?b=69';
+import { calendarOf, ADULT } from './clock.js?b=70';
+import { SHALLOW } from './world.js?b=70';
 
 export const LEVELS = [
   { key: 'camp', word: 'Camp', room: 16 },
@@ -33,6 +34,12 @@ export const LEVELS = [
 ];
 export const lvOf = (v) => Math.max(0, Math.min(LEVELS.length - 1, v && v.lv ? v.lv : 0));
 export const room = (v) => LEVELS[lvOf(v)].room;
+// (build 69.1) The room a settlement counts when it weighs sending founders: its own room, but never more than a
+// Hamlet's 30. A higher standing adds room (births slow later, the card says more) and must never delay a founding
+// party: a Village or a Town presses to send founders from 22 and whatever else from 30, exactly as a Hamlet does
+// (town.js pressing(), far.js reasons()). Nothing else reads this.
+export const FOUND_ROOM = LEVELS[1].room;
+export const foundRoom = (v) => Math.min(room(v), FOUND_ROOM);
 export const TAKE = { pop: 16 };                                     // a storehouse and this many people: a Hamlet
 export const LEAN = { share: 0.4, water: 60, flock: 20, least: 1 };  // the share, the reach of water (m), the flock, the least hours to say anything
 export const KINDS = {
@@ -130,5 +137,5 @@ export function installStanding(C) {
     return true;
   }
   // (C.lean is wild.js's lean rations: the lean of a settlement's ways is C.leanOf)
-  Object.assign(C, { leanOf: lean, standing, takeUp, room, lvOf, LEVELS });
+  Object.assign(C, { leanOf: lean, standing, takeUp, room, foundRoom, lvOf, LEVELS });
 }

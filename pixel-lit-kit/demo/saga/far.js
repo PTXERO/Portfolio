@@ -20,10 +20,10 @@
 //     ([[kind, words]]), side, ex, ez (where they go out over the rim), route ([[x, z]]), walked ([[x, z]]: the map's
 //     line), camps ([[x, z, hour]]), seen ([keys]), t, t0, home, said, ev, told, heard, lost ([[id, cause, hour, x, z,
 //     witness]]), end }
-import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=69';
-import { DAY, YEAR, ADULT } from './clock.js?b=69';
-import { num } from './legends.js?b=69';
-import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=69';
+import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=70';
+import { DAY, YEAR, ADULT } from './clock.js?b=70';
+import { num } from './legends.js?b=70';
+import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=70';
 
 export const REACH = 48;                       // a woodcutter looks for a tree this far either way of the village (work.js fell)
 export const REGROW = [12, 3];                 // years until a felled far tree stands grown again: a pine from seed, an oak from its stool
@@ -123,7 +123,8 @@ export function installFar(C) {
     if (v.pop >= 18 && v.cond.famine && noGround()) out.push(['hunger', `${v.name} is going hungry`]);
     // (build 65.1, the second land: a settlement grown to its room, every household roofed, with no ground it could send a
     // party to, sends scouts to find some, as pressing() would send founders: town.js)
-    if (S.gen >= 2 && C.rimGround && !out.length) { const pop = C.members(v).length; if (pop >= Math.max(18, C.room(v)) && !C.foundGround(v)) out.push(['many', `${v.name} has grown to ${num(pop)} people`]); }
+    // (build 69.1: "its room" here is the founding room, never more than a Hamlet's 30, at any standing: standing.js)
+    if (S.gen >= 2 && C.rimGround && !out.length) { const pop = C.members(v).length; if (pop >= Math.max(18, C.foundRoom(v)) && !C.foundGround(v)) out.push(['many', `${v.name} has grown to ${num(pop)} people`]); }
     return out;
   }
   const fit = (q, v) => q.age >= 18 && q.age < 46 && !q.gone && !q.sick && !q.lost && !q.far && q.id !== v.head && !q.preg && !q.settling && !q.wounds.some((w) => w.sev > 0.4) && !q.kids.some((id) => { const k = C.living(id); return k && k.age < 2; });

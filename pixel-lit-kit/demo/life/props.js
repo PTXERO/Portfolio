@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHeap, leaves, rand } from '../foliage.js?b=69';
+import { createHeap, leaves, rand } from '../foliage.js?b=70';
 
 // Props and animals for Emberwick. Same rules as every model in the kit:
 // plain geometry, flat colours, a `kind` per mesh; the baker does the rest.

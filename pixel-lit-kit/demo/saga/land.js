@@ -4,7 +4,7 @@
 // again (a few hundred are remembered for whoever keeps looking at the same ground).
 //
 // Inside the valley each piece also sleeps (naps, below). Pure data and functions with no rendering, like world.js.
-import { landRules, regrowRect, boxOf, WATER, GRASS } from './world.js?b=69';
+import { landRules, regrowRect, boxOf, WATER, GRASS } from './world.js?b=70';
 
 export const CH = 20;                  // a piece of land is 20 metres (tiles) square; the valley of 120 is six by six
 export const MARGIN = 10;              // a villager this near a piece (metres from its edge) keeps it awake

@@ -1,15 +1,15 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=69';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=69';
-import { BUILD } from './build.js?b=69';
-import { num } from './legends.js?b=69';
-import { shapeVillage, shapeBuilding } from './shape.js?b=69';
-import { TENT, tentWear } from './far.js?b=69';
-import { liveRect, holds } from './grow.js?b=69';
-import { rimLifeKin } from './rim.js?b=69';
-import { CH } from './land.js?b=69';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=70';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=70';
+import { BUILD } from './build.js?b=70';
+import { num } from './legends.js?b=70';
+import { shapeVillage, shapeBuilding } from './shape.js?b=70';
+import { TENT, tentWear } from './far.js?b=70';
+import { liveRect, holds } from './grow.js?b=70';
+import { rimLifeKin } from './rim.js?b=70';
+import { CH } from './land.js?b=70';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
@@ -1037,8 +1037,11 @@ export function installTown(C) {
     // short of its room (never under 16, a Camp's own room) when short of roofs, hungry or low in store, and from its room
     // whatever else; and a trip the restless carried at the fire, works.js, goes on that cause. The first land keeps its
     // 22 and 30)
+    // (build 69.1: the room read here is the founding room, never more than a Hamlet's 30: standing.js foundRoom. A hall
+    // adds room for people; it does not make a Village wait until 40 or 48 to send founders. 22 and 30 at any standing
+    // from a Hamlet up, 16 for a Camp)
     const deb = S.gen >= 2 && t && t.deb ? ['fire', `the restless at ${v.name} carried it at the fire`, t.deb, `the restless at ${v.name} carried it at the fire`] : null;
-    const R = S.gen >= 2 ? C.room(v) : 30, lo = S.gen >= 2 ? Math.max(16, R - 8) : 22;
+    const R = S.gen >= 2 ? C.foundRoom(v) : 30, lo = S.gen >= 2 ? Math.max(16, R - 8) : 22;
     // (build 65.1, the second land: what the settlement wants or whom it has, where the ground has it, is a reason too, from
     // the same eight short of its room, crowded or not: rim.js; the ground a trip goes to, as it is now)
     const sp = S.gen >= 2 && pop >= lo ? (t ? C.specNow(v, t) : foundGround(v)?.spec) || null : null;
@@ -1083,6 +1086,7 @@ export function installTown(C) {
     return t;
   }
   C.foundNow = (v) => found(v, 0, true) || null;
+  C.pressing = pressing;      // (build 69.1: read only, for the checker's selftest)
   // (build 68, the second land) the last split of a settlement: the last party it sent, else, for one a party founded, its
   // founding (a world kept before build 68 holds 0 there until splitTakeUp writes it: the rule holds either way)
   const foundedBy = (v) => v.parent != null || !!v.came;

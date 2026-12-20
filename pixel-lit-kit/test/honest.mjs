@@ -266,7 +266,7 @@ rule('scout-said', { kind: 'say', sev: 'false', tpl: 'Walking out to look at the
 rule('scout-why', { kind: 'why', sev: 'false', tpl: 'go and look at new ground · {reasons} / tell of the new ground · I walked out to the ground {W} and saw {what} / go and listen · {P} walked out to look at new ground and is telling of it', claim: 'as it is weighed: my trip, with the reasons the Chronicle gave; what I saw there, in those words; {P} is the scout and is telling of it now' });
 rule('journey-why', { kind: 'event', sev: 'false', tpl: '(the journey, each who went and each who stayed) my husband {P} goes / I have only a tent in {V} / I cannot abide {P}, and she stays / the store at {V} holds N days\' food / the harvest at {V} fell short twice in two years / {P} leads it, and he is my friend / I heard {P} tell of ... / I know the tale of {T} / lightning had struck our household N times in D days / I have been sick at heart in {V} N times over, ... // I lead {V}, and my place is here / I am too old to begin again at a new fire / {P} and I are not on good terms / the party was full without me / nothing calls me away from {V}', claim: 'each reason, as the line of the leaving is written, holds of the one it is given for: kin named go with them (husband, wife, sister, brother, son, daughter, mother, father, as they are); their roof is as said, and as full; the one they cannot abide stays; hunger, the store\'s days and the short harvests as the village has them; the leader is their friend; they heard the telling; they carry that tale; the lightning\'s count as the line of it has it; sick at heart that often, with nobody of their own; and of those who stay: the head, the head\'s husband or wife, 46 or older, sick, at odds with the leader, a full party, or no reason at all of these' });
 // (build 60) past the rim: scouts out over the rim, the telling, the wait, the wood hauled home and the logging camp
-rule('far-went', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and {Q} packed food and set out from {V} to scout past the rim to the {S}: only N grown trees stand within easy reach of {V} / no grown tree stands within easy reach of {V}(, and {V} is short of roofs)(, and {V} is going hungry) / (build 65.1) {V} has grown to N people.', claim: 'as it is written: each named is setting out on that trip now; N is the count of grown or dead standing trees within 48 m of {V} (not taboo to cut); short of roofs, crowding is on; going hungry, hunger is on; grown to N: N is its people now, and its room or more (18 at the least), and no ground lies free for a party from it, in the valley or past the rim' });
+rule('far-went', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} and {Q} packed food and set out from {V} to scout past the rim to the {S}: only N grown trees stand within easy reach of {V} / no grown tree stands within easy reach of {V}(, and {V} is short of roofs)(, and {V} is going hungry) / (build 65.1) {V} has grown to N people.', claim: 'as it is written: each named is setting out on that trip now; N is the count of grown or dead standing trees within 48 m of {V} (not taboo to cut); short of roofs, crowding is on; going hungry, hunger is on; grown to N: N is its people now, and its founding room or more (build 69.1: its room but never more than the 30 of a Hamlet, so 30 for a Village of 48; 18 at the least), and no ground lies free for a party from it, in the valley or past the rim' });
 rule('far-told', { kind: 'event', sev: 'false', tpl: '(chronicle) {P} came back from scouting past the rim to the {S} and told of it at the fire in {V}: {what was seen}. N heard it.', claim: '{P} went on that trip and is home; what was seen is the trip\'s own words; N is how many sat listening at the end (awake, held by the telling, within 9 m)' });
 rule('far-wait', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} waits for {P}, out scouting past the rim to the {S} for N days.', claim: 'none of them has come home; N whole days since they set out' });
 rule('camp-why', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} set up a logging camp in the wood past the rim to the {S}: the winter wants N logs laid by and the pile at {V} holds M, with no grown tree (only K grown trees) within easy reach; {P} found the wood past the rim.', claim: 'N is what the fire wants laid by now and 30 over; M is the pile; K counted as for far-went; {P} first walked that wood' });
@@ -1113,7 +1113,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     }
     m = label.match(/^patch (.+)$/);
     if (m) {
-      const m2 = why.match(/^the canvas of (.+?) has sagged and worn thin in (\S+) days$/); if (!m2) return ['unknown-form', why];
+      // (build 69.1: a weighed reason is kept in the past tense, sim.js past(), so the card says "had sagged"; the rule as
+      // written knew only "has sagged" and could not be met by any build, which no watched run showed until a daughter's tent
+      // stood twenty days unpatched: seed 42, day 597. Both forms are read; what is checked of the tent is the same)
+      const m2 = why.match(/^the canvas of (.+?) (?:has|had) sagged and worn thin in (\S+) days$/); if (!m2) return ['unknown-form', why];
       const n = wordNum(m2[2]), b = S.buildings.find((h) => h.kind === 'tent' && h.v === p.village && !h.patch && C.dwellers(h) && Math.floor((S.t - h.t) / 24) === n);
       return !b ? ['no-such-tent', `no unpatched tent of ${vil(p)?.name ?? '?'} lived in was pitched ${n} days ago`] : n < 20 ? ['too-new', `${n} days`] : null;
     }
@@ -4448,6 +4451,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           const pw = (n) => tw(C, { dwellers: () => 2 }, () => chkCanvasWhy(p, `patch ${p.name}'s tent`, `the canvas of ${p.name}'s tent has sagged and worn thin in ${n} days`));
           const n1 = pw('twenty-five'), n2 = pw('ten'); tb.t = S.t - 24 * 10; const n3 = pw('ten'); tb.t = S.t - 24 * 25;
           ok('canvas-why: patching a tent lived in, pitched 25 days ago, said "in twenty-five days" passes; "ten" fails; a tent ten days old is not worn thin', n1 === null && n2?.[0] === 'no-such-tent' && n3?.[0] === 'too-new', JSON.stringify([n1, n2, n3]));
+          // (build 69.1) the same reason as the card shows it, turned to the past by the build's own past()
+          const pc = (n) => tw(C, { dwellers: () => 2 }, () => chkCanvasWhy(p, `patch ${p.name}'s tent`, C.past(`the canvas of ${p.name}'s tent has sagged and worn thin in ${n} days`)));
+          const q1 = pc('twenty-five'), q2 = pc('ten'), q3 = tw(C, { dwellers: () => 2 }, () => chkCanvasWhy(p, `patch ${p.name}'s tent`, `the canvas of ${p.name}'s tent was worn thin in twenty-five days`));
+          ok('canvas-why: the same as the card shows it ("had sagged and worn thin in twenty-five days") passes; "in ten days" fails; other words fail (build 69.1)', /had sagged/.test(C.past('the canvas has sagged')) && q1 === null && q2?.[0] === 'no-such-tent' && q3?.[0] === 'unknown-form', JSON.stringify([q1, q2, q3]));
           const uw = `${p.name}'s household still sleeps under canvas, and a hut is ready for the next stage`;
           const u1 = tw(C, { home: () => tb, developed: () => true }, () => chkCanvasWhy(p, 'carry thatch to a hut', uw)), u2 = tw(C, { home: () => tb, developed: () => false }, () => chkCanvasWhy(p, 'carry thatch to a hut', uw)), u3 = tw(C, { home: () => ({ kind: 'hut' }), developed: () => true }, () => chkCanvasWhy(p, 'carry thatch to a hut', uw));
           ok('canvas-why: "X\'s household still sleeps under canvas" passes while X lives in a tent in a village of three huts or more; with fewer huts, or X under a roof, it fails', u1 === null && u2?.[0] === 'not-grown' && u3?.[0] === 'under-a-roof', JSON.stringify([u1, u2, u3]));
@@ -4669,8 +4676,28 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const u1 = chkTownUnique({ villages: [v, u], rim: [R] }), u2 = chkTownUnique({ villages: [v, u], rim: [{ ...R, name: 'lakeby' }] });
       ok('town-unique: a settlement past the rim whose name no other has passes; one sharing a valley settlement\'s name fails (build 65.1)', u1 === null && u2?.[0] === 'same-name', JSON.stringify([u1, u2]));
       const fm = (pop, room, ground) => chkFarMany651({ members: () => Array(pop).fill(0), room: () => room, foundGround: () => ground }, v, 'Lakeby has grown to thirty people');
-      const fa = fm(30, 30, null), fb = fm(31, 30, null), fc = fm(30, 40, null), fd = fm(30, 30, { x: 1, z: 1 });
-      ok('far-went: "Lakeby has grown to thirty people" with thirty there, room for thirty and no ground free passes; thirty-one there, room for forty, or ground free, fail (build 65.1)', fa === null && fb?.[0] === 'wrong-count' && fc?.[0] === 'not-full' && fd?.[0] === 'ground-free', JSON.stringify([fa, fb, fc, fd]));
+      const fa = fm(30, 30, null), fb = fm(31, 30, null), fc = fm(30, 48, null), fd = fm(30, 30, { x: 1, z: 1 });
+      const fe = chkFarMany651({ members: () => Array(29).fill(0), room: () => 48, foundGround: () => null }, v, 'Lakeby has grown to twenty-nine people'), ff = chkFarMany651({ members: () => Array(17).fill(0), room: () => 16, foundGround: () => null }, v, 'Lakeby has grown to seventeen people');
+      ok('far-went: "Lakeby has grown to thirty people" with thirty there, room for thirty and no ground free passes, and so it does of a Village with room for 48 (build 69.1: a founding reads no more room than a Hamlet\'s); thirty-one there, ground free, a Village of twenty-nine, or a Camp of seventeen, fail (build 65.1)', fa === null && fb?.[0] === 'wrong-count' && fc === null && fd?.[0] === 'ground-free' && fe?.[0] === 'not-full' && ff?.[0] === 'not-full', JSON.stringify([fa, fb, fc, fd, fe, ff]));
+      // (build 69.1) the build's own pressing(), asked of a made-up Village in a fresh world of the second land: 31 fed and
+      // roofed people press for their numbers alone, as a Hamlet's 31 would; and the rule fails a build that waits for 40
+      {
+        const w9 = createSim({ seed: 11, gen: 2 }), S1 = w9.S, C1 = w9.C, v1 = S1.villages[0];
+        if (C1.pressing && v1) {
+          const keep = { people: S1.people, lv: v1.lv, stock: v1.stock, cond: v1.cond }, mine = S1.people.filter((q) => q.village === v1.id && !q.gone), one = mine[0];
+          const fill = (n) => { S1.people = [...keep.people.filter((q) => q.village !== v1.id), ...Array.from({ length: n }, (_, i) => (i < mine.length ? mine[i] : { ...one, id: 900000 + i }))]; };
+          const ask = (lv, n) => { if (lv) v1.lv = lv; else delete v1.lv; fill(n); const why = C1.pressing(v1, 0); return [why, chkFoundPress691(C1, v1, why)]; };
+          v1.cond = { ...keep.cond, famine: 0, crowd: 0 }; v1.stock = { ...keep.stock, grain: 100000 };
+          let a, b, c, d, e, f, g;
+          try {
+            a = ask(2, 31); b = ask(1, 31); c = ask(2, 29); d = ask(2, 21); e = ask(0, 16); f = ask(3, 30);
+            v1.lv = 2; fill(31); const old = (pop) => (pop >= 48 ? [['many', `${v1.name} has grown to thirty-one people`]] : null); g = [chkFoundPress691(C1, v1, old(31)), chkFoundPress691({ ...C1, members: () => Array(29).fill(0) }, v1, [['many', `${v1.name} has grown to twenty-nine people`]])];
+          } finally { S1.people = keep.people; v1.stock = keep.stock; v1.cond = keep.cond; if (keep.lv) v1.lv = keep.lv; else delete v1.lv; }
+          const manyOf = (r) => !!(r[0] && r[0][0][0] === 'many' && r[1] === null), same = JSON.stringify(a[0]) === JSON.stringify(b[0]);
+          ok('found-press: a Village of thirty-one, fed and roofed, presses to send founders for its numbers alone, word for word as a Hamlet of thirty-one does, and a Town of thirty; a Camp of sixteen presses; a Village of twenty-nine or twenty-one does not press for its numbers; a build in which a Village waits for more than thirty, or says "grown to twenty-nine", fails (build 69.1)',
+            manyOf(a) && manyOf(b) && same && manyOf(f) && manyOf(e) && !(c[0] || []).some((r) => r[0] === 'many') && c[1] === null && d[0] === null && d[1] === null && g[0]?.[0] === 'not-pressed' && g[1]?.[0] === 'not-full', JSON.stringify([a, b, c, d, e, f, g]).slice(0, 900));
+        } else ok('found-press: the build shows its pressing()', false, 'no C.pressing');
+      }
     }
     return out;
   }
@@ -5129,12 +5156,26 @@ function chkSpecWhy651(S, C, v, text, x, z) {
 }
 // the party's leaving for ground past the rim: the ground lies past the rim, on the side said, 75 m from every fire, a piece
 // the valley's scouts recorded, and no other trip of that settlement under way
+// (build 69.1) A higher standing adds room and never delays a founding party: the room founding pressure reads is the
+// settlement's own, but never more than a Hamlet's 30 (the checker's own count, not the build's foundRoom).
+const foundRoom691 = (room) => Math.min(room, 30);
+// what the build's own pressing() (town.js) must answer of a settlement as it stands: at its founding room or more it is
+// pressed, whatever its standing; pressed for its numbers alone ('many'), the count it says is its people
+function chkFoundPress691(C, v, why) {
+  const pop = C.members(v).length, room = foundRoom691(C.room(v));
+  if (pop >= room && !why) return ['not-pressed', `${v.name} has ${pop} people, and sends founders from ${room} at any standing`];
+  const many = (why || []).find((r) => r[0] === 'many'); if (!many) return null;
+  const m = many[1].match(/^(.+) has grown to (\S+) people$/); if (!m || m[1] !== v.name) return ['unknown-form', many[1]];
+  if (wordNum651(m[2]) !== pop) return ['wrong-count', `${v.name} has ${pop} people`];
+  return pop < room ? ['not-full', `${v.name} sends founders from ${room}`] : null;
+}
 // (build 65.1) a far scouting trip of a settlement grown to its room with no ground free for a party: far.js reasons()
 function chkFarMany651(C, v, w) {
   const m = w.match(/^(.+) has grown to (\S+) people$/); if (!m) return ['unknown-form', w]; if (m[1] !== v.name) return ['which-village', v.name];
-  const pop = C.members(v).length, room = C.room(v);
+  // (build 69.1) the room a founding reads is never more than a Hamlet's: a Village of 30 has grown to it, one of 29 has not
+  const pop = C.members(v).length, room = foundRoom691(C.room(v));
   if (wordNum651(m[2]) !== pop) return ['wrong-count', `${v.name} has ${pop} people`];
-  if (pop < Math.max(18, room)) return ['not-full', `${v.name} has room for ${room}`];
+  if (pop < Math.max(18, room)) return ['not-full', `${v.name} sends founders from ${room}`];
   return C.foundGround(v) ? ['ground-free', `there is ground for a party from ${v.name}`] : null;
 }
 function chkRimWent651(S, C, e, t) {

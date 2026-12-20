@@ -1,4 +1,4 @@
-import { createHitboxes } from '../../src/collide.js?b=69';
+import { createHitboxes } from '../../src/collide.js?b=70';
 
 // Emberwick: a small camp of individuals. This file is the whole simulation
 // and draws nothing. Each person has needs, a temperament, opinions of the
