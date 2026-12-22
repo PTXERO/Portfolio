@@ -1,4 +1,4 @@
-{"v":1,"build":72,"digest":"9851fe50695e8e7a6c1ae38ed515ae6d3fc5631b5e4ebda90688f1a73e0def82","files":[
+{"v":1,"build":72,"digest":"a6310aa6c343d8c59a0560dad60557604741419347b7bbd8e2c673764d3ddc4f","files":[
 ["characters.html",1542,"7430950a8f0131e685f7c532a68ed84318c295a55e11b0d60332dec597ce9da0"],
 ["demo/characters.css",3296,"85fe21856e236ae0450182fc6ca3943574f86762879bcfca4988d70d1ae0771e"],
 ["demo/characters.js",14985,"9ba780f12697f97b33196874fcd4caba682dba4921092dea9308f41c3ef8b44a"],
@@ -22,7 +22,7 @@
 ["demo/saga/land.js",13379,"ac828cee0d859c27f5fb2220a39c0cd3575ba39c0e441a37339ba79b21a2661b"],
 ["demo/saga/legends.js",71588,"fe566988826537a27b652cdfa12a14ae0f9daa6f712ba09aadaaa7eea94f0f63"],
 ["demo/saga/lore.js",19999,"bd015968463c38a7b37e4e488176b16359938c78c3be5b352facce08527226e8"],
-["demo/saga/moot.js",43530,"c8c969891a778b3a9683e26b68c2d0dd4ce7bcaa1b209e7e78c2772a29f0b85c"],
+["demo/saga/moot.js",43530,"c07f4a8da3b66bd20780a45d88260d26c6f26950fc567db61312afdc0b1a3cae"],
 ["demo/saga/names.js",21751,"e84cd1d99a1f69d4f8cf08c3fec9078b1a4dc5b187c3ec6d843b97fa0a1aa466"],
 ["demo/saga/page/account.js",9807,"9bbbee1c540708698e68267c912a56ce4ee35e8d3fcd03816aba981751e400d7"],
 ["demo/saga/page/acts.js",47923,"688acba537719d3a21ab3a4eac8882ee143d6a203af0ac3b2e28d5c63cf11e1e"],
