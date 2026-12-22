@@ -4,7 +4,7 @@
 // A link names the valley (the shared one by its number, so that a link to an earlier shared valley says so; My valley
 // lives in this browser only, and the sheet says that its link opens here) and the person's number or the story's key.
 // arrive(A) opens what the address names, once the valley is there.
-import { $, html, IC, setHtml } from './dom.js?b=70';
+import { $, html, IC, setHtml } from './dom.js?b=71';
 
 function linkFor(A, what) {
   // (in the desktop app the page's own address means nothing to anyone else: a link is to the same page on the site)

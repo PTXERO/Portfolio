@@ -126,6 +126,8 @@ function layVillage(s) {
     // (build 65.1, the second land) what its way of life founded it for (rim.js: { k, how, w, n, want, why, to, from }), and
     // the last time it sent some of that good back to the settlement it came from (works.js)
     spec: s.spec, specAt: s.specAt,
+    // (build 71, the second land) its moot, a work lost and not yet raised again, its third work, its market (moot.js)
+    moot: s.moot, lost: s.lost, lvW3: s.lvW3, mkt: s.mkt, prowl: s.prowl, craft: s.craft,
   };
 }
 

@@ -7,8 +7,8 @@
 // the one the simulation kept (p.rel: where bad blood began, what made a friendship and what has warmed it since); the
 // words are its own (ties.js warmWords; the grudges' as sim.story says them). The picture is laid out here, on the phone:
 // a few springs, stopped once it has settled.
-import { $, $$, html, raw, IC, setHtml, cap } from './dom.js?b=70';
-import { ties as tiesOf, WHY, PLACE, warmWords } from '../saga/ties.js?b=70';
+import { $, $$, html, raw, IC, setHtml, cap } from './dom.js?b=71';
+import { ties as tiesOf, WHY, PLACE, warmWords } from '../saga/ties.js?b=71';
 
 const SKIN = ['#f0d2b4', '#e6c19c', '#d6a77e', '#c08c62', '#a06e4a', '#7a5238', '#5f3f2e'], HAIR = ['#231d22', '#3b2a20', '#5a3a24', '#7a4a2a', '#a8672e', '#c99a4a', '#dcc070', '#d9d6cc', '#c2502e'];
 const CLOTH = ['#c9453d', '#e2a232', '#4b80c2', '#8b60b2', '#4f7d44', '#b8573f', '#2f5f9e', '#c9762e', '#35543b', '#7a2f8a', '#3f8b8a', '#a8804a'];
@@ -66,6 +66,8 @@ function movedWords(how, more, P0, Q0, cooling, nameOf) {
     case 'peace': return `${M} made peace between them at the fire`;
     case 'sorry': return `${Q0} said sorry for their fight, and ${P0} took it`;
     case 'forgiven': return `${P0} said sorry for their fight, and ${Q0} took it`;
+    case 'moot': return `${Q0} said sorry before the moot, and ${P0} took it`;
+    case 'mooted': return `${P0} said sorry before the moot, and ${Q0} took it`;
     case 'tended': return `${Q0} saw to ${P0} when they were ill or hurt`;
     case 'tend': return `${P0} saw to ${Q0} when they were ill or hurt`;
     case 'work': return 'they got on, working side by side';

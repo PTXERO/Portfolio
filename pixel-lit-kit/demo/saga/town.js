@@ -1,22 +1,22 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=70';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=70';
-import { BUILD } from './build.js?b=70';
-import { num } from './legends.js?b=70';
-import { shapeVillage, shapeBuilding } from './shape.js?b=70';
-import { TENT, tentWear } from './far.js?b=70';
-import { liveRect, holds } from './grow.js?b=70';
-import { rimLifeKin } from './rim.js?b=70';
-import { CH } from './land.js?b=70';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=71';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=71';
+import { BUILD } from './build.js?b=71';
+import { num } from './legends.js?b=71';
+import { shapeVillage, shapeBuilding } from './shape.js?b=71';
+import { TENT, tentWear } from './far.js?b=71';
+import { liveRect, holds } from './grow.js?b=71';
+import { rimLifeKin } from './rim.js?b=71';
+import { CH } from './land.js?b=71';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
 // What moves somebody to build, said in their own words and in the chronicle's.
 const MOTIVE = { ford: 'I am sick of wading the river', tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };
 const BECAUSE = { ford: 'tired of wading the river', tent: 'needing a roof for the night', roof: 'tired of sleeping under canvas', seed: 'wanting seed in the ground', sheep: 'tired of chasing strays', bread: 'sick of porridge', spoil: 'after watching good food rot', water: 'tired of the long walk for water', wolves: 'after the wolves came', cold: 'after shivering through the cold', tools: 'for want of good tools', dead: 'for the dead', glory: 'so the old deeds would not be forgotten' };
-const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8, granary: 8, smokehouse: 9, fold: 11, hall: 9, loft: 10, barn: 12 };
+const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8, granary: 8, smokehouse: 9, fold: 11, hall: 9, loft: 10, barn: 12, palisade: 13, moat: 14, dyke: 13 };
 // How much each thing about a piece of ground matters, for each kind of building, to this particular person.
 const WEIGH = {
   tent: (p) => ({ fire: 1.6, kin: 0.6 * (0.5 + p.g.warm), dry: 0.6, open: 0.5 }),
@@ -39,6 +39,10 @@ const WEIGH = {
   hall: () => ({ fire: 1.1, homes: 0.8, dry: 1.0, path: 0.8, open: 0.4 }),
   loft: () => ({ water: 1.4, fire: 0.7, path: 0.6, dry: 0.4 }),
   barn: () => ({ pen: 1.2, open: 0.9, fire: 0.5, dry: 0.6 }),
+  // (build 71: the third common works)
+  palisade: () => ({ fire: 1.0, pen: 0.8, open: 0.6, dry: 0.5 }),
+  moat: () => ({ water: 1.4, fire: 0.8, pen: 0.5 }),
+  dyke: () => ({ pen: 1.1, fire: 0.8, open: 0.6, dry: 0.5 }),
 };
 const SAY = { fire: 'close to the fire', water: 'near the water', dry: 'on dry ground', kin: (c) => `beside ${c.kin}'s`, foe: (c) => `well away from ${c.foe}`, soil: 'on the best soil to be had', lean: 'on poor ground, leaving the good soil for crops', path: 'beside the path', open: 'where no trees need felling', edge: 'out at the quiet edge',
   homes: 'in the middle of the houses', own: 'near home', store: 'beside the store', pen: 'by the sheep', away: 'well clear of the thatch', wolf: 'on the side the wolves came from', graves: 'by the graves', place: (c) => `at ${c.place}` };
@@ -402,6 +406,7 @@ export function installTown(C) {
     }
     // (build 65, the second land: the room gripe is put to the settlement at the fire, not marked out alone: works.js)
     if ((p.gripe.room || 0) >= 1) C.workOption(p, v, add, p.gripe.room, c);
+    C.mootOption(p, v, add, c);                                            // (build 71, the second land: the moot called at dusk: moot.js)
   };
   function propose(p, v, kind, k) {
     if (kind === 'bridge') return proposeBridge(p, v);
@@ -928,7 +933,7 @@ export function installTown(C) {
   }
   function townDaily(v) {
     v.pop = C.members(v).length; C.sitesDaily(v); if (!v.pop) return;
-    C.worksDaily(v);                                                      // (build 65, the second land: the room gripe, the common work, its reserve: works.js)
+    C.worksDaily(v); C.mootDaily(v);                                                      // (build 65, the second land: the room gripe, the common work, its reserve: works.js)
     const st = v.stock, cal = calendar(), days = foodDays(v), se = cal.season, W = S.weather;
     woodsAbout(v);
     // conditions, each remembered as the event that began it

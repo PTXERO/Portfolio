@@ -126,6 +126,30 @@ export const BUILD = {
     ['build the benches and the long hearth', 16, { stone: 8 }, 'lift'],
     ['twist reed cord and knot the first nets on their frames', 12, { thatch: 6 }, 'weave'],
     ['firewood for the first fire', 1, { share: 1 }, 'lift']] },
+  // (build 71, the second land) the third common works, a Village's (works.js): a ring beside its fire with a gate to bar at
+  // night, where the flock is folded: a palisade of stakes, a moat let in from the water with a fence on its bank, a dyke
+  // of dry stone. Nobody lives in it and it stops no path (the settlement's huts and fields lie all about it).
+  palisade: { w: 7, d: 5, gap: 1, common: 3, steps: [
+    ['mark out the ring', 6, {}, 'dig'],
+    ['dig the trench', 80, {}, 'dig'],
+    ['drag the stakes to the trench', 60, { wood: 36 }, 'haul'],
+    ['set the stakes and ram the earth', 90, { wood: 30 }, 'hammer'],
+    ['hang the gate', 24, { wood: 8 }, 'hammer'],
+    ['a stake from every household', 1, { share: 1 }, 'lift']] },
+  moat: { w: 7, d: 5, gap: 1, common: 3, steps: [
+    ['mark out the ring', 6, {}, 'dig'],
+    ['dig the ditch', 140, {}, 'dig'],
+    ['cut the channel and let the water in', 60, {}, 'dig'],
+    ['set the fence on the bank', 50, { wood: 30 }, 'hammer'],
+    ['build the bridge and hang the gate', 30, { wood: 20, stone: 12 }, 'hammer'],
+    ['a stake from every household', 1, { share: 1 }, 'lift']] },
+  dyke: { w: 7, d: 5, gap: 1, common: 3, steps: [
+    ['mark out the ring', 6, {}, 'dig'],
+    ['dig the footing', 50, {}, 'dig'],
+    ['lay the lower courses', 90, { stone: 36 }, 'lift'],
+    ['lay the upper courses', 90, { stone: 36 }, 'lift'],
+    ['set the coping and hang the gate', 30, { stone: 20, wood: 6 }, 'hammer'],
+    ['a stake from every household', 1, { share: 1 }, 'lift']] },
   barn: { w: 5, d: 3, block: 1, gap: 2, common: 2, steps: [
     ['clear and mark out the ground', 4, {}, 'dig'],
     ['lay the first course of dry stone', 24, { stone: 30 }, 'lift'],

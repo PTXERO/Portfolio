@@ -72,14 +72,14 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=70';
-import { SEASONS } from './world.js?b=70';
-import { NAME } from './town.js?b=70';
-import { stepsOf } from './build.js?b=70';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=71';
+import { SEASONS } from './world.js?b=71';
+import { NAME } from './town.js?b=71';
+import { stepsOf } from './build.js?b=71';
 
-import { ILL } from './sick.js?b=70';
-import { MOTIVE, STAGE, num } from './legends.js?b=70';
-import { warmWords } from './ties.js?b=70';
+import { ILL } from './sick.js?b=71';
+import { MOTIVE, STAGE, num } from './legends.js?b=71';
+import { warmWords } from './ties.js?b=71';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -164,6 +164,12 @@ export function storyOf(S, o = {}) {
         case 'debate': k = 'raising'; s = `raising:${e.id}`; f = 1; break;
         case 'share': case 'kingift': case 'standing': case 'heave': if (c0 && c0.type === 'debate') join(); else if (e.type === 'standing') { k = 'raising'; s = `raising:${e.id}`; f = 1; } break;
         case 'decay': if (c0 && c0.type === 'giveup') join(); break;
+        // (build 71: a moot, each its own story; a standing lost and what came of it, one; a market day)
+        case 'moot': s = `moot:${e.id}`; f = 1; break;
+        case 'fallen': k = 'fallen'; s = `fallen:${e.id}`; f = 1; break;
+        case 'rebuild': case 'restored': if (c0 && kind[b0] === 'fallen') join(); else { s = `${e.type}:${e.id}`; f = 1; } break;
+        case 'pledge': if (c0 && c0.type === 'giveup') join(); break;
+        case 'market': case 'prowl': s = `${e.type}:${e.id}`; f = 1; break;
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
@@ -1373,10 +1379,11 @@ export function storyOf(S, o = {}) {
       // (build 69) a team on the ropes this minute, at a second work: how many, and at what
       { const b = v.wk ? S.buildings.find((x) => x.id === v.wk) : null, st = b && b.prog < 1 && !b.gave && b.common && b.common.team ? stepsOf(b)[b.step] : null;
         if (st && (st[3] === 'haul' || st[3] === 'heave')) { const on = S.people.filter((q) => !q.gone && q.task && q.task.k === 'build' && q.task.j === b.id && q.task.steps[q.task.i] && q.task.steps[q.task.i][0] === 'do' && q.task.steps[q.task.i][2] === st[3]);
-          if (on.length) out.push({ key: `ropesnow:${b.id}:${b.step}`, kind: 'raising', text: `${on.length === 1 ? `${on[0].name} is` : `${cap(num(on.length))} are`} ${st[3] === 'haul' ? 'dragging great timbers on ropes for' : 'heaving the great timbers up on ropes at'} the ${{ hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[b.kind]} at ${v.name}`, who: on[0].id, at: { x: b.x + b.w / 2, z: b.z + b.d + 1.5 }, v: v.id, worth: 48 + on.length, score: 48 + on.length, t: S.t, until: S.t + 0.1, lead: null }); } }
+          if (on.length) out.push({ key: `ropesnow:${b.id}:${b.step}`, kind: 'raising', text: `${on.length === 1 ? `${on[0].name} is` : `${cap(num(on.length))} are`} ${st[3] === 'haul' ? 'dragging great timbers on ropes for' : 'heaving the great timbers up on ropes at'} the ${{ hall: 'hall', loft: 'net loft', barn: 'shearing barn', palisade: 'palisade' }[b.kind] || 'work'} at ${v.name}`, who: on[0].id, at: { x: b.x + b.w / 2, z: b.z + b.d + 1.5 }, v: v.id, worth: 48 + on.length, score: 48 + on.length, t: S.t, until: S.t + 0.1, lead: null }); } }
       const g = v.gather; if (g && g.kind === 'raising' && g.at <= S.t + 0.5 && g.until > S.t) { const b = S.buildings.find((x) => x.id === g.work); if (b) { const worth = 50, W0 = { granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn', hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[b.kind];
         out.push({ key: `raisingnow:${v.id}:${g.at}`, kind: 'raising', text: `${v.name} is gathered to dedicate its ${W0}`, who: b.common && b.common.rite ? b.common.rite : 0, at: { x: b.x + b.w / 2, z: b.z + b.d / 2 }, v: v.id, worth, score: worth, t: g.at, until: g.until, lead: null }); } }
     }
+    if (o.watchMore) o.watchMore(out);                                     // (build 71: a moot, a market, the gate: moot.js)
     // (build 60) out past the rim now: a scouting trip on the land, and a logging camp with its cutters
     if (S.far) {
       for (const t of S.trips || []) {
@@ -1554,6 +1561,8 @@ export function storyOf(S, o = {}) {
       case 'peace': return `${M} made peace between them at the fire`;
       case 'sorry': return `${Q0} said sorry for their fight, and ${P0} took it`;
       case 'forgiven': return `${P0} said sorry for their fight, and ${Q0} took it`;
+      case 'moot': return `${Q0} said sorry before the moot, and ${P0} took it`;
+      case 'mooted': return `${P0} said sorry before the moot, and ${Q0} took it`;
       case 'tended': return `${Q0} saw to ${P0} when ${he(p)} was ill or hurt`;
       case 'tend': return `${P0} saw to ${Q0} when ${he(q)} was ill or hurt`;
       case 'work': return 'they got on, working side by side';
@@ -1698,4 +1707,4 @@ export function storyOf(S, o = {}) {
   return { stories, digest, lines, gloss, ago, cause, hastened, blessing, span: spanOf, byWorth, rank, became, stamp, fold, lesser, where, life, family, familyName, village, pins, years, legend, tales, customs, watch, courting, grudges, friends, annal, annals, yearFacts, yearLines, sealedTo };
 }
 // The sim's own: sim.story (C.title names a tale as the valley does; C.taleText words a way of telling it).
-export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) || C.kin(b, a), namedFor: (p) => (C.namedForLine ? C.namedForLine(p) : ''), indoors: (v) => (C.indoors ? C.indoors(v) : null) }); }
+export function installStory(C) { C.story = storyOf(C.S, { title: C.title, taleText: (...a) => C.taleText(...a), said: (e) => C.said(e), customSaid: (c) => C.customSaid(c), sickBecause: (e) => (C.sickBecause ? C.sickBecause(e) : null), kin: (a, b) => C.kin(a, b) || C.kin(b, a), namedFor: (p) => (C.namedForLine ? C.namedForLine(p) : ''), indoors: (v) => (C.indoors ? C.indoors(v) : null), watchMore: (out) => (C.watchMore ? C.watchMore(out) : null) }); }

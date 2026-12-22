@@ -1,11 +1,11 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=70';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=70';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=70';
-import { NAME } from './town.js?b=70';
-import { num } from './legends.js?b=70';
-import { TENT } from './far.js?b=70';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=71';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=71';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=71';
+import { NAME } from './town.js?b=71';
+import { num } from './legends.js?b=71';
+import { TENT } from './far.js?b=71';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };
@@ -158,7 +158,7 @@ export function installWork(C) {
     for (const u of S.villages) {
       if (u.id === v.id || u.pop < 1) continue; const r = v.rel[u.id] ?? 0;
       if (u.cond.famine && days > 40 && r > -0.2 && !v.cond.famine) { if (C.giftOpen(v, u)) add('gift', 0.7, v.x, v.z, `carry food to hungry ${u.name}`, { id: u.id, adult: true, why: `${u.name} is starving and we are not` }); }      // (only while some is still wanted: see giftOpen)
-      else if (r > -0.25 && day % 20 === v.id % 20 && tradeGoods(v, u)) add('trade', 0.42, v.x, v.z, `carry goods to ${u.name}`, { id: u.id, adult: true, why: tradeWhy(v, u, tradeGoods(v, u)) });
+      else if (r > -0.25 && (day % 20 === v.id % 20 || C.marketDay(u)) && tradeGoods(v, u)) add('trade', 0.42, v.x, v.z, `carry goods to ${u.name}`, { id: u.id, adult: true, why: tradeWhy(v, u, tradeGoods(v, u)) });
       else if (r < -0.45 && v.cond.famine && C.foodOf(u) > 200 && dark && !C.warned(v, u)) add('raid', 0.75, v.x, v.z, `take food from ${u.name}`, { id: u.id, night: true, adult: true, why: 'we are starving and they are not' });
     }
     // An offer of peace (build 33): at war, with no raid or blow between the two for thirty days, by daylight, not going
@@ -169,7 +169,7 @@ export function installWork(C) {
       if (S.people.some((q) => !q.gone && q.task && q.task.k === 'peace' && q.task.j === u.id)) continue;
       add('peace', 0.66, v.x, v.z, `carry food to ${u.name} as an offer of peace`, { id: u.id, adult: true, why: `we are at war with ${u.name}, there has been no raid or blow between us for a month, and we have food to spare` });
     }
-    C.worksJobs(v, add);                                                 // (build 65, the second land: shares, kin gifts, the keeping: works.js)
+    C.worksJobs(v, add); C.mootJobs(v, add);                                                 // (build 65, the second land: shares, kin gifts, the keeping: works.js)
     v.jobs = J; v.jobsAt = S.ms;
   }
   C.postJobs = postJobs;
@@ -399,6 +399,7 @@ export function installWork(C) {
         return [go(s[0], s[1]), ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', secs, b.kind === 'tent' && S.gen >= 2 ? 'pitch' : step[3]], fx];      // (build 62: a tent pitched, pegs driven, in the second land)
       }
       case 'farfell': case 'farhaul': case 'camp': return C.farJob(p, v, job);
+      case 'join': case 'nets': case 'upkeep': case 'gate': case 'stall': return C.mootJob(p, v, job);      // (build 71, the second land: moot.js)
       case 'share': case 'kingift': case 'keep': case 'mow': case 'specgift': return C.worksJob(p, v, job);      // (build 65.1: specgift)      // (build 65, the second land: works.js)
       // (build 62) a tent struck, or patched: at its door, the pegs pulled and the canvas rolled; or a needle through it
       case 'strike': { const b = building(job.id); if (!b || !b.strike || b.kind !== 'tent') return null; return [go(b.x + 1, b.z + 2.4), ['face', b.x + 1, b.z + 1], ['do', 480, 'strike'], ['fx', 'tentstrike', b.id]]; }

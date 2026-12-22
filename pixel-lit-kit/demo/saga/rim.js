@@ -32,11 +32,11 @@
 // hour, and comes home with the count as it is that year and a gift of its way of life's good (fish, wool, grain, wood or
 // stone: two for each grown one there, twenty at most), which goes into the store at home. The counts the page shows for
 // a settlement past the rim are that last word, said as such.
-import { dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=70';
-import { DAY, YEAR, ADULT, WALKS } from './clock.js?b=70';
-import { num } from './legends.js?b=70';
-import { CH, farKey } from './land.js?b=70';
-import { farTrees, grownOf } from './far.js?b=70';
+import { dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=71';
+import { DAY, YEAR, ADULT, WALKS } from './clock.js?b=71';
+import { num } from './legends.js?b=71';
+import { CH, farKey } from './land.js?b=71';
+import { farTrees, grownOf } from './far.js?b=71';
 
 export const RIM = { REACH: 160, STAND: 40, VISIT: [100, 280], GIFT: 2, GIFT_MAX: 20, LEAD_WAIT: 12 };
 // the ways of life and goods a settlement can want, as said

@@ -1,11 +1,11 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=70';
-import { newGrounds, GROW } from './grow.js?b=70';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=70';
-import { num } from './legends.js?b=70';
-import { shapeAnimal } from './shape.js?b=70';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=71';
+import { newGrounds, GROW } from './grow.js?b=71';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=71';
+import { num } from './legends.js?b=71';
+import { shapeAnimal } from './shape.js?b=71';
 
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
@@ -188,7 +188,7 @@ export function installWild(C) {
     const v = village(a.v);
     if (a.held > S.t) return rest(a, 'idle', 60, 120);
     if (heel(a, 4)) return;
-    const c = C.sun(), pen = v && C.built(v, 'pen')[0], cx = v ? v.px : a.x, cz = v ? v.pz : a.z;
+    const c = C.sun(), pen = v && ((C.ringOf && C.ringOf(v)) || C.built(v, 'pen')[0]), cx = v ? v.px : a.x, cz = v ? v.pz : a.z;
     if (v && (c.dark || S.weather.kind === 'storm')) { const tx = pen ? pen.x + 0.8 + (a.id % 3) * 0.9 : v.x + 2 + (a.id % 3), tz = pen ? pen.z + 0.8 + (a.id % 2) : v.z + 3 + (a.id % 2) * 0.8; if (dist(a.x, a.z, tx, tz) > 0.6 && amble(a, tx, tz)) return; return rest(a, 'idle', 1200, 2400); }
     if (a.act !== 'graze' && chance(S, 0.7)) return rest(a, 'graze', 60, 420);
     if (!amble(a, cx + between(S, -5, 5), cz + 2 + between(S, -1, 6))) rest(a, 'idle', 30, 90);
@@ -216,9 +216,13 @@ export function installWild(C) {
     if (dist(a.x, a.z, v.x, v.z) < 20) { C.alarm(v, a); if (!v.alert || v.alert < S.t) v.alert = S.t + 6; }
     const side = () => { const d = dist(pk.x, pk.z, v.x, v.z) || 1; v.wolf = [(pk.x - v.x) / d, (pk.z - v.z) / d]; };
     const fold = ewe && C.built(v, 'pen').some((b) => ewe.x >= b.x && ewe.x <= b.x + b.w && ewe.z >= b.z && ewe.z <= b.z + b.d);
-    if (ewe && dist(ewe.x, ewe.z, a.x, a.z) < 1.8 && chance(S, (guards ? 0.08 : 0.25) * (fold ? 0.12 : 1))) {
+    // (build 71, the second land) a ewe folded in the settlement's ring: behind a barred gate no wolf gets at her (they go round it, and it is said);
+    // through a gate left open they come as they would at any pen, and that is said
+    const ring = ewe && C.ringOf ? C.ringOf(v) : null, inRing = !!ring && ewe.x >= ring.x && ewe.x <= ring.x + ring.w && ewe.z >= ring.z && ewe.z <= ring.z + ring.d, barred = inRing && !!ring.common.bar;
+    if (barred) { if (dist(a.x, a.z, ring.x + ring.w / 2, ring.z + ring.d / 2) < 8) C.prowl(v, ring, pk); }
+    else if (ewe && dist(ewe.x, ewe.z, a.x, a.z) < 1.8 && chance(S, (guards ? 0.08 : 0.25) * (fold || inRing ? 0.12 : 1))) {
       ewe.gone = true; C.sweep = true; pk.hunger = 0; pk.took = (pk.took || 0) + 1; v.attacks++; v.alert = S.t + 12 * DAY; side();
-      v.lastAttack = emit('attack', `Wolves took ${ageOf(ewe) < 0.75 ? 'a lamb' : ewe.sex === 'm' ? 'a ram' : 'a ewe'} from ${v.name} in the night.`, { v: v.id, x: ewe.x, z: ewe.z, because: [pk.ev], w: 3 });
+      v.lastAttack = emit('attack', `Wolves took ${ageOf(ewe) < 0.75 ? 'a lamb' : ewe.sex === 'm' ? 'a ram' : 'a ewe'} from ${v.name} in the night${inRing ? `: the gate of its ${C.WORKS[ring.kind].word} stood open` : ''}.`, { v: v.id, x: ewe.x, z: ewe.z, because: [pk.ev], w: 3 });
       for (const p of C.adults(v)) { gripe(p, 'wolves', 0.5 + (1 - p.g.nerve) * 0.5, v.lastAttack); if (p.skill.herd > 3) gripe(p, 'sheep', 0.6, v.lastAttack); }
       pk.mode = 'roam'; pk.took = 0;
     } else if (prey && dist(prey.x, prey.z, a.x, a.z) < 1.8 && prey.task?.k !== 'fight' && chance(S, 0.15)) {
@@ -226,7 +230,7 @@ export function installWild(C) {
       for (const p of C.adults(v)) gripe(p, 'wolves', 0.6 + (1 - p.g.nerve) * 0.5, v.lastAttack);
       C.wound(prey, between(S, 0.25, 1.02), 'by wolves', v.lastAttack); if (!prey.gone) C.mauled(prey, a);      // (woken by it, if asleep, and running)
     }
-    const goal = ewe && !ewe.gone ? ewe : prey && !prey.gone ? prey : { x: v.px, z: v.pz }, d = dist(a.x, a.z, goal.x, goal.z);
+    const goal = barred ? (prey && !prey.gone ? prey : { x: ring.x + ring.w / 2 + ((a.id % 5) - 2) * 0.8, z: ring.z + ring.d + 1.4 + (a.id % 2) }) : ewe && !ewe.gone ? ewe : prey && !prey.gone ? prey : { x: v.px, z: v.pz }, d = dist(a.x, a.z, goal.x, goal.z);
     if (d > 1.2) { const r = Math.min(1, 7 / d); if (amble(a, a.x + (goal.x - a.x) * r + between(S, -0.6, 0.6), a.z + (goal.z - a.z) * r + between(S, -0.6, 0.6), true)) return; }
     rest(a, 'idle', 3, 6);
   }
@@ -642,7 +646,7 @@ export function installWild(C) {
     weatherHourly(); if (S.hand) C.handHourly(); C.skyWatch(); const c = C.sun();
     if (S.trips) C.tripHour(c);                                                   // (build 43: a trip out to new ground, its telling and the party)
     C.farHour(c);                                                                 // (build 60: scouts past the rim, a camp there; nothing in the first land)
-    C.worksHour();                                                                // (build 65: a common work dedicated at dusk: works.js)
+    C.worksHour(); C.mootHour();                                                                // (build 65: a common work dedicated at dusk: works.js)
     C.rimHour(c);                                                                 // (build 65.1: parties past the rim, its fires, word coming back: rim.js)
     for (const v of S.villages) {
       if (!v.pop) continue;

@@ -1,10 +1,10 @@
 // Emberwick Saga, the page: the animals (moved from demo/saga.js). Sheep, deer and wolves at their size, walking, running,
 // grazing or standing; and what a tap on one says.
-import { sim, view, wx, time, frame } from './hub.js?b=70';
-import { YEAR, MS } from '../sim.js?b=70';
-import * as P from './props.js?b=70';
-import { sheet, place, kill, shadow } from './sheets.js?b=70';
-import { animals as copy, clock } from './news.js?b=70';
+import { sim, view, wx, time, frame } from './hub.js?b=71';
+import { YEAR, MS } from '../sim.js?b=71';
+import * as P from './props.js?b=71';
+import { sheet, place, kill, shadow } from './sheets.js?b=71';
+import { animals as copy, clock } from './news.js?b=71';
 
 const at = [0, 0, -1];
 export const beasts = new Map();
