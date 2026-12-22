@@ -7,7 +7,8 @@
 import { $, html, IC, setHtml } from './dom.js?b=70';
 
 function linkFor(A, what) {
-  const u = new URL(location.href); u.hash = ''; u.search = '';
+  // (in the desktop app the page's own address means nothing to anyone else: a link is to the same page on the site)
+  const u = new URL(/^https?:$/.test(location.protocol) ? location.href : 'https://ptxero.neocities.org/pixel-lit-kit/valley.html'); u.hash = ''; u.search = '';
   u.searchParams.set('valley', A.shared ? 'shared' : 'mine');
   if (A.shared && A.W.sharedNow.valley != null) u.searchParams.set('n', String(A.W.sharedNow.valley));
   if (A.query.get('server')) u.searchParams.set('server', A.query.get('server'));

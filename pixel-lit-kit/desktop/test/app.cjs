@@ -6,6 +6,7 @@
 //   node test/app.cjs local    the shared valley from a server on this machine (wrangler dev, as server/test does): the
 //                              ticket and the socket are let in by the app's origin. The page's server address is fixed
 //                              in its code, so a copy of the kit is made with this machine's server written in.
+// APP_EXE=<the packed app's program> looks at a packed app instead (live only: a packed app takes no test settings).
 // SHOTS=<dir> keeps the screenshots there. ELECTRON_ARGS="--no-sandbox" where Chromium's sandbox cannot run (root).
 'use strict';
 const { _electron } = require('playwright');
@@ -19,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 async function launch(env = {}, data = fs.mkdtempSync(path.join(os.tmpdir(), 'emberwick-desk-data-'))) {
-  const app = await _electron.launch({ executablePath: require('electron'), args: [...(process.env.ELECTRON_ARGS || '').split(' ').filter(Boolean), ...GL, `--user-data-dir=${data}`, APP], env: { ...process.env, ...env }, timeout: 60000 });
+  const app = await _electron.launch({ executablePath: process.env.APP_EXE || require('electron'), args: [...(process.env.ELECTRON_ARGS || '').split(' ').filter(Boolean), ...GL, `--user-data-dir=${data}`, ...(process.env.APP_EXE ? [] : [APP])], env: { ...process.env, ...env }, timeout: 60000 });
   // (a link handed to the system's browser is only noted here, not opened)
   await app.evaluate(({ shell, session, dialog }) => {
     global.__said = []; global.__answer = 0; dialog.showMessageBox = async (...a) => { const o = a[a.length - 1]; global.__said.push(o.message); return { response: global.__answer }; };
@@ -109,7 +110,9 @@ async function live() {
       try { await f('https://example.com/', { redirect: 'error' }); out.elsewhere = 'answered (only this test asked; the app\'s own code refuses)'; } catch (e) { out.elsewhere = 'failed'; }
       return out;
     }, { lib: path.join(APP, 'lib'), listFile: path.join(KIT, kit.LIST_NAME), kitsDir: fs.mkdtempSync(path.join(os.tmpdir(), 'emberwick-desk-kits-')) });
-    check(!/threw/.test(site.list) && /whole: true/.test(site.kit), 'Electron\'s own fetch reaches the site: its list read, and this build\'s files fetched from it whole', JSON.stringify(site));
+    // (when this folder is not the build the site has, the fetch must refuse instead: a file is not the one listed)
+    const differs = /is not the file the list names/.test(site.kit);
+    check(!/threw/.test(site.list) && (/whole: true/.test(site.kit) || differs), differs ? 'Electron\'s own fetch reaches the site: its list read; the site\'s files are not this folder\'s, and the fetch is refused for it' : 'Electron\'s own fetch reaches the site: its list read, and this build\'s files fetched from it whole', JSON.stringify(site));
     // the window's size is remembered
     await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setBounds({ x: 40, y: 30, width: 1000, height: 700 }); });
     await sleep(1200);
