@@ -369,12 +369,12 @@ function ring(S, kind) {
     S.add(set(...[0, 1, 2, 3].map((i) => at(box(1.6, 0.12, 0.12, P.timber), -1.2 + i * 0.14, 0.07 + (i % 2) * 0.1, 0.2 + i * 0.16, 0, 0.5, 0))), 2, '', 3);
     for (const [x, z, i] of along(0.3)) S.add(at(box(0.13, 0.95 + (i % 3) * 0.07, 0.13, i % 2 ? P.timber : P.timberDark), x, 0.5, z), 3);
   } else if (kind === 'moat') {
-    for (const r of runs) S.add(bar(0.7, 0.03, 0.7, EARTH, 0.015, r, 0.35), 1, '', 2);
-    for (const r of runs) S.add(bar(0.6, 0.04, 0.6, '#3f6b9e', 0.02, r, 0.35), 2);
-    S.add(at(box(2 * G, 0.04, 0.7, '#3f6b9e'), 0, 0.02, D + 0.35), 2);
+    for (const r of runs) S.add(bar(1.0, 0.03, 1.0, EARTH, 0.015, r, 0.55), 1, '', 2);
+    for (const r of runs) S.add(bar(0.95, 0.05, 0.95, '#4f86c6', 0.03, r, 0.55), 2);
+    S.add(at(box(2 * G, 0.05, 0.95, '#4f86c6'), 0, 0.03, D + 0.55), 2);
     for (const [x, z] of along(0.55)) S.add(at(box(0.08, 0.6, 0.08, P.timber), x, 0.3, z), 3);
     for (const r of runs) S.add(set(bar(0, 0.06, 0.05, P.timberLight, 0.26, r), bar(0, 0.06, 0.05, P.timberLight, 0.5, r)), 3);
-    S.add(at(box(2 * G - 0.1, 0.08, 0.9, P.timberLight), 0, 0.09, D + 0.35), 4);
+    S.add(at(box(2 * G - 0.1, 0.08, 1.2, P.timberLight), 0, 0.1, D + 0.55), 4);
   } else {
     for (const r of runs) S.add(bar(0.4, 0.03, 0.4, EARTH, 0.015, r), 1, '', 2);
     for (const r of runs) S.add(bar(0.34, 0.34, 0.34, '#8d919a', 0.17, r), 2);
@@ -702,7 +702,7 @@ export const BUILDING = {
   smithy: { cell: 144, glow: 2 }, loom: { cell: 144 }, shrine: { cell: 120, glow: 2 }, tower: { cell: 112, glow: 2 }, monument: { cell: 112 }, bridge: { cell: 80 },
   granary: { cell: 216 }, smokehouse: { cell: 216 }, fold: { cell: 272 },
   hall: { cell: 328, glow: 1.6 }, loft: { cell: 296, glow: 1.6 }, barn: { cell: 328, glow: 1.6 },
-  palisade: { cell: 456 }, moat: { cell: 496 }, dyke: { cell: 456 },
+  palisade: { cell: 456 }, moat: { cell: 560 }, dyke: { cell: 456 },
 };
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
