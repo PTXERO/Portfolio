@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a settlement's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph, stGlyph } from './dom.js?b=70';
-import * as tree from './tree.js?b=70';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph, stGlyph } from './dom.js?b=71';
+import * as tree from './tree.js?b=71';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -174,6 +174,16 @@ const worksOf = (A, v) => {
     ${d.shares.length || d.gifts.length ? html`<details class="why"><summary>Who gave</summary>${gave(A, d)}</details>` : ''}${whyOf(debateOf(A, v, d.deb))}</div></section>`);
   return html`${out}`;
 };
+// (build 71) what a settlement does with its standing: its ring and gate, its moot and the ways agreed at it, its market, and a work lost
+const civicOf = (v) => {
+  const c = v.st && v.st.civic; if (!c || !v.pop || (!c.moot && !c.lost && !c.ring && !c.market && !c.laws.length)) return '';
+  return html`<section class="sect" id="vv-civic"><h2>How ${v.name} is kept</h2><div class="card pad work">
+    ${c.lost ? html`<p><b>Its ${c.lost.word} ${c.lost.negl ? 'stands neglected' : c.lost.why === 'fire' ? 'burned down' : 'fell in'}.</b> Until it is ${c.lost.negl ? 'mended' : 'raised again'}, ${v.name} stands a level lower.</p>` : ''}
+    ${c.ring ? html`<p><b>The gate of the ${c.ring.word} is ${c.ring.barred ? 'barred' : 'open'}.</b> It is barred at dusk and opened in the morning. Behind a barred gate the wolves cannot get at the flock.</p>` : ''}
+    ${c.moot ? html`<p><b>The moot</b> meets at the fire about once a month, when there is a grudge to hear or a thing to settle.${c.moot.n ? ` It has met ${c.moot.n === 1 ? 'once' : `${c.moot.n} times`}.` : ' It has not met yet.'}</p>${c.moot.last ? html`<p>${c.moot.last.text}</p>` : ''}` : ''}
+    ${c.laws.length ? html`<h3 class="sub3">Ways agreed at the moot</h3><ul>${c.laws.map((l) => html`<li>${l.text}</li>`)}</ul>` : ''}
+    ${c.market ? html`<h3 class="sub3">The last market day</h3><p>${c.market.text}</p>` : ''}</div></section>`;
+};
 export function villageView(A, id) {
   return {
     render: () => {
@@ -183,7 +193,7 @@ export function villageView(A, id) {
         <p class="sub lead">${v.pop ? many(v.pop, 'person', 'people') : 'Nobody lives here any more'}${v.head ? html` · looks to <button class="inl" data-act="person" data-id="${v.head.id}">${v.head.name}</button>` : ''}</p>
         <div class="btnrow">${followBtn(A, 'village', id)}<button class="btn ghost" data-act="showAt" data-x="${v.x}" data-z="${v.z}">${IC.pin}Show on the valley</button></div>
         ${v.blessing ? html`<div class="card pad blessed"><p><b>${px('blessing')} ${v.name} is blessed</b></p><p>Until ${A.read.time12((v.blessing.until / 3600000) % 24)}${east(A)} the work of ${v.name}'s people goes 15% faster.</p>${because('Why?', `A blessing was laid on ${v.name} at ${A.read.time12((v.blessing.from / 3600000) % 24)}${east(A)} by ${caller(A, v.blessing.e) === 'you' ? 'your hand' : `a viewer's hand (${caller(A, v.blessing.e)})`}: a power. It lasts six hours and cannot be laid twice at once.`)}</div>` : ''}
-        ${whatItIs(v)}${worksOf(A, v)}
+        ${whatItIs(v)}${worksOf(A, v)}${civicOf(v)}
         ${v.facts.length ? html`<section class="sect"><h2>How ${v.name} is doing</h2><div class="card health" id="vv-facts">${v.facts.map((x) => html`<div>${px(x.icon)}<span><b>${x.head}</b><span>${x.text}</span></span></div>`)}</div></section>` : ''}
         ${f || v.named ? html`<section class="sect"><h2>How it began</h2><div class="card pad">${v.named ? html`<p>${v.named}</p>` : ''}${f ? html`<p>${f.text}</p><p class="muted small">${f.date}</p>${f.why && f.why.text ? because('Why?', f.why.text, f.why.date || '') : f.led ? because('Why?', f.led.text) : ''}` : ''}</div></section>` : ''}
         ${v.ways.length ? html`<section class="sect"><h2>Ways</h2><div class="card">${v.ways.map((c) => html`<button class="rowlink" data-act="custom" data-key="${c.key}"><span class="tx"><b>${c.name || cap(c.what)}</b><span>${c.text}</span></span>${IC.chev}</button>`)}</div></section>` : ''}

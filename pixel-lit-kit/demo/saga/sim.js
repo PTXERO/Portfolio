@@ -4,32 +4,33 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, boxOf, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=70';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=70';
-import { installLore } from './lore.js?b=70';
-import { installLegends, num } from './legends.js?b=70';
-import { installTown } from './town.js?b=70';
-import { installNames } from './names.js?b=70';
-import { installWork } from './work.js?b=70';
-import { installWild } from './wild.js?b=70';
-import { installSick, ILL } from './sick.js?b=70';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=70';
-import { installStats, profiler, within, hashText } from './stats.js?b=70';
-import { installNaps, installKnown } from './land.js?b=70';
-import { installStory } from './story.js?b=70';
-import { installRoofs } from './roofs.js?b=70';
-import { installFar } from './far.js?b=70';
-import { installStanding } from './standing.js?b=70';
-import { installWorks } from './works.js?b=70';
-import { installRim } from './rim.js?b=70';
-import { growLand, liveRect, holds } from './grow.js?b=70';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, boxOf, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=71';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=71';
+import { installLore } from './lore.js?b=71';
+import { installLegends, num } from './legends.js?b=71';
+import { installTown } from './town.js?b=71';
+import { installNames } from './names.js?b=71';
+import { installWork } from './work.js?b=71';
+import { installWild } from './wild.js?b=71';
+import { installSick, ILL } from './sick.js?b=71';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=71';
+import { installStats, profiler, within, hashText } from './stats.js?b=71';
+import { installNaps, installKnown } from './land.js?b=71';
+import { installStory } from './story.js?b=71';
+import { installRoofs } from './roofs.js?b=71';
+import { installFar } from './far.js?b=71';
+import { installStanding } from './standing.js?b=71';
+import { installWorks } from './works.js?b=71';
+import { installMoot } from './moot.js?b=71';
+import { installRim } from './rim.js?b=71';
+import { growLand, liveRect, holds } from './grow.js?b=71';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=70';
-export { LEVELS, room, lvOf } from './standing.js?b=70';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=71';
+export { LEVELS, room, lvOf } from './standing.js?b=71';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
-const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier', keep: 'Steward' };
+const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier', keep: 'Steward', join: 'Joiner', nets: 'Net-maker', shear: 'Shearer', gate: 'Gatekeeper' };
 const PARTS = ['arm', 'leg', 'hand', 'eye', 'chest', 'head', 'foot', 'shoulder'];
 const EAT = ['bread', 'berries', 'meat', 'fish', 'grain'];                    // from the store when the pot is empty: what needs no cooking first
 
@@ -1002,6 +1003,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
     // roof, once it has one, while there is a place there (it seats 48): the reason and the line say so.
     const gin = g && (S.gen || 1) >= 2 && (g.kind === 'feast' || g.kind === 'festival') && !storm && S.t >= g.at && S.t < g.until ? C.indoors(v) : null;
     if (gin && (p.in === gin.b.id || !C.roofFull(gin.b, p))) add(1.6, `join the ${g.kind}`, () => { const inside = p.in === gin.b.id, act = [['do', between(S, 240, 600), 'cheer'], ['fx', 'feast']]; plan(p, 'feast', inside ? act : [['go', ...door(gin.b)], ['in', gin.b.id], ...act], `${g.say} In the ${gin.word}, ${gin.out}.`, inside); }, `all ${v.name} is gathering in the ${gin.word}, ${gin.out}`);
+    else if (g && g.kind === 'market') C.marketOption(p, v, add, g);      // (build 71: a market is walked round, not danced at: moot.js)
     else if (g && !storm && S.t >= g.at && S.t < g.until) add(1.6, `join the ${g.kind}`, () => plan(p, 'feast', [['go', ...seat(p, v, 2.2 + (p.id % 3) * 0.7)], ['do', between(S, 240, 600), chance(S, 0.6) ? 'dance' : 'cheer'], ['fx', 'feast']], g.say), `all ${v.name} is gathering`);
     // (late is the small hours too: before dawn the day is not done, it has not begun; and one already at home is not going there)
     const bedSay = () => { const inside = p.in === hm.id; if (!late) return inside ? 'Worn out. Lying down.' : 'Worn out. Going to lie down.'; if (h < c.up - 0.4) return inside ? 'It is still dark. Sleeping till it is light.' : 'It is still dark. Going home to sleep till it is light.'; return inside ? 'The day is done. Time to sleep.' : 'The day is done. Going home to sleep.'; };
@@ -1633,6 +1635,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
     }
     else if (kind === 'visit') { s = visitLine(p); stirDoor(p); }
     else if (kind === 'lesson') { const t = C.living(ref); s = t && t.task && t.task.k === 'teach' ? `Listening to ${callName(p, t)} teach.` : `${t ? callName(p, t) : 'The teacher'} has stopped teaching.`; }
+    else if (kind === 'tale' && v && v.telling && (v.telling.debate || v.telling.moot)) { const t = C.living(ref), tg = v.telling, on = t && tg.by === ref && tg.until > S.t; s = tg.moot ? (on ? `At the moot of ${v.name}.` : 'The moot was over when I got there.') : on ? `Hearing ${callName(p, t)} out at the fire.` : 'It was over when I got there.'; }      // (build 71: a work put to the settlement, or its moot)
     else if (kind === 'tale' && v && v.telling && v.telling.report) { const t = C.living(ref), tg = v.telling; s = t && tg.by === ref && tg.until > S.t ? `Listening to ${callName(p, t)} tell ${tg.why.slice(8)}.` : 'The telling was over when I got there.'; }      // (build 43: one back from new ground, telling of it)
     else if (kind === 'tale') { const t = C.living(ref), tg = v && v.telling, tale = tg && C.taleOf(tg.tale); s = t && tale && tg.by === ref && tg.until > S.t ? `Listening to ${callName(p, t)} tell ${C.title(tale)}.` : 'The tale was over when I got there.'; }
     else if (kind === 'guest') { const u = village(ref); s = u ? `Come to ${u.name} for the ${C.gatherWord(u)}.` : null; }
@@ -2205,7 +2208,8 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
   C.talkPlace = talkPlace;
 
   // --- a day in a life: growing, healing, bearing, dying -----------------------------
-  function role(p) { if (p.age < WALKS) return 'Infant'; if (p.age < ADULT) return 'Child'; const top = best(Object.keys(p.work), (k) => p.work[k]); return top && p.work[top] > 6 ? ROLE[top] || 'Villager' : p.age > ELDER ? 'Elder' : 'Villager'; }
+  function role(p) { if (p.age < WALKS) return 'Infant'; if (p.age < ADULT) return 'Child'; { const cr = (S.gen || 1) >= 2 ? village(p.village)?.craft : null; if (cr) for (const k in cr) if (cr[k] === p.id) return ROLE[k]; }      // (build 71: the settlement's own joiner, net-maker, shearer, gatekeeper: whoever has given the craft most hours of late)
+    const top = best(Object.keys(p.work), (k) => p.work[k]); return top && p.work[top] > 6 ? ROLE[top] || 'Villager' : p.age > ELDER ? 'Elder' : 'Villager'; }
   function wound(p, sev, cause, ev, part = pick(S, PARTS)) {
     p.wounds.push({ part, sev, ev }); if (sev > 0.55 && !p.marks.includes(part)) { p.marks.push(part); p.lk++; C.touch(p); }
     think(p, 'hurt', -0.12, 12 * DAY, ev); note(p, `Hurt in the ${part}.`); unpressed(p);
@@ -2334,7 +2338,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
     if (!p.wake || p.wake < S.ms) { C.stalls++; drop(p); return; }
     const v = village(p.village), k = p.task?.k; if (!v) return;
     if (p.far) return;                                                     // (build 60: out past the rim: nothing at home calls them back, and the pack feeds them)
-    const g = v.gather; if (g && S.t >= g.at && S.t < g.at + 1 && k !== 'feast' && k !== 'tell' && k !== 'listen' && k !== 'fight' && k !== 'flee' && k !== 'douse' && k !== 'stoke' && !p.sick) return drop(p);
+    const g = v.gather; if (g && g.kind !== 'market' && S.t >= g.at && S.t < g.at + 1 && k !== 'feast' && k !== 'tell' && k !== 'listen' && k !== 'fight' && k !== 'flee' && k !== 'douse' && k !== 'stoke' && !p.sick) return drop(p);
     const n = p.need; if (k !== 'eat' && k !== 'drink' && k !== 'sleep' && k !== 'fight' && k !== 'flee' && k !== 'warm' && (n.thirst < 0.08 || n.warm < 0.1 || (n.food < 0.08 && (p.seen?.food ?? 1) > 0))) drop(p);
     // (a line that said nothing was pressing, when something now is, says no more than where they are going: words only)
     if (p.say && (n.food < 0.2 || n.thirst < 0.15 || n.warm < 0.25 || hurt(p))) unpressed(p);
@@ -2727,7 +2731,8 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
   installStats(C);
   installStory(C);                                                           // (sim.story: the record read as stories; a reader, like stats)
   installStanding(C);                                                        // (build 64: standings and the lean, read only: standing.js)
-  installWorks(C);                                                           // (build 65, the second land: the first common work, by culture: works.js)
+  installWorks(C);
+  installMoot(C);                                                            // (build 71, the second land: the moot, the crafts under the great roof, keeping a standing: moot.js)                                                           // (build 65, the second land: the first common work, by culture: works.js)
   installRim(C);                                                             // (build 65.1, the second land: settlements past the rim, and the way of life as a reason to found: rim.js)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept

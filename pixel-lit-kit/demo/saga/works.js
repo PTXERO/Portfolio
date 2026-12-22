@@ -33,12 +33,12 @@
 // 48 it seats.
 //   v.lvW2 the second work (its building id), once dedicated
 //   v.deb  the last debate: { t, k, out, why, next (not again before), ev, open: { by, k, t } while one is under way }
-import { best, dist, between } from './world.js?b=70';
-import { DAY, YEAR, ADULT, HELPS, ELDER, calendarOf } from './clock.js?b=70';
-import { BUILD, stepsOf, needBy, needOf } from './build.js?b=70';
-import { num } from './legends.js?b=70';
-import { CAP, PILE, pileAt, yardSpot } from './work.js?b=70';
-import { LEVELS, lvOf, room } from './standing.js?b=70';
+import { best, dist, between } from './world.js?b=71';
+import { DAY, YEAR, ADULT, HELPS, ELDER, calendarOf } from './clock.js?b=71';
+import { BUILD, stepsOf, needBy, needOf } from './build.js?b=71';
+import { num } from './legends.js?b=71';
+import { CAP, PILE, pileAt, yardSpot } from './work.js?b=71';
+import { LEVELS, lvOf, room } from './standing.js?b=71';
 
 // The works, by way of life: what each is called, what it keeps, the household's share, the rite at its dedication, and
 // the line its room is given by (plan 3.2, 3.6). All three meet the Hamlet's need: food for 30 through a winter.
@@ -57,14 +57,22 @@ export const WORKS = {
     roomLine: 'the net loft seats 48 round its long hearth', rite: (n, brand) => (brand ? `${n} carried a brand from the fire to its long hearth and lit it` : `${n} lit its long hearth`) },
   barn: { kind: 'flock', lv: 2, word: 'shearing barn', Word: 'Shearing Barn', a: 'a shearing barn', food: 'wood', share: 2, sw: 'firewood', anim: 'lift', cap: 0,
     roomLine: 'the shearing barn seats 48 round its long hearth', rite: (n, brand) => (brand ? `${n} carried a brand from the fire to its long hearth and lit it` : `${n} lit its long hearth`) },
+  // (build 71) the third works: lv 3 (a Town, room for 72): a ring with a gate. Each household's share is two stakes for it; the rite is its gate barred
+  palisade: { kind: 'fields', lv: 3, word: 'palisade', Word: 'Palisade', a: 'a palisade', food: 'wood', share: 2, sw: 'stakes', anim: 'lift', cap: 0,
+    roomLine: 'the flock is folded behind the palisade and its gate is barred at night', rite: (n) => `${n} barred its gate for the first night` },
+  moat: { kind: 'water', lv: 3, word: 'moat', Word: 'Moat', a: 'a moat', food: 'wood', share: 2, sw: 'stakes', anim: 'lift', cap: 0,
+    roomLine: 'the flock is folded behind the moat and its gate is barred at night', rite: (n) => `${n} barred its gate for the first night` },
+  dyke: { kind: 'flock', lv: 3, word: 'dyke', Word: 'Dyke', a: 'a dyke', food: 'wood', share: 2, sw: 'stakes', anim: 'lift', cap: 0,
+    roomLine: 'the flock is folded behind the dyke and its gate is barred at night', rite: (n) => `${n} barred its gate for the first night` },
 };
 export const WORK_OF = { fields: 'granary', water: 'smokehouse', flock: 'fold' };
 export const WORK_OF2 = { fields: 'hall', water: 'loft', flock: 'barn' };                 // (build 69) the second rung's work, by way of life
-export const WORK_AT = [null, WORK_OF, WORK_OF2];
+export const WORK_OF3 = { fields: 'palisade', water: 'moat', flock: 'dyke' };             // (build 71) the third rung's
+export const WORK_AT = [null, WORK_OF, WORK_OF2, WORK_OF3];
 export const lvOfWork = (k) => (WORKS[k] && WORKS[k].lv) || 1;
 export const SEATS = 48;                     // (build 69) the places round the long hearth of a second work
 export const DEEP_COLD = -2;                 // (build 69) colder than this, in clear weather, is deep cold: under the roof, if there is one
-export const TOP = 2;                        // the highest standing a work of this build gives
+export const TOP = 3;                        // the highest standing a work of this build gives
 export const SIDES = { f: 'for', a: 'against', l: 'sooner go', o: 'the other work', n: 'no say' };
 export const KEEPD = 30;                     // a household's share is given only while the store would still hold this many days' food after it
 export const KIN_WAIT = 10;                  // days a raising waits on a material before a kin settlement sends what it has spare
@@ -93,6 +101,8 @@ export function voiceWords(c, V, w, o, name) {
     case 'as': return `I worked on the ${WORKS[b] ? WORKS[b].word : 'first work'} in Year ${a}. We raised that together, and we can raise this.`;
     case 'sent': return `A party went out from ${V} only ${agoWords(a)} ago. No other goes before a year has passed. Better to build here.`;
     case 'wood': return `${a ? `Only ${num(a)} grown ${a === 1 ? 'tree stands' : 'trees stand'}` : 'No grown tree stands'} within easy reach of ${V}, and ${W.a} wants ${num(b)} logs. The fire comes first.`;
+    case 'kids3': return `I have ${a === 1 ? 'a child' : `${num(a)} children`} under five. I would have a gate to bar at night.`;
+    case 'wolves': return `There were wolves about ${V} ${a < 1 ? 'today' : `${agoWords(a)} ago`}. A ring with a gate would keep them from the flock.`;
     case 'smithy': return 'We have no smithy, and I work with poor tools. A smithy comes first.';
     case 'kids': return `I have ${a === 1 ? 'a child' : `${num(a)} children`} under five. ${cap1(W.a)} would see ${a === 1 ? 'it' : 'them'} through a winter.`;
     case 'hungry-past': return `${V} went hungry in Year ${a}. I would not see another winter like it.`;
@@ -162,7 +172,12 @@ export function installWorks(C) {
   // What stands in the way of raising it now, in words (null: nothing)
   function wanting(v, k) {
     const pop = C.members(v).length, R = room(v), d = days(v), rung = k ? lvOfWork(k) : rungOf(v);
-    if (lvOf(v) >= TOP) return 'it has raised its second work already';
+    // (build 71) a work lost comes first: it is raised again without a debate (moot.js)
+    if (v.lost) return `its ${WORKS[v.lost.k].word} ${v.lost.id ? 'stands neglected, and is to be mended first' : 'is lost, and is to be raised again first'}`;
+    if (lvOf(v) >= TOP) return 'it has raised its third work already';
+    if (rung === 3 && lvOf(v) < 2) return 'it has not raised its second work yet';
+    // (build 71: a Village stands a year under its great roof before it puts a ring to itself)
+    if (rung === 3) { const r2 = raised2Of(v); if (r2 && S.t - r2.common.ded < YEAR) return `its ${WORKS[r2.kind].word} has stood only ${num(Math.floor((S.t - r2.common.ded) / DAY))} days`; }
     if (rung === 1 && lvOf(v) >= 1) return 'it has raised its first work already';
     if (rung === 2 && lvOf(v) < 1) return 'it has not raised its first work yet';
     if (pop < R - 3) return `${v.name} is only ${num(pop)}`;
@@ -173,8 +188,8 @@ export function installWorks(C) {
     if (k === 'granary' && !v.firsts.harvest) return 'no harvest has been brought in yet';
     if (k === 'smokehouse' && !C.members(v).some((q) => q.age >= ADULT && q.skill.fish >= 4)) return 'nobody here fishes well enough to keep a smokehouse';
     if (!k) return 'the land here bears no work for it';
-    if (rung === 2) {
-      // (build 69) the second work: wood laid by; stone to be had; and the culture's own (plan 3.3, 3.6)
+    if (rung >= 2) {
+      // (build 69) the second work (and, build 71, the third): wood laid by; stone to be had; and the culture's own (plan 3.3, 3.6)
       const st = v.stock, fire = Math.ceil(C.woodFor()), need = needOf(k);
       if (Math.floor(st.wood) * 2 < fire) return `the woodpile holds ${num(Math.floor(st.wood))} logs, under half of the ${num(fire)} the season's fires want laid by`;
       const rock = C.rockLeft(v) + Math.floor(st.stone || 0); if (rock < (need.stone || 0)) return `only ${num(rock)} stone is to be had within reach of ${v.name}, and ${WORKS[k].a} wants ${num(need.stone)}`;
@@ -320,6 +335,14 @@ export function installWorks(C) {
       // "between" them); one who worked on its first work of the same way of
       // life ("as we raised the smokehouse"); one whose hours go most to building; one who counts heads (a
       // hamlet counts them from three short of its room, where the gripe that brings its second work begins)
+      if (rung >= 3) {
+        // (build 71) a village's own voices for its ring: one with a child under five; one who fears the wolves (the last time they came at the settlement)
+        const small = q.kids.map(C.living).filter((c) => c && c.age < 5).length; if (small) return [q.id, 'f', 'kids3', wt, small];
+        const at = C.wolfAt(v); if (at && (q.gripe.wolves || 0) > 0.05) return [q.id, 'f', 'wolves', wt, Math.floor((S.t - at.t) / DAY)];
+        const mine3 = []; if (top && top[0] === 'build' && top[1] >= 3) mine3.push([q.id, 'f', 'builder', wt, top[1]]);
+        const pop3 = C.members(v).length; if (pop3 >= room(v) - 3) mine3.push([q.id, 'f', 'crowd', wt, pop3]);
+        if (mine3.length) return mine3[q.id % mine3.length];
+      } else {
       if (q.age >= ELDER) return [q.id, 'f', 'old', wt, Math.floor(q.age)];
       // (one with more than one of these true says one of them, and which is theirs for good: by their own number, no dice)
       const mine2 = [];
@@ -328,6 +351,7 @@ export function installWorks(C) {
       if (top && top[0] === 'build' && top[1] >= 3) mine2.push([q.id, 'f', 'builder', wt, top[1]]);
       const pop2 = C.members(v).length; if (pop2 >= room(v) - 3) mine2.push([q.id, 'f', 'crowd', wt, pop2]);
       if (mine2.length) return mine2[q.id % mine2.length];
+      }
     } else {
       const small = q.kids.map(C.living).filter((c) => c && c.age < 5).length; if (small) return [q.id, 'f', 'kids', wt, small];
       const f = lastFamine(v); if (f) return [q.id, 'f', 'hungry-past', wt, f];
@@ -419,7 +443,7 @@ export function installWorks(C) {
           const held = shareHeld(v, b);
           if (held) { holdNote(v, who, `share${hh}`, `Not carrying our share of ${W0.sw} to the ${W0.word} yet: ${held}.`); continue; }
           const label = `carry ${whose} share of ${W0.sw} to the ${W0.word}`;
-          add('share', 0.82, b.x + b.w / 2, b.z + b.d, label, { id: b.id, key: `${b.id}h${hh}`, hh, n: 1, adult: true, why: `each household gives its own share to the ${b.kind === 'fold' ? 'hay for the' : lvOfWork(b.kind) >= 2 ? 'first fire of the' : 'first filling of the'} ${W0.word}` });
+          add('share', 0.82, b.x + b.w / 2, b.z + b.d, label, { id: b.id, key: `${b.id}h${hh}`, hh, n: 1, adult: true, why: `each household gives its own share to the ${b.kind === 'fold' ? 'hay for the' : lvOfWork(b.kind) >= 3 ? 'gate of the' : lvOfWork(b.kind) >= 2 ? 'first fire of the' : 'first filling of the'} ${W0.word}` });
         }
       }
     }
@@ -603,7 +627,7 @@ export function installWorks(C) {
         const g = v.gather; if (!g || g.kind !== 'raising' || g.work !== b.id) continue;
         if (S.t >= g.at - 0.5 && !cm.rite) {
           const who = [C.living(cm.by), C.living(cm.top), ...C.adults(v)].find((q) => q && !q.gone && q.village === v.id && !q.asleep && !q.sick && !(q.task && HEAR.has(q.task.k) && q.task.k !== 'listen'));
-          if (who && lvOfWork(b.kind) >= 2) {
+          if (who && lvOfWork(b.kind) === 2) {
             // (build 69) the rite of a second work: a brand taken from the settlement's fire and carried to the long hearth
             cm.rite = who.id; C.planWhy([['dedicate the work', 0, C.past(`the ${W0.word} is done, and ${v.name} is gathering at dusk`)]]);
             plan(who, 'feast', [['go', ...C.seat(who, v, 1.3)], ['face', v.x + 0.5, v.z + 0.5], ['do', 20, 'tend'], ['fx', 'brandTake', b.id], ['go', b.x + b.w / 2, b.z + b.d + 0.6], ['face', b.x + b.w / 2, b.z + b.d / 2], ['do', 40, 'tend'], ['fx', 'dedicate', b.id], ['do', 30, 'cheer']], `The ${W0.word} is done. Going to carry the first fire to its long hearth.`);
@@ -626,11 +650,16 @@ export function installWorks(C) {
   function dedicate(v, b, p) {
     const cm = b.common, W0 = W(b), top = C.anyone(cm.top) || C.anyone(b.owner), was = lvOf(v), LEVEL = lvOfWork(b.kind);
     cm.ded = Math.round(S.t * 100) / 100; cm.name = top ? `${top.name}'s ${W0.Word}` : `the ${W0.Word}`;
-    v.lv = Math.max(was, LEVEL); if (LEVEL >= 2) v.lvW2 = b.id; else v.lvW = b.id;
+    // (build 71: a work raised again gives back the rung its loss took)
+    const again = !!cm.re && !!v.lost && v.lost.k === b.kind;
+    v.lv = again ? Math.min(LEVELS.length - 1, was + 1) : Math.max(was, LEVEL); if (LEVEL >= 3) v.lvW3 = b.id; else if (LEVEL >= 2) v.lvW2 = b.id; else v.lvW = b.id;
+    if (again) v.lost = undefined;
+    if (LEVEL >= 3) cm.bar = 1;                                             // (build 71: the gate of a ring is barred as it is dedicated)
     const guests = (v.gather && v.gather.work === b.id ? v.gather.guests || [] : []).map(village).filter(Boolean), L1 = LEVELS[LEVEL];
     const builders = Object.keys(b.by).length, brand = !!p && cm.brand === p.id; if (!brand && cm.brand) cm.brand = 0;
-    const text = `${v.name} raised its ${W0.word} and is a ${L1.word} now. Room for ${L1.room}: ${W0.roomLine}.${p ? ` ${W0.rite(nm(p), brand)}.` : ''}${guests.length ? ` Guests came from ${list(guests.map((u) => u.name))}.` : ''}`;
-    cm.st = emit('standing', text, { who: [...(p ? [p.id] : []), ...(top && (!p || top.id !== p.id) ? [top.id] : [])], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: 4, d: { b: b.id, work: b.kind, lv: LEVEL, was, room: L1.room, name: cm.name, rite: p ? p.id : 0, guests: guests.map((u) => u.id), gifts: cm.gifts.length, ...(LEVEL >= 2 ? { brand: brand ? 1 : 0 } : {}) },
+    const L2 = LEVELS[lvOf(v)];
+    const text = again ? `${v.name} raised its ${W0.word} again and is a ${L2.word} once more, with room for ${L2.room}.${p ? ` ${W0.rite(nm(p), brand)}.` : ''}${guests.length ? ` Guests came from ${list(guests.map((u) => u.name))}.` : ''}` : `${v.name} raised its ${W0.word} and is a ${L1.word} now. Room for ${L1.room}: ${W0.roomLine}.${p ? ` ${W0.rite(nm(p), brand)}.` : ''}${guests.length ? ` Guests came from ${list(guests.map((u) => u.name))}.` : ''}`;
+    cm.st = emit('standing', text, { who: [...(p ? [p.id] : []), ...(top && (!p || top.id !== p.id) ? [top.id] : [])], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: 4, d: { b: b.id, work: b.kind, lv: again ? lvOf(v) : LEVEL, was, room: again ? L2.room : L1.room, ...(again ? { again: 1 } : {}), name: cm.name, rite: p ? p.id : 0, guests: guests.map((u) => u.id), gifts: cm.gifts.length, ...(LEVEL >= 2 ? { brand: brand ? 1 : 0 } : {}) },
       tale: { kind: 'raising', tone: 'glory', hero: top ? top.id : p ? p.id : 0, n: builders, x: v.name, y: W0.Word } });
     for (const q of C.members(v)) { C.think(q, 'raised', 0.08, 6 * DAY, cm.st); q.gripe.room = 0; }
   }
@@ -674,6 +703,7 @@ export function installWorks(C) {
   // (build 69) a team step (work.js FX.build): each hand's hours on the ropes are kept by step; as the step is done, one
   // line names those who were on them
   const TEAMSAY = {
+    palisade: { haul: 'dragged the great stakes to the trench on ropes' },
     hall: { haul: 'dragged the three pairs of crucks to the ground on ropes', heave: 'heaved the crucks upright on ropes' },
     loft: { haul: 'dragged the great posts to the ground on ropes', heave: 'heaved the posts upright on ropes' },
     barn: { haul: 'dragged the tie beams to the ground on ropes', heave: 'heaved the tie beams up onto the walls on ropes' },
@@ -686,6 +716,8 @@ export function installWorks(C) {
     const names = shown.map((id) => (id === shown[0] ? nm(C.anyone(id)) : C.anyone(id)?.name ?? 'someone'));
     emit('heave', `${list(rest ? [...names, `${num(rest)} others`] : names)} ${say} for the ${W(b).word} at ${v.name}.`, { who: shown.slice(0, 4), v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: anim === 'heave' ? 2 : 1, d: { b: b.id, step: i, anim, team: ids } });
   };
-  C.workOf = workOf; C.raisedOf = raisedOf; C.raised2Of = raised2Of; C.households = households;
+  C.workOf = workOf; C.raisedOf = raisedOf; C.raised2Of = raised2Of; C.ringOf = (v) => { const b = v.lvW3 ? building(v.lvW3) : null; return b && isWork(b) && b.prog >= 1 && b.common && b.common.ded ? b : null; };
+  // (build 71) the last time wolves came at the settlement (its line), if it is still on record
+  C.wolfAt = (v) => { for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (S.t - e.t > 2 * YEAR) break; if ((e.type === 'attack' || e.type === 'wolves') && e.v === v.id) return e; } return null; };
   C.voiceText = (c, V, w, o) => voiceWords(c, V, w, o, nameOf);
 }

@@ -3,31 +3,31 @@
 // where everyone is right now and what they are doing, and shows exactly that.
 // The picture's parts are page modules (demo/saga/page/, listed in page/manifest.js), each joining the frame through
 // page/hub.js; this file keeps the stage's size, time, the keeper, the frame's skeleton and its clock, input and the start.
-import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=70';
-import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=70';
-import { hashText } from './saga/stats.js?b=70';
-import { createKeeper } from './saga/keep.js?b=70';
-import * as hub from './saga/page/hub.js?b=70';
-import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=70';
-import { PAGE_MODULES } from './saga/page/manifest.js?b=70';
-import { ACTS } from './saga/page/acts.js?b=70';
-import * as P from './saga/page/props.js?b=70';
-import { createFurniture } from './saga/page/furniture.js?b=70';
-import { createLook } from './saga/page/look.js?b=70';
-import { createChip } from './saga/page/chip.js?b=70';
-import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=70';
-import { makeGround, paintAll } from './saga/page/groundview.js?b=70';
-import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=70';
-import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=70';
-import { beasts, clearBeasts } from './saga/page/beasts.js?b=70';
-import * as beyond from './saga/page/beyond.js?b=70';
-import * as clouds from './saga/page/clouds.js?b=70';
-import { aim, clearStrokes, sign } from './saga/page/fx.js?b=70';
-import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=70';
-import * as news from './saga/page/news.js?b=70';
-import * as runs from './saga/page/ahead.js?b=70';
-import { createTeller } from './saga/tell.js?b=70';
-import * as route from './saga/page/route.js?b=70';
+import { createStage, freeScratch, createDayCycle } from '../src/index.js?b=71';
+import { createSim, SPEEDS, WALKS, YEAR, MS } from './saga/sim.js?b=71';
+import { hashText } from './saga/stats.js?b=71';
+import { createKeeper } from './saga/keep.js?b=71';
+import * as hub from './saga/page/hub.js?b=71';
+import { UI, sim, S, stage, K, time, frames, state, wx, sx, clamp, setWorld, setStage, setHandles, setLook, setKnobs, advance } from './saga/page/hub.js?b=71';
+import { PAGE_MODULES } from './saga/page/manifest.js?b=71';
+import { ACTS } from './saga/page/acts.js?b=71';
+import * as P from './saga/page/props.js?b=71';
+import { createFurniture } from './saga/page/furniture.js?b=71';
+import { createLook } from './saga/page/look.js?b=71';
+import { createChip } from './saga/page/chip.js?b=71';
+import { sheets, sheet, sheetJobs } from './saga/page/sheets.js?b=71';
+import { makeGround, paintAll } from './saga/page/groundview.js?b=71';
+import { statics, falling, syncStatics, resync, setResync, clearStatics } from './saga/page/statics.js?b=71';
+import { folk, queue, wanted, ahead, baking, bakePerson, bakeAct, animOf, trimSheets, setCold, clearFolk } from './saga/page/folk.js?b=71';
+import { beasts, clearBeasts } from './saga/page/beasts.js?b=71';
+import * as beyond from './saga/page/beyond.js?b=71';
+import * as clouds from './saga/page/clouds.js?b=71';
+import { aim, clearStrokes, sign } from './saga/page/fx.js?b=71';
+import { bindWeather, watchSky, snowFell } from './saga/page/weatherview.js?b=71';
+import * as news from './saga/page/news.js?b=71';
+import * as runs from './saga/page/ahead.js?b=71';
+import { createTeller } from './saga/tell.js?b=71';
+import * as route from './saga/page/route.js?b=71';
 
 const canvas = document.getElementById('stage'), status = document.getElementById('status');
 const query = new URLSearchParams(location.search), manual = query.get('manual') === '1';

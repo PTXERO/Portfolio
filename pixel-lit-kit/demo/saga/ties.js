@@ -25,7 +25,7 @@
 //     row, lastWhy, lastAt, lastMore that latest; older the ones before it, [[why, at, more, n]], the oldest first.
 // Nothing about a visitor is in it: villagers only.
 export const WHY = ['none', 'words', 'blows', 'tale', 'boast', 'grudge', 'slight', 'blame', 'thief', 'side', 'badmouth', 'heard', 'caught',
-  'peace', 'sorry', 'forgiven', 'tended', 'tend', 'work', 'wolf', 'time', 'talk', 'nursed', 'nurse', 'walk', 'wed', 'truth', 'house', 'old'];
+  'peace', 'sorry', 'forgiven', 'tended', 'tend', 'work', 'wolf', 'time', 'talk', 'nursed', 'nurse', 'walk', 'wed', 'truth', 'house', 'old', 'moot', 'mooted'];
 export const PLACE = ['', 'f', 'w', 't', 'p', 'x'];
 export const KINDS = ['partner', 'parent', 'sibling', 'friend', 'grudge'];
 const CODE = new Map(WHY.map((w, i) => [w, i]));

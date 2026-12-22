@@ -23,8 +23,8 @@
 // (owner, answer 6) A culture comes from work and land "and more": the founders' origin, their tales, tastes and
 // beliefs. Those are not read yet. heritage(v) is the hook for them: whatever it returns is kept beside the lean (as
 // lean.heritage) and may later settle a settlement with no one way; it must never overrule the hours on record.
-import { calendarOf, ADULT } from './clock.js?b=70';
-import { SHALLOW } from './world.js?b=70';
+import { calendarOf, ADULT } from './clock.js?b=71';
+import { SHALLOW } from './world.js?b=71';
 
 export const LEVELS = [
   { key: 'camp', word: 'Camp', room: 16 },
@@ -113,13 +113,17 @@ export function installStanding(C) {
     // (build 65, the second land: a standing raised by the settlement's own first work, works.js)
     // (build 69: or by its second, the roof a Village sits under)
     const r2 = lv >= 2 && C.raised2Of ? C.raised2Of(v) : null;
-    if (r2) roomLine = `Room for ${L0.room}: ${C.WORKS[r2.kind].roomLine}. ${r2.common.name} was raised in Year ${year(r2.common.ded)}.`;
+    // (build 71) a work lost, and not yet raised again or mended: the room is what is left (moot.js)
+    const lo = v.lost && C.WORKS[v.lost.k] ? v.lost : null;
+    if (lo) roomLine = `Room for ${L0.room}: its ${C.WORKS[lo.k].word} ${lo.id ? 'has stood neglected' : lo.why === 'fire' ? 'burned down' : 'fell in'} since Year ${year(lo.t)}, and until it is ${lo.id ? 'mended' : 'raised again'} ${v.name} is a ${L0.word.toLowerCase()}.`;
+    else if (lv >= 3 && C.ringOf && C.ringOf(v)) { const r3 = C.ringOf(v); roomLine = `Room for ${L0.room}: ${C.WORKS[r3.kind].roomLine}. ${r3.common.name} was raised in Year ${year(r3.common.ded)}.`; }
+    else if (r2) roomLine = `Room for ${L0.room}: ${C.WORKS[r2.kind].roomLine}. ${r2.common.name} was raised in Year ${year(r2.common.ded)}.`;
     else if (lv >= 1 && r && v.lvW === r.id && r.common.ded) roomLine = `Room for ${L0.room}: ${C.WORKS[r.kind].roomLine}. ${r.common.name} was raised in Year ${year(r.common.ded)}.`;
     else if (lv === 1 && by && by.st != null) roomLine = `Room for ${L0.room}: when standings were first kept, in Year ${year(by.t)}, it had ${by.n} people and a storehouse finished in Year ${year(by.st)}, which was counted as its granary.`;
     else if (lv === 0 && by && by.st != null) roomLine = `Room for ${L0.room}: when standings were first kept, in Year ${year(by.t)}, it had a storehouse but only ${by.n} ${by.n === 1 ? 'person' : 'people'}, too few to count it a hamlet.`;
     else if (lv === 0 && by) roomLine = `Room for ${L0.room}: when standings were first kept, in Year ${year(by.t)}, it had no storehouse.`;
     else roomLine = `Room for ${L0.room}: it has raised no common work yet.`;
-    return { lv, key: L0.key, word: L0.word, room: L0.room, pop, card: `${L0.word} · ${pop} of ${L0.room}`, head, roomLine, lives: `${pop} ${pop === 1 ? 'lives' : 'live'} here.`, lean: le, works: C.worksRead ? C.worksRead(v) : null };
+    return { lv, key: L0.key, word: L0.word, room: L0.room, pop, card: `${L0.word} · ${pop} of ${L0.room}`, head, roomLine, lives: `${pop} ${pop === 1 ? 'lives' : 'live'} here.`, lean: le, works: C.worksRead ? C.worksRead(v) : null, civic: C.mootRead ? C.mootRead(v) : null };
   }
 
   // Standings taken up, once. fresh: a world just begun (nothing in it can be counted from before standings were kept).

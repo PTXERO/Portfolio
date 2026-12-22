@@ -3,10 +3,10 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=70';
-import { seenOnly } from '../../../src/bake.js?b=70';
-import { BUILD } from '../build.js?b=70';
-import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=70';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=71';
+import { seenOnly } from '../../../src/bake.js?b=71';
+import { BUILD } from '../build.js?b=71';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=71';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#7c6747', '#574631'], LEAF = '#4a3426', WETCLAY = '#6e4434', CUT = '#c9a877';
@@ -357,6 +357,35 @@ function store(S) {
   for (const [x, z] of [[-0.8, 0.98], [-1.12, 0.95]]) goods.add(at(cyl(0.17, 0.17, 0.42, P.timber, 9), x, 0.21, z), at(cyl(0.18, 0.18, 0.05, P.iron, 9, 'metal'), x, 0.32, z), at(cyl(0.18, 0.18, 0.05, P.iron, 9, 'metal'), x, 0.1, z));
   S.add(goods, 6, 'whole');
 }
+// (build 71) A settlement's ring, seven by five: a palisade of stakes in a trench, a moat with a fence on its inner bank and
+// a bridge, or a dyke of dry stone; each with a gate in the middle of its front. The flock is folded inside.
+function ring(S, kind) {
+  const W = 3.3, D = 2.3, G = 0.7, runs = [[-W, -D, W, -D], [-W, -D, -W, D], [W, -D, W, D], [-W, D, -G, D], [G, D, W, D]];
+  const along = (step) => { const out = []; for (const [x0, z0, x1, z1] of runs) { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / step)); for (let i = 0; i <= n; i++) out.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, i]); } return out; };
+  const bar = (w, h, d, c, y, [x0, z0, x1, z1], off = 0) => { const l = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0), nx = Math.sign((x0 + x1) / 2) * (z0 === z1 ? 0 : 1), nz = Math.sign((z0 + z1) / 2) * (z0 === z1 ? 1 : 0); return at(box(l + w, h, d, c), (x0 + x1) / 2 + nx * off, y, (z0 + z1) / 2 + nz * off, 0, a, 0); };
+  marker(S, W, D, 0, 2);
+  if (kind === 'palisade') {
+    for (const r of runs) S.add(bar(0.3, 0.03, 0.3, EARTH, 0.015, r), 1);
+    S.add(set(...[0, 1, 2, 3].map((i) => at(box(1.6, 0.12, 0.12, P.timber), -1.2 + i * 0.14, 0.07 + (i % 2) * 0.1, 0.2 + i * 0.16, 0, 0.5, 0))), 2, '', 3);
+    for (const [x, z, i] of along(0.3)) S.add(at(box(0.13, 0.95 + (i % 3) * 0.07, 0.13, i % 2 ? P.timber : P.timberDark), x, 0.5, z), 3);
+  } else if (kind === 'moat') {
+    for (const r of runs) S.add(bar(0.7, 0.03, 0.7, EARTH, 0.015, r, 0.35), 1, '', 2);
+    for (const r of runs) S.add(bar(0.6, 0.04, 0.6, '#3f6b9e', 0.02, r, 0.35), 2);
+    S.add(at(box(2 * G, 0.04, 0.7, '#3f6b9e'), 0, 0.02, D + 0.35), 2);
+    for (const [x, z] of along(0.55)) S.add(at(box(0.08, 0.6, 0.08, P.timber), x, 0.3, z), 3);
+    for (const r of runs) S.add(set(bar(0, 0.06, 0.05, P.timberLight, 0.26, r), bar(0, 0.06, 0.05, P.timberLight, 0.5, r)), 3);
+    S.add(at(box(2 * G - 0.1, 0.08, 0.9, P.timberLight), 0, 0.09, D + 0.35), 4);
+  } else {
+    for (const r of runs) S.add(bar(0.4, 0.03, 0.4, EARTH, 0.015, r), 1, '', 2);
+    for (const r of runs) S.add(bar(0.34, 0.34, 0.34, '#8d919a', 0.17, r), 2);
+    for (const r of runs) S.add(bar(0.3, 0.32, 0.3, '#a4a8b0', 0.5, r), 3);
+    for (const [x, z, i] of along(0.45)) if (i % 2) S.add(at(box(0.2, 0.1, 0.32, '#7d828c'), x, 0.71, z), 4);
+  }
+  for (const s of [-1, 1]) S.add(at(box(0.16, 1.15, 0.16, P.timberDark), s * G, 0.58, D), 4);
+  S.add(set(at(box(2 * G - 0.2, 0.07, 0.06, P.timberLight), 0, 0.3, D), at(box(2 * G - 0.2, 0.07, 0.06, P.timberLight), 0, 0.62, D), at(box(2 * G, 0.06, 0.05, P.timber), 0, 0.46, D + 0.04, 0, 0, 0.28), at(box(2 * G + 0.3, 0.09, 0.09, P.timberDark), 0, 0.82, D + 0.07)), 4);
+  S.add(at(box(0.9, 0.22, 0.34, P.timberDark), -2.4, 0.11, -1.6), 5); S.add(at(box(0.8, 0.03, 0.26, '#3f6b9e'), -2.4, 0.22, -1.6), 5, 'whole');
+  S.add(scaled(at(blob(0.34, P.grain, 8, 1, 0.25), 2.3, 0.18, -1.5), 1.2, 0.7, 1), 5, 'whole');
+}
 function pen(S) {
   const W = 1.9, D = 1.4, runs = [[-W, -D, W, -D], [-W, -D, -W, D], [W, -D, W, D], [-W, D, -0.6, D], [0.6, D, W, D]], spots = [];
   marker(S, W, D, 0, 3);
@@ -673,6 +702,7 @@ export const BUILDING = {
   smithy: { cell: 144, glow: 2 }, loom: { cell: 144 }, shrine: { cell: 120, glow: 2 }, tower: { cell: 112, glow: 2 }, monument: { cell: 112 }, bridge: { cell: 80 },
   granary: { cell: 216 }, smokehouse: { cell: 216 }, fold: { cell: 272 },
   hall: { cell: 328, glow: 1.6 }, loft: { cell: 296, glow: 1.6 }, barn: { cell: 328, glow: 1.6 },
+  palisade: { cell: 456 }, moat: { cell: 496 }, dyke: { cell: 456 },
 };
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
@@ -699,6 +729,7 @@ export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a
     case 'hall': hall(S); break;
     case 'loft': loft(S); break;
     case 'barn': barn(S); break;
+    case 'palisade': case 'moat': case 'dyke': ring(S, kind); break;
     default: marker(S, 0.45, 0.45, 0, 99);
   }
   return S.done();
