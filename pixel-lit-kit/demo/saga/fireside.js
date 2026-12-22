@@ -22,7 +22,7 @@ import { LEVELS } from './standing.js?b=71';
 import { chance, dist, best } from './world.js?b=71';
 
 // (what is their own standing state is not said again so soon: a grudge, a roof, their hours)
-const AGAIN = { hours: 40, grudge: 20, roof: 30, child: 20, court: 20, famine: 8, hurt: 10, lost: 10 };
+const AGAIN = { ruins: 60, hours: 40, grudge: 20, roof: 30, child: 20, court: 20, famine: 8, hurt: 10, lost: 10 };
 export const SAID_AGAIN = 5, NEWS_DAYS = 10, AMENDS_AGAIN = 90, COUNSEL_DAYS = 10, TURN = 9;
 export const WORKWORD = { farm: 'the fields', fish: 'the fishing', wood: 'the woodcutting', build: 'building', mine: 'the stone', hunt: 'the hunt', cook: 'the cooking', heal: 'the sick', lore: 'the tales', herd: 'the flock', forage: 'foraging', guard: 'the watch', haul: 'carrying', join: 'the joiner\'s bench', nets: 'the nets', shear: 'the shearing' };
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -92,6 +92,7 @@ export function installFireside(C) {
         const b = C.building(e.d.b); add('bolt', e.id, 64 + fresh, b && b.prog >= 1 ? `Lightning struck the ${C.WORKS[b.kind].word} ${agoDay(d)}, and it still stands.` : `Lightning struck our great roof ${agoDay(d)}, and it burned.`, { ev: e.id, stands: b && b.prog >= 1 ? 1 : 0 }, 'say');
       } else if (e.type === 'restored' && e.d) add('mended', e.id, 44 + fresh, `The ${C.WORKS[e.d.work].word} is mended, ${agoDay(d)}. We have our standing back.`, { ev: e.id });
     }
+    { const rs = C.ruinSaid && C.ruinSaid(p, v); if (rs) add('ruins', rs[0], v.rf[2] === p.id ? 61 : 30, rs[1], { dead: rs[0] }); }
     // a work lost, or one being raised
     if (v.lost) add('lost', day(), 60, v.lost.id ? `The ${C.WORKS[v.lost.k].word} stands neglected. It wants mending.` : `We have lost our ${C.WORKS[v.lost.k].word}${v.lost.why === 'fire' ? ': it burned' : ': it fell in'}. It must be raised again.`, { k: v.lost.k, negl: v.lost.id ? 1 : 0, why: v.lost.why });
     const w = C.workOf(v);
@@ -153,7 +154,7 @@ export function installFireside(C) {
   const said = (p, key) => { const m = p.ft || (p.ft = {}); m[key] = r2(S.t); const ks = Object.keys(m); if (ks.length > 12) { let old = ks[0]; for (const k of ks) if (m[k] < m[old]) old = k; delete m[old]; } };
   const heard = (p, q, T, words) => { for (const f of C.fireSaid) f(p, q, T, words); };
   // (kept for the page's "happening now": who is talking with whom at which fire, and of what, until when)
-  const NOW = { birth: 'a birth', death: 'a death', wedding: 'a wedding', wolves: 'the wolves', party: 'the party that left', trip: 'new ground', raised: 'the work they raised', work: 'the work being raised', lost: 'the work they lost', bolt: 'the lightning', mended: 'the mending', grudge: 'a grudge', child: 'a child to come', court: 'who is walking out with whom', roof: 'a roof', famine: 'the hunger', hungry: 'being hungry', cold: 'the cold', hurt: 'a hurt', tired: 'the day\'s work', hours: 'the day\'s work' };
+  const NOW = { birth: 'a birth', death: 'a death', wedding: 'a wedding', wolves: 'the wolves', party: 'the party that left', trip: 'new ground', raised: 'the work they raised', work: 'the work being raised', lost: 'the work they lost', bolt: 'the lightning', mended: 'the mending', grudge: 'a grudge', child: 'a child to come', court: 'who is walking out with whom', roof: 'a roof', famine: 'the hunger', hungry: 'being hungry', cold: 'the cold', hurt: 'a hurt', tired: 'the day\'s work', hours: 'the day\'s work', ruins: 'the old walls' };
 
   // Two fall to talking at the fire: the turns, as lines and steps for each (sim.js talkStep), or null (not at the fire,
   // one too young, or nothing to say)
@@ -171,7 +172,7 @@ export function installFireside(C) {
       if (T.key) said(x, T.key);
       if (T.fear) C.gripe(x, 'wolves', 0.04);
       if (T.counsel && T.f && T.f.y) y.mw = [T.f.y, r2(S.t), x.id];
-      if (T.warm) { C.like(x, y, 0.03, ['words'], ['talk', 0, 'f']); C.like(y, x, 0.03, ['words'], ['talk', 0, 'f']); }
+      if (T.warm) { C.like(x, y, 0.03, null, ['talk', 0, 'f']); C.like(y, x, 0.03, null, ['talk', 0, 'f']); }
       if (T.k === 'grudge' || T.k === 'death' || T.k === 'birth' || T.k === 'party') note(y, `${C.callName(y, x)} said at the fire: "${T.words}"`);
     }
     v.ftalk = [p.id, q.id, A.k, r2(S.t + turns.length * TURN / 3600)];
@@ -242,7 +243,7 @@ export function installFireside(C) {
     const e = emit('mend', `${p.name} ${what}, ${took ? `and ${y.name} took ${gift ? 'them' : 'it'}` : `but ${y.name} would not ${gift ? 'take them' : 'hear it'}`}.`,
       { who: [p.id, y.id], v: p.village, x: p.x, z: p.z, because: [r.badWhy[2]].filter(Boolean), w: took ? 2 : 1, d: { mend: [gift ? 'gift' : 'pardon', took ? 1 : 0], how, ...(bad ? { bad } : {}) } });
     if (took) {
-      C.like(y, p, gift ? 0.32 : 0.28, [gift ? 'gift' : 'pardon', e, p.id], [gift ? 'gift' : 'pardon', e]); C.like(p, y, 0.15, [gift ? 'gifted' : 'pardoned', e, y.id], [gift ? 'gifted' : 'pardoned', e]);
+      C.like(y, p, gift ? 0.32 : 0.28, [gift ? 'gift' : 'pardon', e, 0], [gift ? 'gift' : 'pardon', e]); C.like(p, y, 0.15, [gift ? 'gifted' : 'pardoned', e, 0], [gift ? 'gifted' : 'pardoned', e]);
       if (gift) { const k = p.carry[1]; p.carry = null; y.need.food = Math.min(1, y.need.food + 0.03 * k); y.need.joy = Math.min(1, y.need.joy + 0.1); C.touch(p); }
     }
     C.flash.push({ p: p.id, icon: took ? 'heart' : 'talk' }, { p: y.id, icon: 'talk' });

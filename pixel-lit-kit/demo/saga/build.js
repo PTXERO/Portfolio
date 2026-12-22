@@ -4,6 +4,9 @@
 export const BUILD = {
   tent: { w: 2, d: 2, cap: 3, home: true, block: 1, steps: [
     ['pitch the tent', 0.7, {}, 'raise']] },
+  // (build 72, the second land) what is left of a building nobody lives in or keeps: ruins.js. Never built: it only stands
+  ruin: { w: 2, d: 2, block: 1, steps: [
+    ['stand as a ruin', 1, {}, 'lift']] },
   hearth: { w: 1, d: 1, block: 1, steps: [
     ['ring the fire with stones', 0.4, {}, 'lift']] },
   hut: { w: 2, d: 2, cap: 5, home: true, block: 1, gap: 2, steps: [

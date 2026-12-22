@@ -99,7 +99,7 @@ function layVillage(s) {
     // food: the day's cooking and porridge, the fishing, beds sown, who was fed, what spoiled, a gift sent
     cooked: s.cooked, porridge: s.porridge, fishery: s.fishery, sownBeds: s.sownBeds, fed: s.fed, spoiled: s.spoiled, gave: s.gave,
     // tales: the children taught, a telling under way, the day's tellings, the last told, carved and set up in stone
-    ftalk: s.ftalk, fturns: s.fturns, taught: s.taught, telling: s.telling, tellDay: s.tellDay, tellN: s.tellN, lastTold: s.lastTold, lastCarve: s.lastCarve, lastStone: s.lastStone,
+    ftalk: s.ftalk, fturns: s.fturns, goneT: s.goneT, rf: s.rf, taught: s.taught, telling: s.telling, tellDay: s.tellDay, tellN: s.tellN, lastTold: s.lastTold, lastCarve: s.lastCarve, lastStone: s.lastStone,
     // roads and lamps
     pave: s.pave, ways: s.ways, waysN: s.waysN, waysAt: s.waysAt, laid: s.laid, lampAt: s.lampAt, lampDay: s.lampDay,
     // wolves; a fouled water jar, a fouled pot, bad meat and where it came from
@@ -148,6 +148,8 @@ function layBuilding(s) {
     // (build 57) a hut's roof: thatch or shingle, the record of why it was chosen, when it was last laid, and a roofing
     // again under way (roofs.js)
     roof: s.roof, rw: s.rw, rt: s.rt, re: s.re,
+    // (build 72) a ruin: what it was, [when it fell, why, empty since]; a hut: since when nobody has lived in it (ruins.js)
+    was: s.was, ruin: s.ruin, et: s.et,
     // (build 65) a common work: who put it, its debate, the households' shares, the kin gifts and the reserve (works.js)
     common: s.common,
   };

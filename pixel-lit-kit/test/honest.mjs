@@ -60,7 +60,7 @@ const EVERY = +(arg.every ?? 3), RUNS = (arg.runs ?? (arg.full ? FULL : QUICK)).
 const CACHE = path.resolve(arg.cache || path.join(HERE, '.honest-cache'));
 const SIMHASH = crypto.createHash('sha1').update(fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort().map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n')).digest('hex').slice(0, 10);
 const { createSim, MS, WALKS, HELPS, ADULT } = await import(pathToFileURL(path.join(DIR, 'sim.js')).href);
-const { sunrise, sunset, YEAR: YEAR_H = 8760 } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
+const { sunrise, sunset, calendarOf, YEAR: YEAR_H = 8760 } = await import(pathToFileURL(path.join(DIR, 'clock.js')).href);
 const { BUILD, stepsOf } = await import(pathToFileURL(path.join(DIR, 'build.js')).href);
 // (sickness, build 22 on: the kinds in the villagers' words; an older sim has none, and the sickness rules then read nothing)
 const TIES = fs.existsSync(path.join(DIR, 'ties.js')) ? (await import(pathToFileURL(path.join(DIR, 'ties.js')).href)).ties : null;
@@ -340,6 +340,7 @@ rule('mend-sorry', { kind: 'event', sev: 'false', tpl: '{P} said sorry to {Q} fo
 rule('fire-turn', { kind: 'say', sev: 'false', tpl: 'Saying to {Q}: "…" / Hearing {Q} out.', claim: '(build 72) {Q} is within 4.7 m, awake and out of doors, and at the talk (talking, or their own line names me)' });
 rule('fire-said', { kind: 'event', sev: 'false', tpl: '(a turn of talk at the fire) "{N} was born to {M} two days ago. We are twelve at this fire now." / "{D} died yesterday." / "The wolves came at {V} three days ago." / "I hold a grudge against {Y}: we had words." / "I am hungry." / "So am I." / …', claim: '(build 72) as it is spoken, each thing said is so, read from the world by the checker: the birth, death, wedding, wolves or party is a line of this settlement that many days ago (a day either way); the grudge is held and began as said; hunger, cold, hurt, a child to come, a roof, the hours of work are the speaker\'s own as said; an answer is true of the one answering. Words the checker does not know fail' });
 rule('mend-amends', { kind: 'event', sev: 'false', tpl: '{P} brought {Q} a basket of berries to mend the grudge she held, and {Q} took them (but {Q} would not take them). / {P} said sorry to {Q} for the hard words between them, and {Q} took it (but {Q} would not hear it).', claim: '(build 72) as it is said: {Q} held a grudge against {P} just before (regard under -0.3, with how it began on record, and the words name that beginning); {Q} is beside {P} (3.5 m), awake and out of doors; "a basket of berries": {P} was carrying berries; "took": {Q}\'s regard of {P} then rose, and the berries left {P}\'s hands' });
+rule('ruin-line', { kind: 'event', sev: 'false', tpl: "{P}'s hut at {V} has stood empty since Year N: its roof has fallen in, and it is a ruin now. / The roofs of {V} have fallen in: nobody has lived there since Year N. Ten ruins stand where its fire was. / {P} of {V} came on old walls north of {V}: the ruins of {X}, where the last fire went out in Year N. Ten roofless buildings still stand there.", claim: '(build 72) as it is said: the hut is a ruin now, nobody has it as a home, and it stood empty two years or more from the year named; the settlement has nobody living, the year is the year it was first seen empty, and it has that many ruins; the finder is within 20 tiles of one of those ruins, which lie on that side of their own settlement' });
 rule('amends-why', { kind: 'why', sev: 'false', tpl: 'pick berries as a gift for {Q} / go and mend it with {Q} · {Q} held a grudge against me, and I held none back (and {M} said at the fire to mend it)', claim: '(build 72) as it is weighed: {Q} holds a grudge against me (regard under -0.3); I hold none against {Q}, or {M} counselled me at the fire within ten days (p.mw) and the reason names {M}' });
 rule('sorry-why', { kind: 'why', sev: 'false', tpl: 'say sorry to {Q} · {Q} and I came to blows', claim: 'as it is weighed: I owe {Q} a word of sorry for a fight of ours on record (p.sorry), within four days of it' });
 rule('side-taken', { kind: 'event', sev: 'false', tpl: 'Saw {P} and {Q} come to blows. I am on {P}\'s side.', claim: 'as it is thought: the line of {P} and {Q} coming to blows is this very hour; I am awake, out of doors and within sight of it (30 m, 15 in the dark), husband or wife, kin or a close friend of {P} (regard over 0.6), and none of these to {Q}' });
@@ -2204,6 +2205,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if ((m = words.match(/^(\S+) has been a friend to me\. I would let it lie\.$/))) { const y = named(m[1]); return y && reg(p, y) > 0.3 ? null : ['not-friend', y ? f1(reg(p, y)) : m[1]]; }
     if ((m = words.match(/^I think no better of (\S+)\.$/))) { const y = named(m[1]); return y && reg(p, y) < -0.3 ? null : ['no-grudge', y ? f1(reg(p, y)) : m[1]]; }
     if ((m = words.match(/^That is between you and (\S+)\.$/))) { const y = named(m[1]); return y && !kinTo(p, y) && reg(p, y) <= 0.3 && reg(p, y) >= -0.3 && reg(q, y) < -0.25 ? null : ['not-so', m[1]]; }
+    if ((m = words.match(/^(?:I came on the old walls of (\S+), (.+?)|The old walls of (\S+) stand (.+?))\. Its last fire went out in Year (\d+)\.$/))) {
+      const x = S.villages.find((u) => u.name === (m[1] || m[3])); if (!x || S.people.some((o) => !o.gone && o.village === x.id)) return ['not-dead', m[1] || m[3]];
+      if (!S.buildings.some((b) => b.v === x.id && b.kind === 'ruin')) return ['no-ruins', x.name]; if (x.goneT == null || calendarOf(x.goneT).year !== +m[5]) return ['year', `empty since ${x.goneT}`];
+      if ((m[2] || m[4]) !== `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`) return ['where', `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`];
+      return m[1] && !(v.rf && v.rf[2] === p.id) ? ['not-finder', JSON.stringify(v.rf || null)] : null;
+    }
     return ['unknown', `words the checker does not know: "${words}"`];
   }
   // (build 72) mend-amends: a gift of berries or a word of sorry for how it began, as it is said (the world just before, o.pre)
@@ -2225,6 +2232,23 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (!((y.rel[p.id]?.a ?? 0) < BAD50 + 0.05)) return ['no-grudge', `${y.name}'s regard of ${p.name} is ${f1(y.rel[p.id]?.a ?? 0)}`];
     if (w[2]) return p.mw && p.mw[0] === y.id && C.anyone(p.mw[2])?.name === w[2] && S.t - p.mw[1] < 10 * 24 + 1 ? null : ['no-counsel', JSON.stringify(p.mw || null)];
     return (p.rel[y.id]?.a ?? 0) >= BAD50 - 0.05 ? null : ['holds-one-back', f1(p.rel[y.id]?.a ?? 0)];
+  }
+  // (build 72) ruin-line: as it is said
+  function chkRuin(o) {
+    const l = typeof o.e === 'object' ? o.e : C.eventById(o.e), text = l ? l.text : '', v = o.v, alive = (u) => S.people.filter((q) => !q.gone && q.village === u.id).length, ruins = (u) => S.buildings.filter((b) => b.v === u.id && b.kind === 'ruin');
+    const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+    if (o.kind === 'empty') {
+      const b = o.b, ow = C.anyone(b.owner); if (b.kind !== 'ruin' || b.was !== 'hut') return ['not-ruin', b.kind]; if (S.people.some((q) => !q.gone && q.home === b.id)) return ['lived-in', 'somebody has it as a home'];
+      if (S.t - o.since < 2 * 8760 - 24) return ['too-soon', `${f1((S.t - o.since) / 8760)} years empty`];
+      const want = `${ow ? `${ow.name}'s` : 'A'} hut at ${v.name} has stood empty since Year ${calendarOf(o.since).year}: its roof has fallen in, and it is a ruin now.`; return text === want ? null : ['words', `"${text}", want "${want}"`];
+    }
+    if (o.kind === 'dead') {
+      if (alive(v)) return ['lived-in', `${alive(v)} live at ${v.name}`]; const n = ruins(v).length; if (v.goneT == null || S.t - v.goneT < 30 * 24 - 1) return ['too-soon', `${v.goneT}`];
+      const want = `The roofs of ${v.name} have fallen in: nobody has lived there since Year ${calendarOf(v.goneT).year}. ${n === 1 ? 'One ruin stands' : `${cap(NUM(n))} ruins stand`} where its fire was.`; return text === want ? null : ['words', `"${text}", want "${want}"`];
+    }
+    const { x, p } = o, rs = ruins(x); if (alive(x)) return ['lived-in', x.name]; if (!rs.some((b) => dist(p, [b.x + b.w / 2, b.z + b.d / 2]) <= 20.5)) return ['not-near', `${p.name} is ${f1(dist(p, [x.x, x.z]))} m from ${x.name}`];
+    const want = `${p.name} of ${v.name} came on old walls ${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}: the ruins of ${x.name}, where the last fire went out in Year ${calendarOf(x.goneT).year}. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap(NUM(rs.length))} roofless buildings still stand`} there.`;
+    return text === want ? null : ['words', `"${text}", want "${want}"`];
   }
   // sorry-why: as it is weighed
   function chkSorryWhy(p, label0, why) {
@@ -2349,6 +2373,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     let pre72 = null; const am0 = C.FX.amends; C.FX.amends = (p, id, ...a) => { const y = C.living(id), r = y && y.rel[p.id]; pre72 = y ? { a: r ? r.a : 0, how: r && r.badWhy ? r.badWhy[1] : '', berries: !!p.carry && p.carry[0] === 'berries', carry: p.carry ? p.carry[0] : '' } : null; return am0(p, id, ...a); };
     listen67('amendsRecs', (o) => event('mend-amends', o.p, (typeof o.e === 'object' ? o.e.text : C.eventById(o.e)?.text) || '', chkAmends({ ...o, pre: pre72 }), null));
   }
+  if (hooks && C.ruinRecs && C.ruinSaid) listen67('ruinRecs', (o) => event('ruin-line', o.p || { name: '(chronicle)', family: '', age: 30, id: 0 }, (typeof o.e === 'object' ? o.e.text : C.eventById(o.e)?.text) || '', chkRuin(o), null));
   if (hooks && C.grudgeActs) listen67('grudgeActs', (kind, o) => {
     if (kind === 'peace') event('mend-peace', o.p, C.eventById(o.e)?.text || '', chkPeace(o), null);
     else if (kind === 'sorry') event('mend-sorry', o.p, C.eventById(o.e)?.text || '', chkSorry(o), null);

@@ -11,7 +11,7 @@ import { liveRect, holds } from './grow.js?b=71';
 import { rimLifeKin } from './rim.js?b=71';
 import { CH } from './land.js?b=71';
 
-export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' };
+export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn', ruin: 'a ruin' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
 // What moves somebody to build, said in their own words and in the chronicle's.
 const MOTIVE = { ford: 'I am sick of wading the river', tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };

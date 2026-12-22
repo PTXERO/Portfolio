@@ -169,7 +169,7 @@ export function storyOf(S, o = {}) {
         case 'fallen': k = 'fallen'; s = `fallen:${e.id}`; f = 1; break;
         case 'rebuild': case 'restored': if (c0 && kind[b0] === 'fallen') join(); else { s = `${e.type}:${e.id}`; f = 1; } break;
         case 'pledge': if (c0 && c0.type === 'giveup') join(); break;
-        case 'market': case 'prowl': s = `${e.type}:${e.id}`; f = 1; break;
+        case 'market': case 'prowl': case 'roofbolt': case 'ruin': case 'ruinfound': s = `${e.type}:${e.id}`; f = 1; break;      // (build 72: lightning on a great roof)
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;

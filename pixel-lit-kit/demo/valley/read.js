@@ -131,7 +131,7 @@ export function villagePage(sim, id) {
 }
 
 // --- what a tap on the picture finds (the refs hub.pick gives) -----------------------------------------------------------
-const KIND = { hearth: 'The fire', hut: 'Home', tent: 'Tent', field: 'Field', store: 'Storehouse', pen: 'Sheep pen', well: 'Well', oven: 'Bread oven', smithy: 'Smithy', loom: 'Weaving shed', shrine: 'Shrine', tower: 'Watchtower', monument: 'Standing stone' };
+const KIND = { hearth: 'The fire', hut: 'Home', tent: 'Tent', field: 'Field', store: 'Storehouse', pen: 'Sheep pen', well: 'Well', oven: 'Bread oven', smithy: 'Smithy', loom: 'Weaving shed', shrine: 'Shrine', tower: 'Watchtower', monument: 'Standing stone', ruin: 'Ruin' };
 const g1 = (sim, id) => { const e = id && sim.S.events.find((x) => x.id === id); return e ? sim.said(e) : ''; };
 export function thing(sim, ref) {
   const S = sim.S, m = /^([a-z]+)(\d+)$/.exec(ref || ''); if (!m) return null;
@@ -142,7 +142,7 @@ export function thing(sim, ref) {
     const mark = owner ? ` ${owner.name} chose the spot${b.why ? `: ${b.why}` : ''}.` : '';
     // (build 58) a site given up says so, and why, as its village gave it up (work.js giveUp); a bridge has its own icon
     const gave = b.gave ? { label: 'Why was it given up?', text: `${cap(g1(sim, b.gave.e) || `${v ? v.name : 'Its settlement'} gave it up: ${b.gave.why}.`)}` } : null;
-    return { kind: 'building', icon: b.kind === 'hearth' ? 'flame' : b.kind === 'bridge' ? 'bridge' : b.gave ? 'ruin' : 'house', gave, title: `${KIND[b.kind] || cap((NAME[b.kind] || b.kind).replace(/^an? /, ''))}${v ? ` in ${v.name}` : ''}`, line: mark ? full.replace(mark, '') : full,
+    return { kind: 'building', icon: b.kind === 'hearth' ? 'flame' : b.kind === 'bridge' ? 'bridge' : b.gave || b.kind === 'ruin' ? 'ruin' : 'house', gave, title: `${KIND[b.kind] || cap((NAME[b.kind] || b.kind).replace(/^an? /, ''))}${v ? ` in ${v.name}` : ''}`, line: mark ? full.replace(mark, '') : full,
       why: owner ? { label: 'Why here?', text: b.why ? `${owner.name} chose the spot: ${b.why}.` : `${owner.name} chose the spot. No reason was recorded.`, who: owner.id } : null, roof: roofLines(b, S.t),
       home: S.people.filter((p) => p.home === b.id && !p.gone).map((p) => row(sim, p)), village: v ? { id: v.id, name: v.name } : null, at: { x: b.x + b.w / 2, z: b.z + b.d / 2 } };
   }
@@ -156,7 +156,7 @@ export function thing(sim, ref) {
 }
 
 // --- stories -------------------------------------------------------------------------------------------------------------
-const BADGE = { moot: 'The moot', fallen: 'A standing lost', rebuild: 'Raised again', restored: 'Mended', market: 'Market day', prowl: 'Wolves at the gate', birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new settlement', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up', scouting: 'Scout', camp: 'Logging camp', raising: 'A common work', debate: 'At the fire', rimnews: 'Word from past the rim', specgift: 'A gift home' };
+const BADGE = { moot: 'The moot', fallen: 'A standing lost', rebuild: 'Raised again', restored: 'Mended', market: 'Market day', prowl: 'Wolves at the gate', roofbolt: 'Lightning', ruin: 'A ruin', ruinfound: 'Old walls found', birth: 'Birth', death: 'Death', wedding: 'Wedding', founding: 'A new settlement', outbreak: 'Sickness', quarrel: 'Quarrel', mend: 'Making peace', raid: 'Raid', hunger: 'Hunger', famine: 'Hunger', building: 'Built', tale: 'A tale', legend: 'Legend', wolves: 'Wolves', storm: 'Storm', starfall: 'Falling star', power: 'A power', festival: 'Festival', custom: 'A new way', adoption: 'Taken in', stranger: 'Newcomers', exodus: 'Leaving', blame: 'Blame', harvest: 'Harvest', fire: 'Fire', accident: 'Accident', courtship: 'Walking out', giveup: 'Given up', scouting: 'Scout', camp: 'Logging camp', raising: 'A common work', debate: 'At the fire', rimnews: 'Word from past the rim', specgift: 'A gift home' };
 export const BIG = (st) => st.w >= 3 || st.worth >= 18 || st.deaths > 0;
 // A story as a card shows it: the record's own sentence, when and where, who, its cause, the tale it became.
 export function storyCard(sim, st) {

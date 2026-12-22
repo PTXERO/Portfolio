@@ -23,6 +23,7 @@ import { installStanding } from './standing.js?b=71';
 import { installWorks } from './works.js?b=71';
 import { installMoot } from './moot.js?b=71';
 import { installFireside } from './fireside.js?b=71';
+import { installRuins } from './ruins.js?b=71';
 import { installRim } from './rim.js?b=71';
 import { growLand, liveRect, holds } from './grow.js?b=71';
 
@@ -2744,6 +2745,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
   installWorks(C);
   installMoot(C);                                                            // (build 71, the second land: the moot, the crafts under the great roof, keeping a standing: moot.js)                                                           // (build 65, the second land: the first common work, by culture: works.js)
   installFireside(C);                                                        // (build 72, the second land: talk at the fire in turns, and more ways out of a grudge: fireside.js)
+  installRuins(C);                                                           // (build 72, the second land: empty huts and dead settlements fall to ruins: ruins.js)
   installRim(C);                                                             // (build 65.1, the second land: settlements past the rim, and the way of life as a reason to found: rim.js)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
