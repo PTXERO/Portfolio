@@ -2,11 +2,11 @@
 // (land), what moves on it (dots), the names to letter (names), and the stories of a span of years with a pin each
 // (pins: the panel's words for the pin chosen, of the pin state the page holds), as build 31's map read them off the
 // world; the page asks for them through the route (tell.js map) and draws. Nothing here writes to the world.
-import { sim, S } from './base.js?b=71';
-import { esc } from './cards.js?b=71';
-import { dateOf, timeHtml, placeHtml, told, written, rowWhy } from './book_chronicle.js?b=71';
-import { YEAR, SEASON, WALKS } from '../sim.js?b=71';
-import { WATER, SHALLOW, SAND, ROCK, trodden, boxOf } from '../world.js?b=71';
+import { sim, S } from './base.js?b=72';
+import { esc } from './cards.js?b=72';
+import { dateOf, timeHtml, placeHtml, told, written, rowWhy } from './book_chronicle.js?b=72';
+import { YEAR, SEASON, WALKS } from '../sim.js?b=72';
+import { WATER, SHALLOW, SAND, ROCK, trodden, boxOf } from '../world.js?b=72';
 
 const SHOWN = 20, MORE = 4;
 const count = (n) => n.toLocaleString('en');

@@ -4,9 +4,9 @@
 // (sim.story.watch: the record's own sentences, listed under the map with the reason where one is on record), and a
 // frame for what the picture shows now. A tap on a village, a mark, a line of the list or anywhere on the map flies the
 // picture there and closes the sheet.
-import { $, html, IC, setHtml, many, glyph, stGlyph } from './dom.js?b=71';
-import { knownPieces, knownMask, farKnownSet, landOf, pieceBox, CH } from '../saga/land.js?b=71';
-import { farTrees, grownOf } from '../saga/far.js?b=71';
+import { $, html, IC, setHtml, many, glyph, stGlyph } from './dom.js?b=72';
+import { knownPieces, knownMask, farKnownSet, landOf, pieceBox, CH } from '../saga/land.js?b=72';
+import { farTrees, grownOf } from '../saga/far.js?b=72';
 
 // (build 53) The map is of the known world: the land the living know (land.js knownPieces: today the valley) with a
 // piece of land round it that nobody knows, shaded plain with a few clouds (build 54), and widened to take

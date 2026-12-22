@@ -9,8 +9,8 @@
 //                      when they were last set right in front of everyone]
 //   person.fill, village.fed   how many tales a person, or a fire, has had lately. There are only so many
 //                      evenings, so tales compete for them, and the plain ones are let lie
-import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=71';
-import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=71';
+import { rnd, pick, chance, between, best, dist, clamp, SEASONS, givenName } from './world.js?b=72';
+import { DAY, YEAR, ADULT, ELDER, WALKS } from './clock.js?b=72';
 
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 // (in words up to a hundred, as people say them: "twenty-one others", never "21 others" beside "twenty others")
@@ -511,14 +511,16 @@ export function installLegends(C) {
         emit('custom', `Since ${f.name} died there, no one from ${v.name} ${verb} at ${where}.`, { v: v.id, x: e.x, z: e.z, because: [tale.ev], w: 3, d: { tale: tale.id } });
       }
     }
-    if (tale.kind === 'wolfkill' && n >= 2 && !has('watch')) { v.customs.push({ k: 'watch', since: S.t, text: 'A watch is kept every night.' }); emit('custom', `${v.name} now keeps a watch every night.`, { v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } }); }
+    // (build 72: where a moot is held, a watch is a way the moot agrees by its voices, moot.js, not one that comes of itself)
+    const mooted = S.gen >= 2 && !!C.raised2Of && !!C.raised2Of(v);
+    if (tale.kind === 'wolfkill' && n >= 2 && !has('watch') && !mooted) { v.customs.push({ k: 'watch', since: S.t, text: 'A watch is kept every night.' }); emit('custom', `${v.name} now keeps a watch every night.`, { v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } }); }
     // A lesson most of the grown people tell with the tale becomes something the village simply says.
     if (f.moral && n >= 12 && S.t - (tale.came ?? tale.t) > 150 * DAY && !says(v, f.moral) && v.customs.filter((c) => c.k === 'saying').length < 5) {
       let have = 0, of = 0; for (const q of S.people) if (!q.gone && q.village === v.id && q.age >= ADULT) { of++; const L = q.lore[tale.id]; if (L && F(tale, L[0]).moral === f.moral) have++; }
       if (have >= 4 && have * 3 >= of * 2) {
         v.customs.push({ k: 'saying', m: f.moral, tale: tale.id, since: S.t, text: `They say: “${MORAL[f.moral]}”` });
         emit('custom', `It has become a saying in ${v.name}: “${MORAL[f.moral]}” They have it from ${title(tale)}.`, { v: v.id, because: [tale.ev], w: 2, d: { tale: tale.id } });
-        if (f.moral === 'watch' && !has('watch')) v.customs.push({ k: 'watch', since: S.t, text: 'A watch is kept every night.' });
+        if (f.moral === 'watch' && !has('watch') && !mooted) v.customs.push({ k: 'watch', since: S.t, text: 'A watch is kept every night.' });
       }
     }
   }

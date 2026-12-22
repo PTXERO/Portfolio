@@ -9,12 +9,12 @@
 //   list(kind) a pickable kind's instances, as refs ('Pick from what is in view')
 //   colorsOf(p) the colours of somebody's face and clothes, for the small face on their card
 //   belt()     the weather's powers: each with its allowance left and what the last press came to
-import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=71';
-import { BUILD, needBy, stepsOf } from '../build.js?b=71';
-import { roofLines } from '../roofs.js?b=71';
-import { NAME } from '../town.js?b=71';
-import { GRASS, boxOf } from '../world.js?b=71';
-import { sim, S, village, years } from './base.js?b=71';
+import { YEAR, DAY, ADULT, ELDER, WALKS } from '../sim.js?b=72';
+import { BUILD, needBy, stepsOf } from '../build.js?b=72';
+import { roofLines } from '../roofs.js?b=72';
+import { NAME } from '../town.js?b=72';
+import { GRASS, boxOf } from '../world.js?b=72';
+import { sim, S, village, years } from './base.js?b=72';
 
 const at = [0, 0, -1];
 // --- animals ----------------------------------------------------------------------------------------------------------
@@ -74,6 +74,8 @@ const frac = (b) => (b.prog >= 1 ? 1 : Math.min(1, b.work / stepsOf(b)[b.step][1
 export function describe(b) {
   const v = village(b.v), def = BUILD[b.kind], n = def.steps.length, owner = b.owner ? sim.person(b.owner) : null, home = S.people.filter((p) => p.home === b.id), name = NAME[b.kind] || `a ${b.kind}`;
   let t;
+  // (build 72) a ruin: what it was, since when it stood empty, and why (ruins.js)
+  if (b.kind === 'ruin' && b.ruin) { const wn = (NAME[b.was] || `a ${b.was}`).replace(/^an? /, ''), y = sim.calendar(b.ruin[2]).year; return b.ruin[1] === 'dead' ? `A ruin: once the ${wn} of ${v ? v.name : 'a settlement'}, where nobody has lived since Year ${y}. Its roof has fallen in.` : `A ruin: once ${owner ? `${owner.name}'s` : 'a'} ${wn}${v ? ` at ${v.name}` : ''}. Nobody lived in it from Year ${y}, and its roof has fallen in.`; }
   if (b.gave) {
     // (build 58) a site given up: when and why, as the record has it (work.js giveUp), what still stands, what lies loose
     const g = b.gave, loose = ['stone', 'wood', 'thatch'].map((r) => [r, Math.floor(sim.C.siteLoose(b, r))]).filter((x) => x[1] >= 1).map(([r, n]) => `${n} ${r}`);

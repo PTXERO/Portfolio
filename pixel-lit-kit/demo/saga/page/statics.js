@@ -2,18 +2,18 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, tix, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=71';
-import { landOf, CH, pieceOf, pieceBox } from '../land.js?b=71';
-import { farTrees, tentWear } from '../far.js?b=71';
-import { HELPS } from '../sim.js?b=71';
-import { needBy, stepsOf } from '../build.js?b=71';
-import { roofAge, MOSSY } from '../roofs.js?b=71';
-import { PILE, pileAt, yardSpot } from '../work.js?b=71';
-import * as P from './props.js?b=71';
-import * as G from './stages.js?b=71';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=71';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=71';
-import { snow, snowFell } from './weatherview.js?b=71';
+import { sim, S, N, tix, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=72';
+import { landOf, CH, pieceOf, pieceBox } from '../land.js?b=72';
+import { farTrees, tentWear } from '../far.js?b=72';
+import { HELPS, YEAR, SEASON } from '../sim.js?b=72';
+import { needBy, stepsOf } from '../build.js?b=72';
+import { roofAge, MOSSY } from '../roofs.js?b=72';
+import { PILE, pileAt, yardSpot } from '../work.js?b=72';
+import * as P from './props.js?b=72';
+import * as G from './stages.js?b=72';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=72';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=72';
+import { snow, snowFell, setTurning } from './weatherview.js?b=72';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#7c6845', '#726042', '#84714e', '#6b6547', '#776345', '#806d4a'], CANVAS = ['#8c7a5a', '#836656', '#6c7766'];
 // (build 57) A hut wears the roof its household chose (roofs.js): 0 thatch, 1 thatch two years old and more, greyed and
@@ -92,13 +92,28 @@ function stale() {
 // roll; a pine is stiff low down and whippy at the top; bare winter boughs and dead wood give little. Reeds and corn bend
 // most for their size. Stumps, logs and everything built stand still.
 const TREE_SWAY = [1.2, 1.8, 2.4], TREE_RATE = [4.9, 3.7, 3.1];
-export const swayTree = (s, pine, sz, f) => s.sway(TREE_SWAY[sz] * (pine ? 0.8 : 1) * (f === 4 ? 0.35 : f === 3 ? (pine ? 0.7 : 0.6) : 1), { curve: pine ? 2.5 : 2, rate: TREE_RATE[sz] });
+// (build 72) Which of its frames a living tree shows today. The year turns for every tree, but not on one day: each oak
+// comes into leaf, turns colour and drops its leaves on days of its own (settled by its number: spread over the first
+// weeks of spring, the weeks either side of the start of autumn, and the last weeks of autumn), so a wood goes over a
+// little at a time. Snow is on the boughs only while snow lies (as on the roofs: roofsWhite); a bare oak without snow
+// shows its twigs, a pine in a winter without snow is as dark as in autumn. For the eye only: the world is not asked.
+export function treeFrame(pine, hash, yearPart, white) {
+  const s = Math.floor(yearPart) % 4;
+  if (pine) return white ? 3 : s === 3 ? 5 : s;
+  const o = ((hash >>> 12) & 255) / 255, out = 0.03 + 0.2 * o, turn = 1.9 + 0.3 * o, fall = 2.7 + 0.28 * o;
+  if (yearPart < out || yearPart >= fall) return white ? 3 : 5;
+  return yearPart < 1 ? 0 : yearPart < turn ? 1 : 2;
+}
+export const swayTree = (s, pine, sz, f) => s.sway(TREE_SWAY[sz] * (pine ? 0.8 : 1) * (f === 4 ? 0.35 : f === 3 || f === 5 ? (pine ? 0.7 : 0.6) : 1), { curve: pine ? 2.5 : 2, rate: TREE_RATE[sz] });
 const swayReeds = (s, f) => s.sway(f === 2 ? 2 : f === 1 ? 1.4 : 0, { curve: 1.5, rate: 4, height: s.sheet.top * (f === 2 ? 1 : 0.5) });
 const BED_TALL = [0, 0, 0, 0, 0.5, 0.95, 1.05, 0];                                                // how tall the corn stands in each frame of a bed
 const swayBed = (s, f) => s.sway(f === 4 ? 1 : f === 5 ? 1.3 : f === 6 ? 1.5 : 0, { curve: 1.5, rate: 4.3, band: f === 5 || f === 6 ? 0.22 : 0, height: (BED_TALL[f] || 0) * stage.up.y / stage.texel });
 
 // Things that stand still: made when they come into view, dropped when they leave or change.
 export const statics = new Map(), falling = [], hidden = new Map(), lampsShown = []; let stamp = 0, woods = [];
+// (build 72) the oaks in view that stand in autumn leaf: where the leaves on the wind come from (weatherview.js)
+export const turning = () => woods.filter((e) => e.leaf && !e.gone && e.tree);
+setTurning(turning);
 // Whether what stands in view is to be made again on the next frame (a building's step finished, the view moved on, a
 // budget run out: demo/saga.js and this module set it).
 export let resync = true;
@@ -144,7 +159,7 @@ function farGrown(p) {
   return p;
 }
 export function syncStatics(inView, budget = Infinity) {
-  stamp++; const season = sim.calendar().season, t0 = performance.now();
+  stamp++; const season = sim.calendar().season, t0 = performance.now(), yearPart = (S.t % YEAR) / SEASON, white = roofsWhite(), g2 = (S.gen || 1) >= 2;      // (build 72: a tree's own days, in a world of the second land; the first land's pictures are as they were)
   const keep = (key, make, update) => { let e = statics.get(key); if (!e) { if (performance.now() - t0 > budget) { resync = true; return null; } e = { sprites: budget === Infinity ? make() : making(make) }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
   // (build 53: what grows is asked for by the pieces of land in view, not looked for among everything in the world; and
   // past the valley's rim the land's own first growth is drawn, worked out from position alone, land.js)
@@ -155,7 +170,7 @@ export function syncStatics(inView, budget = Infinity) {
     const e = keep(`${key}:${sz}`, () => {
       const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
       s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
-    }, (s) => { const f = t.dead ? 4 : season; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
+    }, (s, e0) => { const f = t.dead ? 4 : g2 ? treeFrame(kind === 'pine', hash, yearPart, white) : season; e0.leaf = g2 && f === 2 && sz > 0; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
     if (e && sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
   };
   const node = (n, key) => {
@@ -186,6 +201,13 @@ export function syncStatics(inView, budget = Infinity) {
       if (e && e.sig !== sig) { e.sig = sig; for (let i = 0; i < beds; i++) sim.dirty.add(tix(b.x + (i % b.w), b.z + Math.floor(i / b.w))); }     // the soil under it has changed too
       const stooks = Math.min(beds, Math.ceil((b.sheaves || 0) / 6));
       if (stooks > 0) keep(`b${b.id}:k`, () => Array.from({ length: beds }, (_, i) => prop('stook', G.makeStook, b.x + (i % b.w) + 0.55, b.z + Math.floor(i / b.w) + 0.45, 1)), (s) => { for (let i = 0; i < beds; i++) show(s[i], i < stooks ? Math.min(2, Math.ceil(b.sheaves - 6 * i) - 1) : -1); });
+      continue;
+    }
+    // (build 72) a ruin: the building it was with its roof gone (the frame of its walls standing), weathered grey-green,
+    // and a few fallen stones at its foot
+    if (b.kind === 'ruin') {
+      const was = { ...b, kind: b.was }, n = stepsOf(b.was).length, at = Math.max(1, Math.ceil(n * 0.55));
+      keep(`b${b.id}:ruin`, () => { const sh = sheet(sheetName(was), () => G.makeBuilding(b.was, optOf(was)), 1), pose = shadowPose(sh); const s = place(sh, cx, cz, { caster: shadow(sh), casterPose: pose }); s.pose0 = pose; s.frame(sh.model.frameOf(at, 0)); s.tint.setRGB(0.6, 0.68, 0.58); return [s, prop('pilestone', () => G.makePile('stone'), b.x + 0.3, b.z + b.d + 0.2, 1)]; }, (s) => show(s[1], 1));
       continue;
     }
     const kind = b.kind, def = G.BUILDING[kind];

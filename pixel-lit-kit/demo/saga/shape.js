@@ -68,6 +68,8 @@ function layTask(s) {
     apart: s.apart,
     // (build 58) hastened by a god's hand: its line, the seconds of work taken off, the share left
     hx: s.hx,
+    // (build 72) the gesture a turn of talk is made with; what was said at the fire of late; counsel taken at the fire to mend a grudge
+    gest: s.gest, ft: s.ft, mw: s.mw,
   };
 }
 
@@ -97,7 +99,7 @@ function layVillage(s) {
     // food: the day's cooking and porridge, the fishing, beds sown, who was fed, what spoiled, a gift sent
     cooked: s.cooked, porridge: s.porridge, fishery: s.fishery, sownBeds: s.sownBeds, fed: s.fed, spoiled: s.spoiled, gave: s.gave,
     // tales: the children taught, a telling under way, the day's tellings, the last told, carved and set up in stone
-    taught: s.taught, telling: s.telling, tellDay: s.tellDay, tellN: s.tellN, lastTold: s.lastTold, lastCarve: s.lastCarve, lastStone: s.lastStone,
+    ftalk: s.ftalk, fturns: s.fturns, goneT: s.goneT, rf: s.rf, taught: s.taught, telling: s.telling, tellDay: s.tellDay, tellN: s.tellN, lastTold: s.lastTold, lastCarve: s.lastCarve, lastStone: s.lastStone,
     // roads and lamps
     pave: s.pave, ways: s.ways, waysN: s.waysN, waysAt: s.waysAt, laid: s.laid, lampAt: s.lampAt, lampDay: s.lampDay,
     // wolves; a fouled water jar, a fouled pot, bad meat and where it came from
@@ -146,6 +148,8 @@ function layBuilding(s) {
     // (build 57) a hut's roof: thatch or shingle, the record of why it was chosen, when it was last laid, and a roofing
     // again under way (roofs.js)
     roof: s.roof, rw: s.rw, rt: s.rt, re: s.re,
+    // (build 72) a ruin: what it was, [when it fell, why, empty since]; a hut: since when nobody has lived in it (ruins.js)
+    was: s.was, ruin: s.ruin, et: s.et,
     // (build 65) a common work: who put it, its debate, the households' shares, the kin gifts and the reserve (works.js)
     common: s.common,
   };
@@ -155,7 +159,7 @@ function layBuilding(s) {
 // where bad blood began (badWhy), its last turns (gWhy), the last fresh trouble (tr), how many slights (sl) and when
 // somebody last tried to make peace between them (pz) (build 51); what made a friendship of it (goodWhy) and what has
 // warmed it since (fWhy) (build 59).
-const layRel = (s) => ({ a: s.a, c: s.c, cw: s.cw, badWhy: s.badWhy, gWhy: s.gWhy, tr: s.tr, sl: s.sl, pz: s.pz, goodWhy: s.goodWhy, fWhy: s.fWhy });
+const layRel = (s) => ({ a: s.a, c: s.c, cw: s.cw, badWhy: s.badWhy, gWhy: s.gWhy, tr: s.tr, sl: s.sl, pz: s.pz, gz: s.gz, goodWhy: s.goodWhy, fWhy: s.fWhy });
 
 const PERSON = new Set(Object.keys(lay({}))), REL = new Set(Object.keys(layRel({}))), TASK = new Set(Object.keys(layTask({}))), ANIMAL = new Set(Object.keys(layAnimal({})));
 const VILLAGE = new Set(Object.keys(layVillage({}))), BUILDING = new Set(Object.keys(layBuilding({})));

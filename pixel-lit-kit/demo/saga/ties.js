@@ -25,7 +25,7 @@
 //     row, lastWhy, lastAt, lastMore that latest; older the ones before it, [[why, at, more, n]], the oldest first.
 // Nothing about a visitor is in it: villagers only.
 export const WHY = ['none', 'words', 'blows', 'tale', 'boast', 'grudge', 'slight', 'blame', 'thief', 'side', 'badmouth', 'heard', 'caught',
-  'peace', 'sorry', 'forgiven', 'tended', 'tend', 'work', 'wolf', 'time', 'talk', 'nursed', 'nurse', 'walk', 'wed', 'truth', 'house', 'old', 'moot', 'mooted'];
+  'peace', 'sorry', 'forgiven', 'tended', 'tend', 'work', 'wolf', 'time', 'talk', 'nursed', 'nurse', 'walk', 'wed', 'truth', 'house', 'old', 'moot', 'mooted', 'gift', 'gifted', 'pardon', 'pardoned'];
 export const PLACE = ['', 'f', 'w', 't', 'p', 'x'];
 export const KINDS = ['partner', 'parent', 'sibling', 'friend', 'grudge'];
 const CODE = new Map(WHY.map((w, i) => [w, i]));
@@ -116,6 +116,10 @@ export function warmWords(how, more, P0, Q0, n = 1, nameOf = () => null) {
     case 'peace': return `${nameOf(more) || 'someone'} made peace between them at the fire`;
     case 'sorry': return `${Q0} said sorry for their fight, and ${P0} took it`;
     case 'forgiven': return `${P0} said sorry for their fight, and ${Q0} took it`;
+    case 'gift': return `${Q0} brought ${P0} a gift of berries to mend a grudge, and ${P0} took them`;
+    case 'gifted': return `${P0} brought ${Q0} a gift of berries to mend a grudge, and ${Q0} took them`;
+    case 'pardon': return `${Q0} said sorry for how a grudge began, and ${P0} took it`;
+    case 'pardoned': return `${P0} said sorry for how a grudge began, and ${Q0} took it`;
     case 'walk': return `they walked out together${times}`;
     case 'wed': return 'they were wed';
     case 'truth': return `the truth came out that ${Q0} had not stolen from the store`;

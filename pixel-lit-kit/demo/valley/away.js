@@ -2,9 +2,9 @@
 // skipped), with whom and what the viewer follows first: a death among them as a memorial card that offers somebody to
 // follow next, then every story that touches them, then a line for those nothing happened to, then the rest of the
 // valley's big things. It is offered as a banner and opened by a tap; it never moves on by itself.
-import { $, $$, html, raw, IC, px, avatar, setHtml, cap, many } from './dom.js?b=71';
-import { followBtn } from './people.js?b=71';
-import { remember } from './stories.js?b=71';
+import { $, $$, html, raw, IC, px, avatar, setHtml, cap, many } from './dom.js?b=72';
+import { followBtn } from './people.js?b=72';
+import { remember } from './stories.js?b=72';
 
 // digest(A, {ms, from}): what happened since the line numbered `from` (or over the last ms), as slides. null: nothing to tell.
 export function digest(A, a) {

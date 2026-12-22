@@ -21,13 +21,13 @@
 // the world as it has got to, by its teller, demo/saga/tell.js): the page's route sends the questions here (runAway),
 // each with a number, and is told each answer by it. When the run ends, a question not yet answered is asked of the page's
 // own teller instead (page/route.js runAway).
-import { createSim } from '../sim.js?b=71';
-import { sim, state, setWorld, frame } from './hub.js?b=71';
-import { runAway } from './route.js?b=71';
-import * as news from './news.js?b=71';
-import { setResync } from './statics.js?b=71';
-import { softly } from './groundview.js?b=71';
-import { setSnow, snowFell } from './weatherview.js?b=71';
+import { createSim } from '../sim.js?b=72';
+import { sim, state, setWorld, frame } from './hub.js?b=72';
+import { runAway } from './route.js?b=72';
+import * as news from './news.js?b=72';
+import { setResync } from './statics.js?b=72';
+import { softly } from './groundview.js?b=72';
+import { setSnow, snowFell } from './weatherview.js?b=72';
 
 let worker = null, ok = null, job = null, ids = 0, hooks = {}, wait = 0;
 // the questions the worker is asked while a run goes on (page/route.js ask), each by its number, till it answers

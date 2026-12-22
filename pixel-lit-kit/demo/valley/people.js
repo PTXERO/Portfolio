@@ -2,8 +2,8 @@
 // "What else they thought about", "On their mind", "How they are doing", family, life so far); the short page a tap on
 // the picture opens; a settlement's page; what a tap on a building, an animal, a lamp or a tree says. And Follow.
 // Every line about a villager is the simulation's own (read.js): nothing is worded here but headings and buttons.
-import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph, stGlyph } from './dom.js?b=71';
-import * as tree from './tree.js?b=71';
+import { $, $$, html, raw, IC, px, avatar, because, setHtml, cap, many, glyph, stGlyph } from './dom.js?b=72';
+import * as tree from './tree.js?b=72';
 
 const kick = (A) => (A.shared ? 'Shared valley' : 'My valley');
 // --- Follow: one button, the same everywhere ------------------------------------------------------------------------------
@@ -180,7 +180,7 @@ const civicOf = (v) => {
   return html`<section class="sect" id="vv-civic"><h2>How ${v.name} is kept</h2><div class="card pad work">
     ${c.lost ? html`<p><b>Its ${c.lost.word} ${c.lost.negl ? 'stands neglected' : c.lost.why === 'fire' ? 'burned down' : 'fell in'}.</b> Until it is ${c.lost.negl ? 'mended' : 'raised again'}, ${v.name} stands a level lower.</p>` : ''}
     ${c.ring ? html`<p><b>The gate of the ${c.ring.word} is ${c.ring.barred ? 'barred' : 'open'}.</b> It is barred at dusk and opened in the morning. Behind a barred gate the wolves cannot get at the flock.</p>` : ''}
-    ${c.moot ? html`<p><b>The moot</b> meets at the fire about once a month, when there is a grudge to hear or a thing to settle.${c.moot.n ? ` It has met ${c.moot.n === 1 ? 'once' : `${c.moot.n} times`}.` : ' It has not met yet.'}</p>${c.moot.last ? html`<p>${c.moot.last.text}</p>` : ''}` : ''}
+    ${c.moot ? html`<p><b>The moot</b> meets at the fire every month or two, when there is a grudge to hear or a thing to settle.${c.moot.n ? ` It has met ${c.moot.n === 1 ? 'once' : `${c.moot.n} times`}.` : ' It has not met yet.'}</p>${c.moot.last ? html`<p>${c.moot.last.text}</p>` : ''}` : ''}
     ${c.laws.length ? html`<h3 class="sub3">Ways agreed at the moot</h3><ul>${c.laws.map((l) => html`<li>${l.text}</li>`)}</ul>` : ''}
     ${c.market ? html`<h3 class="sub3">The last market day</h3><p>${c.market.text}</p>` : ''}</div></section>`;
 };

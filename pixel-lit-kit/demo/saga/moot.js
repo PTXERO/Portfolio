@@ -21,15 +21,15 @@
 // A work burned or fallen in is lost: the settlement falls back a rung, and raises it again without a new debate (half
 // its stone lies where it stood). When a raising is given up, each household's share comes home to the store.
 //   v.lost  { k (kind), t, why ('fire', 'neglect', 'fell'), id (the work, while it stands neglected), x, z, said, try }
-import { dist, best, between, chance } from './world.js?b=71';
-import { DAY, YEAR, ADULT, ELDER, calendarOf } from './clock.js?b=71';
-import { BUILD, stepsOf, needOf } from './build.js?b=71';
-import { num } from './legends.js?b=71';
-import { PILE, yardSpot } from './work.js?b=71';
-import { LEVELS, lvOf } from './standing.js?b=71';
-import { WORKS, lvOfWork } from './works.js?b=71';
+import { dist, best, between, chance } from './world.js?b=72';
+import { DAY, YEAR, ADULT, ELDER, calendarOf } from './clock.js?b=72';
+import { BUILD, stepsOf, needOf } from './build.js?b=72';
+import { num } from './legends.js?b=72';
+import { PILE, yardSpot } from './work.js?b=72';
+import { LEVELS, lvOf } from './standing.js?b=72';
+import { WORKS, lvOfWork } from './works.js?b=72';
 
-export const MOOT_EVERY = 30, MOOT_FIRST = 6, HEARD_AGAIN = 120, CASES = 3;
+export const MOOT_EVERY = 30, MOOT_FIRST = 6, HEARD_AGAIN = 240, CASES = 3, GRUDGE_EVERY = 60;      // (build 72: a pair is not heard again for 240 days, was 120; a moot with only old grudges to hear waits sixty days, not thirty)
 export const LAWS = {
   watch: { text: 'Every household takes a turn at the watch.', said: 'every household takes a turn at the watch' },
   blows: { text: 'Whoever strikes a blow answers for it at the next moot.', said: 'whoever strikes a blow answers for it at the next moot' },
@@ -94,7 +94,10 @@ export function installMoot(C) {
     const folk = C.adults(v), n = grudges(folk).length + blows(v, folk).length, hd = headDue(v), law = lawDue(v);
     // (a moot with nothing to bring before it is not called: looked at again in ten days)
     if (!n && !hd && !law) { m.next = r2(S.t + 10 * DAY); return; }
-    const why = n ? `${n === 1 ? 'a grudge is' : `${num(n)} grudges are`} held in ${v.name}, and a month has gone by since the last moot` : hd ? `${v.name} has not given its voices for a year` : `${law.why}`;
+    // (build 72: with nothing to bring but grudges already on record, no blow to answer for, no voices to give and no way
+    // to settle, it meets every other month: thirty-odd moots in three years all read alike)
+    if (!hd && !law && !blows(v, folk).length && m.t && S.t - m.t < GRUDGE_EVERY * DAY) { m.next = r2(m.t + GRUDGE_EVERY * DAY); return; }
+    const why = n ? `${n === 1 ? 'a grudge is' : `${num(n)} grudges are`} held in ${v.name}, and ${m.t && S.t - m.t >= 45 * DAY ? 'two months have' : 'a month has'} gone by since the last moot` : hd ? `${v.name} has not given its voices for a year` : `${law.why}`;
     add(1.5, `call the moot of ${v.name}`, () => {
       const dur = Math.round(180 + 75 * n + (hd ? 60 : 0) + (law ? 60 : 0));
       C.planWhy([[`call the moot of ${v.name}`, 0, C.past(why)]]);
@@ -143,6 +146,20 @@ export function installMoot(C) {
       note(q, c.sorry ? `Said sorry to ${x.name} before the moot.` : `Would not say sorry to ${x.name} before the moot.`); C.flash.push({ p: q.id, icon: 'talk' });
     }
   }
+  // what was heard of one quarrel, in one of three shapes (by the moot's own count: the same words do not open every case).
+  // Each says the same four things: who brought what against whom, how it began where that is on record, whether sorry
+  // was said, and whether it was taken.
+  function caseWords(x, y, c, took, k) {
+    const X = x.name, Y = y.name, bg = c.began ? ` (${c.began})` : '', sh = ((k % 3) + 3) % 3;
+    if (c.blow) {
+      if (sh === 1) return c.sorry ? `${Y} answered for the blow struck at ${X}: ${Y} said sorry, and ${took ? `${X} took it` : `${X} would not take it`}.` : `${Y} was called to answer for the blow struck at ${X}, and would not say sorry.`;
+      if (sh === 2) return c.sorry ? `${X} brought ${Y}'s blow before them. ${Y} said sorry for it, ${took ? `and ${X} let it go` : `but ${X} would not let it go`}.` : `${X} brought ${Y}'s blow before them. ${Y} would not say sorry for it.`;
+      return `${Y}'s blow against ${X} was answered for: ${c.sorry ? `${Y} said sorry, and ${took ? `${X} took it` : `${X} would not take it`}` : `${Y} would not say sorry`}.`;
+    }
+    if (sh === 1) return c.sorry ? `${X} stood up against ${Y}${bg}. ${Y} said sorry before them all, ${took ? `and ${X} let it go` : `but ${X} would not let it go`}.` : `${X} stood up against ${Y}${bg}. ${Y} had no sorry to give, and the grudge stands.`;
+    if (sh === 2) return c.sorry ? `${Y} was asked to answer ${X}'s grudge${bg}, and said sorry: ${took ? `${X} took it` : `${X} would not take it`}.` : `${Y} was asked to answer ${X}'s grudge${bg}, and would not say sorry. It holds.`;
+    return `${X}'s grudge against ${Y} was heard${bg}: ${c.sorry ? `${Y} said sorry, and ${took ? `${X} took it` : `${X} would not take it`}` : `${Y} would not say sorry, and it holds`}.`;
+  }
   FX.mootSay = (q, by, i) => { const v = village(q.village), tg = v && v.telling; if (!tg || !tg.moot || tg.by !== by || tg.until <= S.t) return; C.settle(q); mootSay(q, v, i); };
   // whom one would look to, and why: [id, key] (kin, friend, well: thinks well of them, known: the best known, head)
   function voiceFor(q, v, cands) {
@@ -168,7 +185,7 @@ export function installMoot(C) {
       if (took) { C.like(x, y, 0.3, ['moot', e0, p.id]); C.like(y, x, c.mutual ? 0.3 : 0.15, ['mooted', e0, p.id]); note(x, `Took ${y.name}'s sorry at the moot.`); note(y, `${x.name} took my sorry at the moot.`); }
       else if (c.sorry) { note(x, `Heard ${y.name} say sorry at the moot. I am not ready to let it go.`); note(y, `${x.name} would not take my sorry at the moot.`); }
       else { y.renown = Math.max(0, (y.renown || 0) - (c.blow ? 0.3 : 0.1)); note(x, `${y.name} would not say sorry at the moot.`); }
-      parts.push(`${c.blow ? `${y.name}'s blow against ${x.name} was answered for` : `${x.name}'s grudge against ${y.name} was heard${c.began ? ` (${c.began})` : ''}`}: ${c.sorry ? `${y.name} said sorry, and ${took ? `${x.name} took it` : `${x.name} would not take it`}` : `${y.name} would not say sorry${c.blow ? '' : ', and it holds'}`}.`);
+      parts.push(caseWords(x, y, c, took, m.n + parts.length));
       d.cases.push([x.id, y.id, c.blow ? 'blow' : 'grudge', c.sorry ? 1 : 0, took, c.depth]); for (const id of [x.id, y.id]) if (!who.includes(id) && who.length < 6) who.push(id);
     }
     if (tg.cases.some((c) => c.blow) || v.customs.some((c) => c.k === 'law' && c.law === 'blows')) m.fights = r2(S.t);
@@ -201,9 +218,9 @@ export function installMoot(C) {
         parts.push(`A way was agreed, ${num(f)} ${f === 1 ? 'voice' : 'voices'} to ${a ? num(a) : 'none'}: ${K.said}. ${cap1(L.why)}.`);
       } else parts.push(`${cap1(nameOf(p.id))} put it that ${K.said}, but the voices were ${num(f)} for and ${num(a)} against, and it was let lie.`);
     }
-    const text = `The moot of ${v.name} met at the fire, ${num(folk.length)} there. ${parts.join(' ') || 'Nobody who had a quarrel stood up to bring it.'}`;
+    const text = `${m.n % 3 === 1 ? `${cap1(num(folk.length))} came to the moot of ${v.name} at the fire.` : m.n % 3 === 2 ? `${v.name} held its moot at the fire, ${num(folk.length)} there.` : `The moot of ${v.name} met at the fire, ${num(folk.length)} there.`} ${parts.join(' ') || 'Nobody who had a quarrel stood up to bring it.'}`;
     const ev = emit('moot', text, { who, v: v.id, x: v.x + 0.5, z: v.z + 0.5, because: [tg.law ? tg.law.cause : 0].filter(Boolean), w: d.head && d.head.changed ? 3 : 2, d });
-    m.n++; m.last = ev; m.next = r2((day() + MOOT_EVERY) * DAY + 12);
+    m.n++; m.last = ev; m.t = r2(S.t); m.next = r2((day() + MOOT_EVERY) * DAY + 12);
     p.say = '"The moot is done."'; note(p, `Closed the moot of ${v.name}.`);
     C.release(p, (q) => (there.includes(q) ? `The moot of ${v.name} is over.` : ''), false);
   };
@@ -213,7 +230,7 @@ export function installMoot(C) {
   const door = (b) => [b.x + b.w / 2, b.z + b.d + 0.45];
   function craftJobs(v, add, c) {
     const r = C.raised2Of(v); if (!r || c.dark || (C.alight && C.alight(r))) return; const st = v.stock, [dx, dz] = door(r);
-    if (r.kind === 'hall' && (st.tools || 0) < Math.max(3, v.pop / 4) && C.spareFor(v, 'wood') >= 3) add('join', 0.44, dx, dz, 'make hafts and pegs at the hall', { id: r.id, key: `jn${r.id}`, n: 1, adult: true, skill: 'craft', why: `there is wood to spare, and ${v.name} has few tools` });
+    if (r.kind === 'hall' && (st.tools || 0) < Math.max(3, v.pop / 3) && C.spareFor(v, 'wood') >= 3) add('join', 0.44, dx, dz, 'make hafts and pegs at the hall', { id: r.id, key: `jn${r.id}`, n: 1, adult: true, skill: 'craft', why: `there is wood to spare, and ${v.name} has few tools` });
     if (r.kind === 'loft' && (st.nets || 0) < 3 && (st.thatch || 0) >= 6) add('nets', 0.44, dx, dz, 'knot a net in the loft', { id: r.id, key: `nt${r.id}`, n: 1, adult: true, skill: 'craft', why: `there are reeds put by, and ${v.name} has ${(st.nets || 0) < 1 ? 'no net' : 'few nets'} for its fishers` });
   }
   FX.joined = (p, id) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; p.carry = null; v.stock.tools = (v.stock.tools || 0) + 0.5; C.learn(p, 'craft', 'join', 1); note(p, 'Made hafts and pegs at the bench in the hall.'); };
@@ -228,7 +245,10 @@ export function installMoot(C) {
   // where there is a shearing barn, the fleece is rolled and kept dry under it: three where two were kept
   const shear0 = FX.shear; FX.shear = (p, id) => {
     const v = village(p.village), r = shear0(p, id); if (r === false) return r;
-    const b = C.raised2Of(v); if (b && b.kind === 'barn') { v.stock.wool += 1; work(p, 'shear', 0.9); note(p, 'Rolled the fleece for the shearing barn, where it keeps dry.'); }
+    // (build 72: the shearing is a craft wherever sheep are shorn, and whoever shears four and more of a flock in a season is
+    // known for it; the barn's own gain, the third fleece kept dry, is the barn's still)
+    work(p, 'shear', 0.9);
+    const b = C.raised2Of(v); if (b && b.kind === 'barn') { v.stock.wool += 1; note(p, 'Rolled the fleece for the shearing barn, where it keeps dry.'); }
     return r;
   };
 
@@ -262,7 +282,12 @@ export function installMoot(C) {
     if (!v.pop) return;
     marketDaily(v);
     // whose craft each of the settlement's is: the one who has given it most hours of late
-    { let cr; for (const k of ['join', 'nets', 'shear', 'gate']) { const top = best(C.adults(v).filter((q) => (q.work[k] || 0) >= 1.5), (q) => q.work[k]); if (top) (cr || (cr = {}))[k] = top.id; } v.craft = cr; }
+    // (build 72: and it stays theirs between spells of it: the nets are knotted when nets are wanted and the shearing is a
+    // season, so the hours fall away and the name went with them. Now the one who last had the craft keeps it while they
+    // live there grown and well enough to work, until another has given it more hours of late)
+    { let cr; const was = v.craft || {}, r2k = C.raised2Of(v), can = { join: !!r2k && r2k.kind === 'hall', nets: !!r2k && r2k.kind === 'loft', shear: true, gate: !!C.ringOf(v) };      // (build 72: a craft is held only where the work for it stands)
+      for (const k of ['join', 'nets', 'shear', 'gate']) { if (!can[k]) continue; const top = best(C.adults(v).filter((q) => (q.work[k] || 0) >= (k === 'shear' ? 3 : 1.5)), (q) => q.work[k]), old = C.living(was[k]), keep = old && old.village === v.id && old.age >= ADULT ? old : null;
+      const has = top && (!keep || top === keep || (top.work[k] || 0) > (keep.work[k] || 0)) ? top : keep; if (has) (cr || (cr = {}))[k] = has.id; } v.craft = cr; }
     // works from before upkeep was kept: the first mending falls due within sixty days, never at once
     for (const b of worksOf(v)) { const cm = b.common; if (!cm.mend && S.t - cm.ded > YEAR && !cm.negl) cm.mend = r2(S.t - YEAR + (b.id % 60) * DAY); }
     for (const b of worksOf(v)) {
@@ -334,9 +359,12 @@ export function installMoot(C) {
     cm.bar = dusk ? 1 : 0; cm.barBy = p.id; C.learn(p, null, 'gate', 0.5); note(p, dusk ? `Barred the gate of the ${wordOf(b.kind)} for the night.` : `Opened the gate of the ${wordOf(b.kind)} for the day.`);
   };
   // wolves gone round a ring whose gate is barred: said once in ten days
-  C.prowl = (v, ring, pk) => {
+  C.prowl = (v, ring, pk, empty = false) => {
     if (S.t - (v.prowl || -1e9) < 10 * DAY) return; v.prowl = r2(S.t); const by = C.living(ring.common.barBy);
-    emit('prowl', `Wolves came down on ${v.name} in the night and went round its ${wordOf(ring.kind)}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they could not get at the flock inside.`, { who: by ? [by.id] : [], v: v.id, x: ring.x + ring.w / 2, z: ring.z + ring.d, because: [pk.ev], w: 2, d: { b: ring.id } });
+    const pm = mootOf(v); pm.pn = (pm.pn || 0) + 1;
+    if (empty) { emit('prowl', pm.pn % 2 ? `Wolves came down on ${v.name} in the night and went round its ${wordOf(ring.kind)}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they found no way in.` : `The pack was at the gate of ${v.name} again in the night. ${by ? `${by.name} had barred it` : 'It was barred'}, and they could not get in.`, { who: by ? [by.id] : [], v: v.id, x: ring.x + ring.w / 2, z: ring.z + ring.d, because: [pk.ev], w: 2, d: { b: ring.id, empty: 1 } }); return; }
+    emit('prowl', pm.pn % 2 ? `Wolves came down on ${v.name} in the night and went round its ${wordOf(ring.kind)}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they could not get at the flock inside.`
+      : `The pack was at the gate of ${v.name} again in the night. ${by ? `${by.name} had barred it` : 'It was barred'}, and the flock inside the ${wordOf(ring.kind)} was not touched.`, { who: by ? [by.id] : [], v: v.id, x: ring.x + ring.w / 2, z: ring.z + ring.d, because: [pk.ev], w: 2, d: { b: ring.id } });
   };
 
   // --- market day ---------------------------------------------------------------------------------------------------------
@@ -371,7 +399,7 @@ export function installMoot(C) {
       // (one carrier's loads of the same goods are told as one)
       const sum = []; for (const [id, vid, res, n, want, k] of m.deals) { const o = sum.find((x) => x[0] === id && x[2] === res && x[4] === want); if (o) { o[3] += n; o[5] += k; o[6]++; } else sum.push([id, vid, res, n, want, k, 1]); }
       const who = [], from = [], parts = sum.slice(0, 4).map(([id, vid, res, n, want, k, trips]) => { const u = village(vid); if (who.length < 4) who.push(id); if (u && !from.includes(u.id)) from.push(u.id); return `${nameOf(id)} of ${u ? u.name : 'elsewhere'} brought ${n} ${res}${trips > 1 ? ` in ${num(trips)} loads` : ''} and took home ${k ? `${k} ${want}` : 'nothing'}`; });
-      m.ev = emit('market', `Market day at ${v.name}: ${list(parts)}${sum.length > 4 ? `, and ${num(sum.length - 4)} more came with goods` : ''}.${m.n ? ` ${cap1(num(m.n))} of ${v.name} walked round it.` : ''}`, { who, v: v.id, x: v.sx, z: v.sz, w: 2, d: { deals: m.deals, from, n: m.n } });
+      m.ev = emit('market', `Market day at ${v.name}: ${list(parts)}${sum.length > 4 ? `, and ${num(sum.length - 4)} more came with goods` : ''}.${m.n ? (Math.floor(m.day / 20) % 2 ? ` ${cap1(num(m.n))} of ${v.name} came to look.` : ` ${cap1(num(m.n))} of ${v.name} walked round it.`) : ''}`, { who, v: v.id, x: v.sx, z: v.sz, w: 2, d: { deals: m.deals, from, n: m.n } });
       m.last = m.ev; m.from = from;
     }
   }

@@ -1,17 +1,17 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=71';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=71';
-import { BUILD } from './build.js?b=71';
-import { num } from './legends.js?b=71';
-import { shapeVillage, shapeBuilding } from './shape.js?b=71';
-import { TENT, tentWear } from './far.js?b=71';
-import { liveRect, holds } from './grow.js?b=71';
-import { rimLifeKin } from './rim.js?b=71';
-import { CH } from './land.js?b=71';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=72';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=72';
+import { BUILD } from './build.js?b=72';
+import { num } from './legends.js?b=72';
+import { shapeVillage, shapeBuilding } from './shape.js?b=72';
+import { TENT, tentWear } from './far.js?b=72';
+import { liveRect, holds } from './grow.js?b=72';
+import { rimLifeKin } from './rim.js?b=72';
+import { CH } from './land.js?b=72';
 
-export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' };
+export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn', ruin: 'a ruin' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
 // What moves somebody to build, said in their own words and in the chronicle's.
 const MOTIVE = { ford: 'I am sick of wading the river', tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };
@@ -1080,7 +1080,11 @@ export function installTown(C) {
       if ((S.trips || []).some((t) => TRIP[t.st])) return;                    // (one trip at a time in the valley, as one party at a time)
     }
     // Nobody sets out with empty sacks: they wait until the harvest is in and there is seed corn to carry, unless hunger drives them.
-    const doy = calendar().doy; if (!restless && (doy < 200 || doy > 320 || v.stock.seed < 200) && !v.cond.famine) return;
+    // (build 72, the second land: a settlement that grew past its founding room after the harvest window had shut no longer
+    // waits a whole year for the next one: with seed to carry and sixty days' food it may also send its party in spring,
+    // days 75 to 140, in time to sow the new ground. Nothing else of the wait is changed.)
+    const doy = calendar().doy, spring = S.gen >= 2 && doy >= 75 && doy <= 140 && foodDays(v) > 60;
+    if (!restless && ((!spring && (doy < 200 || doy > 320)) || v.stock.seed < 200) && !v.cond.famine) return;
     const site = foundGround(v); if (!site) return null;
     const lead = leader(v, null); if (!lead) return null;
     const trips = S.trips || (S.trips = []);

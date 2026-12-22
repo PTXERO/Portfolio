@@ -72,14 +72,14 @@
 // accident it came of and its burial, a founding and the leaving before it, and a power and what it set off are one
 // story each, however long they ran. Everything else stands alone, and lines that say the same sentence are told once,
 // with a count.
-import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=71';
-import { SEASONS } from './world.js?b=71';
-import { NAME } from './town.js?b=71';
-import { stepsOf } from './build.js?b=71';
+import { DAY, YEAR, YEARDAYS, WALKS, ADULT, calendarOf } from './clock.js?b=72';
+import { SEASONS } from './world.js?b=72';
+import { NAME } from './town.js?b=72';
+import { stepsOf } from './build.js?b=72';
 
-import { ILL } from './sick.js?b=71';
-import { MOTIVE, STAGE, num } from './legends.js?b=71';
-import { warmWords } from './ties.js?b=71';
+import { ILL } from './sick.js?b=72';
+import { MOTIVE, STAGE, num } from './legends.js?b=72';
+import { warmWords } from './ties.js?b=72';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ordinal = (n) => { const a = n % 100, b = n % 10; return `${n}${a > 10 && a < 14 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th'}`; };
@@ -169,7 +169,7 @@ export function storyOf(S, o = {}) {
         case 'fallen': k = 'fallen'; s = `fallen:${e.id}`; f = 1; break;
         case 'rebuild': case 'restored': if (c0 && kind[b0] === 'fallen') join(); else { s = `${e.type}:${e.id}`; f = 1; } break;
         case 'pledge': if (c0 && c0.type === 'giveup') join(); break;
-        case 'market': case 'prowl': s = `${e.type}:${e.id}`; f = 1; break;
+        case 'market': case 'prowl': case 'roofbolt': case 'ruin': case 'ruinfound': s = `${e.type}:${e.id}`; f = 1; break;      // (build 72: lightning on a great roof)
         // (build 43: a trip out to new ground, its telling at the fire and the party's leaving are the founding's story, where
         // a village was founded on that ground; else one story of their own)
         case 'scout': case 'scouted': case 'stayed': if (e.d && e.d.trip) { const u = tripV.get(e.d.trip); if (u != null) { k = 'founding'; s = `founding:${u}`; } else { k = 'scouting'; s = `scout:${e.d.trip}`; f = e.type === 'scout' ? 1 : 0; } } break;
@@ -1563,6 +1563,11 @@ export function storyOf(S, o = {}) {
       case 'forgiven': return `${P0} said sorry for their fight, and ${Q0} took it`;
       case 'moot': return `${Q0} said sorry before the moot, and ${P0} took it`;
       case 'mooted': return `${P0} said sorry before the moot, and ${Q0} took it`;
+      // (build 72: a gift to mend it, or a word of sorry for how it began: fireside.js)
+      case 'gift': return `${Q0} brought ${P0} a gift of berries to mend it, and ${P0} took them`;
+      case 'gifted': return `${P0} brought ${Q0} a gift of berries to mend it, and ${Q0} took them`;
+      case 'pardon': return `${Q0} said sorry for how it began, and ${P0} took it`;
+      case 'pardoned': return `${P0} said sorry for how it began, and ${Q0} took it`;
       case 'tended': return `${Q0} saw to ${P0} when ${he(p)} was ill or hurt`;
       case 'tend': return `${P0} saw to ${Q0} when ${he(q)} was ill or hurt`;
       case 'work': return 'they got on, working side by side';
@@ -1615,7 +1620,7 @@ export function storyOf(S, o = {}) {
   // (build 51) bad blood eased (a 'mend' line): where the bad blood between the two began, as the line kept it (d.bad); and
   // for a sorry, the fight it was said for, and what set that fight off
   function mendCause(e, out) {
-    const d = e.d || {}, m = d.mend || [], pair = m[0] === 'sorry' || m[0] === 'tend' || m[0] === 'wolf' ? [e.who[0], e.who[1]] : [e.who[1], e.who[2]];
+    const d = e.d || {}, m = d.mend || [], pair = m[0] === 'sorry' || m[0] === 'tend' || m[0] === 'wolf' || m[0] === 'gift' || m[0] === 'pardon' ? [e.who[0], e.who[1]] : [e.who[1], e.who[2]];
     if (m[0] === 'sorry') { const f = lineAt(e.because[0]); if (f && f.type === 'brawl') { out.push({ text: `${P(f.who[0]) || 'One'} and ${P(f.who[1]) || 'the other'} had come to blows.`, t: f.t, date: label(f.t), id: f.id, from: 'fight' }); const more = []; fightCause(f, more); out.push(...more.slice(0, 2)); return; } }
     if (d.bad) { const s = badSince(d.bad, pair[0], pair[1]), l = lineAt(d.bad[3]); if (s) out.push({ text: `The bad blood between ${P(pair[0]) || 'them'} and ${P(pair[1]) || 'the other'} began when ${s}.`, t: d.bad[1], date: label(d.bad[1]), id: l ? l.id : null, from: 'bad' }); }
   }

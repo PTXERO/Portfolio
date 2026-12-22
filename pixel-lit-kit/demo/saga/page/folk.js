@@ -3,17 +3,17 @@
 // animation shows what they are doing at this instant, and where they are, through doors too; the bubbles over their
 // heads; and what a tap on somebody chooses.
 import * as THREE from 'three';
-import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=71';
-import { ADULT, ELDER, WALKS } from '../sim.js?b=71';
-import { ACTS, equip } from './acts.js?b=71';
-import { sim, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=71';
-import { people as copy, clock } from './news.js?b=71';
-import { askNow } from './hub.js?b=71';
-import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=71';
-import { statics, VCOL, fell, setResync } from './statics.js?b=71';
-import { doorOf, doors } from './houseview.js?b=71';
-import { ground } from './groundview.js?b=71';
-import { snow } from './weatherview.js?b=71';
+import { bakeSprite, createCharacter, completeSpec } from '../../../src/index.js?b=72';
+import { ADULT, ELDER, WALKS } from '../sim.js?b=72';
+import { ACTS, equip } from './acts.js?b=72';
+import { sim, stage, K, look, time, frames, state, view, wx, clamp, frame, picker } from './hub.js?b=72';
+import { people as copy, clock } from './news.js?b=72';
+import { askNow } from './hub.js?b=72';
+import { sprites, sheets, place, kill, sheetJobs } from './sheets.js?b=72';
+import { statics, VCOL, fell, setResync } from './statics.js?b=72';
+import { doorOf, doors } from './houseview.js?b=72';
+import { ground } from './groundview.js?b=72';
+import { snow } from './weatherview.js?b=72';
 
 const wide = matchMedia('(min-width:900px)').matches, at = [0, 0, -1];
 // People: a look grown from their genes, their work, their house and the weather.
@@ -160,6 +160,7 @@ export function animOf(p, e, now) {
   if (p.asleep) return 'sleep';
   const a = p.act, load = p.carry ? CARRIED[p.carry] || 'carry_sack' : null;
   if (p.leg || p.io) return load || (a === 'run' ? 'run' : a === 'sneak' ? 'hunt' : nursing(p, e, now) ? 'carry_baby' : 'walk');
+  if (a === 'talk' && p.gest && ACTS[p.gest] && !load) return p.gest;      // (build 72: a turn of talk at the fire, sitting, with its gesture)
   if (ACTS[a] && !BASE_AT[a]) return a;                               // (talk, cheer, idle and walk are the base sheet's, as ever)
   if (a === 'talk' || a === 'cheer') return a;
   if (load) return load;                                              // standing with it in their arms
@@ -263,7 +264,7 @@ function people() {
         : moving || !loop ? Math.floor(e.stride * n) % n : Math.floor(e.t / loop * n) % n;
     e.sprite.use(sh, pose).fade(e.fade = gone); e.sprite.position.set(wx(at[0]), 0, wx(at[1])); e.sprite.face(turn).frame(from + f); e.sprite.uniforms.uOwnLight.value = -1;
     const em = emotes.get(p.id), icon = em && em[1] > time && !(em[2] > time) ? em[0] : p.act === 'tell' && p.task?.k === 'tell' ? 'tale' : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
-    if (icon) bubble(icon, wx(at[0]), (name === 'sleep' ? 0.9 : name === 'sit' || name === 'warm' ? 1.5 : 2.3) * (0.4 + 0.6 * e.tall), wx(at[1]));
+    if (icon) bubble(icon, wx(at[0]), (name === 'sleep' ? 0.9 : name === 'sit' || name === 'warm' || name === 'say' || name === 'nod' || name === 'shrug' ? 1.5 : 2.3) * (0.4 + 0.6 * e.tall), wx(at[1]));
   }
   for (const id of folk.keys()) if (!living.has(id)) dropPerson(id);
   view.shownFolk = shownFolk;
