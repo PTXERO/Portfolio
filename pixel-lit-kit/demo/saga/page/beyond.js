@@ -7,16 +7,16 @@
 // valley, it is not drawn at all and costs nothing. What grows there is drawn with the valley's trees (statics.js), and
 // what a tap there says is told here: land nobody living has been to, and in the valley, land that sleeps.
 import * as THREE from 'three';
-import { createGround, softener } from '../../../src/index.js?b=71';
-import { WATER, SHALLOW, SAND, ROCK, boxOf } from '../world.js?b=71';
-import { CH, pieceOf, MARGIN, farKey, farKnownSet } from '../land.js?b=71';
-import { farTrees, grownOf, tentWear, WEAR_WORDS } from '../far.js?b=71';
-import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx, wx, time, registerStatic, light } from './hub.js?b=71';
-import * as P from './props.js?b=71';
-import { sheet, place, kill } from './sheets.js?b=71';
-import { people as copy } from './news.js?b=71';
-import { ground, BLADES, FLOWERS, win, tileLook, outside } from './groundview.js?b=71';
-import { landNow } from './statics.js?b=71';
+import { createGround, softener } from '../../../src/index.js?b=72';
+import { WATER, SHALLOW, SAND, ROCK, boxOf } from '../world.js?b=72';
+import { CH, pieceOf, MARGIN, farKey, farKnownSet } from '../land.js?b=72';
+import { farTrees, grownOf, tentWear, WEAR_WORDS } from '../far.js?b=72';
+import { sim, S, N, HALF, stage, ground2, view, frame, teller, hash, sx, wx, time, registerStatic, light } from './hub.js?b=72';
+import * as P from './props.js?b=72';
+import { sheet, place, kill } from './sheets.js?b=72';
+import { people as copy } from './news.js?b=72';
+import { ground, BLADES, FLOWERS, win, tileLook, outside } from './groundview.js?b=72';
+import { landNow } from './statics.js?b=72';
 
 const SLOTS = 8, W = SLOTS * CH, MR = 4, PAD = 3, SIDE = CH + 2 * PAD;       // pieces across the wrapped map; tiles; map pixels to a tile; tiles of margin a piece is softened with
 const SHARED = ['uBlade', 'uFlower', 'uFlowerCount', 'uSoil', 'uPress', 'uSnow', 'uMaxH', 'uCols', 'uTuftField', 'uTuftTone'];

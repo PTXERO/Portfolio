@@ -7,9 +7,9 @@ import { start, live, watcher, until, check, done, snapText, sleep, KIT } from '
 import { pathToFileURL } from 'url';
 import path from 'path';
 
-const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=71');
-const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=71');
-const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=71');
+const { createSim } = await import(pathToFileURL(path.join(KIT, 'demo/saga/sim.js')).href + '?b=72');
+const { tally } = await import(pathToFileURL(path.join(KIT, 'demo/saga/tally.js')).href + '?b=72');
+const { hashText } = await import(pathToFileURL(path.join(KIT, 'demo/saga/stats.js')).href + '?b=72');
 
 const srv = await start({ vars: { LEAD_DAYS: '3', TICK_MS: '1000' } });
 try {

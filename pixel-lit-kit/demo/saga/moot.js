@@ -21,13 +21,13 @@
 // A work burned or fallen in is lost: the settlement falls back a rung, and raises it again without a new debate (half
 // its stone lies where it stood). When a raising is given up, each household's share comes home to the store.
 //   v.lost  { k (kind), t, why ('fire', 'neglect', 'fell'), id (the work, while it stands neglected), x, z, said, try }
-import { dist, best, between, chance } from './world.js?b=71';
-import { DAY, YEAR, ADULT, ELDER, calendarOf } from './clock.js?b=71';
-import { BUILD, stepsOf, needOf } from './build.js?b=71';
-import { num } from './legends.js?b=71';
-import { PILE, yardSpot } from './work.js?b=71';
-import { LEVELS, lvOf } from './standing.js?b=71';
-import { WORKS, lvOfWork } from './works.js?b=71';
+import { dist, best, between, chance } from './world.js?b=72';
+import { DAY, YEAR, ADULT, ELDER, calendarOf } from './clock.js?b=72';
+import { BUILD, stepsOf, needOf } from './build.js?b=72';
+import { num } from './legends.js?b=72';
+import { PILE, yardSpot } from './work.js?b=72';
+import { LEVELS, lvOf } from './standing.js?b=72';
+import { WORKS, lvOfWork } from './works.js?b=72';
 
 export const MOOT_EVERY = 30, MOOT_FIRST = 6, HEARD_AGAIN = 240, CASES = 3, GRUDGE_EVERY = 60;      // (build 72: a pair is not heard again for 240 days, was 120; a moot with only old grudges to hear waits sixty days, not thirty)
 export const LAWS = {
@@ -285,7 +285,8 @@ export function installMoot(C) {
     // (build 72: and it stays theirs between spells of it: the nets are knotted when nets are wanted and the shearing is a
     // season, so the hours fall away and the name went with them. Now the one who last had the craft keeps it while they
     // live there grown and well enough to work, until another has given it more hours of late)
-    { let cr; const was = v.craft || {}; for (const k of ['join', 'nets', 'shear', 'gate']) { const top = best(C.adults(v).filter((q) => (q.work[k] || 0) >= (k === 'shear' ? 3 : 1.5)), (q) => q.work[k]), old = C.living(was[k]), keep = old && old.village === v.id && old.age >= ADULT ? old : null;
+    { let cr; const was = v.craft || {}, r2k = C.raised2Of(v), can = { join: !!r2k && r2k.kind === 'hall', nets: !!r2k && r2k.kind === 'loft', shear: true, gate: !!C.ringOf(v) };      // (build 72: a craft is held only where the work for it stands)
+      for (const k of ['join', 'nets', 'shear', 'gate']) { if (!can[k]) continue; const top = best(C.adults(v).filter((q) => (q.work[k] || 0) >= (k === 'shear' ? 3 : 1.5)), (q) => q.work[k]), old = C.living(was[k]), keep = old && old.village === v.id && old.age >= ADULT ? old : null;
       const has = top && (!keep || top === keep || (top.work[k] || 0) > (keep.work[k] || 0)) ? top : keep; if (has) (cr || (cr = {}))[k] = has.id; } v.craft = cr; }
     // works from before upkeep was kept: the first mending falls due within sixty days, never at once
     for (const b of worksOf(v)) { const cm = b.common; if (!cm.mend && S.t - cm.ded > YEAR && !cm.negl) cm.mend = r2(S.t - YEAR + (b.id % 60) * DAY); }
@@ -358,9 +359,10 @@ export function installMoot(C) {
     cm.bar = dusk ? 1 : 0; cm.barBy = p.id; C.learn(p, null, 'gate', 0.5); note(p, dusk ? `Barred the gate of the ${wordOf(b.kind)} for the night.` : `Opened the gate of the ${wordOf(b.kind)} for the day.`);
   };
   // wolves gone round a ring whose gate is barred: said once in ten days
-  C.prowl = (v, ring, pk) => {
+  C.prowl = (v, ring, pk, empty = false) => {
     if (S.t - (v.prowl || -1e9) < 10 * DAY) return; v.prowl = r2(S.t); const by = C.living(ring.common.barBy);
     const pm = mootOf(v); pm.pn = (pm.pn || 0) + 1;
+    if (empty) { emit('prowl', pm.pn % 2 ? `Wolves came down on ${v.name} in the night and went round its ${wordOf(ring.kind)}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they found no way in.` : `The pack was at the gate of ${v.name} again in the night. ${by ? `${by.name} had barred it` : 'It was barred'}, and they went away hungry.`, { who: by ? [by.id] : [], v: v.id, x: ring.x + ring.w / 2, z: ring.z + ring.d, because: [pk.ev], w: 2, d: { b: ring.id, empty: 1 } }); return; }
     emit('prowl', pm.pn % 2 ? `Wolves came down on ${v.name} in the night and went round its ${wordOf(ring.kind)}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they could not get at the flock inside.`
       : `The pack was at the gate of ${v.name} again in the night. ${by ? `${by.name} had barred it` : 'It was barred'}, and the flock inside the ${wordOf(ring.kind)} was not touched.`, { who: by ? [by.id] : [], v: v.id, x: ring.x + ring.w / 2, z: ring.z + ring.d, because: [pk.ev], w: 2, d: { b: ring.id } });
   };

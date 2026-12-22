@@ -8,13 +8,13 @@
 //   thing            every other kind (the fire, a house, a field, a building, an animal, a lamp, a tree or a
 //                    stump, a named place, an outbreak, the weather): its line, and its decisions where it holds a Why
 // (a life, a family, a family's name and a grave have their cards in lives.js, since build 31)
-import { UI, sim, S, asked, village } from './base.js?b=71';
-import { ADULT, MS, WALKS } from '../sim.js?b=71';
-import { BUILD } from '../build.js?b=71';
-import { NAME } from '../town.js?b=71';
-import { MOTIVE, STAGE, num } from '../legends.js?b=71';
-import { ILL } from '../sick.js?b=71';
-import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf, roofOf } from './lines.js?b=71';
+import { UI, sim, S, asked, village } from './base.js?b=72';
+import { ADULT, MS, WALKS } from '../sim.js?b=72';
+import { BUILD } from '../build.js?b=72';
+import { NAME } from '../town.js?b=72';
+import { MOTIVE, STAGE, num } from '../legends.js?b=72';
+import { ILL } from '../sick.js?b=72';
+import { describe, animalLine, lampLine, treeLine, bushLine, colorsOf, roofOf } from './lines.js?b=72';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);

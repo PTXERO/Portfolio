@@ -7,9 +7,9 @@
 // settlement who comes within twenty tiles of such walls has found them (v.rf: [the dead settlement, when, who]): a line
 // says so, with where they lie and the year the last fire went out, and it is spoken of at the fire (fireside.js).
 // Each day at four in the morning; nothing drawn at random. (tests listen: C.ruinRecs)
-import { DAY, YEAR, calendarOf } from './clock.js?b=71';
-import { num } from './legends.js?b=71';
-import { dist } from './world.js?b=71';
+import { DAY, YEAR, calendarOf } from './clock.js?b=72';
+import { num } from './legends.js?b=72';
+import { dist } from './world.js?b=72';
 
 export const EMPTY_YEARS = 2, RUIN_YEARS = 6, DEAD_DAYS = 30, DEAD_RUIN_YEARS = 30, FIND = 20;
 const FALLS = new Set(['hut', 'store', 'granary', 'smokehouse', 'fold', 'hall', 'loft', 'barn', 'smithy', 'loom', 'tower', 'shrine']);

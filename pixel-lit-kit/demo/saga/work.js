@@ -1,11 +1,11 @@
 // Emberwick Saga: work. What anyone can see needs doing, how each job breaks down into real steps
 // that take real time, and what each finished step changes. One log is one trip. One bed is sown at a time.
-import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=71';
-import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=71';
-import { BUILD, needOf, needBy, stepsOf } from './build.js?b=71';
-import { NAME } from './town.js?b=71';
-import { num } from './legends.js?b=71';
-import { TENT } from './far.js?b=71';
+import { rnd, pick, chance, between, best, dist, clamp, lifeOf, WATER, SHALLOW, SAND, GRASS } from './world.js?b=72';
+import { DAY, YEAR, WALKS, ADULT } from './clock.js?b=72';
+import { BUILD, needOf, needBy, stepsOf } from './build.js?b=72';
+import { NAME } from './town.js?b=72';
+import { num } from './legends.js?b=72';
+import { TENT } from './far.js?b=72';
 
 // How much of each thing one person carries in one trip.
 export const CAP = { wood: 1, stone: 1, ore: 1, thatch: 2, sheaf: 2, water: 10, seed: 18, grain: 40, wool: 6, cloth: 6, food: 12 };

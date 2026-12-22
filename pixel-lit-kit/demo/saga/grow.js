@@ -18,10 +18,10 @@
 // growLand is a pure step on the world's data: it is run between two moments, and the sim is built again on the grown
 // world (sim.js createSim), as a world is when it is opened, so the server, a phone catching up, and a save opened later
 // all live on the same.
-import { landRules, boxOf, lifeOf, dist, GRASS, WATER, TRAIL } from './world.js?b=71';
-import { CH, KNOW, farKey, pieceBox } from './land.js?b=71';
-import { landOf } from './land.js?b=71';
-import { farTrees } from './far.js?b=71';
+import { landRules, boxOf, lifeOf, dist, GRASS, WATER, TRAIL } from './world.js?b=72';
+import { CH, KNOW, farKey, pieceBox } from './land.js?b=72';
+import { landOf } from './land.js?b=72';
+import { farTrees } from './far.js?b=72';
 
 export const LIVE = 60;                    // metres every way from a fire that are lived on tile by tile
 export const GROW = { LIVE, DEER: 2 };     // deer the land holds for each meadow it has (the valley: seven meadows, fourteen)

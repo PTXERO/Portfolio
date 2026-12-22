@@ -33,12 +33,12 @@
 // 48 it seats.
 //   v.lvW2 the second work (its building id), once dedicated
 //   v.deb  the last debate: { t, k, out, why, next (not again before), ev, open: { by, k, t } while one is under way }
-import { best, dist, between } from './world.js?b=71';
-import { DAY, YEAR, ADULT, HELPS, ELDER, calendarOf } from './clock.js?b=71';
-import { BUILD, stepsOf, needBy, needOf } from './build.js?b=71';
-import { num } from './legends.js?b=71';
-import { CAP, PILE, pileAt, yardSpot } from './work.js?b=71';
-import { LEVELS, lvOf, room } from './standing.js?b=71';
+import { best, dist, between } from './world.js?b=72';
+import { DAY, YEAR, ADULT, HELPS, ELDER, calendarOf } from './clock.js?b=72';
+import { BUILD, stepsOf, needBy, needOf } from './build.js?b=72';
+import { num } from './legends.js?b=72';
+import { CAP, PILE, pileAt, yardSpot } from './work.js?b=72';
+import { LEVELS, lvOf, room } from './standing.js?b=72';
 
 // The works, by way of life: what each is called, what it keeps, the household's share, the rite at its dedication, and
 // the line its room is given by (plan 3.2, 3.6). All three meet the Hamlet's need: food for 30 through a winter.

@@ -1,11 +1,11 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=71';
-import { newGrounds, GROW } from './grow.js?b=71';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=71';
-import { num } from './legends.js?b=71';
-import { shapeAnimal } from './shape.js?b=71';
+import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=72';
+import { newGrounds, GROW } from './grow.js?b=72';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=72';
+import { num } from './legends.js?b=72';
+import { shapeAnimal } from './shape.js?b=72';
 
 const ROOF_BOLT = 0.05;                     // (build 72) how often a bolt near a settlement finds its great roof and not a tree
 export function installWild(C) {
@@ -232,7 +232,10 @@ export function installWild(C) {
     // (build 71, the second land) a ewe folded in the settlement's ring: behind a barred gate no wolf gets at her (they go round it, and it is said);
     // through a gate left open they come as they would at any pen, and that is said
     const ring = ewe && C.ringOf ? C.ringOf(v) : null, inRing = !!ring && ewe.x >= ring.x && ewe.x <= ring.x + ring.w && ewe.z >= ring.z && ewe.z <= ring.z + ring.d, barred = inRing && !!ring.common.bar;
-    if (barred) { if (dist(a.x, a.z, ring.x + ring.w / 2, ring.z + ring.d / 2) < 8) C.prowl(v, ring, pk); }
+    // (build 72: and where no ewe is to be had at all, wolves that come within ten tiles of a barred ring are said to have been at it)
+    const ring0 = !ewe && S.gen >= 2 && C.ringOf ? C.ringOf(v) : null;
+    if (ring0 && ring0.common.bar && dist(a.x, a.z, ring0.x + ring0.w / 2, ring0.z + ring0.d / 2) < 10) C.prowl(v, ring0, pk, true);
+    if (barred) { if (dist(a.x, a.z, ring.x + ring.w / 2, ring.z + ring.d / 2) < 10) C.prowl(v, ring, pk); }
     else if (ewe && dist(ewe.x, ewe.z, a.x, a.z) < 1.8 && chance(S, (guards ? 0.08 : 0.25) * (fold || inRing ? 0.12 : 1))) {
       ewe.gone = true; C.sweep = true; pk.hunger = 0; pk.took = (pk.took || 0) + 1; v.attacks++; v.alert = S.t + 12 * DAY; side();
       v.lastAttack = emit('attack', `Wolves took ${ageOf(ewe) < 0.75 ? 'a lamb' : ewe.sex === 'm' ? 'a ram' : 'a ewe'} from ${v.name} in the night${inRing ? `: the gate of its ${C.WORKS[ring.kind].word} stood open` : ''}.`, { v: v.id, x: ewe.x, z: ewe.z, because: [pk.ev], w: 3 });

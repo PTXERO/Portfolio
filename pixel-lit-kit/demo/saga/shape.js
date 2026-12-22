@@ -159,7 +159,7 @@ function layBuilding(s) {
 // where bad blood began (badWhy), its last turns (gWhy), the last fresh trouble (tr), how many slights (sl) and when
 // somebody last tried to make peace between them (pz) (build 51); what made a friendship of it (goodWhy) and what has
 // warmed it since (fWhy) (build 59).
-const layRel = (s) => ({ a: s.a, c: s.c, cw: s.cw, badWhy: s.badWhy, gWhy: s.gWhy, tr: s.tr, sl: s.sl, pz: s.pz, goodWhy: s.goodWhy, fWhy: s.fWhy });
+const layRel = (s) => ({ a: s.a, c: s.c, cw: s.cw, badWhy: s.badWhy, gWhy: s.gWhy, tr: s.tr, sl: s.sl, pz: s.pz, gz: s.gz, goodWhy: s.goodWhy, fWhy: s.fWhy });
 
 const PERSON = new Set(Object.keys(lay({}))), REL = new Set(Object.keys(layRel({}))), TASK = new Set(Object.keys(layTask({}))), ANIMAL = new Set(Object.keys(layAnimal({})));
 const VILLAGE = new Set(Object.keys(layVillage({}))), BUILDING = new Set(Object.keys(layBuilding({})));

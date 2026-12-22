@@ -15,15 +15,15 @@
 // at the fire to let it lie), may go and mend it: in the berry months with a basket of berries picked for them, else
 // with a word of sorry for how it began. Taken, the grudge eases both ways and the reason is kept ('gift' and 'gifted',
 // 'pardon' and 'pardoned'); either way a line says what was done and why. Not tried again with the same one for sixty days.
-import { DAY, ADULT, HELPS } from './clock.js?b=71';
-import { stepsOf } from './build.js?b=71';
-import { num } from './legends.js?b=71';
-import { LEVELS } from './standing.js?b=71';
-import { chance, dist, best } from './world.js?b=71';
+import { DAY, ADULT, HELPS } from './clock.js?b=72';
+import { stepsOf } from './build.js?b=72';
+import { num } from './legends.js?b=72';
+import { LEVELS } from './standing.js?b=72';
+import { chance, dist, best } from './world.js?b=72';
 
 // (what is their own standing state is not said again so soon: a grudge, a roof, their hours)
-const AGAIN = { ruins: 60, hours: 40, grudge: 20, roof: 30, child: 20, court: 20, famine: 8, hurt: 10, lost: 10 };
-export const SAID_AGAIN = 5, NEWS_DAYS = 10, AMENDS_AGAIN = 90, COUNSEL_DAYS = 10, TURN = 9;
+const AGAIN = { ruins: 60, hours: 40, grudge: 45, roof: 30, child: 20, court: 20, famine: 8, hurt: 15, lost: 30, work: 10 };
+export const SAID_AGAIN = 5, NEWS_DAYS = 10, NEWS_FAR = 4, AMENDS_AGAIN = 120, RIPE = 10, COUNSEL_DAYS = 10, TURN = 9;
 export const WORKWORD = { farm: 'the fields', fish: 'the fishing', wood: 'the woodcutting', build: 'building', mine: 'the stone', hunt: 'the hunt', cook: 'the cooking', heal: 'the sick', lore: 'the tales', herd: 'the flock', forage: 'foraging', guard: 'the watch', haul: 'carrying', join: 'the joiner\'s bench', nets: 'the nets', shear: 'the shearing' };
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // how long ago, by the day: "today", "yesterday", "four days ago"
@@ -67,18 +67,19 @@ export function installFireside(C) {
   // --- what is on somebody's mind, to say to q at the fire of v: [{ k, id, worth, words, gest, f }], best first ---------
   function mindOf(p, v, q) {
     const out = [], add = (k, id, worth, words, f = null, gest = 'say') => { const key = `${k}${id || ''}`, t = p.ft && p.ft[key]; if (t != null && S.t - t < (AGAIN[k] || SAID_AGAIN) * DAY) return; out.push({ k, id: id || 0, key, worth, words, f, gest }); };
-    const grown = p.age >= ADULT, pop = C.members(v).length;
+    const grown = p.age >= ADULT, pop = C.members(v).length, big = pop >= 30;      // (where thirty or more live, others' news is spoken of by their kin and friends)
+    const nearTo = (ids) => ids.some((id) => { const o = C.anyone(id); return !!o && (o.id === p.id || C.kin(p, o) || C.kin(o, p) || p.spouse === o.id || reg(p, o) > C.FR); });
     for (const e of newsOf(v)) {
-      const d = daysAgo(e.t), fresh = 10 - d;
+      const d = daysAgo(e.t), fresh = 10 - d, old = d > NEWS_FAR;      // (news of others is spoken of for four days; one's own, ten)
       if (e.type === 'birth') {
         const kids = e.who.filter((id) => { const c = C.living(id); return c && S.t - c.born < (NEWS_DAYS + 1) * DAY && c.age < 1; }).map(C.living); if (!kids.length) continue;
-        const mine = kids[0].mother === p.id || kids[0].father === p.id, names = kids.map((c) => c.name).join(' and ');
+        const mine = kids[0].mother === p.id || kids[0].father === p.id; if ((old || (big && !nearTo([kids[0].mother, kids[0].father].filter(Boolean)))) && !mine) continue; const names = kids.map((c) => c.name).join(' and ');
         add('birth', e.id, (mine ? 80 : 50) + fresh, mine ? `Our ${names} ${kids.length > 1 ? 'were' : 'was'} born ${agoDay(d)}.` : `${names} ${kids.length > 1 ? 'were' : 'was'} born to ${nameOf(kids[0].mother) || 'one of us'} ${agoDay(d)}. We are ${num(pop)} at this fire now.`, { ev: e.id, kids: kids.map((c) => c.id), mine: mine ? 1 : 0, pop: mine ? 0 : pop });
       } else if (e.type === 'death') {
-        const dead = C.anyone(e.who[0]); if (!dead || dead.id === p.id) continue; const near = C.kin(p, dead) || C.kin(dead, p) || p.spouse === dead.id || reg(p, dead) > C.FR, grief = p.th.some((t) => t[0] === 'grief' && t[2] > S.t);
+        const dead = C.anyone(e.who[0]); if (!dead || dead.id === p.id) continue; const near = C.kin(p, dead) || C.kin(dead, p) || p.spouse === dead.id || reg(p, dead) > C.FR; if ((old || big) && !near) continue; const grief = p.th.some((t) => t[0] === 'grief' && t[2] > S.t);
         add('death', e.id, (near ? 85 : 45) + fresh, near && grief ? `${dead.name} died ${agoDay(d)}. I grieve for ${dead.sex === 'f' ? 'her' : 'him'}.` : `${dead.name} died ${agoDay(d)}.`, { ev: e.id, dead: dead.id, grief: near && grief ? 1 : 0 });
       } else if (e.type === 'wedding') {
-        const mine = e.who.includes(p.id), o = mine ? C.living(e.who.find((id) => id !== p.id)) : null; if (mine && (!o || o.id === q.id)) continue;
+        const mine = e.who.includes(p.id), o = mine ? C.living(e.who.find((id) => id !== p.id)) : null; if ((mine && (!o || o.id === q.id)) || ((old || (big && !nearTo(e.who))) && !mine)) continue;
         add('wedding', e.id, (mine ? 70 : 35) + fresh, mine ? `${o.name} and I were wed ${agoDay(d)}.` : `${nameOf(e.who[0])} and ${nameOf(e.who[1])} were wed ${agoDay(d)}.`, { ev: e.id, mine: mine ? 1 : 0 });
       } else if (e.type === 'attack' || e.type === 'prowl') {
         const fear = (p.gripe.wolves || 0) > 0.15;
@@ -151,7 +152,7 @@ export function installFireside(C) {
       default: return null;
     }
   }
-  const said = (p, key) => { const m = p.ft || (p.ft = {}); m[key] = r2(S.t); const ks = Object.keys(m); if (ks.length > 12) { let old = ks[0]; for (const k of ks) if (m[k] < m[old]) old = k; delete m[old]; } };
+  const said = (p, key) => { const m = p.ft || (p.ft = {}); m[key] = r2(S.t); const ks = Object.keys(m); if (ks.length > 24) { let old = ks[0]; for (const k of ks) if (m[k] < m[old]) old = k; delete m[old]; } };
   const heard = (p, q, T, words) => { for (const f of C.fireSaid) f(p, q, T, words); };
   // (kept for the page's "happening now": who is talking with whom at which fire, and of what, until when)
   const NOW = { birth: 'a birth', death: 'a death', wedding: 'a wedding', wolves: 'the wolves', party: 'the party that left', trip: 'new ground', raised: 'the work they raised', work: 'the work being raised', lost: 'the work they lost', bolt: 'the lightning', mended: 'the mending', grudge: 'a grudge', child: 'a child to come', court: 'who is walking out with whom', roof: 'a roof', famine: 'the hunger', hungry: 'being hungry', cold: 'the cold', hurt: 'a hurt', tired: 'the day\'s work', hours: 'the day\'s work', ruins: 'the old walls' };
@@ -164,12 +165,13 @@ export function installFireside(C) {
     const A = mindOf(p, v, q)[0]; if (!A) return null;
     const pn = C.callName(q, p), qn = C.callName(p, q);
     const turns = [[p, q, A]];
-    let B = answer(q, p, v, A);
+    const fresh = (x, B0, T) => { if (!B0) return null; const key = `re:${B0.k}${(T.f && (T.f.dead || T.f.y || T.f.ev)) || ''}`, t = x.ft && x.ft[key]; if (t != null && S.t - t < 20 * DAY) return null; B0.rkey = key; return B0; };
+    let B = fresh(q, answer(q, p, v, A), A);
     if (B) turns.push([q, p, { ...B, key: '', reply: A.k }]);
-    else { const own = mindOf(q, v, p).find((t) => !(t.k === A.k && t.id === A.id)); if (own) { turns.push([q, p, own]); const back = answer(p, q, v, own); if (back) turns.push([p, q, { ...back, key: '', reply: own.k }]); } }
+    else { const own = mindOf(q, v, p).find((t) => !(t.k === A.k && t.id === A.id)); if (own) { turns.push([q, p, own]); const back = fresh(p, answer(p, q, v, own), own); if (back) turns.push([p, q, { ...back, key: '', reply: own.k }]); } }
     // what comes of it
     for (const [x, y, T] of turns) {
-      if (T.key) said(x, T.key);
+      if (T.key) said(x, T.key); if (T.rkey) said(x, T.rkey);
       if (T.fear) C.gripe(x, 'wolves', 0.04);
       if (T.counsel && T.f && T.f.y) y.mw = [T.f.y, r2(S.t), x.id];
       if (T.warm) { C.like(x, y, 0.03, null, ['talk', 0, 'f']); C.like(y, x, 0.03, null, ['talk', 0, 'f']); }
@@ -196,25 +198,25 @@ export function installFireside(C) {
     let top = null, depth = 0;
     const mw = p.mw && S.t - p.mw[1] < COUNSEL_DAYS * DAY ? p.mw : null;
     for (const y of C.adults(v)) {
-      if (y === p || y.sick || y.gone) continue; const r = y.rel[p.id]; if (!r || r.a >= C.BAD || !r.badWhy || S.t - (r.gz ?? -1e9) < AMENDS_AGAIN * DAY) continue;
+      if (y === p || y.sick || y.gone) continue; const r = y.rel[p.id]; if (!r || r.a >= C.BAD || !r.badWhy || S.t - r.badWhy[0] < RIPE * DAY || S.t - (r.gz ?? -1e9) < AMENDS_AGAIN * DAY) continue;
       const back = reg(p, y), counselled = mw && mw[0] === y.id; if (back < C.BAD && !counselled) continue;
-      if (!(p.g.warm > 0.45 || counselled)) continue;
+      if (!(p.g.warm > 0.55 || counselled)) continue;
       const d = -r.a + (counselled ? 1 : 0); if (d > depth) { depth = d; top = y; }
     }
     return top ? { y: top, by: mw && mw[0] === top.id ? C.living(mw[2]) : null } : null;
   }
   C.amendsOption = (p, v, opt, np, H) => {
-    if (p.age < ADULT || p.sick || (p.ft && p.ft.am != null && S.t - p.ft.am < 2 * DAY)) return;
+    if (p.age < ADULT || p.sick || (p.ft && p.ft.am != null && S.t - p.ft.am < 10 * DAY)) return;
     const o = owed(p, v); if (!o) return; const y = o.y, c = C.sun(); if (c.dark || c.h > c.down - 2) return;
     const why = `${y.name} holds a grudge against me${o.by ? `, and ${o.by.name} said at the fire to mend it` : ', and I hold none back'}`;
     const bush = inBerries() ? best(S.nodes.filter((n) => n.type === 'bush' && n.n >= 2 && !(n.res > S.t) && dist(n.x, n.z, v.x, v.z) < 44), (n) => -dist(n.x, n.z, p.x, p.z)) : null;
     if (bush) {
-      opt(0.45 + 0.6 * p.g.warm + (o.by ? 0.3 : 0), `pick berries as a gift for ${y.name}`, () => {
+      opt(0.3 + 0.4 * p.g.warm + (o.by ? 0.3 : 0), `pick berries as a gift for ${y.name}`, () => {
         bush.res = S.t + 0.5; said(p, 'am'); const k = Math.min(Math.floor(bush.n), 6);
         plan(p, 'amends', [['go', bush.x + 0.1, bush.z + 0.5], ['face', bush.x, bush.z], ['do', 150 * k, 'pick'], ['fx', 'gather', bush.id, k], ['fx', 'amendsGo', y.id, 2]], `${np}Going to pick a basket of berries: a gift, to mend a grudge.`);
       }, why);
     } else if (H.inSight(y, H.spot(p)) && H.courtFree(y)) {
-      opt(0.4 + 0.6 * p.g.warm + (o.by ? 0.3 : 0), `go and mend it with ${y.name}`, () => { const b = H.besideAt(p, y); if (!b) return false; const a = H.spot(y); said(p, 'am'); plan(p, 'idle', [['go', b[1], b[2]], ['face', a[0], a[1]], ['fx', 'amends', y.id, 0]], `${np}Going over to ${y.name}, to mend things.`); }, why);
+      opt(0.25 + 0.4 * p.g.warm + (o.by ? 0.3 : 0), `go and mend it with ${y.name}`, () => { const b = H.besideAt(p, y); if (!b) return false; const a = H.spot(y); said(p, 'am'); plan(p, 'idle', [['go', b[1], b[2]], ['face', a[0], a[1]], ['fx', 'amends', y.id, 0]], `${np}Going over to ${y.name}, to mend things.`); }, why);
     }
   };
   const toStore = (p, y, why) => { note(p, `${why} The berries go to the store.`); p.say = 'Carrying the berries to the store.'; FX.bring(p); };
