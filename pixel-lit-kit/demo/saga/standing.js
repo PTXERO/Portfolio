@@ -24,7 +24,7 @@
 // beliefs. Those are not read yet. heritage(v) is the hook for them: whatever it returns is kept beside the lean (as
 // lean.heritage) and may later settle a settlement with no one way; it must never overrule the hours on record.
 import { calendarOf, ADULT } from './clock.js?b=72';
-import { SHALLOW } from './world.js?b=72';
+import { SHALLOW, ROCK } from './world.js?b=72';
 
 export const LEVELS = [
   { key: 'camp', word: 'Camp', room: 16 },
@@ -41,11 +41,13 @@ export const room = (v) => LEVELS[lvOf(v)].room;
 export const FOUND_ROOM = LEVELS[1].room;
 export const foundRoom = (v) => Math.min(room(v), FOUND_ROOM);
 export const TAKE = { pop: 16 };                                     // a storehouse and this many people: a Hamlet
-export const LEAN = { share: 0.4, water: 60, flock: 20, least: 1 };  // the share, the reach of water (m), the flock, the least hours to say anything
+export const LEAN = { share: 0.4, water: 60, flock: 20, least: 1, rocky: 20, reach: 22, stoneH: 4 };  // the share, the reach of water (m), the flock, the least hours to say anything; (build 73) rocky ground, its reach, the hours at the stone
 export const KINDS = {
   fields: { work: 'farm', verb: 'farms', doing: 'farming', folk: 'farmers' },
   water: { work: 'fish', verb: 'fishes', doing: 'fishing', folk: 'fishers' },
   flock: { work: 'herd', verb: 'herds', doing: 'herding', folk: 'herders' },
+  // (build 73, the second land) the stone way: read from the ground a settlement stands on and its hours at the stone
+  stone: { work: 'mine', verb: 'builds in stone', doing: 'breaking stone', folk: 'masons' },
 };
 export const HUNT = { work: 'hunt', doing: 'hunting' };
 const ORDER = ['fields', 'water', 'flock', 'hunt'];
@@ -82,7 +84,17 @@ export function installStanding(C) {
   }
   const sheepOf = (v) => S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0);
   const fieldsOf = (v) => S.buildings.reduce((n, b) => n + (b.kind === 'field' && b.v === v.id ? 1 : 0), 0);
-  const landOf = (v) => ({ water: waterNear(v), sheep: sheepOf(v), fields: fieldsOf(v) });
+  // (build 73, the second land) rocky ground: the tiles of bare rock about its fire, every second tile within LEAN.reach
+  // counted (rim.js reads new ground the same way); worked out once for where a fire stands
+  const rocks = new Map();
+  function rockyOf(v) {
+    if ((S.gen || 1) < 2) return 0; const key = `${v.id}:${v.x},${v.z}:${BW}x${BH}`; if (rocks.has(key)) return rocks.get(key);
+    let n = 0; const R = LEAN.reach, cx = Math.floor(v.x), cz = Math.floor(v.z);
+    for (let z = cz - R; z <= cz + R; z += 2) for (let x = cx - R; x <= cx + R; x += 2) if (x >= BX0 && z >= BZ0 && x < BX1 && z < BZ1 && L.kind[IX(x, z)] === ROCK) n++;
+    rocks.set(key, n); return n;
+  }
+  const mineHours = (v) => { let h = 0; for (const p of S.people) if (!p.gone && p.village === v.id && p.age >= ADULT && p.work) h += p.work.mine || 0; return h; };
+  const landOf = (v) => ({ water: waterNear(v), sheep: sheepOf(v), fields: fieldsOf(v), ...((S.gen || 1) >= 2 ? { rocky: rockyOf(v) } : null) });
   // the land that bears a way of life out, said beside it
   const landSaid = (k, land) => (k === 'fields' ? `It has ${land.fields === 1 ? 'one field' : `${land.fields} fields`}.` : k === 'water' ? `Water lies ${land.water} m from its fire.` : `It keeps ${land.sheep} sheep.`);
   // why the land does not allow a way of life (null: it does)
@@ -95,6 +107,16 @@ export function installStanding(C) {
   function lean(v) {
     const h = hoursOf(S.people, v.id), n = tenths(h), land = landOf(v), V = v.name;
     const out = { kind: null, n, hours: h, land, line: '', landLine: '', heritage: heritage(v) };
+    // (build 73, the second land) a settlement on rocky ground whose grown people have lately broken stone for two hours and
+    // more between them builds in stone, whatever feeds it: said with the ground and the hours, and what feeds it after
+    if ((land.rocky || 0) >= LEAN.rocky) {
+      const mh = mineHours(v);
+      if (mh >= LEAN.stoneH) {
+        out.kind = 'stone'; out.stoneH = Math.round(mh * 10) / 10;
+        out.line = `${V} builds in stone: bare rock crops out all about its fire, and its grown people have lately spent ${Math.round(mh)} hours breaking stone.`;
+        out.landLine = `Rock shows at ${land.rocky} of the places looked at within ${LEAN.reach} m of its fire.`; return out;
+      }
+    }
     if (h.total < LEAN.least) { out.line = `Hardly any ${ALL} by ${V}'s grown people is on record yet.`; return out; }
     const top = ['fields', 'water', 'flock'].reduce((a, k) => (h[k] > h[a] ? k : a), 'fields'), share = h[top] / h.total, no = share >= LEAN.share ? barred(top, land) : null;
     const lead = `of every 10 hours its grown people have lately spent ${ALL}`;
@@ -141,5 +163,5 @@ export function installStanding(C) {
     return true;
   }
   // (C.lean is wild.js's lean rations: the lean of a settlement's ways is C.leanOf)
-  Object.assign(C, { leanOf: lean, standing, takeUp, room, foundRoom, lvOf, LEVELS });
+  Object.assign(C, { leanOf: lean, standing, takeUp, room, foundRoom, lvOf, LEVELS, rockyOf });
 }

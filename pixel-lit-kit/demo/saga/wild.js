@@ -1,7 +1,7 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=72';
+import { rnd, rndOf, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=72';
 import { newGrounds, GROW } from './grow.js?b=72';
 import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=72';
 import { num } from './legends.js?b=72';
@@ -72,14 +72,14 @@ export function installWild(C) {
       f.h -= (damp ? 3 : 1) / 3;
       if (!damp && S.fires.length + next.length < 90) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
         const x = f.x + dx, z = f.z + dz; if (!T.inside(x, z) || L.burnt[IX(x, z)] || S.fires.some((g) => g.x === x && g.z === z) || next.some((g) => g.x === x && g.z === z)) continue;
-        const fuel = S.trees.some((t) => !t.stump && Math.floor(t.x) === x && Math.floor(t.z) === z) || (L.occ[IX(x, z)] > 0 && S.buildings.some((b) => b.id === L.occ[IX(x, z)] && b.kind !== 'hearth' && b.kind !== 'well' && b.kind !== 'monument' && b.kind !== 'shrine' && b.kind !== 'oven'));
+        const fuel = S.trees.some((t) => !t.stump && Math.floor(t.x) === x && Math.floor(t.z) === z) || (L.occ[IX(x, z)] > 0 && S.buildings.some((b) => b.id === L.occ[IX(x, z)] && b.kind !== 'hearth' && b.kind !== 'well' && b.kind !== 'monument' && b.kind !== 'shrine' && b.kind !== 'oven' && b.kind !== 'cellar'));      // (build 73: a stone cellar under turf does not burn)
         if (fuel && chance(S, dry * C.roofCatch(L.occ[IX(x, z)] > 0 && S.buildings.find((b) => b.id === L.occ[IX(x, z)])))) next.push({ x, z, h: 4, ev: f.ev });      // (build 57: thatch catches more readily than shingles)
       }
       if (f.h <= 0) {
         const i = IX(f.x, f.z); L.burnt[i] = 200; L.fert[i] = Math.min(255, L.fert[i] + 30); C.stir(i); C.dirty.add(i);
         const before = S.trees.length; S.trees = S.trees.filter((t) => !(Math.floor(t.x) === f.x && Math.floor(t.z) === f.z)); if (S.blaze) S.blaze.n += before - S.trees.length; if (before !== S.trees.length) C.treeRev++;
         const b = L.occ[i] > 0 && S.buildings.find((x) => x.id === L.occ[i]);
-        if (b && b.kind !== 'hearth') { const v = village(b.v), inside = S.people.filter((p) => p.in === b.id || (p.io && p.io[0] === b.id)); C.razed(b); if (S.blaze) S.blaze.huts++; emit('fire', `The ${b.kind} in ${v.name} burned down.`, { v: v.id, x: b.x, z: b.z, because: [f.ev], w: 3 }); for (const p of C.members(v)) if (p.home === b.id) { p.home = 0; think(p, 'burnt out', -0.2, 30 * DAY, f.ev); gripe(p, 'roof', 1.2, f.ev); } for (const p of inside) { if (chance(S, 0.25)) C.wound(p, between(S, 0.3, 0.9), 'in the fire', f.ev, 'arm'); if (!p.gone) C.drop(p); } }
+        if (b && b.kind !== 'hearth' && b.kind !== 'cellar') { const v = village(b.v), inside = S.people.filter((p) => p.in === b.id || (p.io && p.io[0] === b.id)); C.razed(b); if (S.blaze) S.blaze.huts++; emit('fire', `The ${b.kind} in ${v.name} burned down.`, { v: v.id, x: b.x, z: b.z, because: [f.ev], w: 3 }); for (const p of C.members(v)) if (p.home === b.id) { p.home = 0; think(p, 'burnt out', -0.2, 30 * DAY, f.ev); gripe(p, 'roof', 1.2, f.ev); } for (const p of inside) { if (chance(S, 0.25)) C.wound(p, between(S, 0.3, 0.9), 'in the fire', f.ev, 'arm'); if (!p.gone) C.drop(p); } }
       }
     }
     S.fires = S.fires.filter((f) => f.h > 0).concat(next); for (const f of next) C.dirty.add(IX(f.x, f.z));
@@ -277,18 +277,21 @@ export function installWild(C) {
     for (const v of S.villages) {
       const flock = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone);
       // A village that has lost its flock, or nearly, buys from the drovers who come through in spring and at the back end, if it has corn or cloth to pay with.
-      if ((doy === 20 || doy === 200) && v.pop >= 6 && flock.length < 3 && S.t - v.founded > 60 * DAY) {
+      // (build 73, the second land) a settlement with a shepherd among its grown people (C.flockWant) buys ewes of the drover
+      // while it has corn or cloth to pay and keeps fewer than it could carry through the winter: six at a visit at the most
+      const two = S.gen >= 2, keep = two ? C.flockKeep(v) : 12, upTo = two && flock.length >= 3 ? Math.min(C.flockWant(v), flock.length + 6) : 3;
+      if ((doy === 20 || doy === 200) && v.pop >= 6 && flock.length < upTo && S.t - v.founded > 60 * DAY) {
         const st = v.stock; let got = 0, paid = '';
-        for (let i = flock.length; i < 3; i++) { if (st.grain - 60 >= v.pop * 40) { st.grain -= 60; paid = 'corn'; } else if (st.cloth >= 2) { st.cloth -= 2; paid = paid || 'cloth'; } else break; flock.push(spawn('sheep', v.px + between(S, -1, 1), v.pz + between(S, -1, 1), { v: v.id, sex: flock.some((a) => a.sex === 'm') ? 'f' : 'm', born: S.t - between(S, 1.5, 3) * YEAR, shorn: true })); got++; }
-        if (got) emit('trade', `${v.name} bought ${got === 1 ? 'a sheep' : `${got} sheep`} from a drover, for ${paid}.`, { v: v.id, w: 1 });
+        for (let i = flock.length; i < upTo; i++) { if (st.grain - 60 >= v.pop * 40) { st.grain -= 60; paid = 'corn'; } else if (st.cloth >= 2) { st.cloth -= 2; paid = paid || 'cloth'; } else break; flock.push(spawn('sheep', v.px + between(S, -1, 1), v.pz + between(S, -1, 1), { v: v.id, sex: flock.some((a) => a.sex === 'm') ? 'f' : 'm', born: S.t - between(S, 1.5, 3) * YEAR, shorn: true })); got++; }
+        if (got) emit('trade', `${v.name} bought ${got === 1 ? 'a sheep' : `${got} sheep`} from a drover, for ${paid}.`, { v: v.id, w: 1, ...(two ? { d: { n: got, flock: flock.length, want: upTo } } : {}) });
       }
       if (!flock.length) continue;
       const ram = flock.some((a) => a.sex === 'm' && ageOf(a) >= 0.6); let carrying = flock.filter((a) => a.due).length;
       if (doy === 214 && !ram && v.pop > 0) { spawn('sheep', v.px, v.pz, { v: v.id, sex: 'm', born: S.t - 2 * YEAR }); v.stock.cloth = Math.max(0, v.stock.cloth - 2); emit('trade', `${v.name} bartered with a drover for a ram: the flock had none.`, { v: v.id, w: 1 }); }
       for (const a of flock) {
         const age = ageOf(a);
-        if (a.due && S.t >= a.due) { a.due = 0; for (let i = age >= 2.5 && chance(S, 0.3) ? 2 : 1; i > 0; i--) young(a, { v: v.id, shorn: true }); if (v.lambed !== cal.year && v.pop > 0) { v.lambed = cal.year; emit('lamb', `The first lamb of the year was born at ${v.name}.`, { v: v.id, x: a.x, z: a.z, w: 1 }); } }
-        if (doy >= 215 && doy <= 245 && a.sex === 'f' && age >= 1.4 && !a.due && (ram || doy > 214) && flock.length + carrying < 15 && chance(S, 0.15)) { a.due = S.t + between(S, 144, 152) * DAY; carrying++; }
+        if (a.due && S.t >= a.due) { a.due = 0; for (let i = age >= 2.5 && chance(S, two && C.flockTended(v) ? 0.5 : 0.3) ? 2 : 1; i > 0; i--) young(a, { v: v.id, shorn: true }); if (v.lambed !== cal.year && v.pop > 0) { v.lambed = cal.year; emit('lamb', `The first lamb of the year was born at ${v.name}.`, { v: v.id, x: a.x, z: a.z, w: 1 }); } }
+        if (doy >= 215 && doy <= 245 && a.sex === 'f' && age >= 1.4 && !a.due && (ram || doy > 214) && flock.length + carrying < keep + 3 && chance(S, 0.15)) { a.due = S.t + between(S, 144, 152) * DAY; carrying++; }
         let p = age < 0.5 ? 0.0004 : age < 8 ? 0.00008 : 0.00008 + (age - 8) * 0.001; if (winter && !v.has.pen) p *= 2.5;
         if (age > 14 || chance(S, p)) die(a, false);
       }
@@ -297,7 +300,7 @@ export function installWild(C) {
         const live = flock.filter((a) => !a.gone).sort((a, b) => a.born - b.born || a.id - b.id), keepRam = best(live.filter((a) => a.sex === 'm' && ageOf(a) >= 0.6), (a) => -Math.abs(ageOf(a) - 3)); let n = 0, meat = 0;
         const kill = (a) => { a.leg = null; a.gone = true; C.sweep = true; n++; meat += ageOf(a) < 1 ? 9 : 16; };
         for (const a of live) if (a.sex === 'm' && a !== keepRam && ageOf(a) >= 0.5) kill(a);
-        for (const a of live) if (!a.gone && a.sex === 'f' && (ageOf(a) > 8 || live.length - n > 12)) kill(a);
+        for (const a of live) if (!a.gone && a.sex === 'f' && (ageOf(a) > 8 || live.length - n > keep)) kill(a);
         if (n) { v.stock.meat += meat; emit('cull', `${v.name} killed ${n === 1 ? 'a sheep' : `${n} sheep`} for the winter's meat.`, { v: v.id, w: 1 }); }
       }
     }
@@ -392,7 +395,7 @@ export function installWild(C) {
     return e;
   }
   Object.assign(C.inc, {
-    stranger: (v) => arrive(v, ...edge(v), 1 + Math.floor(rnd(S) * 3)),
+    stranger: (v) => arrive(v, ...edge(v), 1 + Math.floor(((S.gen || 1) >= 2 ? rndOf(S, 'tell') : rnd(S)) * 3)),
     trader: (v) => {
       const give = best(Object.keys(C.SURPLUS).filter((r) => C.surplus(v, r) >= 4), (r) => C.surplus(v, r)); if (!give) return 0;
       const foodish = give === 'grain' || give === 'bread' || give === 'meat' || give === 'fish' || give === 'berries', want = v.stock.tools < 1 + v.pop * 0.15 ? 'tools' : C.foodDays(v) < 40 && !foodish ? 'grain' : 'cloth', n = Math.min(foodish ? 200 : 14, Math.floor(C.surplus(v, give)));

@@ -400,7 +400,7 @@ export function installWork(C) {
       }
       case 'farfell': case 'farhaul': case 'camp': return C.farJob(p, v, job);
       case 'join': case 'nets': case 'upkeep': case 'gate': case 'stall': return C.mootJob(p, v, job);      // (build 71, the second land: moot.js)
-      case 'share': case 'kingift': case 'keep': case 'mow': case 'specgift': return C.worksJob(p, v, job);      // (build 65.1: specgift)      // (build 65, the second land: works.js)
+      case 'share': case 'kingift': case 'keep': case 'mow': case 'specgift': case 'herd': return C.worksJob(p, v, job);      // (build 65.1: specgift)      // (build 65, the second land: works.js)
       // (build 62) a tent struck, or patched: at its door, the pegs pulled and the canvas rolled; or a needle through it
       case 'strike': { const b = building(job.id); if (!b || !b.strike || b.kind !== 'tent') return null; return [go(b.x + 1, b.z + 2.4), ['face', b.x + 1, b.z + 1], ['do', 480, 'strike'], ['fx', 'tentstrike', b.id]]; }
       case 'patch': { const b = building(job.id); if (!b || b.patch || b.kind !== 'tent') return null; return [go(b.x + 1, b.z + 2.4), ['face', b.x + 1, b.z + 1], ['do', 1200, 'sew'], ['fx', 'tentpatch', b.id]]; }

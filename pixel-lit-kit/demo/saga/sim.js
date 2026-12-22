@@ -32,7 +32,7 @@ export { LEVELS, room, lvOf } from './standing.js?b=72';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
-const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier', keep: 'Steward', join: 'Joiner', nets: 'Net-maker', shear: 'Shearer', gate: 'Gatekeeper' };
+const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', mason: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier', keep: 'Steward', join: 'Joiner', nets: 'Net-maker', shear: 'Shearer', gate: 'Gatekeeper' };
 const PARTS = ['arm', 'leg', 'hand', 'eye', 'chest', 'head', 'foot', 'shoulder'];
 const EAT = ['bread', 'berries', 'meat', 'fish', 'grain'];                    // from the store when the pot is empty: what needs no cooking first
 

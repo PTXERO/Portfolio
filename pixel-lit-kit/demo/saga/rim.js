@@ -146,7 +146,14 @@ export function installRim(C) {
   const tileAt = (x, z) => LAND().tileAt(x, z);
   // where on a far piece a fire would be: the grass nearest its middle (for the open water, the grass nearest the water);
   // with the soil and the walk to water there
+  // (build 73: the ground past the edge does not change until it is lived on, so where a fire would stand on a far piece is
+  // worked out once for each piece and kept here, outside the world: the same answer every time, without the work)
+  const siteMemo = new Map();
   function siteIn(r, water) {
+    const key = `${r.cx},${r.cz},${water ? 1 : 0}`; if (siteMemo.has(key)) { const m = siteMemo.get(key); return m ? { ...m } : null; }
+    const s = siteIn0(r, water); if (siteMemo.size > 400) siteMemo.clear(); siteMemo.set(key, s ? { ...s } : null); return s;
+  }
+  function siteIn0(r, water) {
     const p = LAND().piece(r.cx, r.cz), mx = p.x0 + CH / 2, mz = p.z0 + CH / 2; let best = null;
     for (let i = 0; i < CH * CH; i++) {
       if (p.kind[i] !== GRASS) continue;

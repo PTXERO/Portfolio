@@ -113,6 +113,7 @@ export function installFar(C) {
   const thin = (v) => reach(v) < 10 + v.pop;
 
   // --- why a village sends scouts ------------------------------------------------------------------------------------
+  const FAR_LOOK = 18;
   function reasons(v) {
     const out = [], r = reach(v), woods = known(v).filter((x) => x.wood >= 12);
     if (thin(v) && !woods.length) out.push(['wood', r ? `only ${num(r)} grown ${r === 1 ? 'tree stands' : 'trees stand'} within easy reach of ${v.name}` : `no grown tree stands within easy reach of ${v.name}`]);
@@ -124,7 +125,9 @@ export function installFar(C) {
     // (build 65.1, the second land: a settlement grown to its room, every household roofed, with no ground it could send a
     // party to, sends scouts to find some, as pressing() would send founders: town.js)
     // (build 69.1: "its room" here is the founding room, never more than a Hamlet's 30, at any standing: standing.js)
-    if (S.gen >= 2 && C.rimGround && !out.length) { const pop = C.members(v).length; if (pop >= Math.max(18, C.foundRoom(v)) && !C.foundGround(v)) out.push(['many', `${v.name} has grown to ${num(pop)} people`]); }
+    // (build 73: from eighteen at any standing. A settlement with no ground known that a party could go to looks for some
+    // before it is full, so that its first party does not wait on the count: the ground is known by the time it presses)
+    if (S.gen >= 2 && C.rimGround && !out.length) { const pop = C.members(v).length; const day = Math.floor(S.t / 24); if (pop >= FAR_LOOK && (!v.fg || v.fg[0] !== day)) v.fg = [day, C.foundGround(v) ? 1 : 0]; if (pop >= FAR_LOOK && !v.fg[1]) out.push(['many', `${v.name} has grown to ${num(pop)} people`]); }
     return out;
   }
   const fit = (q, v) => q.age >= 18 && q.age < 46 && !q.gone && !q.sick && !q.lost && !q.far && q.id !== v.head && !q.preg && !q.settling && !q.wounds.some((w) => w.sev > 0.4) && !q.kids.some((id) => { const k = C.living(id); return k && k.age < 2; });

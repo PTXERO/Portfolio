@@ -307,6 +307,8 @@ rule('heave-who', { kind: 'event', sev: 'false', tpl: '(chronicle) {A}, {B} and 
 rule('indoors-why', { kind: 'event', sev: 'false', tpl: 'sit in the hall a while · it was raining, and the hall had a roof / tell {T} · {P} was there in the hall / Going to sit in the hall, out of the rain. / Sitting in the hall. / Keeping {F}. In the hall, out of the snow. / join the feast · all {V} was gathering in the hall, out of the rain / Going to tell {T} in the hall, out of the rain: ... / Telling {T} to N in the hall. / Told {T} in the hall.', claim: 'the settlement has raised and dedicated that second work, and it stands; the weather is what is said as it is said (rain; snow; cold: clear and under -2 degrees); one said to be in it is under its roof' });
 rule('split-sent', { kind: 'event', sev: 'false', tpl: '(the fire) "A party went out from {V} only four months ago. No other goes before a year has passed. Better to build here." / "There is free ground ..." / The restless carried it / (chronicle) {P} walked out from {V} to look at the ground', claim: '(build 69, the second land) a settlement that sent a party under a year ago sends no other: the wait said is the whole days (months) since that party left; nobody at its fire says "There is free ground" meanwhile, the restless do not carry it, and no scout walks out from it' });
 rule('raise-said', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} raised its granary and is a Hamlet now. Room for 30: the granary holds a winter\'s corn for 30. {P} tipped the first sack into the bins. Guests came from {U}.', claim: 'the work stands finished; {V} is a Hamlet now and was a Camp; {P} stood at the work as the rite was done; each guest settlement thinks well of {V} or gave to the work' });
+rule('prowl-gate', { kind: 'event', sev: 'false', tpl: '(chronicle) Wolves came down on {V} in the night and went round its moat. The gate was barred ({P} had barred it), and they could not get at the flock inside. / The pack was at the gate of {V} again in the night. {P} had barred it, and the flock inside the palisade was not touched. / ... and they found no way in. / ... and they could not get in.', claim: 'it is night; a wolf is within ten tiles of the settlement\'s own dedicated ring, whose gate is barred, by {P} if one is named; "the flock inside" only with a sheep of the settlement inside the ring, the other wording only where it keeps no sheep; "again" only where the pack has been at that gate before' });
+rule('work-let-go', { kind: 'event', sev: 'false', tpl: '(chronicle) The hall at {V} stands neglected: {V} has been too few to keep it up, fourteen where it gave room for forty-eight, and its yearly mending was not done. {V} is a Hamlet again, with room for 30, until it is mended.', claim: 'the work stands; the people of the settlement are the number said, under 45 in 100 of the room the work gave; it was last mended (or dedicated) more than a year and thirty days ago; and the settlement holds the standing said' });
 rule('reserve-open', { kind: 'event', sev: 'false', tpl: '(chronicle) {V} opened the granary: the store was empty in the 3rd week of winter. / {V} began to feed the flock from the hay barn in the 2nd week of winter: N sheep, and hay for about D days.', claim: 'the store held under a measure of food as it was opened, and the week and season are the calendar\'s; the flock is fed out only in winter, and N and D are the flock and the hay as they were' });
 rule('steward-tally', { kind: 'event', sev: 'false', tpl: '(a thought) The granary holds N measures of grain: about D days for E. / The barn holds N bundles of hay: enough for about D days for S sheep.', claim: 'N is what is kept in the work, E who eat at that settlement, S its sheep, and D follows from them' });
 rule('hay-said', { kind: 'event', sev: 'false', tpl: '(a job) mow hay for the barn · it is the hay month, and the barn holds hay for D days for S sheep / (chronicle) a household\'s share of hay', claim: 'hay is mown and a share of it given only in the hay month (days 100 to 200 of the year); D and S are the barn\'s hay and the flock as they are' });
@@ -927,6 +929,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     [/^([^,]+?) is short of roofs/, (q, m, x) => (m[1] !== x.v.name ? ['not-theirs', m[1]] : x.v.cond.crowd ? null : ['not-crowded', `${x.v.name} is not short of roofs`])],
     [/^the store at ([^,]+?) holds (\S+) days' food/, (q, m, x) => (m[1] !== x.v.name ? ['not-theirs', m[1]] : wordNum(m[2]) === fd43(x.v) ? null : ['wrong-days', `${fd43(x.v)} days' food`])],
     [/^([^,]+?) has grown to (\S+) people/, (q, m, x) => { const n = S.people.filter((r) => !r.gone && r.village === x.v.id).length; return m[1] !== x.v.name ? ['not-theirs', m[1]] : wordNum(m[2]) === n ? null : ['wrong-count', `${n} live there`]; }],    // (build 65) a trip the restless carried at the fire: the debate on record whose outcome was to go and look
+    // (build 73) a first party sent on plenty: eighteen and more, sixty days' food and more, and no party ever sent
+    [/^([^,]+?) is (\S+) strong with (a hundred|\S+) days' food put by and has never sent a party out/, (q, m, x) => { const n = S.people.filter((r) => !r.gone && r.village === x.v.id).length, d = fd43(x.v); return m[1] !== x.v.name ? ['not-theirs', m[1]] : wordNum(m[2]) !== n || n < 18 ? ['wrong-count', `${n} live there`] : Math.abs(wordNum(m[3]) - d) > 1 || d < 59 ? ['wrong-days', `${d} days' food`] : x.v.lastSplit && x.v.lastSplit !== x.v.founded && !(x.trip && x.trip.end) ? ['sent-before', `${x.v.name} has sent a party`] : null; }],
     [/^the restless at ([^,]+?) carried it at the fire/, (q, m, x) => (m[1] !== x.v.name ? ['not-theirs', m[1]] : x.trip && x.trip.deb && (!S.events.some((e) => e.id === x.trip.deb) || S.events.some((e) => e.id === x.trip.deb && e.type === 'debate' && e.d && e.d.out === 'leave')) ? null : ['not-carried', `no debate at ${x.v.name}'s fire sent ${q.name} out`])],
     // (build 65.1) what the settlement wants, or whom it has, and the ground having it: rim.js; the ground the trip went to
     [/^there is (.+?) there for the (\S+) (fishers|herders|farmers) of ([^,]+)/, (q, m, x) => (!x.trip ? ['no-trip', 'no trip on record'] : chkSpecWhy651(S, C, x.v, m[0], x.trip.x, x.trip.z))],
@@ -2214,6 +2218,100 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if ((m[2] || m[4]) !== `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`) return ['where', `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`];
       return m[1] && !(v.rf && v.rf[2] === p.id) ? ['not-finder', JSON.stringify(v.rf || null)] : null;
     }
+    // (build 73) the rest of what is said at the fire: what happened here of late, and what is answered by tie and temper
+    {
+      const kin73 = (a, b) => !!a && !!b && (kinTo(a, b) || C.kin(a, b) || C.kin(b, a)), nameIn = (e, n) => (e.who || []).some((id) => C.anyone(id)?.name === n), kidsU12 = (x) => (x.kids || []).map((id) => C.living(id)).filter((c) => c && c.age < 12).length;
+      const anyHere = (n) => named(n) || S.people.find((x) => x.name === n && x.village === v.id), CR73 = { Joiner: ['join', 'craft'], 'Net-maker': ['nets', 'craft'], Shearer: ['shear', 'herd'], Gatekeeper: ['gate', 'guard'], Mason: ['mason', 'mine'] };
+      const ageOk = (w, lim) => p.age >= lim - 0.05 && [Math.floor(p.age), Math.floor(p.age) - 1].some((x) => NUM(x) === w);
+      if ((m = words.match(new RegExp(`^(\\S+) and (I|\\S+) came to blows ${AGO72}\\.( I would do it again\\.| I am sorry for it now\\.)?$`)))) {
+        const e = evs('brawl').find((x) => agoOk(m[3], x.t) && nameIn(x, m[1]) && (m[2] === 'I' ? x.who.includes(p.id) : nameIn(x, m[2]))); if (!e) return ['no-brawl', 'no such fight here then'];
+        return m[4] && / again/.test(m[4]) && !(p.g.nerve > 0.7) ? ['not-bold', f1(p.g.nerve)] : m[4] && /sorry/.test(m[4]) && !(p.g.warm > 0.6) ? ['not-warm', f1(p.g.warm)] : null;
+      }
+      if ((m = words.match(new RegExp(`^The moot sat ${AGO72}, (\\S+) of us there\\.(?: (.+))?$`)))) {
+        const e = evs('moot').find((x) => agoOk(m[1], x.t) && x.d && NUM(x.d.there) === m[2]); if (!e) return ['no-moot', `no moot of ${m[2]} at ${v.name} then`]; if (!m[3]) return null;
+        for (const c of e.d.cases || []) { const X = C.anyone(c[0]), Y = C.anyone(c[1]); if (!X || !Y) continue;
+          const want = Y.id === p.id ? (c[3] ? `I said sorry to ${X.name} before them all, and it was ${c[4] ? 'taken' : 'not taken'}.` : `I would not say sorry to ${X.name}, and I will not.`) : X.id === p.id ? `${Y.name} ${c[3] ? 'said sorry to me' : 'would not say sorry to me'} before them all.` : `${Y.name} answered to ${X.name} there, and ${c[3] ? 'said sorry' : 'would not say sorry'}.`;
+          if (want === m[3]) return null; }
+        return ['moot-case', `no such answer at that moot: "${m[3]}"`];
+      }
+      if ((m = words.match(new RegExp(`^It was market day at (\\S+) ${AGO72}\\.(?: (\\S+) of us went round it\\.)?$`)))) { const e = evs('market').find((x) => agoOk(m[2], x.t)); return e && m[1] === v.name && (!m[3] || (e.d && NUM(e.d.n) === m[3].toLowerCase())) ? null : ['no-market', `no such market at ${v.name} then`]; }
+      if ((m = words.match(new RegExp(`^I came out of the wild ${AGO72}, and (\\S+) gave me a place at its fire\\.$`)))) return m[2] === v.name && evs('stranger').some((x) => agoOk(m[1], x.t) && x.who.includes(p.id)) ? null : ['no-stranger', p.name];
+      if ((m = words.match(new RegExp(`^(\\S+) came out of the wild ${AGO72} and asked for a place at our fire\\.$`)))) return evs('stranger').some((x) => agoOk(m[2], x.t) && C.anyone(x.who[0])?.name === m[1]) ? null : ['no-stranger', m[1]];
+      if ((m = words.match(new RegExp(`^A trader stopped at (\\S+) ${AGO72}: (.+)\\.$`)))) return m[1] === v.name && evs('trader').some((x) => agoOk(m[2], x.t) && x.text.includes(`: ${m[3]}, and the news`)) ? null : ['no-trader', 'no such trader here then'];
+      if ((m = words.match(new RegExp(`^The harvest is in, ${AGO72}: (\\d+) measures of grain\\.$`)))) return evs('harvest').some((x) => agoOk(m[1], x.t) && x.text.includes(`brought in ${m[2]} measures of grain`)) ? null : ['no-harvest', 'no such harvest here then'];
+      if ((m = words.match(new RegExp(`^(I|\\S+) put (.+?) to the fire ${AGO72}, and it was (agreed|not agreed)\\.$`)))) return evs('debate').some((x) => agoOk(m[3], x.t) && x.d && x.d.work && C.WORKS[x.d.work] && C.WORKS[x.d.work].a === m[2] && (m[1] === 'I' ? x.d.by === p.id : C.anyone(x.d.by)?.name === m[1]) && (x.d.out === 'agreed') === (m[4] === 'agreed')) ? null : ['no-debate', 'no such thing put to the fire here then'];
+      if ((m = words.match(new RegExp(`^We went on lean rations ${AGO72}: the store would last (\\d+) days at full bowls\\.$`)))) return v.cond.ration && evs('ration').some((x) => x.id === v.cond.ration && agoOk(m[1], x.t) && x.d && String(x.d.days) === m[2]) ? null : ['no-ration', `${v.name} is not on lean rations since then`];
+      if ((m = words.match(/^They have taken to calling (me|\S+) "(.+)"\.$/))) return evs('epithet').some((x) => x.text.includes(`"${m[2]}"`) && (m[1] === 'me' ? x.who.includes(p.id) : C.anyone(x.who[0])?.name === m[1])) ? null : ['no-name', 'no such name given here of late'];
+      if ((m = words.match(new RegExp(`^I killed a wolf ${AGO72}\\.( Let the pack remember it\\.)?$`)))) return !evs('wolfkill').some((x) => agoOk(m[1], x.t) && x.who.includes(p.id)) ? ['no-wolf', p.name] : m[2] && !(p.g.nerve > 0.6) ? ['not-bold', f1(p.g.nerve)] : null;
+      if ((m = words.match(new RegExp(`^(\\S+) killed a wolf ${AGO72}\\.$`)))) return evs('wolfkill').some((x) => agoOk(m[2], x.t) && C.anyone(x.who[0])?.name === m[1]) ? null : ['no-wolf', m[1]];
+      if ((m = words.match(new RegExp(`^We bought (a sheep|\\d+ sheep) from a drover ${AGO72}\\.$`)))) return evs('trade').some((x) => agoOk(m[2], x.t) && x.text.includes(`bought ${m[1]} from a drover`)) ? null : ['no-drover', 'no such buying here then'];
+      if ((m = words.match(/^(\S+) looks to (me|\S+) now\.$/))) return m[1] === v.name && (m[2] === 'me' ? v.head === p.id : C.anyone(v.head)?.name === m[2]) ? null : ['head', `${v.name} looks to ${C.anyone(v.head)?.name}`];
+      if ((m = words.match(/^I am the (Joiner|Net-maker|Shearer|Gatekeeper|Mason) of (\S+)\.( It is my craft, and I am proud of it\.)?$/))) return !(m[2] === v.name && v.craft && v.craft[CR73[m[1]][0]] === p.id) ? ['no-craft', JSON.stringify(v.craft || null)] : m[3] && !(p.g.zest > 0.6) ? ['not-proud', f1(p.g.zest)] : null;
+      if ((m = words.match(/^It is (a year|\S+ years) since my (mother|father|child|husband|wife) (\S+) died\.$/))) {
+        const ids = m[2] === 'mother' ? [p.mother] : m[2] === 'father' ? [p.father] : m[2] === 'child' ? p.kids || [] : [p.spouse], d = ids.map((id) => S.dead[id]).find((x) => x && x.name === m[3] && x.cause !== 'left');
+        if (!d) return ['no-such-dead', `${p.name} has no dead ${m[2]} called ${m[3]}`]; const days = Math.floor((S.t - d.died) / 24), yrs = Math.floor(days / 365);
+        if ((m[2] === 'wife') !== (d.sex === 'f') && (m[2] === 'wife' || m[2] === 'husband')) return ['which', `${d.name} was a ${d.sex === 'f' ? 'wife' : 'husband'}`];
+        return yrs >= 1 && days - yrs * 365 <= 4 && (yrs === 1 ? 'a year' : `${NUM(yrs)} years`) === m[1] ? null : ['when', `${d.name} died ${days} days ago`];
+      }
+      if ((m = words.match(/^I remember (her|him)\.$/))) { const d = T.f && S.dead[T.f.dead]; return d && (d.sex === 'f') === (m[1] === 'her') && p.born < d.died - 6 * 8760 + 1 && d.village === p.village ? null : ['not-known', d ? `${p.name} was ${f1((d.died - p.born) / 8760)} when ${d.name} died` : 'nobody named']; }
+      if (words === 'It is a bitter night.') return S.weather.temp < 0 ? null : ['not-bitter', f1(S.weather.temp)];
+      if ((m = words.match(/^(\S+) has the (\S+)\.$/))) { const y = anyHere(m[1]); return y && y.sick && y.sick.k === m[2] ? null : ['not-sick', `${m[1]}: ${y && y.sick ? y.sick.k : 'well'}`]; }
+      // answers
+      if (words === 'You look as if you had not slept since.') return q.need.rest < 0.6 && p.g.zest > 0.6 && reg(p, q) > 0.3 ? null : ['tease', `${q.name}'s rest ${f1(q.need.rest)}, zest ${f1(p.g.zest)}, regard ${f1(reg(p, q))}`];
+      if ((m = words.match(/^(\S+) is my kin, and I am glad of (?:her|him)\.$/))) { const c = S.people.find((x) => !x.gone && x.name === m[1] && x.age < 0.1 && kin73(p, x)); return c ? null : ['not-kin', m[1]]; }
+      if ((m = words.match(/^I am (\S+)\. My own turn cannot be far off\.$/))) return ageOk(m[1], 55) ? null : ['age', f1(p.age)];
+      if ((m = words.match(/^I am (\S+)\. My walking is done\.$/))) return ageOk(m[1], 50) ? null : ['age', f1(p.age)];
+      if (words === 'That was well done.') return (kin73(p, q) || reg(p, q) > 0.3) && evs('wolfkill').some((x) => x.who.includes(q.id)) ? null : ['not-so', q.name];
+      if (words === 'Let them come. I have a hunter\'s hand.') return p.skill.hunt >= 4.9 && p.g.nerve > 0.5 ? null : ['no-hunter', f1(p.skill.hunt)];
+      if ((m = words.match(/^My own kin (\S+) went with them\. The fire is quieter for it\.$/))) return evs('exodus').some((x) => x.who.map((id) => C.anyone(id)).some((o) => o && o.name === m[1] && kin73(p, o))) ? null : ['not-kin', m[1]];
+      if (words === 'I worked on it with my own hands.') return S.buildings.some((b) => b.v === v.id && b.common && b.by && b.by[p.id]) ? null : ['no-hand', p.name];
+      if ((m = words.match(/^Then say it to (\S+), not to me\.$/))) { const y = named(m[1]); return y && p.g.honest > 0.7 && !kin73(p, y) && reg(p, y) <= 0.3 && reg(p, y) >= -0.3 && reg(q, y) < -0.25 ? null : ['not-so', m[1]]; }
+      if ((m = words.match(/^(\S+) (is my kin|has been a friend to me)\. I take (?:her|his) part in it\.$/))) { const y = anyHere(m[1]); return y && evs('brawl').some((x) => x.who.includes(y.id)) && (m[2] === 'is my kin' ? kin73(p, y) : reg(p, y) > 0.3) ? null : ['no-part', m[1]]; }
+      if (words === 'Blows mend nothing.') return p.g.warm > 0.6 ? null : ['not-warm', f1(p.g.warm)];
+      if (words === 'A fight clears the air.') return p.g.nerve > 0.7 ? null : ['not-bold', f1(p.g.nerve)];
+      if ((m = words.match(/^(\S+) has been a friend to me\. I will not hear (?:her|him) blamed\.$/))) { const y = anyHere(m[1]); return y && reg(p, y) > 0.3 && evs('moot').some((x) => (x.d.cases || []).some((c) => c[1] === y.id && !c[3])) ? null : ['not-so', m[1]]; }
+      if (words === 'It was heard fairly, before us all.') return p.g.honest > 0.7 && evs('moot').length ? null : ['not-so', f1(p.g.honest)];
+      if (words === 'You are welcome at it.') return p.g.warm > 0.5 && evs('stranger').some((x) => x.who.includes(q.id)) ? null : ['not-so', f1(p.g.warm)];
+      if (words === 'Another pair of hands is welcome here.') return p.g.warm > 0.6 ? null : ['not-warm', f1(p.g.warm)];
+      if (words === 'More mouths, and the store no fuller.') return p.g.warm < 0.4 ? null : ['warm', f1(p.g.warm)];
+      if ((m = words.match(/^The store holds (\S+) days' food as we sit here\.$/))) { const d = Math.floor(C.foodDays(v)); return [-3, -2, -1, 0, 1, 2, 3].some((k) => d + k >= 0 && NUM(d + k) === m[1]) ? null : ['store', `${d} days' food`]; }
+      if (words === 'My belly says the same.') return p.need.food < 0.4 && v.cond.famine ? null : ['not-hungry', f1(p.need.food)];
+      if ((m = words.match(/^(\S+) is my kin\. I fear for (?:her|him)\.$/))) { const y = anyHere(m[1]); return y && kin73(p, y) && (y.sick || y.wounds.length || evs('accident').some((x) => x.who.includes(y.id))) ? null : ['not-so', m[1]]; }
+      if (words === 'I know a little of healing.') return p.skill.heal >= 3.9 ? null : ['no-healer', f1(p.skill.heal)];
+      if ((m = words.match(/^I spoke (for it|against it, and I think the same still|against it, and the fire was with me)\.$/))) return evs('debate').some((x) => x.d && (x.d.voices || []).some((o) => o[0] === p.id && o[1] === (m[1] === 'for it' ? 'f' : 'a')) && (m[1] === 'for it' || (x.d.out === 'agreed') === /still$/.test(m[1]))) ? null : ['no-voice', p.name];
+      if (words === 'It was agreed all the same.') return evs('debate').some((x) => x.d && x.d.out === 'agreed') ? null : ['not-agreed', v.name];
+      if (words === 'It suits you.') return reg(p, q) > 0.3 && evs('epithet').some((x) => x.who.includes(q.id)) ? null : ['not-so', q.name];
+      if ((m = words.match(/^I will go on calling you (\S+)\.$/))) return m[1] === q.name && reg(p, q) < 0.05 && evs('epithet').some((x) => x.who.includes(q.id)) ? null : ['not-so', q.name];
+      if (words === 'More to watch at grass. I do not mind it.') return p.skill.herd >= 3.9 ? null : ['no-shepherd', f1(p.skill.herd)];
+      if (words === 'I am glad of it.') return reg(p, q) > 0.3 && v.head === q.id ? null : ['not-so', q.name];
+      if ((m = words.match(/^(\S+) has been a friend to me\. I am glad of it\.$/))) { const y = named(m[1]); return y && reg(p, y) > 0.3 && v.head === y.id ? null : ['not-so', m[1]]; }
+      if (words === 'My bones knew it before the sky did.') return p.age >= 50 && S.weather.temp < 0.5 ? null : ['not-so', f1(p.age)];
+      if (words === 'I am cold through too.') return p.need.warm < 0.4 ? null : ['not-so', f1(p.need.warm)];
+      if (words === 'I have the better hand at it, craft or no craft.') return Object.values(CR73).some(([k, sk]) => v.craft && v.craft[k] === q.id && p.skill[sk] > q.skill[sk]) ? null : ['not-better', p.name];
+      if ((m = words.match(/^(\S+) is the better for it\.$/))) return m[1] === v.name && reg(p, q) > 0.3 && v.craft && Object.values(v.craft).includes(q.id) ? null : ['not-so', q.name];
+      if (words === 'I am glad for you.') return (kin73(p, q) || reg(p, q) > 0.3) && q.preg ? null : ['not-so', q.name];
+      { const ct = C.courtOf && C.courtOf(q), o = ct && C.anyone(ct.a === q.id ? ct.b : ct.a);
+        if (words === 'I am glad for you both.') return reg(p, q) > 0.3 && o ? null : ['not-so', q.name];
+        if ((m = words.match(/^(\S+) is my kin\. Be good to (?:her|him)\.$/))) return o && o.name === m[1] && kin73(p, o) ? null : ['not-so', m[1]];
+        if ((m = words.match(/^You could do better than (\S+)\.$/))) return o && o.name === m[1] && reg(p, o) < -0.3 ? null : ['not-so', m[1]]; }
+      if (words === 'Nor have I a roof.') return !hm ? null : ['has-roof', hm.kind];
+      if (words === 'We are under canvas too.') return hm && hm.kind === 'tent' ? null : ['no-tent', hm ? hm.kind : 'no home'];
+      if (words === 'There is stew in the pot.') return (v.stock.stew || 0) >= 1 ? null : ['no-stew', f1(v.stock.stew || 0)];
+      if (words === 'I could do the day over again.') return p.need.rest > 0.7 ? null : ['tired', f1(p.need.rest)];
+      if (words === 'I had not heard it said.') return Object.values(p.fh || {}).some((t) => Math.abs(S.t - t) < 0.06) ? null : ['had-heard', 'nothing new was told to them at the fire just now'];
+      if (words === 'You have no children to fear for.') return kidsU12(p) > 0 && kidsU12(q) === 0 ? null : ['children', `${kidsU12(p)} and ${kidsU12(q)} under twelve`];
+      if (words === 'I was a stranger at this fire once myself.') return p.born < v.founded && p.g.warm > 0.6 ? null : ['born-here', p.name];
+      if (words === 'Do not say so.') return kin73(p, q) || reg(p, q) > 0.3 ? null : ['no-tie', q.name];
+      if ((m = words.match(new RegExp(`^(.+), ${AGO72}\\.$`)))) return evs('accident').some((x) => x.text === `${m[1]}.` && agoOk(m[2], x.t)) ? null : ['no-accident', `nothing of the kind on record here then: "${m[1]}"`];
+    }
+    // (build 73) old walls, older than any fire: who came on them, where, and the name they were given
+    if ((m = words.match(/^(?:I came on old walls (.+?), and called the place (\S+)|There are old walls (.+?), at the place (\S+) called (\S+))\. Nobody living knows who raised them\.$/))) {
+      const x = S.villages.find((u) => u.name === (m[2] || m[5])); if (!x || !x.old || S.people.some((o) => !o.gone && o.village === x.id)) return ['not-old-walls', m[2] || m[5]];
+      if (!S.buildings.some((b) => b.v === x.id && b.kind === 'ruin')) return ['no-ruins', x.name];
+      if ((m[1] || m[3]) !== `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`) return ['where', `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`];
+      if (!v.rf || v.rf[0] !== x.id) return ['not-found', JSON.stringify(v.rf || null)];
+      return m[2] ? (v.rf[2] === p.id ? null : ['not-finder', JSON.stringify(v.rf)]) : C.anyone(v.rf[2])?.name === m[4] ? null : ['finder', `${C.anyone(v.rf[2])?.name} came on them`];
+    }
     return ['unknown', `words the checker does not know: "${words}"`];
   }
   // (build 72) mend-amends: a gift of berries or a word of sorry for how it began, as it is said (the world just before, o.pre)
@@ -2250,7 +2348,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const want = `The roofs of ${v.name} have fallen in: nobody has lived there since Year ${calendarOf(v.goneT).year}. ${n === 1 ? 'One ruin stands' : `${cap(NUM(n))} ruins stand`} where its fire was.`; return text === want ? null : ['words', `"${text}", want "${want}"`];
     }
     const { x, p } = o, rs = ruins(x); if (alive(x)) return ['lived-in', x.name]; if (!rs.some((b) => dist(p, [b.x + b.w / 2, b.z + b.d / 2]) <= 20.5)) return ['not-near', `${p.name} is ${f1(dist(p, [x.x, x.z]))} m from ${x.name}`];
-    const want = `${p.name} of ${v.name} came on old walls ${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}: the ruins of ${x.name}, where the last fire went out in Year ${calendarOf(x.goneT).year}. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap(NUM(rs.length))} roofless buildings still stand`} there.`;
+    // (build 73) walls older than the first fire of this world have no year: "older than any fire now burning", and the finder names the place
+    if (x.old && !(x.goneT < 0 && S.villages.every((u) => u.old || u.founded > x.goneT))) return ['not-older', `${x.name} emptied at ${x.goneT}`];
+    const want = x.old ? `${p.name} of ${v.name} came on old walls ${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}: the ruins of a settlement older than any fire now burning. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap(NUM(rs.length))} roofless buildings still stand`} there, and nobody living knows who raised them. ${p.name} called the place ${x.name}.`
+      : `${p.name} of ${v.name} came on old walls ${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}: the ruins of ${x.name}, where the last fire went out in Year ${calendarOf(x.goneT).year}. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap(NUM(rs.length))} roofless buildings still stand`} there.`;
     return text === want ? null : ['words', `"${text}", want "${want}"`];
   }
   // sorry-why: as it is weighed
@@ -2584,7 +2685,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (part === 'name') {
       const want = {
         founded: () => f.founded.length && a.base === `the year ${and47(f.founded)} ${f.founded.length > 1 ? 'were' : 'was'} founded`,
-        raised: () => f.raised.length && a.base === `the year ${f.raised[0][0]} raised its ${{ granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn', hall: 'hall', loft: 'net loft', barn: 'shearing barn' }[f.raised[0][1]]}`,      // (build 65)
+        raised: () => f.raised.length && a.base === `the year ${f.raised[0][0]} raised its ${{ granary: 'granary', smokehouse: 'smokehouse', fold: 'hay barn', hall: 'hall', loft: 'net loft', barn: 'shearing barn', cellar: 'stone cellar', mootring: 'moot ring' }[f.raised[0][1]]}`,      // (build 65)
         star: () => f.star && a.base === (f.star > 1 ? 'the year the stars fell' : 'the year the star fell'),
         raiding: () => f.raids >= 12 && a.base === 'the raiding year',
         war: () => f.wars.some(([x, y]) => a.base === `the year ${x} and ${y} went to war`),
@@ -2813,6 +2914,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         const key = `${b.id}:${i}`, anim = stepsOf(b)[i][3];
         if (!done) { const t = p.task, st = t && t.steps[t.i - 1], at = st && st[0] === 'do' && st[2] === anim && dist(p, [b.x + b.w / 2, b.z + b.d / 2]) < 9; if (at) { if (!ropes69.has(key)) ropes69.set(key, new Set()); ropes69.get(key).add(p.id); } return ts(b, v, p, i, hours, done); }
         const first = S.next, r = ts(b, v, p, i, hours, done); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'heave') event('heave-who', p, e.text, chkHeave69(S, e, ropes69.get(key) || new Set(), (id) => anyone43(id)), null); return r; };
+      // (build 73) a work let go for want of hands, as it is said
+      { const mh = C.mootHour; C.mootHour = (...a) => { const first = S.next, r = mh(...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'fallen' && e.d && e.d.few) event('work-let-go', CHRON65, e.text, chkLetGo73(S, C, e), null); return r; }; }
+      // (build 73) wolves at a barred gate, both shapes, as each is written
+      { const pr = C.prowl; if (pr) C.prowl = (v, ring, pk, empty, ...a) => { const first = S.next, r = pr(v, ring, pk, empty, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'prowl') event('prowl-gate', CHRON65, e.text, chkProwl73(S, C, v, ring, !!empty, e), null); return r; }; }
       const wd = C.worksDaily; C.worksDaily = (v, ...a) => { const food = C.foodOf(v), first = S.next, r = wd(v, ...a); for (const e of S.events.filter((x) => x.id >= first)) if (e.type === 'opened') event('reserve-open', CHRON65, e.text, chkOpened65(S, v, e, food), null); return r; };
       const pj = C.postJobs; C.postJobs = (v) => { const r = pj(v); if (v.jobs) for (const j of v.jobs) if (j.k === 'mow') event('hay-said', CHRON65, `${v.name}: ${j.label} · ${j.why}`, chkMow65(S, v, j), null); return r; };
     }
@@ -4824,7 +4929,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const fm = (pop, room, ground) => chkFarMany651({ members: () => Array(pop).fill(0), room: () => room, foundGround: () => ground }, v, 'Lakeby has grown to thirty people');
       const fa = fm(30, 30, null), fb = fm(31, 30, null), fc = fm(30, 48, null), fd = fm(30, 30, { x: 1, z: 1 });
       const fe = chkFarMany651({ members: () => Array(29).fill(0), room: () => 48, foundGround: () => null }, v, 'Lakeby has grown to twenty-nine people'), ff = chkFarMany651({ members: () => Array(17).fill(0), room: () => 16, foundGround: () => null }, v, 'Lakeby has grown to seventeen people');
-      ok('far-went: "Lakeby has grown to thirty people" with thirty there, room for thirty and no ground free passes, and so it does of a Village with room for 48 (build 69.1: a founding reads no more room than a Hamlet\'s); thirty-one there, ground free, a Village of twenty-nine, or a Camp of seventeen, fail (build 65.1)', fa === null && fb?.[0] === 'wrong-count' && fc === null && fd?.[0] === 'ground-free' && fe?.[0] === 'not-full' && ff?.[0] === 'not-full', JSON.stringify([fa, fb, fc, fd, fe, ff]));
+      ok('far-went: "Lakeby has grown to thirty people" with thirty there, room for thirty and no ground free passes, and so it does of a Village with room for 48 (build 69.1: a founding reads no more room than a Hamlet\'s); thirty-one there, ground free, or a Camp of seventeen, fail (build 65.1); a Village of twenty-nine with no ground passes (build 73: ground is looked for from eighteen)', fa === null && fb?.[0] === 'wrong-count' && fc === null && fd?.[0] === 'ground-free' && fe === null && ff?.[0] === 'not-full', JSON.stringify([fa, fb, fc, fd, fe, ff]));
       // (build 69.1) the build's own pressing(), asked of a made-up Village in a fresh world of the second land: 31 fed and
       // roofed people press for their numbers alone, as a Hamlet's 31 would; and the rule fails a build that waits for 40
       {
@@ -4841,7 +4946,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
           } finally { S1.people = keep.people; v1.stock = keep.stock; v1.cond = keep.cond; if (keep.lv) v1.lv = keep.lv; else delete v1.lv; }
           const manyOf = (r) => !!(r[0] && r[0][0][0] === 'many' && r[1] === null), same = JSON.stringify(a[0]) === JSON.stringify(b[0]);
           ok('found-press: a Village of thirty-one, fed and roofed, presses to send founders for its numbers alone, word for word as a Hamlet of thirty-one does, and a Town of thirty; a Camp of sixteen presses; a Village of twenty-nine or twenty-one does not press for its numbers; a build in which a Village waits for more than thirty, or says "grown to twenty-nine", fails (build 69.1)',
-            manyOf(a) && manyOf(b) && same && manyOf(f) && manyOf(e) && !(c[0] || []).some((r) => r[0] === 'many') && c[1] === null && d[0] === null && d[1] === null && g[0]?.[0] === 'not-pressed' && g[1]?.[0] === 'not-full', JSON.stringify([a, b, c, d, e, f, g]).slice(0, 900));
+            manyOf(a) && manyOf(b) && same && manyOf(f) && manyOf(e) && !(c[0] || []).some((r) => r[0] === 'many') && c[1] === null && !(d[0] || []).some((r) => r[0] === 'many') && d[1] === null && g[0]?.[0] === 'not-pressed' && g[1]?.[0] === 'not-full', JSON.stringify([a, b, c, d, e, f, g]).slice(0, 900));
         } else ok('found-press: the build shows its pressing()', false, 'no C.pressing');
       }
     }
@@ -4853,8 +4958,10 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
 // [word, food, room line, share, the measures a share is]
 // (build 69: and the second works, whose share is two logs of firewood; the fifth is the standing the work gives)
 const WORKS65 = { granary: ['granary', 'grain', "the granary holds a winter's corn for 30", 30, 1], smokehouse: ['smokehouse', 'fish', "the smokehouse smokes a winter's fish for 30", 20, 1], fold: ['hay barn and fold', 'hay', 'the barn holds hay to keep a flock of 60 through the winter', 40, 1],
-  hall: ['hall', 'wood', 'the hall seats 48 round its long hearth', 2, 2], loft: ['net loft', 'wood', 'the net loft seats 48 round its long hearth', 2, 2], barn: ['shearing barn', 'wood', 'the shearing barn seats 48 round its long hearth', 2, 2] };
-const KIND69 = { hall: 'hall', 'net loft': 'loft', 'shearing barn': 'barn' }, WAY69 = { granary: 'fields', smokehouse: 'water', fold: 'flock', hall: 'fields', loft: 'water', barn: 'flock' }, ELDER69 = 55, DEEP69 = -2;
+  hall: ['hall', 'wood', 'the hall seats 48 round its long hearth', 2, 2], loft: ['net loft', 'wood', 'the net loft seats 48 round its long hearth', 2, 2], barn: ['shearing barn', 'wood', 'the shearing barn seats 48 round its long hearth', 2, 2],
+  // (build 73) the stone way's works: a cellar keeps whatever food it was first filled with (grain here: read off the work where it matters)
+  cellar: ['stone cellar', 'grain', "the cellar keeps a winter's food for 30, cool and dry", 30, 1], mootring: ['moot ring', 'wood', 'the moot ring stands 48 round its fire, four to a stone, open to the sky', 2, 2] };
+const KIND69 = { hall: 'hall', 'net loft': 'loft', 'shearing barn': 'barn', 'moot ring': 'mootring' }, WAY69 = { granary: 'fields', smokehouse: 'water', fold: 'flock', hall: 'fields', loft: 'water', barn: 'flock', cellar: 'stone', mootring: 'stone' }, ELDER69 = 55, DEEP69 = -2;
 const need69 = (k) => { const o = {}; for (const s of BUILD[k].steps) for (const r in s[2]) if (r !== 'share') o[r] = (o[r] || 0) + s[2][r]; return o; };
 // the second work of a settlement, standing finished and dedicated (its great roof), or null
 const roof69 = (S, v) => { const b = v && v.lvW2 ? S.buildings.find((x) => x.id === v.lvW2) : null; return b && WORKS65[b.kind] && WORKS65[b.kind][4] === 2 && b.prog >= 1 && b.common && b.common.ded ? b : null; };
@@ -4949,6 +5056,10 @@ function chkVoice65(S, C, q, c, v, by, line = null, work = null) {
     case 'blood': { const x = S.people.find((u) => u.id === a && !u.gone), r = q.rel[a]?.a ?? 0; return !x || x.village !== v.id || x.age < ADULT ? ['who', 'the one named is not a grown one of the settlement'] : a === by ? ['who', 'the one named is the one who put it'] : r >= C.BAD ? ['no-bad-blood', `${q.name}'s regard for ${x.name} is ${r.toFixed(2)}`] : (x.rel[q.id]?.a ?? 0) >= C.BAD ? ['one-sided', `"between" them, but ${x.name}'s regard for ${q.name} is ${(x.rel[q.id]?.a ?? 0).toFixed(2)}`] : null; }
     case 'builder': { const t = top69(q); return t && t[0] === 'build' && t[1] === a && a >= 3 ? null : ['hours', `${q.name}'s hours go most to ${t ? `${t[0]}, ${t[1]} in 10` : 'nothing on record'}; said building, ${a} in 10`]; }
     case 'wood': { const t = top69(q), reach = C.farReach(v), logs = work ? need69(work).wood || 0 : c[5]; return !t || t[0] !== 'wood' ? ['hours', `${q.name}'s hours go most to ${t ? t[0] : 'nothing on record'}`] : a !== reach || c[5] !== logs ? ['count', `${reach} grown trees within easy reach, ${logs} logs wanted; said ${a} and ${c[5]}`] : reach < logs ? (side === 'a' ? null : ['side', side]) : ['enough', `${reach} trees stand for ${logs} logs`]; }
+    // (build 73) the stone way's voices
+    case 'mason': { const t = top69(q); return t && t[0] === 'mine' && t[1] === a && a >= 3 ? (side === 'f' ? null : ['side', side]) : ['hours', `${q.name}'s hours go most to ${t ? `${t[0]}, ${t[1]} in 10` : 'nothing on record'}; said breaking stone, ${a} in 10`]; }
+    case 'burned': { const e = S.events.slice().reverse().find((x) => x.type === 'fire' && x.v === v.id && / burned down\.$/.test(x.text) && S.t - x.t <= two); return e && Math.floor((S.t - e.t) / 24) === a ? (side === 'f' ? null : ['side', side]) : ['no-fire', e ? `the last roof burned ${Math.floor((S.t - e.t) / 24)} days ago; said ${a}` : `no roof burned at ${v.name} within two years`]; }
+    case 'sky': return Math.floor(q.age) !== a ? ['age', `${q.name} is ${Math.floor(q.age)}; said ${a}`] : q.age < ELDER69 ? ['not-old', `${q.name} is ${Math.floor(q.age)}`] : work !== 'mootring' ? ['work', `${work} is not open to the sky`] : side === 'a' ? null : ['side', side];
     case 'smithy': return S.buildings.some((b) => b.v === v.id && b.kind === 'smithy' && b.prog >= 1 && !b.gave) ? ['has-smithy', `${v.name} has a smithy`] : (q.gripe.tools || 0) >= 0.5 ? null : ['no-gripe', `tools gripe ${(q.gripe.tools || 0).toFixed(2)}`];
     case 'as': { const f = v.lvW ? S.buildings.find((x) => x.id === v.lvW) : null; if (!f || f.prog < 1 || !f.common || !f.common.ded) return ['no-first', `${v.name} raised no first work of its own`];
       if (c[5] !== f.kind || a !== year64(f.common.ded)) return ['first', `its first work is the ${f.kind}, dedicated in Year ${year64(f.common.ded)}; said ${c[5]}, Year ${a}`];
@@ -5002,7 +5113,7 @@ function debateOut65(voices, other) {
 function chkDebate65(S, e) {
   const d = e.d; if (!d || !d.voices) return ['no-record', 'the voices were not kept'];
   const cnt = { f: 0, a: 0, l: 0, o: 0, n: 0 }; for (const c of d.voices) cnt[c[1]]++;
-  const W = { granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn' };
+  const W = { granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn', cellar: 'a stone cellar', mootring: 'a moot ring', palisade: 'a palisade', moat: 'a moat', dyke: 'a dyke' };
   for (const [k, words] of [['f', 'for'], ['a', 'against'], ['l', 'would sooner go and find new ground'], ['o', `for ${W[d.other]} instead`], ['n', 'had no say']]) if (cnt[k] && !e.text.includes(`${NUM(cnt[k])} ${words}`)) return ['counts', `${cnt[k]} ${words}`];
   const want = debateOut65(d.voices, d.other);
   if (want === 'leave?') { if (d.out === 'leave') return S.trips && S.trips.some((t) => t.deb === e.id) ? null : ['no-scout', 'the restless carried it, but no scout set out']; if (d.out === 'aside' && d.why === 'leave') return null; return ['outcome', `the restless outweighed, said ${d.out}`]; }
@@ -5016,12 +5127,12 @@ function chkHold65(S, C, v, text) {
   if ((m = text.match(/^Not carrying wood to the .+ yet: the woodpile holds (\S+), and (\S+) (?:is|are) kept back for tonight's fire\.$/))) { const n = Math.floor(v.stock.wood), k = C.fireKeep(v); return NUMW65(m[1]) === n && NUMW65(m[2]) === k && v.stock.wood - k < 1 ? null : ['wood', `the woodpile holds ${n}, ${k} kept back`]; }
   if ((m = text.match(/^Not carrying (wood|stone|thatch) to the .+ yet: there is no \1 put by\.$/))) return (v.stock[m[1]] || 0) < 1 ? null : ['has-it', `${Math.floor(v.stock[m[1]])} ${m[1]} put by`];
   // (build 69) a share of firewood for the first fire of a second work: given from what the woodpile holds beyond tonight's fire
-  if ((m = text.match(/^Not carrying (?:our|a) share of firewood to the (hall|net loft|shearing barn) yet: the woodpile holds (\S+), and (\S+) (?:is|are) kept back for tonight's fire\.$/))) { const n = Math.floor(v.stock.wood), k = C.fireKeep(v); return NUMW65(m[2]) === n && NUMW65(m[3]) === k && v.stock.wood - k < WORKS65[KIND69[m[1]]][3] ? null : ['wood', `the woodpile holds ${n}, ${k} kept back, and a share is ${WORKS65[KIND69[m[1]]][3]}`]; }
-  if ((m = text.match(/^Not carrying (?:our|a) share of (corn|fish|hay) to the (granary|smokehouse|hay barn and fold) yet: (.+)\.$/))) {
-    const kind = { granary: 'granary', smokehouse: 'smokehouse', 'hay barn and fold': 'fold' }[m[2]], K = WORKS65[kind], why = m[3];
+  if ((m = text.match(/^Not carrying (?:our|a) share of firewood to the (hall|net loft|shearing barn|moot ring) yet: the woodpile holds (\S+), and (\S+) (?:is|are) kept back for tonight's fire\.$/))) { const n = Math.floor(v.stock.wood), k = C.fireKeep(v); return NUMW65(m[2]) === n && NUMW65(m[3]) === k && v.stock.wood - k < WORKS65[KIND69[m[1]]][3] ? null : ['wood', `the woodpile holds ${n}, ${k} kept back, and a share is ${WORKS65[KIND69[m[1]]][3]}`]; }
+  if ((m = text.match(/^Not carrying (?:our|a) share of (corn|fish|hay|grain|meat) to the (granary|smokehouse|hay barn and fold|stone cellar) yet: (.+)\.$/))) {
+    const kind = { granary: 'granary', smokehouse: 'smokehouse', 'hay barn and fold': 'fold', 'stone cellar': 'cellar' }[m[2]], K = kind === 'cellar' ? ['stone cellar', m[1], '', 30, 1] : WORKS65[kind], why = m[3];
     if (kind === 'fold') return hayDay65(S.t) ? ['hay-month', `day ${doy65(S.t)} is in the hay month`] : /^the hay is mown only in the hay month, from the second week of summer$/.test(why) ? null : ['words', why];
     const have = Math.floor(v.stock[K[1]] || 0), after = (food65(v) - K[3]) / (eaters65(S, v) * 3.05);
-    if ((m = why.match(/^there (?:is one measure|are (\S+) measures) of (grain|fish) in the store, and a share is (\S+)$/))) return (m[1] ? NUMW65(m[1]) : 1) === have && have < K[3] && NUMW65(m[3]) === K[3] ? null : ['store', `${have} ${K[1]} in the store`];
+    if ((m = why.match(/^there (?:is one measure|are (\S+) measures) of (grain|fish|meat) in the store, and a share is (\S+)$/))) return (m[1] ? NUMW65(m[1]) : 1) === have && have < K[3] && NUMW65(m[3]) === K[3] ? null : ['store', `${have} ${K[1]} in the store`];
     if ((m = why.match(/^the store holds (\S+) days' food, and thirty days are kept back before a share is given$/))) return after < 30 && NUMW65(m[1]) === Math.floor(food65(v) / (eaters65(S, v) * 3.05)) ? null : ['days', `after a share the store would hold ${after.toFixed(1)} days`];
     return ['words', why];
   }
@@ -5078,11 +5189,35 @@ function chkRaise65(S, C, e, p = null, dist = null, brand = false) {
   for (const id of d.guests || []) { const u = S.villages.find((x) => x.id === id); if (!u || !(((u.rel[v.id] ?? 0) > 0.3) || b.common.gifts.some((g) => g[0] === id))) return ['guest', `${u ? u.name : id} neither thinks well of ${v.name} nor gave`]; }
   return null;
 }
+function chkLetGo73(S, C, e) {
+  const v = S.villages.find((u) => u.id === e.v), lo = v && v.lost, b = lo && lo.id ? S.buildings.find((x) => x.id === lo.id) : null; if (!v || !lo || !b || b.prog < 1) return ['no-work', 'no work stands neglected there'];
+  const pop = S.people.filter((q) => !q.gone && q.village === v.id).length, [n, R] = e.d.few, room = C.LEVELS[C.WORKS[b.kind].lv || 1].room, cm = b.common, since = S.t - (cm.mend || cm.ded || 0);
+  if (Math.abs(pop - n) > 1) return ['count', `${pop} live at ${v.name}; said ${n}`]; if (R !== room) return ['room', `the ${b.kind} gave room for ${room}; said ${R}`];
+  if (!(n < 0.45 * R)) return ['not-few', `${n} of ${R}`]; if (since < 395 * 24 - 25) return ['mended', `it was mended ${Math.floor(since / 24)} days ago`];
+  const L = C.LEVELS[C.lvOf(v)], want = `The ${C.WORKS[b.kind].word} at ${v.name} stands neglected: ${v.name} has been too few to keep it up, ${NUM(n)} where it gave room for ${NUM(R)}, and its yearly mending was not done. ${v.name} is a ${L.word} again, with room for ${L.room}, until it is mended.`;
+  return e.text === want ? null : ['words', `"${e.text}", want "${want}"`];
+}
+function chkProwl73(S, C, v, ring, empty, e) {
+  const own = C.ringOf(v); if (!own || own.id !== ring.id || !e.d || e.d.b !== ring.id) return ['no-ring', `${v.name} has no such ring dedicated`];
+  if (!ring.common.bar) return ['not-barred', 'the gate stood open'];
+  if (!C.sun().dark) return ['not-night', 'it was day'];
+  const cx = ring.x + ring.w / 2, cz = ring.z + ring.d / 2;
+  if (!S.animals.some((a) => a.type === 'wolf' && !a.gone && Math.hypot(a.x - cx, a.z - cz) < 11)) return ['no-wolf', 'no wolf within ten tiles of the ring'];
+  const sheep = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone), inside = sheep.filter((a) => a.x >= ring.x && a.x <= ring.x + ring.w && a.z >= ring.z && a.z <= ring.z + ring.d);
+  if (empty ? sheep.length : !inside.length) return ['flock', `${sheep.length} sheep, ${inside.length} inside the ring`];
+  const by = ring.common.barBy ? S.people.find((q) => q.id === ring.common.barBy && !q.gone) : null, n = (v.moot && v.moot.pn) || 0, W = C.WORKS[ring.kind].word;
+  if (n < 1 || (n % 2 === 0 && n < 2)) return ['count', `the pack has been at this gate ${n} times`];
+  const want = n % 2 ? `Wolves came down on ${v.name} in the night and went round its ${W}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they ${empty ? 'found no way in' : 'could not get at the flock inside'}.`
+    : `The pack was at the gate of ${v.name} again in the night. ${by ? `${by.name} had barred it` : 'It was barred'}, and ${empty ? 'they could not get in' : `the flock inside the ${W} was not touched`}.`;
+  return e.text === want ? null : ['words', `"${e.text}", want "${want}"`];
+}
 function chkOpened65(S, v, e, food) {
   const d = e.d, b = S.buildings.find((x) => x.id === d.b); if (!b) return ['no-work', 'no work'];
   const day = Math.floor(e.t / 24) % 365;
   if (b.kind === 'fold') { const n = S.animals.filter((a) => a.type === 'sheep' && a.v === v.id && !a.gone).length, wk = Math.floor(((day - 273 + 365) % 365) / 7) + 1; if (!(day >= 273 || day < 30)) return ['not-winter', `day ${day}`]; return n === d.sheep && wk === d.week ? null : ['flock', `${n} sheep, week ${wk}`]; }
-  if (food >= 1) return ['not-empty', `the store held ${food.toFixed(1)} measures`];
+  // (build 73) "the store held less than a day's food": under a day's eating for those who eat from it, and a measure or more
+  if (/held less than a day's food/.test(e.text)) { const eat = S.people.filter((p) => !p.gone && p.village === v.id).reduce((a, p) => a + (p.age < 2 ? 0 : p.age < 15 ? 0.5 + 0.5 * (p.age - 2) / 13 : 1), 0) * 3.05; if (food < 1) return ['was-empty', 'the store was empty: say so']; if (food >= Math.max(eat, v.pop * 3.05) + 0.01) return ['not-low', `the store held ${food.toFixed(1)} measures, a day's food and more`]; }
+  else if (food >= 1) return ['not-empty', `the store held ${food.toFixed(1)} measures`];
   const se = Math.min(3, Math.floor(day / 91.25)), dos = day - [0, 91, 182, 273][se] + 1, wk = Math.floor((dos - 1) / 7) + 1;
   return wk === d.week && se === d.season ? null : ['week', `week ${wk} of season ${se}; said ${d.week} of ${d.season}`];
 }
@@ -5325,7 +5460,8 @@ function chkFarMany651(C, v, w) {
   // (build 69.1) the room a founding reads is never more than a Hamlet's: a Village of 30 has grown to it, one of 29 has not
   const pop = C.members(v).length, room = foundRoom691(C.room(v));
   if (wordNum651(m[2]) !== pop) return ['wrong-count', `${v.name} has ${pop} people`];
-  if (pop < Math.max(18, room)) return ['not-full', `${v.name} sends founders from ${room}`];
+  // (build 73) a settlement with no ground for a party looks for some from eighteen people, at any standing
+  void room; if (pop < 18) return ['not-full', `${v.name} looks for ground from 18`];
   return C.foundGround(v) ? ['ground-free', `there is ground for a party from ${v.name}`] : null;
 }
 function chkRimWent651(S, C, e, t) {
@@ -5440,9 +5576,17 @@ function chkRoomCard(S, v, st, seen) {
 }
 function chkLean(S, v, le, land = null) {
   const h = hours64(S, v), line = le.line || '', ten = (d) => (h.total > 0 ? Math.round((h[d] / h.total) * 10) : 0), top = Math.max(h.farming, h.fishing, h.herding);
-  land = land || land64(S, v);
+  const land0 = land; land = land || land64(S, v);
   const bars = (d) => (d === 'farming' ? (land.fields ? null : 'it has no field of its own') : d === 'fishing' ? (land.water != null ? null : 'no water lies within 60 m of its fire') : land.sheep >= 20 ? null : land.sheep ? `it keeps only ${land.sheep} sheep` : 'it keeps no sheep');
   const landSaid = (d) => (d === 'farming' ? `It has ${land.fields === 1 ? 'one field' : `${land.fields} fields`}.` : d === 'fishing' ? `Water lies ${land.water} m from its fire.` : `It keeps ${land.sheep} sheep.`);
+  // (build 73) the stone way: bare rock at twenty and more of the places looked at within 22 m of the fire (every second tile),
+  // and four hours and more lately spent breaking stone by its grown people; said so, and then only
+  { const box = S.land && S.land.box, K = S.land && S.land.kind; let rocky = null, mh = 0;
+    if ((S.gen || 1) >= 2 && box && K) { rocky = 0; const cx = Math.floor(v.x), cz = Math.floor(v.z), bw = box[2] - box[0]; for (let z = cz - 22; z <= cz + 22; z += 2) for (let x = cx - 22; x <= cx + 22; x += 2) if (x >= box[0] && z >= box[1] && x < box[2] && z < box[3] && K[(z - box[1]) * bw + (x - box[0])] === WORLD63.ROCK) rocky++; }
+    for (const q of S.people) if (!q.gone && q.village === v.id && q.age >= ADULT && q.work) mh += q.work.mine || 0;
+    const ms = line.match(/^(.+?) builds in stone: bare rock crops out all about its fire, and its grown people have lately spent (\d+) hours breaking stone\.$/), is = rocky != null && rocky >= 20 && mh >= 4;
+    if (ms) return ms[1] !== v.name ? ['words', line] : !is ? ['not-stone', `rock at ${rocky} places, ${mh.toFixed(1)} hours at the stone`] : +ms[2] !== Math.round(mh) ? ['hours', `${mh.toFixed(1)} hours breaking stone, said ${ms[2]}`] : le.kind !== 'stone' ? ['kind', `kept ${le.kind}`] : le.landLine !== `Rock shows at ${rocky} of the places looked at within 22 m of its fire.` ? ['land-said', `rock shows at ${rocky} places; said "${le.landLine}"`] : null;
+    if (is && land0 === null) return ['stone-way', `${v.name} stands on rock (${rocky} places) and has broken stone ${mh.toFixed(1)} hours of late: it builds in stone`]; }
   if (h.total < 1) return line === `Hardly any ${ALL64} by ${v.name}'s grown people is on record yet.` && !le.landLine ? null : ['too-few', `${h.total.toFixed(2)} hours on record at ${v.name}: "${line}"`];
   let m = line.match(new RegExp(`^(.+?) (farms|fishes|herds): of every 10 hours its grown people have lately spent ${ALL64}, (\\d+) were spent (farming|fishing|herding)\\.$`));
   if (m) {

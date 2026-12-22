@@ -11,12 +11,12 @@ import { liveRect, holds } from './grow.js?b=72';
 import { rimLifeKin } from './rim.js?b=72';
 import { CH } from './land.js?b=72';
 
-export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn', ruin: 'a ruin' };
+export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn', ruin: 'a ruin', cellar: 'a stone cellar', mootring: 'a moot ring' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];
 // What moves somebody to build, said in their own words and in the chronicle's.
 const MOTIVE = { ford: 'I am sick of wading the river', tent: 'We need somewhere to sleep tonight', roof: 'I am tired of sleeping under canvas', seed: 'The seed must go in the ground', sheep: 'The sheep keep straying', bread: 'I am sick of porridge', spoil: 'Good food is rotting in the open', water: 'It is too far to walk for water', wolves: 'The wolves will come again', cold: 'Nobody should shiver like this', tools: 'We cannot go on working with worn-out tools', dead: 'The dead deserve a place', glory: 'The old deeds should stand in stone' };
 const BECAUSE = { ford: 'tired of wading the river', tent: 'needing a roof for the night', roof: 'tired of sleeping under canvas', seed: 'wanting seed in the ground', sheep: 'tired of chasing strays', bread: 'sick of porridge', spoil: 'after watching good food rot', water: 'tired of the long walk for water', wolves: 'after the wolves came', cold: 'after shivering through the cold', tools: 'for want of good tools', dead: 'for the dead', glory: 'so the old deeds would not be forgotten' };
-const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8, granary: 8, smokehouse: 9, fold: 11, hall: 9, loft: 10, barn: 12, palisade: 13, moat: 14, dyke: 13 };
+const RANGE = { tent: 7, hut: 12, field: 17, pen: 10, well: 7, oven: 6, store: 9, smithy: 11, loom: 10, shrine: 11, tower: 12, monument: 8, granary: 8, smokehouse: 9, fold: 11, hall: 9, loft: 10, barn: 12, palisade: 13, moat: 14, dyke: 13, cellar: 8, mootring: 11 };
 // How much each thing about a piece of ground matters, for each kind of building, to this particular person.
 const WEIGH = {
   tent: (p) => ({ fire: 1.6, kin: 0.6 * (0.5 + p.g.warm), dry: 0.6, open: 0.5 }),
@@ -43,6 +43,9 @@ const WEIGH = {
   palisade: () => ({ fire: 1.0, pen: 0.8, open: 0.6, dry: 0.5 }),
   moat: () => ({ water: 1.4, fire: 0.8, pen: 0.5 }),
   dyke: () => ({ pen: 1.1, fire: 0.8, open: 0.6, dry: 0.5 }),
+  // (build 73: the stone way's works)
+  cellar: () => ({ fire: 0.8, store: 1.0, dry: 1.3, path: 0.8, homes: 0.4 }),
+  mootring: () => ({ fire: 1.2, open: 1.0, path: 0.6, dry: 0.5 }),
 };
 const SAY = { fire: 'close to the fire', water: 'near the water', dry: 'on dry ground', kin: (c) => `beside ${c.kin}'s`, foe: (c) => `well away from ${c.foe}`, soil: 'on the best soil to be had', lean: 'on poor ground, leaving the good soil for crops', path: 'beside the path', open: 'where no trees need felling', edge: 'out at the quiet edge',
   homes: 'in the middle of the houses', own: 'near home', store: 'beside the store', pen: 'by the sheep', away: 'well clear of the thatch', wolf: 'on the side the wolves came from', graves: 'by the graves', place: (c) => `at ${c.place}` };
@@ -77,6 +80,15 @@ export function installTown(C) {
     while (S.villages.some((u) => u !== v && u.name === v.name)) v.name = townName(S, false);
     S.villages.push(v); return v;
   }
+  // (build 73, the second land) the walls of a settlement older than anyone's memory: a settlement on record that nobody
+  // lives in, with its first fire and its last before this world's first (ruins.js). Nothing is drawn from the world's dice.
+  C.oldVillage = (x, z, name, goneT) => {
+    const v = shapeVillage({ id: S.next++, name, x, z, sx: x + 2.5, sz: z + 0.5, founded: goneT, parent: null,
+      stock: { wood: 0, stone: 0, ore: 0, thatch: 0, grain: 0, seed: 0, sheaf: 0, stew: 0, bread: 0, berries: 0, meat: 0, fish: 0, water: 0, wool: 0, cloth: 0, tools: 0, coats: 0 }, fuel: 0, pop: 0, head: 0, jobs: [], customs: [], cond: {}, has: {}, rel: {}, gather: null, alert: 0,
+      px: x + 6, pz: z + 5, graves: 0, harvested: 0, color: S.villages.length % 6, attacks: 0, firsts: {} });
+    v.old = 1; v.goneT = goneT; S.villages.push(v); return v;
+  };
+  C.oldRuin = (v, x, z, was) => { const keep = S.rng, b = raise(v, 'ruin', x, z, true, {}); S.rng = keep; b.var = (x * 7 + z * 3) % 3; b.was = was; b.ruin = [Math.round(S.t * 100) / 100, 'dead', v.goneT]; return b; };
   // Put a building, or the marked ground for one, on the map.
   function raise(v, kind, x, z, done = true, o = {}) {
     const c = BUILD[kind], b = shapeBuilding({ id: S.next++, kind, v: v.id, x, z, w: c.w, d: c.d, prog: done ? 1 : 0, step: done ? c.steps.length : 0, work: 0, got: { wood: 0, stone: 0, thatch: 0 }, owner: o.owner || 0, why: o.why || '', ev: o.ev || 0, t: S.t, var: Math.floor(rnd(S) * 3), hp: 1, by: {}, ...(done ? {} : { last: S.t }) });
@@ -981,7 +993,9 @@ export function installTown(C) {
     }
     streets(v);
     if (S.gen >= 2) C.farDaily(v);                                       // (build 60: scouts sent out past the rim)
-    if (cal.day % 30 === v.id % 30) found(v, over);
+    // (build 73, the second land: weighed each week, not once in thirty days, so that a settlement pressed as the harvest
+    // comes in does not wait a month to send somebody to look)
+    if (S.gen >= 2 ? cal.day % 7 === v.id % 7 : cal.day % 30 === v.id % 30) found(v, over);
     thefts(v, days);
     for (const k in v.rel) v.rel[k] += (0.12 - v.rel[k]) * 0.0015;
     // Food does not keep for ever: slower in the cold, slower under a proper roof. Grain in the open goes to damp and mice.
@@ -1036,6 +1050,7 @@ export function installTown(C) {
   }
   // Why a village sends somebody out to look, as things stand now: [[kind, words, cause]], the first the most pressing.
   // (null where nothing presses: it has fewer than 22, or fewer than 30 with roofs and food enough)
+  const PLENTY = C.PLENTY = { pop: 18, days: 60 };
   function pressing(v, over, t = null) {
     const pop = C.members(v).length, fd = foodDays(v), out = [];
     // (build 65, the second land: plan 3.1 as the owner changed it, spreading early at any standing: pressed from eight
@@ -1051,7 +1066,11 @@ export function installTown(C) {
     // the same eight short of its room, crowded or not: rim.js; the ground a trip goes to, as it is now)
     const sp = S.gen >= 2 && pop >= lo ? (t ? C.specNow(v, t) : foundGround(v)?.spec) || null : null;
     const base = !!deb || !(pop < lo || (pop < R && (S.gen >= 2 ? !v.cond.crowd : (over || 0) < 2) && fd > 30 && !v.cond.famine));
-    if (!base && !sp) return null;
+    // (build 73, the second land) a first party does not wait on a lucky count: a settlement that has never sent one, eighteen
+    // strong, with seed to carry and food for sixty days put by, sends it on that plenty alone
+    const plenty = S.gen >= 2 && !base && pop >= PLENTY.pop && fd >= PLENTY.days && v.stock.seed >= 200 && !v.cond.famine && (!v.lastSplit || v.lastSplit === v.founded);
+    if (!base && !sp && !plenty) return null;
+    if (plenty) out.push(['plenty', `${v.name} is ${num(pop)} strong with ${num(Math.floor(fd))} days' food put by and has never sent a party out`, 0, `${v.name} had food put by and had never sent a party out`]);
     if (base) {
       if (deb) out.push(deb);
       if (v.cond.famine) out.push(['hunger', `${v.name} is going hungry`, v.cond.famine, `${v.name} was going hungry`]);

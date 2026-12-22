@@ -106,6 +106,16 @@ export function rnd(S) {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+// (build 73, the second land) a stream of its own for one matter (S.rs[key]: made the first time it is drawn from, from the
+// world's seed and that hour), so that what is drawn for it never moves the dice of anything else, nor theirs its own
+export function rndOf(S, key) {
+  const rs = S.rs || (S.rs = {}); let h = rs[key];
+  if (h == null) { h = (Math.imul(S.seed | 0, 0x9e3779b1) ^ Math.imul(Math.floor(S.t) + 0x632be5ab, 0x85ebca6b)) | 0; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) | 0; }
+  h = (h + 0x6D2B79F5) | 0; rs[key] = h;
+  let t = Math.imul(h ^ (h >>> 15), 1 | h);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
 export const pick = (S, list) => list[Math.floor(rnd(S) * list.length)];
 export const chance = (S, p) => rnd(S) < p;
 export const between = (S, a, b) => a + rnd(S) * (b - a);

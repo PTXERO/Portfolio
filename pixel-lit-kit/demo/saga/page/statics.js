@@ -38,7 +38,7 @@ const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
 // (build 69) A settlement's great roof (its hall, net loft or shearing barn) shows its doorway warm after dark while
 // somebody old enough to tend a light sits awake under it, and snow on its roof as any roof.
 const ROOFED = { hall: 1, loft: 1, barn: 1 };
-const LOOKS = { hut: 1, store: 1, smithy: 1, loom: 1, well: 1, tower: 1, shrine: 1, monument: 1, hall: 1, loft: 1, barn: 1 }, DUSK = 0.4, WHITE = 0.45;      // (build 62: snow on the shrine's stones and the standing stone's top too)
+const LOOKS = { hut: 1, store: 1, smithy: 1, loom: 1, well: 1, tower: 1, shrine: 1, monument: 1, hall: 1, loft: 1, barn: 1, cellar: 1, mootring: 1 }, DUSK = 0.4, WHITE = 0.45;      // (build 62: snow on the shrine's stones and the standing stone's top too)
 export const lookOf = (b, night, awake, snowy) => (b.prog < 1 || b.re || !LOOKS[b.kind] ? '' : ((b.kind === 'hut' || ROOFED[b.kind]) && night && awake.has(b.id) ? 'lit' : '') + (snowy ? 'snow' : ''));
 const roofs = new Set();
 export function awakeIn(people, out = new Set()) { out.clear(); roofs.clear(); for (const v of S.villages) if (v.lvW2) roofs.add(v.lvW2); for (const p of people) if (p.in && (p.in === p.home || roofs.has(p.in)) && !p.asleep && !p.gone && p.age >= HELPS) out.add(p.in); return out; }

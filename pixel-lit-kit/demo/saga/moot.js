@@ -38,7 +38,8 @@ const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 export const MEND = { granary: ['thatch', 'laid new thatch where the old had gone thin'], smokehouse: ['wood', 'nailed on new shingles where the smoke had cracked the old'], fold: ['wood', 'wove new hurdles where the old had rotted'],
   hall: ['thatch', 'laid new thatch where the old had gone thin'], loft: ['wood', 'nailed on new shingles where the old had split'], barn: ['thatch', 'laid new thatch where the old had gone thin'],
-  palisade: ['wood', 'set new stakes where the old had rotted'], moat: ['wood', 'dug out the silt and set the fence straight'], dyke: ['stone', 'set back the stones the frost had thrown down'] };
+  palisade: ['wood', 'set new stakes where the old had rotted'], moat: ['wood', 'dug out the silt and set the fence straight'], dyke: ['stone', 'set back the stones the frost had thrown down'],
+  cellar: ['stone', 'set back the stones that had slipped, and cut new turf for the roof'], mootring: ['stone', 'packed the footings of the stones that leaned, and cut the bench afresh'] };
 
 export function installMoot(C) {
   const { S, FX, emit, nm, village, note, plan, building } = C;
@@ -254,6 +255,10 @@ export function installMoot(C) {
 
   // --- keeping a standing ------------------------------------------------------------------------------------------------
   const lastMend = (b) => b.common.mend || b.common.ded;
+  // (build 73) too few to keep up the work its standing rests on: [the people, the room that work gives] or null
+  const THIN = C.THIN = { share: 0.45, days: 183, over: 30, loads: 3 };
+  const topWork = (v, b) => (v.lvW3 ? v.lvW3 === b.id : v.lvW2 ? v.lvW2 === b.id : v.lvW === b.id);
+  const thinOf = (v, b) => { if (!topWork(v, b)) return null; const n = C.members(v).length, R = LEVELS[lvOfWork(b.kind)].room; return n < THIN.share * R ? [n, R] : null; };
   const wordOf = (k) => WORKS[k].word;
   function lose(v, b, why) {
     const was = lvOf(v), k = b.kind, L = lvOfWork(k);
@@ -272,9 +277,10 @@ export function installMoot(C) {
     for (const v of S.villages) {
       const lo = v.lost; if (!lo || lo.said || !v.pop) continue; lo.said = 1;
       const W0 = wordOf(lo.k), L = roomOf(v), fire = lo.why === 'fire' ? [...S.events].reverse().find((e) => e.type === 'fire' && e.v === v.id && S.t - e.t < 3) : null;
-      lo.ev = emit('fallen', lo.why === 'neglect' ? `The ${W0} at ${v.name} stands neglected: nobody has mended it in two years. ${v.name} is a ${L.word} again, with room for ${L.room}, until it is mended.`
+      lo.ev = emit('fallen', lo.why === 'neglect' && lo.few ? `The ${W0} at ${v.name} stands neglected: ${v.name} has been too few to keep it up, ${num(lo.few[0])} where it gave room for ${num(lo.few[1])}, and its yearly mending was not done. ${v.name} is a ${L.word} again, with room for ${L.room}, until it is mended.`
+        : lo.why === 'neglect' ? `The ${W0} at ${v.name} stands neglected: nobody has mended it in two years. ${v.name} is a ${L.word} again, with room for ${L.room}, until it is mended.`
         : `${v.name} has lost its ${W0}: ${lo.why === 'fire' ? 'it burned down' : 'it stood neglected for a year, and fell in'}. ${v.name} is a ${L.word} again, with room for ${L.room}, until the ${W0} is raised again.`,
-      { v: v.id, x: lo.x + 1, z: lo.z + 1, because: [fire ? fire.id : 0].filter(Boolean), w: 3, d: { work: lo.k, why: lo.why, lv: lvOf(v), was: lo.was } });
+      { v: v.id, x: lo.x + 1, z: lo.z + 1, because: [fire ? fire.id : 0].filter(Boolean), w: 3, d: { work: lo.k, why: lo.why, lv: lvOf(v), was: lo.was, ...(lo.few ? { few: lo.few } : {}) } });
       for (const q of C.adults(v)) C.think(q, 'lost', -0.06, 8 * DAY, lo.ev);
     }
   };
@@ -285,13 +291,21 @@ export function installMoot(C) {
     // (build 72: and it stays theirs between spells of it: the nets are knotted when nets are wanted and the shearing is a
     // season, so the hours fall away and the name went with them. Now the one who last had the craft keeps it while they
     // live there grown and well enough to work, until another has given it more hours of late)
-    { let cr; const was = v.craft || {}, r2k = C.raised2Of(v), can = { join: !!r2k && r2k.kind === 'hall', nets: !!r2k && r2k.kind === 'loft', shear: true, gate: !!C.ringOf(v) };      // (build 72: a craft is held only where the work for it stands)
-      for (const k of ['join', 'nets', 'shear', 'gate']) { if (!can[k]) continue; const top = best(C.adults(v).filter((q) => (q.work[k] || 0) >= (k === 'shear' ? 3 : 1.5)), (q) => q.work[k]), old = C.living(was[k]), keep = old && old.village === v.id && old.age >= ADULT ? old : null;
-      const has = top && (!keep || top === keep || (top.work[k] || 0) > (keep.work[k] || 0)) ? top : keep; if (has) (cr || (cr = {}))[k] = has.id; } v.craft = cr; }
+    { let cr; const was = v.craft || {}, r2k = C.raised2Of(v), can = { join: !!r2k && r2k.kind === 'hall', nets: !!r2k && r2k.kind === 'loft', shear: true, gate: !!C.ringOf(v), mason: C.stoneWay(v) };      // (build 73: the Mason: whoever has broken most stone of late, where the settlement builds in stone)      // (build 72: a craft is held only where the work for it stands)
+      for (const k of ['join', 'nets', 'shear', 'gate', 'mason']) { if (!can[k]) continue; const wk = k === 'mason' ? 'mine' : k, top = best(C.adults(v).filter((q) => (q.work[wk] || 0) >= (k === 'shear' ? 3 : 1.5)), (q) => q.work[wk]), old = C.living(was[k]), keep = old && old.village === v.id && old.age >= ADULT ? old : null;
+      const has = top && (!keep || top === keep || (top.work[wk] || 0) > (keep.work[wk] || 0)) ? top : keep; if (has) (cr || (cr = {}))[k] = has.id; } v.craft = cr; }
     // works from before upkeep was kept: the first mending falls due within sixty days, never at once
     for (const b of worksOf(v)) { const cm = b.common; if (!cm.mend && S.t - cm.ded > YEAR && !cm.negl) cm.mend = r2(S.t - YEAR + (b.id % 60) * DAY); }
     for (const b of worksOf(v)) {
       const cm = b.common, since = S.t - lastMend(b);
+      // (build 73) decline: the work a settlement's standing now rests on wants a settlement's hands. Each day it stands with
+      // under four in ten of the people that work gives room for is counted (cm.thin, since its last mending); with half a
+      // year of such days its yearly mending is not taken up while it is still so few, and thirty days past due the work
+      // stands neglected (v.lost.few: [the people, the room]). Winning it back then takes three mendings, not one.
+      const few = thinOf(v, b);
+      if (few && !cm.negl) cm.thin = (cm.thin || 0) + 1;
+      if (!cm.negl && !v.lost && few && since >= YEAR + THIN.over * DAY && (cm.thin || 0) >= THIN.days) { cm.negl = r2(S.t); cm.nm = 0; lose(v, b, 'neglect'); v.lost.few = few; }
+      else
       if (!cm.negl && since >= 2 * YEAR && !v.lost && (v.lvW === b.id || v.lvW2 === b.id || v.lvW3 === b.id)) { cm.negl = r2(S.t); lose(v, b, 'neglect'); }
       else if (cm.negl && S.t - cm.negl >= YEAR) { cm.fell = 1; C.razed(b); C.buildRev++; }
     }
@@ -317,6 +331,9 @@ export function installMoot(C) {
     for (const b of worksOf(v)) {
       const cm = b.common, since = S.t - lastMend(b); if (since < YEAR || (C.alight && C.alight(b))) continue;
       const M = MEND[b.kind] || ['wood', 'mended it'], have = Math.floor(v.stock[M[0]] || 0) - (M[0] === 'wood' ? C.fireKeep(v) : 0); if (have < 2) continue;
+      // (build 73: too few for it, half the year and still: the mending is let go, and the one they look to says so, once)
+      const few = !cm.negl && (cm.thin || 0) >= THIN.days ? thinOf(v, b) : null;
+      if (few) { if (!cm.thinSaid) { const h = caller(v); if (h) { cm.thinSaid = 1; note(h, `We are ${num(few[0])}, and the ${wordOf(b.kind)} was raised for ${num(few[1])}. Its mending is more than we can spare hands for this year.`); } } continue; }
       const [dx, dz] = door(b);
       add('upkeep', cm.negl ? 0.7 : 0.5, dx, dz, `mend the ${wordOf(b.kind)}`, { id: b.id, key: `md${b.id}`, n: 1, adult: true, skill: 'build', why: cm.negl ? `the ${wordOf(b.kind)} stands neglected, and ${v.name} has lost a standing by it` : `the ${wordOf(b.kind)} has not been mended for ${S.t - lastMend(b) >= 2 * YEAR ? 'two years' : 'a year'}` });
     }
@@ -324,7 +341,12 @@ export function installMoot(C) {
   FX.mended = (p, id) => {
     const b = building(id), v = village(p.village); if (!b || !isWork(b) || !p.carry) return false; const M = MEND[b.kind] || ['wood', 'mended it'];
     if (p.carry[0] !== M[0]) return false; p.carry = null; const cm = b.common, was = cm.negl;
-    cm.mend = r2(S.t); C.learn(p, 'build', 'build', 0.4); note(p, `Mended the ${wordOf(b.kind)}: ${M[1]}.`);
+    // (build 73) a work let go for want of hands is won back by three mendings: the first two are said, and it stands neglected still
+    if (was && v.lost && v.lost.id === b.id && v.lost.few && (cm.nm || 0) + 1 < THIN.loads) {
+      cm.nm = (cm.nm || 0) + 1; C.learn(p, 'build', 'build', 0.4); note(p, `Worked at the ${wordOf(b.kind)}: ${M[1]}. It wants ${cm.nm === THIN.loads - 1 ? 'one more day' : `${num(THIN.loads - cm.nm)} more days`} of mending before it is sound.`);
+      C.postJobs(v); return;
+    }
+    cm.mend = r2(S.t); cm.thin = 0; cm.thinSaid = 0; C.learn(p, 'build', 'build', 0.4); note(p, `Mended the ${wordOf(b.kind)}: ${M[1]}.`);
     if (was && v.lost && v.lost.id === b.id) {
       cm.negl = 0; const L = lvOfWork(b.kind); if (L >= 3) v.lvW3 = b.id; else if (L >= 2) v.lvW2 = b.id; else v.lvW = b.id;
       v.lv = Math.min(LEVELS.length - 1, lvOf(v) + 1); const lo = v.lost; v.lost = undefined; const R = roomOf(v);

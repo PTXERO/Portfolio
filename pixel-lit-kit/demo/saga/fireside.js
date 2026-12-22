@@ -15,14 +15,14 @@
 // at the fire to let it lie), may go and mend it: in the berry months with a basket of berries picked for them, else
 // with a word of sorry for how it began. Taken, the grudge eases both ways and the reason is kept ('gift' and 'gifted',
 // 'pardon' and 'pardoned'); either way a line says what was done and why. Not tried again with the same one for sixty days.
-import { DAY, ADULT, HELPS } from './clock.js?b=72';
+import { DAY, YEAR, ADULT, HELPS } from './clock.js?b=72';
 import { stepsOf } from './build.js?b=72';
 import { num } from './legends.js?b=72';
 import { LEVELS } from './standing.js?b=72';
 import { chance, dist, best } from './world.js?b=72';
 
 // (what is their own standing state is not said again so soon: a grudge, a roof, their hours)
-const AGAIN = { ruins: 60, hours: 40, grudge: 45, roof: 30, child: 20, court: 20, famine: 8, hurt: 15, lost: 30, work: 10 };
+const AGAIN = { mind: 30, craft: 60, bitter: 6, ration: 12, head: 12, ruins: 60, hours: 120, grudge: 45, roof: 30, child: 20, court: 20, famine: 8, hurt: 15, lost: 30, work: 10 };
 export const SAID_AGAIN = 5, NEWS_DAYS = 10, NEWS_FAR = 4, AMENDS_AGAIN = 120, RIPE = 10, COUNSEL_DAYS = 10, TURN = 9;
 export const WORKWORD = { farm: 'the fields', fish: 'the fishing', wood: 'the woodcutting', build: 'building', mine: 'the stone', hunt: 'the hunt', cook: 'the cooking', heal: 'the sick', lore: 'the tales', herd: 'the flock', forage: 'foraging', guard: 'the watch', haul: 'carrying', join: 'the joiner\'s bench', nets: 'the nets', shear: 'the shearing' };
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -55,7 +55,18 @@ export function installFireside(C) {
   const smallKids = (q, under) => q.kids.map(C.living).filter((c) => c && c.age < under);
 
   // --- what has happened at this fire of late (looked at afresh each hour; kept outside the world) ----------------------
-  const NEWS = new Set(['birth', 'death', 'wedding', 'attack', 'prowl', 'exodus', 'standing', 'fallen', 'restored', 'roofbolt']);
+  const NEWS = new Set(['birth', 'death', 'wedding', 'attack', 'prowl', 'exodus', 'standing', 'fallen', 'restored', 'roofbolt',
+    // (build 73) what else happens at a fire and is spoken of there
+    'brawl', 'moot', 'market', 'stranger', 'trader', 'harvest', 'accident', 'debate', 'ration', 'epithet', 'sick', 'wolfkill', 'trade', 'head']);
+  // (build 73) one thing is not told round the same fire for ever: news that is not the speaker's own is told three times
+  // at a fire, and a standing state (the hunger, a work lost or going up, old walls) twice in a day (v.fnews); who has heard
+  // what at the fire is kept (p.fh: the hour they first heard it), so one who had not can say so
+  const CAPPED = { famine: 1, lost: 1, work: 1, ruins: 1, bitter: 1 };
+  const toldN = (v, key) => (v.fnews && v.fnews[key]) || 0;
+  const told = (v, key) => { const m = v.fnews || (v.fnews = {}); m[key] = (m[key] || 0) + 1; const ks = Object.keys(m); if (ks.length > 40) for (const k of ks.slice(0, ks.length - 40)) delete m[k]; };
+  const hears = (x, ev) => { const m = x.fh || (x.fh = {}); if (m[ev] != null) return; m[ev] = r2(S.t); const ks = Object.keys(m); if (ks.length > 16) delete m[ks[0]]; };
+  const CRAFT = { join: ['Joiner', 'craft'], nets: ['Net-maker', 'craft'], shear: ['Shearer', 'herd'], gate: ['Gatekeeper', 'guard'], mason: ['Mason', 'mine'] };
+  const kinTo = (a, b) => C.kin(a, b) || C.kin(b, a) || a.spouse === b.id, his = (o) => (o.sex === 'f' ? 'her' : 'his'), himOf = (o) => (o.sex === 'f' ? 'her' : 'him');
   const newsAt = new Map();
   function newsOf(v) {
     const key = Math.floor(S.t), had = newsAt.get(v.id); if (had && had.t === key && had.n === S.events.length) return had.list;
@@ -66,9 +77,44 @@ export function installFireside(C) {
 
   // --- what is on somebody's mind, to say to q at the fire of v: [{ k, id, worth, words, gest, f }], best first ---------
   function mindOf(p, v, q) {
-    const out = [], add = (k, id, worth, words, f = null, gest = 'say') => { const key = `${k}${id || ''}`, t = p.ft && p.ft[key]; if (t != null && S.t - t < (AGAIN[k] || SAID_AGAIN) * DAY) return; out.push({ k, id: id || 0, key, worth, words, f, gest }); };
+    const out = [], add = (k, id, worth, words, f = null, gest = 'say') => { const key = `${k}${id || ''}`, t = p.ft && p.ft[key]; if (t != null && S.t - t < (AGAIN[k] || SAID_AGAIN) * DAY) return; if (f && f.ev && !(f.mine || f.kin || f.grief) && toldN(v, f.ev) >= 3) return; if (CAPPED[k] && toldN(v, `${k}:${day()}`) >= 2) return; out.push({ k, id: id || 0, key, worth, words, f, gest }); };
     const grown = p.age >= ADULT, pop = C.members(v).length, big = pop >= 30;      // (where thirty or more live, others' news is spoken of by their kin and friends)
     const nearTo = (ids) => ids.some((id) => { const o = C.anyone(id); return !!o && (o.id === p.id || C.kin(p, o) || C.kin(o, p) || p.spouse === o.id || reg(p, o) > C.FR); });
+    // (build 73) the rest of what happens at a fire: a fight, the moot's ruling, a market, a stranger taken in, a trader, the
+    // harvest, a hurt, what was put to the fire, lean rations, a name given, sickness, a wolf killed, the drover, a new head
+    function more(e, d, fresh, old) {
+      const ago = agoDay(d), who = (e.who || []).map(C.anyone).filter(Boolean), own = (e.who || []).includes(p.id); if (old && !own) return;
+      if (who.some((o) => o.id === q.id) && e.type !== 'moot' && e.type !== 'market') return;      // (not told to one it is about)
+      switch (e.type) {
+        case 'brawl': { if (who.length < 2 || (d > 2 && !own)) return; const o = own ? who.find((x) => x.id !== p.id) : null;
+          if (own) { const boast = p.g.nerve > 0.7 && p.g.warm < 0.5, sorry = !boast && p.g.warm > 0.6; add('brawl', e.id, 67 + fresh, `${o.name} and I came to blows ${ago}.${boast ? ' I would do it again.' : sorry ? ' I am sorry for it now.' : ''}`, { ev: e.id, mine: 1, a: o.id }, boast ? 'say' : 'shrug'); }
+          else add('brawl', e.id, 41 + fresh, `${who[0].name} and ${who[1].name} came to blows ${ago}.`, { ev: e.id, a: who[0].id, b: who[1].id }); return; }
+        case 'moot': { const cs = (e.d && e.d.cases) || [], c = cs.find((x) => x[0] === p.id || x[1] === p.id) || cs[0], X = c && C.anyone(c[0]), Y = c && C.anyone(c[1]); if (!e.d) return;
+          let tail = '';
+          if (c && X && Y && !(X.id === q.id || Y.id === q.id)) tail = Y.id === p.id ? (c[3] ? ` I said sorry to ${X.name} before them all, and it was ${c[4] ? 'taken' : 'not taken'}.` : ` I would not say sorry to ${X.name}, and I will not.`) : X.id === p.id ? ` ${Y.name} ${c[3] ? 'said sorry to me' : 'would not say sorry to me'} before them all.` : ` ${Y.name} answered to ${X.name} there, and ${c[3] ? 'said sorry' : 'would not say sorry'}.`;
+          add('moot', e.id, (own ? 69 : 49) + fresh, `The moot sat ${ago}, ${num(e.d.there)} of us there.${tail}`, { ev: e.id, x: tail && X ? X.id : 0, y: tail && Y ? Y.id : 0, sorry: c ? c[3] : 0 }); return; }
+        case 'market': add('market', e.id, 41 + fresh, `It was market day at ${v.name} ${ago}.${e.d && e.d.n ? ` ${cap1(num(e.d.n))} of us went round it.` : ''}`, { ev: e.id }); return;
+        case 'stranger': { if (!who.length || !/asked .+ for a place at the fire/.test(e.text) || who[0].gone) return;
+          if (own) add('stranger', e.id, 60 + fresh, `I came out of the wild ${ago}, and ${v.name} gave me a place at its fire.`, { ev: e.id, mine: 1 });
+          else if (who[0].village === v.id) add('stranger', e.id, 44 + fresh, `${who[0].name} came out of the wild ${ago} and asked for a place at our fire.`, { ev: e.id }); return; }
+        case 'trader': { const m = e.text.match(/: (.+?), and the news/); if (m) add('trader', e.id, 36 + fresh, `A trader stopped at ${v.name} ${ago}: ${m[1]}.`, { ev: e.id }); return; }
+        case 'harvest': { const m = e.text.match(/brought in (\d+) measures of grain/); if (m) add('harvest', e.id, 52 + fresh, `The harvest is in, ${ago}: ${m[1]} measures of grain.`, { ev: e.id }); return; }
+        case 'accident': if (!own && who.length && !who[0].gone) add('accident', e.id, (kinTo(p, who[0]) ? 62 : 46) + fresh, `${e.text.replace(/\.$/, '')}, ${ago}.`, { ev: e.id, o: who[0].id }); return;
+        case 'debate': { const D = e.d, by = D && C.anyone(D.by); if (!D || !D.work || !C.WORKS[D.work] || !by) return; const mine = by.id === p.id; if (by.id === q.id) return;
+          add('debate', e.id, (mine ? 63 : 45) + fresh, `${mine ? 'I' : by.name} put ${C.WORKS[D.work].a} to the fire ${ago}, and it was ${D.out === 'agreed' ? 'agreed' : 'not agreed'}.`, { ev: e.id, by: by.id }); return; }
+        case 'ration': if (v.cond.ration === e.id && e.d) add('ration', e.id, 50 + fresh, `We went on lean rations ${ago}: the store would last ${e.d.days} days at full bowls.`, { ev: e.id }, 'shrug'); return;
+        case 'epithet': { const m = e.text.match(/calling (\S+) "(.+?)"/), o = who[0]; if (!m || !o || o.gone) return;
+          add('epithet', e.id, (own ? 58 : 40) + fresh, own ? `They have taken to calling me "${m[2]}".` : `They have taken to calling ${o.name} "${m[2]}".`, { ev: e.id, mine: own ? 1 : 0 }); return; }
+        case 'sick': { const o = who.find((x) => !x.gone && x.sick && e.d && x.sick.k === e.d.k && x.village === v.id && x.id !== p.id); if (!o || !e.text.toLowerCase().includes(`the ${e.d.k}`)) return;
+          add('sick', e.id * 10 + (o.id % 10), (kinTo(p, o) ? 60 : 47) + fresh, `${o.name} has the ${e.d.k}.`, { ev: e.id, o: o.id }, 'shrug'); return; }
+        case 'wolfkill': { const o = who[0]; if (!o || o.gone) return;
+          if (own) add('wolfkill', e.id, 74 + fresh, `I killed a wolf ${ago}.${p.g.nerve > 0.6 ? ' Let the pack remember it.' : ''}`, { ev: e.id, mine: 1 });
+          else add('wolfkill', e.id, 55 + fresh, `${o.name} killed a wolf ${ago}.`, { ev: e.id, o: o.id }); return; }
+        case 'trade': { const m = e.text.match(/bought (a sheep|\d+ sheep) from a drover/); if (m) add('drover', e.id, 37 + fresh, `We bought ${m[1]} from a drover ${ago}.`, { ev: e.id }); return; }
+        case 'head': { const o = who[0]; if (!o || v.head !== o.id) return; add('head', e.id, (own ? 60 : 43) + fresh, own ? `${v.name} looks to me now.` : `${v.name} looks to ${o.name} now.`, { ev: e.id, o: o.id, mine: own ? 1 : 0 }); return; }
+        default:
+      }
+    }
     for (const e of newsOf(v)) {
       const d = daysAgo(e.t), fresh = 10 - d, old = d > NEWS_FAR;      // (news of others is spoken of for four days; one's own, ten)
       if (e.type === 'birth') {
@@ -88,12 +134,13 @@ export function installFireside(C) {
         const went = e.who.map(C.living).filter((x) => x && x.village !== v.id), kin = went.find((x) => C.kin(p, x) || C.kin(x, p));
         add('party', e.id, (kin ? 66 : 42) + fresh, `A party of ${num(e.who.length)} left ${v.name} ${agoDay(d)} for new ground.${kin ? ` ${kin.name} went with them, my own kin.` : ''}`, { ev: e.id, n: e.who.length, kin: kin ? kin.id : 0 }, 'say');
       } else if (e.type === 'standing' && e.d && LEVELS[e.d.lv]) {
-        add('raised', e.id, 58 + fresh, `We raised the ${C.WORKS[e.d.work].word} ${agoDay(d)}. ${v.name} is a ${LEVELS[e.d.lv].word} now.`, { ev: e.id });
+        add('raised', e.id, 58 + fresh, `We raised the ${C.WORKS[e.d.work].word} ${agoDay(d)}. ${v.name} is a ${LEVELS[e.d.lv].word} now.`, { ev: e.id, b: e.d.b });
       } else if (e.type === 'roofbolt' && e.d) {
         const b = C.building(e.d.b); add('bolt', e.id, 64 + fresh, b && b.prog >= 1 ? `Lightning struck the ${C.WORKS[b.kind].word} ${agoDay(d)}, and it still stands.` : `Lightning struck our great roof ${agoDay(d)}, and it burned.`, { ev: e.id, stands: b && b.prog >= 1 ? 1 : 0 }, 'say');
       } else if (e.type === 'restored' && e.d) add('mended', e.id, 44 + fresh, `The ${C.WORKS[e.d.work].word} is mended, ${agoDay(d)}. We have our standing back.`, { ev: e.id });
+      else more(e, d, fresh, old);
     }
-    { const rs = C.ruinSaid && C.ruinSaid(p, v); if (rs) add('ruins', rs[0], v.rf[2] === p.id ? 61 : 30, rs[1], { dead: rs[0] }); }
+    { const rs = C.ruinSaid && C.ruinSaid(p, v); if (rs && (v.rf[2] === p.id || S.t - v.rf[1] < 20 * DAY)) add('ruins', rs[0], v.rf[2] === p.id ? 61 : 30, rs[1], { dead: rs[0] }); }
     // a work lost, or one being raised
     if (v.lost) add('lost', day(), 60, v.lost.id ? `The ${C.WORKS[v.lost.k].word} stands neglected. It wants mending.` : `We have lost our ${C.WORKS[v.lost.k].word}${v.lost.why === 'fire' ? ': it burned' : ': it fell in'}. It must be raised again.`, { k: v.lost.k, negl: v.lost.id ? 1 : 0, why: v.lost.why });
     const w = C.workOf(v);
@@ -118,44 +165,112 @@ export function installFireside(C) {
     if (p.need.warm < 0.3) add('cold', 0, 50, 'I am cold through.', {}, 'shrug');
     if (p.wounds.length) add('hurt', 0, 57, 'I am hurt, and it mends slowly.', {}, 'shrug');
     if (p.need.rest < 0.25) add('tired', 0, 40, 'I am worn out.', {}, 'shrug');
-    const top = C.topWork(p); if (top && top[1] >= 5 && WORKWORD[top[0]]) add('hours', top[0], 20, `${cap1(num(top[1]))} of every ten of my hours of late went to ${WORKWORD[top[0]]}.`, { w: top[0], n: top[1] });
+    // (build 73) a year's mind: in the days after the day a mother, father, child, husband or wife died, a year or years ago
+    { const mine = [[p.mother, 'mother'], [p.father, 'father'], ...p.kids.map((id) => [id, 'child']), [p.spouse, null]];
+      for (const [id, rel0] of mine) { const d = id ? S.dead[id] : null; if (!d || d.cause === 'left' || d.left || d.died == null) continue; const days = Math.floor((S.t - d.died) / DAY), yrs = Math.floor(days / 365); if (yrs < 1 || days - yrs * 365 > 3) continue;
+        const rel = rel0 || (d.sex === 'f' ? 'wife' : 'husband'); add('mind', d.id, 72, `It is ${yrs === 1 ? 'a year' : `${num(yrs)} years`} since my ${rel} ${d.name} died.`, { dead: d.id, mine: 1 }, 'shrug'); break; } }
+    // (build 73) their craft, said with pride by the proud; a bitter night; and their hours only when there is nothing else
+    if (grown && v.craft) for (const k in CRAFT) if (v.craft[k] === p.id) { add('craft', k, 38, `I am the ${CRAFT[k][0]} of ${v.name}.${p.g.zest > 0.6 ? ' It is my craft, and I am proud of it.' : ''}`, { c: k, boast: p.g.zest > 0.6 ? 1 : 0 }); break; }
+    if (S.weather.temp < -2 && C.sun().dark) add('bitter', 0, 33, 'It is a bitter night.', {}, 'shrug');
+    const top = C.topWork(p); if (!out.length && top && top[1] >= 5 && WORKWORD[top[0]]) add('hours', top[0], 20, `${cap1(num(top[1]))} of every ten of my hours of late went to ${WORKWORD[top[0]]}.`, { w: top[0], n: top[1] });
     return out.sort((a, b) => b.worth - a.worth || (a.key < b.key ? -1 : 1));
   }
-  // what q answers to what p said (null: nothing of their own to answer it with): { words, gest, k }
-  function answer(q, p, v, T) {
-    const f = T.f || {};
+  // what q answers to what p said: every answer that is true of q, the likeliest first (build 73: by their ties to who is
+  // spoken of, and by their temper: the warm, the bold, the plain-spoken and the lively do not answer alike)
+  function answers(q, p, v, T) {
+    const f = T.f || {}, out = [], A = (k, words, gest = 'nod', x = {}) => { out.push({ k, words, gest, f: {}, ...x }); };
+    const friend = (a, b) => reg(a, b) > C.FR, foe = (a, b) => reg(a, b) < C.BAD, kidsOf = (x) => smallKids(x, 12), old = Math.floor(q.age);
+    const store = () => A('store', `The store holds ${num(Math.floor(C.foodDays(v)))} days' food as we sit here.`, 'say');
+    const fearKids = () => { const kids = kidsOf(q); if (kids.length) A('kids', `I fear for my ${kids.length === 1 ? 'child' : 'children'}.`, 'shrug', { f: { n: kids.length } }); };
     switch (T.k) {
-      case 'birth': { if (f.mine) return { k: 'glad', words: `A child is good for ${v.name}. We are ${num(C.members(v).length)} at this fire now.`, gest: 'nod', f: { pop: C.members(v).length } }; const mine = smallKids(q, 5); return mine.length ? { k: 'mine', words: `My ${mine[0].name} is ${mine[0].age < 1 ? 'not yet one' : num(Math.floor(mine[0].age))}.`, gest: 'say', f: { kid: mine[0].id } } : null; }
-      case 'death': { const d = C.anyone(f.dead); if (!d) return null; const him = d.sex === 'f' ? 'her' : 'him';
-        if (C.kin(q, d) || C.kin(d, q) || q.spouse === d.id || reg(q, d) > C.FR) return { k: 'miss', words: `I miss ${him} too.`, gest: 'nod', f: { dead: d.id }, warm: 1 };
-        if (reg(q, d) < C.BAD) return { k: 'unmended', words: `There was bad blood between ${d.name} and me, and now it cannot be mended.`, gest: 'shrug', f: { dead: d.id } };
-        return d.age >= 1 ? { k: 'age', words: `${d.name} was ${num(Math.floor(d.age))}.`, gest: 'nod', f: { dead: d.id } } : null; }
-      case 'wolves': case 'bolt': { if (T.k === 'bolt') return null; const kids = smallKids(q, 12);
-        if ((q.gripe.wolves || 0) > 0.15) return { k: 'fear', words: 'I fear them too.', gest: 'nod', f: {} };
-        if (kids.length) return { k: 'kids', words: `I fear for my ${kids.length === 1 ? 'child' : 'children'}.`, gest: 'shrug', f: { n: kids.length }, fear: 1 };
-        if (q.g.nerve > 0.7) return { k: 'nerve', words: 'They do not frighten me.', gest: 'shrug', f: {} };
-        return { k: 'heard', words: 'I had not thought them so near.', gest: 'nod', f: {}, fear: 1 }; }
-      case 'party': case 'trip': { const h = C.home(q);
-        if (restless(q)) return { k: 'go', words: 'I would go with a party myself.', gest: 'say', f: {} };
-        if (q.age >= ADULT && h && h.kind !== 'tent') return { k: 'stay', words: 'I have a roof here. I stay.', gest: 'shrug', f: {} };
-        return null; }
-      case 'work': case 'raised': case 'lost': case 'mended': { const top = C.topWork(q); if (top && top[0] === 'build' && top[1] >= 3) return { k: 'builder', words: `${cap1(num(top[1]))} of every ten of my hours of late went to building.`, gest: 'say', f: { n: top[1] } }; return null; }
-      case 'grudge': { const y = C.living(f.y); if (!y) return null;
-        if (C.kin(q, y) || C.kin(y, q) || q.spouse === y.id) return { k: 'kin', words: `${y.name} is my kin. I would have it mended.`, gest: 'shrug', f: { y: y.id }, counsel: 1 };
-        if (reg(q, y) > C.FR) return { k: 'lie', words: `${y.name} has been a friend to me. I would let it lie.`, gest: 'shrug', f: { y: y.id }, counsel: 1 };
-        if (reg(q, y) < C.BAD) return { k: 'same', words: `I think no better of ${y.name}.`, gest: 'nod', f: { y: y.id }, warm: 1 };
-        return null; }
-      case 'hungry': return q.need.food < 0.3 ? { k: 'too', words: 'So am I.', gest: 'nod', f: {} } : null;
-      case 'cold': return q.need.warm < 0.3 ? { k: 'too', words: 'So am I.', gest: 'nod', f: {} } : null;
-      case 'tired': return q.need.rest < 0.25 ? { k: 'too', words: 'So am I.', gest: 'nod', f: {} } : null;
-      case 'hours': { const top = C.topWork(q); return top && top[1] >= 5 && WORKWORD[top[0]] ? { k: 'hours', words: top[0] === f.w ? 'Mine too.' : `Mine went to ${WORKWORD[top[0]]}.`, gest: 'nod', f: { w: top[0] } } : null; }
+      case 'birth': { const kid = C.living((f.kids || [])[0]);
+        if (f.mine) { if (friend(q, p) && q.g.zest > 0.6 && p.need.rest < 0.5) A('tease', 'You look as if you had not slept since.', 'say', { warm: 1 }); A('glad', `A child is good for ${v.name}. We are ${num(C.members(v).length)} at this fire now.`, 'nod', { f: { pop: C.members(v).length } }); }
+        else { if (kid && kinTo(q, kid)) A('kinchild', `${kid.name} is my kin, and I am glad of ${himOf(kid)}.`, 'nod', { warm: 1 }); const mine = smallKids(q, 5); if (mine.length) A('mine', `My ${mine[0].name} is ${mine[0].age < 1 ? 'not yet one' : num(Math.floor(mine[0].age))}.`, 'say', { f: { kid: mine[0].id } }); }
+        break; }
+      case 'death': { const d = C.anyone(f.dead); if (!d) break; const him = himOf(d);
+        if (kinTo(q, d) || friend(q, d)) A('miss', `I miss ${him} too.`, 'nod', { f: { dead: d.id }, warm: 1 });
+        else if (foe(q, d)) A('unmended', `There was bad blood between ${d.name} and me, and now it cannot be mended.`, 'shrug', { f: { dead: d.id } });
+        if (q.age >= 55) A('old', `I am ${num(old)}. My own turn cannot be far off.`, 'shrug');
+        if (d.age >= 1) A('age', `${d.name} was ${num(Math.floor(d.age))}.`, 'nod', { f: { dead: d.id } });
+        break; }
+      case 'wolves': case 'wolfkill': { const kids = kidsOf(q);
+        if (T.k === 'wolfkill' && f.mine && (kinTo(q, p) || friend(q, p))) A('welldone', 'That was well done.', 'nod', { warm: 1 });
+        if ((q.gripe.wolves || 0) > 0.15) A('fear', 'I fear them too.', 'nod');
+        if (kids.length) A('kids', `I fear for my ${kids.length === 1 ? 'child' : 'children'}.`, 'shrug', { f: { n: kids.length }, fear: 1 });
+        if (q.skill.hunt >= 5 && q.g.nerve > 0.5) A('hunter', 'Let them come. I have a hunter\'s hand.', 'say');
+        if (q.g.nerve > 0.7) A('nerve', 'They do not frighten me.', 'shrug');
+        if (T.k === 'wolves') A('heard', 'I had not thought them so near.', 'nod', { fear: 1 });
+        break; }
+      case 'party': case 'trip': { const h = C.home(q), e = T.k === 'party' ? C.eventById(f.ev) : null, went = e ? e.who.map(C.living).find((x) => x && x.village !== v.id && x.id !== p.id && kinTo(q, x)) : null;
+        if (went) A('kinwent', `My own kin ${went.name} went with them. The fire is quieter for it.`, 'shrug');
+        if (restless(q)) A('go', 'I would go with a party myself.', 'say');
+        if (q.age >= 50) A('walked', `I am ${num(old)}. My walking is done.`, 'shrug');
+        if (q.age >= ADULT && h && h.kind !== 'tent') A('stay', 'I have a roof here. I stay.', 'shrug');
+        break; }
+      case 'work': case 'raised': { const b = C.building(f.b); if (b && b.by && b.by[q.id]) A('hands', 'I worked on it with my own hands.', 'say'); break; }
+      case 'grudge': { const y = C.living(f.y); if (!y) break;
+        if (kinTo(q, y)) A('kin', `${y.name} is my kin. I would have it mended.`, 'shrug', { f: { y: y.id }, counsel: 1 });
+        else if (friend(q, y)) A('lie', `${y.name} has been a friend to me. I would let it lie.`, 'shrug', { f: { y: y.id }, counsel: 1 });
+        else if (foe(q, y)) A('same', `I think no better of ${y.name}.`, 'nod', { f: { y: y.id }, warm: 1 });
+        else if (q.g.honest > 0.7) A('plain', `Then say it to ${y.name}, not to me.`, 'shrug', { f: { y: y.id } });
+        break; }
+      case 'brawl': { const a = C.anyone(f.a), b = f.b ? C.anyone(f.b) : null, both = [a, b].filter((x) => x && !x.gone && x.id !== q.id), k = both.find((x) => kinTo(q, x)), fr = both.find((x) => friend(q, x));
+        if (k) A('part', `${k.name} is my kin. I take ${his(k)} part in it.`, 'say'); else if (fr) A('part', `${fr.name} has been a friend to me. I take ${his(fr)} part in it.`, 'say');
+        if (q.g.warm > 0.6) A('peace', 'Blows mend nothing.', 'shrug');
+        if (q.g.nerve > 0.7 && q.g.warm < 0.5) A('air', 'A fight clears the air.', 'say');
+        break; }
+      case 'moot': { const y = f.y ? C.living(f.y) : null;
+        if (y && y.id !== q.id && y.id !== p.id && !f.sorry) { if (foe(q, y)) A('same', `I think no better of ${y.name}.`, 'nod', { f: { y: y.id } }); else if (friend(q, y)) A('side', `${y.name} has been a friend to me. I will not hear ${himOf(y)} blamed.`, 'shrug'); }
+        if (q.g.honest > 0.7) A('fair', 'It was heard fairly, before us all.', 'nod');
+        break; }
+      case 'stranger':
+        if (f.mine) { if (q.g.warm > 0.5) A('welcome', 'You are welcome at it.', 'nod', { warm: 1 }); }
+        else if (q.g.warm > 0.6) A('hands2', 'Another pair of hands is welcome here.', 'nod'); else if (q.g.warm < 0.4) A('mouths', 'More mouths, and the store no fuller.', 'shrug');
+        break;
+      case 'mind': { const d = S.dead[f.dead]; if (d && q.born < d.died - 6 * YEAR && d.village === q.village) A('remember', `I remember ${himOf(d)}.`, 'nod', { f: { dead: d.id }, warm: 1 }); break; }
+      case 'harvest': store(); break;
+      case 'ration': fearKids(); store(); break;
+      case 'famine': if (q.need.food < 0.3) A('belly', 'My belly says the same.', 'nod'); fearKids(); break;
+      case 'accident': case 'sick': { const o = C.living(f.o); if (o && o.id !== q.id && kinTo(q, o)) A('kinhurt', `${o.name} is my kin. I fear for ${himOf(o)}.`, 'shrug'); if (T.k === 'sick' && q.skill.heal >= 4) A('healer', 'I know a little of healing.', 'say'); break; }
+      case 'debate': { const e = C.eventById(f.ev), vo = e && e.d && (e.d.voices || []).find((x) => x[0] === q.id);
+        if (vo && vo[1] === 'f' && q.id !== f.by) A('for', 'I spoke for it.', 'nod'); else if (vo && vo[1] === 'a') A('against', e.d.out === 'agreed' ? 'I spoke against it, and I think the same still.' : 'I spoke against it, and the fire was with me.', 'shrug', { f: { ev: f.ev } });
+        break; }
+      case 'epithet': if (f.mine) { if (friend(q, p)) A('suits', 'It suits you.', 'nod', { warm: 1 }); else if (reg(q, p) < 0) A('plainname', `I will go on calling you ${p.name}.`, 'shrug'); } break;
+      case 'drover': if (q.skill.herd >= 4) A('watch', 'More to watch at grass. I do not mind it.', 'say'); break;
+      case 'head': { const o = C.living(f.o); if (!o || o.id === q.id) break; if (f.mine) { if (friend(q, p)) A('gladhead', 'I am glad of it.', 'nod', { warm: 1 }); } else if (foe(q, o)) A('same', `I think no better of ${o.name}.`, 'shrug', { f: { y: o.id } }); else if (friend(q, o)) A('gladfriend', `${o.name} has been a friend to me. I am glad of it.`, 'nod'); break; }
+      case 'bitter': if (q.age >= 50) A('bones', 'My bones knew it before the sky did.', 'shrug'); else if (q.need.warm < 0.3) A('coldtoo', 'I am cold through too.', 'nod'); break;
+      case 'craft': { const sk = CRAFT[f.c] && CRAFT[f.c][1]; if (sk && q.skill[sk] > p.skill[sk] + 0.5) A('better', 'I have the better hand at it, craft or no craft.', 'say'); else if (friend(q, p)) A('proud', `${v.name} is the better for it.`, 'nod', { warm: 1 }); break; }
+      case 'child': if (kinTo(q, p) || friend(q, p)) A('gladchild', 'I am glad for you.', 'nod', { warm: 1 }); { const mine = smallKids(q, 5); if (mine.length) A('mine', `My ${mine[0].name} is ${mine[0].age < 1 ? 'not yet one' : num(Math.floor(mine[0].age))}.`, 'say', { f: { kid: mine[0].id } }); } break;
+      case 'court': { const y = C.living(f.y); if (!y) break; if (kinTo(q, y)) A('kincourt', `${y.name} is my kin. Be good to ${himOf(y)}.`, 'say'); else if (foe(q, y)) A('better2', `You could do better than ${y.name}.`, 'shrug'); else if (friend(q, p)) A('gladboth', 'I am glad for you both.', 'nod', { warm: 1 }); break; }
+      case 'roof': { const h = C.home(q); if (!h) A('nor', 'Nor have I a roof.', 'shrug'); else if (h.kind === 'tent') A('canvas', 'We are under canvas too.', 'shrug'); break; }
+      case 'hungry': if (q.need.food < 0.3) A('too', 'So am I.', 'nod'); else if ((v.stock.stew || 0) >= 2) A('stew', 'There is stew in the pot.', 'say'); break;
+      case 'cold': if (q.need.warm < 0.3) A('too', 'So am I.', 'nod'); break;
+      case 'tired': if (q.need.rest < 0.25) A('too', 'So am I.', 'nod'); else if (q.need.rest > 0.75 && friend(q, p) && q.g.zest > 0.6) A('fresh', 'I could do the day over again.', 'say'); break;
+      case 'hurt': if (q.skill.heal >= 4) A('healer', 'I know a little of healing.', 'say'); break;
+      case 'hours': { const top = C.topWork(q); if (top && top[1] >= 5 && WORKWORD[top[0]]) A('hours', top[0] === f.w ? 'Mine too.' : `Mine went to ${WORKWORD[top[0]]}.`, 'nod', { f: { w: top[0] } }); break; }
+      default:
+    }
+    // news of something that happened, which q had no part in and had not been told at the fire
+    if (!out.length && f.ev && !(q.fh && q.fh[f.ev] != null) && !(q.ft && Object.keys(q.ft).some((k) => k.endsWith(String(f.ev))))) { const e = C.eventById(f.ev); if (e && !(e.who || []).includes(q.id)) A('news', 'I had not heard it said.', 'nod'); }
+    return out;
+  }
+  // (build 73) what p says back to q's answer, where they do not see it alike
+  function retort(p, q, v, A0, B) {
+    const friend = reg(p, q) > C.FR;
+    switch (B.k) {
+      case 'nerve': case 'hunter': return smallKids(p, 12).length && !smallKids(q, 12).length ? { k: 'nokids', words: 'You have no children to fear for.', gest: 'shrug', f: {} } : null;
+      case 'against': return B.words.endsWith('still.') ? { k: 'agreed', words: 'It was agreed all the same.', gest: 'shrug', f: {} } : null;
+      case 'mouths': return p.g.warm > 0.6 && p.born < v.founded ? { k: 'once', words: 'I was a stranger at this fire once myself.', gest: 'say', f: {} } : null;
+      case 'old': return kinTo(p, q) || friend ? { k: 'hush', words: 'Do not say so.', gest: 'shrug', f: {}, warm: 1 } : null;
+      case 'air': return p.g.warm > 0.6 ? { k: 'peace', words: 'Blows mend nothing.', gest: 'shrug', f: {} } : null;
+      case 'peace': return A0.f && A0.f.mine && p.g.nerve > 0.7 && p.g.warm < 0.5 ? { k: 'air', words: 'A fight clears the air.', gest: 'say', f: {} } : null;
       default: return null;
     }
   }
   const said = (p, key) => { const m = p.ft || (p.ft = {}); m[key] = r2(S.t); const ks = Object.keys(m); if (ks.length > 24) { let old = ks[0]; for (const k of ks) if (m[k] < m[old]) old = k; delete m[old]; } };
   const heard = (p, q, T, words) => { for (const f of C.fireSaid) f(p, q, T, words); };
   // (kept for the page's "happening now": who is talking with whom at which fire, and of what, until when)
-  const NOW = { birth: 'a birth', death: 'a death', wedding: 'a wedding', wolves: 'the wolves', party: 'the party that left', trip: 'new ground', raised: 'the work they raised', work: 'the work being raised', lost: 'the work they lost', bolt: 'the lightning', mended: 'the mending', grudge: 'a grudge', child: 'a child to come', court: 'who is walking out with whom', roof: 'a roof', famine: 'the hunger', hungry: 'being hungry', cold: 'the cold', hurt: 'a hurt', tired: 'the day\'s work', hours: 'the day\'s work', ruins: 'the old walls' };
+  const NOW = { birth: 'a birth', death: 'a death', wedding: 'a wedding', wolves: 'the wolves', party: 'the party that left', trip: 'new ground', raised: 'the work they raised', work: 'the work being raised', lost: 'the work they lost', bolt: 'the lightning', mended: 'the mending', grudge: 'a grudge', child: 'a child to come', court: 'who is walking out with whom', roof: 'a roof', famine: 'the hunger', hungry: 'being hungry', cold: 'the cold', hurt: 'a hurt', tired: 'the day\'s work', hours: 'the day\'s work', ruins: 'the old walls', brawl: 'a fight', moot: 'the moot', market: 'the market', stranger: 'a stranger taken in', trader: 'the trader', harvest: 'the harvest', accident: 'a hurt', debate: 'what was put to the fire', ration: 'lean rations', epithet: 'a name given', sick: 'the sickness', wolfkill: 'a wolf killed', drover: 'the drover', head: 'who leads', bitter: 'the cold', craft: 'a craft', mind: 'one who died' };
 
   // Two fall to talking at the fire: the turns, as lines and steps for each (sim.js talkStep), or null (not at the fire,
   // one too young, or nothing to say)
@@ -165,17 +280,18 @@ export function installFireside(C) {
     const A = mindOf(p, v, q)[0]; if (!A) return null;
     const pn = C.callName(q, p), qn = C.callName(p, q);
     const turns = [[p, q, A]];
-    const fresh = (x, B0, T) => { if (!B0) return null; const key = `re:${B0.k}${(T.f && (T.f.dead || T.f.y || T.f.ev)) || ''}`, t = x.ft && x.ft[key]; if (t != null && S.t - t < 20 * DAY) return null; B0.rkey = key; return B0; };
-    let B = fresh(q, answer(q, p, v, A), A);
-    if (B) turns.push([q, p, { ...B, key: '', reply: A.k }]);
-    else { const own = mindOf(q, v, p).find((t) => !(t.k === A.k && t.id === A.id)); if (own) { turns.push([q, p, own]); const back = fresh(p, answer(p, q, v, own), own); if (back) turns.push([p, q, { ...back, key: '', reply: own.k }]); } }
+    const fresh = (x, B0, T) => { if (!B0) return null; const key = `re:${B0.k}${(T.f && (T.f.dead || T.f.y || T.f.ev)) || ''}`.slice(0, 40), t = x.ft && x.ft[key]; if (t != null && S.t - t < 20 * DAY) return null; B0.rkey = key; return B0; };
+    let B = null; for (const c of answers(q, p, v, A)) if ((B = fresh(q, c, A))) break;
+    if (B) { turns.push([q, p, { ...B, key: '', reply: A.k }]); const back = retort(p, q, v, A, B); if (back) turns.push([p, q, { ...back, key: '', reply: B.k }]); }
+    else { const own = mindOf(q, v, p).find((t) => !(t.k === A.k && t.id === A.id)); if (own) { turns.push([q, p, own]); let back = null; for (const c of answers(p, q, v, own)) if ((back = fresh(p, c, own))) break; if (back) turns.push([p, q, { ...back, key: '', reply: own.k }]); } }
     // what comes of it
     for (const [x, y, T] of turns) {
       if (T.key) said(x, T.key); if (T.rkey) said(x, T.rkey);
+      if (T.key && T.f && T.f.ev) { told(v, T.f.ev); hears(y, T.f.ev); } if (T.key && CAPPED[T.k]) told(v, `${T.k}:${day()}`);
       if (T.fear) C.gripe(x, 'wolves', 0.04);
       if (T.counsel && T.f && T.f.y) y.mw = [T.f.y, r2(S.t), x.id];
       if (T.warm) { C.like(x, y, 0.03, null, ['talk', 0, 'f']); C.like(y, x, 0.03, null, ['talk', 0, 'f']); }
-      if (T.k === 'grudge' || T.k === 'death' || T.k === 'birth' || T.k === 'party') note(y, `${C.callName(y, x)} said at the fire: "${T.words}"`);
+      if (T.k === 'grudge' || T.k === 'death' || T.k === 'birth' || T.k === 'party' || T.k === 'brawl' || T.k === 'moot' || T.k === 'wolfkill' || T.k === 'debate') note(y, `${C.callName(y, x)} said at the fire: "${T.words}"`);
     }
     v.ftalk = [p.id, q.id, A.k, r2(S.t + turns.length * TURN / 3600)];
     const line = (x, y, T) => `Saying to ${C.callName(x, y)}: "${T.words}"`, hear = (x, y) => `Hearing ${C.callName(x, y)} out.`;
