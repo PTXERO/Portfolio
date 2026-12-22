@@ -551,7 +551,8 @@ export function makeCrop() {
 // Leaves and needles are of kind 'tint', so a sprite's tint colours them and leaves the bark (and the snow) alone:
 // no two trees of a wood need be the same green.
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
-// Five frames: spring, summer, autumn, winter, and standing dead.
+// Six frames: spring, summer, autumn, winter (snow lying on it), standing dead, and (build 72) winter with no snow on
+// it: an oak's bare twigs, a pine as dark as in autumn.
 export function makeTree(kind = 'pine', size = 2, seed = 1) {
   const pine = kind === 'pine', root = new THREE.Group(), key = seed * 7 + size * 31 + (pine ? 3 : 11), H = [0.9, 2.2, 4.2][size] * (0.93 + rand(key + 97)() * 0.14);
   let frames;
@@ -561,6 +562,7 @@ export function makeTree(kind = 'pine', size = 2, seed = 1) {
     root.add(timber(createHeap(), plan.wood, P.bark).seen());
     frames = SEASONS.map((_, s) => { const frame = put(root, new THREE.Group()); frame.add(boughs(createHeap(), plan, P.pine, { tip: s === 0 ? P.pineSpring : s === 2 ? P.pine[3] : P.pine[4], snow: s === 3 ? P.snow : null }).seen(s === 3 ? 'matte' : 'tint'), s ? shade.clone() : shade); return frame; });
     frames.push(put(root, timber(createHeap(), plan.wood, P.bark).cast()));                // dead: the bare pole, and no more shadow than a pole throws
+    { const frame = put(root, new THREE.Group()); frame.add(boughs(createHeap(), plan, P.pine, { tip: P.pine[3], snow: null }).seen('tint'), shade.clone()); frames.push(frame); }      // (build 72) winter, no snow on it
   } else {
     const plan = growBroadleaf(key, H, size), { clumps, low, high, centre } = plan, tuft = [0.1, 0.15, 0.17][size], turn = Math.floor(rand(key + 5)() * 3), A = P.oak.autumn;
     const plates = timber(crownShade(createHeap(), plan), plan.wood, P.bark).cast();
@@ -579,6 +581,8 @@ export function makeTree(kind = 'pine', size = 2, seed = 1) {
     });
     // dead: the limbs and the stouter twigs, bare in every season
     { const heap = createHeap(), frame = put(root, new THREE.Group()), left = plan.twigs.filter((t, i) => i % 5 < 3); timber(heap, left, P.bark); frame.add(heap.seen(), timber(createHeap(), plan.wood.concat(left.filter((t) => t[4] > 3)), P.bark).cast()); frames.push(frame); }
+    // (build 72) bare, and no snow on it: the leaves down before the snow has come, or after it has gone
+    { const heap = createHeap(), frame = put(root, new THREE.Group()); timber(heap, plan.twigs, P.bark); frame.add(heap.seen(), timber(createHeap(), plan.wood.concat(plan.twigs.filter((t) => t[4] > 3)), P.bark).cast()); frames.push(frame); }
   }
   return states(root, frames);
 }

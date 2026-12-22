@@ -26,6 +26,10 @@ export function blow(W, dt) {
 // The kit's sky rises at 6 and sets at 18. Real days stretch and shrink with the season: lay one over the other.
 const skyHour = (c) => (c.h >= c.up && c.h <= c.down ? 6 + 12 * (c.h - c.up) / (c.down - c.up) : (18 + 12 * (c.h > c.down ? c.h - c.down : c.h + 24 - c.down) / (24 - c.down + c.up)) % 24);
 const tmp = new THREE.Color(), DROPS = 420; let drops = null;
+// (build 72) leaves on the wind: in autumn the oaks in colour (statics.js turning) let leaves go, a few in a breeze and
+// many in a gale; each falls from a crown and is carried downwind. For the eye only.
+const LEAVES = 96, LEAF_TONES = ['#d9772e', '#e89a3c', '#c9453d', '#e0aa3a', '#b4552a']; let leavesPts = null, oaks = () => [];
+export function setTurning(f) { oaks = f; }
 export let snow = 0;
 // Snow lying on the roofs (build 25) needs snow to have fallen: `snowFell` is whether any has since the weather was last
 // above freezing (the day's warmth, W.base, at nought or more: the ground's snow then sinks below the roofs' white too,
@@ -103,6 +107,18 @@ function rain() {
   drops.visible = rainAmt > 0.03; drops.material.opacity = Math.min(1, rainAmt) * (snowing ? 0.9 : 0.55);
   if (drops.visible) { const pos = drops.geometry.attributes.position, fall = snowing ? 1.6 : 14; for (let i = 0; i < DROPS; i++) { const a = hash(i) * 2 - 1, b = hash(i + 999) * 2 - 1, ph = hash(i + 77) * 9, y = 9 - ((time * fall + ph * 3) % 9); pos.setXYZ(i, stage.focus.x + stage.right.x * a * hw + ground2.x * b * hh * 1.1 + (snowing ? Math.sin(time + ph) * 0.4 : y * 0.12), y, stage.focus.z + stage.right.z * a * hw + ground2.z * b * hh * 1.1); } pos.needsUpdate = true; }
 }
+function leavesFall() {
+  const from = air && leavesPts ? oaks() : [], blowing = air ? air.uWind.value : 0, n = from.length ? Math.min(LEAVES, Math.round(from.length * (1.5 + 3.5 * Math.min(blowing, 2.6)))) : 0;
+  leavesPts.visible = n > 0; if (!n) return;
+  const pos = leavesPts.geometry.attributes.position, d = air.uWindDir.value;
+  for (let i = 0; i < LEAVES; i++) {
+    if (i >= n) { pos.setXYZ(i, 0, -50, 0); continue; }
+    const e = from[Math.floor(hash(i * 31 + 7) * from.length) % from.length].tree, life = 3.2 + 2.2 * hash(i + 401), ph = ((time + hash(i + 55) * life) % life) / life;
+    const top = e[3] * (0.55 + 0.35 * hash(i + 90)), drift = (0.6 + 1.5 * blowing) * ph * life * 0.45, flutter = Math.sin(time * 3.1 + i) * 0.18;
+    pos.setXYZ(i, e[0] + (hash(i + 13) - 0.5) * e[2] * 1.6 + d.x * drift + flutter * d.y, Math.max(0.03, top * (1 - ph * ph)), e[1] + (hash(i + 29) - 0.5) * e[2] * 1.6 + d.y * drift - flutter * d.x);
+  }
+  pos.needsUpdate = true;
+}
 // A world bound (demo/saga.js bind): no bolt of the last one is drawn, and the snow lies as its weather has it
 // (on the roofs, if snow is falling or `lay` says it lay there: the keeper's note, a marker's, or the page's own after
 // ?skip; and no thaw has come since).
@@ -113,6 +129,9 @@ export function installPage() {
   drops = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3)), new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, color: new THREE.Color(0.75, 0.85, 1), transparent: true, depthTest: false }));
   drops.frustumCulled = false; drops.renderOrder = 996; stage.scene.add(drops);
   boltLines = { core: new THREE.LineBasicMaterial({ color: new THREE.Color(4, 4, 4.6), depthTest: false, transparent: true }), side: new THREE.LineBasicMaterial({ color: new THREE.Color(0.55, 0.75, 2.4), depthTest: false, transparent: true }) };
-  frame(10, 'wind', wind); frame(12, 'sky', sky); frame(32, 'lightning', lightning); frame(94, 'drops', rain);
+  { const col = new Float32Array(LEAVES * 3); for (let i = 0; i < LEAVES; i++) { tmp.set(LEAF_TONES[i % LEAF_TONES.length]); col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; }
+    leavesPts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(LEAVES * 3), 3)).setAttribute('color', new THREE.BufferAttribute(col, 3)), new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.95, depthTest: false }));
+    leavesPts.frustumCulled = false; leavesPts.renderOrder = 995; leavesPts.visible = false; stage.scene.add(leavesPts); }
+  frame(10, 'wind', wind); frame(12, 'sky', sky); frame(32, 'lightning', lightning); frame(94, 'drops', rain); frame(95, 'leaves', leavesFall);
   light('bolt', boltLight);
 }
