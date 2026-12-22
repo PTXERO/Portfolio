@@ -115,7 +115,7 @@ export function installStanding(C) {
     const r2 = lv >= 2 && C.raised2Of ? C.raised2Of(v) : null;
     // (build 71) a work lost, and not yet raised again or mended: the room is what is left (moot.js)
     const lo = v.lost && C.WORKS[v.lost.k] ? v.lost : null;
-    if (lo) roomLine = `Room for ${L0.room}: its ${C.WORKS[lo.k].word} ${lo.id ? 'has stood neglected' : lo.why === 'fire' ? 'burned down' : 'fell in'} since Year ${year(lo.t)}, and until it is ${lo.id ? 'mended' : 'raised again'} ${v.name} is a ${L0.word.toLowerCase()}.`;
+    if (lo) roomLine = `Room for ${L0.room}: its ${C.WORKS[lo.k].word} ${lo.id ? `has stood neglected since Year ${year(lo.t)}` : `${lo.why === 'fire' ? 'burned down' : 'fell in'} in Year ${year(lo.t)}`}, and until it is ${lo.id ? 'mended' : 'raised again'} ${v.name} is a ${L0.word.toLowerCase()}.`;
     else if (lv >= 3 && C.ringOf && C.ringOf(v)) { const r3 = C.ringOf(v); roomLine = `Room for ${L0.room}: ${C.WORKS[r3.kind].roomLine}. ${r3.common.name} was raised in Year ${year(r3.common.ded)}.`; }
     else if (r2) roomLine = `Room for ${L0.room}: ${C.WORKS[r2.kind].roomLine}. ${r2.common.name} was raised in Year ${year(r2.common.ded)}.`;
     else if (lv >= 1 && r && v.lvW === r.id && r.common.ded) roomLine = `Room for ${L0.room}: ${C.WORKS[r.kind].roomLine}. ${r.common.name} was raised in Year ${year(r.common.ded)}.`;

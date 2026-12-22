@@ -60,7 +60,7 @@ export function installMoot(C) {
   const began = (x, y) => { const g = (C.story.grudges(x.id) || []).find((o) => o.with === y.id); return g && g.began ? g.began : ''; };
   // the grudges that could be heard: held (a regard under BAD, with how it began on record) by one of these against another
   // of these, not heard or talked over within forty days; the deepest first, three at most
-  function grudges(folk) {
+  function grudges(folk, taken = []) {
     const by = new Map(folk.map((q) => [q.id, q])), seen = new Set(), out = [];
     for (const x of folk) for (const id in x.rel) {
       const r = x.rel[id], y = by.get(+id); if (!y || r.a >= C.BAD || !r.badWhy || S.t - (r.pz ?? -1e9) < HEARD_AGAIN * DAY) continue;
@@ -69,7 +69,7 @@ export function installMoot(C) {
       seen.add(k); out.push({ x: x.id, y: y.id, depth: r2(-r.a), mutual: back && back.a < C.BAD ? 1 : 0 });
     }
     // (one grudge of each holder's at a moot, their deepest: the rest wait their turn)
-    const had = new Set(); return out.sort((a, b) => b.depth - a.depth || a.x - b.x).filter((c) => !had.has(c.x) && !had.has(c.y) && had.add(c.x) && had.add(c.y)).slice(0, CASES);
+    const had = new Set(); for (const c of taken) { had.add(c.x); had.add(c.y); } return out.sort((a, b) => b.depth - a.depth || a.x - b.x).filter((c) => !had.has(c.x) && !had.has(c.y) && had.add(c.x) && had.add(c.y)).slice(0, CASES);
   }
   // blows struck in the settlement since they were last answered for, where that is its way (the 'blows' law)
   function blows(v, folk) {
@@ -112,7 +112,7 @@ export function installMoot(C) {
     const want = Math.max(3, Math.ceil(C.adults(v).length / 2));
     if (ears.length + 1 < want) { note(p, `Too few about for a moot tonight: ${num(ears.length + 1)} of the ${num(C.adults(v).length)} grown ones of ${v.name}. Another evening.`); m.next = r2(S.t + 0.5 * DAY); return false; }
     C.settle(p);
-    const folk = [p, ...ears], cases = [...blows(v, folk), ...grudges(folk)].slice(0, CASES), hd = headDue(v), law = lawDue(v);
+    const folk = [p, ...ears], bl = blows(v, folk), cases = [...bl, ...grudges(folk, bl)].slice(0, CASES), hd = headDue(v), law = lawDue(v);
     if (!cases.length && !hd && !law) { note(p, 'Nothing to bring before a moot tonight.'); m.next = r2(S.t + 10 * DAY); return false; }
     v.telling = { by: p.id, tale: 0, report: 0, moot: 1, ver: 0, t: S.t, until: S.t + dur / 3600, why: `to hold the moot of ${v.name}`, note: '', how: '', out: [], cases, hd: hd ? 1 : 0, law: law || null, n: folk.length };
     p.say = `Holding the moot of ${v.name}: "${cases.length ? 'Who has a quarrel to bring?' : hd ? 'Whom do we look to?' : 'There is a thing to settle.'}"`; C.flash.push({ p: p.id, icon: 'tale' });
@@ -368,8 +368,10 @@ export function installMoot(C) {
     for (const v of S.villages) {
       const m = v.mkt, g = v.gather; if (!m || m.ev || S.t < m.until) continue;
       if (g && g.kind === 'market') v.gather = null; m.ev = -1; if (!m.deals.length) continue;
-      const who = [], from = [], parts = m.deals.slice(0, 4).map(([id, vid, res, n, want, k]) => { const u = village(vid); if (who.length < 4) who.push(id); if (u && !from.includes(u.id)) from.push(u.id); return `${nameOf(id)} of ${u ? u.name : 'elsewhere'} brought ${n} ${res} and took home ${k ? `${k} ${want}` : 'nothing'}`; });
-      m.ev = emit('market', `Market day at ${v.name}: ${list(parts)}${m.deals.length > 4 ? `, and ${num(m.deals.length - 4)} more loads came` : ''}.${m.n ? ` ${cap1(num(m.n))} of ${v.name} walked round it.` : ''}`, { who, v: v.id, x: v.sx, z: v.sz, w: 2, d: { deals: m.deals, from, n: m.n } });
+      // (one carrier's loads of the same goods are told as one)
+      const sum = []; for (const [id, vid, res, n, want, k] of m.deals) { const o = sum.find((x) => x[0] === id && x[2] === res && x[4] === want); if (o) { o[3] += n; o[5] += k; o[6]++; } else sum.push([id, vid, res, n, want, k, 1]); }
+      const who = [], from = [], parts = sum.slice(0, 4).map(([id, vid, res, n, want, k, trips]) => { const u = village(vid); if (who.length < 4) who.push(id); if (u && !from.includes(u.id)) from.push(u.id); return `${nameOf(id)} of ${u ? u.name : 'elsewhere'} brought ${n} ${res}${trips > 1 ? ` in ${num(trips)} loads` : ''} and took home ${k ? `${k} ${want}` : 'nothing'}`; });
+      m.ev = emit('market', `Market day at ${v.name}: ${list(parts)}${sum.length > 4 ? `, and ${num(sum.length - 4)} more came with goods` : ''}.${m.n ? ` ${cap1(num(m.n))} of ${v.name} walked round it.` : ''}`, { who, v: v.id, x: v.sx, z: v.sz, w: 2, d: { deals: m.deals, from, n: m.n } });
       m.last = m.ev; m.from = from;
     }
   }
@@ -389,7 +391,7 @@ export function installMoot(C) {
 
   // --- for the page ------------------------------------------------------------------------------------------------------
   C.mootRead = (v) => {
-    const out = { moot: null, laws: v.customs.filter((c) => c.law).map((c) => ({ text: c.text, since: c.since })), lost: null };
+    const out = { moot: null, laws: !(C.raised2Of(v) || v.moot) ? [] : v.customs.filter((c) => c.law).map((c) => ({ text: c.text, since: c.since })), lost: null };
     if (C.raised2Of(v) || v.moot) { const m = v.moot, e = m && m.last ? evOf(m.last) : null; out.moot = { n: m ? m.n : 0, last: e ? { id: e.id, text: e.text, t: e.t } : null, due: !!m && S.t >= m.next }; }
     if (v.mkt && v.mkt.last > 0) { const e = evOf(v.mkt.last); if (e) out.market = { id: e.id, text: e.text, t: e.t, from: v.mkt.from || [] }; }
     const rg = C.ringOf(v); if (rg) out.ring = { id: rg.id, k: rg.kind, word: wordOf(rg.kind), barred: !!rg.common.bar };
