@@ -93,6 +93,8 @@ export function voiceWords(c, V, w, o, name) {
   const [, , k, , a, b, d] = c, W = WORKS[w], O = o ? WORKS[o] : null, L0 = LEVELS[lvOfWork(w) - 1], R = L0.room, was = L0.word.toLowerCase();
   switch (k) {
     case 'prop': return `We are ${num(a)} under ${b === 1 ? 'one roof' : `${num(b)} roofs`}, and the store holds ${num(d)} days' food. A ${was} is full at ${R}.`;
+    // (build 72) a ring put to a Village for the wolves' sake, before it is near its room: a pop, b days since they came, d days' food
+    case 'propw': return `Wolves were at ${V} ${b < 1 ? 'today' : `${agoWords(b)} ago`}. We are ${num(a)} now, and the store holds ${num(d)} days' food. A ring with a gate to bar at night would keep them out.`;
     case 'crowd': return `We are ${num(a)} at one fire, and a ${was} is full at ${R}.`;
     // (build 69) a hamlet's own voices, for and against its second work
     case 'old': return `I am ${num(a)}. In rain or snow nobody sits at the fire, and no tale is told. Under a roof one would be.`;
@@ -169,6 +171,11 @@ export function installWorks(C) {
     if (!LAND_OK[kind](land)) { barred = [kind, BARRED[kind](land, OF[kind]), OF[kind]]; kind = KINDS.find((x) => LAND_OK[x](land)) || null; how = 'land'; }
     return kind ? { k: OF[kind], kind, how, barred, lean: le } : { k: null, kind: null, how, barred, lean: le };
   }
+  // (build 72) the wolves' way to a ring: a Village of RING_POP and more, short of its room, that wolves came at within the year
+  const RING_POP = 30;
+  const wolfLate = (v) => { const at = C.wolfAt(v); return at && S.t - at.t < YEAR ? at : null; };
+  const wolfWay = (v) => lvOf(v) === 2 && C.members(v).length >= RING_POP && C.members(v).length < room(v) - 3 && !!wolfLate(v);
+  C.wolfWay = wolfWay;
   // What stands in the way of raising it now, in words (null: nothing)
   function wanting(v, k) {
     const pop = C.members(v).length, R = room(v), d = days(v), rung = k ? lvOfWork(k) : rungOf(v);
@@ -180,7 +187,8 @@ export function installWorks(C) {
     if (rung === 3) { const r2 = raised2Of(v); if (r2 && S.t - r2.common.ded < YEAR) return `its ${WORKS[r2.kind].word} has stood only ${num(Math.floor((S.t - r2.common.ded) / DAY))} days`; }
     if (rung === 1 && lvOf(v) >= 1) return 'it has raised its first work already';
     if (rung === 2 && lvOf(v) < 1) return 'it has not raised its first work yet';
-    if (pop < R - 3) return `${v.name} is only ${num(pop)}`;
+    // (build 72: a Village of thirty that wolves came at within the year may put a ring to itself for their sake, short of its room)
+    if (pop < R - 3 && !(rung === 3 && wolfWay(v))) return `${v.name} is only ${num(pop)}`;
     const age = Math.floor((S.t - v.founded) / DAY); if (age < 120) return `${v.name} has stood only ${num(age)} days`;
     if (v.cond.famine) return `${v.name} is going hungry`;
     const hl = homeless(v); if (hl) return `${hl === 1 ? 'one of us has' : `${num(hl)} of us have`} no roof yet`;
@@ -215,7 +223,7 @@ export function installWorks(C) {
     if (v.wk && !b && (!raisedOf(v) || lvOf(v) >= 1)) { const g = building(v.wk); if (!g || g.gave) { v.wk = 0; v.deb = { ...(v.deb || {}), next: Math.max(v.deb?.next || 0, S.t + YEAR) }; } }
     if (lvOf(v) < TOP && !b) {
       // (build 69: a Hamlet feels its room only from three short of it; a Camp as before, crowded or thin in winter too)
-      const amt = lvOf(v) >= 1 && pop < R - 3 ? 0 : (pop >= R - 3 ? 0.04 * (pop - (R - 4)) : 0) + (v.cond.crowd ? 0.04 : 0) + (WINTER(c.doy) && days(v) < 60 ? 0.04 : 0);
+      const amt = wolfWay(v) ? 0.05 : lvOf(v) >= 1 && pop < R - 3 ? 0 : (pop >= R - 3 ? 0.04 * (pop - (R - 4)) : 0) + (v.cond.crowd ? 0.04 : 0) + (WINTER(c.doy) && days(v) < 60 ? 0.04 : 0);
       if (amt > 0) for (const p of C.adults(v)) {
         gripe(p, 'room', amt);
         if (p.gripe.room >= 1 && !(v.deb && v.deb.next > S.t)) {
@@ -258,7 +266,7 @@ export function installWorks(C) {
     if (lvOf(v) >= TOP || workOf(v) || (v.deb && (v.deb.next > S.t || (v.deb.open && S.t - v.deb.open.t < 3)))) return;
     if (c.h < c.down - 0.75 || c.h >= 21.5 || S.weather.kind !== 'clear' || v.gather || (v.telling && v.telling.until > S.t)) return;
     const w = pickWork(v, p); if (!w.k || wanting(v, w.k)) return;
-    const pop = C.members(v).length, why = `we are ${num(pop)} at one fire, and a ${wasWord(v)} is full at ${room(v)}`;
+    const pop = C.members(v).length, ww = lvOfWork(w.k) === 3 && wolfWay(v), why = ww ? `wolves were at ${v.name} within the year, and we are ${num(pop)}` : `we are ${num(pop)} at one fire, and a ${wasWord(v)} is full at ${room(v)}`;
     add(0.6 + 0.3 * gr, `put ${WORKS[w.k].a} to ${v.name} at the fire`, () => proposePlan(p, v, w), why);
   };
   const HEAR = new Set(['flee', 'fight', 'douse', 'bury', 'settle', 'shelter', 'away', 'tell', 'listen', 'tended', 'heal', 'star', 'haul', 'scout', 'eat', 'drink', 'sleep', 'warned', 'eased', 'stoke', 'far']);
@@ -266,7 +274,7 @@ export function installWorks(C) {
     const W0 = WORKS[w.k], dur = Math.round(between(S, 360, 480)), pop = C.members(v).length;
     if (w.barred) note(p, `No ${WORKS[w.barred[2] || WORK_OF[w.barred[0]]].word}: ${w.barred[1]}. ${cap1(W0.a)} it must be.`);
     else if (w.how === 'spec') note(p, `${v.name} was founded ${v.spec.to}. ${cap1(W0.a)} it is.`);
-    C.planWhy([[`put ${W0.a} to ${v.name} at the fire`, 0, C.past(`we are ${num(pop)} at one fire, and a ${wasWord(v)} is full at ${room(v)}`)]]);
+    C.planWhy([[`put ${W0.a} to ${v.name} at the fire`, 0, lvOfWork(w.k) === 3 && wolfWay(v) ? `wolves had been at ${v.name} within the year, and we were ${num(pop)}` : C.past(`we are ${num(pop)} at one fire, and a ${wasWord(v)} is full at ${room(v)}`)]]);
     plan(p, 'tell', [['go', ...C.seat(p, v, 1.3)], ['face', v.x + 0.5, v.z + 0.5], ['fx', 'propose', w.k, dur, w.how], ['do', dur, 'tell'], ['fx', 'proposed', w.k]], `Going to put ${W0.a} to ${v.name} at the fire.`);
   }
   FX.propose = (p, k, dur, how) => {
@@ -283,7 +291,8 @@ export function installWorks(C) {
     if (grown.length + 1 < want) { note(p, `Too few at the fire tonight to put ${W0.a} to ${v.name}: ${num(grown.length + 1)} of the ${num(C.adults(v).length)} grown ones are about. Another evening.`); return false; }
     C.settle(p);
     const pop = C.members(v).length, homes = C.homes(v).length, d = Math.floor(days(v));
-    const mine = [p.id, 'f', 'prop', weight(p, v, k), pop, homes, d];
+    const wl = lvOfWork(k) === 3 && wolfWay(v) ? wolfLate(v) : null;
+    const mine = wl ? [p.id, 'f', 'propw', weight(p, v, k), pop, Math.floor((S.t - wl.t) / DAY), d] : [p.id, 'f', 'prop', weight(p, v, k), pop, homes, d];
     v.telling = { by: p.id, tale: 0, report: 0, debate: k, ver: 0, t: S.t, until: S.t + dur / 3600, why: `to put ${W0.a} to ${v.name}`, note: '', how: '', out: [], voices: [mine], other: null, lean: how };
     v.deb = { ...(v.deb || {}), open: { by: p.id, k, t: S.t } };
     const words = voiceWords(mine, v.name, k, null, nameOf);
@@ -716,6 +725,7 @@ export function installWorks(C) {
     const names = shown.map((id) => (id === shown[0] ? nm(C.anyone(id)) : C.anyone(id)?.name ?? 'someone'));
     emit('heave', `${list(rest ? [...names, `${num(rest)} others`] : names)} ${say} for the ${W(b).word} at ${v.name}.`, { who: shown.slice(0, 4), v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: anim === 'heave' ? 2 : 1, d: { b: b.id, step: i, anim, team: ids } });
   };
+  C.greatRoof = (v) => { const b = raised2Of(v) || raisedOf(v); return b && b.common && b.common.ded && !b.gave ? b : null; };      // (build 72: the tallest roof a settlement has)
   C.workOf = workOf; C.raisedOf = raisedOf; C.raised2Of = raised2Of; C.ringOf = (v) => { const b = v.lvW3 ? building(v.lvW3) : null; return b && isWork(b) && b.prog >= 1 && b.common && b.common.ded ? b : null; };
   // (build 71) the last time wolves came at the settlement (its line), if it is still on record
   C.wolfAt = (v) => { for (let i = S.events.length - 1; i >= 0; i--) { const e = S.events[i]; if (S.t - e.t > 2 * YEAR) break; if ((e.type === 'attack' || e.type === 'wolves') && e.v === v.id) return e; } return null; };

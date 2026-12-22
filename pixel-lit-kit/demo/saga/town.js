@@ -1080,7 +1080,11 @@ export function installTown(C) {
       if ((S.trips || []).some((t) => TRIP[t.st])) return;                    // (one trip at a time in the valley, as one party at a time)
     }
     // Nobody sets out with empty sacks: they wait until the harvest is in and there is seed corn to carry, unless hunger drives them.
-    const doy = calendar().doy; if (!restless && (doy < 200 || doy > 320 || v.stock.seed < 200) && !v.cond.famine) return;
+    // (build 72, the second land: a settlement that grew past its founding room after the harvest window had shut no longer
+    // waits a whole year for the next one: with seed to carry and sixty days' food it may also send its party in spring,
+    // days 75 to 140, in time to sow the new ground. Nothing else of the wait is changed.)
+    const doy = calendar().doy, spring = S.gen >= 2 && doy >= 75 && doy <= 140 && foodDays(v) > 60;
+    if (!restless && ((!spring && (doy < 200 || doy > 320)) || v.stock.seed < 200) && !v.cond.famine) return;
     const site = foundGround(v); if (!site) return null;
     const lead = leader(v, null); if (!lead) return null;
     const trips = S.trips || (S.trips = []);

@@ -7,6 +7,7 @@ import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b
 import { num } from './legends.js?b=71';
 import { shapeAnimal } from './shape.js?b=71';
 
+const ROOF_BOLT = 0.12;                     // (build 72) how often a bolt near a settlement finds its great roof and not a tree
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
   const { X0: BX0, Z0: BZ0, W: BW, H: BH, X1: BX1, Z1: BZ1 } = C.T, IX = (x, z) => (z - BZ0) * BW + x - BX0;      // (build 67: the land's box, world.js boxOf)
@@ -28,6 +29,18 @@ export function installWild(C) {
     const W = S.weather; W.wet = true;
     if (S.cond?.drought && W.kind !== 'snow') { emit('rain', 'Rain at last. The drought is broken.', { because: [S.cond.drought], w: 2 }); S.cond.drought = 0; for (const v of S.villages) v.cond.drought = 0; }
     if (S.fires.length) { for (const f of S.fires) C.dirty.add(IX(f.x, f.z)); S.fires = S.fires.filter(() => chance(S, 0.15)); }
+    // (build 72, the second land: the great roof is the tallest thing in a settlement, and now and then the bolt finds it and
+    // not a tree. It is set alight where it was struck; doused in time it stands, else it burns down and the standing it
+    // gave is lost until it is raised again: moot.js)
+    if (S.gen >= 2) { if (W.kind === 'storm' && S.villages.length && chance(S, 0.5)) {
+      const v = pick(S, S.villages), gr = v.pop && C.greatRoof ? C.greatRoof(v) : null;
+      if (gr && chance(S, ROOF_BOLT)) {
+        const x = gr.x + Math.floor(gr.w / 2), z = gr.z + Math.floor(gr.d / 2), e = emit('roofbolt', `Lightning struck the roof of the ${C.WORKS[gr.kind].word} at ${v.name} and set it alight.`, { v: v.id, x, z, w: 3, d: { b: gr.id } });
+        ignite(x, z, e); C.sky('bolt', x, z); C.omen('lightning', x, z, e); if (C.alight(gr)) C.roofAlight(gr, S.t);
+      } else {
+        const t = best(S.trees.filter((x) => !x.stump && dist(x.x, x.z, v.x, v.z) < 30 && dist(x.x, x.z, v.x, v.z) > 8), () => rnd(S)); if (t) { const e = emit('storm', `Lightning struck a tree near ${v.name}.`, { v: v.id, x: t.x, z: t.z, w: 2 }); ignite(t.x, t.z, e); C.omen('lightning', t.x, t.z, e); }
+      }
+    } } else
     if (W.kind === 'storm' && chance(S, 0.5) && S.villages.length) { const v = pick(S, S.villages), t = best(S.trees.filter((x) => !x.stump && dist(x.x, x.z, v.x, v.z) < 30 && dist(x.x, x.z, v.x, v.z) > 8), () => rnd(S)); if (t) { const e = emit('storm', `Lightning struck a tree near ${v.name}.`, { v: v.id, x: t.x, z: t.z, w: 2 }); ignite(t.x, t.z, e); C.omen('lightning', t.x, t.z, e); } }
   }
   function weatherHourly() {
