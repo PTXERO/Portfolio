@@ -159,7 +159,7 @@ function farGrown(p) {
   return p;
 }
 export function syncStatics(inView, budget = Infinity) {
-  stamp++; const season = sim.calendar().season, t0 = performance.now(), yearPart = (S.t % YEAR) / SEASON, white = roofsWhite();
+  stamp++; const season = sim.calendar().season, t0 = performance.now(), yearPart = (S.t % YEAR) / SEASON, white = roofsWhite(), g2 = (S.gen || 1) >= 2;      // (build 72: a tree's own days, in a world of the second land; the first land's pictures are as they were)
   const keep = (key, make, update) => { let e = statics.get(key); if (!e) { if (performance.now() - t0 > budget) { resync = true; return null; } e = { sprites: budget === Infinity ? make() : making(make) }; statics.set(key, e); } e.stamp = stamp; if (update) update(e.sprites, e); return e; };
   // (build 53: what grows is asked for by the pieces of land in view, not looked for among everything in the world; and
   // past the valley's rim the land's own first growth is drawn, worked out from position alone, land.js)
@@ -170,7 +170,7 @@ export function syncStatics(inView, budget = Infinity) {
     const e = keep(`${key}:${sz}`, () => {
       const s = prop(`tree${kind}${sz}${v}`, () => P.makeTree(kind, sz, v + 1), t.x, t.z).row(look & 3), bright = 0.9 + ((hash >>> 8) & 255) / 255 * 0.2, warm = (((hash >>> 3) & 31) / 31 - 0.5) * 0.14;
       s.tint.setRGB(bright * (1 + warm), bright, bright * (1 - warm)); return [s];                      // its own green: a little paler or deeper, warmer or cooler
-    }, (s, e0) => { const f = t.dead ? 4 : treeFrame(kind === 'pine', hash, yearPart, white); e0.leaf = f === 2 && sz > 0; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
+    }, (s, e0) => { const f = t.dead ? 4 : g2 ? treeFrame(kind === 'pine', hash, yearPart, white) : season; e0.leaf = g2 && f === 2 && sz > 0; swayTree(s[0].frame(f), kind === 'pine', sz, f); });
     if (e && sz && !t.dead && !e.tree) { e.tree = [wx(t.x), wx(t.z), sz === 2 ? 1.7 : 1.0, sz === 2 ? 5.2 : 3.2]; e.fade = 0; e.fadeTo = 0; woods.push(e); }
   };
   const node = (n, key) => {

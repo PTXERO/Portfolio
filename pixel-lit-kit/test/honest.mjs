@@ -1408,6 +1408,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // (build 69: what one says aloud at a debate, 'Speaking for it: "..."', is a quote too: who it names need not be at
     // the fire ("There is bad blood between Cose and me."), and voice-why reads every word of it as it is said)
     if (/^Speaking (?:for|against) [^:]+: ".*"$/.test(text)) return null;
+    // (build 72: a turn of talk at the fire, 'Saying to Q: "..."', likewise: Q must be near (and fire-turn holds Q to the
+    // talk), but who the words name need not be ("Sove and Nory were wed today."); fire-said reads every word as it is spoken)
+    if (/^Saying to \S+: ".*"$/.test(text)) return farNamed(p, text.replace(/: ".*"$/, '.'));
     return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.').replace(/^(Going to tell|Telling|Told) .+? ((?:to \S+ )?in the (?:hall|net loft|shearing barn))\b/, '$1 it $2'));      // (a tale's title is no claim about where the one it names is now)
   }
   // In plain sight of p: awake, out of doors, within 30 m by day and 15 m in the dark (a centimetre inside it: one crossing

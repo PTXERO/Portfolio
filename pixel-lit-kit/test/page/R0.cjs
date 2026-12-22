@@ -539,9 +539,12 @@ function stamps() {
     // and build 64's standings, standing.js: a settlement's standing, its room and its lean, read only;
     // and build 65's first works, works.js: a granary, a smokehouse or a hay barn and fold, put at the fire and raised;
     // and build 65.1's settlements past the rim, rim.js: founded over the rim, and word of them coming back;
-    // and build 67's growing land, grow.js: the land lived on grows to take in ground a party makes for)
+    // and build 67's growing land, grow.js: the land lived on grows to take in ground a party makes for;
+    // and build 72's talk at the fire and ways out of a grudge, fireside.js, and its ruins, ruins.js)
+    // (and what no page loads: the desktop wrapper, desktop/, and the list of served files with the tool that writes it)
+    || f.startsWith('desktop/') || f === 'kit-files.json' || f === 'tools/kit-files.cjs'
     || f === 'demo/life/props.js' || f === 'valley.html' || f.startsWith('demo/valley/') || /^vendor\/fonts\/(dm-sans\.woff2|fraunces\.woff2|pixelify-sans\.woff2|VALLEY-FONTS-LICENSE)$/.test(f)
-    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock|roofs|ties|far|names|standing|works|rim|grow|moot)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity|valley-ahead)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
+    || /^demo\/saga\/(sim|stats|work|sick|story|keep|town|lore|wild|shape|runahead|legends|world|land|build|realclock|roofs|ties|far|names|standing|works|rim|grow|moot|fireside|ruins)\.js$/.test(f) || /^tools\/(fixtures|saga-bench|story-digest|lives-truth|capacity|valley-ahead)\.mjs$/.test(f) || /^tools\/(crowd\.mjs|catchup\.cjs)$/.test(f) || f === 'README.md';
   const unstamp = (f) => { const d = fs.readFileSync(f); return /\.(js|mjs|cjs|html|css)$/.test(f) ? d.toString('utf8').replace(/\?b=\d+/g, '?b=N').replace(/kit build \d+/g, 'kit build N') : d; };
   const differ = [], list = (d) => files(d).map((f) => path.relative(d, f).split(path.sep).join('/')).filter((f) => !f.startsWith('test/page/out/') && !/(^|\/)\./.test(f));
   for (const f of new Set([...list(root), ...list(REF)])) {

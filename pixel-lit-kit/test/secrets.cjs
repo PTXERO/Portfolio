@@ -34,6 +34,8 @@ const ALLOW = {
   'reel-vault/server/test_reelvault.py': [['email address'], 'fediverse handles in its tests'],
   'reel-vault/worker/index.html': [['email address'], 'a fediverse handle as a placeholder'],
   'reel-vault/worker/searchnet-worker.js': [['email address'], 'a fediverse handle in a comment'],
+  // (the list of served files: the SHA-256 of each file and of the list, which is what it is for)
+  'pixel-lit-kit/kit-files.json': [['64 hex digits'], 'the SHA-256 of each served file'],
 };
 // the owner's key and the accounts' pepper, if this machine holds a copy, must appear nowhere
 const exact = [];
