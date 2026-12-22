@@ -1077,6 +1077,8 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
           // (and no watch kept for a war that has ended since the jobs were posted, nor an offer of peace carried with a raid or
           // blow between them since: see C.peaceOpen)
           if ((job.k === 'peace' && !C.peaceOpen(v, job.id)) || (job.foe && !C.warOf(v.id, job.foe))) continue;
+          // (build 71, the second land: nor a tent somebody has patched since the jobs were posted)
+          if (job.k === 'patch' && (S.gen || 1) >= 2) { const tb = building(job.id); if (!tb || tb.patch) continue; }
           const jwhy = job.k === 'stoke' ? C.fireWhy(v) : job.why;
           const sk = job.skill ? p.skill[job.skill] : 3, old = p.age > ELDER && !job.light ? 0.6 : 1, mine = job.owner ? C.cares(p, job) : 1;
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
