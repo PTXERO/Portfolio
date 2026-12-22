@@ -68,6 +68,8 @@ function layTask(s) {
     apart: s.apart,
     // (build 58) hastened by a god's hand: its line, the seconds of work taken off, the share left
     hx: s.hx,
+    // (build 72) the gesture a turn of talk is made with; what was said at the fire of late; counsel taken at the fire to mend a grudge
+    gest: s.gest, ft: s.ft, mw: s.mw,
   };
 }
 
@@ -97,7 +99,7 @@ function layVillage(s) {
     // food: the day's cooking and porridge, the fishing, beds sown, who was fed, what spoiled, a gift sent
     cooked: s.cooked, porridge: s.porridge, fishery: s.fishery, sownBeds: s.sownBeds, fed: s.fed, spoiled: s.spoiled, gave: s.gave,
     // tales: the children taught, a telling under way, the day's tellings, the last told, carved and set up in stone
-    taught: s.taught, telling: s.telling, tellDay: s.tellDay, tellN: s.tellN, lastTold: s.lastTold, lastCarve: s.lastCarve, lastStone: s.lastStone,
+    ftalk: s.ftalk, fturns: s.fturns, taught: s.taught, telling: s.telling, tellDay: s.tellDay, tellN: s.tellN, lastTold: s.lastTold, lastCarve: s.lastCarve, lastStone: s.lastStone,
     // roads and lamps
     pave: s.pave, ways: s.ways, waysN: s.waysN, waysAt: s.waysAt, laid: s.laid, lampAt: s.lampAt, lampDay: s.lampDay,
     // wolves; a fouled water jar, a fouled pot, bad meat and where it came from

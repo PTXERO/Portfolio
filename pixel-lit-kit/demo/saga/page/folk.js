@@ -160,6 +160,7 @@ export function animOf(p, e, now) {
   if (p.asleep) return 'sleep';
   const a = p.act, load = p.carry ? CARRIED[p.carry] || 'carry_sack' : null;
   if (p.leg || p.io) return load || (a === 'run' ? 'run' : a === 'sneak' ? 'hunt' : nursing(p, e, now) ? 'carry_baby' : 'walk');
+  if (a === 'talk' && p.gest && ACTS[p.gest] && !load) return p.gest;      // (build 72: a turn of talk at the fire, sitting, with its gesture)
   if (ACTS[a] && !BASE_AT[a]) return a;                               // (talk, cheer, idle and walk are the base sheet's, as ever)
   if (a === 'talk' || a === 'cheer') return a;
   if (load) return load;                                              // standing with it in their arms
@@ -263,7 +264,7 @@ function people() {
         : moving || !loop ? Math.floor(e.stride * n) % n : Math.floor(e.t / loop * n) % n;
     e.sprite.use(sh, pose).fade(e.fade = gone); e.sprite.position.set(wx(at[0]), 0, wx(at[1])); e.sprite.face(turn).frame(from + f); e.sprite.uniforms.uOwnLight.value = -1;
     const em = emotes.get(p.id), icon = em && em[1] > time && !(em[2] > time) ? em[0] : p.act === 'tell' && p.task?.k === 'tell' ? 'tale' : p.asleep ? (Math.sin(time * 1.5 + p.id) > 0 ? 'zz' : null) : p.sick ? 'sick' : p.task?.k === 'flee' || p.task?.k === 'fight' ? 'alert' : null;
-    if (icon) bubble(icon, wx(at[0]), (name === 'sleep' ? 0.9 : name === 'sit' || name === 'warm' ? 1.5 : 2.3) * (0.4 + 0.6 * e.tall), wx(at[1]));
+    if (icon) bubble(icon, wx(at[0]), (name === 'sleep' ? 0.9 : name === 'sit' || name === 'warm' || name === 'say' || name === 'nod' || name === 'shrug' ? 1.5 : 2.3) * (0.4 + 0.6 * e.tall), wx(at[1]));
   }
   for (const id of folk.keys()) if (!living.has(id)) dropPerson(id);
   view.shownFolk = shownFolk;

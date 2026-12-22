@@ -337,6 +337,10 @@ rule('bad-began', { kind: 'event', sev: 'false', tpl: '(where bad blood began, k
 rule('fight-grudge', { kind: 'event', sev: 'false', tpl: '(a fight\'s line, whether a grudge fed it: d.grudge) {P} had held a grudge against {Q} since ...', claim: 'd.grudge names exactly those of the two whose regard for the other is under -0.3 as the blow falls' });
 rule('mend-peace', { kind: 'event', sev: 'false', tpl: '{P} made peace between {X} and {Y} at the fire. / {P} tried to make peace between {X} and {Y} at the fire, but {Z} would not hear of it. (and Made peace between {X} and {Y}. in the minds of the three)', claim: 'as it is made: {P}, {X} and {Y} are at their own village\'s fire (within 3.6 m of the hearth, awake, out of doors, {X} and {Y} sitting there); one of {X} and {Y} holds a grudge against the other (regard under -0.3); each of the two thinks no ill of {P} and has reason to heed {P} (kin, husband or wife, a friend, an elder, the head), and {P} thinks no ill of either; {Z} is the one with the deeper grudge; "made peace": both regards then rise' });
 rule('mend-sorry', { kind: 'event', sev: 'false', tpl: '{P} said sorry to {Q} for their fight, and {Q} took it (but {Q} would not hear it).', claim: 'as it is said: {Q} is beside {P} (3.4 m), awake and out of doors; the fight is a line of the two coming to blows, within four days; "took it": both regards then rise' });
+rule('fire-turn', { kind: 'say', sev: 'false', tpl: 'Saying to {Q}: "…" / Hearing {Q} out.', claim: '(build 72) {Q} is within 4.7 m, awake and out of doors, and at the talk (talking, or their own line names me)' });
+rule('fire-said', { kind: 'event', sev: 'false', tpl: '(a turn of talk at the fire) "{N} was born to {M} two days ago. We are twelve at this fire now." / "{D} died yesterday." / "The wolves came at {V} three days ago." / "I hold a grudge against {Y}: we had words." / "I am hungry." / "So am I." / …', claim: '(build 72) as it is spoken, each thing said is so, read from the world by the checker: the birth, death, wedding, wolves or party is a line of this settlement that many days ago (a day either way); the grudge is held and began as said; hunger, cold, hurt, a child to come, a roof, the hours of work are the speaker\'s own as said; an answer is true of the one answering. Words the checker does not know fail' });
+rule('mend-amends', { kind: 'event', sev: 'false', tpl: '{P} brought {Q} a basket of berries to mend the grudge she held, and {Q} took them (but {Q} would not take them). / {P} said sorry to {Q} for the hard words between them, and {Q} took it (but {Q} would not hear it).', claim: '(build 72) as it is said: {Q} held a grudge against {P} just before (regard under -0.3, with how it began on record, and the words name that beginning); {Q} is beside {P} (3.5 m), awake and out of doors; "a basket of berries": {P} was carrying berries; "took": {Q}\'s regard of {P} then rose, and the berries left {P}\'s hands' });
+rule('amends-why', { kind: 'why', sev: 'false', tpl: 'pick berries as a gift for {Q} / go and mend it with {Q} · {Q} held a grudge against me, and I held none back (and {M} said at the fire to mend it)', claim: '(build 72) as it is weighed: {Q} holds a grudge against me (regard under -0.3); I hold none against {Q}, or {M} counselled me at the fire within ten days (p.mw) and the reason names {M}' });
 rule('sorry-why', { kind: 'why', sev: 'false', tpl: 'say sorry to {Q} · {Q} and I came to blows', claim: 'as it is weighed: I owe {Q} a word of sorry for a fight of ours on record (p.sorry), within four days of it' });
 rule('side-taken', { kind: 'event', sev: 'false', tpl: 'Saw {P} and {Q} come to blows. I am on {P}\'s side.', claim: 'as it is thought: the line of {P} and {Q} coming to blows is this very hour; I am awake, out of doors and within sight of it (30 m, 15 in the dark), husband or wife, kin or a close friend of {P} (regard over 0.6), and none of these to {Q}' });
 rule('bad-mouth', { kind: 'event', sev: 'false', tpl: 'Spoke ill of {Y} to {L}. / Heard {S} speak ill of me to {L}. / {Y} heard me speak ill of him to {L}. / {S} spoke ill of {Y} to me.', claim: 'as it is said: {S} and {L} are talking at their fire, within talking distance; {S} holds a grudge against {Y} (regard under -0.45); "heard": {Y} is awake, out of doors and within 6 m of {S}; not heard: {Y} is not' });
@@ -1485,6 +1489,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     { id: 'listen-teller', re: RE_LISTEN, f: (p, m) => { const r = tellerOf(p, m[1] || m[2] || m[3]); return r && r[0] !== 'just-ended' ? r : null; } },
     { id: 'listen-after-tale', re: RE_LISTEN, f: (p, m) => { const r = tellerOf(p, m[1] || m[2] || m[3]); return r && r[0] === 'just-ended' ? r : null; } },
     { id: 'listen-teacher', re: /^(?:(\S+) is teaching (?:by the fire|at the hearth)\. Going to listen|Listening to (\S+) teach)\.$/, f: (p, m) => chkTeach(p, [m[0], m[1] || m[2]]) },
+    { id: 'fire-turn', re: /^(?:Saying to (\S+): ".+"|Hearing (\S+) out\.)$/, f: (p, m) => { const nm0 = m[1] || m[2], q = S.people.find((x) => x !== p && !x.gone && x.village === p.village && (x.name === nm0 || callsBy(p, x) === nm0) && dist(p, x) < 4.7); if (!q) return ['nobody-there', `no ${nm0} within 4.7 m`]; if (q.asleep || q.in) return ['not-about', `${q.name}: ${doingOf(q)}`]; return q.act === 'talk' || saysName(q, p) ? null : ['partner-not-at-it', `${q.name}: ${doingOf(q)}`]; } },
     { id: 'tale-quote', re: /^“/, f: chkQuote }, { id: 'talk-say', re: /^(Talking with|Having a word with|Came to blows with) (\S+)\.$/, f: chkTalking },
     { id: 'wedding-dead', re: /^Celebrating the wedding of /, f: (p, m, text) => { const g = vil(p)?.gather; if (!g || g.kind !== 'wedding' || g.say !== text) return null; const gone = [g.a, g.b].filter((id) => !S.people.some((q) => q.id === id && !q.gone)); return gone.length ? ['partner-dead', `${gone.map((id) => C.anyone(id)?.name ?? '#' + id).join(' and ')} ${gone.length > 1 ? 'are' : 'is'} dead`] : null; } },
     { id: 'bowl-pot', re: /^Taking a bowl from the pot\.$/, f: (p) => { const t = p.task, v = vil(p); if (!t || t.k !== 'eat' || !t.bowl || p.meal !== 'stew') return ['no-bowl', `${doingOf(p)}, meal ${p.meal || 'none'}; the pot holds ${v ? f1(v.stock.stew) : '?'}`]; return v && phase(p) === 'do' && dist(p, hearth(v)) > 4.6 ? ['not-at-pot', `${f1(dist(p, hearth(v)))} m from the hearth`] : null; } },
@@ -1715,6 +1720,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (ILL && (label === 'bring water' || label === 'get up to fetch water')) event('water-why', p, line, chkWaterWhy(p, label, why), list);
       if (typeof why === 'string' && (label === 'keep watch over the store' || / as an offer of peace$/.test(label))) event('war-why', p, line, chkWarWhy(p, label, why), list);
       if (typeof why === 'string' && /^walk out with /.test(label)) event('court-why', p, line, chkCourtWhy(p, label, why), list);
+      if (typeof why === 'string' && /^(?:pick berries as a gift for|go and mend it with) /.test(label)) event('amends-why', p, line, chkAmendsWhy(p, label, why), list);      // (build 72)
       if (typeof why === 'string' && /^say sorry to /.test(label)) event('sorry-why', p, line, chkSorryWhy(p, label, why), list);      // (build 51)
       if (typeof why === 'string' && C.shelter && SHEL_LABELS.has(label)) event('shelter-why', p, line, chkShelWhy(p, label, why, list[0] && list[0][0] === label), list);      // (build 41)
       if (typeof why === 'string' && C.warnAt && WARN_LABELS.has(label)) event('warn-why', p, line, chkWarnWhy(p, label, why), list);      // (build 42)
@@ -2123,6 +2129,103 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const want = took ? `${p.name} said sorry to ${y.name} for their fight, and ${y.name} took it.` : `${p.name} said sorry to ${y.name} for their fight, but ${y.name} would not hear it.`;
     return l && l.text === want ? null : ['words', `"${l && l.text}"`];
   }
+  // (build 72) fire-said: one turn of talk at the fire, as it is spoken (C.fireSaid)
+  const WW72 = { farm: 'the fields', fish: 'the fishing', wood: 'the woodcutting', build: 'building', mine: 'the stone', hunt: 'the hunt', cook: 'the cooking', heal: 'the sick', lore: 'the tales', herd: 'the flock', forage: 'foraging', guard: 'the watch', haul: 'carrying', join: "the joiner's bench", nets: 'the nets', shear: 'the shearing' };
+  const AGO72 = '(today|yesterday|\\S+ days ago)';
+  function chkFireSaid(p, q, T, words) {
+    const v = vil(p); if (!v) return ['no-village', p.name];
+    const day = Math.floor(S.t / 24), agoOk = (w, t) => { const d = Math.floor((S.t - t) / 24); return [d - 1, d, d + 1].some((x) => x >= 0 && (x < 1 ? 'today' : x === 1 ? 'yesterday' : `${NUM(x)} days ago`) === w); };
+    const evs = (type) => S.events.filter((e) => e.type === type && e.v === v.id && S.t - e.t < 12 * 24), named = (n) => S.people.find((x) => !x.gone && x.village === v.id && x.name === n), reg = (a, b) => a.rel[b.id]?.a ?? 0;
+    const kinTo = (a, b) => kinOf(a, b) || a.spouse === b.id || (a.kids || []).includes(b.id) || (b.kids || []).includes(a.id), popOk = (w) => { const n = S.people.filter((x) => !x.gone && x.village === v.id).length; return [n - 1, n, n + 1].some((x) => NUM(x) === w); };
+    const top = C.topWork(p), hoursOk = (n, w) => !!top && WW72[top[0]] === w && [top[1] - 1, top[1], top[1] + 1].some((x) => NUM(x) === n.toLowerCase()) && top[1] >= 3;
+    let m;
+    if ((m = words.match(new RegExp(`^(Our )?(.+?) (?:was|were) born(?: to (\\S+))? ${AGO72}\\.(?: We are (\\S+) at this fire now\\.)?$`)))) {
+      for (const n of m[2].split(' and ')) { const c = S.people.find((x) => !x.gone && x.name === n && x.age < 0.1 && (x.mother === p.id || x.father === p.id || !m[1])); if (!c) return ['no-child', `no newborn ${n}${m[1] ? ` of ${p.name}'s` : ''}`]; if (!agoOk(m[4], c.born)) return ['when', `${n} was born ${f1((S.t - c.born) / 24)} days ago`]; if (m[3] && C.anyone(c.mother)?.name !== m[3]) return ['mother', `${n}'s mother is ${C.anyone(c.mother)?.name}`]; }
+      return m[5] && !popOk(m[5]) ? ['pop', `${S.people.filter((x) => !x.gone && x.village === v.id).length} live at ${v.name}`] : null;
+    }
+    if ((m = words.match(new RegExp(`^(\\S+) died ${AGO72}\\.( I grieve for (?:her|him)\\.)?$`)))) {
+      const e = evs('death').find((x) => C.anyone(x.who[0])?.name === m[1] && agoOk(m[2], x.t)); if (!e) return ['no-death', `no death of a ${m[1]} at ${v.name} then`];
+      return m[3] && !p.th.some((t) => t[0] === 'grief') ? ['no-grief', `${p.name} has no grief in mind`] : null;
+    }
+    if ((m = words.match(new RegExp(`^(\\S+) and (I|\\S+) were wed ${AGO72}\\.$`)))) {
+      const e = evs('wedding').find((x) => agoOk(m[3], x.t) && x.who.some((id) => C.anyone(id)?.name === m[1]) && (m[2] === 'I' ? x.who.includes(p.id) : x.who.some((id) => C.anyone(id)?.name === m[2]))); return e ? null : ['no-wedding', 'no such wedding here then'];
+    }
+    if ((m = words.match(new RegExp(`^The wolves came at (\\S+) ${AGO72}\\.( I do not sleep easy\\.)?$`)))) {
+      if (m[1] !== v.name || !evs('attack').some((x) => agoOk(m[2], x.t))) return ['no-wolves', `no wolves at ${v.name} then`]; return m[3] && !((p.gripe.wolves || 0) > 0.1) ? ['no-fear', `${p.name}'s fear of wolves is ${f1(p.gripe.wolves || 0)}`] : null;
+    }
+    if ((m = words.match(new RegExp(`^The wolves were at our gate ${AGO72}\\. It was barred\\.$`)))) return evs('prowl').some((x) => agoOk(m[1], x.t)) ? null : ['no-prowl', 'no wolves at the barred gate then'];
+    if ((m = words.match(new RegExp(`^A party of (\\S+) left (\\S+) ${AGO72} for new ground\\.(?: (\\S+) went with them, my own kin\\.)?$`)))) {
+      const e = evs('exodus').find((x) => agoOk(m[3], x.t) && NUM(x.who.length) === m[1]); if (!e || m[2] !== v.name) return ['no-party', `no party of ${m[1]} left ${v.name} then`];
+      if (m[4]) { const k = e.who.map((id) => C.anyone(id)).find((x) => x && x.name === m[4]); if (!k || !kinTo(p, k)) return ['not-kin', `${m[4]} is no kin of ${p.name}'s in that party`]; }
+      return null;
+    }
+    if ((m = words.match(new RegExp(`^We raised the (.+?) ${AGO72}\\. (\\S+) is an? (\\S+) now\\.$`)))) { const e = evs('standing').find((x) => agoOk(m[2], x.t)); return e && m[3] === v.name && e.text.includes(`raised its ${m[1]}`) && e.text.includes(`is a ${m[4]} now`) ? null : ['no-raising', 'no such work raised here then']; }
+    if ((m = words.match(new RegExp(`^Lightning struck (?:the (.+?)|our great roof) ${AGO72}, and it (still stands|burned)\\.$`)))) { const e = evs('roofbolt').find((x) => agoOk(m[2], x.t)), b = e && S.buildings.find((x) => x.id === e.d.b); if (!e) return ['no-bolt', 'no lightning on the roof then']; return (m[3] === 'still stands') === !!(b && b.prog >= 1) ? null : ['stands', b ? `prog ${f1(b.prog)}` : 'gone']; }
+    if ((m = words.match(new RegExp(`^The (.+?) is mended, ${AGO72}\\. We have our standing back\\.$`)))) return evs('restored').some((x) => agoOk(m[2], x.t)) && !v.lost ? null : ['no-mending', 'no standing won back here then'];
+    if ((m = words.match(/^The (.+?) stands neglected\. It wants mending\.$/))) return v.lost && v.lost.id && C.WORKS[v.lost.k].word === m[1] ? null : ['not-neglected', JSON.stringify(v.lost || null)];
+    if ((m = words.match(/^We have lost our (.+?): it (burned|fell in)\. It must be raised again\.$/))) return v.lost && !v.lost.id && C.WORKS[v.lost.k].word === m[1] && (v.lost.why === 'fire') === (m[2] === 'burned') ? null : ['not-lost', JSON.stringify(v.lost || null)];
+    if ((m = words.match(/^The (.+?) stands at (\S+) of its (\S+) steps\.$/)) || (m = words.match(/^The ground is marked out for the (.+?)\.$/))) { const b = S.buildings.find((x) => x.v === v.id && x.common && C.WORKS[x.kind] && C.WORKS[x.kind].word === m[1] && (x.prog < 1 || S.t - x.t < 24)); if (!b) return ['no-work', `no ${m[1]} under way at ${v.name}`]; const n = stepsOf(b).length; return !m[2] ? (b.step <= 1 ? null : ['step', `${b.step} of ${n}`]) : m[3] === NUM(n) && [b.step - 1, b.step, b.step === n ? n : b.step].some((x) => NUM(x) === m[2]) ? null : ['step', `${b.step} of ${n}`]; }
+    if ((m = words.match(/^(\S+) has walked out to look at new ground (.+)\.$/)) || (m = words.match(/^(\S+) is back from looking at the ground (.+)\.$/)) || (m = words.match(/^(I) have been to look at the ground (.+)\.$/))) { const t = (S.trips || []).find((x) => x.v === v.id && !x.end && x.where === m[2] && (m[1] === 'I' ? x.by === p.id : C.anyone(x.by)?.name === m[1])); return t ? null : ['no-trip', `no such walk to the ground ${m[2]}`]; }
+    if ((m = words.match(/^I hold a grudge against (\S+?)(?:: (.+))?\.$/))) {
+      const y = named(m[1]) , r = y && p.rel[y.id]; if (!y || !r || !(r.a < -0.25)) return ['no-grudge', `${p.name}'s regard of ${m[1]} is ${r ? f1(r.a) : 'none'}`];
+      const how = r.badWhy && r.badWhy[1], more = r.badWhy && C.anyone(r.badWhy[3])?.name, him = y.sex === 'f' ? 'her' : 'him';
+      const want = !m[2] ? null : /^we had words/.test(m[2]) ? 'words' : m[2] === 'we came to blows' ? 'blows' : m[2] === `I heard ${y.name} speak ill of me` ? 'heard' : m[2] === `${more} spoke ill of ${him} to me` ? 'badmouth' : m[2] === `I took ${more}'s side in a fight with ${him}` ? 'side' : m[2] === `${y.name} heard me speak ill of ${him}` ? 'caught' : '?';
+      return want && want !== how ? ['began', `it began: ${how}${more ? ` (${more})` : ''}`] : null;
+    }
+    if (words === 'I am with child.') return p.preg ? null : ['not-with-child', p.name];
+    if ((m = words.match(/^(\S+) and I are walking out together\.$/))) { const ct = C.courtOf && C.courtOf(p), o = ct && C.anyone(ct.a === p.id ? ct.b : ct.a); return o && o.name === m[1] ? null : ['not-courting', `${p.name} walks out with ${o ? o.name : 'nobody'}`]; }
+    const hm = S.buildings.find((b) => b.id === p.home);
+    if (words === 'I have no roof of my own yet.') return !hm ? null : ['has-roof', hm.kind];
+    if (words === 'We still sleep under canvas.') return hm && hm.kind === 'tent' ? null : ['no-tent', hm ? hm.kind : 'no home'];
+    if (words === 'I have a roof here. I stay.') return hm && hm.kind !== 'tent' ? null : ['no-roof', hm ? hm.kind : 'no home'];
+    if ((m = words.match(/^We are going hungry at (\S+)\.$/))) return m[1] === v.name && v.cond.famine ? null : ['no-famine', v.name];
+    const need = (k, lim) => (p.need[k] < lim ? null : ['not-so', `${k} ${f1(p.need[k])}`]);
+    if (words === 'I am hungry.') return need('food', 0.4);
+    if (words === 'I am cold through.') return need('warm', 0.4);
+    if (words === 'I am worn out.') return need('rest', 0.35);
+    if (words === 'I am hurt, and it mends slowly.') return p.wounds.length ? null : ['not-hurt', p.name];
+    if (words === 'So am I.') return T.reply === 'hungry' ? need('food', 0.4) : T.reply === 'cold' ? need('warm', 0.4) : T.reply === 'tired' ? need('rest', 0.35) : ['answer-to', T.reply || 'nothing'];
+    if ((m = words.match(/^(\S+) of every ten of my hours of late went to (.+)\.$/))) return hoursOk(m[1], m[2]) ? null : ['hours', JSON.stringify(top)];
+    if (words === 'Mine too.') { const tq = C.topWork(q); return top && tq && top[0] === tq[0] ? null : ['hours', `${JSON.stringify(top)} against ${JSON.stringify(tq)}`]; }
+    if ((m = words.match(/^Mine went to (.+)\.$/))) return top && WW72[top[0]] === m[1] ? null : ['hours', JSON.stringify(top)];
+    // answers
+    if ((m = words.match(/^A child is good for (\S+)\. We are (\S+) at this fire now\.$/))) return m[1] === v.name && popOk(m[2]) ? null : ['pop', v.name];
+    if ((m = words.match(/^My (\S+) is (not yet one|\S+)\.$/))) { const c = (p.kids || []).map((id) => C.living(id)).find((x) => x && x.name === m[1]); return c && (m[2] === 'not yet one' ? c.age < 1.01 : NUM(Math.floor(c.age)) === m[2] || NUM(Math.floor(c.age) - 1) === m[2]) ? null : ['child', c ? `${c.name} is ${f1(c.age)}` : `no child ${m[1]}`]; }
+    const deadNamed = (n) => S.people.find((x) => x.gone && x.name === n && evs('death').some((e) => e.who[0] === x.id)) || evs('death').map((e) => C.anyone(e.who[0])).find((x) => x && x.name === n);
+    if ((m = words.match(/^I miss (?:her|him) too\.$/))) { const d = evs('death').map((e) => C.anyone(e.who[0])).filter(Boolean); return d.some((x) => kinTo(p, x) || reg(p, x) > 0.3) ? null : ['not-near', `${p.name} was near to none who died here of late`]; }
+    if ((m = words.match(/^There was bad blood between (\S+) and me, and now it cannot be mended\.$/))) { const d = deadNamed(m[1]); return d && reg(p, d) < -0.3 ? null : ['no-bad-blood', m[1]]; }
+    if ((m = words.match(/^(\S+) was (\S+)\.$/))) { const d = deadNamed(m[1]); return d && NUM(Math.floor(d.age)) === m[2] ? null : ['age', d ? f1(d.age) : `no ${m[1]} died here of late`]; }
+    if (words === 'I fear them too.') return (p.gripe.wolves || 0) > 0.1 ? null : ['no-fear', f1(p.gripe.wolves || 0)];
+    if ((m = words.match(/^I fear for my (child|children)\.$/))) { const n = (p.kids || []).map((id) => C.living(id)).filter((c) => c && c.age < 12).length; return (m[1] === 'child' ? n === 1 : n > 1) ? null : ['children', `${n} under twelve`]; }
+    if (words === 'They do not frighten me.') return p.g.nerve > 0.7 ? null : ['nerve', f1(p.g.nerve)];
+    if (words === 'I had not thought them so near.') return (p.gripe.wolves || 0) <= 0.25 ? null : ['feared-already', f1(p.gripe.wolves || 0)];
+    if (words === 'I would go with a party myself.') return p.age >= 16 && p.age < 32 && p.g.zest + p.g.nerve > 1.1 ? null : ['not-restless', `${f1(p.age)} years, zest ${f1(p.g.zest)}, nerve ${f1(p.g.nerve)}`];
+    if ((m = words.match(/^(\S+) is my kin\. I would have it mended\.$/))) { const y = named(m[1]); return y && kinTo(p, y) ? null : ['not-kin', m[1]]; }
+    if ((m = words.match(/^(\S+) has been a friend to me\. I would let it lie\.$/))) { const y = named(m[1]); return y && reg(p, y) > 0.3 ? null : ['not-friend', y ? f1(reg(p, y)) : m[1]]; }
+    if ((m = words.match(/^I think no better of (\S+)\.$/))) { const y = named(m[1]); return y && reg(p, y) < -0.3 ? null : ['no-grudge', y ? f1(reg(p, y)) : m[1]]; }
+    if ((m = words.match(/^That is between you and (\S+)\.$/))) { const y = named(m[1]); return y && !kinTo(p, y) && reg(p, y) <= 0.3 && reg(p, y) >= -0.3 && reg(q, y) < -0.25 ? null : ['not-so', m[1]]; }
+    return ['unknown', `words the checker does not know: "${words}"`];
+  }
+  // (build 72) mend-amends: a gift of berries or a word of sorry for how it began, as it is said (the world just before, o.pre)
+  function chkAmends(o) {
+    const { p, y, gift, took, how, e, pre } = o, l = e && (typeof e === 'object' ? e : C.eventById(e)); if (!l) return ['no-line', 'no line'];
+    if (y.asleep || y.in || y.io || dist(p, y) > 3.5) return ['not-beside', `${y.name}: ${doingOf(y)}, ${f1(dist(p, y))} m off`];
+    if (!pre || !(pre.a < BAD50) || !pre.how) return ['no-grudge', `${y.name}'s regard of ${p.name} was ${pre ? f1(pre.a) : '?'}`];
+    if (gift !== pre.berries) return ['berries', `${p.name} was carrying ${pre.carry || 'nothing'}`];
+    const he = y.sex === 'f' ? 'she' : 'he', sf = pre.how === 'words' ? 'the hard words between them' : pre.how === 'blows' ? 'the blows between them' : pre.how === 'heard' ? 'what was said behind a back' : 'the bad blood between them';
+    const want = gift ? `${p.name} brought ${y.name} a basket of berries to mend the grudge ${he} held, ${took ? `and ${y.name} took them` : `but ${y.name} would not take them`}.` : `${p.name} said sorry to ${y.name} for ${sf}, ${took ? `and ${y.name} took it` : `but ${y.name} would not hear it`}.`;
+    if (l.text !== want) return ['words', `"${l.text}", want "${want}"`];
+    if (took && !((y.rel[p.id]?.a ?? 0) > pre.a)) return ['not-taken', `${y.name}'s regard did not rise`];
+    if (took && gift && p.carry) return ['still-carrying', `${p.name} still holds the berries`];
+    return null;
+  }
+  function chkAmendsWhy(p, label0, why) {
+    const label = label0.replace(/ \(could not\)$/, ''), m = label.match(/^(?:pick berries as a gift for|go and mend it with) (\S+)$/), y = m && S.people.find((x) => !x.gone && x.village === p.village && x.name === m[1]);
+    if (!y) return ['nobody', label]; const w = why.match(/^(\S+) h(?:olds|eld) a grudge against me, and (?:I h(?:o|e)ld none back|(\S+) said at the fire to mend it)$/); if (!w || w[1] !== y.name) return ['words', why];
+    if (!((y.rel[p.id]?.a ?? 0) < BAD50 + 0.05)) return ['no-grudge', `${y.name}'s regard of ${p.name} is ${f1(y.rel[p.id]?.a ?? 0)}`];
+    if (w[2]) return p.mw && p.mw[0] === y.id && C.anyone(p.mw[2])?.name === w[2] && S.t - p.mw[1] < 10 * 24 + 1 ? null : ['no-counsel', JSON.stringify(p.mw || null)];
+    return (p.rel[y.id]?.a ?? 0) >= BAD50 - 0.05 ? null : ['holds-one-back', f1(p.rel[y.id]?.a ?? 0)];
+  }
   // sorry-why: as it is weighed
   function chkSorryWhy(p, label0, why) {
     // (build 58: a sorry weighed first and found could not be done, no place free beside them, keeps its reason, marked
@@ -2240,6 +2343,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
   function grudgeLines() { if (!C.story || !C.story.grudges) return; for (const p of S.people) if (!p.gone) { const rows = C.story.grudges(p.id); event('grudge-line', p, rows.map((r) => r.text.join(' ')).join(' | ') || '(none)', chkGrudges(p), null); } }
   let day50 = -1;
+  // (build 72) talk at the fire, and amends: each turn as it is spoken; each mending against the world just before
+  if (hooks && C.fireSaid && C.fireTalk) listen67('fireSaid', (p, q, T, words) => event('fire-said', p, `${p.name} to ${q.name}: "${words}"`, chkFireSaid(p, q, T, words), null));
+  if (hooks && C.amendsRecs && C.FX.amends) {
+    let pre72 = null; const am0 = C.FX.amends; C.FX.amends = (p, id, ...a) => { const y = C.living(id), r = y && y.rel[p.id]; pre72 = y ? { a: r ? r.a : 0, how: r && r.badWhy ? r.badWhy[1] : '', berries: !!p.carry && p.carry[0] === 'berries', carry: p.carry ? p.carry[0] : '' } : null; return am0(p, id, ...a); };
+    listen67('amendsRecs', (o) => event('mend-amends', o.p, (typeof o.e === 'object' ? o.e.text : C.eventById(o.e)?.text) || '', chkAmends({ ...o, pre: pre72 }), null));
+  }
   if (hooks && C.grudgeActs) listen67('grudgeActs', (kind, o) => {
     if (kind === 'peace') event('mend-peace', o.p, C.eventById(o.e)?.text || '', chkPeace(o), null);
     else if (kind === 'sorry') event('mend-sorry', o.p, C.eventById(o.e)?.text || '', chkSorry(o), null);
@@ -2906,7 +3015,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       const loose = (b, r) => Math.max(0, (b.got[r] || 0) - (b.step > 0 ? need(b, b.step - 1)[r] || 0 : 0));
       const cnt = (n) => (Number.isFinite(n) ? NUM(n) : n);
       const giveUp = C.giveUp; C.giveUp = (v, b) => {
-        const first = S.next, t0 = touch.get(b.id) ?? b.t, step = b.step, st = { ...v.stock }, keep = v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0, got = { ...b.got }, pop = v.pop;
+        const first = S.next, t0 = touch.get(b.id) ?? b.t, step = b.step, st = { ...v.stock }, keep = v.has.hearth ? 2 + (v.gather && v.gather.until > S.t ? 1 : 0) : 0, got = { ...b.got }, pop = v.pop, nd0 = need(b, step), hh0 = b.common && b.common.hh ? b.common.hh.slice() : null, sh0 = b.common && b.common.shares ? { ...b.common.shares } : {};
         const r = giveUp(v, b), ev = S.events.find((e) => e.id >= first && e.type === 'giveup');
         if (!ev) return r;
         const n = stepsOf(b).length, m = ev.text.match(/^(.+?) gave up on (.+?)(?: with (\S+) of its (\S+) steps done| before it was begun): (.+)\.$/), days = Math.floor((S.t - t0) / 24);
@@ -2915,11 +3024,20 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
         else if (m[1] !== v.name) res = ['village', v.name];
         else if (step ? m[3] !== cnt(step) || m[4] !== cnt(n) : m[3]) res = ['steps', `${step} of ${n} done`];
         else {
-          const why = m[5], nd = need(b, step), short = Object.keys(nd).map((k) => [k, nd[k] - (got[k] || 0)]).filter((x) => x[1] > 0).sort((a, c) => c[1] - a[1] || (a[0] < c[0] ? -1 : 1));
+          const why = m[5], nd = nd0, short = Object.keys(nd).map((k) => [k, nd[k] - (got[k] || 0)]).filter((x) => x[1] > 0).sort((a, c) => c[1] - a[1] || (a[0] < c[0] ? -1 : 1));
+          // (build 72: a work waiting on its households' shares: none came, or whose never came and how many had)
+          const ms = why.match(/^no household's share came for (\S+) days(?:: .+)?$/), mn = why.match(/^(.+?) never came in (\S+) days, though (\S+) of (\S+) households had given(?:: .+)?$/);
           const mm = why.match(/^no (\w+) came for (\d+) days, and (.+)$/), mw = why.match(/^nobody worked on it for (\d+) days$/), said = mm ? +mm[2] : mw ? +mw[1] : null;
           if (said != null && (said < 30 || said > days)) res = ['days', `${days} days since its last load or hour of work (the checker's count)`];
           else if (!pop) res = why === `nobody was left in ${v.name} to build it` ? null : ['empty', `${v.name} had nobody`];
-          else if (short.length) {
+          else if (short.length && short[0][0] === 'share' && hh0) {
+            const miss = hh0.filter((hh) => !sh0[hh]), given = hh0.length - miss.length, dn = ms ? ms[1] : mn ? mn[2] : null;
+            if (!ms && !mn) res = ['form', why];
+            else if (dn !== cnt(30) && !(days >= 30 && dn === cnt(days))) res = ['days', `${days} days since its last load or hour of work (the checker's count); said ${dn}`];
+            else if (days < 30) res = ['days', `${days} days since its last load or hour of work (the checker's count)`];
+            else if (ms) res = given > 0 ? ['some-gave', `${given} of ${hh0.length} households had given`] : null;
+            else res = mn[3] !== cnt(given) || mn[4] !== cnt(hh0.length) ? ['given', `${given} of ${hh0.length} households had given`] : !miss.length ? ['none-missing', 'every household had given'] : miss.length === 1 ? (/ share$/.test(mn[1]) ? null : ['whose', mn[1]]) : mn[1] === `the shares of ${cnt(miss.length)} households` ? null : ['whose', `${miss.length} households had not given`];
+          } else if (short.length) {
             const [rk, want] = short[0], spare = Math.max(0, Math.floor((st[rk] || 0) - (rk === 'wood' ? keep : 0)));
             const tail = spare < 1 ? `${v.name} had none to spare` : spare < want ? `${v.name} had only ${cnt(spare)} to spare of the ${cnt(want)} it wanted` : `nobody carried the ${cnt(want)} it wanted, though ${v.name} had ${cnt(spare)} to spare`;
             res = !mm ? ['form', why] : mm[1] !== rk ? ['wants', `it waits most on ${rk} (${want})`] : mm[3] !== tail ? ['spare', tail] : null;

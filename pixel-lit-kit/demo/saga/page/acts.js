@@ -90,6 +90,8 @@ export const ACTS = {
   // standing, walking (folk.js draws these four from the base sheet, frame for frame as before), and a hand laid on
   // something in front of them (a stone, a door, a shoulder), two held poses.
   talk: [2, 1.1, null, null], cheer: [2, 0.8, null, null], idle: [2, 1.8, null, null], walk: [4, 0, null, null], touch: [2, 1.6, null, null],
+  // (build 72) talk at the fire, sitting: saying something with a hand lifted, nodding at what is said, a shrug
+  say: [4, 1.6, null, null], nod: [4, 1.8, null, null], shrug: [4, 2.4, null, null],
   // (build 41) looking up at a storm gathering: the head back, a hand to the brow
   lookup: [2, 2.2, null, null],
   // (build 43) looking over new ground: stood square to it, a hand to the brow, the head turning slowly from one side to the other
@@ -390,6 +392,18 @@ export function equip(model) {
         const o = leg.side; point(leg.hip, [-o * 0.74, -0.06, -0.67], [o * 0.9, 0.12, -0.3 - 0.12 * o]); leg.knee.rotation.x = 2.05; leg.ankle.rotation.set(0.5, 0, 0);
       }
       hand(armL, [0.31, 0.36, 0.12], 0.2); hand(armR, [-0.31, 0.36, 0.12], 0.2);
+    },
+    // (build 72) talk at the fire: seated as in sit(), then the gesture
+    say() {       // one hand lifted and beating time to the words, the head towards the other
+      DO.sit(); chest.rotation.set(0.24, 0.12, 0); head.rotation.set(-0.04 + 0.05 * s, 0.12, 0);
+      hand(armR, [-0.2 - 0.05 * s, 0.6 + 0.1 * s, 0.34 + 0.05 * s], 0.3);
+    },
+    nod() {       // hands on the knees, the head going down and up
+      DO.sit(); chest.rotation.set(0.24, 0, 0); head.rotation.set(0.16 + 0.2 * s, 0, 0);
+    },
+    shrug() {     // both hands turned out and up from the knees, the head to one side
+      DO.sit(); const up = 0.5 + 0.5 * s; chest.rotation.set(0.16, 0, 0); head.rotation.set(0.04, 0, 0.14 * up);
+      hand(armL, [0.4, 0.42 + 0.14 * up, 0.2], 0.4); hand(armR, [-0.4, 0.42 + 0.14 * up, 0.2], 0.4);
     },
     sleep() {     // curled up on one side on the ground, breathing slowly, eyes shut
       hips.rotation.set(-PI / 2, PI / 2, 0); hips.position.set(-0.1 * H, d.tr + 0.04, 0.2 * H);

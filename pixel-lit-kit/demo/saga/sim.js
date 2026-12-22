@@ -22,6 +22,7 @@ import { installFar } from './far.js?b=71';
 import { installStanding } from './standing.js?b=71';
 import { installWorks } from './works.js?b=71';
 import { installMoot } from './moot.js?b=71';
+import { installFireside } from './fireside.js?b=71';
 import { installRim } from './rim.js?b=71';
 import { growLand, liveRect, holds } from './grow.js?b=71';
 
@@ -848,7 +849,8 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
         if (task.t1) { if (S.ms >= task.t1) { task.t0 = task.t1 = 0; task.i++; continue; } wake(p, 0, task.t1); return; }
         task.t0 = S.ms; task.t1 = S.ms + Math.max(1, Math.round(st[1] * 1000 / (WORK.has(st[2]) && blessedNow(p) ? BLESS_K : 1)));      // (build 58: a blessed village's work)
         { const nx = task.steps[task.i + 1]; if (nx && nx[0] === 'fx' && nx[1] === 'call' && nx[6] && rewait(p, task, nx)) { task.t0 = task.t1 = 0; task.i++; continue; } }      // (a wait at a friend's door, taken up again: see rewait)
-        p.act = st[2] || 'work'; wake(p, 0, task.t1); if (carers.has(p.id)) playBy(p); return;      // (a carer settling beside a little one at play: "by Mother" now)
+        p.act = st[2] || 'work'; if (st[4] || p.gest) p.gest = st[4] || undefined;      // (build 72: the gesture a turn of talk is made with, for the page: fireside.js)
+        wake(p, 0, task.t1); if (carers.has(p.id)) playBy(p); return;      // (a carer settling beside a little one at play: "by Mother" now)
       }
       // (build 60) a straight walk over land the valley's paths do not reach: out past the rim
       if (kind === 'far') { task.i++; if (startLeg(p, st[1], st[2], st[3])) return; continue; }
@@ -1082,7 +1084,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
           // (build 71, the second land: nor a tent somebody has patched since the jobs were posted)
           if (job.k === 'patch' && (S.gen || 1) >= 2) { const tb = building(job.id); if (!tb || tb.patch) continue; }
           const jwhy = job.k === 'stoke' ? C.fireWhy(v) : job.why;
-          const sk = job.skill ? p.skill[job.skill] : 3, old = p.age > ELDER && !job.light ? 0.6 : 1, mine = job.owner ? C.cares(p, job) : 1;
+          const sk = job.skill ? p.skill[job.skill] : 3, old = p.age > ELDER && !job.light && !(job.k === 'share' && (S.gen || 1) >= 2) ? 0.6 : 1, mine = job.owner ? C.cares(p, job) : 1;
           const s = job.prio * (0.5 + 0.06 * sk + 0.3 * p.g.dil + (p.last === job.k ? 0.14 : 0)) * old * (0.6 + 0.4 * p.mood) * mine * (1 - 0.3 * busy / job.n) * (p.sick ? Math.max(0, 1 - p.sick.sev) : 1) - dist(p.x, p.z, job.x, job.z) / 400 + rnd(S) * 0.06;
           // (about the store: what this person saw, and when; worked out only for a job that is taken or shown on the card)
           let jw = null; const jwf = () => (jw === null ? (jw = whyFor(p, v, jwhy, p.seen || seen) || '') : jw);      // (from their latest sighting: a word had as a plan was set going may have brought news)
@@ -1572,14 +1574,17 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
   // came to ("Had a good talk with Asa.") crosses their mind when it is over, not as it begins (the step after it).
   // (the two turn to each other for it, and back after to where they were facing; one stopped on a walk goes on along the
   // same way, from where they stopped, without a new reckoning of it)
-  function talkStep(x, secs, act, line, other, after) {
+  // (build 72: more turns of the same talk may follow the first, extra: [['fx', 'fturn', line], ['do', secs, 'talk', 0, gesture], ...],
+  // and the first may have a gesture of its own, gest: fireside.js. all: the seconds of every turn together)
+  function talkStep(x, secs, act, line, other, after, extra = null, gest = '') {
     const t = x.task, st = t.steps[t.i], back = backStep(x), done = after ? [['fx', 'talked', after]] : []; t.talk = other.id;
+    const first = gest ? ['do', secs, act, 0, gest] : ['do', secs, act], more = extra || [], all = secs + more.reduce((n, e) => n + (e[0] === 'do' ? e[1] : 0), 0);
     const o = spot(other);
     // (one stopped on a walk stands for it: their talk step is marked 1, and they are not counted as sitting; see seatedHere)
     if (st[0] === 'go' && x.leg) { halt(x); t.pi = Math.max(0, t.pi - 2); x.heading = Math.atan2(o[0] - x.x, o[1] - x.z); t.steps.splice(t.i, 0, ['do', secs, act, 1], ...done, back); t.t0 = S.ms; t.t1 = S.ms + secs * 1000; x.act = act; wake(x, 0, t.t1); x.say = line; return; }
     const h0 = x.heading, turn = ['face', x.x + Math.sin(h0) * 2, x.z + Math.cos(h0) * 2]; x.heading = Math.atan2(o[0] - x.x, o[1] - x.z);
-    if (st[0] === 'do' && t.t1 > S.ms) { const left = (t.t1 - S.ms) / 1000, was = satAt(x); t.steps.splice(t.i, 1, ['do', secs, act], ...done, back, turn, ['do', Math.max(1, Math.round(left - secs)), st[2]]); t.t0 = S.ms; t.t1 = S.ms + secs * 1000; x.act = act; wake(x, 0, t.t1); if (satAt(x) !== was) stirFire(village(x.village)); }      // (one stopped beside the fire to talk is seated there while they talk: the lines there count them)
-    else { let j = t.i + 1; while (t.steps[j] && t.steps[j][0] === 'fx' && t.steps[j][1] === 'talked') j++; const nx = t.steps[j]; t.steps.splice(j, 0, ['do', secs, act], ...done, ...(nx && nx[0] === 'fx' && nx[1] === 'company' ? [] : [back]), turn); }      // (after what a talk just ended came to, which stays right after that talk)
+    if (st[0] === 'do' && t.t1 > S.ms) { const left = (t.t1 - S.ms) / 1000, was = satAt(x); t.steps.splice(t.i, 1, first, ...more, ...done, back, turn, ['do', Math.max(1, Math.round(left - all)), st[2]]); t.t0 = S.ms; t.t1 = S.ms + secs * 1000; x.act = act; if (gest || x.gest) x.gest = gest || undefined; wake(x, 0, t.t1); if (satAt(x) !== was) stirFire(village(x.village)); }      // (one stopped beside the fire to talk is seated there while they talk: the lines there count them)
+    else { let j = t.i + 1; while (t.steps[j] && t.steps[j][0] === 'fx' && t.steps[j][1] === 'talked') j++; const nx = t.steps[j]; t.steps.splice(j, 0, first, ...more, ...done, ...(nx && nx[0] === 'fx' && nx[1] === 'company' ? [] : [back]), turn); }      // (after what a talk just ended came to, which stays right after that talk)
     x.say = line; stirDoor(x);                                             // (one talking at a door is sitting there: the lines there name them)
   }
   // a chat, and if the other is free to talk and close (3.4 m: across a fire is too far to be seen talking) both are seen at it
@@ -1596,13 +1601,17 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
     if (p.gone || q.gone || !p.task || !q.task) { for (const [x, text] of later) if (!x.gone) note(x, text); return true; }      // (one killed in the fight: the other thinks of it there and then)
     const secs = fought ? 4 : seen ? 10 + (p.id % 5) * 2 : 4 + (p.id % 3), act = fought ? 'fight' : 'talk';
     const line = (x, y) => fought ? `Came to blows with ${callName(x, y)}.` : seen ? `Talking with ${callName(x, y)}.` : `Having a word with ${callName(x, y)}.`;
+    // (build 72, the second land: two sitting at their own fire say what is on their minds, in turns: fireside.js)
+    const ft = S.gen >= 2 && seen && !fought && C.fireTalk ? C.fireTalk(p, q) : null;
+    if (ft) { talkStep(p, ft.secs, 'talk', ft.p[0], q, said(p), ft.p[1], ft.p[2]); talkStep(q, ft.secs, 'talk', ft.q[0], p, said(q), ft.q[1], ft.q[2]); return true; }
     talkStep(p, secs, act, line(p, q), q, said(p)); talkStep(q, secs, act, line(q, p), p, said(q));
     return true;
   }
   // the talk is over: what it came to, in the past tense (true once they have parted). The one who began it says so too.
-  FX.talked = (p, text) => { if (/^Had /.test(text)) p.say = text; note(p, text); };
+  FX.talked = (p, text) => { if (/^Had /.test(text)) p.say = text; note(p, text); if (p.gest) p.gest = undefined; };
   // (a word with somebody met on an errand: seen as a talk if they are beside me and free to stop, else said in passing)
   C.talkTo = (p, q) => talk(p, q, canTalk(q) && gapTo(q, spot(p)) < 3.4);
+  Object.assign(C, { talkStep, canTalk, gapTo, spot, setWhy, talkPlaceOf: (p, q) => talkPlace(p, q) });      // (build 72: fireside.js)
   // one of the two is called away in the middle of it: the other's talk ends there and then, and they take up what they were at
   function untalk(p) {
     const x = C.living(p.task.talk); p.task.talk = 0; if (!x || !x.task || x.task.talk !== p.id) return; x.task.talk = 0;
@@ -2733,6 +2742,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
   installStanding(C);                                                        // (build 64: standings and the lean, read only: standing.js)
   installWorks(C);
   installMoot(C);                                                            // (build 71, the second land: the moot, the crafts under the great roof, keeping a standing: moot.js)                                                           // (build 65, the second land: the first common work, by culture: works.js)
+  installFireside(C);                                                        // (build 72, the second land: talk at the fire in turns, and more ways out of a grudge: fireside.js)
   installRim(C);                                                             // (build 65.1, the second land: settlements past the rim, and the way of life as a reason to found: rim.js)
   if (!fresh && !(S.version >= 3)) C.migrateLegends();                     // a world saved when tales still belonged to villages
   if (!S.yards) { if (!fresh) C.yards(); S.yards = 1; }                    // a world saved before the goods yard was kept
