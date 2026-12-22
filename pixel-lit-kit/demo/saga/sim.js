@@ -1171,6 +1171,7 @@ function makeSim({ seed = 1, state = null, N = 120, prof = false, cap = 5, keepY
     if (sy && dry && sy.village === p.village && !p.in && !p.io && inSight(sy, spot(p)) && courtFree(sy)) {
       opt(0.5 + 0.7 * p.g.warm, `say sorry to ${sy.name}`, () => { const b = besideAt(p, sy); if (!b) return false; const a = spot(sy); plan(p, 'idle', [['go', b[1], b[2]], ['face', a[0], a[1]], ['fx', 'sorry', sy.id]], `${np}Going over to ${sy.name}, to say sorry.`); }, `${sy.name} and I came to blows`);
     }
+    if (S.gen >= 2 && C.amendsOption && dry && !p.in && !p.io) C.amendsOption(p, v, opt, np, { besideAt, inSight, courtFree, spot });      // (build 72: a gift, or a word of sorry, to mend a grudge held against me: fireside.js)
     if (dark) return;
     // a friend's door: the one I like best who has a home of their own here
     // (a call is a visit, not a habit: none within three hours of the last, and not the same friend twice in half a day)

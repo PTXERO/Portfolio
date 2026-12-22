@@ -68,6 +68,10 @@ function movedWords(how, more, P0, Q0, cooling, nameOf) {
     case 'forgiven': return `${P0} said sorry for their fight, and ${Q0} took it`;
     case 'moot': return `${Q0} said sorry before the moot, and ${P0} took it`;
     case 'mooted': return `${P0} said sorry before the moot, and ${Q0} took it`;
+    case 'gift': return `${Q0} brought ${P0} a gift of berries to mend it, and ${P0} took them`;
+    case 'gifted': return `${P0} brought ${Q0} a gift of berries to mend it, and ${Q0} took them`;
+    case 'pardon': return `${Q0} said sorry for how it began, and ${P0} took it`;
+    case 'pardoned': return `${P0} said sorry for how it began, and ${Q0} took it`;
     case 'tended': return `${Q0} saw to ${P0} when they were ill or hurt`;
     case 'tend': return `${P0} saw to ${Q0} when they were ill or hurt`;
     case 'work': return 'they got on, working side by side';

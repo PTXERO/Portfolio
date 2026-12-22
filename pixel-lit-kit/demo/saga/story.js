@@ -1563,6 +1563,11 @@ export function storyOf(S, o = {}) {
       case 'forgiven': return `${P0} said sorry for their fight, and ${Q0} took it`;
       case 'moot': return `${Q0} said sorry before the moot, and ${P0} took it`;
       case 'mooted': return `${P0} said sorry before the moot, and ${Q0} took it`;
+      // (build 72: a gift to mend it, or a word of sorry for how it began: fireside.js)
+      case 'gift': return `${Q0} brought ${P0} a gift of berries to mend it, and ${P0} took them`;
+      case 'gifted': return `${P0} brought ${Q0} a gift of berries to mend it, and ${Q0} took them`;
+      case 'pardon': return `${Q0} said sorry for how it began, and ${P0} took it`;
+      case 'pardoned': return `${P0} said sorry for how it began, and ${Q0} took it`;
       case 'tended': return `${Q0} saw to ${P0} when ${he(p)} was ill or hurt`;
       case 'tend': return `${P0} saw to ${Q0} when ${he(q)} was ill or hurt`;
       case 'work': return 'they got on, working side by side';
@@ -1615,7 +1620,7 @@ export function storyOf(S, o = {}) {
   // (build 51) bad blood eased (a 'mend' line): where the bad blood between the two began, as the line kept it (d.bad); and
   // for a sorry, the fight it was said for, and what set that fight off
   function mendCause(e, out) {
-    const d = e.d || {}, m = d.mend || [], pair = m[0] === 'sorry' || m[0] === 'tend' || m[0] === 'wolf' ? [e.who[0], e.who[1]] : [e.who[1], e.who[2]];
+    const d = e.d || {}, m = d.mend || [], pair = m[0] === 'sorry' || m[0] === 'tend' || m[0] === 'wolf' || m[0] === 'gift' || m[0] === 'pardon' ? [e.who[0], e.who[1]] : [e.who[1], e.who[2]];
     if (m[0] === 'sorry') { const f = lineAt(e.because[0]); if (f && f.type === 'brawl') { out.push({ text: `${P(f.who[0]) || 'One'} and ${P(f.who[1]) || 'the other'} had come to blows.`, t: f.t, date: label(f.t), id: f.id, from: 'fight' }); const more = []; fightCause(f, more); out.push(...more.slice(0, 2)); return; } }
     if (d.bad) { const s = badSince(d.bad, pair[0], pair[1]), l = lineAt(d.bad[3]); if (s) out.push({ text: `The bad blood between ${P(pair[0]) || 'them'} and ${P(pair[1]) || 'the other'} began when ${s}.`, t: d.bad[1], date: label(d.bad[1]), id: l ? l.id : null, from: 'bad' }); }
   }
