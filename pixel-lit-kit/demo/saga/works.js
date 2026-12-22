@@ -153,6 +153,7 @@ export function installWorks(C) {
     const twin = (cm.hh || []).some((x) => x !== hh && famOf(houseOf(v, x), x) === fam);
     return twin || !fam ? [`${head ? head.name : 'a'}'s household`, `${head ? head.name : 'their'}'s household's`] : [`the ${fam}s`, `the ${fam}s'`];
   }
+  const SHARE_WAIT = 5;
   const able = (q) => q && !q.gone && !q.sick && q.age >= ADULT && q.age < 70;
   const sheepOf = (v) => S.animals.reduce((n, a) => n + (a.type === 'sheep' && a.v === v.id && !a.gone ? 1 : 0), 0);
   const homeless = (v) => C.adults(v).filter((p) => !C.home(p)).length;
@@ -452,7 +453,8 @@ export function installWorks(C) {
           const held = shareHeld(v, b);
           if (held) { holdNote(v, who, `share${hh}`, `Not carrying our share of ${W0.sw} to the ${W0.word} yet: ${held}.`); continue; }
           const label = `carry ${whose} share of ${W0.sw} to the ${W0.word}`;
-          add('share', 0.82, b.x + b.w / 2, b.z + b.d, label, { id: b.id, key: `${b.id}h${hh}`, hh, n: 1, adult: true, why: `each household gives its own share to the ${b.kind === 'fold' ? 'hay for the' : lvOfWork(b.kind) >= 3 ? 'gate of the' : lvOfWork(b.kind) >= 2 ? 'first fire of the' : 'first filling of the'} ${W0.word}` });
+          // (build 72: the longer the work waits on a share, the more it presses, so a work one step from done is not left)
+          add('share', Math.round((0.82 + Math.min(0.8, 0.1 * Math.max(0, (S.t - (b.last ?? S.t)) / DAY))) * 100) / 100, b.x + b.w / 2, b.z + b.d, label, { id: b.id, key: `${b.id}h${hh}`, hh, n: 1, adult: true, why: `each household gives its own share to the ${b.kind === 'fold' ? 'hay for the' : lvOfWork(b.kind) >= 3 ? 'gate of the' : lvOfWork(b.kind) >= 2 ? 'first fire of the' : 'first filling of the'} ${W0.word}` });
         }
       }
     }
@@ -493,7 +495,12 @@ export function installWorks(C) {
     if (after < KEEPD) return `the store holds ${num(Math.floor(d))} days' food, and ${num(KEEPD)} days are kept back before a share is given`;
     return null;
   }
-  C.shareWhy = (v, b, n) => { const h = shareHeld(v, b); return `no household's share came for ${num(n)} days${h ? `: ${h}` : ''}`; };
+  // (build 72: where some had given, the line says whose never came, and how many had)
+  C.shareWhy = (v, b, n) => {
+    const h = shareHeld(v, b), cm = b.common, all = (cm.hh || []).length, miss = (cm.hh || []).filter((hh) => !cm.shares[hh]), given = all - miss.length;
+    if (given > 0 && miss.length) return `${miss.length === 1 ? `${hhName(v, cm, miss[0])[1]} share` : `the shares of ${num(miss.length)} households`} never came in ${num(n)} days, though ${num(given)} of ${num(all)} households had given${h ? `: ${h}` : ''}`;
+    return `no household's share came for ${num(n)} days${h ? `: ${h}` : ''}`;
+  };
   // (kin: a daughter settlement, or the one it was founded from)
   const kinOf = (v, u) => (v.parent === u.id ? 'mother' : u.parent === v.id ? 'daughter' : null);
   const kinWords = (kin, v, u) => (kin === 'mother' ? `${v.name} was founded from ${u.name}` : `${u.name} was founded from ${v.name}`);
@@ -502,6 +509,8 @@ export function installWorks(C) {
   C.shareFor = (p, job) => {
     if (job.k !== 'share') return true; const v = village(p.village), folk = houseOf(v, job.hh);
     if (folk.includes(p)) return true;
+    // (build 72) a share nobody of the household has brought in five days: anybody may carry it for them
+    const sb = building(job.id); if (sb && sb.last != null && S.t - sb.last > SHARE_WAIT * DAY) return true;
     if (folk.some(able)) return false;
     if (folk.some((q) => C.kin(p, q) || (p.rel[q.id]?.a ?? 0) > C.FR)) return true;
     // (build 71) a household with nobody able and no able kin or friend in the settlement (a child left alone): a neighbour carries it
@@ -561,7 +570,7 @@ export function installWorks(C) {
     if (!b || !isWork(b) || b.prog >= 1 || b.gave || b.common.shares[hh] || res !== W(b).food) { if (res !== 'hay') v.stock[res] = (v.stock[res] || 0) + n; p.carry = null; return false; }
     const W0 = W(b), cm = b.common, folk = houseOf(v, hh), mine = folk.includes(p), [them, whose0] = hhName(v, cm, hh), whose = mine && /household's$/.test(whose0) ? `${p.sex === 'f' ? 'her' : 'his'} own household's` : whose0;
     p.carry = null; cm.shares[hh] = [p.id, Math.round(S.t * 100) / 100, n, mine ? 0 : hh]; if (lvOfWork(b.kind) < 2) cm.res += n; b.got.share = cm.hh.filter((x) => cm.shares[x]).length; b.last = S.t; C.treeRev++;
-    const given = b.got.share, all = cm.hh.length, he = p.sex === 'f' ? 'she' : 'he', why = mine ? '' : ` for them: none of ${them} could carry it, and ${folk.some((q) => C.kin(p, q)) ? `${he} is their kin` : folk.some((q) => (p.rel[q.id]?.a ?? 0) > C.FR) ? `${he} is their friend` : `they have no grown kin or friend in ${v.name}, so a neighbour did`}`;
+    const given = b.got.share, all = cm.hh.length, he = p.sex === 'f' ? 'she' : 'he', late = !mine && folk.some(able), why = mine ? '' : late ? ` for them: it had not come in ${num(SHARE_WAIT)} days, and the ${W0.word} waited on it` : ` for them: none of ${them} could carry it, and ${folk.some((q) => C.kin(p, q)) ? `${he} is their kin` : folk.some((q) => (p.rel[q.id]?.a ?? 0) > C.FR) ? `${he} is their friend` : `they have no grown kin or friend in ${v.name}, so a neighbour did`}`;
     note(p, `Carried ${mine ? 'our' : whose} share of ${W0.sw} to the ${W0.word}.`);
     emit('share', `${nm(p)} carried ${whose} share of ${W0.sw} to the ${W0.word} at ${v.name}${why}: ${num(n)} ${res === 'hay' ? 'bundles of hay' : res === 'wood' ? 'logs' : 'measures'}. ${given === all ? `Every household has given, ${num(all)} of ${num(all)}.` : `${cap1(num(given))} of ${num(all)} households ${given === 1 ? 'has' : 'have'} given.`}`, { who: [p.id], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [cm.deb], w: 1, d: { b: b.id, hh, n, mine: mine ? 1 : 0, given, all } });
     C.learn(p, null, 'haul', 0.1); C.postJobs(v);

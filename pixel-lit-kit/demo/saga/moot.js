@@ -230,7 +230,7 @@ export function installMoot(C) {
   const door = (b) => [b.x + b.w / 2, b.z + b.d + 0.45];
   function craftJobs(v, add, c) {
     const r = C.raised2Of(v); if (!r || c.dark || (C.alight && C.alight(r))) return; const st = v.stock, [dx, dz] = door(r);
-    if (r.kind === 'hall' && (st.tools || 0) < Math.max(3, v.pop / 4) && C.spareFor(v, 'wood') >= 3) add('join', 0.44, dx, dz, 'make hafts and pegs at the hall', { id: r.id, key: `jn${r.id}`, n: 1, adult: true, skill: 'craft', why: `there is wood to spare, and ${v.name} has few tools` });
+    if (r.kind === 'hall' && (st.tools || 0) < Math.max(3, v.pop / 3) && C.spareFor(v, 'wood') >= 3) add('join', 0.44, dx, dz, 'make hafts and pegs at the hall', { id: r.id, key: `jn${r.id}`, n: 1, adult: true, skill: 'craft', why: `there is wood to spare, and ${v.name} has few tools` });
     if (r.kind === 'loft' && (st.nets || 0) < 3 && (st.thatch || 0) >= 6) add('nets', 0.44, dx, dz, 'knot a net in the loft', { id: r.id, key: `nt${r.id}`, n: 1, adult: true, skill: 'craft', why: `there are reeds put by, and ${v.name} has ${(st.nets || 0) < 1 ? 'no net' : 'few nets'} for its fishers` });
   }
   FX.joined = (p, id) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; p.carry = null; v.stock.tools = (v.stock.tools || 0) + 0.5; C.learn(p, 'craft', 'join', 1); note(p, 'Made hafts and pegs at the bench in the hall.'); };
@@ -245,7 +245,10 @@ export function installMoot(C) {
   // where there is a shearing barn, the fleece is rolled and kept dry under it: three where two were kept
   const shear0 = FX.shear; FX.shear = (p, id) => {
     const v = village(p.village), r = shear0(p, id); if (r === false) return r;
-    const b = C.raised2Of(v); if (b && b.kind === 'barn') { v.stock.wool += 1; work(p, 'shear', 0.9); note(p, 'Rolled the fleece for the shearing barn, where it keeps dry.'); }
+    // (build 72: the shearing is a craft wherever sheep are shorn, and whoever shears four and more of a flock in a season is
+    // known for it; the barn's own gain, the third fleece kept dry, is the barn's still)
+    work(p, 'shear', 0.9);
+    const b = C.raised2Of(v); if (b && b.kind === 'barn') { v.stock.wool += 1; note(p, 'Rolled the fleece for the shearing barn, where it keeps dry.'); }
     return r;
   };
 
@@ -282,7 +285,7 @@ export function installMoot(C) {
     // (build 72: and it stays theirs between spells of it: the nets are knotted when nets are wanted and the shearing is a
     // season, so the hours fall away and the name went with them. Now the one who last had the craft keeps it while they
     // live there grown and well enough to work, until another has given it more hours of late)
-    { let cr; const was = v.craft || {}; for (const k of ['join', 'nets', 'shear', 'gate']) { const top = best(C.adults(v).filter((q) => (q.work[k] || 0) >= 1.5), (q) => q.work[k]), old = C.living(was[k]), keep = old && old.village === v.id && old.age >= ADULT ? old : null;
+    { let cr; const was = v.craft || {}; for (const k of ['join', 'nets', 'shear', 'gate']) { const top = best(C.adults(v).filter((q) => (q.work[k] || 0) >= (k === 'shear' ? 3 : 1.5)), (q) => q.work[k]), old = C.living(was[k]), keep = old && old.village === v.id && old.age >= ADULT ? old : null;
       const has = top && (!keep || top === keep || (top.work[k] || 0) > (keep.work[k] || 0)) ? top : keep; if (has) (cr || (cr = {}))[k] = has.id; } v.craft = cr; }
     // works from before upkeep was kept: the first mending falls due within sixty days, never at once
     for (const b of worksOf(v)) { const cm = b.common; if (!cm.mend && S.t - cm.ded > YEAR && !cm.negl) cm.mend = r2(S.t - YEAR + (b.id % 60) * DAY); }
@@ -357,8 +360,8 @@ export function installMoot(C) {
   // wolves gone round a ring whose gate is barred: said once in ten days
   C.prowl = (v, ring, pk) => {
     if (S.t - (v.prowl || -1e9) < 10 * DAY) return; v.prowl = r2(S.t); const by = C.living(ring.common.barBy);
-    v.prowlN = (v.prowlN || 0) + 1;
-    emit('prowl', v.prowlN % 2 ? `Wolves came down on ${v.name} in the night and went round its ${wordOf(ring.kind)}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they could not get at the flock inside.`
+    const pm = mootOf(v); pm.pn = (pm.pn || 0) + 1;
+    emit('prowl', pm.pn % 2 ? `Wolves came down on ${v.name} in the night and went round its ${wordOf(ring.kind)}. The gate was barred${by ? ` (${by.name} had barred it)` : ''}, and they could not get at the flock inside.`
       : `The pack was at the gate of ${v.name} again in the night. ${by ? `${by.name} had barred it` : 'It was barred'}, and the flock inside the ${wordOf(ring.kind)} was not touched.`, { who: by ? [by.id] : [], v: v.id, x: ring.x + ring.w / 2, z: ring.z + ring.d, because: [pk.ev], w: 2, d: { b: ring.id } });
   };
 

@@ -7,7 +7,7 @@ import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b
 import { num } from './legends.js?b=71';
 import { shapeAnimal } from './shape.js?b=71';
 
-const ROOF_BOLT = 0.12;                     // (build 72) how often a bolt near a settlement finds its great roof and not a tree
+const ROOF_BOLT = 0.05;                     // (build 72) how often a bolt near a settlement finds its great roof and not a tree
 export function installWild(C) {
   const { S, T, FX, emit, nm, calendar, village, think, like, plan, note, gripe } = C, L = S.land, N = S.N, aniById = C.aniById;
   const { X0: BX0, Z0: BZ0, W: BW, H: BH, X1: BX1, Z1: BZ1 } = C.T, IX = (x, z) => (z - BZ0) * BW + x - BX0;      // (build 67: the land's box, world.js boxOf)
