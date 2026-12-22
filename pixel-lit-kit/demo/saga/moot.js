@@ -216,8 +216,8 @@ export function installMoot(C) {
     if (r.kind === 'hall' && (st.tools || 0) < Math.max(3, v.pop / 4) && C.spareFor(v, 'wood') >= 3) add('join', 0.44, dx, dz, 'make hafts and pegs at the hall', { id: r.id, key: `jn${r.id}`, n: 1, adult: true, skill: 'craft', why: `there is wood to spare, and ${v.name} has few tools` });
     if (r.kind === 'loft' && (st.nets || 0) < 3 && (st.thatch || 0) >= 6) add('nets', 0.44, dx, dz, 'knot a net in the loft', { id: r.id, key: `nt${r.id}`, n: 1, adult: true, skill: 'craft', why: `there are reeds put by, and ${v.name} has ${(st.nets || 0) < 1 ? 'no net' : 'few nets'} for its fishers` });
   }
-  FX.joined = (p, id) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; p.carry = null; v.stock.tools = (v.stock.tools || 0) + 0.5; C.learn(p, 'craft', 'join', 0.5); note(p, 'Made hafts and pegs at the bench in the hall.'); };
-  FX.netted = (p, id) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'thatch') return false; p.carry = null; v.stock.nets = (v.stock.nets || 0) + 1; C.learn(p, 'craft', 'nets', 0.5); note(p, 'Knotted a net of reed cord in the loft.'); };
+  FX.joined = (p, id) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'wood') return false; p.carry = null; v.stock.tools = (v.stock.tools || 0) + 0.5; C.learn(p, 'craft', 'join', 1); note(p, 'Made hafts and pegs at the bench in the hall.'); };
+  FX.netted = (p, id) => { const v = village(p.village); if (!p.carry || p.carry[0] !== 'thatch') return false; p.carry = null; v.stock.nets = (v.stock.nets || 0) + 1; C.learn(p, 'craft', 'nets', 1); note(p, 'Knotted a net of reed cord in the loft.'); };
   // a net from the loft takes half as many fish again, and wears
   const fish0 = FX.fish; FX.fish = (p) => {
     const v = village(p.village), had = p.carry && p.carry[0] === 'fish' ? p.carry[1] : 0, r = fish0(p); if (r === false || p.gone) return r;
