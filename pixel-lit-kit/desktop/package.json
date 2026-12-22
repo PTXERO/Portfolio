@@ -1,0 +1,22 @@
+{
+  "name": "emberwick-desktop",
+  "productName": "Emberwick",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Emberwick on the desktop: the valley page from local files, joined to the shared valley's server.",
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/unit.cjs",
+    "icon": "node tools/make-icon.cjs",
+    "package": "node tools/package.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

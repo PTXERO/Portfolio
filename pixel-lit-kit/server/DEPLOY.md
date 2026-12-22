@@ -135,7 +135,7 @@ edit of its inline scripts; `privacy.html`, `demo/saga.js`, `demo/saga.css`, `de
 | `LEAD_DAYS` | 1095 | how far a new valley is lived before it opens |
 | `TICK_MS` | 10000 | the alarm's cadence while live |
 | `SLICE_MS` | 5000 | the most one alarm spends living the world |
-| `ALLOWED_ORIGINS` | "" | more exact origins besides `https://ptxero.neocities.org` |
+| `ALLOWED_ORIGINS` | "" | more exact origins besides `https://ptxero.neocities.org` and the desktop app's `emberwick://app` |
 | `LIMIT_*` | see `src/proto.js` | the caps: `LIMIT_WATCHERS`, `LIMIT_PERIP`, `LIMIT_JOINSPERIP`, `LIMIT_DAYREQUESTS`, ... |
 
 `DEV` is never set in a deploy: it only exists in the tests' `.dev.vars` (git-ignored), where it allows localhost

@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import zlib from 'zlib';
-import { SECURITY_HEADERS, parse, originAllowed, sameSecret, LIMITS, prefixOf, hit, readCapped, addressHash, makeTicket, ticketWho } from '../src/proto.js';
+import { SECURITY_HEADERS, parse, originAllowed, DESKTOP_ORIGIN, sameSecret, LIMITS, prefixOf, hit, readCapped, addressHash, makeTicket, ticketWho } from '../src/proto.js';
 import { openSnap, MAX_SNAP } from '../../demo/saga/page/shared.js';
 import { hashText } from '../../demo/saga/stats.js';
 
@@ -21,6 +21,7 @@ check(!parse(JSON.stringify({ t: 'wat' })).ok && !parse('[1]').ok && !parse('nop
 check(!parse(JSON.stringify({ t: 'hi', id, b: 1, pad: 'x'.repeat(600) })).ok && parse(JSON.stringify({ t: 'hi', id, pad: 'x'.repeat(600) })).why === 'too big', `S1 a message over ${LIMITS.msgBytes} bytes is refused before it is read`);
 check(!parse('{"t":"hi","id":"' + id + '","__proto__":{"x":1}}').ok, 'S1 a __proto__ field is refused');
 check(originAllowed('https://ptxero.neocities.org') && !originAllowed('https://evil.example') && !originAllowed('http://localhost:8000') && originAllowed('http://localhost:8000', { local: true }) && !originAllowed('https://ptxero.neocities.org.evil.example') && !originAllowed('null'), 'S2 only the site\'s origin (and this machine, in tests) is allowed');
+check(DESKTOP_ORIGIN === 'emberwick://app' && originAllowed(DESKTOP_ORIGIN) && ['emberwick://app/', 'emberwick://app:80', 'emberwick://other', 'emberwick://app.evil.example', 'Emberwick://app', 'emberwick:app', 'emberwick://', 'https://app', 'http://app', 'file://', 'emberwick://app,https://evil.example'].every((o) => !originAllowed(o) && !originAllowed(o, { local: true })), 'S2 the desktop app\'s one origin is allowed, by its exact name only');
 check(await sameSecret('a'.repeat(64), 'a'.repeat(64)) && !(await sameSecret('a'.repeat(64), 'a'.repeat(63) + 'b')) && !(await sameSecret('', '')), 'S6 the owner key compare (hashed, constant time) says equal only for equal keys');
 
 // --- H1/H2/M2 addresses, counting, tickets (no server needed) -----------------------------------------------------------
@@ -106,6 +107,23 @@ try {
   check(pre.status === 204 && pre.headers.get('access-control-allow-origin') === ORIGIN, 'S2 the site\'s own origin is answered, by name');
   const we = await watcher(srv, { origin: 'https://evil.example' });
   check(!we.opened, 'S2 a WebSocket from another site is refused');
+  // S2 the desktop app (emberwick://app): its preflight, its ticket, its socket and an account ask are answered as the
+  // site's are, by name; a name like it is not
+  {
+    const D = DESKTOP_ORIGIN, near = 'emberwick://app.evil.example';
+    const dpre = await fetch(srv.url + '/a/me', { method: 'OPTIONS', headers: { origin: D, 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization, content-type' } });
+    const dtick = await fetch(srv.url + '/v/shared/ticket', { method: 'POST', headers: { origin: D, 'x-test-ip': 'desk-1' } }), dt = await dtick.json();
+    const dacct = await fetch(srv.url + '/a/start', { method: 'POST', headers: { origin: D, 'x-test-ip': 'desk-1', 'content-type': 'application/json' }, body: '{}' });
+    const dstat = await fetch(srv.url + '/v/shared/status', { headers: { origin: D, 'x-test-ip': 'desk-1' } });
+    check(dpre.status === 204 && dpre.headers.get('access-control-allow-origin') === D && dtick.status === 200 && typeof dt.t === 'string' && dtick.headers.get('access-control-allow-origin') === D && dacct.status !== 403 && dacct.headers.get('access-control-allow-origin') === D && dstat.status === 200 && dstat.headers.get('access-control-allow-origin') === D,
+      'S2 the desktop app\'s origin is answered, by name: preflight, ticket, an account ask, the status', `${dpre.status} ${dtick.status} ${dacct.status} ${dstat.status}`);
+    const dw = await watcher(srv, { origin: D, ip: 'desk-1' }); await until(() => dw.msgs.find((m) => m.t === 'hi') || dw.closed, 10000);
+    check(dw.opened && dw.msgs.some((m) => m.t === 'hi'), 'S2 a WebSocket from the desktop app is let in and greeted', JSON.stringify(dw.closed));
+    try { dw.ws.close(); } catch { /* closed */ }
+    const npre = await fetch(srv.url + '/v/shared/ticket', { method: 'POST', headers: { origin: near, 'x-test-ip': 'desk-2' } });
+    const nw = await watcher(srv, { origin: near, ip: 'desk-2', ticket: dt.t });
+    check(npre.status === 403 && !npre.headers.get('access-control-allow-origin') && !nw.opened, 'S2 an origin that only looks like the desktop app\'s is refused: no ticket, no socket');
+  }
   // H2 tickets: none, another address's, or one from the right address are each told apart (before the valley is woken)
   const n0t = (await srv.day()).n, t0t = Date.now();
   const nt = await watcher(srv, { ip: '192.0.2.50', ticket: false }); await until(() => nt.closed, 5000);

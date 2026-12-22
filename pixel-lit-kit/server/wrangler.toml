@@ -46,7 +46,7 @@ PACE = "12"            # on CLOCK "pace" only (and a valley begun before build 5
 LEAD_DAYS = "1095"     # a new valley is lived three game years ahead before anyone sees it (real clock: to the date, in year 4)
 TICK_MS = "10000"      # an alarm every ten seconds while the valley is live (8,640 a day)
 SLICE_MS = "5000"      # the most one alarm spends living the world (a catch-up goes on at the next, half a second later)
-ALLOWED_ORIGINS = ""   # more exact origins allowed besides https://ptxero.neocities.org (comma separated)
+ALLOWED_ORIGINS = ""   # more exact origins allowed besides https://ptxero.neocities.org and the desktop app's emberwick://app (comma separated)
 
 [dependencies_instrumentation]
 enabled = false

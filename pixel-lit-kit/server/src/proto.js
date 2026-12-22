@@ -60,9 +60,13 @@ export function parse(raw) {
   return { ok: true, m };
 }
 
-// The origins whose pages may talk to the server: the site itself, and this machine for the tests. `extra` is the
+// The origins whose pages may talk to the server: the site itself, the desktop app, and this machine for the tests. `extra` is the
 // ALLOWED_ORIGINS setting (comma separated exact origins), for an origin added at deploy without a code change.
-export const SITE_ORIGINS = ['https://ptxero.neocities.org'];
+// The desktop app (desktop/) shows the same pages from its own files, under one fixed name: emberwick://app. No web page
+// can have that origin (a browser gives it to nobody); a program that is not a browser can claim any origin it likes,
+// this one or the site's, so the name is no secret and no key: the tickets, the limits and the accounts hold as before.
+export const DESKTOP_ORIGIN = 'emberwick://app';
+export const SITE_ORIGINS = ['https://ptxero.neocities.org', DESKTOP_ORIGIN];
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 export function originAllowed(origin, { extra = '', local = false } = {}) {
   if (typeof origin !== 'string' || origin.length > 200) return false;
