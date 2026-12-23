@@ -102,6 +102,23 @@ export const BUILD = {
     ['roof the barn', 30, { thatch: 26, wood: 10 }, 'thatch'],
     ['weave the hurdles of the fold', 26, { wood: 18 }, 'weave'],
     ['bring in the hay', 1, { share: 1 }, 'fork']] },
+  // (build 73, the second land) the stone way's works (plan 3.6): a cellar half sunk in the ground, walled in dry stone and
+  // roofed with turf on a stone lintel, which cannot burn; and a ring of twelve great stones dragged in and heaved
+  // upright, with a turf bench cut inside them, open to the sky. Its third is the dyke, below.
+  cellar: { w: 3, d: 3, block: 1, gap: 2, common: 1, steps: [
+    ['mark out the ground', 4, {}, 'dig'],
+    ['dig the cellar pit', 20, {}, 'dig'],
+    ['lay the lower courses in dry stone', 12, { stone: 30 }, 'lift'],
+    ['raise the walls to the lintel', 12, { stone: 30 }, 'lift'],
+    ['set the lintel and turf the roof', 12, { stone: 6 }, 'lift'],
+    ['the first filling', 1, { share: 1 }, 'pour']] },
+  mootring: { w: 5, d: 5, gap: 1, common: 2, steps: [
+    ['mark out the ring', 4, {}, 'dig'],
+    ['drag six great stones to the ring', 18, { stone: 36 }, 'haul'],
+    ['drag the other six to the ring', 18, { stone: 36 }, 'haul'],
+    ['heave the twelve stones upright', 12, {}, 'heave'],
+    ['cut the turf bench inside the stones', 8, {}, 'dig'],
+    ['firewood for the first moot fire', 1, { share: 1 }, 'lift']] },
   // (build 69, the second land) The second common works, one to a culture (plan 3.3 and 3.6): a Hamlet raises one to become
   // a Village, room for 48: a roof under which 48 can sit together round a long hearth. A hall on three pairs of crucks,
   // dragged to the ground by a team on ropes and heaved upright by a line; a net loft on straight posts, planked and

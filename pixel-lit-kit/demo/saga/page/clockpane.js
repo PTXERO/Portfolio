@@ -16,11 +16,11 @@
 // Since build 37 it asks for the figures it shows (page/route.js askNow, of the world the picture shows: tell.js clock),
 // for a save, and for the loom's vision run on a copy beside the simulation (tell.js loom); a world made or loaded is the
 // host's (ctx.bind, ctx.createSim: demo/saga.js).
-import { UI, state } from './hub.js?b=72';
-import { DAY, SEASON, YEAR, SPEEDS } from '../sim.js?b=72';
-import { calendarOf } from '../clock.js?b=72';
-import { SEASONS } from '../world.js?b=72';
-import { askNow } from './route.js?b=72';
+import { UI, state } from './hub.js?b=73';
+import { DAY, SEASON, YEAR, SPEEDS } from '../sim.js?b=73';
+import { calendarOf } from '../clock.js?b=73';
+import { SEASONS } from '../world.js?b=73';
+import { askNow } from './route.js?b=73';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const when = (t) => { const c = calendarOf(t); return `Year ${c.year}, ${SEASONS[c.season]} ${c.dos}`; };

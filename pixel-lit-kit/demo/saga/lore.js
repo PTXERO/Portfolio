@@ -1,8 +1,8 @@
 // Emberwick Saga: the story layer. Every event records what caused it; the notable ones become tales
 // (legends.js); places get names; people explain the sky with whatever just happened; rumour blames
 // the wrong person; and a storyteller keeps the pressure up.
-import { rnd, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=72';
-import { DAY, YEAR, calendarOf } from './clock.js?b=72';
+import { rnd, rndOf, pick, chance, best, dist, clamp, SEASONS } from './world.js?b=73';
+import { DAY, YEAR, calendarOf } from './clock.js?b=73';
 const TENSION = { death: 0.28, attack: 0.22, fire: 0.3, famine: 0.3, fever: 0.12, sick: 0.12, theft: 0.1, brawl: 0.1, feud: 0.2, birth: -0.04, wedding: -0.1, feast: -0.1, harvest: -0.1, gift: -0.15 };
 
 export function installLore(C) {
@@ -216,7 +216,10 @@ export function installLore(C) {
     S.tension *= 0.86;
     const cal = calendar(), pop = S.people.length; if (cal.day < 8 || !pop) return;
     if (S.t - S.lastInc < (9 + 26 * S.tension) * DAY) return;      // weeks apart: this is real time
-    const v = best(S.villages.filter((u) => u.pop > 0), (u) => u.pop * (0.5 + rnd(S))); if (!v) return;
+    // (build 73, the second land: the storyteller draws from a stream of its own, so that nothing else that is added to the
+    // world moves who comes out of the wild, or when)
+    const dice = (S.gen || 1) >= 2 ? () => rndOf(S, 'tell') : () => rnd(S);
+    const v = best(S.villages.filter((u) => u.pop > 0), (u) => u.pop * (0.5 + dice())); if (!v) return;
     const calm = S.tension < 0.55, fields = S.buildings.some((b) => b.kind === 'field' && b.v === v.id && b.stage === 'grow');
     const options = [
       ['stranger', v.cond.famine ? 0 : pop < 16 ? 2.5 : 1], ['trader', v.pop > 7 ? (v.cond.famine ? 3.5 : 1.4) : 0], ['bounty', (calm ? 0.6 : 3) * (v.cond.famine ? 2 : 1)],
@@ -224,7 +227,7 @@ export function installLore(C) {
       ['storm', calm && cal.season < 3 ? 1.3 : 0], ['frost', calm && cal.season >= 2 ? 1.6 : 0], ['star', 0.07],
     ];
     let total = 0; for (const o of options) total += o[1];
-    let r = rnd(S) * total; for (const [k, w] of options) { r -= w; if (r <= 0) { if (C.inc[k](v)) S.lastInc = S.t; return; } }
+    let r = dice() * total; for (const [k, w] of options) { r -= w; if (r <= 0) { if (C.inc[k](v)) S.lastInc = S.t; return; } }
   }
 
   return { emit, why, prune, seal, calendar, nm, village, placeAt, namePlace, taboo, believes, festivalToday, omen, said, rumour, rumoursDaily, storyteller };

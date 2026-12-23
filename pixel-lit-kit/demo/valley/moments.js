@@ -11,7 +11,7 @@
 // Kept points: every three hours of the valley's time (six when it runs fast), the newest sixteen, and a week of
 // midnights behind them; while time is let pass, only the last two days of it. They are kept in this browser
 // (IndexedDB, gzipped; in memory where that is not allowed), under the valley they belong to.
-import { createSim, MS } from '../saga/sim.js?b=72';
+import { createSim, MS } from '../saga/sim.js?b=73';
 
 const DB = 'emberwick-valley', STORE = 'moments', FINE = 16, NIGHTS = 7, DAY = 24 * MS, LEAD = 2 * 60000;
 // lines told or settled rather than done (nothing to see at their instant): their replay is the deed behind them

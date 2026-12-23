@@ -2,18 +2,18 @@
 // what is heaped at them, the villages' stores, logs, carcasses, bodies, graves, fires, lamps and the cart: made when they
 // come into view, dropped when they leave or change; a tree felled tipping over; a tree thinned to show who is behind
 // it; and what a tap on a grave finds and on a lamp, a tree or a bush says.
-import { sim, S, N, tix, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=72';
-import { landOf, CH, pieceOf, pieceBox } from '../land.js?b=72';
-import { farTrees, tentWear } from '../far.js?b=72';
-import { HELPS, YEAR, SEASON } from '../sim.js?b=72';
-import { needBy, stepsOf } from '../build.js?b=72';
-import { roofAge, MOSSY } from '../roofs.js?b=72';
-import { PILE, pileAt, yardSpot } from '../work.js?b=72';
-import * as P from './props.js?b=72';
-import * as G from './stages.js?b=72';
-import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=72';
-import { frac, bedsCut, bedsTilled } from './groundview.js?b=72';
-import { snow, snowFell, setTurning } from './weatherview.js?b=72';
+import { sim, S, N, tix, stage, ground2, look, K, frames, state, view, wx, sx, village, frame, STATIC } from './hub.js?b=73';
+import { landOf, CH, pieceOf, pieceBox } from '../land.js?b=73';
+import { farTrees, tentWear } from '../far.js?b=73';
+import { HELPS, YEAR, SEASON } from '../sim.js?b=73';
+import { needBy, stepsOf } from '../build.js?b=73';
+import { roofAge, MOSSY } from '../roofs.js?b=73';
+import { PILE, pileAt, yardSpot } from '../work.js?b=73';
+import * as P from './props.js?b=73';
+import * as G from './stages.js?b=73';
+import { sprites, sheets, sheet, place, kill, shadow, shadowPose, prop, making } from './sheets.js?b=73';
+import { frac, bedsCut, bedsTilled } from './groundview.js?b=73';
+import { snow, snowFell, setTurning } from './weatherview.js?b=73';
 
 export const VCOL = ['#c9453d', '#4b80c2', '#e2a232', '#4f7d44', '#8b60b2', '#c9762e'], ROOF = ['#7c6845', '#726042', '#84714e', '#6b6547', '#776345', '#806d4a'], CANVAS = ['#8c7a5a', '#836656', '#6c7766'];
 // (build 57) A hut wears the roof its household chose (roofs.js): 0 thatch, 1 thatch two years old and more, greyed and
@@ -38,7 +38,7 @@ const show = (s, f) => { s.off = f < 0; if (f >= 0) s.frame(f); };
 // (build 69) A settlement's great roof (its hall, net loft or shearing barn) shows its doorway warm after dark while
 // somebody old enough to tend a light sits awake under it, and snow on its roof as any roof.
 const ROOFED = { hall: 1, loft: 1, barn: 1 };
-const LOOKS = { hut: 1, store: 1, smithy: 1, loom: 1, well: 1, tower: 1, shrine: 1, monument: 1, hall: 1, loft: 1, barn: 1 }, DUSK = 0.4, WHITE = 0.45;      // (build 62: snow on the shrine's stones and the standing stone's top too)
+const LOOKS = { hut: 1, store: 1, smithy: 1, loom: 1, well: 1, tower: 1, shrine: 1, monument: 1, hall: 1, loft: 1, barn: 1, cellar: 1, mootring: 1 }, DUSK = 0.4, WHITE = 0.45;      // (build 62: snow on the shrine's stones and the standing stone's top too)
 export const lookOf = (b, night, awake, snowy) => (b.prog < 1 || b.re || !LOOKS[b.kind] ? '' : ((b.kind === 'hut' || ROOFED[b.kind]) && night && awake.has(b.id) ? 'lit' : '') + (snowy ? 'snow' : ''));
 const roofs = new Set();
 export function awakeIn(people, out = new Set()) { out.clear(); roofs.clear(); for (const v of S.villages) if (v.lvW2) roofs.add(v.lvW2); for (const p of people) if (p.in && (p.in === p.home || roofs.has(p.in)) && !p.asleep && !p.gone && p.age >= HELPS) out.add(p.in); return out; }

@@ -4,35 +4,35 @@
 // and the world jumps from one such moment to the next, so a quiet night costs nothing and
 // the same world always unfolds the same way however fast it is played.
 // The whole world is one plain object (sim.S): it can be saved, rewound and forked. No rendering in here.
-import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, boxOf, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=72';
-import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=72';
-import { installLore } from './lore.js?b=72';
-import { installLegends, num } from './legends.js?b=72';
-import { installTown } from './town.js?b=72';
-import { installNames } from './names.js?b=72';
-import { installWork } from './work.js?b=72';
-import { installWild } from './wild.js?b=72';
-import { installSick, ILL } from './sick.js?b=72';
-import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=72';
-import { installStats, profiler, within, hashText } from './stats.js?b=72';
-import { installNaps, installKnown } from './land.js?b=72';
-import { installStory } from './story.js?b=72';
-import { installRoofs } from './roofs.js?b=72';
-import { installFar } from './far.js?b=72';
-import { installStanding } from './standing.js?b=72';
-import { installWorks } from './works.js?b=72';
-import { installMoot } from './moot.js?b=72';
-import { installFireside } from './fireside.js?b=72';
-import { installRuins } from './ruins.js?b=72';
-import { installRim } from './rim.js?b=72';
-import { growLand, liveRect, holds } from './grow.js?b=72';
+import { rnd, pick, chance, between, best, dist, clamp, generate, tiles, retrail, boxOf, paceOn, lifeOf, givenName, houseName, GRASS, SAND, SHALLOW, WATER, ROCK, TRAIL } from './world.js?b=73';
+import { MS, DAY, YEAR, WALKS, HELPS, ADULT, ELDER, sunrise, sunset } from './clock.js?b=73';
+import { installLore } from './lore.js?b=73';
+import { installLegends, num } from './legends.js?b=73';
+import { installTown } from './town.js?b=73';
+import { installNames } from './names.js?b=73';
+import { installWork } from './work.js?b=73';
+import { installWild } from './wild.js?b=73';
+import { installSick, ILL } from './sick.js?b=73';
+import { shapePerson, shapeTask, shapeWorld, shapeRel } from './shape.js?b=73';
+import { installStats, profiler, within, hashText } from './stats.js?b=73';
+import { installNaps, installKnown } from './land.js?b=73';
+import { installStory } from './story.js?b=73';
+import { installRoofs } from './roofs.js?b=73';
+import { installFar } from './far.js?b=73';
+import { installStanding } from './standing.js?b=73';
+import { installWorks } from './works.js?b=73';
+import { installMoot } from './moot.js?b=73';
+import { installFireside } from './fireside.js?b=73';
+import { installRuins } from './ruins.js?b=73';
+import { installRim } from './rim.js?b=73';
+import { growLand, liveRect, holds } from './grow.js?b=73';
 
-export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=72';
-export { LEVELS, room, lvOf } from './standing.js?b=72';
+export { DAY, YEAR, SEASON, WALKS, HELPS, ADULT, ELDER, MS } from './clock.js?b=73';
+export { LEVELS, room, lvOf } from './standing.js?b=73';
 export const FOODS = { stew: 1.15, bread: 1, meat: 0.7, fish: 0.6, berries: 0.5, grain: 0.3 };
 export const SPEEDS = [1, 2, 4, 5, 10, 20, 50, 100, 200, 500, 1000];
 const SKILLS = ['farm', 'wood', 'build', 'mine', 'craft', 'hunt', 'cook', 'heal', 'lore', 'herd', 'fish'];
-const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier', keep: 'Steward', join: 'Joiner', nets: 'Net-maker', shear: 'Shearer', gate: 'Gatekeeper' };
+const ROLE = { farm: 'Farmer', wood: 'Woodcutter', build: 'Builder', mine: 'Mason', mason: 'Mason', craft: 'Crafter', hunt: 'Hunter', cook: 'Baker', heal: 'Healer', lore: 'Lorekeeper', herd: 'Shepherd', fish: 'Fisher', forage: 'Forager', guard: 'Watchman', haul: 'Carrier', keep: 'Steward', join: 'Joiner', nets: 'Net-maker', shear: 'Shearer', gate: 'Gatekeeper' };
 const PARTS = ['arm', 'leg', 'hand', 'eye', 'chest', 'head', 'foot', 'shoulder'];
 const EAT = ['bread', 'berries', 'meat', 'fish', 'grain'];                    // from the store when the pot is empty: what needs no cooking first
 

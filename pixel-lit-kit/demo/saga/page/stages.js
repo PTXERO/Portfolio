@@ -3,10 +3,10 @@
 // Same rules as every model in the kit: plain geometry, flat colours, a `kind` per mesh. One unit is one tile.
 // Doors face +Z. Building frames are baked in one direction only.
 import * as THREE from 'three';
-import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=72';
-import { seenOnly } from '../../../src/bake.js?b=72';
-import { BUILD } from '../build.js?b=72';
-import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=72';
+import { PALETTE, makeTent, gableRoof, hipRoof, coneRoof, roofTones, courses, eave, snowCover, block, pane, mixHue, SMITHY_ROOF, shrineParts, SHRINE, menhir } from './props.js?b=73';
+import { seenOnly } from '../../../src/bake.js?b=73';
+import { BUILD } from '../build.js?b=73';
+import { createHeap, leaves, boughs, tier, spire, shade } from '../../foliage.js?b=73';
 
 const P = PALETTE, TAU = Math.PI * 2, PI = Math.PI;
 const ROPE = '#d9c07a', EARTH = '#5a4332', DUG = '#1a1512', WITHY = ['#7c6747', '#574631'], LEAF = '#4a3426', WETCLAY = '#6e4434', CUT = '#c9a877';
@@ -597,6 +597,66 @@ function fold(S) {
   S.add(scaled(at(blob(0.5, P.grain, 3, 1, 0.25), bc, 0.3, -0.5), 1.3, 0.7, 1.4), 5, '');
   S.add(set(scaled(at(blob(0.55, '#c8a95a', 6, 1, 0.25), bc, 0.55, 0.3), 1.25, 1.1, 1.3), scaled(at(blob(0.2, P.grainDark, 7, 1, 0.3), bc + 0.4, 0.06, 1.1), 1.3, 0.35, 1)), 5, 'whole');
 }
+// (build 73, the second land) The stone way's works. A stone cellar: a pit dug and its spoil heaped beside it, dry-stone
+// walls laid course on course out of the pit, a great lintel over the door and turf on the roof; steps down to the door,
+// and the first sacks carried down them. Nothing in it burns.
+const TURF = '#4f7a44', TURF_DARK = '#3d6238';
+function cellar(S) {
+  const hw = 1.2, hd = 1.2;
+  marker(S, 1.3, 1.3, 0, 2); floor(S, 2.6, 2.6, 0);
+  // the pit, far half then near, and the spoil thrown up at the far side
+  S.add(at(box(2.1, 0.03, 1.05, DUG), 0, 0.035, -0.52), 2, '', 5); S.add(at(box(2.1, 0.03, 1.05, DUG), 0, 0.035, 0.52), 2, '', 5);
+  S.add(scaled(at(blob(0.42, EARTH, 5, 1, 0.3), -1.55, 0.12, -0.6), 1, 0.6, 1.5), 2, '', 6);
+  S.add(scaled(at(blob(0.34, '#6a503c', 9, 1, 0.3), -1.5, 0.1, 0.5), 1, 0.6, 1.3), 2, 'whole', 6);
+  // the walls in dry stone: two courses to the lower step, two more to the lintel; back and far side first
+  const stones = (y, n, tag) => {
+    const g = createHeap();
+    for (let i = 0; i < 8; i++) { const x = -hw + 0.15 + i * 0.3, t = (i + n) % 2 ? P.stone : P.stoneDark; block(g, x, y, -hd + 0.14, 0.29, 0.2, 0.28, t); if (Math.abs(x) > 0.42) block(g, x, y, hd - 0.14, 0.29, 0.2, 0.28, (i + n) % 2 ? P.stoneDark : P.stone); }
+    for (let i = 1; i < 7; i++) { const z = -hd + 0.15 + i * 0.3, t = (i + n) % 2 ? P.stoneDark : P.stone; block(g, -hw + 0.14, y, z, 0.28, 0.2, 0.29, t); block(g, hw - 0.14, y, z, 0.28, 0.2, 0.29, (i + n) % 2 ? P.stone : P.stoneDark); }
+    return g.seen();
+  };
+  S.add(stones(0.1, 0), 3, 'early'); S.add(stones(0.3, 1), 3, 'whole');
+  S.add(stones(0.5, 0), 4, 'early'); S.add(stones(0.7, 1), 4, 'whole');
+  // a heap of broken stone waiting at the near side while the walls go up
+  for (const [x, z, k] of [[1.6, 0.9, 1], [1.75, 0.6, 2], [1.55, 0.55, 3]]) S.add(at(blob(0.14, k % 2 ? P.stone : P.stoneDark, k + 11, 0, 0.3), x, 0.1, z), 2, 'whole', 5);
+  // the lintel, a single great stone over the door; then the turf, laid from the back
+  S.add(at(box(1.1, 0.2, 0.34, P.stone), 0, 0.9, hd - 0.14), 5, 'early');
+  S.add(scaled(at(blob(1.0, TURF_DARK, 4, 1, 0.12), 0, 0.82, -0.45), 1.28, 0.42, 0.85), 5, 'half');
+  S.add(set(scaled(at(blob(1.0, TURF, 4, 1, 0.12), 0, 0.84, 0), 1.3, 0.5, 1.26), scaled(at(blob(0.5, TURF_DARK, 8, 1, 0.2), -0.5, 1.12, -0.3), 1.2, 0.3, 1)), 5, 'whole');
+  if (S.look.snow) S.add(scaled(at(blob(0.9, P.snow, 4, 1, 0.12), 0, 0.95, 0), 1.25, 0.45, 1.2), 5, 'whole');
+  // the door in the shadow under the lintel, and two steps cut down to it
+  S.add(at(box(0.62, 0.72, 0.04, P.door), 0, 0.42, hd - 0.02), 5, 'whole');
+  S.add(set(at(box(0.7, 0.07, 0.22, P.stoneDark), 0, 0.035, hd + 0.14), at(box(0.7, 0.05, 0.22, P.stone), 0, 0.025, hd + 0.38)), 5, 'whole');
+  // the first filling: sacks set down at the head of the steps
+  for (const [x, z, k] of [[0.62, 1.62, 1], [0.86, 1.52, 2], [-0.66, 1.6, 3]]) S.add(scaled(at(blob(0.18, k === 2 ? SACK : '#c9b48a', k * 5, 1, 0.2), x, 0.15, z), 1, 1.1, 0.85), 6, k === 3 ? 'whole' : '');
+}
+// A moot ring: twelve great stones dragged in on rollers and ropes, six and then six, and left lying each with its foot
+// at its place; all heaved upright on ropes; a bench of turf cut inside them; and the first moot fire lit in the middle.
+// It has no roof at all.
+function mootring(S) {
+  const R = 2.1, great = (i) => scaled(blob(0.3, i % 3 ? P.stone : P.stoneDark, 31 + i, 1, 0.22), 0.85, 2.3, 0.62);
+  // (twelve stones, a gap toward the fire of the settlement between the two nearest: the way in)
+  const all = []; for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; all.push([Math.cos(a) * R, Math.sin(a) * R, i]); }
+  marker(S, 2.3, 2.3, 0, 2); disc(S, 2.35, 1, S.look.snow ? P.snow : EARTH, 5); disc(S, 2.35, 5, S.look.snow ? P.snow : '#5d6b3c');
+  const lying = (x, z, i) => { const out = [x / R, z / R]; return tipped(great(i), 1.5, out, x * 1.12, 0.2, z * 1.12); };
+  const leaning = (x, z, i) => set(tipped(great(i), 0.75, [x / R, z / R], x * 1.04, 0.5, z * 1.04), beam(x * 1.05, 1.0, z * 1.05, x * 0.35, 0.05, z * 0.35, 0.03, ROPE));
+  const upright = (x, z, i) => at(great(i), x, 0.62, z, 0, -Math.atan2(z, x), 0);
+  const first = farFirst(all.filter((q) => q[2] % 2 === 0)), second = farFirst(all.filter((q) => q[2] % 2 === 1));
+  // dragged in: a great stone out in front on its rollers with the ropes run to the ring, while a haul is on
+  const sled = (stage) => S.add(set(scaled(at(blob(0.3, P.stone, 77, 1, 0.22), 0, 0.3, 5.3), 0.85, 0.62, 2.3), ...[4.7, 5.3, 5.9].map((z) => pole(-0.45, 0.07, z, 0.45, 0.07, z, 0.07, P.bark, 6)), beam(-0.14, 0.3, 4.3, -0.14, 0.72, 3.0, 0.035, ROPE), beam(0.14, 0.3, 4.3, 0.14, 0.72, 3.0, 0.035, ROPE)), stage, 'half');
+  sled(2); for (const [x, z, i] of first) S.add(lying(x, z, i), 2, '', 4);
+  sled(3); for (const [x, z, i] of second) S.add(lying(x, z, i), 3, '', 4);
+  for (const [x, z, i] of farFirst(all.slice())) S.add(leaning(x, z, i), 4, 'half');
+  for (const [x, z, i] of farFirst(all.slice())) S.add(upright(x, z, i), 4, 'whole');
+  if (S.look.snow) for (const [x, z] of all) S.add(scaled(at(blob(0.2, P.snow, 3, 0, 0.2), x, 1.3, z), 1, 0.4, 0.8), 4, 'whole');
+  // the turf bench: a low ring inside the stones, cut in lengths, the far ones first, open at the way in
+  const bench = []; for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; if (Math.abs(a - PI / 2) < 0.3) continue; bench.push([Math.cos(a) * 1.45, Math.sin(a) * 1.45, a, i]); }
+  for (const [x, z, a, i] of farFirst(bench)) S.add(at(box(0.5, 0.2, 0.3, S.look.snow ? P.snow : i % 2 ? TURF : TURF_DARK), x, 0.1, z, 0, -a + PI / 2, 0), 5);
+  // the moot fire: a ring of small stones, the households' firewood, and once it is lit the flame and its smoke
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; S.add(at(blob(0.09, i % 2 ? P.stone : P.stoneDark, i + 2, 0, 0.3), Math.cos(a) * 0.36, 0.06, Math.sin(a) * 0.36), 5, 'whole'); }
+  for (const [x, y, r] of [[-0.12, 0.08, 0.5], [0.12, 0.08, -0.4], [0, 0.19, 1.2]]) S.add(at(box(0.1, 0.1, 0.46, P.timber), x, y, 0, 0, r, 0), 6);
+  S.add(set(at(cone(0.2, 0.5, P.ember, 6, 'glow'), 0, 0.42, 0), at(cone(0.11, 0.34, P.flame, 5, 'glow'), 0.02, 0.4, 0.03), ...[[0, 0.9], [0.1, 1.2], [-0.06, 1.5]].map(([dx, y], i) => scaled(at(blob(0.15 + 0.05 * i, '#9a9a96', 21 + i, 1, 0.3), dx, y, 0), 1, 0.8, 1))), 6, 'whole');
+}
 // (build 69, the second land) The second common works: a roof where 48 can sit together round a long hearth.
 // What all three share: ropes run out over the front of the ground while a team drags the great timbers to it, and the
 // timbers stand half raised, leaning on their ropes, while a line heaves them up; a stack of the households' firewood at
@@ -703,6 +763,7 @@ export const BUILDING = {
   granary: { cell: 216 }, smokehouse: { cell: 216 }, fold: { cell: 272 },
   hall: { cell: 328, glow: 1.6 }, loft: { cell: 296, glow: 1.6 }, barn: { cell: 328, glow: 1.6 },
   palisade: { cell: 456 }, moat: { cell: 560 }, dyke: { cell: 456 },
+  cellar: { cell: 216 }, mootring: { cell: 328, glow: 1.6 },
 };
 const DOORS = { hut: true, tent: true, store: true };
 // A building at every step of its making. See staged() for what the frames mean.
@@ -729,6 +790,8 @@ export function makeBuilding(kind, { variant = 0, roof = P.thatch, color = '#b9a
     case 'hall': hall(S); break;
     case 'loft': loft(S); break;
     case 'barn': barn(S); break;
+    case 'cellar': cellar(S); break;
+    case 'mootring': mootring(S); break;
     case 'palisade': case 'moat': case 'dyke': ring(S, kind); break;
     default: marker(S, 0.45, 0.45, 0, 99);
   }
