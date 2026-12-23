@@ -11,10 +11,10 @@
 // head of the village, somebody well thought of, or a neighbour already under shingles), does a household choose them.
 // Going from thatch to shingles later is a project of its own.
 // Nothing here runs in a world of the first land: its huts are thatched as they always were, bit for bit.
-import { best } from './world.js?b=72';
-import { YEAR, ADULT } from './clock.js?b=72';
-import { REROOF, stepsOf, needBy } from './build.js?b=72';
-import { num } from './legends.js?b=72';
+import { best } from './world.js?b=73';
+import { YEAR, ADULT } from './clock.js?b=73';
+import { REROOF, stepsOf, needBy } from './build.js?b=73';
+import { num } from './legends.js?b=73';
 
 export const THATCH_LIFE = 4, MOSSY = 2, SPLITTER = 4.5, SHINGLE_WOOD = 14, STRAW_AT_HAND = 7, RENOWNED = 3;
 // How good a hand is at riving wood into shingles: the better of their work with an axe and their craft.

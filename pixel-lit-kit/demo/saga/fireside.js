@@ -15,11 +15,11 @@
 // at the fire to let it lie), may go and mend it: in the berry months with a basket of berries picked for them, else
 // with a word of sorry for how it began. Taken, the grudge eases both ways and the reason is kept ('gift' and 'gifted',
 // 'pardon' and 'pardoned'); either way a line says what was done and why. Not tried again with the same one for sixty days.
-import { DAY, YEAR, ADULT, HELPS } from './clock.js?b=72';
-import { stepsOf } from './build.js?b=72';
-import { num } from './legends.js?b=72';
-import { LEVELS } from './standing.js?b=72';
-import { chance, dist, best } from './world.js?b=72';
+import { DAY, YEAR, ADULT, HELPS } from './clock.js?b=73';
+import { stepsOf } from './build.js?b=73';
+import { num } from './legends.js?b=73';
+import { LEVELS } from './standing.js?b=73';
+import { chance, dist, best } from './world.js?b=73';
 
 // (what is their own standing state is not said again so soon: a grudge, a roof, their hours)
 const AGAIN = { mind: 30, craft: 60, bitter: 6, ration: 12, head: 12, ruins: 60, hours: 120, grudge: 45, roof: 30, child: 20, court: 20, famine: 8, hurt: 15, lost: 30, work: 10 };
@@ -59,9 +59,9 @@ export function installFireside(C) {
     // (build 73) what else happens at a fire and is spoken of there
     'brawl', 'moot', 'market', 'stranger', 'trader', 'harvest', 'accident', 'debate', 'ration', 'epithet', 'sick', 'wolfkill', 'trade', 'head']);
   // (build 73) one thing is not told round the same fire for ever: news that is not the speaker's own is told three times
-  // at a fire, and a standing state (the hunger, a work lost or going up, old walls) twice in a day (v.fnews); who has heard
+  // at a fire, and a standing state (the hunger, a work lost or going up, old walls) twice in a day (v.fnews, and v.fday for the day's count of a standing state); who has heard
   // what at the fire is kept (p.fh: the hour they first heard it), so one who had not can say so
-  const CAPPED = { famine: 1, lost: 1, work: 1, ruins: 1, bitter: 1 };
+  const CAPPED = { famine: 2, lost: 1, work: 2, ruins: 1, bitter: 1 }, TOLD = { brawl: 1, trader: 1, drover: 1, stranger: 2, market: 2 };   // (a fight is told once by one who only saw it; the two who fought speak for themselves)
   const toldN = (v, key) => (v.fnews && v.fnews[key]) || 0;
   const told = (v, key) => { const m = v.fnews || (v.fnews = {}); m[key] = (m[key] || 0) + 1; const ks = Object.keys(m); if (ks.length > 40) for (const k of ks.slice(0, ks.length - 40)) delete m[k]; };
   const hears = (x, ev) => { const m = x.fh || (x.fh = {}); if (m[ev] != null) return; m[ev] = r2(S.t); const ks = Object.keys(m); if (ks.length > 16) delete m[ks[0]]; };
@@ -77,7 +77,7 @@ export function installFireside(C) {
 
   // --- what is on somebody's mind, to say to q at the fire of v: [{ k, id, worth, words, gest, f }], best first ---------
   function mindOf(p, v, q) {
-    const out = [], add = (k, id, worth, words, f = null, gest = 'say') => { const key = `${k}${id || ''}`, t = p.ft && p.ft[key]; if (t != null && S.t - t < (AGAIN[k] || SAID_AGAIN) * DAY) return; if (f && f.ev && !(f.mine || f.kin || f.grief) && toldN(v, f.ev) >= 3) return; if (CAPPED[k] && toldN(v, `${k}:${day()}`) >= 2) return; out.push({ k, id: id || 0, key, worth, words, f, gest }); };
+    const out = [], add = (k, id, worth, words, f = null, gest = 'say') => { const key = `${k}${id || ''}`, t = p.ft && p.ft[key]; if (t != null && S.t - t < (AGAIN[k] || SAID_AGAIN) * DAY) return; if (f && f.ev && !(f.mine || f.kin || f.grief) && toldN(v, f.ev) >= (TOLD[k] || 3)) return; if (CAPPED[k] && v.fday && v.fday[k] && v.fday[k][0] === day() && v.fday[k][1] >= CAPPED[k]) return; out.push({ k, id: id || 0, key, worth, words, f, gest }); };
     const grown = p.age >= ADULT, pop = C.members(v).length, big = pop >= 30;      // (where thirty or more live, others' news is spoken of by their kin and friends)
     const nearTo = (ids) => ids.some((id) => { const o = C.anyone(id); return !!o && (o.id === p.id || C.kin(p, o) || C.kin(o, p) || p.spouse === o.id || reg(p, o) > C.FR); });
     // (build 73) the rest of what happens at a fire: a fight, the moot's ruling, a market, a stranger taken in, a trader, the
@@ -199,7 +199,7 @@ export function installFireside(C) {
         if (kids.length) A('kids', `I fear for my ${kids.length === 1 ? 'child' : 'children'}.`, 'shrug', { f: { n: kids.length }, fear: 1 });
         if (q.skill.hunt >= 5 && q.g.nerve > 0.5) A('hunter', 'Let them come. I have a hunter\'s hand.', 'say');
         if (q.g.nerve > 0.7) A('nerve', 'They do not frighten me.', 'shrug');
-        if (T.k === 'wolves') A('heard', 'I had not thought them so near.', 'nod', { fear: 1 });
+        if (T.k === 'wolves' && (q.gripe.wolves || 0) <= 0.15) A('heard', 'I had not thought them so near.', 'nod', { fear: 1 });
         break; }
       case 'party': case 'trip': { const h = C.home(q), e = T.k === 'party' ? C.eventById(f.ev) : null, went = e ? e.who.map(C.living).find((x) => x && x.village !== v.id && x.id !== p.id && kinTo(q, x)) : null;
         if (went) A('kinwent', `My own kin ${went.name} went with them. The fire is quieter for it.`, 'shrug');
@@ -228,6 +228,16 @@ export function installFireside(C) {
         else if (q.g.warm > 0.6) A('hands2', 'Another pair of hands is welcome here.', 'nod'); else if (q.g.warm < 0.4) A('mouths', 'More mouths, and the store no fuller.', 'shrug');
         break;
       case 'mind': { const d = S.dead[f.dead]; if (d && q.born < d.died - 6 * YEAR && d.village === q.village) A('remember', `I remember ${himOf(d)}.`, 'nod', { f: { dead: d.id }, warm: 1 }); break; }
+      // (build 73) old walls: the one who came on them; the faint of heart; the eager. A work lost: one whose hands raised it; how few they are
+      case 'ruins': { const x = village(f.dead), n = x ? S.buildings.filter((b) => b.v === x.id && b.kind === 'ruin').length : 0; if (!n) break;
+        if (v.rf && v.rf[0] === f.dead && v.rf[2] === q.id && v.rf[2] !== p.id) A('stood', `I stood among them. ${n === 1 ? 'One wall is' : `${cap1(num(n))} walls are`} left, and no roof.`, 'say', { f: { dead: f.dead, n } });
+        if (q.g.nerve < 0.35) A('shun', 'I would not sleep near such a place.', 'shrug'); else if (q.g.zest > 0.7) A('see', 'I would see them for myself.', 'say');
+        break; }
+      case 'lost': { const lo = v.lost; if (!lo) break; const b = lo.id ? C.building(lo.id) : null;
+        if (b && b.by && b.by[q.id]) A('hands', 'I worked on it with my own hands.', 'say');
+        if (lo.few) { const n = C.members(v).length; if (n < lo.few[1]) A('few', `We are ${num(n)}, and it was raised for ${num(lo.few[1])}.`, 'shrug', { f: { n, r: lo.few[1] } }); }
+        if (q.g.zest > 0.7) A('will', 'Then let us mend it.', 'say');
+        break; }
       case 'harvest': store(); break;
       case 'ration': fearKids(); store(); break;
       case 'famine': if (q.need.food < 0.3) A('belly', 'My belly says the same.', 'nod'); fearKids(); break;
@@ -280,14 +290,14 @@ export function installFireside(C) {
     const A = mindOf(p, v, q)[0]; if (!A) return null;
     const pn = C.callName(q, p), qn = C.callName(p, q);
     const turns = [[p, q, A]];
-    const fresh = (x, B0, T) => { if (!B0) return null; const key = `re:${B0.k}${(T.f && (T.f.dead || T.f.y || T.f.ev)) || ''}`.slice(0, 40), t = x.ft && x.ft[key]; if (t != null && S.t - t < 20 * DAY) return null; B0.rkey = key; return B0; };
+    const fresh = (x, B0, T) => { if (!B0) return null; const key = B0.k === 'news' ? 're:news' : `re:${B0.k}${(T.f && (T.f.dead || T.f.y || T.f.ev)) || ''}`.slice(0, 40), t = x.ft && x.ft[key]; if (t != null && S.t - t < 20 * DAY) return null; B0.rkey = key; return B0; };
     let B = null; for (const c of answers(q, p, v, A)) if ((B = fresh(q, c, A))) break;
     if (B) { turns.push([q, p, { ...B, key: '', reply: A.k }]); const back = retort(p, q, v, A, B); if (back) turns.push([p, q, { ...back, key: '', reply: B.k }]); }
     else { const own = mindOf(q, v, p).find((t) => !(t.k === A.k && t.id === A.id)); if (own) { turns.push([q, p, own]); let back = null; for (const c of answers(p, q, v, own)) if ((back = fresh(p, c, own))) break; if (back) turns.push([p, q, { ...back, key: '', reply: own.k }]); } }
     // what comes of it
     for (const [x, y, T] of turns) {
       if (T.key) said(x, T.key); if (T.rkey) said(x, T.rkey);
-      if (T.key && T.f && T.f.ev) { told(v, T.f.ev); hears(y, T.f.ev); } if (T.key && CAPPED[T.k]) told(v, `${T.k}:${day()}`);
+      if (T.key && T.f && T.f.ev) { told(v, T.f.ev); hears(y, T.f.ev); } if (T.key && CAPPED[T.k]) { const m = v.fday || (v.fday = {}), d = day(); m[T.k] = m[T.k] && m[T.k][0] === d ? [d, m[T.k][1] + 1] : [d, 1]; }
       if (T.fear) C.gripe(x, 'wolves', 0.04);
       if (T.counsel && T.f && T.f.y) y.mw = [T.f.y, r2(S.t), x.id];
       if (T.warm) { C.like(x, y, 0.03, null, ['talk', 0, 'f']); C.like(y, x, 0.03, null, ['talk', 0, 'f']); }

@@ -21,13 +21,13 @@
 // A work burned or fallen in is lost: the settlement falls back a rung, and raises it again without a new debate (half
 // its stone lies where it stood). When a raising is given up, each household's share comes home to the store.
 //   v.lost  { k (kind), t, why ('fire', 'neglect', 'fell'), id (the work, while it stands neglected), x, z, said, try }
-import { dist, best, between, chance } from './world.js?b=72';
-import { DAY, YEAR, ADULT, ELDER, calendarOf } from './clock.js?b=72';
-import { BUILD, stepsOf, needOf } from './build.js?b=72';
-import { num } from './legends.js?b=72';
-import { PILE, yardSpot } from './work.js?b=72';
-import { LEVELS, lvOf } from './standing.js?b=72';
-import { WORKS, lvOfWork } from './works.js?b=72';
+import { dist, best, between, chance } from './world.js?b=73';
+import { DAY, YEAR, ADULT, ELDER, calendarOf } from './clock.js?b=73';
+import { BUILD, stepsOf, needOf } from './build.js?b=73';
+import { num } from './legends.js?b=73';
+import { PILE, yardSpot } from './work.js?b=73';
+import { LEVELS, lvOf } from './standing.js?b=73';
+import { WORKS, lvOfWork } from './works.js?b=73';
 
 export const MOOT_EVERY = 30, MOOT_FIRST = 6, HEARD_AGAIN = 240, CASES = 3, GRUDGE_EVERY = 60;      // (build 72: a pair is not heard again for 240 days, was 120; a moot with only old grudges to hear waits sixty days, not thirty)
 export const LAWS = {
@@ -256,7 +256,7 @@ export function installMoot(C) {
   // --- keeping a standing ------------------------------------------------------------------------------------------------
   const lastMend = (b) => b.common.mend || b.common.ded;
   // (build 73) too few to keep up the work its standing rests on: [the people, the room that work gives] or null
-  const THIN = C.THIN = { share: 0.45, days: 183, over: 30, loads: 3 };
+  const THIN = C.THIN = { share: 0.45, days: 183, over: 30, loads: 3, wait: 20, kept: 3 };
   const topWork = (v, b) => (v.lvW3 ? v.lvW3 === b.id : v.lvW2 ? v.lvW2 === b.id : v.lvW === b.id);
   const thinOf = (v, b) => { if (!topWork(v, b)) return null; const n = C.members(v).length, R = LEVELS[lvOfWork(b.kind)].room; return n < THIN.share * R ? [n, R] : null; };
   const wordOf = (k) => WORKS[k].word;
@@ -303,7 +303,8 @@ export function installMoot(C) {
       // year of such days its yearly mending is not taken up while it is still so few, and thirty days past due the work
       // stands neglected (v.lost.few: [the people, the room]). Winning it back then takes three mendings, not one.
       const few = thinOf(v, b);
-      if (few && !cm.negl) cm.thin = (cm.thin || 0) + 1;
+      // (once let go and won back, it is kept up three years whatever their number: cm.won)
+      if (few && !cm.negl && !(cm.won && S.t - cm.won < THIN.kept * YEAR)) cm.thin = (cm.thin || 0) + 1;
       if (!cm.negl && !v.lost && few && since >= YEAR + THIN.over * DAY && (cm.thin || 0) >= THIN.days) { cm.negl = r2(S.t); cm.nm = 0; lose(v, b, 'neglect'); v.lost.few = few; }
       else
       if (!cm.negl && since >= 2 * YEAR && !v.lost && (v.lvW === b.id || v.lvW2 === b.id || v.lvW3 === b.id)) { cm.negl = r2(S.t); lose(v, b, 'neglect'); }
@@ -334,21 +335,25 @@ export function installMoot(C) {
       // (build 73: too few for it, half the year and still: the mending is let go, and the one they look to says so, once)
       const few = !cm.negl && (cm.thin || 0) >= THIN.days ? thinOf(v, b) : null;
       if (few) { if (!cm.thinSaid) { const h = caller(v); if (h) { cm.thinSaid = 1; note(h, `We are ${num(few[0])}, and the ${wordOf(b.kind)} was raised for ${num(few[1])}. Its mending is more than we can spare hands for this year.`); } } continue; }
+      // (build 73) a work let go for want of hands is taken up again twenty days on, when the loss has been felt, a mending a day
+      if (cm.negl && v.lost && v.lost.id === b.id && v.lost.few && (S.t - cm.negl < THIN.wait * DAY || cm.nmd === Math.floor(S.t / DAY))) continue;
       const [dx, dz] = door(b);
       add('upkeep', cm.negl ? 0.7 : 0.5, dx, dz, `mend the ${wordOf(b.kind)}`, { id: b.id, key: `md${b.id}`, n: 1, adult: true, skill: 'build', why: cm.negl ? `the ${wordOf(b.kind)} stands neglected, and ${v.name} has lost a standing by it` : `the ${wordOf(b.kind)} has not been mended for ${S.t - lastMend(b) >= 2 * YEAR ? 'two years' : 'a year'}` });
     }
   }
   FX.mended = (p, id) => {
     const b = building(id), v = village(p.village); if (!b || !isWork(b) || !p.carry) return false; const M = MEND[b.kind] || ['wood', 'mended it'];
-    if (p.carry[0] !== M[0]) return false; p.carry = null; const cm = b.common, was = cm.negl;
+    if (p.carry[0] !== M[0]) return false; const cm = b.common, was = cm.negl;
+    if (was && v.lost && v.lost.id === b.id && v.lost.few && (S.t - cm.negl < THIN.wait * DAY || cm.nmd === Math.floor(S.t / DAY))) return false;   // (build 73: not yet, see keepJobs)
+    p.carry = null;
     // (build 73) a work let go for want of hands is won back by three mendings: the first two are said, and it stands neglected still
     if (was && v.lost && v.lost.id === b.id && v.lost.few && (cm.nm || 0) + 1 < THIN.loads) {
-      cm.nm = (cm.nm || 0) + 1; C.learn(p, 'build', 'build', 0.4); note(p, `Worked at the ${wordOf(b.kind)}: ${M[1]}. It wants ${cm.nm === THIN.loads - 1 ? 'one more day' : `${num(THIN.loads - cm.nm)} more days`} of mending before it is sound.`);
+      cm.nm = (cm.nm || 0) + 1; cm.nmd = Math.floor(S.t / DAY); C.learn(p, 'build', 'build', 0.4); note(p, `Worked at the ${wordOf(b.kind)}: ${M[1]}. It wants ${cm.nm === THIN.loads - 1 ? 'one more day' : `${num(THIN.loads - cm.nm)} more days`} of mending before it is sound.`);
       C.postJobs(v); return;
     }
     cm.mend = r2(S.t); cm.thin = 0; cm.thinSaid = 0; C.learn(p, 'build', 'build', 0.4); note(p, `Mended the ${wordOf(b.kind)}: ${M[1]}.`);
     if (was && v.lost && v.lost.id === b.id) {
-      cm.negl = 0; const L = lvOfWork(b.kind); if (L >= 3) v.lvW3 = b.id; else if (L >= 2) v.lvW2 = b.id; else v.lvW = b.id;
+      cm.negl = 0; if (v.lost.few) cm.won = r2(S.t); const L = lvOfWork(b.kind); if (L >= 3) v.lvW3 = b.id; else if (L >= 2) v.lvW2 = b.id; else v.lvW = b.id;
       v.lv = Math.min(LEVELS.length - 1, lvOf(v) + 1); const lo = v.lost; v.lost = undefined; const R = roomOf(v);
       emit('restored', `${nm(p)} mended the ${wordOf(b.kind)} at ${v.name}: ${M[1]}. ${v.name} is a ${R.word} again, with room for ${R.room}.`, { who: [p.id], v: v.id, x: b.x + b.w / 2, z: b.z + b.d / 2, because: [lo.ev], w: 2, d: { work: b.kind, lv: lvOf(v) } });
     }

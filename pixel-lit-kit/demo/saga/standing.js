@@ -23,8 +23,8 @@
 // (owner, answer 6) A culture comes from work and land "and more": the founders' origin, their tales, tastes and
 // beliefs. Those are not read yet. heritage(v) is the hook for them: whatever it returns is kept beside the lean (as
 // lean.heritage) and may later settle a settlement with no one way; it must never overrule the hours on record.
-import { calendarOf, ADULT } from './clock.js?b=72';
-import { SHALLOW, ROCK } from './world.js?b=72';
+import { calendarOf, ADULT, YEAR } from './clock.js?b=73';
+import { SHALLOW, ROCK } from './world.js?b=73';
 
 export const LEVELS = [
   { key: 'camp', word: 'Camp', room: 16 },
@@ -107,15 +107,16 @@ export function installStanding(C) {
   function lean(v) {
     const h = hoursOf(S.people, v.id), n = tenths(h), land = landOf(v), V = v.name;
     const out = { kind: null, n, hours: h, land, line: '', landLine: '', heritage: heritage(v) };
-    // (build 73, the second land) a settlement on rocky ground whose grown people have lately broken stone for two hours and
-    // more between them builds in stone, whatever feeds it: said with the ground and the hours, and what feeds it after
-    if ((land.rocky || 0) >= LEAN.rocky) {
-      const mh = mineHours(v);
-      if (mh >= LEAN.stoneH) {
-        out.kind = 'stone'; out.stoneH = Math.round(mh * 10) / 10;
-        out.line = `${V} builds in stone: bare rock crops out all about its fire, and its grown people have lately spent ${Math.round(mh)} hours breaking stone.`;
-        out.landLine = `Rock shows at ${land.rocky} of the places looked at within ${LEAN.reach} m of its fire.`; return out;
-      }
+    // (build 73, the second land) a settlement on rocky ground builds in stone, whatever feeds it, from the day its grown
+    // people had four hours and more of stone-breaking between them (v.sw: kept by works.js, daily); said with the ground and
+    // the year
+    if ((land.rocky || 0) >= LEAN.rocky && v.sw != null) {
+      out.kind = 'stone'; out.stoneY = Math.floor(v.sw / YEAR) + 1;
+      out.line = `${V} builds in stone: bare rock crops out all about its fire, and its people have broken it for their building since Year ${out.stoneY}.`;
+      out.landLine = `Rock shows at ${land.rocky} of the places looked at within ${LEAN.reach} m of its fire.`;
+      // (what feeds it, kept beside: out.food, for the ones who ask which of its people are the few of another way)
+      if (h.total >= LEAN.least) { const top = ['fields', 'water', 'flock'].reduce((a, k) => (h[k] > h[a] ? k : a), 'fields'); if (h[top] / h.total >= LEAN.share && !barred(top, land)) out.food = top; }
+      return out;
     }
     if (h.total < LEAN.least) { out.line = `Hardly any ${ALL} by ${V}'s grown people is on record yet.`; return out; }
     const top = ['fields', 'water', 'flock'].reduce((a, k) => (h[k] > h[a] ? k : a), 'fields'), share = h[top] / h.total, no = share >= LEAN.share ? barred(top, land) : null;
@@ -163,5 +164,5 @@ export function installStanding(C) {
     return true;
   }
   // (C.lean is wild.js's lean rations: the lean of a settlement's ways is C.leanOf)
-  Object.assign(C, { leanOf: lean, standing, takeUp, room, foundRoom, lvOf, LEVELS, rockyOf });
+  Object.assign(C, { leanOf: lean, standing, takeUp, room, foundRoom, lvOf, LEVELS, rockyOf, mineHours });
 }

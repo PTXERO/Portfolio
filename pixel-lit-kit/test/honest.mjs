@@ -415,6 +415,7 @@ function watch(w, { seed = 0, days = 0, hooks = true, warm = 0, stage = 0 } = {}
   const S = w.S, wades54 = new Map(); let C = w.C;
   const run = { seed, warm, days, stage, from: S.t, samples: 0, awake: 0, anyBad: 0, anyHard: 0, byKind: KINDS(), play: { looks: 0, named: 0, co: 0, coNamed: 0 }, rules: Object.fromEntries(Object.keys(RULES).map((k) => [k, blank()])), errors: [] };
   // (build 67: what the checker listens with, kept to be given to the world's inner calls again when they are made anew)
+  let pre72 = null, wrapAm72 = null;
   const heard67 = [], listen67 = (name, fn) => { heard67.push([name, fn]); C[name].push(fn); };
   const clock = (t) => `${String(Math.floor(t % 24)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
   const when = () => { const t = S.t, d = Math.floor(t / 24); return `day ${d} ${clock(t)} (${SEASON[Math.floor((d % 365) / 91.25)]})`; };
@@ -1415,7 +1416,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     // (build 72: a turn of talk at the fire, 'Saying to Q: "..."', likewise: Q must be near (and fire-turn holds Q to the
     // talk), but who the words name need not be ("Sove and Nory were wed today."); fire-said reads every word as it is spoken)
     if (/^Saying to \S+: ".*"$/.test(text)) return farNamed(p, text.replace(/: ".*"$/, '.'));
-    return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.').replace(/^(Going to tell|Telling|Told) .+? ((?:to \S+ )?in the (?:hall|net loft|shearing barn))\b/, '$1 it $2'));      // (a tale's title is no claim about where the one it names is now)
+    return farNamed(p, text.replace(/“[^”]*”?/g, '').replace(/^Going to tell .+? (by the fire|at the hearth)\b/, 'Going to tell it $1').replace(/^Telling .+ ((?:to \S+ )?at the fire)\.$/, 'Telling it $1.').replace(/^(Going to tell|Telling|Told) .+? ((?:to \S+ )?in the (?:hall|net loft|shearing barn))\b/, '$1 it $2').replace(/^(Going to tell .+): \S+ (?:is|was) my own kin\.$/, '$1.'));      // (a tale's title is no claim about where the one it names is now; nor, build 73, is "Galia is my own kin", the teller's reason for the tale: kin-told reads that)
   }
   // In plain sight of p: awake, out of doors, within 30 m by day and 15 m in the dark (a centimetre inside it: one crossing
   // into sight this very millisecond has not been seen by the sim yet either; the "seen" claims are read with a centimetre
@@ -2264,6 +2265,12 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (words === 'That was well done.') return (kin73(p, q) || reg(p, q) > 0.3) && evs('wolfkill').some((x) => x.who.includes(q.id)) ? null : ['not-so', q.name];
       if (words === 'Let them come. I have a hunter\'s hand.') return p.skill.hunt >= 4.9 && p.g.nerve > 0.5 ? null : ['no-hunter', f1(p.skill.hunt)];
       if ((m = words.match(/^My own kin (\S+) went with them\. The fire is quieter for it\.$/))) return evs('exodus').some((x) => x.who.map((id) => C.anyone(id)).some((o) => o && o.name === m[1] && kin73(p, o))) ? null : ['not-kin', m[1]];
+      // (build 73) of old walls, and of a work lost
+      if ((m = words.match(/^I stood among them\. (One wall is|(\S+) walls are) left, and no roof\.$/))) { const x = v.rf && S.villages.find((u) => u.id === v.rf[0]), n = x ? S.buildings.filter((b) => b.v === x.id && b.kind === 'ruin').length : 0; return !x || v.rf[2] !== p.id ? ['not-finder', JSON.stringify(v.rf || null)] : (m[2] ? NUMW65(m[2].toLowerCase()) : 1) === n ? null : ['walls', `${n} ruins stand there`]; }
+      if (words === 'I would not sleep near such a place.') return p.g.nerve < 0.35 && v.rf ? null : ['nerve', f1(p.g.nerve)];
+      if (words === 'I would see them for myself.') return p.g.zest > 0.7 && v.rf ? null : ['zest', f1(p.g.zest)];
+      if ((m = words.match(/^We are (\S+), and it was raised for (\S+)\.$/))) { const n = S.people.filter((o) => !o.gone && o.village === v.id).length, lo = v.lost; return !lo || !lo.few ? ['not-let-go', JSON.stringify(lo || null)] : Math.abs(NUMW65(m[1]) - n) > 1 ? ['count', `${n} live here`] : NUMW65(m[2]) === lo.few[1] ? null : ['room', `raised for ${lo.few[1]}`]; }
+      if (words === 'Then let us mend it.') return p.g.zest > 0.7 && v.lost && v.lost.id ? null : ['not-neglected', JSON.stringify(v.lost || null)];
       if (words === 'I worked on it with my own hands.') return S.buildings.some((b) => b.v === v.id && b.common && b.by && b.by[p.id]) ? null : ['no-hand', p.name];
       if ((m = words.match(/^Then say it to (\S+), not to me\.$/))) { const y = named(m[1]); return y && p.g.honest > 0.7 && !kin73(p, y) && reg(p, y) <= 0.3 && reg(p, y) >= -0.3 && reg(q, y) < -0.25 ? null : ['not-so', m[1]]; }
       if ((m = words.match(/^(\S+) (is my kin|has been a friend to me)\. I take (?:her|his) part in it\.$/))) { const y = anyHere(m[1]); return y && evs('brawl').some((x) => x.who.includes(y.id)) && (m[2] === 'is my kin' ? kin73(p, y) : reg(p, y) > 0.3) ? null : ['no-part', m[1]]; }
@@ -2310,7 +2317,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
       if (!S.buildings.some((b) => b.v === x.id && b.kind === 'ruin')) return ['no-ruins', x.name];
       if ((m[1] || m[3]) !== `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`) return ['where', `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`];
       if (!v.rf || v.rf[0] !== x.id) return ['not-found', JSON.stringify(v.rf || null)];
-      return m[2] ? (v.rf[2] === p.id ? null : ['not-finder', JSON.stringify(v.rf)]) : C.anyone(v.rf[2])?.name === m[4] ? null : ['finder', `${C.anyone(v.rf[2])?.name} came on them`];
+      const nb = x.nb || v.rf[2]; return m[2] ? (v.rf[2] === p.id && nb === p.id ? null : ['not-finder', JSON.stringify(v.rf)]) : (m[4] === 'I' ? nb === p.id : C.anyone(nb)?.name === m[4]) ? null : ['namer', `${C.anyone(nb)?.name} named the place`];
     }
     return ['unknown', `words the checker does not know: "${words}"`];
   }
@@ -2350,7 +2357,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     const { x, p } = o, rs = ruins(x); if (alive(x)) return ['lived-in', x.name]; if (!rs.some((b) => dist(p, [b.x + b.w / 2, b.z + b.d / 2]) <= 20.5)) return ['not-near', `${p.name} is ${f1(dist(p, [x.x, x.z]))} m from ${x.name}`];
     // (build 73) walls older than the first fire of this world have no year: "older than any fire now burning", and the finder names the place
     if (x.old && !(x.goneT < 0 && S.villages.every((u) => u.old || u.founded > x.goneT))) return ['not-older', `${x.name} emptied at ${x.goneT}`];
-    const want = x.old ? `${p.name} of ${v.name} came on old walls ${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}: the ruins of a settlement older than any fire now burning. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap(NUM(rs.length))} roofless buildings still stand`} there, and nobody living knows who raised them. ${p.name} called the place ${x.name}.`
+    const want = x.old ? `${p.name} of ${v.name} came on old walls ${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}: the ruins of a settlement older than any fire now burning. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap(NUM(rs.length))} roofless buildings still stand`} there, and nobody living knows who raised them. ${x.nb && x.nb !== p.id ? `It is the place ${C.anyone(x.nb)?.name} called ${x.name}` : `${p.name} called the place ${x.name}`}.`
       : `${p.name} of ${v.name} came on old walls ${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}: the ruins of ${x.name}, where the last fire went out in Year ${calendarOf(x.goneT).year}. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap(NUM(rs.length))} roofless buildings still stand`} there.`;
     return text === want ? null : ['words', `"${text}", want "${want}"`];
   }
@@ -2474,7 +2481,9 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   // (build 72) talk at the fire, and amends: each turn as it is spoken; each mending against the world just before
   if (hooks && C.fireSaid && C.fireTalk) listen67('fireSaid', (p, q, T, words) => event('fire-said', p, `${p.name} to ${q.name}: "${words}"`, chkFireSaid(p, q, T, words), null));
   if (hooks && C.amendsRecs && C.FX.amends) {
-    let pre72 = null; const am0 = C.FX.amends; C.FX.amends = (p, id, ...a) => { const y = C.living(id), r = y && y.rel[p.id]; pre72 = y ? { a: r ? r.a : 0, how: r && r.badWhy ? r.badWhy[1] : '', berries: !!p.carry && p.carry[0] === 'berries', carry: p.carry ? p.carry[0] : '' } : null; return am0(p, id, ...a); };
+    // (build 73: the world just before is taken by a wrap of the sim's own call, and the sim's calls are made anew over grown land
+    // (rewatch): the wrap is laid again there, or the mending would be read against a stale world)
+    wrapAm72 = () => { if (C.FX.amends.w72) return; const am0 = C.FX.amends; C.FX.amends = (p, id, ...a) => { const y = C.living(id), r = y && y.rel[p.id]; pre72 = y ? { a: r ? r.a : 0, how: r && r.badWhy ? r.badWhy[1] : '', berries: !!p.carry && p.carry[0] === 'berries', carry: p.carry ? p.carry[0] : '' } : null; return am0(p, id, ...a); }; C.FX.amends.w72 = 1; }; wrapAm72();
     listen67('amendsRecs', (o) => event('mend-amends', o.p, (typeof o.e === 'object' ? o.e.text : C.eventById(o.e)?.text) || '', chkAmends({ ...o, pre: pre72 }), null));
   }
   if (hooks && C.ruinRecs && C.ruinSaid) listen67('ruinRecs', (o) => event('ruin-line', o.p || { name: '(chronicle)', family: '', age: 30, id: 0 }, (typeof o.e === 'object' ? o.e.text : C.eventById(o.e)?.text) || '', chkRuin(o), null));
@@ -2510,6 +2519,8 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
     if (how === 'wolf') return nowL58(l, 'mend') && l.d?.mend?.[0] === 'wolf' && both(l) ? null : ['no-line', 'no line of the two against the wolves now'];
     if (how === 'peace') return nowL58(l, 'mend') && l.d?.mend?.[0] === 'peace' && both(l) && l.who[0] === more ? null : ['no-line', 'no peace made between the two now'];
     if (how === 'sorry' || how === 'forgiven') return nowL58(l, 'mend') && l.d?.mend?.[0] === 'sorry' && both(l) && l.who[0] === (how === 'sorry' ? b.id : a.id) ? null : ['no-line', 'no sorry said between the two now'];
+    // (build 73: the ways out of a grudge of build 72, a gift of berries and a word of sorry for how it began, as a friendship's beginning: the line of it, now, of these two, the giver first)
+    if (how === 'gift' || how === 'pardon' || how === 'gifted' || how === 'pardoned') { const k = how === 'gift' || how === 'gifted' ? 'gift' : 'pardon'; return nowL58(l, 'mend') && l.d?.mend?.[0] === k && l.d.mend[1] === 1 && both(l) && l.who[0] === (how === k ? b.id : a.id) ? null : ['no-line', `no ${k} taken between the two now`]; }
     if (how === 'walk') return both(l) ? null : ['no-court', `the line ${line} is not a courtship of the two`];
     if (how === 'wed') return a.spouse === b.id ? null : ['not-wed', `${a.name} is not wed to ${b.name}`];
     if (how === 'house') return a.hh && a.hh === b.hh ? null : ['not-household', `${a.hh} / ${b.hh}`];
@@ -3684,7 +3695,7 @@ const RE_FIRENAMES = /(?:by the fire|at the fire|at the hearth) with (?!the othe
   }
 
   // (build 67) the world's inner calls made anew over grown land (sim.js createSim onRebuilt): listen in on the new ones
-  const rewatch = () => { C = w.C; for (const [name, fn] of heard67) if (C[name]) C[name].push(fn); wrap67(); };
+  const rewatch = () => { C = w.C; for (const [name, fn] of heard67) if (C[name]) C[name].push(fn); wrap67(); if (wrapAm72) wrapAm72(); };
   return { w, run, look, hook, onNote, staging, sickStaging, handStaging, selftest, witness, whoWasAbout, incident, causes, annalRes, turning, takeUp64, rewatch };
 
   // ---- a staged run (a fourth field of 1 in --runs): things a lived run may never happen to show, made to happen ----
@@ -5547,7 +5558,7 @@ function chkRoomCard(S, v, st, seen) {
     if (!K) return ['raised', `${v.name} is a ${W} by a second work that does not stand finished and dedicated`];
     const want = `Room for ${R}: ${K[2]}. ${b.common.name} was raised in Year ${year64(b.common.ded)}.`;
     if (st.roomLine !== want) return ['room-line', `should be "${want}"`];
-    const way = st.lean && st.lean.kind ? Object.values(WAYS64).find((x) => x[0] === st.lean.kind) : null;
+    const way = st.lean && st.lean.kind ? (st.lean.kind === 'stone' ? ['stone', 'builds in stone', 'masons'] : Object.values(WAYS64).find((x) => x[0] === st.lean.kind)) : null;   // (build 73: or the stone way)
     if (st.head !== `A ${W.toLowerCase()}${way ? ` of ${way[2]}` : ''}.`) return ['head', `"${st.head}" for a ${W}${way ? ` of ${way[2]}` : ''}`];
     return null;
   }
@@ -5557,7 +5568,7 @@ function chkRoomCard(S, v, st, seen) {
     if (!K || b.prog < 1 || !b.common || !b.common.ded) return ['raised', `${v.name} is a ${W} by a work that does not stand finished`];
     const want = `Room for ${R}: ${K[2]}. ${b.common.name} was raised in Year ${year64(b.common.ded)}.`;
     if (st.roomLine !== want) return ['room-line', `should be "${want}"`];
-    const way = st.lean && st.lean.kind ? Object.values(WAYS64).find((x) => x[0] === st.lean.kind) : null;
+    const way = st.lean && st.lean.kind ? (st.lean.kind === 'stone' ? ['stone', 'builds in stone', 'masons'] : Object.values(WAYS64).find((x) => x[0] === st.lean.kind)) : null;   // (build 73: or the stone way)
     if (st.head !== `A ${W.toLowerCase()}${way ? ` of ${way[2]}` : ''}.`) return ['head', `"${st.head}" for a ${W}${way ? ` of ${way[2]}` : ''}`];
     return null;
   }
@@ -5570,7 +5581,7 @@ function chkRoomCard(S, v, st, seen) {
     : f && f.st != null ? `Room for ${R}: when standings were first kept, in Year ${year64(f.t)}, it had a storehouse but only ${f.n} ${f.n === 1 ? 'person' : 'people'}, too few to count it a hamlet.`
     : f ? `Room for ${R}: when standings were first kept, in Year ${year64(f.t)}, it had no storehouse.` : `Room for ${R}: it has raised no common work yet.`;
   if (st.roomLine !== want) return ['room-line', `should be "${want}"`];
-  const way = st.lean && st.lean.kind ? Object.values(WAYS64).find((x) => x[0] === st.lean.kind) : null;
+  const way = st.lean && st.lean.kind ? (st.lean.kind === 'stone' ? ['stone', 'builds in stone', 'masons'] : Object.values(WAYS64).find((x) => x[0] === st.lean.kind)) : null;   // (build 73: or the stone way)
   if (st.head !== `A ${W.toLowerCase()}${way ? ` of ${way[2]}` : ''}.`) return ['head', `"${st.head}" for a ${W}${way ? ` of ${way[2]}` : ''}`];
   return null;
 }
@@ -5580,13 +5591,12 @@ function chkLean(S, v, le, land = null) {
   const bars = (d) => (d === 'farming' ? (land.fields ? null : 'it has no field of its own') : d === 'fishing' ? (land.water != null ? null : 'no water lies within 60 m of its fire') : land.sheep >= 20 ? null : land.sheep ? `it keeps only ${land.sheep} sheep` : 'it keeps no sheep');
   const landSaid = (d) => (d === 'farming' ? `It has ${land.fields === 1 ? 'one field' : `${land.fields} fields`}.` : d === 'fishing' ? `Water lies ${land.water} m from its fire.` : `It keeps ${land.sheep} sheep.`);
   // (build 73) the stone way: bare rock at twenty and more of the places looked at within 22 m of the fire (every second tile),
-  // and four hours and more lately spent breaking stone by its grown people; said so, and then only
-  { const box = S.land && S.land.box, K = S.land && S.land.kind; let rocky = null, mh = 0;
-    if ((S.gen || 1) >= 2 && box && K) { rocky = 0; const cx = Math.floor(v.x), cz = Math.floor(v.z), bw = box[2] - box[0]; for (let z = cz - 22; z <= cz + 22; z += 2) for (let x = cx - 22; x <= cx + 22; x += 2) if (x >= box[0] && z >= box[1] && x < box[2] && z < box[3] && K[(z - box[1]) * bw + (x - box[0])] === WORLD63.ROCK) rocky++; }
-    for (const q of S.people) if (!q.gone && q.village === v.id && q.age >= ADULT && q.work) mh += q.work.mine || 0;
-    const ms = line.match(/^(.+?) builds in stone: bare rock crops out all about its fire, and its grown people have lately spent (\d+) hours breaking stone\.$/), is = rocky != null && rocky >= 20 && mh >= 4;
-    if (ms) return ms[1] !== v.name ? ['words', line] : !is ? ['not-stone', `rock at ${rocky} places, ${mh.toFixed(1)} hours at the stone`] : +ms[2] !== Math.round(mh) ? ['hours', `${mh.toFixed(1)} hours breaking stone, said ${ms[2]}`] : le.kind !== 'stone' ? ['kind', `kept ${le.kind}`] : le.landLine !== `Rock shows at ${rocky} of the places looked at within 22 m of its fire.` ? ['land-said', `rock shows at ${rocky} places; said "${le.landLine}"`] : null;
-    if (is && land0 === null) return ['stone-way', `${v.name} stands on rock (${rocky} places) and has broken stone ${mh.toFixed(1)} hours of late: it builds in stone`]; }
+  // and the day on record that its people took to breaking it (v.sw); said so, and then only
+  { const box = S.land && (S.land.box || [0, 0, S.N, S.N]), K = S.land && S.land.kind; let rocky = null;
+    if ((S.gen || 1) >= 2 && box && K) { rocky = 0; const cx = Math.floor(v.x), cz = Math.floor(v.z), bw = box[2]; for (let z = cz - 22; z <= cz + 22; z += 2) for (let x = cx - 22; x <= cx + 22; x += 2) if (x >= box[0] && z >= box[1] && x < box[0] + box[2] && z < box[1] + box[3] && K[(z - box[1]) * bw + (x - box[0])] === WORLD63.ROCK) rocky++; }
+    const ms = line.match(/^(.+?) builds in stone: bare rock crops out all about its fire, and its people have broken it for their building since Year (\d+)\.$/), is = rocky != null && rocky >= 20 && v.sw != null;
+    if (ms) return ms[1] !== v.name ? ['words', line] : !is ? ['not-stone', `rock at ${rocky} places, ${v.sw == null ? 'and it has not taken to the stone' : ''}`] : +ms[2] !== Math.floor(v.sw / 8760) + 1 ? ['year', `since Year ${Math.floor(v.sw / 8760) + 1}, said ${ms[2]}`] : le.kind !== 'stone' ? ['kind', `kept ${le.kind}`] : le.landLine !== `Rock shows at ${rocky} of the places looked at within 22 m of its fire.` ? ['land-said', `rock shows at ${rocky} places; said "${le.landLine}"`] : null;
+    if (is && land0 === null) return ['stone-way', `${v.name} stands on rock (${rocky} places) and took to the stone in Year ${Math.floor(v.sw / 8760) + 1}: it builds in stone`]; }
   if (h.total < 1) return line === `Hardly any ${ALL64} by ${v.name}'s grown people is on record yet.` && !le.landLine ? null : ['too-few', `${h.total.toFixed(2)} hours on record at ${v.name}: "${line}"`];
   let m = line.match(new RegExp(`^(.+?) (farms|fishes|herds): of every 10 hours its grown people have lately spent ${ALL64}, (\\d+) were spent (farming|fishing|herding)\\.$`));
   if (m) {

@@ -33,12 +33,12 @@
 // 48 it seats.
 //   v.lvW2 the second work (its building id), once dedicated
 //   v.deb  the last debate: { t, k, out, why, next (not again before), ev, open: { by, k, t } while one is under way }
-import { best, dist, between } from './world.js?b=72';
-import { DAY, YEAR, ADULT, HELPS, ELDER, calendarOf } from './clock.js?b=72';
-import { BUILD, stepsOf, needBy, needOf } from './build.js?b=72';
-import { num } from './legends.js?b=72';
-import { CAP, PILE, pileAt, yardSpot } from './work.js?b=72';
-import { LEVELS, lvOf, room } from './standing.js?b=72';
+import { best, dist, between } from './world.js?b=73';
+import { DAY, YEAR, ADULT, HELPS, ELDER, calendarOf } from './clock.js?b=73';
+import { BUILD, stepsOf, needBy, needOf } from './build.js?b=73';
+import { num } from './legends.js?b=73';
+import { CAP, PILE, pileAt, yardSpot } from './work.js?b=73';
+import { LEVELS, lvOf, room } from './standing.js?b=73';
 
 // The works, by way of life: what each is called, what it keeps, the household's share, the rite at its dedication, and
 // the line its room is given by (plan 3.2, 3.6). All three meet the Hamlet's need: food for 30 through a winter.
@@ -247,6 +247,9 @@ export function installWorks(C) {
   // --- the room gripe, daily; and the reserve, the shares' fixing, the waits --------------------------------------------
   C.worksDaily = (v) => {
     if (!v.pop) return;
+    // (build 73) the day a settlement on rocky ground takes to building in stone: four hours and more of stone-breaking of late,
+    // in its first two years or not at all (a settlement long set in its ways does not change them for a little stone)
+    if (S.gen >= 2 && v.sw == null && S.t - v.founded < 2 * YEAR && C.rockyOf(v) >= 20 && C.mineHours(v) >= 4) v.sw = round2(S.t);
     const R = room(v), pop = v.pop, b = workOf(v), c = calendar();
     // (a work given up: the settlement waits a year before another is put)
     if (v.wk && !b && (!raisedOf(v) || lvOf(v) >= 1)) { const g = building(v.wk); if (!g || g.gave) { v.wk = 0; v.deb = { ...(v.deb || {}), next: Math.max(v.deb?.next || 0, S.t + YEAR) }; } }
@@ -353,7 +356,8 @@ export function installWorks(C) {
     if (h.kind === 'tent' && C.developed(v)) return [q.id, 'a', 'canvas', wt];
     // the other work: their own hours lean another way, five tenths and more, and the land bears its work
     const mine = mineOf(q), tot = (q.work.farm || 0) + (q.work.fish || 0) + (q.work.herd || 0) + (q.work.hunt || 0);
-    if (mine && mine !== kind && tot >= 5) { const n = Math.round((q.work[SKILL[mine]] || 0) / tot * 10), land = C.leanOf(v).land; if (n >= 5 && LAND_OK[mine](land) && !wanting(v, OF[mine])) return [q.id, 'o', 'other', wt, n, KINDS.indexOf(mine)]; }
+    // (build 73: but not, for a work of stone, one with a stone-breaker's hand: skill two and more at the rock)
+    if (mine && mine !== kind && tot >= 5 && !(S.gen >= 2 && W0.stone && kind === 'stone' && ((q.work.mine || 0) >= 1 || (q.skill.mine || 0) >= 2))) { const n = Math.round((q.work[SKILL[mine]] || 0) / tot * 10), land = C.leanOf(v).land; if (n >= 5 && LAND_OK[mine](land) && !wanting(v, OF[mine])) return [q.id, 'o', 'other', wt, n, KINDS.indexOf(mine)]; }
     // the restless young: free ground somewhere, or none
     if (q.age < 32 && q.g.zest + q.g.nerve > 1.1 && (h.kind !== 'hut' || q.g.zest > 0.75)) {
       // (build 68) a settlement a party founded under a year ago sends no founders (town.js found()): the restless say so

@@ -20,10 +20,10 @@
 //     ([[kind, words]]), side, ex, ez (where they go out over the rim), route ([[x, z]]), walked ([[x, z]]: the map's
 //     line), camps ([[x, z, hour]]), seen ([keys]), t, t0, home, said, ev, told, heard, lost ([[id, cause, hour, x, z,
 //     witness]]), end }
-import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=72';
-import { DAY, YEAR, ADULT } from './clock.js?b=72';
-import { num } from './legends.js?b=72';
-import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=72';
+import { rnd, chance, between, best, dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=73';
+import { DAY, YEAR, ADULT } from './clock.js?b=73';
+import { num } from './legends.js?b=73';
+import { landOf, CH, pieceOf, FAR_KNOW, FORGET, farKey, farKnownOf } from './land.js?b=73';
 
 export const REACH = 48;                       // a woodcutter looks for a tree this far either way of the village (work.js fell)
 export const REGROW = [12, 3];                 // years until a felled far tree stands grown again: a pine from seed, an oak from its stool

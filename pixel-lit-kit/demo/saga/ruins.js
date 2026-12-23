@@ -7,9 +7,9 @@
 // settlement who comes within twenty tiles of such walls has found them (v.rf: [the dead settlement, when, who]): a line
 // says so, with where they lie and the year the last fire went out, and it is spoken of at the fire (fireside.js).
 // Each day at four in the morning; nothing drawn at random. (tests listen: C.ruinRecs)
-import { DAY, YEAR, calendarOf } from './clock.js?b=72';
-import { num } from './legends.js?b=72';
-import { dist, townName, GRASS } from './world.js?b=72';
+import { DAY, YEAR, calendarOf } from './clock.js?b=73';
+import { num } from './legends.js?b=73';
+import { dist, townName, GRASS } from './world.js?b=73';
 
 export const EMPTY_YEARS = 2, RUIN_YEARS = 6, DEAD_DAYS = 30, DEAD_RUIN_YEARS = 30, FIND = 20;
 const FALLS = new Set(['hut', 'store', 'granary', 'smokehouse', 'fold', 'hall', 'loft', 'barn', 'smithy', 'loom', 'tower', 'shrine', 'cellar']);
@@ -92,14 +92,15 @@ export function installRuins(C) {
     for (const x of dead) {
       for (const p of S.people) {
         if (p.gone || p.in || p.asleep || p.age < 12 || p.village === x.id || dist(p.x, p.z, x.x, x.z) > FIND + 6) continue;
-        const v = village(p.village); if (!v || (v.rf && v.rf[0] === x.id)) continue;
+        const v = village(p.village); if (!v || (v.rf && v.rf[0] === x.id) || (v.rfd && v.rfd[x.id])) continue;
         const rs = ruinsOf(x), near = rs.find((b) => dist(p.x, p.z, b.x + b.w / 2, b.z + b.d / 2) <= FIND); if (!near) continue;
         const where = `${C.compass(x.x - v.x, x.z - v.z)} of ${v.name}`;
-        v.rf = [x.id, r2(S.t), p.id, where, rs.length];
+        v.rf = [x.id, r2(S.t), p.id, where, rs.length]; (v.rfd || (v.rfd = {}))[x.id] = 1;   // (build 73: v.rfd, each dead place found once by a settlement)
+        const nb = x.old && x.nb && x.nb !== p.id ? C.anyone(x.nb) : null; if (x.old && !x.nb) x.nb = p.id;   // who named the place: the first to come on it
         // (build 73: walls older than this world's first fire have no year: they are said to be older than it, and the finder names the place)
-        const e = emit('ruinfound', x.old ? `${p.name} of ${v.name} came on old walls ${where}: the ruins of a settlement older than any fire now burning. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap1(num(rs.length))} roofless buildings still stand`} there, and nobody living knows who raised them. ${p.name} called the place ${x.name}.`
+        const e = emit('ruinfound', x.old ? `${p.name} of ${v.name} came on old walls ${where}: the ruins of a settlement older than any fire now burning. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap1(num(rs.length))} roofless buildings still stand`} there, and nobody living knows who raised them. ${nb ? `It is the place ${nb.name} called ${x.name}` : `${p.name} called the place ${x.name}`}.`
           : `${p.name} of ${v.name} came on old walls ${where}: the ruins of ${x.name}, where the last fire went out in Year ${yearOf(x.goneT)}. ${rs.length === 1 ? 'One roofless wall still stands' : `${cap1(num(rs.length))} roofless buildings still stand`} there.`, { who: [p.id], v: v.id, x: p.x, z: p.z, w: 3, d: { dead: x.id, n: rs.length, where, ...(x.old ? { old: 1 } : {}) } });
-        note(p, x.old ? `Came on old walls ${where}. Nobody knows who raised them. I have called the place ${x.name}.` : `Came on the old walls of ${x.name}. Nobody has lived there since Year ${yearOf(x.goneT)}.`);
+        note(p, x.old ? `Came on old walls ${where}. Nobody knows who raised them. ${nb ? `It is the place ${nb.name} called ${x.name}` : `I have called the place ${x.name}`}.` : `Came on the old walls of ${x.name}. Nobody has lived there since Year ${yearOf(x.goneT)}.`);
         if (!p.in && !p.asleep && !(p.task && (p.task.k === 'flee' || p.task.k === 'fight'))) { p.say = x.old ? 'Old walls. Who lived here?' : `The walls of ${x.name}.`; C.flash.push({ p: p.id, icon: 'tale' }); }
         for (const f of C.ruinRecs) f({ kind: 'found', v, x, p, n: rs.length, e });
       }
@@ -108,7 +109,7 @@ export function installRuins(C) {
   // what one of v may say of ruins found, at the fire (fireside.js): [key, words] or null
   C.ruinSaid = (p, v) => {
     const f = v.rf, x = f && village(f[0]); if (!x || x.goneT == null || !ruinsOf(x).length) return null;
-    if (x.old) return [x.id, f[2] === p.id ? `I came on old walls ${f[3]}, and called the place ${x.name}. Nobody living knows who raised them.` : `There are old walls ${f[3]}, at the place ${C.anyone(f[2])?.name ?? 'one of us'} called ${x.name}. Nobody living knows who raised them.`];
+    if (x.old) { const nb = x.nb || f[2]; return [x.id, f[2] === p.id && nb === p.id ? `I came on old walls ${f[3]}, and called the place ${x.name}. Nobody living knows who raised them.` : `There are old walls ${f[3]}, at the place ${nb === p.id ? 'I' : C.anyone(nb)?.name ?? 'one of us'} called ${x.name}. Nobody living knows who raised them.`]; }
     return [x.id, f[2] === p.id ? `I came on the old walls of ${x.name}, ${f[3]}. Its last fire went out in Year ${yearOf(x.goneT)}.` : `The old walls of ${x.name} stand ${f[3]}. Its last fire went out in Year ${yearOf(x.goneT)}.`];
   };
   const hour0 = C.mootHour;

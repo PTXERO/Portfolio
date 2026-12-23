@@ -1,15 +1,15 @@
 // Emberwick Saga: villages, homes, and what people decide to build, where, and why.
 // Nothing here is decided by "the village". A building exists because one person grew tired of
 // something they lived through, walked out, weighed the ground, and marked a spot for their own reasons.
-import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=72';
-import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=72';
-import { BUILD } from './build.js?b=72';
-import { num } from './legends.js?b=72';
-import { shapeVillage, shapeBuilding } from './shape.js?b=72';
-import { TENT, tentWear } from './far.js?b=72';
-import { liveRect, holds } from './grow.js?b=72';
-import { rimLifeKin } from './rim.js?b=72';
-import { CH } from './land.js?b=72';
+import { rnd, pick, chance, between, best, dist, clamp, townName, houseName, firmOf, landRules, boxOf, WATER, SHALLOW, SAND, GRASS, ROCK, TRAIL } from './world.js?b=73';
+import { DAY, YEAR, WALKS, HELPS, ADULT, ELDER } from './clock.js?b=73';
+import { BUILD } from './build.js?b=73';
+import { num } from './legends.js?b=73';
+import { shapeVillage, shapeBuilding } from './shape.js?b=73';
+import { TENT, tentWear } from './far.js?b=73';
+import { liveRect, holds } from './grow.js?b=73';
+import { rimLifeKin } from './rim.js?b=73';
+import { CH } from './land.js?b=73';
 
 export const NAME = { tent: 'a tent', hearth: 'the fire', hut: 'a hut', store: 'a storehouse', field: 'a field', pen: 'a sheep pen', well: 'a well', oven: 'a bread oven', smithy: 'a smithy', loom: 'a weaving shed', shrine: 'a shrine', tower: 'a watchtower', monument: 'a standing stone', bridge: 'a bridge', granary: 'a granary', smokehouse: 'a smokehouse', fold: 'a hay barn and fold', hall: 'a hall', loft: 'a net loft', barn: 'a shearing barn', ruin: 'a ruin', cellar: 'a stone cellar', mootring: 'a moot ring' };
 export const FOOD = ['stew', 'bread', 'meat', 'fish', 'berries', 'grain'];

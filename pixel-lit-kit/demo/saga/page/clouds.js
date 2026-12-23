@@ -11,9 +11,9 @@
 // nobody standing on known ground is ever under it. What the picture shows is read back the same way for the tests
 // (fogAt).
 import * as THREE from 'three';
-import { knownMask, farKnownSet, farKey, CH, pieceOf, pieceBox } from '../land.js?b=72';
-import { S, N, HALF, stage, view, frame, time, sx, teller } from './hub.js?b=72';
-import { airNow } from './weatherview.js?b=72';
+import { knownMask, farKnownSet, farKey, CH, pieceOf, pieceBox } from '../land.js?b=73';
+import { S, N, HALF, stage, view, frame, time, sx, teller } from './hub.js?b=73';
+import { airNow } from './weatherview.js?b=73';
 
 const MW = 32, H = 7.5;                                  // pieces across the map of what is known round the picture; the sheet's height (m)
 let mesh = null, mask = null, ox = NaN, oz = NaN, known = null, knownAt = -1, drift = new THREE.Vector2(), shownKey = '', uni = null;

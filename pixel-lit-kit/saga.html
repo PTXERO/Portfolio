@@ -7,11 +7,11 @@
 <!-- What this page may load and run (a meta tag: Neocities sets no headers). Scripts only from this site, and the two
      inline scripts below by their hashes (tools/stamp.cjs makes them again with each stamp); connections only to this site
      and the shared valley's server; no plugins, no <base>, no forms. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM=' 'sha256-oAprVLlN+wdHM4EexWdnO9FUSmfkMrxCrHc1ffY7Su4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://emberwick-valley.ptxero.workers.dev wss://emberwick-valley.ptxero.workers.dev; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM=' 'sha256-/BkEsCDTsN5KWeR1oJ/aWSLo34cjtDoSt/qplzNyuBQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://emberwick-valley.ptxero.workers.dev wss://emberwick-valley.ptxero.workers.dev; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Pixel Lit Kit: Emberwick Saga</title>
 <link rel="preload" href="./vendor/fonts/jersey-10.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./vendor/fonts/jacquard-12.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./demo/saga.css?b=72">
+<link rel="stylesheet" href="./demo/saga.css?b=73">
 <style>
 /* the picture step (demo/saga/page/chip.js): a quiet button among the tools, lit while the picture is drawn lighter */
 .saga .tools .look{min-width:40px;padding:2px 6px;color:var(--straw)}
@@ -24,55 +24,55 @@
 .saga .look-menu button[aria-checked="true"]{background:var(--coal)}
 .saga .look-menu button[aria-checked="true"] b{color:var(--flame)}
 </style>
-<script src="./demo/diagnose.js?b=72"></script>
+<script src="./demo/diagnose.js?b=73"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <!-- the page and its modules (demo/saga/page/manifest.js), asked for at once rather than one import at a time -->
-<link rel="modulepreload" href="./demo/saga.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/hub.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/manifest.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/news.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/ahead.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/camera.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/sheets.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/groundview.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/statics.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/houseview.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/folk.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/beasts.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/fx.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/weatherview.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/beyond.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/clouds.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/look.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/chip.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/acts.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/props.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/stages.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/shell.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/refs.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/links.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/stack.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/settings.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/cards.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/route.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/books.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/base.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/refs.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/lines.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/cards.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/book_village.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/book_people.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/book_chronicle.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/book_lore.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/lives.js?b=72">
-<link rel="modulepreload" href="./demo/saga/tell/map.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/clockpane.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/belt.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/map.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/coach.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/inview.js?b=72">
-<link rel="modulepreload" href="./demo/saga/page/furniture.js?b=72">
+<link rel="modulepreload" href="./demo/saga.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/hub.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/manifest.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/news.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/ahead.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/camera.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/sheets.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/groundview.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/statics.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/houseview.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/folk.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/beasts.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/fx.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/weatherview.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/beyond.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/clouds.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/look.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/chip.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/acts.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/props.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/stages.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/shell.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/refs.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/links.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/stack.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/settings.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/cards.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/route.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/books.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/base.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/refs.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/lines.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/cards.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/book_village.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/book_people.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/book_chronicle.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/book_lore.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/lives.js?b=73">
+<link rel="modulepreload" href="./demo/saga/tell/map.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/clockpane.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/belt.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/map.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/coach.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/inview.js?b=73">
+<link rel="modulepreload" href="./demo/saga/page/furniture.js?b=73">
 </head>
 <body>
 <h1 class="sr">Emberwick Saga</h1>
@@ -80,7 +80,7 @@
   <div class="view"><canvas id="stage" data-fluid="1"></canvas><p class="hint" id="status">Loading…</p></div>
   </div>
 <script type="module">
-  try { await import('./demo/saga.js?b=72'); }
+  try { await import('./demo/saga.js?b=73'); }
   catch (error) { window.kitFail(error); }
 </script>
 </body>

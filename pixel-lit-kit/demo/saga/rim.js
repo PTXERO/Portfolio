@@ -32,11 +32,11 @@
 // hour, and comes home with the count as it is that year and a gift of its way of life's good (fish, wool, grain, wood or
 // stone: two for each grown one there, twenty at most), which goes into the store at home. The counts the page shows for
 // a settlement past the rim are that last word, said as such.
-import { dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=72';
-import { DAY, YEAR, ADULT, WALKS } from './clock.js?b=72';
-import { num } from './legends.js?b=72';
-import { CH, farKey } from './land.js?b=72';
-import { farTrees, grownOf } from './far.js?b=72';
+import { dist, clamp, WATER, SHALLOW, ROCK, GRASS } from './world.js?b=73';
+import { DAY, YEAR, ADULT, WALKS } from './clock.js?b=73';
+import { num } from './legends.js?b=73';
+import { CH, farKey } from './land.js?b=73';
+import { farTrees, grownOf } from './far.js?b=73';
 
 export const RIM = { REACH: 160, STAND: 40, VISIT: [100, 280], GIFT: 2, GIFT_MAX: 20, LEAD_WAIT: 12 };
 // the ways of life and goods a settlement can want, as said
@@ -117,7 +117,7 @@ export function installRim(C) {
     const sh = shortHarvests(v); if (sh >= 2) out.push({ k: 'fields', how: 'lack', w: 0.8, why: `the harvest at ${V} fell short ${times(sh)} in two years` });
     const folk = { water: 0, flock: 0, fields: 0 }; for (const q of C.adults(v)) { const k = mine(q); if (k) folk[k]++; }
     if (le.land.water == null && folk.water >= 2) out.push({ k: 'water', how: 'lack', w: 1, why: `no water lies within 60 m of the fire of ${V} for its ${num(folk.water)} fishers` });
-    for (const k of ['water', 'flock', 'fields']) if (k !== le.kind && folk[k] >= SPREAD_LEAST && !out.some((x) => x.k === k)) out.push({ k, how: 'spread', w: 0.6, n: folk[k], why: `the ${num(folk[k])} ${SPEC[k].folk} of ${V}` });
+    for (const k of ['water', 'flock', 'fields']) if (k !== le.kind && k !== le.food && folk[k] >= SPREAD_LEAST && !out.some((x) => x.k === k)) out.push({ k, how: 'spread', w: 0.6, n: folk[k], why: `the ${num(folk[k])} ${SPEC[k].folk} of ${V}` });
     return out.sort((a, b) => b.w - a.w);
   }
   // what ground has, read off it: { water, flock, fields, wood, stone } (true / false)

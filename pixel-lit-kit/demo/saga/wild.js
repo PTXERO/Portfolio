@@ -1,11 +1,11 @@
 // Emberwick Saga: the land and everything on it that is not a person. Weather by the hour,
 // seasons by the day of a real year, fire, growth, animals that each keep their own time,
 // the troubles a storyteller can send, and the hand of a god.
-import { rnd, rndOf, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=72';
-import { newGrounds, GROW } from './grow.js?b=72';
-import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=72';
-import { num } from './legends.js?b=72';
-import { shapeAnimal } from './shape.js?b=72';
+import { rnd, rndOf, pick, chance, between, best, dist, clamp, houseName, regrow, lifeOf, landRules, SHALLOW, GRASS } from './world.js?b=73';
+import { newGrounds, GROW } from './grow.js?b=73';
+import { DAY, YEAR, WALKS, ADULT, ELDER, meanTemp, hourTemp } from './clock.js?b=73';
+import { num } from './legends.js?b=73';
+import { shapeAnimal } from './shape.js?b=73';
 
 const ROOF_BOLT = 0.05;                     // (build 72) how often a bolt near a settlement finds its great roof and not a tree
 export function installWild(C) {
